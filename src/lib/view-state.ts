@@ -37,6 +37,7 @@ export const DEFAULT_LAYERS: MapLayersState = {
   greenspace: false,
   schools: false,
   corridors: false,
+  recharge: false,
 };
 
 export const DEFAULT_PREFS: ViewPrefs = {
@@ -124,6 +125,7 @@ const LAYER_PARAMS_AFTER_COVERAGE: Array<[Exclude<keyof MapLayersState, 'coverag
   ['greenspace', 'verdes'],
   ['schools', 'educacion'],
   ['corridors', 'corredores'],
+  ['recharge', 'recarga'],
 ];
 
 const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi']);

@@ -1,0 +1,88 @@
+// Lo que tapan la superficie abierta y los controles de arriba a la izquierda,
+// y cómo centrar un punto en la parte del mapa que queda a la vista. Lo usan
+// los vuelos pedidos por la navegación (conce-map.tsx) y "Mi ubicación".
+
+import L from 'leaflet';
+
+// Lo que tapa la superficie abierta ([data-surface]: panel derecho en
+// escritorio, hoja inferior en móvil), en px del contenedor del mapa. Al
+// centrar se descuenta para que lo pedido quede en la parte visible. Si la
+// superficie todavía no está en el DOM (se carga diferida), se usan las
+// medidas de diseño. Nunca más del 70% del mapa.
+const COVER_GAP_PX = 12;
+const FALLBACK_PANEL = { media: '(min-width: 640px)', width: 420, right: 64, sheetRatio: 0.58, sheetBottom: 8 };
+
+export interface Covered {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Lo que tapa "Micros en el mapa" y los avisos ([data-map-overlay], arriba a
+ * la izquierda). En un teléfono ocupan casi todo el ancho: se descuenta por
+ * arriba. En escritorio son una columna angosta que con el detalle GPS o la
+ * tarjeta de inicio se alarga: se descuenta por el lado que quita menos mapa.
+ */
+function coveredByOverlay(rect: DOMRect): Pick<Covered, 'top' | 'left'> {
+  const overlay = document.querySelector('[data-map-overlay="top-left"]')?.getBoundingClientRect();
+  if (!overlay || overlay.width === 0 || overlay.height === 0) return { top: 0, left: 0 };
+  const width = overlay.right - rect.left + COVER_GAP_PX;
+  const height = overlay.bottom - rect.top + COVER_GAP_PX;
+  if (overlay.width > rect.width / 2 || height / rect.height <= width / rect.width) {
+    return { top: Math.min(Math.max(0, height), rect.height * 0.35), left: 0 };
+  }
+  return { top: 0, left: Math.min(Math.max(0, width), rect.width * 0.4) };
+}
+
+export function coveredBySurface(map: L.Map, surfaceOpen: boolean): Covered {
+  const rect = map.getContainer().getBoundingClientRect();
+  const { top, left } = coveredByOverlay(rect);
+  const clampRight = (v: number) => Math.min(Math.max(0, v), rect.width * 0.7 - left);
+  if (!surfaceOpen) return { top, right: 0, bottom: 0, left };
+  const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.7 - top);
+  const surface = document.querySelector('[data-surface]')?.getBoundingClientRect();
+  if (surface && surface.width > 0 && surface.height > 0) {
+    // Panel a la derecha (escritorio) u hoja abajo (móvil), según dónde quedó.
+    if (surface.left > rect.left + rect.width / 2) {
+      return { top, right: clampRight(rect.right - surface.left + COVER_GAP_PX), bottom: 0, left };
+    }
+    return { top, right: 0, bottom: clampBottom(rect.bottom - surface.top + COVER_GAP_PX), left };
+  }
+  if (window.matchMedia(FALLBACK_PANEL.media).matches) {
+    const panelLeft = window.innerWidth - FALLBACK_PANEL.right - FALLBACK_PANEL.width - COVER_GAP_PX;
+    return { top, right: clampRight(rect.right - panelLeft), bottom: 0, left };
+  }
+  const sheetTop = window.innerHeight * (1 - FALLBACK_PANEL.sheetRatio) - FALLBACK_PANEL.sheetBottom;
+  return { top, right: 0, bottom: clampBottom(rect.bottom - sheetTop), left };
+}
+
+/** Centra `lat,lng` en la parte visible (el centro se corre la mitad de lo tapado). */
+export function centerOnPoint(
+  map: L.Map,
+  lat: number,
+  lng: number,
+  zoom: number,
+  covered: Covered,
+  reduceMotion: boolean,
+): void {
+  const center = map.unproject(
+    map.project([lat, lng], zoom).add([(covered.right - covered.left) / 2, (covered.bottom - covered.top) / 2]),
+    zoom,
+  );
+  if (reduceMotion) map.setView(center, zoom, { animate: false });
+  else map.flyTo(center, zoom, { duration: 0.7 });
+}
+
+/** El punto (px del contenedor) cae dentro de la parte visible, achicada `inset` (0–0,5) por lado. */
+export function pointInVisibleArea(map: L.Map, point: L.Point, covered: Covered, inset: number): boolean {
+  const size = map.getSize();
+  const left = covered.left;
+  const right = size.x - covered.right;
+  const top = covered.top;
+  const bottom = size.y - covered.bottom;
+  const dx = (right - left) * inset;
+  const dy = (bottom - top) * inset;
+  return point.x >= left + dx && point.x <= right - dx && point.y >= top + dy && point.y <= bottom - dy;
+}

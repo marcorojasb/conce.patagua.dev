@@ -27,6 +27,7 @@ import {
   VehicleSwatch,
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
+import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
@@ -301,6 +302,20 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, li
                   ))}
                 </ul>
               </li>
+            </>
+          )}
+          {layers.recharge && (
+            <>
+              <GroupTitle>Recarga BusApp</GroupTitle>
+              <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
+                Centro de atención (venta, recarga y reclamos)
+              </Row>
+              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
+                Comercio que vende y recarga la tarjeta
+              </Row>
+              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
+                Comercio de recarga
+              </Row>
             </>
           )}
           {layers.greenspace && (

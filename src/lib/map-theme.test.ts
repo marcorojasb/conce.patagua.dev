@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAP_THEME, POI_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
+import { MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { parseColor, readableTextOn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
@@ -44,8 +44,9 @@ describe('colores de lugares y educación', () => {
       mall: '#ea580c',
       kindergarten: '#f59e0b',
       school: '#dc2626',
+      recharge: '#059669',
     };
-    for (const [key, color] of [...Object.entries(POI_COLOR), ...Object.entries(SCHOOL_COLOR)]) {
+    for (const [key, color] of [...Object.entries(POI_COLOR), ...Object.entries(SCHOOL_COLOR), ['recharge', RECHARGE_COLOR]]) {
       expect(color, key).toBe(displayRouteColor(origin[key], 'light'));
       expect(readableTextOn(color), key).toBe('#fff');
     }

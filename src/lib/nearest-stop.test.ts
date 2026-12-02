@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearestStop } from './nearest-stop';
+import { nearestPoints, nearestStop } from './nearest-stop';
 
 // Plaza de Armas de Concepción y alrededores (1e-3° de latitud ≈ 111 m).
 const STOPS = [
@@ -27,5 +27,14 @@ describe('nearestStop', () => {
     const point = { lat: -36.8298, lng: -73.0503 };
     expect(nearestStop(point, STOPS, 300)?.stop.id).toBe('b');
     expect(nearestStop(point, STOPS, 100)).toBeNull();
+  });
+});
+
+describe('nearestPoints', () => {
+  it('ordena por distancia, respeta el radio y el tope, y no exige nombre', () => {
+    const point = { lat: -36.8272, lng: -73.0503 };
+    expect(nearestPoints(point, STOPS, 300, 3).map((hit) => hit.item.id)).toEqual(['c', 'a', 'b']);
+    expect(nearestPoints(point, STOPS, 300, 1).map((hit) => hit.item.id)).toEqual(['c']);
+    expect(nearestPoints(point, STOPS, 5, 3)).toEqual([]);
   });
 });

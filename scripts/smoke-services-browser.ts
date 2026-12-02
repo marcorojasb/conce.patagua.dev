@@ -146,6 +146,8 @@ interface OpenOptions {
   vehicles?: VehiclesMode;
   /** Sin el reloj fijo: el paso instala el reloj de Playwright. */
   playwrightClock?: boolean;
+  /** Posición simulada con el permiso concedido, o el permiso negado. */
+  geolocation?: { latitude: number; longitude: number } | 'denied';
 }
 
 interface Session {
@@ -186,7 +188,12 @@ async function open(options: OpenOptions = {}): Promise<Session> {
     ? { ...devices['iPhone 13'], ...(options.viewport ? { viewport: options.viewport, screen: options.viewport } : {}) }
     : { viewport: options.viewport ?? { width: 1440, height: 900 } };
   delete (contextOptions as { defaultBrowserType?: string }).defaultBrowserType;
-  const context = await browser.newContext({ ...contextOptions, acceptDownloads: true });
+  const geo = options.geolocation;
+  const context = await browser.newContext({
+    ...contextOptions,
+    acceptDownloads: true,
+    ...(geo && geo !== 'denied' ? { geolocation: { ...geo, accuracy: 20 }, permissions: ['geolocation'] } : {}),
+  });
   const page = await context.newPage();
   const clock = options.clock ?? MORNING;
   const nowMs = new Date(clock).valueOf();
@@ -1417,6 +1424,52 @@ step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', 
   }),
 );
 
+// Plaza de la Independencia: paraderos y comercios de recarga a pocos metros.
+const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
+
+step('L1 Mi ubicación: punto, Cerca de ti, paradero y Salir desde aquí (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-my-location="on"]'), 'locate button on');
+    await visible(page.locator('.my-location-dot'), 'location dot');
+    const card = page.locator('[data-nearby-card]');
+    await visible(card, '"Cerca de ti" card');
+    await visible(card.getByText(/^Recarga BusApp: /), 'nearest recharge point');
+    if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
+    await card.locator('ul button').first().click();
+    await waitForUrl(page, (u) => u.searchParams.has('stop'), 'a nearby stop opens its sheet');
+    await page.goBack();
+    await noSurface(page, 'Back closes the stop');
+    await card.getByRole('button', { name: 'Salir desde aquí' }).click();
+    await waitForUrl(
+      page,
+      (u) => u.searchParams.get('panel') === 'planificador' && u.searchParams.get('a') === '-36.82680,-73.04970',
+      '"Salir desde aquí" sets point A',
+    );
+  }),
+);
+
+step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
+  withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await waitForBody(page, /No hay permiso para usar tu ubicación/, 'denied notice');
+    await visible(page.locator('[data-my-location="error"]'), 'locate button in error');
+    if ((await page.locator('[data-nearby-card]').count()) > 0) fail('"Cerca de ti" showed without a location.');
+  }),
+);
+
+step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp]');
+    await visible(fare, 'payment block in the fare card');
+    await fare.getByRole('button', { name: 'Dónde recargar' }).click();
+    await waitForUrl(page, (u) => u.searchParams.get('recarga') === '1', '"Dónde recargar" turns on recarga=1');
+    await visible(page.locator('[data-recharge-center]'), 'service center pins');
+    const centers = await page.locator('[data-recharge-center]').count();
+    if (centers < 1) fail('No BusApp service center pins on the map.');
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1434,7 +1487,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, recharge R1, services, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

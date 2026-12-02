@@ -36,6 +36,8 @@ import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operat
 import { ROUTE_TYPES } from '@/data/routes';
 import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import { WikiLinkButton } from '@/components/wiki-link';
+import { wikiUrl } from '@/wiki/map-links';
+import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import {
@@ -306,6 +308,7 @@ export function RouteDetailSheet({
   membership,
   onFocusRoute,
   onSelectStop,
+  onShowRecharge,
 }: RouteDetailSheetProps) {
   const schedule = useRouteSchedule(route);
   const now = useNow();
@@ -398,6 +401,7 @@ export function RouteDetailSheet({
               now={now}
               routeKm={routeKm}
               onShowDirection={showDirection}
+              onShowRecharge={onShowRecharge}
             />
           </ScrollArea>
         </TabsContent>
@@ -592,6 +596,7 @@ function InfoTab({
   now,
   routeKm,
   onShowDirection,
+  onShowRecharge,
 }: {
   route: Route;
   directions: DirectionView[];
@@ -601,6 +606,7 @@ function InfoTab({
   now: Date;
   routeKm: number;
   onShowDirection: (key: string) => void;
+  onShowRecharge: () => void;
 }) {
   const today = chileClock(now).day;
   const routeCard =
@@ -703,7 +709,7 @@ function InfoTab({
         </section>
       )}
 
-      <FareCard route={route} />
+      <FareCard route={route} now={now} onShowRecharge={onShowRecharge} />
 
       <SourceNote route={route} schedule={schedule} />
     </div>
@@ -716,34 +722,47 @@ interface Fare {
   /** Medio de pago, cuando se sabe cuál es. */
   payment: string | null;
   note: string;
+  /** Servicio del pago electrónico BusApp: la tarjeta dice cómo pagar y dónde recargar. */
+  busapp: boolean;
 }
+
+const BUSAPP_CHIP: Record<BusPaymentPhase, string> = {
+  'cash-only': 'Efectivo',
+  mixed: 'Efectivo o BusApp',
+  electronic: 'Solo pago electrónico',
+};
 
 // Tarifa adulto vigente de cada red, la misma que citan sus artículos del
 // wiki (biotren, ruta-201-santa-juana, concepcion-tome,
-// concepcion-coronel-lota y el perímetro de exclusión urbano).
-function routeFare(route: Route): Fare {
+// concepcion-coronel-lota, buspay y el perímetro de exclusión urbano). El
+// pago electrónico BusApp cubre las micros urbanas, Tomé y Santa Juana; no
+// cambió la tarifa.
+function routeFare(route: Route, phase: BusPaymentPhase): Fare {
   if (route.type === 'biotren') {
     return {
       value: '$420 – $850',
       unit: 'CLP adulto, por zona',
       payment: 'Tarjeta Conecta',
-      note: 'Zonas Z1–Z10 vigentes desde el 2-ene-2026: el valor depende del tramo origen-destino. Se paga con la tarjeta Conecta en los validadores de estación, sin integración tarifaria con las micros.',
+      note: 'Zonas Z1–Z10 vigentes desde el 2-ene-2026: el valor depende del tramo origen-destino. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
+      busapp: false,
     };
   }
   if (route.network === 'Interurbano Santa Juana') {
     return {
       value: '$1.000',
       unit: 'CLP adulto',
-      payment: 'Pago electrónico próximamente',
+      payment: BUSAPP_CHIP[phase],
       note: 'Tarifa del servicio licitado Santa Juana ↔ Concepción (DTPR ELC0007); no aplica la tarifa urbana. Estudiantes $330; adultos mayores y personas con discapacidad, gratis.',
+      busapp: true,
     };
   }
   if (route.network === 'Interurbano Tomé') {
     return {
       value: '$780 – $830',
       unit: 'CLP adulto',
-      payment: 'Pago electrónico próximamente',
-      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana.',
+      payment: BUSAPP_CHIP[phase],
+      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana. Con pago electrónico se cobra por tramo: valida al subir y otra vez al bajar (en cualquiera de los dos validadores) para que se cobre el de tu viaje.',
+      busapp: true,
     };
   }
   if (route.network === 'Interurbano Lota') {
@@ -751,7 +770,8 @@ function routeFare(route: Route): Fare {
       value: 'Sin tarifa única',
       unit: 'interurbano',
       payment: null,
-      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. Revisa el artículo del corredor en el wiki.',
+      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. No está confirmado que acepte el pago electrónico BusApp: las comunas anunciadas no incluyen Coronel ni Lota. Revisa el artículo del corredor en el wiki.',
+      busapp: false,
     };
   }
   if (isInterurban(route)) {
@@ -760,18 +780,69 @@ function routeFare(route: Route): Fare {
       unit: 'interurbano',
       payment: null,
       note: 'No aplica la tarifa urbana. Revisa el artículo del recorrido en el wiki.',
+      busapp: false,
     };
   }
   return {
     value: '$580',
     unit: 'CLP adulto',
-    payment: 'Pago electrónico próximamente',
-    note: 'Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025, en efectivo. DTPR anunció pago electrónico integrado para 2026; reglas y descuentos aún no publicados.',
+    payment: BUSAPP_CHIP[phase],
+    note: 'Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025: persona mayor $290 con su tarjeta, estudiante $190 con TNE. El pago electrónico no la cambió.',
+    busapp: true,
   };
 }
 
-function FareCard({ route }: { route: Route }) {
-  const fare = routeFare(route);
+/** Cómo se paga hoy en un servicio BusApp, según la etapa del cronograma. */
+function BusappHowToPay({ phase, onShowRecharge }: { phase: BusPaymentPhase; onShowRecharge: () => void }) {
+  return (
+    <div className="mt-2 border-t pt-2 text-[11px] leading-snug" data-fare-busapp={phase}>
+      <p className="font-medium text-foreground">
+        {phase === 'electronic'
+          ? 'Solo pago electrónico: ya no se recibe efectivo a bordo.'
+          : phase === 'mixed'
+            ? 'Marcha blanca: efectivo o pago electrónico hasta el 28-02-2027; desde el 1-03-2027, solo electrónico.'
+            : 'Pago electrónico desde el 1-12-2026 (marcha blanca con efectivo hasta el 28-02-2027).'}
+      </p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+        <li>
+          Tarjeta BusApp ($1.550; la de persona mayor, solo en centros de atención), tarjeta bancaria o celular sin
+          contacto (los viajes del día se cobran juntos), o QR de la app BusApp. Estudiantes, con su TNE.
+        </li>
+        <li>Cada micro se paga aparte: no hay transbordo gratuito ni integración con el Biotrén.</li>
+        {phase === 'mixed' && <li>En la marcha blanca hay validadores que todavía fallan: lleva efectivo por si acaso.</li>}
+      </ul>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={() => onShowRecharge()}
+          className="inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10"
+        >
+          <MapPin className="size-3" aria-hidden />
+          Dónde recargar
+        </button>
+        <a
+          href="https://mibusapp.cl/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-8 items-center gap-1 text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+        >
+          mibusapp.cl
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+        <a
+          href={wikiUrl('buspay')}
+          className="inline-flex min-h-8 items-center text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+        >
+          Más en el wiki
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function FareCard({ route, now, onShowRecharge }: { route: Route; now: Date; onShowRecharge: () => void }) {
+  const phase = busPaymentPhase(now);
+  const fare = routeFare(route, phase);
   return (
     <section>
       <SectionLabel icon={<Wallet />}>Tarifa</SectionLabel>
@@ -788,6 +859,7 @@ function FareCard({ route }: { route: Route }) {
           )}
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{fare.note}</p>
+        {fare.busapp && <BusappHowToPay phase={phase} onShowRecharge={onShowRecharge} />}
       </div>
     </section>
   );

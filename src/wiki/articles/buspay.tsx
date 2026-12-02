@@ -2,10 +2,12 @@
 // Sistema de recaudo adjudicado al Consorcio Buspay (operador técnico
 // Busmatick) por el MTT el 28-ene-2026 y visado por Contraloría el
 // 30-ene. Al público se presenta como tarjeta "Gran Concepción Conectado"
-// y app BusApp. Marcha blanca desde el 1-dic-2026 (cronograma oficial
-// de oct-nov 2026; la fecha de Q3 y el 1-nov quedaron superadas), pago
-// 100% electrónico desde el 1-mar-2027. Este artículo es el dueño del
-// tema: los artículos de perímetros y corredores enlazan acá.
+// y app BusApp. Marcha blanca desde el 1-dic-2026 (partió ese día en
+// cerca de 2.000 buses, con validadores fallando y paro parcial en tres
+// líneas), pago 100% electrónico desde el 1-mar-2027. Reglas de recarga y
+// red de comercios: buscador de mibusapp.cl, la misma fuente de la capa
+// "Recarga BusApp" del visor (npm run sync:busapp). Este artículo es el
+// dueño del tema: los artículos de perímetros y corredores enlazan acá.
 
 import {
   ArticleSummary,
@@ -29,24 +31,23 @@ export default function BusPay() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
       <VerifiedBanner>
-        <strong>Verificado con fuentes oficiales y prensa regional hasta
-        el 25-nov-2026.</strong> Fechas de marcha blanca y pago 100%
-        electrónico, venta de tarjetas, puntos de recarga y adjudicación
-        están citados.{' '}
+        <strong>Verificado con fuentes oficiales, mibusapp.cl y prensa
+        regional hasta el 2-dic-2026.</strong> Arranque de la marcha
+        blanca, tarifas, montos de recarga, centros de atención y red de
+        comercios están citados.{' '}
         <strong>Pendientes</strong>: firma del contrato y composición del
-        Consorcio, liquidación a operadores, tarifas con tarjeta vs
-        efectivo, integración con Biotrén y conducta ante validador
-        caído.
+        Consorcio, liquidación a operadores, transbordo e integración con
+        Biotrén, y qué pasa si el validador de la micro no funciona.
       </VerifiedBanner>
 
       <FactStrip
-        snapshot="2026-11-25"
+        snapshot="2026-12-02"
         items={[
-          { label: 'Marcha blanca', value: '1-dic-2026' },
+          { label: 'Marcha blanca', value: 'desde 1-dic-2026' },
           { label: '100% electrónico', value: '1-mar-2027' },
           { label: 'Tarifa adulto', value: '$580' },
           { label: 'Tarjeta', value: '$1.550' },
-          { label: 'Recarga', value: '490–700 comercios' },
+          { label: 'Recarga', value: '$580 a $25.000' },
           { label: 'Operador', value: 'Consorcio Buspay (Busmatick)' },
         ]}
       />
@@ -56,21 +57,28 @@ export default function BusPay() {
           <>
             Sistema de pago electrónico para las micros del Gran
             Concepción. Tarjeta <strong>Gran Concepción Conectado</strong>,
-            tarjeta bancaria sin contacto o código QR en la app BusApp.
+            tarjeta bancaria o celular sin contacto, o código QR en la app
+            BusApp.
           </>,
           <>
-            <strong>Marcha blanca desde el martes 1-dic-2026</strong>: se
-            puede pagar en efectivo o electrónico. Desde el{' '}
-            <strong>1-mar-2027</strong> se elimina el efectivo a bordo.
+            <strong>Marcha blanca desde el martes 1-dic-2026</strong> en
+            cerca de 2.000 buses: se puede pagar en efectivo o electrónico.
+            Desde el <strong>1-mar-2027</strong> se elimina el efectivo a
+            bordo. El primer día hubo validadores que no cobraban.
           </>,
           <>
             La tarjeta cuesta <strong>$1.550</strong>. La tarifa adulto no
             cambia: <strong>$580</strong>.
           </>,
           <>
-            Cubre 9 comunas según la prensa de sep-nov 2026 (11 según
-            Subtrans en ene-2026). El Biotrén sigue con Conecta; la
-            integración no estará al inicio.
+            Cubre 9 comunas y 38 empresas según la prensa del arranque
+            (11 comunas según Subtrans en ene-2026). El Biotrén sigue con
+            Conecta; la integración no estuvo al inicio.
+          </>,
+          <>
+            Los 4 centros de atención y los comercios de recarga están en
+            el mapa del visor:{' '}
+            <a href="/?recarga=1" className={LINK}>capa Recarga BusApp</a>.
           </>,
         ]}
       />
@@ -79,12 +87,32 @@ export default function BusPay() {
         items={[
           {
             date: '1-dic-2026',
-            title: 'Marcha blanca con pago mixto hasta el 28-feb-2027',
+            title: 'Parte la marcha blanca en cerca de 2.000 buses',
             detail:
-              'El cronograma de la seremi y del operador fija pago con efectivo, tarjeta, tarjeta bancaria o QR entre el 1-dic y el 28-feb, y pago 100% electrónico desde el 1-mar-2027. Reemplaza las fechas anteriores (Q3 y 1-nov-2026).',
+              'Nueve comunas, de Tomé a Santa Juana, y 38 empresas; unos 16 millones de viajes al mes. Pago mixto (efectivo o electrónico) por tres meses y 100% electrónico desde el 1-mar-2027. En los servicios con tarifa por tramo de Tomé se valida al subir y otra vez al bajar.',
             source: {
-              href: 'https://www.diarioconcepcion.cl/ciudad/2026/10/30/venta-tarjetas-transporte-publico-gran-concepcion.html',
-              label: 'Diario Concepción · 30-oct-2026',
+              href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/',
+              label: 'El Conquistador · 1-dic-2026',
+            },
+          },
+          {
+            date: '1-dic-2026',
+            title: 'Primer día con validadores fallando y paro parcial',
+            detail:
+              'Choferes de las líneas 43, 44 y 63 pararon en parte: piden sueldo fijo en vez de porcentaje. En sectores como Chillancito y Barrio Norte circularon pocas micros con el validador funcionando; reporteros no pudieron pagar con la tarjeta en seis micros distintas.',
+            source: {
+              href: 'https://www.saladeprensa.cl/entre-paro-de-micros-y-fallos-en-el-sistema-lo-que-dejo-el-primer-dia-del-pago-electronico-en-las-calles-del-gran-concepcion/',
+              label: 'Sala de Prensa · 1-dic-2026',
+            },
+          },
+          {
+            date: '2-dic-2026',
+            title: 'Recarga de $580 a $25.000 y 505 comercios publicados',
+            detail:
+              'El buscador de mibusapp.cl publica 4 centros de atención (Concepción, Talcahuano, Tomé y San Pedro de la Paz) y 505 comercios de recarga, 50 de los cuales venden la tarjeta. Recarga mínima $580, máxima $25.000 y saldo máximo $50.000.',
+            source: {
+              href: 'https://mibusapp.cl/puntos-de-atencion/',
+              label: 'mibusapp.cl · consultado 2-dic-2026',
             },
           },
           {
@@ -103,20 +131,24 @@ export default function BusPay() {
       <Section title="Cómo se paga y se recarga">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            <strong>Tarjeta Gran Concepción Conectado.</strong> $1.550.
-            La tarjeta azul (tarifa regular) se vende en los comercios;
-            la de adulto mayor, solo en los centros de atención con
-            cédula de identidad
+            <strong>Tarjeta Gran Concepción Conectado.</strong> $1.550
+            (Meganoticias y un recuadro de Diario Concepción dicen
+            $1.500; el texto de Diario Concepción, BioBioChile y Canal 9,
+            $1.550). La tarjeta azul (tarifa regular) se vende en los
+            centros de atención y en 50 de los comercios; la de adulto
+            mayor (TAM, 65 años o más), solo en los centros de atención
+            con cédula de identidad
             (
             <SourceLink href="https://sabes.cl/2026/11/02/saldo-vinculado-al-run-y-negocios-de-barrio-como-puntos-de-recarga-otras-de-las-caracteristicas-que-traera-el-pago-electronico-para-el-gran-concepcion">
               Sabes · 2-nov-2026
             </SourceLink>
-            ).
+            ). Los estudiantes siguen con su TNE.
           </li>
           <li>
-            <strong>Tarjeta bancaria.</strong> Modalidad &ldquo;Viaja,
-            Acumula y Paga&rdquo;: los viajes del día se acumulan y se
-            cobran después.
+            <strong>Tarjeta bancaria, celular o reloj sin contacto.</strong>{' '}
+            Débito, crédito o prepago. Modalidad &ldquo;Viaja, Acumula y
+            Paga&rdquo;: los viajes del día se acumulan y se cobran
+            después.
           </li>
           <li>
             <strong>QR en BusApp.</strong> Se genera en la app tras
@@ -132,8 +164,11 @@ export default function BusPay() {
             <SourceLink href="https://mibusapp.cl/">mibusapp.cl</SourceLink>{' '}
             o en la app, en comercios con el cartel &ldquo;Recarga tu
             tarjeta aquí&rdquo; (pago con POS, efectivo o tarjeta
-            bancaria) y en tótems. Las fuentes dan 490 comercios (Canal 9,
-            23-nov) y 700 (Sabes, 2-nov): usar el mapa de Movired.
+            bancaria), en tótems y en los centros de atención. Mínimo
+            $580 (un pasaje), máximo $25.000 por recarga y saldo máximo
+            $50.000. El buscador de mibusapp.cl publicaba 505 comercios
+            el 2-dic-2026; la prensa daba 490 (Canal 9, 23-nov) y el
+            propio sitio dice &ldquo;más de 700&rdquo;.
           </li>
           <li>
             <strong>Saldo vinculado al RUN.</strong> Si se enrola la
@@ -143,8 +178,9 @@ export default function BusPay() {
         </ul>
         <KeyValueList
           items={[
-            ['Centros de atención', 'Concepción (Angol 564), Talcahuano (Thompson 7), Tomé (Ignacio Serrano 1225), San Pedro de la Paz (Lota 23, único operativo el 23-nov). Sabes cuenta también uno en Lota.'],
-            ['Biotrén', 'Sin integración al inicio por diferencias tecnológicas; se trabaja con EFE para "los próximos meses".'],
+            ['Centros de atención', 'Concepción (Angol 564), Talcahuano (Thompson 7), Tomé (Ignacio Serrano 1225) y San Pedro de la Paz (Lota 23). Lunes a viernes de 08:30 a 19:30; sábado, domingo y festivos de 9:00 a 14:00. Teléfono 600 600 0701. Sabes contaba también uno en Lota; mibusapp.cl no lo publica.'],
+            ['Tomé', 'Tarifa por tramo: se valida al subir (puerta delantera) y otra vez al bajar para que se cobre el tramo corto. Sin la segunda validación se cobra el viaje completo.'],
+            ['Biotrén', 'Sin integración al inicio por diferencias tecnológicas; se trabaja con EFE para "los próximos meses". La tarjeta BusApp no sirve en el Biotrén.'],
           ]}
         />
         <Sources>
@@ -157,11 +193,21 @@ export default function BusPay() {
           <SourceLink href="https://www.canal9.cl/episodios/2026/10/08/pago-electronico-en-gran-concepcion-seremi-de-transportes-detallo-fechas-uso-de-tarjetas-y-plan-de-fiscalizacion">
             Canal 9 · 8-oct-2026, Seremi: fechas, medios de pago, plan de fiscalización
           </SourceLink>
+          <SourceLink href="https://mibusapp.cl/puntos-de-atencion/">
+            mibusapp.cl · 2-dic-2026, Centros de atención, comercios, montos de recarga
+          </SourceLink>
+          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2026/11/30/marcha-blanca-pago-electronico-gran-concepcion.html">
+            Diario Concepción · 30-nov-2026, Horarios de los centros, TNE, tarjeta de adulto mayor
+          </SourceLink>
+          <SourceLink href="https://www.meganoticias.cl/nacional/537619-gran-concepcion-pago-electronico-tarjeta-transporte-donde-conseguir-30-11-2026.html">
+            Meganoticias · 30-nov-2026, Centros de atención y horarios
+          </SourceLink>
         </Sources>
         <PendingBanner>
-          <strong>Pendiente:</strong> montos mínimo y máximo de recarga,
-          saldo máximo, reembolso por pérdida y qué pasa si el validador
-          falla. No hay fuente publicada.
+          <strong>Pendiente:</strong> reembolso del saldo por pérdida y
+          qué pasa si el validador de la micro no funciona (¿se viaja
+          gratis, se paga en efectivo o hay que bajarse?). Ni mibusapp.cl
+          ni la seremi lo publican; desde el 1-mar-2027 importa.
         </PendingBanner>
       </Section>
 
@@ -183,6 +229,24 @@ export default function BusPay() {
           El 1-nov-2026, fecha que daba antes el perímetro, quedó
           superada: ese día solo partió la venta de tarjetas y la marcha
           blanca se fijó para el 1-dic.
+        </p>
+        <p>
+          La marcha blanca partió el <strong>martes 1-dic-2026</strong>{' '}
+          en cerca de 2.000 buses, con el subsecretario Martín Mackenna,
+          el seremi Henry Campos y el gobernador Sergio Giacaman
+          (
+          <SourceLink href="https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/">
+            El Conquistador · 1-dic-2026
+          </SourceLink>
+          ). Fue un arranque parcial: validadores que no cobraban, choferes
+          sin capacitación ni información, y paro parcial en las líneas
+          43 (Flota Las Lilas), 44 (Flota Centauro) y 63 (Rengo Lientur)
+          por el sueldo a porcentaje
+          (
+          <SourceLink href="https://www.saladeprensa.cl/entre-paro-de-micros-y-fallos-en-el-sistema-lo-que-dejo-el-primer-dia-del-pago-electronico-en-las-calles-del-gran-concepcion/">
+            Sala de Prensa · 1-dic-2026
+          </SourceLink>
+          ). En marcha blanca conviene llevar efectivo.
         </p>
         <PendingBanner>
           <strong>Pendiente:</strong> firma del contrato. En feb-2026 se
@@ -277,8 +341,17 @@ export default function BusPay() {
           </tr>
         </DataTable>
         <p className="text-[12px] text-muted-foreground">
-          Las tarifas rebajadas son las de la versión anterior del
-          artículo; no las reconfirmé en las notas de nov-2026.
+          Reconfirmadas en el arranque: $580 adulto, $290 persona mayor
+          y $190 estudiante con TNE; con la tarjeta de adulto mayor la
+          rebaja se aplica sola
+          (
+          <SourceLink href="https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/">
+            El Conquistador · 1-dic-2026
+          </SourceLink>
+          ,{' '}
+          <SourceLink href="https://mibusapp.cl/">mibusapp.cl</SourceLink>
+          ). mibusapp.cl agrega una tarifa básica de $0 con TNE, sin
+          explicar cuándo se aplica.
         </p>
         <PendingBanner>
           <strong>Pendiente:</strong> transbordo gratuito y tarifa
@@ -515,12 +588,35 @@ export default function BusPay() {
       </CollapsibleSection>
 
       <CollapsibleSection title="Cobertura del visor">
-        <p>
-          El visor no muestra hoy datos de BusPay. Las capas previstas
-          (insignia &ldquo;acepta BusPay&rdquo; en las rutas del
-          perímetro, centros de atención y comercios de recarga)
-          dependen de que la DTPR o el operador publiquen datos
-          abiertos.
+        <ul className="ml-5 list-disc space-y-1.5 text-[13px]">
+          <li>
+            <strong>Capa Recarga BusApp</strong> (
+            <a href="/?recarga=1" className={LINK}>abrir</a>): los 4
+            centros de atención con su horario y los comercios de
+            recarga, destacando los que venden la tarjeta. Sale del
+            buscador público de mibusapp.cl y se actualiza a diario; no
+            guarda el nombre de los locales, porque muchos son de
+            personas naturales.
+          </li>
+          <li>
+            <strong>Cerca de ti</strong>: con &ldquo;Mi ubicación&rdquo;
+            encendida, el visor muestra el paradero y el punto de recarga
+            más cercanos. La ubicación no sale del teléfono.
+          </li>
+          <li>
+            <strong>Ficha de cada recorrido</strong>: la tarifa dice qué
+            medios se aceptan según la fecha (efectivo o BusApp hasta el
+            28-feb-2027, solo electrónico después), avisa que no hay
+            transbordo ni integración con el Biotrén y lleva a los
+            puntos de recarga.
+          </li>
+        </ul>
+        <p className="text-[12px] text-muted-foreground">
+          Lo que falta para hacer más: qué micros tienen el validador
+          funcionando, reglas de transbordo y datos de validaciones por
+          línea. Ni la DTPR ni el operador los publican como datos
+          abiertos, y mibusapp.cl no declara una licencia para su
+          buscador.
         </p>
       </CollapsibleSection>
 
@@ -531,10 +627,11 @@ export default function BusPay() {
           <li>ID de licitación en MercadoPublico.cl y las 5 oferentes no adjudicadas.</li>
           <li>Comunas efectivas: 9 en prensa reciente vs 11 en Subtrans (Coronel y Lota).</li>
           <li>Esquema de liquidación a operadores.</li>
-          <li>Tarifas rebajadas (TNE y adulto mayor) reconfirmadas con el operador.</li>
-          <li>Diferencial tarjeta vs efectivo, transbordo y integración con Biotrén.</li>
+          <li>Transbordo e integración con Biotrén.</li>
           <li>Conducta ante validador caído y monto de multas por evasión.</li>
-          <li>Recarga mínima y máxima, saldo máximo y reembolso por pérdida.</li>
+          <li>Reembolso del saldo por pérdida o robo.</li>
+          <li>Precio de la tarjeta: $1.550 en la mayoría de las fuentes, $1.500 en Meganoticias.</li>
+          <li>Licencia de uso de los datos del buscador de mibusapp.cl.</li>
           <li>Texto del decreto de adjudicación.</li>
         </ul>
       </CollapsibleSection>
@@ -550,8 +647,8 @@ export default function BusPay() {
           <li><a href="/wiki/sobre-este-wiki" className={LINK}>Sobre este wiki</a></li>
         </ul>
         <p className="text-[12px]">
-          Para aportar un dato (ID de licitación, razón social, red de
-          recarga):{' '}
+          Para aportar un dato (ID de licitación, razón social, reglas
+          de transbordo):{' '}
           <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/buspay.tsx">
             pull request en GitHub
           </SourceLink>

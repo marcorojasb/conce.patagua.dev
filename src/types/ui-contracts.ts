@@ -59,6 +59,8 @@ export interface MapLayersState {
   greenspace: boolean;
   schools: boolean;
   corridors: boolean;
+  /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
+  recharge: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -163,7 +165,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -366,6 +368,8 @@ export interface RouteDetailSheetProps {
   membership: { onMap: boolean; hiddenByFilter: boolean; onAdd: () => void; onRemove: () => void };
   onFocusRoute: () => void;
   onSelectStop: (id: string) => void;
+  /** "Dónde recargar" en Tarifa: enciende la capa Recarga BusApp. */
+  onShowRecharge: () => void;
 }
 
 export interface StopDetailSheetProps {
@@ -414,6 +418,8 @@ export interface PlannerPanelProps {
   onSearchAllChange: (value: boolean) => void;
   linesOnMap: number;
   onPick: (target: 'a' | 'b') => void;
+  /** Pone A o B en la ubicación del usuario (la pide si está apagada). */
+  onUseMyLocation: (target: 'a' | 'b') => void;
   onCancelPick: () => void;
   onClear: () => void;
   onSelectRoute: (id: string) => void;

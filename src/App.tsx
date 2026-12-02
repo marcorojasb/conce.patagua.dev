@@ -10,6 +10,7 @@ import { MapHints } from '@/components/map-hints';
 import { MapLayerControl } from '@/components/map-layer-control';
 import { MapLegend } from '@/components/map-legend';
 import { MicrosSlot } from '@/components/micros-slot';
+import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
@@ -32,6 +33,13 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { getMapViewport } from '@/lib/map-viewport';
+import {
+  getMyLocation,
+  inGranConcepcion,
+  MY_LOCATION_ERROR_TEXT,
+  subscribeMyLocation,
+  type MyLocationState,
+} from '@/lib/my-location';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { cn } from '@/lib/utils';
 import type { InvalidRef } from '@/lib/view-state';
@@ -43,6 +51,7 @@ import { buildSimulationRoutes } from '@/realtime/simulated-vehicles';
 import { useSimulationControl } from '@/realtime/use-simulated-vehicles';
 import type {
   DirectionId,
+  LatLng,
   LoadableLayer,
   MapFocus,
   MapLayersState,
@@ -60,7 +69,7 @@ const DESKTOP_QUERY = '(min-width: 768px)';
 const NOTICE_MS = 8_000;
 const EMPTY_IDS = new Set<string>();
 const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
-const NO_RETRIES: Record<LoadableLayer, number> = { coverage: 0, cycleways: 0, greenspace: 0, schools: 0 };
+const NO_RETRIES: Record<LoadableLayer, number> = { coverage: 0, cycleways: 0, greenspace: 0, schools: 0, recharge: 0 };
 
 function subscribeDesktop(listener: () => void): () => void {
   const query = window.matchMedia(DESKTOP_QUERY);
@@ -115,6 +124,34 @@ function useNotices() {
   return { notice: current, push, dismiss };
 }
 
+function myLocationOn(): boolean {
+  return getMyLocation().status === 'on';
+}
+
+/**
+ * Lo que "Mi ubicación" le dice a la persona fuera del botón: el error (sin
+ * permiso, sin señal) como aviso sobre el mapa, y que está fuera del Gran
+ * Concepción cuando el mapa no la sigue por eso. Al encenderla se esconde la
+ * tarjeta de inicio. Devuelve si está encendida (no cambia con cada posición).
+ */
+function useMyLocationNotices(pushNotice: (text: string) => void, hideWelcome: () => void): boolean {
+  useEffect(() => {
+    let prev: MyLocationState = getMyLocation();
+    let warnedSession = 0;
+    return subscribeMyLocation(() => {
+      const next = getMyLocation();
+      if (next.status === 'error' && prev.status !== 'error' && next.error) pushNotice(MY_LOCATION_ERROR_TEXT[next.error]);
+      if (next.status === 'locating' && prev.status !== 'locating') hideWelcome();
+      if (next.fix && next.follow && warnedSession !== next.session && !inGranConcepcion(next.fix.lat, next.fix.lng)) {
+        warnedSession = next.session;
+        pushNotice('Estás fuera del Gran Concepción: el mapa no te sigue');
+      }
+      prev = next;
+    });
+  }, [pushNotice, hideWelcome]);
+  return useSyncExternalStore(subscribeMyLocation, myLocationOn, myLocationOn);
+}
+
 export default function App() {
   const routesVersion = useRoutesVersion();
   const [theme, toggleTheme] = useTheme();
@@ -128,6 +165,7 @@ export default function App() {
   const hideWelcome = welcome.hide;
   const notices = useNotices();
   const pushNotice = notices.push;
+  const locationOn = useMyLocationNotices(pushNotice, hideWelcome);
 
   // ── Líneas en el mapa ─────────────────────────────────────────────────────
   const visibleIds = useMemo(() => {
@@ -201,6 +239,7 @@ export default function App() {
   const cycleways = useLayerStatus();
   const greenspace = useLayerStatus();
   const schools = useLayerStatus();
+  const recharge = useLayerStatus();
   const [retryKeys, setRetryKeys] = useState(NO_RETRIES);
   const [airRetryKey, setAirRetryKey] = useState(0);
   const airQuality = useAirQuality(prefs.layers.airQuality, airRetryKey);
@@ -210,8 +249,9 @@ export default function App() {
       cycleways: cycleways.controls,
       greenspace: greenspace.controls,
       schools: schools.controls,
+      recharge: recharge.controls,
     }),
-    [coverage.controls, cycleways.controls, greenspace.controls, schools.controls],
+    [coverage.controls, cycleways.controls, greenspace.controls, schools.controls, recharge.controls],
   );
   const layerStatus = useMemo(
     () => ({
@@ -219,9 +259,10 @@ export default function App() {
       cycleways: cycleways.status,
       greenspace: greenspace.status,
       schools: schools.status,
+      recharge: recharge.status,
       airQuality: { stations: airQuality.stations.length, loading: airQuality.loading, error: airQuality.error },
     }),
-    [coverage.status, cycleways.status, greenspace.status, schools.status, airQuality],
+    [coverage.status, cycleways.status, greenspace.status, schools.status, recharge.status, airQuality],
   );
   const onRetryLayer = useCallback((layer: LoadableLayer | 'airQuality') => {
     if (layer === 'airQuality') setAirRetryKey((k) => k + 1);
@@ -274,6 +315,7 @@ export default function App() {
     networkIds,
     routesVersion,
     onSelectRoute: onSelectRouteFromList,
+    onNotice: pushNotice,
   });
   const plannerOnMap = useMemo(
     () => ({ a: prefs.planner.a, b: prefs.planner.b, midpoint: planner.midpoint }),
@@ -352,6 +394,19 @@ export default function App() {
     pushNotice('Toca un paradero para ver sus llegadas en vivo');
   }, [hideWelcome, setPrefs, pushNotice]);
   const onSearch = useCallback(() => setCommandOpen(true), []);
+  // "Dónde recargar" (ficha de recorrido) y "Cerca de ti": la capa de
+  // recarga encendida; desde "Cerca de ti", además, el mapa sobre el punto.
+  const onShowRecharge = useCallback(() => {
+    setPrefs((p) => ({ layers: { ...p.layers, recharge: true } }));
+    pushNotice('Recarga BusApp: centros de atención y comercios en el mapa');
+  }, [setPrefs, pushNotice]);
+  const onShowRechargePoint = useCallback(
+    (point: LatLng) => {
+      setPrefs((p) => ({ layers: { ...p.layers, recharge: true } }));
+      flyMapTo({ kind: 'point', lat: point.lat, lng: point.lng, zoom: 17 });
+    },
+    [setPrefs],
+  );
 
   // Barra lateral: acoplada en escritorio (estado local); en móvil es una
   // capa transitoria del historial, así Atrás y Escape la cierran.
@@ -412,7 +467,13 @@ export default function App() {
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
-    surfaceOpen || showWelcome || !!notices.notice || !!pickHint || !!operatingHint || !!plannerPointsHint;
+    surfaceOpen ||
+    showWelcome ||
+    locationOn ||
+    !!notices.notice ||
+    !!pickHint ||
+    !!operatingHint ||
+    !!plannerPointsHint;
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
@@ -499,6 +560,16 @@ export default function App() {
                   onDismissNotice={notices.dismiss}
                 />
               </div>
+              {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
+              {!(surfaceOpen && !isDesktop) && (
+                <div className="pointer-events-auto max-w-full">
+                  <NearbyCard
+                    onSelectStop={onSelectStopFromList}
+                    onShowRecharge={onShowRechargePoint}
+                    onPlanFrom={planner.onPlanFrom}
+                  />
+                </div>
+              )}
               {showWelcome && (
                 <div className="pointer-events-auto max-w-full animate-fade-in">
                   <WelcomeCard
@@ -552,6 +623,7 @@ export default function App() {
         onSetLineVisible={onSetLineVisible}
         onShowOperatorRoutes={onShowOperatorRoutes}
         onShowGpsOnMap={onShowGpsOnMap}
+        onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
         onError={closeSurface}
