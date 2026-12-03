@@ -1,5 +1,6 @@
-// Colores fijos del canvas del mapa por tema. `land` es la tierra de las
-// teselas Esri Light/Dark Gray Base (medida); `live`, `stale` y `land`
+// Colores fijos del canvas del mapa por tema. `land` es la tierra del mapa
+// base (basemap-style.ts la pinta con este color; es la que se midió en las
+// teselas Esri Light/Dark Gray Base, que quedan de respaldo); `live`, `stale` y `land`
 // repiten --live, --stale y --map-land de src/index.css, porque el canvas no
 // lee variables CSS (map-theme.test.ts comprueba que sigan iguales). En
 // oscuro son el color exacto de las tripletas enteras de index.css

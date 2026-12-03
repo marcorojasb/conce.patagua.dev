@@ -136,8 +136,9 @@ function MyLocationMarker({ surfaceOpen }: { surfaceOpen: boolean }) {
   return null;
 }
 
+// 42 px con el borde, como los bloques del riel y el zoom de abajo.
 const BTN_CLASS =
-  'surface-control pointer-events-auto size-10 rounded-lg p-0 text-foreground [&_svg]:size-[18px]';
+  'surface-control pointer-events-auto size-[42px] rounded-lg p-0 text-foreground md:size-[42px] [&_svg]:size-[18px]';
 const BTN_ON = 'border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background';
 
 function LocateButton({ surfaceOpen }: { surfaceOpen: boolean }) {

@@ -89,9 +89,16 @@ function buildSources(): Source[] {
       license: 'Open Database License (ODbL)',
     },
     {
-      title: 'Esri · Gray Canvas basemaps',
+      title: 'OpenFreeMap · mapa base vectorial',
       detail:
-        'Tiles del mapa base, en versiones clara (Light Gray Canvas) y oscura (Dark Gray Canvas), más su capa de rótulos (Gray Reference: comunas, lugares y calles). Cambia automáticamente con el tema de la app. Se usa en lugar de CARTO porque sus basemaps gratuitos exigen API key desde 2026.',
+        'Teselas vectoriales del mapa base (esquema OpenMapTiles, hechas con datos de OpenStreetMap y renovadas cada semana), dibujadas en el navegador con MapLibre GL y un estilo propio en gris, claro u oscuro según el tema: calles, barrios, agua, parques y edificios, nítidos hasta el zoom 19. Sin clave ni cuota.',
+      link: { href: 'https://openfreemap.org/', label: 'openfreemap.org' },
+      license: 'OpenFreeMap © OpenMapTiles · datos © OpenStreetMap (ODbL)',
+    },
+    {
+      title: 'Esri · Gray Canvas (respaldo)',
+      detail:
+        'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',
       link: { href: 'https://www.esri.com/en-us/arcgis/products/arcgis-online/overview', label: 'esri.com' },
       license: 'OpenStreetMap contributors © Esri · HERE, Garmin',
     },

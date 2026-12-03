@@ -20,6 +20,11 @@ const budgets: Array<{ pattern: RegExp; maxBytes: number; maxGzipBytes: number; 
   { pattern: /gtfs-stop-frequency.*\.js$/, maxBytes: 1_175 * KB, maxGzipBytes: 77 * KB, label: 'GTFS stop frequency' },
   { pattern: /gtfs-stop-services.*\.js$/, maxBytes: 5_600 * KB, maxGzipBytes: 360 * KB, label: 'GTFS stop services' },
   { pattern: /greenspace.*\.js$/, maxBytes: 1_500 * KB, maxGzipBytes: 230 * KB, label: 'green spaces' },
+  // Mapa base vectorial: MapLibre GL 6 (~1.050 KB, 292 KB gzip) y su worker
+  // (538 KB, 154 KB gzip), cargados después del mapa (map/basemap-layer.tsx).
+  // Es la librería entera: el tope solo deja margen para subir de versión.
+  { pattern: /^basemap-gl-.*\.js$/, maxBytes: 1_150 * KB, maxGzipBytes: 320 * KB, label: 'MapLibre basemap' },
+  { pattern: /^maplibre-gl-worker-.*\.mjs$/, maxBytes: 600 * KB, maxGzipBytes: 175 * KB, label: 'MapLibre worker' },
 ];
 
 function budgetFor(file: string): { maxBytes: number; maxGzipBytes: number; label: string } {
@@ -30,7 +35,7 @@ function budgetFor(file: string): { maxBytes: number; maxGzipBytes: number; labe
   };
 }
 
-const jsFiles = readdirSync(ASSETS_DIR).filter((file) => file.endsWith('.js'));
+const jsFiles = readdirSync(ASSETS_DIR).filter((file) => file.endsWith('.js') || file.endsWith('.mjs'));
 const failures: string[] = [];
 
 for (const file of jsFiles) {
