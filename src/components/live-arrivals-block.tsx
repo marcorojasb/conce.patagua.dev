@@ -276,9 +276,9 @@ function ArrivalRow({
           <StatusChip
             tone="muted"
             className="mt-0.5"
-            title={`Su viaje sale a las ${waiting} desde la cabecera. La fuente le da minutos de llegada como si ya viniera; el visor no los muestra hasta que salga.`}
+            title={`La fuente le da minutos de llegada como si ya viniera; el visor no los muestra hasta que salga a las ${waiting}.`}
           >
-            aún no sale
+            aún no sale de la cabecera
           </StatusChip>
         )}
         {/* Puede ocupar dos líneas: la patente no se pierde en pantallas angostas. */}

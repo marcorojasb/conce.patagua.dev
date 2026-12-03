@@ -427,8 +427,12 @@ describe('micros que todavía no salen de la cabecera', () => {
     // La de 19:00 "llegaba" a las 18:48, antes de salir: pasadas las 18:50 no se da por pasada.
     const nineteen = snap.arrivals[2];
     expect(isGone(nineteen, at('1852'))).toBe(false);
-    // Una vez que sale, su dato viejo ya no vale y sí se da por pasada.
-    expect(isGone(nineteen, at('1901'))).toBe(true);
-    expect(notDepartedYet(nineteen, at('1901'))).toBe(false);
+    // Recién salida sigue con su hora de salida hasta la consulta siguiente:
+    // la fila no desaparece y vuelve.
+    expect(isGone(nineteen, at('1901'))).toBe(false);
+    expect(notDepartedYet(nineteen, at('1901'))).toBe(true);
+    // Pasada la tolerancia, su dato viejo ya no vale y sí se da por pasada.
+    expect(isGone(nineteen, at('1903'))).toBe(true);
+    expect(notDepartedYet(nineteen, at('1903'))).toBe(false);
   });
 });

@@ -207,9 +207,14 @@ export function tripDeparture(tripId: string | null, fetchedAt: number): number 
   return Math.round(fetchedAt + delta * 60_000);
 }
 
-/** El viaje todavía no sale de su cabecera: sus minutos de llegada no valen. */
+/**
+ * El viaje todavía no sale de su cabecera: sus minutos de llegada no valen. Se
+ * sostiene hasta PASSED_TOLERANCE_MS después de la hora de salida, igual que una
+ * llegada: el dato es de la consulta anterior (cada 30 s) y la fila no debe
+ * desaparecer justo al salir para volver con la consulta siguiente.
+ */
 export function notDepartedYet(arrival: Pick<LiveArrival, 'departsAt'>, now: number): boolean {
-  return arrival.departsAt != null && arrival.departsAt > now;
+  return arrival.departsAt != null && arrival.departsAt > now - PASSED_TOLERANCE_MS;
 }
 
 /** "19:00", hora de Chile. */
@@ -315,7 +320,7 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
 
 /** Ya pasó por el paradero; una micro que todavía no sale de la cabecera no. */
 export function isGone(arrival: LiveArrival, now: number): boolean {
-  return arrival.arrivalAt < now - PASSED_TOLERANCE_MS && !notDepartedYet(arrival, now);
+  return arrivalOrder(arrival) < now - PASSED_TOLERANCE_MS;
 }
 
 /** Minutos que faltan: redondeado, nunca negativo. */

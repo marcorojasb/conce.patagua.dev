@@ -21,8 +21,8 @@ export interface OppositeStop {
  * El paradero más cercano (≤ 60 m) donde paran, en el sentido contrario, las
  * líneas que aquí paran en un solo sentido. Si hay varios, el que comparten más
  * líneas y luego el más cercano. Null si no hay ninguno: una línea que en este
- * punto para en los dos sentidos no cuenta, y en calles de un solo sentido el
- * regreso suele ir por otra.
+ * punto para en los dos sentidos no cuenta, tampoco el paradero donde termina el
+ * otro sentido, y en calles de un solo sentido el regreso suele ir por otra.
  */
 export function findOppositeStop(stopId: string, routes: readonly Route[]): OppositeStop | null {
   const candidates = new Map<string, OppositeStop>();
@@ -34,7 +34,8 @@ export function findOppositeStop(stopId: string, routes: readonly Route[]): Oppo
     if (!other || other.stops.some((s) => s.id === stopId)) continue;
     const origin = here.stops.find((s) => s.id === stopId)!;
     let best: { stop: Stop; distanceM: number } | null = null;
-    for (const stop of other.stops) {
+    // El último paradero del otro sentido no cuenta: ahí la micro termina y solo se baja.
+    for (const stop of other.stops.slice(0, -1)) {
       const distanceM = distanceMeters([origin.lat, origin.lng], [stop.lat, stop.lng]);
       if (distanceM <= OPPOSITE_STOP_MAX_M && (!best || distanceM < best.distanceM)) best = { stop, distanceM };
     }

@@ -23,7 +23,9 @@ import {
   liveServiceLabel,
   liveStopCode,
   liveView,
+  formatDeparture,
   minutesUntil,
+  notDepartedYet,
   type LiveArrival,
 } from '@/realtime/live-arrivals';
 import { getMyLocation, setMyLocationFollow, subscribeMyLocation } from '@/lib/my-location';
@@ -178,6 +180,10 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
   );
 }
 
+function waitingAt(arrival: LiveArrival, now: number): string | null {
+  return arrival.departsAt != null && notDepartedYet(arrival, now) ? formatDeparture(arrival.departsAt) : null;
+}
+
 interface LineArrivals {
   code: string;
   color: string;
@@ -226,23 +232,33 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
               <span className="tabular-nums">
                 {line.arrivals.map((arrival, i) => {
                   const minutes = minutesUntil(arrival, now);
+                  // Las que esperan en la cabecera van con su hora de salida, no
+                  // con los minutos que les da la fuente (ver tripDeparture).
+                  const waiting = waitingAt(arrival, now);
+                  const next = line.arrivals[i + 1];
+                  const unit = !waiting && minutes > 0 && (!next || waitingAt(next, now) != null);
                   return (
                     <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
                       {i > 0 && ', '}
-                      <span
-                        data-realtime={arrival.realtime ? 'gps' : 'estimate'}
-                        className={cn('font-semibold', arrival.realtime && !stale ? 'text-live' : 'text-foreground')}
-                      >
-                        {arrival.realtime ? '' : '~'}
-                        {minutes === 0 ? 'ahora' : minutes}
-                      </span>
-                      {!arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+                      {waiting ? (
+                        <span data-realtime="waiting" className="font-semibold text-foreground">
+                          sale {waiting}
+                          <span className="sr-only"> (aún no sale de la cabecera)</span>
+                        </span>
+                      ) : (
+                        <span
+                          data-realtime={arrival.realtime ? 'gps' : 'estimate'}
+                          className={cn('font-semibold', arrival.realtime && !stale ? 'text-live' : 'text-foreground')}
+                        >
+                          {arrival.realtime ? '' : '~'}
+                          {minutes === 0 ? 'ahora' : minutes}
+                        </span>
+                      )}
+                      {!waiting && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+                      {unit && <span className="text-muted-foreground"> min</span>}
                     </span>
                   );
                 })}
-                {minutesUntil(line.arrivals[line.arrivals.length - 1], now) > 0 && (
-                  <span className="text-muted-foreground"> min</span>
-                )}
               </span>
             </li>
           ))}
