@@ -13,9 +13,8 @@
 import { directionCode } from '@/lib/route-labels';
 import { gpsTooltipLine } from '@/lib/vehicle-labels';
 import {
-  formatDeparture,
+  departureLabel,
   gpsArrivals,
-  notDepartedYet,
   type LiveArrival,
   type LiveServiceMatch,
   type LiveView,
@@ -77,8 +76,8 @@ function toMapVehicle(
     bearing: number | null;
     plate: string | null;
     ageMs: number;
-    /** "19:00" si su viaje todavía no sale de la cabecera. */
-    departsAt?: string | null;
+    /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera. */
+    departure?: string | null;
   },
 ): MapVehicle {
   const code = directionCode(route, directionId);
@@ -98,7 +97,7 @@ function toMapVehicle(
       destination: destinationOf(route, directionId),
       ageMs: v.ageMs,
       plate: v.plate,
-      departsAt: v.departsAt,
+      departure: v.departure,
     }),
   };
 }
@@ -135,10 +134,10 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   };
 
   const stop = input.stop && input.stop.ageMs <= GPS_MAX_AGE_MS ? input.stop : null;
-  const fromStop: Array<{ match: LiveServiceMatch; arrival: StopGpsArrivals['arrivals'][number]; id: string; departsAt: string | null }> = [];
+  const fromStop: Array<{ match: LiveServiceMatch; arrival: StopGpsArrivals['arrivals'][number]; id: string; departure: string | null }> = [];
   // Salida de las que esperan en la cabecera según el paradero, por id: si la
   // misma micro llega por su línea con un dato más nuevo, no pierde el rótulo.
-  const waitingById = new Map<string, string>();
+  const departureById = new Map<string, string>();
   for (const arrival of stop?.arrivals ?? []) {
     const match = input.liveServices.get(arrival.route);
     if (!match) continue;
@@ -146,29 +145,30 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
     const id = arrival.plate
       ? `${arrival.route}:${direction}#${arrival.plate}`
       : `${arrival.route}:${direction}#viaje-${arrival.tripId ?? arrival.arrivalAt}`;
-    const departsAt = arrival.departsAt != null && notDepartedYet(arrival, now) ? formatDeparture(arrival.departsAt) : null;
-    if (departsAt) waitingById.set(id, departsAt);
-    fromStop.push({ match, arrival, id, departsAt });
+    const departure = departureLabel(arrival, now);
+    if (departure) departureById.set(id, departure);
+    fromStop.push({ match, arrival, id, departure });
   }
 
   for (const v of gpsVehiclesForMap(input.byService, now)) {
     const target = input.routeByPair.get(`${v.service}:${v.direction}`);
     const route = target ? input.routesById.get(target.routeId) : undefined;
     if (!target || !route) continue;
-    add(toMapVehicle(route, target.directionId, { ...v, departsAt: waitingById.get(v.id) ?? null }), v.plate, v.ageMs);
+    add(toMapVehicle(route, target.directionId, { ...v, departure: departureById.get(v.id) ?? null }), v.plate, v.ageMs);
   }
 
-  for (const { match, arrival, id, departsAt } of fromStop) {
+  const stopAgeMs = stop?.ageMs ?? 0;
+  for (const { match, arrival, id, departure } of fromStop) {
     const vehicle = toMapVehicle(match.route, match.direction.directionId, {
       id,
       lat: arrival.position.lat,
       lng: arrival.position.lng,
       bearing: null,
       plate: arrival.plate,
-      ageMs: stop!.ageMs,
-      departsAt,
+      ageMs: stopAgeMs,
+      departure,
     });
-    add(vehicle, arrival.plate, stop!.ageMs);
+    add(vehicle, arrival.plate, stopAgeMs);
   }
   return out;
 }

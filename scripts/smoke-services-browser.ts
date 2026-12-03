@@ -595,7 +595,7 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     await waitForBody(page, /fuente no oficial/, 'live arrivals source disclaimer');
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
-    await waitForBody(page, /aún no sale[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
+    await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
     // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
     if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
       fail('Expected the open stop to be drawn as exactly one active stop marker.');
