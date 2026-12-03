@@ -33,8 +33,8 @@ describe('textos del tooltip de una micro', () => {
     );
     // Su viaje todavía no sale de la cabecera.
     expect(
-      gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 10_000, plate: null, departsAt: '19:00' }),
-    ).toBe('201 hacia Concepción · aún no sale (sale 19:00) · GPS hace 10 s');
+      gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 10_000, plate: null, departure: 'sale 19:00' }),
+    ).toBe('201 hacia Concepción · en cabecera, sale 19:00 · GPS hace 10 s');
   });
 
   it('estimada: siempre dice que es según el programa, nunca GPS', () => {

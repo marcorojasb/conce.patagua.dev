@@ -13,13 +13,12 @@ import {
   DIRECTION_LABEL,
   LIVE_CLOCK_TICK_MS,
   STALE_AFTER_MS,
+  departureLabel,
   formatAge,
-  formatDeparture,
   indexLiveServices,
   liveServiceLabel,
   liveView,
   minutesUntil,
-  notDepartedYet,
   onlyUntrackedLines,
   servicesWithoutGps,
   type LiveArrival,
@@ -252,7 +251,7 @@ function ArrivalRow({
   const minutes = minutesUntil(arrival, now);
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
-  const waiting = arrival.departsAt != null && notDepartedYet(arrival, now) ? formatDeparture(arrival.departsAt) : null;
+  const departure = departureLabel(arrival, now);
   const details = [
     match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
@@ -267,15 +266,15 @@ function ArrivalRow({
       <div className="min-w-0">
         <div className="truncate text-sm font-medium">{towards(match, arrival.direction)}</div>
         {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
-        {(!arrival.realtime || waiting) && (
+        {(!arrival.realtime || departure) && (
           <div className="mt-0.5 flex flex-wrap gap-1">
             {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
-            {waiting && (
+            {departure && (
               <StatusChip
                 tone="muted"
-                title={`La fuente le da minutos de llegada como si ya viniera; el visor no los muestra hasta que salga a las ${waiting}.`}
+                title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
               >
-                aún no sale de la cabecera
+                en cabecera
               </StatusChip>
             )}
           </div>
@@ -288,10 +287,10 @@ function ArrivalRow({
       <div
         className={cn(
           'text-right text-[15px] font-semibold tabular-nums',
-          arrival.realtime && !stale && !waiting ? 'text-live' : 'text-foreground',
+          arrival.realtime && !stale && !departure ? 'text-live' : 'text-foreground',
         )}
       >
-        {waiting ? `sale ${waiting}` : minutes === 0 ? 'llegando' : `${minutes} min`}
+        {departure ?? (minutes === 0 ? 'llegando' : `${minutes} min`)}
       </div>
     </li>
   );

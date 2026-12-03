@@ -23,9 +23,8 @@ import {
   liveServiceLabel,
   liveStopCode,
   liveView,
-  formatDeparture,
+  departureLabel,
   minutesUntil,
-  notDepartedYet,
   type LiveArrival,
 } from '@/realtime/live-arrivals';
 import { getMyLocation, setMyLocationFollow, subscribeMyLocation } from '@/lib/my-location';
@@ -180,10 +179,6 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
   );
 }
 
-function waitingAt(arrival: LiveArrival, now: number): string | null {
-  return arrival.departsAt != null && notDepartedYet(arrival, now) ? formatDeparture(arrival.departsAt) : null;
-}
-
 interface LineArrivals {
   code: string;
   color: string;
@@ -234,15 +229,15 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                   const minutes = minutesUntil(arrival, now);
                   // Las que esperan en la cabecera van con su hora de salida, no
                   // con los minutos que les da la fuente (ver tripDeparture).
-                  const waiting = waitingAt(arrival, now);
+                  const departure = departureLabel(arrival, now);
                   const next = line.arrivals[i + 1];
-                  const unit = !waiting && minutes > 0 && (!next || waitingAt(next, now) != null);
+                  const unit = !departure && minutes > 0 && (!next || departureLabel(next, now) != null);
                   return (
                     <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
                       {i > 0 && ', '}
-                      {waiting ? (
+                      {departure ? (
                         <span data-realtime="waiting" className="font-semibold text-foreground">
-                          en cabecera, sale {waiting}
+                          en cabecera, {departure}
                         </span>
                       ) : (
                         <span
@@ -253,7 +248,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                           {minutes === 0 ? 'ahora' : minutes}
                         </span>
                       )}
-                      {!waiting && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+                      {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
                       {unit && <span className="text-muted-foreground"> min</span>}
                     </span>
                   );

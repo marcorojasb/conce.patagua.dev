@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from 'react';
 import {
   Accessibility,
   ArrowDownToDot,
-  ArrowLeftRight,
   ArrowRight,
   ArrowUpFromDot,
   ChevronRight,
@@ -136,6 +135,9 @@ export function StopDetailSheet({
     >
       <AccessibilityBadges stop={stop} />
 
+      {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
+      {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
+
       {/* Todo paradero GTFS tiene bloque: si sus líneas no se siguen en vivo, App no consulta y el bloque lo dice. */}
       {liveStopCode(stop.id) && (
         <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={onShowGpsOnMap} />
@@ -145,7 +147,6 @@ export function StopDetailSheet({
         <>
           <NextStopServicesBlock stopId={stop.id} routes={routes} enabled />
           <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
-          {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
         </>
       ) : (
         <Notice icon={<Info />}>
@@ -295,17 +296,16 @@ function OppositeStopRow({
       <button
         type="button"
         onClick={() => onSelectStop(opposite.stop.id)}
-        className="flex w-full items-center gap-2 rounded-md border border-dashed bg-card p-2.5 text-left transition-colors hover:bg-accent focus-ring"
+        className="group -mt-2 flex w-full items-center gap-2 border-b pb-2.5 text-left focus-ring"
       >
-        <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">Al frente: {opposite.stop.name}</div>
-          <div className="text-[11px] leading-snug text-muted-foreground">
-            {which} en el otro sentido{destination ? `, hacia ${destination}` : ''} · a{' '}
-            {Math.round(opposite.distanceM)} m
+          <div className="text-[11px] leading-snug text-muted-foreground tabular-nums">
+            {which} en el otro sentido{destination ? `, hacia ${destination}` : ''} ·{' '}
+            <span className="whitespace-nowrap">a {Math.round(opposite.distanceM)} m</span>
           </div>
         </div>
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
       </button>
     </section>
   );
