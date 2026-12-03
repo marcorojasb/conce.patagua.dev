@@ -161,8 +161,10 @@ describe('buildGpsMapVehicles', () => {
     const vehicles = buildGpsMapVehicles(input(lines, state, NOW, stop));
     expect(vehicles).toHaveLength(6);
     expect(vehicles.filter((v) => v.id === '24F:R#PRUE51')).toHaveLength(1);
-    expect(vehicles.find((v) => v.id === '24F:R#PRUE51')).toMatchObject({ lat: -36.823, lng: -73.049, bearing: null });
-    expect(vehicles.find((v) => v.id === '24F:R#PRUE53')).toMatchObject({ lat: -36.842, stale: false });
+    // La posición es la del paradero, pero conserva el rumbo del reporte de la línea (20 s, no viejo).
+    expect(vehicles.find((v) => v.id === '24F:R#PRUE51')).toMatchObject({ lat: -36.823, lng: -73.049, bearing: 239 });
+    // El reporte de 4 min ya era viejo: su rumbo no se arrastra.
+    expect(vehicles.find((v) => v.id === '24F:R#PRUE53')).toMatchObject({ lat: -36.842, stale: false, bearing: null });
     expect(vehicles.find((v) => v.id === '30E:R#PRUE30')).toMatchObject({
       kind: 'gps',
       routeId: byCode('30QE').id,
@@ -171,9 +173,44 @@ describe('buildGpsMapVehicles', () => {
     });
     expect(vehicles.some((v) => v.id.includes('PRUE99'))).toBe(false);
 
+    // Una que espera en la cabecera se dibuja en su GPS, y el rótulo dice cuándo sale.
+    const waiting = buildGpsMapVehicles(
+      input(lines, state, NOW, {
+        ...stop,
+        arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE50', departsAt: NOW + 15 * 60_000 })],
+      }),
+    ).find((v) => v.id === '30E:R#PRUE50');
+    expect(waiting?.tooltip).toMatch(/^30E hacia .+ · en cabecera, sale 13:11 · GPS hace 10 s · patente PRUE50$/);
+
     // Si el dato del paradero es más viejo, se queda la posición de /api/route-vehicles.
     const older = buildGpsMapVehicles(input(lines, state, NOW, { ...stop, ageMs: 60_000 }));
     expect(older.find((v) => v.id === '24F:R#PRUE51')).toMatchObject({ lat: -36.8221, bearing: 239 });
+  });
+
+  it('el rumbo solo se hereda del mismo sentido; el rótulo de salida sobrevive al dato más nuevo de la línea', () => {
+    const { state } = polled(lines, NOW);
+    // PRUE51 va en el 24F de regreso (rumbo 239); el paradero la da en el otro sentido, esperando su próximo viaje.
+    const otherWay = buildGpsMapVehicles(
+      input(lines, state, NOW, {
+        ageMs: 10_000,
+        stale: false,
+        arrivals: [arrival({ route: '24F', direction: 'I', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
+      }),
+    );
+    expect(otherWay.filter((v) => v.id.endsWith('#PRUE51'))).toHaveLength(1);
+    expect(otherWay.find((v) => v.id === '24F:I#PRUE51')).toMatchObject({ bearing: null });
+
+    // Mismo sentido, pero el reporte de la línea (20 s) es más nuevo que el del paradero (60 s): queda
+    // el de la línea, con su posición y rumbo, y sigue diciendo que está en la cabecera.
+    const kept = buildGpsMapVehicles(
+      input(lines, state, NOW, {
+        ageMs: 60_000,
+        stale: false,
+        arrivals: [arrival({ route: '24F', direction: 'R', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
+      }),
+    ).find((v) => v.id === '24F:R#PRUE51');
+    expect(kept).toMatchObject({ lat: -36.8221, bearing: 239 });
+    expect(kept?.tooltip).toMatch(/en cabecera, sale 13:11/);
   });
 
   it('las del paradero envejecen igual: viejas pasados 2 min y fuera pasados 5 min', () => {

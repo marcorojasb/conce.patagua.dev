@@ -3,13 +3,17 @@ import {
   INITIAL_LIVE_STATE,
   applyFailure,
   applySnapshot,
+  departureLabel,
   formatAge,
+  formatDeparture,
   gpsArrivals,
   htmlToText,
+  isGone,
   liveView,
   minutesFromLabel,
   minutesUntil,
   nextPollDelay,
+  notDepartedYet,
   parseStopInfo,
   indexLiveServices,
   liveServiceLabel,
@@ -17,6 +21,7 @@ import {
   liveStopCode,
   onlyUntrackedLines,
   serviceNotes,
+  tripDeparture,
   visorServiceName,
   type StopInfoSnapshot,
 } from '@/realtime/live-arrivals';
@@ -37,13 +42,18 @@ function snapshotOf(raw: unknown, fetchedAt = NOW): StopInfoSnapshot {
 describe('parseStopInfo', () => {
   it('lee predicciones, routeInfo y alertas, ordenadas por llegada', () => {
     const snap = snapshotOf(fixtures.withBuses);
-    expect(snap.arrivals.map((a) => a.route)).toEqual(['62H', '30Q', '62H', '30Q', '30Q']);
+    // La que espera en la cabecera (PRUE50, sale en 12 min) va por su salida, no por sus 8 min.
+    expect(snap.arrivals.map((a) => a.plate)).toEqual(['PRUE20', 'PRUE10', 'PRUE21', 'PRUE50', 'PRUE30', 'PRUE40']);
     expect(snap.arrivals[0]).toMatchObject({
+      route: '62H',
       direction: 'I',
       distanceM: 210.7,
       timeLabel: 'Llegando',
       plate: 'PRUE20',
-      tripId: '62H_I_L_1325',
+      // 09:00 en Chile; el viaje salió 38 min antes.
+      tripId: '62H_I_L_0822',
+      // Su viaje salió hace 38 min: ya no espera y sus minutos valen.
+      departsAt: null,
       position: { lat: -36.8262, lng: -73.0497 },
       realtime: true,
     });
@@ -208,7 +218,7 @@ describe('estados', () => {
     const state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf(fixtures.withBuses));
     const view = liveView(state, NOW + 5_000, false);
     expect(view.kind).toBe('live');
-    expect(view.arrivals).toHaveLength(5);
+    expect(view.arrivals).toHaveLength(6);
   });
 
   it('una vacía de golpe no reemplaza a la anterior con micros por llegar', () => {
@@ -295,10 +305,11 @@ describe('micros en el mapa', () => {
     const state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf(fixtures.withBuses));
     const plates = (now: number, s = state) => gpsArrivals(liveView(s, now, false)).map((a) => a.plate);
     // Sin la estimada (PRUE21, realtime:false) ni la sin señal (PRUE40, 0,0).
-    expect(plates(NOW)).toEqual(['PRUE20', 'PRUE10', 'PRUE30']);
+    // La que espera en la cabecera (PRUE50) sí: su GPS es real, solo sus minutos no.
+    expect(plates(NOW)).toEqual(['PRUE20', 'PRUE10', 'PRUE50', 'PRUE30']);
     // La 62H llegaba en 40 s: a los 3 min ya no se dibuja; el resto, con el dato viejo.
     expect(liveView(state, NOW + 3 * 60_000, false).kind).toBe('stale');
-    expect(plates(NOW + 3 * 60_000)).toEqual(['PRUE10', 'PRUE30']);
+    expect(plates(NOW + 3 * 60_000)).toEqual(['PRUE10', 'PRUE50', 'PRUE30']);
     // Vencido el dato (10 min) no queda ninguna, haya fallado o no la consulta.
     expect(plates(NOW + 11 * 60_000)).toEqual([]);
     expect(plates(NOW + 11 * 60_000, applyFailure(state, 'unavailable'))).toEqual([]);
@@ -378,5 +389,122 @@ describe('calce con el visor', () => {
     const names = routes.flatMap((r) => (r.directions ?? []).map((d) => visorServiceName(r.code, d)));
     const used = names.filter((n): n is string => n != null);
     expect(new Set(used).size).toBe(used.length);
+  });
+});
+
+describe('micros que todavía no salen de la cabecera', () => {
+  // 25-nov-2026, 18:16:48 en Chile (CLST, -03): lo que se vio en el paradero
+  // P20318 (Camino El Patagual, hacia Concepción). Patentes y posiciones no.
+  const AT = Date.UTC(2026, 10, 25, 21, 16, 48);
+  const at = (hhmm: string) => Date.UTC(2026, 10, 25, 21 + Number(hhmm.slice(0, 2)) - 18, Number(hhmm.slice(2)), 0);
+
+  it('lee la salida programada del tripId, en hora de Chile', () => {
+    expect(tripDeparture('201I_I_L_1900', AT)).toBe(at('1900'));
+    expect(tripDeparture('201I_I_L_1740', AT)).toBe(at('1740'));
+    expect(formatDeparture(at('1900'))).toBe('19:00');
+    // La salida más cercana a la consulta: cerca de medianoche cruza el día.
+    const lateNight = Date.UTC(2026, 10, 26, 3, 10, 0); // 00:10 del 26 en Chile
+    expect(tripDeparture('24F_R_L_2350', lateNight)).toBe(lateNight - 20 * 60_000);
+    const beforeMidnight = Date.UTC(2026, 10, 26, 2, 55, 0); // 23:55 del 25
+    expect(tripDeparture('24F_R_L_0005', beforeMidnight)).toBe(beforeMidnight + 10 * 60_000);
+    // Sin esa forma no se inventa una salida.
+    for (const id of [null, '', 'POT-1234', '201I_I_L_2460', '201I_I_L_190', '201I_X_L_1900']) {
+      expect(tripDeparture(id, AT)).toBeNull();
+    }
+  });
+
+  it('con cambio de hora entre la consulta y la salida, la salida es la hora del tripId', () => {
+    // 6-sep-2026: a las 00:00 (UTC-4) los relojes pasan a 01:00 (UTC-3).
+    const beforeSpring = Date.UTC(2026, 8, 6, 3, 30, 0); // 23:30 del 5, UTC-4
+    expect(tripDeparture('24F_R_L_0130', beforeSpring)).toBe(Date.UTC(2026, 8, 6, 4, 30, 0));
+    expect(formatDeparture(tripDeparture('24F_R_L_0130', beforeSpring)!)).toBe('01:30');
+    // 5-abr-2026: a las 00:00 (UTC-3) vuelven a las 23:00 del 4 (UTC-4).
+    const beforeFall = Date.UTC(2026, 3, 5, 2, 30, 0); // 23:30 del 4, UTC-3
+    expect(tripDeparture('24F_R_L_0030', beforeFall)).toBe(Date.UTC(2026, 3, 5, 4, 30, 0));
+    expect(formatDeparture(tripDeparture('24F_R_L_0030', beforeFall)!)).toBe('00:30');
+    // 00:30 del 6-sep no existe: queda el mismo instante antes y después del salto (01:30 nueva).
+    expect(tripDeparture('24F_R_S_0030', Date.UTC(2026, 8, 6, 3, 0, 0))).toBe(Date.UTC(2026, 8, 6, 4, 30, 0));
+    expect(tripDeparture('24F_R_S_0030', Date.UTC(2026, 8, 6, 4, 10, 0))).toBe(Date.UTC(2026, 8, 6, 4, 30, 0));
+  });
+
+  it('no da minutos de llegada a las que esperan en Santa Juana y las ordena por su salida', () => {
+    const snap = snapshotOf(
+      {
+        predictions: [
+          { route: '201I', direction: 'I', epochTime: AT / 1000 + 32 * 60, tripId: '201I_I_L_1900', realtime: true },
+          { route: '201I', direction: 'I', epochTime: AT / 1000 + 27 * 60, tripId: '201I_I_L_1830', realtime: true },
+          { route: '201I', direction: 'I', epochTime: AT / 1000 + 7 * 60, tripId: '201I_I_L_1740', realtime: true },
+        ],
+      },
+      AT,
+    );
+    expect(snap.arrivals.map((a) => a.tripId)).toEqual(['201I_I_L_1740', '201I_I_L_1830', '201I_I_L_1900']);
+    expect(snap.arrivals.map((a) => notDepartedYet(a, AT))).toEqual([false, true, true]);
+    // La de 19:00 "llegaba" a las 18:48, antes de salir: pasadas las 18:50 no se da por pasada.
+    const nineteen = snap.arrivals[2];
+    expect(isGone(nineteen, at('1852'))).toBe(false);
+    // Recién salida sigue con su hora de salida hasta la consulta siguiente:
+    // la fila no desaparece y vuelve.
+    expect(isGone(nineteen, at('1901'))).toBe(false);
+    expect(notDepartedYet(nineteen, at('1901'))).toBe(true);
+    // Pasada la tolerancia, su dato viejo ya no vale y sí se da por pasada.
+    expect(isGone(nineteen, at('1903'))).toBe(true);
+    expect(notDepartedYet(nineteen, at('1903'))).toBe(false);
+  });
+
+  it('dice "sale 19:00" hasta la hora de salida y "saliendo" hasta darla por pasada', () => {
+    const snap = snapshotOf(
+      { predictions: [{ route: '201I', direction: 'I', epochTime: AT / 1000 + 32 * 60, tripId: '201I_I_L_1900', realtime: true }] },
+      AT,
+    );
+    const waiting = snap.arrivals[0];
+    expect(departureLabel(waiting, AT)).toBe('sale 19:00');
+    expect(departureLabel(waiting, at('1900') - 1_000)).toBe('sale 19:00');
+    expect(departureLabel(waiting, at('1900'))).toBe('saliendo');
+    expect(departureLabel(waiting, at('1901'))).toBe('saliendo');
+    expect(departureLabel(waiting, at('1903'))).toBeNull();
+    expect(departureLabel({ departsAt: null }, AT)).toBeNull();
+  });
+
+  it('una consulta posterior a la salida trae minutos válidos: no se marca "aún no sale"', () => {
+    const after = at('1900') + 40_000;
+    const snap = snapshotOf(
+      { predictions: [{ route: '30Q', direction: 'I', epochTime: after / 1000 + 120, tripId: '30Q_I_L_1900', realtime: true }] },
+      after,
+    );
+    const arrival = snap.arrivals[0];
+    expect(arrival.departsAt).toBeNull();
+    expect(notDepartedYet(arrival, after)).toBe(false);
+    expect(minutesUntil(arrival, after)).toBe(2);
+  });
+
+  it('el dato de una que esperaba no revive con sus minutos cuando vence su salida', () => {
+    // La fuente la ponía en el paradero a las 19:20, después de su salida de las 19:00.
+    const snap = snapshotOf(
+      { predictions: [{ route: '201I', direction: 'I', epochTime: at('1920') / 1000, tripId: '201I_I_L_1900', realtime: true }] },
+      AT,
+    );
+    const waiting = snap.arrivals[0];
+    expect(notDepartedYet(waiting, at('1901'))).toBe(true);
+    expect(isGone(waiting, at('1901'))).toBe(false);
+    // Sin un dato nuevo, pasada la tolerancia no se sabe dónde va: no muestra "17 min".
+    expect(isGone(waiting, at('1903'))).toBe(true);
+  });
+
+  it('cuando sale una que esperaba, una respuesta vacía no la borra ni se dice "sin micros"', () => {
+    const before = at('1829') + 50_000;
+    let state = applySnapshot(
+      INITIAL_LIVE_STATE,
+      snapshotOf(
+        { predictions: [{ route: '201I', direction: 'I', epochTime: at('1843') / 1000, tripId: '201I_I_L_1830', realtime: true }] },
+        before,
+      ),
+    );
+    // Salió a las 18:30 y viene en camino: a las 18:33 no se sabe cuándo llega, pero no es "sin micros".
+    expect(liveView(state, at('1833'), false).kind).toBe('loading');
+    // Una vacía en ese momento es dudosa: no reemplaza al dato anterior.
+    state = applySnapshot(state, snapshotOf({ predictions: [] }, at('1833')));
+    expect(state.ignoredEmpty).toBe(1);
+    expect(state.snapshot?.fetchedAt).toBe(before);
   });
 });

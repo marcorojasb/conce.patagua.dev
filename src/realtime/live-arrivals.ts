@@ -21,7 +21,10 @@
 //   la reemplaza. El dato anterior sigue valiendo 10 min mostrando su edad.
 // - Una línea sin micros con alerta "Servicio X (Ida) … tiempo real" se
 //   muestra como "sin datos en vivo"; nunca se rellena con simuladas.
+// - Una micro cuyo viaje todavía no sale de la cabecera no trae minutos de
+//   llegada válidos (ver `tripDeparture`): se muestra su hora de salida.
 
+import { chileClock } from '@/lib/chile-time';
 import type { Route, RouteDirection } from '@/types/transport';
 
 export type LiveDirection = 'I' | 'R';
@@ -37,6 +40,12 @@ export interface LiveArrival {
   distanceM: number | null;
   plate: string | null;
   tripId: string | null;
+  /**
+   * Salida programada desde la cabecera (ms Unix, del `tripId`: ver
+   * `tripDeparture`) si al consultar el viaje todavía no salía; null si ya
+   * había salido o no se sabe. Con salida, `arrivalAt` no vale.
+   */
+  departsAt: number | null;
   position: { lat: number; lng: number } | null;
   /** `true` solo si la fuente marca la predicción con `realtime: true` (GPS). */
   realtime: boolean;
@@ -160,6 +169,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
   }
   if (arrivalAt == null) return null;
   const distance = finiteNumber(p.distance);
+  const tripId = nonEmptyString(p.tripId);
   return {
     route,
     direction: explicitDirection ?? suffixDirection(route),
@@ -167,10 +177,82 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     timeLabel,
     distanceM: distance != null && distance >= 0 ? distance : null,
     plate: readPlate(p.licensePlate),
-    tripId: nonEmptyString(p.tripId),
+    tripId,
+    departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
   };
+}
+
+// ── Salida programada del viaje ─────────────────────────────────────────────
+// El tripId de la fuente es "<servicio>_<I|R>_<tipo de día>_<HHMM>", con la
+// salida programada desde la cabecera en hora de Chile ("201I_I_L_1900"). La
+// fuente da minutos de llegada también a micros que esperan en la cabecera,
+// como si ya vinieran: en el paradero P20318 (Camino El Patagual, 25-nov-2026,
+// 18:16) anunciaba en ~27 y ~32 min a las 201 de las 18:30 y las 19:00, que
+// seguían en Santa Juana, a más de 23 km por la ruta; la de 19:00 habría
+// llegado antes de su propia salida. Hasta que la micro sale, sus minutos no
+// valen.
+
+const TRIP_DEPARTURE = /^[0-9A-Z]+_[IR]_[A-Z]+_([01]\d|2[0-3])([0-5]\d)$/i;
+
+/**
+ * Salida programada (ms Unix) que trae el tripId, la más cercana a la
+ * consulta: "2350" leído a las 00:10 es de anoche, "0005" a las 23:55 es de
+ * mañana. null si el tripId no tiene esa forma.
+ */
+export function tripDeparture(tripId: string | null, fetchedAt: number): number | null {
+  const match = tripId ? TRIP_DEPARTURE.exec(tripId) : null;
+  if (!match) return null;
+  const departureMin = Number(match[1]) * 60 + Number(match[2]);
+  let delta = departureMin - chileClock(new Date(fetchedAt)).minutes;
+  if (delta > 720) delta -= 1440;
+  else if (delta <= -720) delta += 1440;
+  const at = fetchedAt + delta * 60_000;
+  // Si entre la consulta y la salida cambia la hora de Chile, la diferencia de
+  // reloj de pared no es tiempo real: se corrige para que la hora sea la del
+  // tripId. Si esa hora no existe (el salto de septiembre), queda la de después.
+  const drift = ((Math.round(chileClock(new Date(at)).minutes) - departureMin + 2160) % 1440) - 720;
+  const corrected = at - drift * 60_000;
+  const exists = Math.round(chileClock(new Date(corrected)).minutes) % 1440 === departureMin;
+  return Math.round(exists ? corrected : Math.max(at, corrected));
+}
+
+/** La salida del viaje solo si al consultar todavía no ocurría: después, los minutos de la fuente valen. */
+function waitingDeparture(tripId: string | null, fetchedAt: number): number | null {
+  const departure = tripDeparture(tripId, fetchedAt);
+  return departure != null && departure > fetchedAt ? departure : null;
+}
+
+/**
+ * Según el dato, el viaje espera en su cabecera: sus minutos de llegada no
+ * valen. Se sostiene hasta PASSED_TOLERANCE_MS después de la hora de salida,
+ * igual que una llegada, para que la fila no desaparezca justo al salir y
+ * vuelva con la consulta siguiente (cada 30 s), que ya trae minutos válidos.
+ */
+export function notDepartedYet(arrival: Pick<LiveArrival, 'departsAt'>, now: number): boolean {
+  return arrival.departsAt != null && arrival.departsAt > now - PASSED_TOLERANCE_MS;
+}
+
+/** "19:00", hora de Chile. */
+export function formatDeparture(departsAt: number): string {
+  const minutes = Math.round(chileClock(new Date(departsAt)).minutes) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Lo que se dice de una micro que espera en la cabecera, igual en la ficha,
+ * en "Cerca de ti" y en el mapa: "sale 19:00", y "saliendo" desde esa hora
+ * hasta que se da por pasada (como "llegando"). null si no espera.
+ */
+export function departureLabel(arrival: Pick<LiveArrival, 'departsAt'>, now: number): string | null {
+  if (arrival.departsAt == null || !notDepartedYet(arrival, now)) return null;
+  return arrival.departsAt <= now ? 'saliendo' : `sale ${formatDeparture(arrival.departsAt)}`;
+}
+
+/** Orden de la lista: las que esperan en la cabecera no llegan antes de su salida. */
+function arrivalOrder(arrival: LiveArrival): number {
+  return arrival.departsAt != null ? Math.max(arrival.arrivalAt, arrival.departsAt) : arrival.arrivalAt;
 }
 
 // ── Nombres de servicio ─────────────────────────────────────────────────────
@@ -233,7 +315,7 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
     const arrival = parsePrediction(item, fetchedAt);
     if (arrival) arrivals.push(arrival);
   }
-  arrivals.sort((a, b) => a.arrivalAt - b.arrivalAt);
+  arrivals.sort((a, b) => arrivalOrder(a) - arrivalOrder(b));
 
   const routeInfo: LiveRouteInfo[] = [];
   if (Array.isArray(body.routeInfo)) {
@@ -263,8 +345,13 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
 
 // ── Reglas sobre el dato ya interpretado ────────────────────────────────────
 
+/**
+ * Ya pasó por el paradero. Una que esperaba en la cabecera se da por pasada
+ * cuando vence su salida, no su llegada: sin un dato posterior a la salida no
+ * se sabe dónde va.
+ */
 export function isGone(arrival: LiveArrival, now: number): boolean {
-  return arrival.arrivalAt < now - PASSED_TOLERANCE_MS;
+  return (arrival.departsAt ?? arrival.arrivalAt) < now - PASSED_TOLERANCE_MS;
 }
 
 /** Minutos que faltan: redondeado, nunca negativo. */
@@ -369,6 +456,14 @@ function mergeNotes(previous: ServiceNote[], snapshot: StopInfoSnapshot): Servic
   return [...merged.values()];
 }
 
+/**
+ * El dato anterior todavía espera micros: alguna no ha pasado, o esperaba en
+ * la cabecera y ya salió (viene en camino aunque no se sepa cuándo llega).
+ */
+function stillExpected(snapshot: StopInfoSnapshot, now: number): boolean {
+  return snapshot.arrivals.some((a) => a.departsAt != null || !isGone(a, now));
+}
+
 export function applySnapshot(
   state: LiveArrivalsState,
   snapshot: StopInfoSnapshot,
@@ -384,7 +479,7 @@ export function applySnapshot(
     snapshot.arrivals.length === 0 &&
     previous != null &&
     snapshotAge(previous, now) <= SNAPSHOT_MAX_AGE_MS &&
-    upcomingArrivals(previous, now).length > 0;
+    stillExpected(previous, now);
   if (suspiciousEmpty) {
     return { ...state, failures: 0, lastFailure: null, ignoredEmpty: state.ignoredEmpty + 1 };
   }
@@ -449,6 +544,9 @@ export function liveView(state: LiveArrivalsState, now: number, loading: boolean
       const kind = base.ageMs > STALE_AFTER_MS ? 'stale' : 'live';
       return { ...base, kind, arrivals };
     }
+    // Una que esperaba en la cabecera ya salió, pero el dato no dice cuándo
+    // llega: no es "sin micros", se espera la consulta siguiente.
+    if (snapshot.arrivals.some((a) => a.departsAt != null)) return { ...none, kind: failed ?? 'loading' };
     // Las micros del último dato ya pasaron y la consulta siguiente falló: no
     // se sabe si vienen otras, así que no se dice "sin micros".
     if (failed && snapshot.arrivals.length > 0) return { ...none, kind: failed };

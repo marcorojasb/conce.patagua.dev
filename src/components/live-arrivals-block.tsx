@@ -13,6 +13,7 @@ import {
   DIRECTION_LABEL,
   LIVE_CLOCK_TICK_MS,
   STALE_AFTER_MS,
+  departureLabel,
   formatAge,
   indexLiveServices,
   liveServiceLabel,
@@ -248,6 +249,9 @@ function ArrivalRow({
   stale: boolean;
 }) {
   const minutes = minutesUntil(arrival, now);
+  // La fuente da minutos también a las que esperan en la cabecera: se muestra
+  // su hora de salida, no esos minutos (ver tripDeparture).
+  const departure = departureLabel(arrival, now);
   const details = [
     match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
@@ -262,10 +266,18 @@ function ArrivalRow({
       <div className="min-w-0">
         <div className="truncate text-sm font-medium">{towards(match, arrival.direction)}</div>
         {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
-        {!arrival.realtime && (
-          <StatusChip tone="estimate" className="mt-0.5">
-            estimado, sin GPS
-          </StatusChip>
+        {(!arrival.realtime || departure) && (
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
+            {departure && (
+              <StatusChip
+                tone="muted"
+                title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
+              >
+                en cabecera
+              </StatusChip>
+            )}
+          </div>
         )}
         {/* Puede ocupar dos líneas: la patente no se pierde en pantallas angostas. */}
         <div className="text-[11px] leading-snug text-muted-foreground">
@@ -275,10 +287,10 @@ function ArrivalRow({
       <div
         className={cn(
           'text-right text-[15px] font-semibold tabular-nums',
-          arrival.realtime && !stale ? 'text-live' : 'text-foreground',
+          arrival.realtime && !stale && !departure ? 'text-live' : 'text-foreground',
         )}
       >
-        {minutes === 0 ? 'llegando' : `${minutes} min`}
+        {departure ?? (minutes === 0 ? 'llegando' : `${minutes} min`)}
       </div>
     </li>
   );

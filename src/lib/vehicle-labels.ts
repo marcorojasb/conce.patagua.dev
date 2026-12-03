@@ -52,11 +52,12 @@ export function gpsTooltipLine(vehicle: {
   destination: string | null;
   ageMs: number | null;
   plate: string | null;
+  /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera (ver departureLabel). */
+  departure?: string | null;
 }): string {
-  const parts = [
-    headline(vehicle.code, vehicle.destination),
-    vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`,
-  ];
+  const parts = [headline(vehicle.code, vehicle.destination)];
+  if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
+  parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
   if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);
   return parts.join(' · ');
 }

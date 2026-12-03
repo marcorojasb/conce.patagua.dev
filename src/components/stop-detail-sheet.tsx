@@ -28,6 +28,7 @@ import { isoDayOfWeek, useStopFrequency } from '@/hooks/use-stop-frequency';
 import { chileClock } from '@/lib/chile-time';
 import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
+import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { endsAt } from '@/lib/stop-services';
 import { liveStopCode } from '@/realtime/live-arrivals';
 import { cn } from '@/lib/utils';
@@ -63,6 +64,7 @@ export function StopDetailSheet({
   micros,
   onShowGpsOnMap,
   onSelectRoute,
+  onSelectStop,
   onPlanFrom,
   onPlanTo,
 }: StopDetailSheetProps) {
@@ -79,6 +81,7 @@ export function StopDetailSheet({
     }
     return linkedRoutes;
   }, [stop, routesVersion]);
+  const opposite = useMemo(() => findOppositeStop(stop.id, routes), [stop.id, routes]);
 
   // La frecuencia por hora solo existe para paraderos del GTFS.
   const freqStopId = gtfsStopCode(stop.id) ? stop.id : null;
@@ -131,6 +134,9 @@ export function StopDetailSheet({
       contentClassName="space-y-6"
     >
       <AccessibilityBadges stop={stop} />
+
+      {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
+      {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
 
       {/* Todo paradero GTFS tiene bloque: si sus líneas no se siguen en vivo, App no consulta y el bloque lo dice. */}
       {liveStopCode(stop.id) && (
@@ -260,6 +266,47 @@ function RoutesSection({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** "Al frente": el paradero del sentido contrario de estas líneas, para quien quiere ir hacia el otro lado. */
+function OppositeStopRow({
+  opposite,
+  lineCount,
+  onSelectStop,
+}: {
+  opposite: OppositeStop;
+  lineCount: number;
+  onSelectStop: (id: string) => void;
+}) {
+  const codes = opposite.lines.map((l) => routePillCode(l.route));
+  const destinations = new Set(opposite.lines.map((l) => l.destination));
+  const destination = destinations.size === 1 ? [...destinations][0] : null;
+  const which =
+    opposite.lines.length === lineCount
+      ? lineCount === 1
+        ? 'La misma línea'
+        : 'Las mismas líneas'
+      : codes.length <= 3
+        ? codes.join(', ')
+        : `${codes.slice(0, 3).join(', ')} y ${codes.length - 3} más`;
+  return (
+    <section aria-label="Paradero de enfrente">
+      <button
+        type="button"
+        onClick={() => onSelectStop(opposite.stop.id)}
+        className="group -mt-2 flex w-full items-center gap-2 border-b pb-2.5 text-left focus-ring"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">Al frente: {opposite.stop.name}</div>
+          <div className="text-[11px] leading-snug text-muted-foreground tabular-nums">
+            {which} en el otro sentido{destination ? `, hacia ${destination}` : ''} ·{' '}
+            <span className="whitespace-nowrap">a {Math.round(opposite.distanceM)} m</span>
+          </div>
+        </div>
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+      </button>
     </section>
   );
 }
