@@ -6,6 +6,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
+import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
 
@@ -81,9 +82,16 @@ function buildSources(): Source[] {
       license: 'Información pública del operador · sin licencia de datos declarada',
     },
     {
+      title: 'Tramos futuros · proyectos con acto oficial',
+      detail:
+        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un acto oficial verificable (licitación adjudicada, contrato, decreto, RS o RCA), leído en la fuente primaria. La prensa solo aporta plazos que dice un vocero con nombre, citada como tal; X y las redes no son fuente. Cada ficha trae el acto, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
+      count: `${FUTURE_PROJECTS.length.toLocaleString('es-CL')} ${FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos'}`,
+      license: 'Fuentes oficiales citadas en cada ficha · trazados de OSM bajo ODbL',
+    },
+    {
       title: 'OpenStreetMap · Overpass API',
       detail:
-        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM.',
+        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y el trazado de referencia de la extensión del Biotrén a Lota es la vía del ramal Concepción–Curanilahue en OSM.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',

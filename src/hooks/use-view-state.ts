@@ -10,6 +10,7 @@
 // el mismo toque no se pisan.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
 import { CORRIDOR_BY_ID } from '@/data/interurban-corridors';
 import {
   DEFAULT_VISIBLE_ROUTE_IDS,
@@ -104,6 +105,7 @@ function resolveCtx(): ResolveContext {
     terminalExists: (id) => TERMINALS.some((t) => t.id === id),
     poiExists: (id) => POIS.some((p) => p.id === id),
     corridorExists: (id) => CORRIDOR_BY_ID.has(id),
+    projectExists: (id) => FUTURE_PROJECT_BY_ID.has(id),
     routesReady: microRoutesReady,
   };
 }
@@ -122,6 +124,7 @@ export const SURFACE_LABELS: SurfaceLabels = {
   terminal: (id) => TERMINALS.find((t) => t.id === id)?.name ?? null,
   poi: (id) => POIS.find((p) => p.id === id)?.name ?? null,
   corridor: (id) => CORRIDOR_BY_ID.get(id)?.title ?? null,
+  project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
 };
 
 /** A dónde mira el mapa al abrir una selección desde una lista o un enlace. */
@@ -152,6 +155,11 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
       return corridor.terminal
         ? { kind: 'bounds', path: [corridor.terminal, corridor.anchor] }
         : { kind: 'point', lat: corridor.anchor[0], lng: corridor.anchor[1], zoom: 11 };
+    }
+    case 'project': {
+      // El encuadre viene con los datos: centrar no espera el chunk de la geometría.
+      const project = FUTURE_PROJECT_BY_ID.get(selection.id);
+      return project ? { kind: 'bounds', path: [...project.bounds] } : null;
     }
   }
 }

@@ -71,7 +71,7 @@ const DESKTOP_QUERY = '(min-width: 768px)';
 const NOTICE_MS = 8_000;
 const EMPTY_IDS = new Set<string>();
 const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
-const NO_RETRIES: Record<LoadableLayer, number> = { coverage: 0, cycleways: 0, greenspace: 0, schools: 0, recharge: 0 };
+const NO_RETRIES: Record<LoadableLayer, number> = { coverage: 0, cycleways: 0, greenspace: 0, schools: 0, recharge: 0, future: 0 };
 
 function subscribeDesktop(listener: () => void): () => void {
   const query = window.matchMedia(DESKTOP_QUERY);
@@ -94,6 +94,7 @@ const INVALID_NOUN: Record<InvalidRef['kind'], string> = {
   terminal: 'el terminal',
   poi: 'el lugar',
   corridor: 'el corredor',
+  project: 'el proyecto',
   lines: '',
 };
 
@@ -264,6 +265,7 @@ export default function App() {
   const greenspace = useLayerStatus();
   const schools = useLayerStatus();
   const recharge = useLayerStatus();
+  const future = useLayerStatus();
   const [retryKeys, setRetryKeys] = useState(NO_RETRIES);
   const [airRetryKey, setAirRetryKey] = useState(0);
   const airQuality = useAirQuality(prefs.layers.airQuality, airRetryKey);
@@ -274,8 +276,9 @@ export default function App() {
       greenspace: greenspace.controls,
       schools: schools.controls,
       recharge: recharge.controls,
+      future: future.controls,
     }),
-    [coverage.controls, cycleways.controls, greenspace.controls, schools.controls, recharge.controls],
+    [coverage.controls, cycleways.controls, greenspace.controls, schools.controls, recharge.controls, future.controls],
   );
   const layerStatus = useMemo(
     () => ({
@@ -284,9 +287,10 @@ export default function App() {
       greenspace: greenspace.status,
       schools: schools.status,
       recharge: recharge.status,
+      future: future.status,
       airQuality: { stations: airQuality.stations.length, loading: airQuality.loading, error: airQuality.error },
     }),
-    [coverage.status, cycleways.status, greenspace.status, schools.status, recharge.status, airQuality],
+    [coverage.status, cycleways.status, greenspace.status, schools.status, recharge.status, future.status, airQuality],
   );
   const onRetryLayer = useCallback((layer: LoadableLayer | 'airQuality') => {
     if (layer === 'airQuality') setAirRetryKey((k) => k + 1);

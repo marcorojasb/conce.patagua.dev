@@ -41,6 +41,7 @@ function resolveCtx(routesReady = true): ResolveContext {
     terminalExists: (id) => id === 'osm-way-135488014',
     poiExists: (id) => id === 'osm-node-1',
     corridorExists: (id) => id === 'concepcion-florida',
+    projectExists: (id) => id === 'biotren-extension-coronel-lota',
     routesReady,
   };
 }
@@ -90,6 +91,7 @@ describe('parseView y serializeView', () => {
           schools: true,
           corridors: true,
           recharge: true,
+          future: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
@@ -97,7 +99,7 @@ describe('parseView y serializeView', () => {
     const search = serializeView(state, serializeCtx);
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
-        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1&recarga=1' +
+        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1&recarga=1&futuros=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);
@@ -109,6 +111,7 @@ describe('parseView y serializeView', () => {
       { kind: 'terminal', id: 'osm-way-135488014' },
       { kind: 'poi', id: 'osm-node-1' },
       { kind: 'corridor', id: 'concepcion-florida' },
+      { kind: 'project', id: 'biotren-extension-coronel-lota' },
       { kind: 'route', id: 'gtfs-route-835', dir: 0, tab: 'horarios' },
     ];
     for (const selection of selections) {
@@ -130,6 +133,29 @@ describe('parseView y serializeView', () => {
     expect(serializeView(view({ selection: route30 }), serializeCtx)).toBe('?route=30QE');
     // Igual al conjunto por defecto: sin `lineas`.
     expect(serializeView(view({}, { lines: ['L1'] }), serializeCtx)).toBe('');
+  });
+
+  it('un proyecto: ?proyecto=<id>, ?focus=project:<id> y la capa futuros=1', () => {
+    const project: Selection = { kind: 'project', id: 'biotren-extension-coronel-lota' };
+    expect(read('?proyecto=biotren-extension-coronel-lota').state.selection).toEqual(project);
+    expect(serializeView(view({ selection: project }), serializeCtx)).toBe('?proyecto=biotren-extension-coronel-lota');
+    const focused = parseView('?focus=project:biotren-extension-coronel-lota', null);
+    expect(focused.hadFocus).toBe(true);
+    expect(resolveView(focused, resolveCtx()).state.selection).toEqual(project);
+    expect(serializeView(resolveView(focused, resolveCtx()).state, serializeCtx)).toBe(
+      '?proyecto=biotren-extension-coronel-lota',
+    );
+    // Otra selección explícita gana sobre el proyecto.
+    expect(read('?corredor=concepcion-florida&proyecto=biotren-extension-coronel-lota').state.selection).toMatchObject({
+      kind: 'corridor',
+    });
+    const layer = view({}, { layers: { ...DEFAULT_LAYERS, future: true } });
+    expect(serializeView(layer, serializeCtx)).toBe('?futuros=1');
+    expect(read('?futuros=1').state).toEqual(layer);
+    expect(read('?futuros=0').state.prefs.layers.future).toBe(false);
+    // La capa es preferencia (replace); abrir el proyecto, una entrada nueva.
+    expect(historyOpFor(view(), layer)).toBe('replace');
+    expect(historyOpFor(layer, { ...layer, selection: project })).toBe('push');
   });
 
   it('lineas vacío es ninguna y sin el parámetro es el conjunto por defecto', () => {
@@ -229,6 +255,8 @@ describe('resolveView', () => {
       ['?poi=x', 'poi', 'x'],
       ['?corredor=x', 'corridor', 'x'],
       ['?focus=corridor:x', 'corridor', 'x'],
+      ['?proyecto=x', 'project', 'x'],
+      ['?focus=project:x', 'project', 'x'],
     ] as const) {
       const { state, invalid } = read(search);
       expect(state.selection).toBeNull();
@@ -351,6 +379,7 @@ describe('surfaceLabel', () => {
     terminal: () => 'Terminal Collao',
     poi: () => 'Hospital Regional',
     corridor: () => 'Concepción ↔ Florida',
+    project: () => 'Biotrén a Lota (extensión de la L2 desde Coronel)',
   };
 
   it('nombra lo que está a la vista: el panel tapa a la selección', () => {
@@ -360,5 +389,8 @@ describe('surfaceLabel', () => {
     expect(surfaceLabel(view({ selection: route30, panel: 'planner' }), labels)).toBe('Planificador');
     expect(surfaceLabel(view({ panel: 'quality' }), labels)).toBe('Calidad de datos');
     expect(surfaceLabel(view({ selection: { kind: 'corridor', id: 'x' } }), labels)).toBe('Concepción ↔ Florida');
+    expect(surfaceLabel(view({ selection: { kind: 'project', id: 'x' } }), labels)).toBe(
+      'Biotrén a Lota (extensión de la L2 desde Coronel)',
+    );
   });
 });

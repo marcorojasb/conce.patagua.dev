@@ -43,6 +43,9 @@ const PoiDetailSheet = lazy(() =>
 const CorridorDetailSheet = lazy(() =>
   import('@/components/corridor-detail-sheet').then((m) => ({ default: m.CorridorDetailSheet })),
 );
+const FutureProjectSheet = lazy(() =>
+  import('@/components/future-project-sheet').then((m) => ({ default: m.FutureProjectSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -192,5 +195,7 @@ function renderSurface({
     }
     case 'corridor':
       return <CorridorDetailSheet key={selection.id} chrome={chrome} corridorId={selection.id} onFocus={focusOn(selection)} />;
+    case 'project':
+      return <FutureProjectSheet key={selection.id} chrome={chrome} projectId={selection.id} onFocus={focusOn(selection)} />;
   }
 }

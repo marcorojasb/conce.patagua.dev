@@ -34,7 +34,8 @@ export type Selection =
   | { kind: 'stop'; id: string }
   | { kind: 'terminal'; id: string }
   | { kind: 'poi'; id: string }
-  | { kind: 'corridor'; id: string };
+  | { kind: 'corridor'; id: string }
+  | { kind: 'project'; id: string };
 
 export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
 export type PanelId = ToolId | 'sources';
@@ -63,6 +64,8 @@ export interface MapLayersState {
   corridors: boolean;
   /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
   recharge: boolean;
+  /** Tramos futuros: proyectos con acto oficial que todavía no existen. */
+  future: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -169,7 +172,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -177,6 +180,7 @@ export type MapTarget =
   | { kind: 'terminal'; id: string }
   | { kind: 'poi'; id: string }
   | { kind: 'corridor'; id: string }
+  | { kind: 'project'; id: string }
   | { kind: 'vehicle'; routeId: string; directionId: DirectionId | null }
   /** Un pin A o B del planificador: abre el planificador. */
   | { kind: 'planner' };
@@ -412,6 +416,12 @@ export interface PoiDetailSheetProps {
 export interface CorridorDetailSheetProps {
   chrome: SurfaceChrome;
   corridorId: string;
+  onFocus: () => void;
+}
+
+export interface FutureProjectSheetProps {
+  chrome: SurfaceChrome;
+  projectId: string;
   onFocus: () => void;
 }
 

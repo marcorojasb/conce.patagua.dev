@@ -2,6 +2,7 @@
 //  1. Cada <MapLink …> en artículos apunta a una entidad que existe.
 //  2. Cada slug del índice reverso MAP_WIKI_LINKS existe en ARTICLES.
 //  3. Cada key del índice (route code / terminal / corridor) existe en data.
+//  4. El wikiSlug de cada corredor y de cada tramo futuro existe en ARTICLES.
 //
 // Se corre con: npm run maplinks:validate  (incluido en npm run check).
 
@@ -10,6 +11,7 @@ import { join } from 'node:path';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generated.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
+import { FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { CORRIDOR_BY_ID, INTERURBAN_CORRIDORS } from '../src/data/interurban-corridors.ts';
 import { routeCodeKey } from '../src/lib/route-labels.ts';
 import { POIS } from '../src/data/pois.generated.ts';
@@ -48,6 +50,7 @@ for (const s of GTFS_STOPS) stopIds.add(s.id);
 const terminalIds = new Set(TERMINALS.map((t) => t.id));
 const poiIds = new Set(POIS.map((p) => p.id));
 const corridorIds = new Set(INTERURBAN_CORRIDORS.map((c) => c.id));
+const projectIds = new Set(FUTURE_PROJECTS.map((p) => p.id));
 
 // Article slugs from the registry (avoid importing lazy React components).
 const articleSource = readFileSync(ARTICLES_REGISTRY, 'utf8');
@@ -57,7 +60,7 @@ const articleSlugs = new Set(
 
 // --- Scan MapLink usages in article TSX ------------------------------------
 
-type MapLinkKind = 'route' | 'corridor' | 'terminal' | 'stop' | 'poi';
+type MapLinkKind = 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project';
 
 interface MapLinkHit {
   file: string;
@@ -75,7 +78,7 @@ function scanArticleFile(filePath: string, relative: string): MapLinkHit[] {
   while ((tagMatch = tagRe.exec(text)) !== null) {
     const attrs = tagMatch[1] ?? '';
     const line = text.slice(0, tagMatch.index).split('\n').length;
-    const propRe = /\b(route|corridor|terminal|stop|poi)=["']([^"']+)["']/g;
+    const propRe = /\b(route|corridor|terminal|stop|poi|project)=["']([^"']+)["']/g;
     let propMatch: RegExpExecArray | null;
     let found = false;
     while ((propMatch = propRe.exec(attrs)) !== null) {
@@ -88,7 +91,7 @@ function scanArticleFile(filePath: string, relative: string): MapLinkHit[] {
       });
     }
     if (!found) {
-      fail(`${relative}:${line}: <MapLink> without route/corridor/terminal/stop/poi prop`);
+      fail(`${relative}:${line}: <MapLink> without route/corridor/terminal/stop/poi/project prop`);
     }
   }
   return hits;
@@ -129,6 +132,11 @@ for (const hit of allHits) {
     case 'corridor':
       if (!corridorIds.has(hit.id) && !CORRIDOR_BY_ID.has(hit.id)) {
         fail(`${label}: corridor id not found in interurban-corridors.ts`);
+      }
+      break;
+    case 'project':
+      if (!projectIds.has(hit.id)) {
+        fail(`${label}: project id not found in future-projects.ts`);
       }
       break;
   }
@@ -172,6 +180,12 @@ for (const c of INTERURBAN_CORRIDORS) {
   }
 }
 
+for (const p of FUTURE_PROJECTS) {
+  if (p.wikiSlug && !articleSlugs.has(p.wikiSlug)) {
+    fail(`FUTURE_PROJECTS["${p.id}"].wikiSlug "${p.wikiSlug}" not in articles.ts`);
+  }
+}
+
 // --- Report ----------------------------------------------------------------
 
 if (errors.length > 0) {
@@ -185,5 +199,6 @@ console.log(
     `${Object.keys(MAP_WIKI_LINK_INDEX.byRouteCode).length} route reverse, ` +
     `${Object.keys(MAP_WIKI_LINK_INDEX.byTerminalId).length} terminal reverse, ` +
     `${Object.keys(MAP_WIKI_LINK_INDEX.byCorridorId).length} corridor reverse, ` +
-    `${INTERURBAN_CORRIDORS.length} corridor pin(s).`,
+    `${INTERURBAN_CORRIDORS.length} corridor pin(s), ` +
+    `${FUTURE_PROJECTS.length} future project(s).`,
 );

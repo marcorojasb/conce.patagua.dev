@@ -179,6 +179,7 @@ export function LineSwatch({
   dash,
   casing = true,
   weight,
+  cap,
   width = 20,
   height = 8,
   className,
@@ -187,14 +188,15 @@ export function LineSwatch({
   dash?: string;
   casing?: boolean;
   weight?: number;
+  cap?: CanvasLineCap;
   width?: number;
   height?: number;
   className?: string;
 }) {
   const theme = useCurrentTheme();
   const lineColor = color ?? MAP_THEME[theme].sample;
-  const src = useSwatchImage(width, height, theme, `${lineColor}|${dash}|${casing}|${weight}`, (ctx) =>
-    paintLineSample(ctx, 4, width - 4, height / 2, { lineColor, theme, dash, casing, weight }),
+  const src = useSwatchImage(width, height, theme, `${lineColor}|${dash}|${casing}|${weight}|${cap}`, (ctx) =>
+    paintLineSample(ctx, 4, width - 4, height / 2, { lineColor, theme, dash, casing, weight, cap }),
   );
   return (
     <img

@@ -26,6 +26,9 @@
 //                       Concepción). Útil cuando un terminal es nodo de
 //                       servicios documentados en el wiki.
 //
+// Los tramos futuros no tienen índice aquí: el artículo va en el propio
+// proyecto (`wikiSlug` de `src/data/future-projects.ts`), que ya es curado.
+//
 // Convención para agregar
 // -----------------------
 // 1. Crear o identificar el artículo en `src/wiki/articles/`.
@@ -41,6 +44,7 @@
 // edición manual es más simple y evita conflictos con el agente que
 // escribe contenido en paralelo.
 
+import { FUTURE_PROJECT_BY_ID } from '../data/future-projects.ts';
 import { routeCodeKey } from '../lib/route-labels.ts';
 
 const MAP_WIKI_LINKS = {
@@ -103,6 +107,11 @@ export function findWikiSlugForCorridor(corridorId: string): string | null {
   return MAP_WIKI_LINKS.byCorridorId[corridorId] ?? null;
 }
 
+/** Devuelve el slug del artículo wiki para un tramo futuro. */
+export function findWikiSlugForProject(projectId: string): string | null {
+  return FUTURE_PROJECT_BY_ID.get(projectId)?.wikiSlug ?? null;
+}
+
 /** Devuelve el slug del artículo wiki para un terminal del dataset OSM. */
 export function findWikiSlugForTerminal(terminalId: string): string | null {
   return MAP_WIKI_LINKS.byTerminalId[terminalId] ?? null;
@@ -119,7 +128,7 @@ export function wikiUrl(slug: string): string {
  * `src/lib/view-state.ts` al cargar el visor y lo convierte en selección.
  */
 export function mapFocusUrl(
-  kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi',
+  kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project',
   id: string,
 ): string {
   return `/?focus=${kind}:${encodeURIComponent(id)}`;

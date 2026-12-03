@@ -195,8 +195,12 @@ export default function BiotrenExtensionesProyectos() {
 
       <Section title="Cobertura del visor">
         <p className="text-[13px]">
-          Las extensiones no están en el visor: no hay trazado oficial que
-          dibujar. Solo se ven L1 y L2 operativas (ver{' '}
+          La extensión a Lota se ve en la capa «Tramos futuros» del mapa, con
+          un trazado de referencia: la vía del ramal de carga en
+          OpenStreetMap, porque EFE no ha publicado el trazado ni la ubicación
+          de las estaciones. Penco-Lirquén y las demás ideas no se dibujan:
+          no tienen acto oficial ni trazado. Las líneas operativas son L1 y
+          L2 (ver{' '}
           <a href="/wiki/biotren" className="underline underline-offset-2">
             Biotrén
           </a>

@@ -15,6 +15,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
+import { FUTURE_LINE, futureLineColor } from '@/components/future-projects-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
@@ -29,6 +30,7 @@ import {
 } from '@/components/map/map-swatches';
 import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
+import { FUTURE_MODE_LABEL, FUTURE_PROJECTS, type FutureProjectMode } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import type { SchoolKind } from '@/data/schools.generated';
@@ -42,6 +44,8 @@ import { VEHICLE_STYLE, type MapLegendProps } from '@/types/ui-contracts';
 import type { PoiCategory, Route, Theme } from '@/types/transport';
 
 const CYCLEWAY_KINDS = Object.values(CYCLEWAY_KIND_STYLE);
+/** Modos con algún tramo futuro, en el orden de los datos: una fila de la leyenda por modo. */
+const FUTURE_MODES = [...new Set<FutureProjectMode>(FUTURE_PROJECTS.map((p) => p.mode))];
 const BIOTREN_IDS = new Set(['bt-l1', 'bt-l2']);
 /** Filas de líneas antes de "+ N más" (como la leyenda original): la leyenda no tapa medio mapa. */
 const LINES_MAX = 6;
@@ -257,6 +261,26 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               Corredor sin recorrido oficial (sin GTFS)
             </Row>
           )}
+          {layers.future &&
+            FUTURE_MODES.map((mode) => (
+              <Row
+                key={mode}
+                swatch={
+                  <LineSwatch
+                    color={futureLineColor(mode, theme)}
+                    dash={FUTURE_LINE.dash}
+                    weight={FUTURE_LINE.weight}
+                    cap="butt"
+                    casing={false}
+                    width={32}
+                  />
+                }
+                data-legend-symbol={`future-${mode}`}
+              >
+                Tramo futuro (proyecto)
+                {FUTURE_MODES.length > 1 && <span className="text-muted-foreground"> · {FUTURE_MODE_LABEL[mode]}</span>}
+              </Row>
+            ))}
           {nearby && (
             <Row swatch={<PinSwatch html={nearbyStopPinHtml(3)} scale={0.7} />} data-legend-symbol="nearby">
               Paradero cerca de ti (minutos a pie)
