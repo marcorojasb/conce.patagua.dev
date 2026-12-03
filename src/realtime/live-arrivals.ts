@@ -240,6 +240,16 @@ export function formatDeparture(departsAt: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/**
+ * Lo que se dice de una micro que espera en la cabecera, igual en la ficha,
+ * en "Cerca de ti" y en el mapa: "sale 19:00", y "saliendo" desde esa hora
+ * hasta que se da por pasada (como "llegando"). null si no espera.
+ */
+export function departureLabel(arrival: Pick<LiveArrival, 'departsAt'>, now: number): string | null {
+  if (arrival.departsAt == null || !notDepartedYet(arrival, now)) return null;
+  return arrival.departsAt <= now ? 'saliendo' : `sale ${formatDeparture(arrival.departsAt)}`;
+}
+
 /** Orden de la lista: las que esperan en la cabecera no llegan antes de su salida. */
 function arrivalOrder(arrival: LiveArrival): number {
   return arrival.departsAt != null ? Math.max(arrival.arrivalAt, arrival.departsAt) : arrival.arrivalAt;

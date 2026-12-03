@@ -3,6 +3,7 @@ import {
   INITIAL_LIVE_STATE,
   applyFailure,
   applySnapshot,
+  departureLabel,
   formatAge,
   formatDeparture,
   gpsArrivals,
@@ -449,6 +450,20 @@ describe('micros que todavía no salen de la cabecera', () => {
     // Pasada la tolerancia, su dato viejo ya no vale y sí se da por pasada.
     expect(isGone(nineteen, at('1903'))).toBe(true);
     expect(notDepartedYet(nineteen, at('1903'))).toBe(false);
+  });
+
+  it('dice "sale 19:00" hasta la hora de salida y "saliendo" hasta darla por pasada', () => {
+    const snap = snapshotOf(
+      { predictions: [{ route: '201I', direction: 'I', epochTime: AT / 1000 + 32 * 60, tripId: '201I_I_L_1900', realtime: true }] },
+      AT,
+    );
+    const waiting = snap.arrivals[0];
+    expect(departureLabel(waiting, AT)).toBe('sale 19:00');
+    expect(departureLabel(waiting, at('1900') - 1_000)).toBe('sale 19:00');
+    expect(departureLabel(waiting, at('1900'))).toBe('saliendo');
+    expect(departureLabel(waiting, at('1901'))).toBe('saliendo');
+    expect(departureLabel(waiting, at('1903'))).toBeNull();
+    expect(departureLabel({ departsAt: null }, AT)).toBeNull();
   });
 
   it('una consulta posterior a la salida trae minutos válidos: no se marca "aún no sale"', () => {

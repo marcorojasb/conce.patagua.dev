@@ -180,7 +180,7 @@ describe('buildGpsMapVehicles', () => {
         arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE50', departsAt: NOW + 15 * 60_000 })],
       }),
     ).find((v) => v.id === '30E:R#PRUE50');
-    expect(waiting?.tooltip).toMatch(/^30E hacia .+ · aún no sale \(sale 13:11\) · GPS hace 10 s · patente PRUE50$/);
+    expect(waiting?.tooltip).toMatch(/^30E hacia .+ · en cabecera, sale 13:11 · GPS hace 10 s · patente PRUE50$/);
 
     // Si el dato del paradero es más viejo, se queda la posición de /api/route-vehicles.
     const older = buildGpsMapVehicles(input(lines, state, NOW, { ...stop, ageMs: 60_000 }));
@@ -201,7 +201,7 @@ describe('buildGpsMapVehicles', () => {
     expect(otherWay.find((v) => v.id === '24F:I#PRUE51')).toMatchObject({ bearing: null });
 
     // Mismo sentido, pero el reporte de la línea (20 s) es más nuevo que el del paradero (60 s): queda
-    // el de la línea, con su posición y rumbo, y sigue diciendo que aún no sale.
+    // el de la línea, con su posición y rumbo, y sigue diciendo que está en la cabecera.
     const kept = buildGpsMapVehicles(
       input(lines, state, NOW, {
         ageMs: 60_000,
@@ -210,7 +210,7 @@ describe('buildGpsMapVehicles', () => {
       }),
     ).find((v) => v.id === '24F:R#PRUE51');
     expect(kept).toMatchObject({ lat: -36.8221, bearing: 239 });
-    expect(kept?.tooltip).toMatch(/aún no sale \(sale 13:11\)/);
+    expect(kept?.tooltip).toMatch(/en cabecera, sale 13:11/);
   });
 
   it('las del paradero envejecen igual: viejas pasados 2 min y fuera pasados 5 min', () => {
