@@ -12,7 +12,7 @@ import { cachedIcon, type MapActions } from '@/components/map/map-markers';
 import { bindMapTooltip, hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
 import type { LayerStatusControls } from '@/hooks/use-layer-status';
 import { RECHARGE_COLOR } from '@/lib/map-theme';
-import { loadRechargeData, rechargeDataNow, shortHours, type RechargeData } from '@/lib/recharge-points';
+import { loadRechargeData, rechargeDataNow, shortHours, tidyAddress, type RechargeData } from '@/lib/recharge-points';
 
 const CARD_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>';
@@ -60,7 +60,7 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
         const marker = L.circleMarker([p.lat, p.lng], rechargePointStyle(p.sellsCard));
         const text = () => ({
           primary: 'Recarga BusApp',
-          secondary: `${p.address}${p.sellsCard ? ' · también vende la tarjeta' : ''}`,
+          secondary: `${tidyAddress(p.address)}${p.sellsCard ? ' · también vende la tarjeta' : ''}`,
           at: [p.lat, p.lng] as L.LatLngTuple,
         });
         bindMapTooltip(marker, map, text);
@@ -73,7 +73,7 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
       }
       for (const c of centers) {
         const marker = L.marker([c.lat, c.lng], { icon: centerIcon(), keyboard: false, zIndexOffset: 400 });
-        const secondary = [c.address, c.comuna, shortHours(c.hours)].filter(Boolean).join(' · ');
+        const secondary = [tidyAddress(c.address), c.comuna, shortHours(c.hours)].filter(Boolean).join(' · ');
         bindMapTooltip(marker, map, () => ({ primary: `${c.name} · BusApp`, secondary, at: [c.lat, c.lng] }));
         marker.on('click', (e: L.LeafletMouseEvent) => {
           const current = actions.current;

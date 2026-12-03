@@ -30,6 +30,23 @@ export function rechargeDataNow(): RechargeData | null {
   return cache;
 }
 
+const SMALL_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e']);
+
+/**
+ * Las direcciones vienen como las escribió cada comercio ("AV CHILE 444",
+ * "Padre Alberto hurtado 95"): las palabras todo en mayúsculas o todo en
+ * minúsculas pasan a mayúscula inicial; las que ya traen mayúsculas y
+ * minúsculas ("Gutiérrez") quedan como están.
+ */
+export function tidyAddress(address: string): string {
+  return address.replace(/\p{L}+/gu, (word, offset: number) => {
+    const lower = word.toLocaleLowerCase('es-CL');
+    if (word !== lower && word !== word.toLocaleUpperCase('es-CL')) return word;
+    if (offset > 0 && SMALL_WORDS.has(lower)) return lower;
+    return lower.charAt(0).toLocaleUpperCase('es-CL') + lower.slice(1);
+  });
+}
+
 /** "lunes a viernes de 08:30 a 19:30 horas; sábado, …" → "L–V 08:30–19:30 · …" para el tooltip. */
 export function shortHours(hours: string): string {
   return hours

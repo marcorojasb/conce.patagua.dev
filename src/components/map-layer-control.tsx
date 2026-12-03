@@ -61,12 +61,14 @@ const TOOLS: ToolButton[] = [
 const MOBILE_TOOL: ToolId = 'planner';
 const OVERFLOW_TOOLS = TOOLS.filter((t) => t.id !== MOBILE_TOOL);
 
-// Botones del riel: superficie de control de 40 px en todo tamaño, como el
-// zoom de Leaflet (index.css). Encendido (Capas abierta, herramienta a la
-// vista) va invertido, como toda opción elegida.
+// Riel: botones de 40 px agrupados en bloques (mapa / herramientas), como el
+// zoom de Leaflet (index.css): una sola superficie por bloque, con líneas
+// finas entre botones. Encendido (Capas abierta, herramienta a la vista) va
+// invertido.
+const GROUP_CLASS = 'surface-control pointer-events-auto flex flex-col';
 const BTN_CLASS =
-  'surface-control pointer-events-auto size-10 rounded-lg p-0 text-foreground md:size-10 [&_svg]:size-[18px]';
-const BTN_ON = 'border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background';
+  'size-10 rounded-none p-0 text-foreground focus-visible:z-10 md:size-10 [&_svg]:size-[18px] [&+*]:border-t [&+*]:border-border/70';
+const BTN_ON = 'bg-foreground text-background hover:bg-foreground/90 hover:text-background';
 
 type CoverageThreshold = MapLayersState['coverageThreshold'];
 const COVERAGE_OPTIONS: readonly SegmentedOption<CoverageThreshold>[] = [
@@ -310,7 +312,7 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        className={cn(BTN_CLASS, (open || activeInMenu) && BTN_ON)}
+        className={cn(BTN_CLASS, 'rounded-b-lg', (open || activeInMenu) && BTN_ON)}
       >
         <Ellipsis />
       </Button>
@@ -440,75 +442,79 @@ export function MapLayerControl({
     <>
       <div
         data-map-rail
-        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-1.5 md:right-3 md:top-3 md:gap-2"
+        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-2 md:right-3 md:top-3 md:gap-3"
       >
-        <Tooltip content="Centrar Gran Concepción" side="left">
-          <Button type="button" variant="ghost" size="icon" onClick={onRecenter} aria-label="Centrar Gran Concepción" className={BTN_CLASS}>
-            <Crosshair />
-          </Button>
-        </Tooltip>
+        <div className={GROUP_CLASS}>
+          <Tooltip content="Centrar Gran Concepción" side="left">
+            <Button type="button" variant="ghost" size="icon" onClick={onRecenter} aria-label="Centrar Gran Concepción" className={cn(BTN_CLASS, 'rounded-t-lg')}>
+              <Crosshair />
+            </Button>
+          </Tooltip>
 
-        <Tooltip content="Capas del mapa" side="left">
-          <Button
-            ref={layersButtonRef}
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => onLayersOpenChange(!layersOpen)}
-            aria-expanded={layersOpen}
-            aria-controls={layersOpen ? popoverId : undefined}
-            aria-label="Capas del mapa"
-            className={cn(BTN_CLASS, 'relative', layersOpen && BTN_ON)}
-          >
-            <Layers2 />
-            {enabledCount > 0 && (
-              // Aro del color de fondo: se separa del botón también cuando éste va invertido.
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 font-mono text-[10px] font-medium leading-4 text-background ring-2 ring-background">
-                {enabledCount}
-              </span>
-            )}
-          </Button>
-        </Tooltip>
+          <Tooltip content="Capas del mapa" side="left">
+            <Button
+              ref={layersButtonRef}
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onLayersOpenChange(!layersOpen)}
+              aria-expanded={layersOpen}
+              aria-controls={layersOpen ? popoverId : undefined}
+              aria-label="Capas del mapa"
+              className={cn(BTN_CLASS, 'relative', layersOpen && BTN_ON)}
+            >
+              <Layers2 />
+              {enabledCount > 0 && (
+                // Aro del color de fondo: se separa del botón también cuando éste va invertido.
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] tabular-nums font-medium leading-4 text-background ring-2 ring-background">
+                  {enabledCount}
+                </span>
+              )}
+            </Button>
+          </Tooltip>
 
-        <Tooltip content="Cómo usar el mapa" side="left">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={welcome.show}
-            aria-label="Cómo usar el mapa"
-            className={BTN_CLASS}
-          >
-            <CircleHelp />
-          </Button>
-        </Tooltip>
+          <Tooltip content="Cómo usar el mapa" side="left">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={welcome.show}
+              aria-label="Cómo usar el mapa"
+              className={cn(BTN_CLASS, 'rounded-b-lg')}
+            >
+              <CircleHelp />
+            </Button>
+          </Tooltip>
+        </div>
 
-        <div aria-hidden className="pointer-events-none h-px w-5 bg-border/60 md:w-6" />
+        <div className={GROUP_CLASS}>
+          {TOOLS.map((t, i) => {
+            const isActive = activePanel === t.id;
+            return (
+              <Tooltip key={t.id} content={t.label} side="left">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onToggleTool(t.id)}
+                  aria-label={t.label}
+                  aria-pressed={isActive}
+                  className={cn(
+                    BTN_CLASS,
+                    i === 0 && 'rounded-t-lg',
+                    i === TOOLS.length - 1 && 'sm:rounded-b-lg',
+                    t.id !== MOBILE_TOOL && 'hidden sm:inline-flex',
+                    isActive && BTN_ON,
+                  )}
+                >
+                  <t.Icon />
+                </Button>
+              </Tooltip>
+            );
+          })}
 
-        {TOOLS.map((t) => {
-          const isActive = activePanel === t.id;
-          return (
-            <Tooltip key={t.id} content={t.label} side="left">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => onToggleTool(t.id)}
-                aria-label={t.label}
-                aria-pressed={isActive}
-                className={cn(
-                  BTN_CLASS,
-                  t.id !== MOBILE_TOOL && 'hidden sm:inline-flex',
-                  isActive && BTN_ON,
-                )}
-              >
-                <t.Icon />
-              </Button>
-            </Tooltip>
-          );
-        })}
-
-        <ToolsOverflowMenu activePanel={activePanel} onSelect={onToggleTool} />
+          <ToolsOverflowMenu activePanel={activePanel} onSelect={onToggleTool} />
+        </div>
       </div>
 
       {layersOpen && (

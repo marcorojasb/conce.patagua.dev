@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Bus, Github, Moon, PanelLeft, Search, Sun, type LucideIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
@@ -54,16 +53,12 @@ export function AppHeader({
         <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <Icon className="size-4" aria-hidden />
         </div>
-        {/* Una sola línea aunque los botones aprieten; semibold como en 7d6cdbf. */}
+        {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">
-          <Title className="truncate font-mono text-sm font-semibold tracking-tight">{title}</Title>
+          <Title className="truncate text-[15px] font-semibold tracking-tight">{title}</Title>
           <div className="hidden truncate text-[11px] text-muted-foreground md:block">{subtitle}</div>
         </div>
       </div>
-
-      <Badge variant="outline" className="ml-2 hidden shrink-0 font-mono text-[11px] md:inline-flex">
-        open source
-      </Badge>
 
       <div className="flex-1" />
 
@@ -142,10 +137,10 @@ export function Header({
       <button
         type="button"
         onClick={() => setCommandOpen(true)}
-        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md border bg-background text-sm text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[280px] md:justify-start md:gap-2 md:px-3"
+        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[280px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
         aria-label="Buscar recorridos y paraderos"
       >
-        <Search className="size-4 opacity-60 md:size-[15px]" />
+        <Search className="size-[18px] md:size-[15px] md:opacity-70" />
         <span className="hidden truncate md:inline">Buscar recorridos, paraderos…</span>
         <span className="ml-auto hidden items-center gap-1 md:flex">
           <Kbd>⌘</Kbd>

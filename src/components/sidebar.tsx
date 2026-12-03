@@ -300,7 +300,7 @@ export function Sidebar({
             <div className="min-w-0 space-y-4 p-3">
               {!searching && (
                 <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none">
-                  <SectionLabel icon={<Eye />}>
+                  <SectionLabel>
                     En el mapa · {onMap.length}
                     {offScheduleCount > 0 && ` (${offScheduleCount} fuera de horario)`}
                   </SectionLabel>
@@ -635,7 +635,7 @@ function RouteGroupRow({ group, expanded, visibleCount, onToggleExpanded, onSetV
       {visibleCount > 0 && (
         <span
           aria-hidden
-          className="h-5 min-w-5 shrink-0 rounded-full bg-foreground px-1.5 text-center font-mono text-[11px] leading-5 text-background"
+          className="h-5 min-w-5 shrink-0 rounded-full bg-foreground px-1.5 text-center text-[11px] font-medium tabular-nums leading-5 text-background"
         >
           {visibleCount}
         </span>

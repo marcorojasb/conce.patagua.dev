@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatClp, maskCardNumber, normalizeCardNumber, rechargeUrl, tripsFor, URBAN_FARES } from './busapp-card';
+import { maskCardNumber, normalizeCardNumber, rechargeUrl, tripsFor } from './busapp-card';
+import { formatClp, URBAN_FARES } from './fares';
 
 // Número inventado, con la forma de los de BusApp (letras y números).
 const EXAMPLE = 'TEST0000001AB';

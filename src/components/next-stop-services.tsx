@@ -1,5 +1,5 @@
 import { useEffect, useReducer, type ReactNode } from 'react';
-import { ArrowRight, CalendarClock } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -132,7 +132,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
   } else {
     content = (
       <>
-        <ul className="space-y-1.5">
+        <ul className="-mt-1 divide-y">
           {services.map((service) => {
             const route = routeById.get(service.routeId);
             // Dentro de una ventana la hora exacta sería una proyección
@@ -142,7 +142,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
             return (
               <li
                 key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-md border bg-card p-2.5"
+                className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
               >
                 <RouteBadge
                   code={service.variant ?? route?.code ?? service.routeId}
@@ -160,12 +160,12 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
                 <div className="text-right">
                   {projected ? (
                     <>
-                      <div className="font-mono text-sm font-semibold tabular-nums">~{service.headwayMin} min</div>
+                      <div className="text-sm font-semibold tabular-nums">~{service.headwayMin} min</div>
                       <div className="text-[11px] text-muted-foreground">entre pasadas</div>
                     </>
                   ) : (
                     <>
-                      <div className="font-mono text-sm font-semibold tabular-nums">
+                      <div className="text-sm font-semibold tabular-nums">
                         {formatServiceClock(service.scheduledMin)}
                       </div>
                       <div className="text-[11px] tabular-nums text-muted-foreground">
@@ -179,10 +179,9 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
           })}
         </ul>
         <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-          Hora de Chile según el programa publicado (GTFS oficial DTPR en micros, itinerario EFE
-          en Biotrén y, de lunes a viernes, la lista de venta del operador en la 201); no vienen del GPS. Una fila por línea y sentido. Si la línea está en servicio
-          se muestra cada cuánto pasa según el programa, no una hora exacta; las marcadas aprox. o
-          estimado se calculan desde la distancia a la cabecera.
+          Según el programa publicado (GTFS de la DTPR, itinerario de EFE y, de lunes a viernes, la
+          lista del operador en la 201), no el GPS. Con la línea en servicio va cada cuánto pasa, no
+          una hora exacta; las marcadas aprox. o estimado se calculan desde la cabecera.
         </p>
       </>
     );
@@ -193,9 +192,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
   return (
     <section aria-label="Próximas pasadas según el horario">
       <SectionLabel
-        icon={<CalendarClock />}
         aside={clock && !state.loading ? <span title="Hora de Chile">{clock}</span> : undefined}
-        asideMono
       >
         Próximas pasadas · horario
       </SectionLabel>

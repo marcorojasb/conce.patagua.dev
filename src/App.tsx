@@ -248,7 +248,9 @@ export default function App() {
   // que vienen, de cualquier línea). Nunca de los que solo tocan líneas que la
   // fuente no sigue (302/304).
   const liveStop = shownSelection?.kind === 'stop' && !panel ? findStop(shownSelection.id) : null;
-  const nearestStopId = prefs.micros === 'gps' ? (nearbyOnMap?.stops[0]?.stop.id ?? null) : null;
+  // Sin ficha abierta, el paradero más cercano de "Cerca de ti": sus llegadas
+  // van en la tarjeta y, en modo GPS, sus micros al mapa.
+  const nearestStopId = nearbyOnMap?.stops[0]?.stop.id ?? null;
   const liveSource = liveStop ?? (nearestStopId ? findStop(nearestStopId) : null);
   const liveStopTracked = useMemo(() => {
     if (!liveSource || routesVersion === 0) return false;
@@ -588,7 +590,7 @@ export default function App() {
               {!(surfaceOpen && !isDesktop) && (
                 <div className="pointer-events-auto max-w-full">
                   <NearbyCard
-                    micros={prefs.micros}
+                    live={live}
                     onSelectStop={onSelectStopFromList}
                     onShowRecharge={onShowRechargePoint}
                     onPlanFrom={planner.onPlanFrom}

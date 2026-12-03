@@ -70,7 +70,7 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetai
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-[12px] text-muted-foreground">{label}</span>
       <span className="text-right text-sm">{children}</span>
     </div>
   );

@@ -9,6 +9,8 @@
 // guarda en el equipo si la persona lo pide ("Recordar en este equipo"). Nunca
 // va a la URL, al historial ni a logs.
 
+import { URBAN_FARES, type FareKind } from '@/lib/fares';
+
 export const BUSAPP_BALANCE_PAGE = 'https://mibusapp.cl/consultar-saldo/';
 const RECHARGE_PAGE = 'https://mibusapp.cl/recargar/';
 export const BUSAPP_APP_LINKS = {
@@ -36,21 +38,8 @@ export function maskCardNumber(card: string): string {
   return `•••• ${card.slice(-4)}`;
 }
 
-export type FareKind = 'adult' | 'senior' | 'student';
-
-/** Tarifa urbana desde el 23-feb-2025; el pago electrónico no la cambió (ver la ficha del recorrido). */
-export const URBAN_FARES: Record<FareKind, { label: string; amount: number }> = {
-  adult: { label: 'Adulto', amount: 580 },
-  senior: { label: 'Persona mayor', amount: 290 },
-  student: { label: 'Estudiante (TNE)', amount: 190 },
-};
-
 export function tripsFor(balance: number, fare: number): number {
   return balance > 0 && fare > 0 ? Math.floor(balance / fare) : 0;
-}
-
-export function formatClp(amount: number): string {
-  return `$${Math.round(amount).toLocaleString('es-CL')}`;
 }
 
 // ── Store: la tarjeta elegida ─────────────────────────────────────────────
