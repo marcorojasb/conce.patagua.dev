@@ -28,10 +28,11 @@ const A = stop('a', -36.8, -73.05);
 const A_FRONT = stop('a-front', -36.80018, -73.05);
 const A_FAR = stop('a-far', -36.8009, -73.05); // ~100 m
 const B = stop('b', -36.81, -73.05);
+const C = stop('c', -36.82, -73.05);
 
 describe('findOppositeStop', () => {
   it('el del sentido contrario a ≤ 60 m, con el destino de ese sentido', () => {
-    const r = route('r1', [A, B], [A_FAR, A_FRONT, B]);
+    const r = route('r1', [A, B], [A_FAR, A_FRONT, B, C]);
     const found = findOppositeStop('a', [r]);
     expect(found?.stop.id).toBe('a-front');
     expect(found?.distanceM).toBeGreaterThan(15);
@@ -46,19 +47,22 @@ describe('findOppositeStop', () => {
   });
 
   it('nada si enfrente está el paradero donde termina el otro sentido: ahí solo se baja', () => {
-    expect(findOppositeStop('a', [route('r1', [A, B], [B, A_FRONT])])).toBeNull();
+    expect(findOppositeStop('a', [route('r1', [A, B, C], [B, A_FRONT])])).toBeNull();
     // Desde ese último paradero sí se ofrece el de enfrente, donde empieza el regreso.
-    expect(findOppositeStop('a-front', [route('r1', [A, B], [B, A_FRONT])])?.stop.id).toBe('a');
+    expect(findOppositeStop('a-front', [route('r1', [A, B, C], [B, A_FRONT])])?.stop.id).toBe('a');
   });
 
-  it('nada si al otro sentido le quedan menos de 500 m desde ahí: está terminando', () => {
+  it('nada si al otro sentido le quedan menos de 1 km o menos de dos paraderos: está terminando', () => {
     const END = stop('end', -36.8009, -73.05); // ~80 m más allá de a-front
     expect(findOppositeStop('a', [route('r1', [A, B], [B, A_FRONT, END])])).toBeNull();
+    // Penúltimo con un último tramo largo (~1,1 km): igual está terminando.
+    expect(findOppositeStop('a', [route('r1', [A, B], [A_FRONT, B])])).toBeNull();
+    expect(findOppositeStop('a', [route('r1', [A, B], [A_FRONT, B, C])])?.stop.id).toBe('a-front');
   });
 
   it('una línea cuenta en todos los paraderos a ≤ 60 m del otro sentido, no solo en el más cercano', () => {
     const A_SIDE = stop('a-side', -36.8, -73.0503); // ~27 m al oeste
-    const found = findOppositeStop('a', [route('r1', [A], [A_FRONT, A_SIDE, B]), route('r2', [A], [A_SIDE, B])]);
+    const found = findOppositeStop('a', [route('r1', [A], [A_FRONT, A_SIDE, B, C]), route('r2', [A], [A_SIDE, B, C])]);
     expect(found?.stop.id).toBe('a-side');
     expect(found?.lines.map((l) => l.route.id)).toEqual(['r1', 'r2']);
   });
@@ -66,9 +70,9 @@ describe('findOppositeStop', () => {
   it('entre varios, el que comparten más líneas', () => {
     const A_SIDE = stop('a-side', -36.8, -73.0503); // ~27 m al oeste
     const found = findOppositeStop('a', [
-      route('r1', [A], [A_FRONT, B]),
-      route('r2', [A], [A_SIDE, B]),
-      route('r3', [A], [A_SIDE, B]),
+      route('r1', [A], [A_FRONT, B, C]),
+      route('r2', [A], [A_SIDE, B, C]),
+      route('r3', [A], [A_SIDE, B, C]),
     ]);
     expect(found?.stop.id).toBe('a-side');
     expect(found?.lines.map((l) => l.route.id)).toEqual(['r2', 'r3']);

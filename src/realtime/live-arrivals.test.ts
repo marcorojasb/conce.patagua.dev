@@ -421,6 +421,9 @@ describe('micros que todavía no salen de la cabecera', () => {
     const beforeFall = Date.UTC(2026, 3, 5, 2, 30, 0); // 23:30 del 4, UTC-3
     expect(tripDeparture('24F_R_L_0030', beforeFall)).toBe(Date.UTC(2026, 3, 5, 4, 30, 0));
     expect(formatDeparture(tripDeparture('24F_R_L_0030', beforeFall)!)).toBe('00:30');
+    // 00:30 del 6-sep no existe: queda el mismo instante antes y después del salto (01:30 nueva).
+    expect(tripDeparture('24F_R_S_0030', Date.UTC(2026, 8, 6, 3, 0, 0))).toBe(Date.UTC(2026, 8, 6, 4, 30, 0));
+    expect(tripDeparture('24F_R_S_0030', Date.UTC(2026, 8, 6, 4, 10, 0))).toBe(Date.UTC(2026, 8, 6, 4, 30, 0));
   });
 
   it('no da minutos de llegada a las que esperan en Santa Juana y las ordena por su salida', () => {
@@ -471,5 +474,22 @@ describe('micros que todavía no salen de la cabecera', () => {
     expect(isGone(waiting, at('1901'))).toBe(false);
     // Sin un dato nuevo, pasada la tolerancia no se sabe dónde va: no muestra "17 min".
     expect(isGone(waiting, at('1903'))).toBe(true);
+  });
+
+  it('cuando sale una que esperaba, una respuesta vacía no la borra ni se dice "sin micros"', () => {
+    const before = at('1829') + 50_000;
+    let state = applySnapshot(
+      INITIAL_LIVE_STATE,
+      snapshotOf(
+        { predictions: [{ route: '201I', direction: 'I', epochTime: at('1843') / 1000, tripId: '201I_I_L_1830', realtime: true }] },
+        before,
+      ),
+    );
+    // Salió a las 18:30 y viene en camino: a las 18:33 no se sabe cuándo llega, pero no es "sin micros".
+    expect(liveView(state, at('1833'), false).kind).toBe('loading');
+    // Una vacía en ese momento es dudosa: no reemplaza al dato anterior.
+    state = applySnapshot(state, snapshotOf({ predictions: [] }, at('1833')));
+    expect(state.ignoredEmpty).toBe(1);
+    expect(state.snapshot?.fetchedAt).toBe(before);
   });
 });

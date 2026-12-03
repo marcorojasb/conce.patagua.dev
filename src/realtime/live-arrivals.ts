@@ -210,9 +210,12 @@ export function tripDeparture(tripId: string | null, fetchedAt: number): number 
   else if (delta <= -720) delta += 1440;
   const at = fetchedAt + delta * 60_000;
   // Si entre la consulta y la salida cambia la hora de Chile, la diferencia de
-  // reloj de pared no es tiempo real: se corrige para que la hora sea la del tripId.
+  // reloj de pared no es tiempo real: se corrige para que la hora sea la del
+  // tripId. Si esa hora no existe (el salto de septiembre), queda la de después.
   const drift = ((Math.round(chileClock(new Date(at)).minutes) - departureMin + 2160) % 1440) - 720;
-  return Math.round(at - drift * 60_000);
+  const corrected = at - drift * 60_000;
+  const exists = Math.round(chileClock(new Date(corrected)).minutes) % 1440 === departureMin;
+  return Math.round(exists ? corrected : Math.max(at, corrected));
 }
 
 /** La salida del viaje solo si al consultar todavía no ocurría: después, los minutos de la fuente valen. */
@@ -443,6 +446,14 @@ function mergeNotes(previous: ServiceNote[], snapshot: StopInfoSnapshot): Servic
   return [...merged.values()];
 }
 
+/**
+ * El dato anterior todavía espera micros: alguna no ha pasado, o esperaba en
+ * la cabecera y ya salió (viene en camino aunque no se sepa cuándo llega).
+ */
+function stillExpected(snapshot: StopInfoSnapshot, now: number): boolean {
+  return snapshot.arrivals.some((a) => a.departsAt != null || !isGone(a, now));
+}
+
 export function applySnapshot(
   state: LiveArrivalsState,
   snapshot: StopInfoSnapshot,
@@ -458,7 +469,7 @@ export function applySnapshot(
     snapshot.arrivals.length === 0 &&
     previous != null &&
     snapshotAge(previous, now) <= SNAPSHOT_MAX_AGE_MS &&
-    upcomingArrivals(previous, now).length > 0;
+    stillExpected(previous, now);
   if (suspiciousEmpty) {
     return { ...state, failures: 0, lastFailure: null, ignoredEmpty: state.ignoredEmpty + 1 };
   }
@@ -523,6 +534,9 @@ export function liveView(state: LiveArrivalsState, now: number, loading: boolean
       const kind = base.ageMs > STALE_AFTER_MS ? 'stale' : 'live';
       return { ...base, kind, arrivals };
     }
+    // Una que esperaba en la cabecera ya salió, pero el dato no dice cuándo
+    // llega: no es "sin micros", se espera la consulta siguiente.
+    if (snapshot.arrivals.some((a) => a.departsAt != null)) return { ...none, kind: failed ?? 'loading' };
     // Las micros del último dato ya pasaron y la consulta siguiente falló: no
     // se sabe si vienen otras, así que no se dice "sin micros".
     if (failed && snapshot.arrivals.length > 0) return { ...none, kind: failed };

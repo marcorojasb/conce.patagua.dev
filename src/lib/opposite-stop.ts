@@ -11,11 +11,12 @@ import type { Route, Stop } from '@/types/transport';
 export const OPPOSITE_STOP_MAX_M = 60;
 
 /**
- * Al otro sentido le tiene que quedar al menos esto desde el paradero de
- * enfrente: si no, ahí la micro está terminando (frente a una cabecera suele
- * quedar el penúltimo paradero del otro sentido, no el último).
+ * Al otro sentido le tiene que quedar al menos esto, y dos paraderos más, desde
+ * el paradero de enfrente: si no, ahí la micro está terminando (frente a una
+ * cabecera suele quedar el penúltimo o el antepenúltimo del otro sentido, y su
+ * destino es el lugar donde uno ya está).
  */
-export const OPPOSITE_MIN_RIDE_M = 500;
+export const OPPOSITE_MIN_RIDE_M = 1000;
 
 export interface OppositeStop {
   stop: Stop;
@@ -53,7 +54,7 @@ export function findOppositeStop(stopId: string, routes: readonly Route[]): Oppo
     const left = remainingMeters(other.stops);
     const counted = new Set<string>();
     other.stops.forEach((stop, i) => {
-      if (left[i] < OPPOSITE_MIN_RIDE_M || counted.has(stop.id)) return;
+      if (left[i] < OPPOSITE_MIN_RIDE_M || other.stops.length - 1 - i < 2 || counted.has(stop.id)) return;
       const distanceM = distanceMeters([origin.lat, origin.lng], [stop.lat, stop.lng]);
       if (distanceM > OPPOSITE_STOP_MAX_M) return;
       counted.add(stop.id);
