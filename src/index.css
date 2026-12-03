@@ -317,6 +317,31 @@
   transform: none;
 }
 
+/* Paradero de "Cerca de ti": el punto va sobre el paradero (ancla del ícono)
+   y a su derecha los minutos a pie, en una píldora del color del texto. */
+.nearby-stop-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  height: 22px;
+  padding: 0 7px 0 3px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font: 600 11px/1 ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.nearby-stop-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  border: 2.5px solid hsl(var(--background));
+}
+
 .terminal-marker {
   display: flex;
   align-items: center;

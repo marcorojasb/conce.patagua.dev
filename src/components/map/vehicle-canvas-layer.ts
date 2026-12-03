@@ -28,7 +28,9 @@
 //   dibujo llena con lo que ocupa cada micro (insignia y lengüeta).
 // - Tras cada dibujo deja conteos en atributos data-* del canvas (pruebas y
 //   benchmark): data-mode, data-vehicles, data-estimated, data-gps,
-//   data-stale, data-drawn.
+//   data-stale, data-drawn y, con "Cerca de ti" en el mapa, data-coming.
+// - Con "Cerca de ti" y sin foco de selección, destaca las micros que vienen a
+//   sus paraderos y atenúa las demás (src/lib/nearby-approach.ts).
 
 import L from 'leaflet';
 import { VEHICLE_TAB_FONT, vehicleDiameterForZoom } from '@/components/map/map-paint';
@@ -46,6 +48,7 @@ import {
   type VehicleLod,
 } from '@/components/map/vehicle-draw';
 import { hitRadiusPx, VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
+import { approachEmphasis, type Approach } from '@/lib/nearby-approach';
 import type { MapFocus, MapVehicle, VehicleFeed } from '@/types/ui-contracts';
 import type { Theme } from '@/types/transport';
 
@@ -90,6 +93,8 @@ export class VehicleCanvasLayer extends L.Canvas {
   private unsubscribe: (() => void) | null = null;
   private vehicles: readonly MapVehicle[] = [];
   private focus: FocusIndex | null = null;
+  /** "Cerca de ti": destaca las micros que vienen a sus paraderos (sin foco de selección). */
+  private approach: Approach | null = null;
   private theme: Theme = 'light';
   /** Estimadas de toda la red: puntos también a zoom 13 (lodForZoom). */
   private dense = false;
@@ -247,6 +252,12 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.requestDraw();
   }
 
+  setApproach(approach: Approach | null): void {
+    if (approach === this.approach) return;
+    this.approach = approach;
+    this.requestDraw();
+  }
+
   isInteracting(): boolean {
     return this.interactingSince > 0 && performance.now() - this.interactingSince < STUCK_INTERACTION_MS;
   }
@@ -378,9 +389,12 @@ export class VehicleCanvasLayer extends L.Canvas {
     const items: DrawItem[] = [];
     const drawnAt = trackPositions ? new Map<string, { lat: number; lng: number }>() : this.drawnAt;
     if (!trackPositions) drawnAt.clear();
+    const approach = this.focus ? null : this.approach;
+    let coming = 0;
     for (const vehicle of visible) {
-      const emphasis = vehicleEmphasis(vehicle, this.focus);
+      const emphasis = approach ? approachEmphasis(vehicle, approach) : vehicleEmphasis(vehicle, this.focus);
       if (emphasis === 'hidden') continue;
+      if (approach && emphasis === 'focus') coming += 1;
       let { lat, lng } = vehicle;
       const from = interpolation?.from.get(vehicle.id);
       if (from && t < 1) {
@@ -397,7 +411,8 @@ export class VehicleCanvasLayer extends L.Canvas {
     drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter: vehicleDiameterForZoom(zoom), theme: this.theme }, this.grid);
 
     const mode = this.feed ? (this.feed.kind === 'gps' ? 'gps' : 'schedule') : 'off';
-    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}`;
+    const comingStat = approach ? String(coming) : '';
+    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${comingStat}`;
     if (stats !== this.stats) {
       this.stats = stats;
       canvas.dataset.mode = mode;
@@ -406,6 +421,9 @@ export class VehicleCanvasLayer extends L.Canvas {
       canvas.dataset.gps = String(gps);
       canvas.dataset.stale = String(stale);
       canvas.dataset.drawn = String(sorted.length);
+      // Micros que vienen a "Cerca de ti" dibujadas ahora; sin el modo, no está.
+      if (approach) canvas.dataset.coming = comingStat;
+      else delete canvas.dataset.coming;
     }
   }
 }

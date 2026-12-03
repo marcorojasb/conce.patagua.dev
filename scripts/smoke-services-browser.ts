@@ -1427,7 +1427,7 @@ step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', 
 // Plaza de la Independencia: paraderos y comercios de recarga a pocos metros.
 const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
 
-step('L1 Mi ubicación: punto, Cerca de ti, paradero y Salir desde aquí (móvil)', () =>
+step('L1 Mi ubicación: punto, Cerca de ti, pines, micros que vienen, paradero y Salir desde aquí (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page }) => {
     await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await visible(page.locator('[data-my-location="on"]'), 'locate button on');
@@ -1436,10 +1436,20 @@ step('L1 Mi ubicación: punto, Cerca de ti, paradero y Salir desde aquí (móvil
     await visible(card, '"Cerca de ti" card');
     await visible(card.getByText(/^Recarga BusApp: /), 'nearest recharge point');
     if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
+    const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
+    await visible(pins, 'nearby stop pins on the map');
+    await visible(card.locator('[data-nearby-coming]'), '"micros que vienen" note');
+    // De noche puede no venir ninguna: basta con que el mapa esté marcando.
+    await page
+      .waitForFunction(() => document.querySelector<HTMLElement>('canvas.vehicle-canvas')?.dataset.coming != null, null, { timeout: 10_000 })
+      .catch(() => fail('The vehicle canvas is not marking the micros that come (no data-coming).'));
     await card.locator('ul button').first().click();
     await waitForUrl(page, (u) => u.searchParams.has('stop'), 'a nearby stop opens its sheet');
+    await gone(pins, 'nearby pins give way to the open stop');
+    if ((await canvasData(page)).coming != null) fail('The stop sheet is open but the map still marks the micros that come.');
     await page.goBack();
     await noSurface(page, 'Back closes the stop');
+    await visible(pins, 'nearby pins come back after Back');
     await card.getByRole('button', { name: 'Salir desde aquí' }).click();
     await waitForUrl(
       page,

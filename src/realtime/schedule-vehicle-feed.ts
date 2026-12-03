@@ -71,6 +71,7 @@ export function toMapVehicles(
       code: meta.code,
       stale: false,
       tooltip: meta.tooltip,
+      progress: v.progress,
     };
   });
 }

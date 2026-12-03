@@ -11,6 +11,8 @@ import type { PlannerMatch } from '@/lib/planner';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
+import type { Approach } from '@/lib/nearby-approach';
+import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
@@ -138,6 +140,8 @@ export interface MapVehicle {
   code: string;
   /** Solo GPS: posición con más de GPS_STALE_AFTER_MS. Siempre false en estimadas. */
   stale: boolean;
+  /** Solo estimadas: fracción recorrida de su sentido (0..1), para saber si viene a un paradero. */
+  progress?: number;
   /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */
   tooltip: string;
 }
@@ -206,6 +210,9 @@ export interface ConceMapProps {
   flyTo: FlyToToken | null;
   /** Hay superficie abierta: al centrar se descuenta lo que tapa ([data-surface]). */
   surfaceOpen: boolean;
+  /** "Cerca de ti" en el mapa: sus paraderos marcados y las micros que vienen destacadas. */
+  nearby: NearbyState | null;
+  approach: Approach | null;
   onSelect: (target: MapTarget) => void;
 }
 
@@ -277,6 +284,8 @@ export interface MapLegendProps {
   collapsed: boolean;
   /** Hay puntos A o B del planificador en el mapa. */
   plannerPoints?: boolean;
+  /** Están los pines de "Cerca de ti". */
+  nearby?: boolean;
   /** Ids de los recorridos en el mapa, en orden de pintado. Sin ella la leyenda no lista líneas. */
   lines?: readonly string[];
 }

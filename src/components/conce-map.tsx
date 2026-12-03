@@ -26,13 +26,14 @@ import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-laye
 import { ParaderosLayer } from '@/components/paraderos-layer';
 import { RechargeLayer } from '@/components/recharge-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
-import { MapMarkers, type MapActions } from '@/components/map/map-markers';
+import { MapMarkers, NearbyStopPins, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
 import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { setMapViewport } from '@/lib/map-viewport';
+import type { Approach } from '@/lib/nearby-approach';
 import type { ConceMapProps, MapFocus, VehicleFeed } from '@/types/ui-contracts';
 import type { FlyToToken, Theme } from '@/types/transport';
 
@@ -222,6 +223,7 @@ function Vehicles({
   feed,
   dense,
   focus,
+  approach,
   theme,
   picking,
   actions,
@@ -229,6 +231,7 @@ function Vehicles({
   feed: VehicleFeed | null;
   dense: boolean;
   focus: MapFocus | null;
+  approach: Approach | null;
   theme: Theme;
   picking: boolean;
   actions: RefObject<MapActions>;
@@ -268,6 +271,9 @@ function Vehicles({
     layerRef.current?.setFocus(focus);
   }, [focus]);
   useEffect(() => {
+    layerRef.current?.setApproach(approach);
+  }, [approach]);
+  useEffect(() => {
     interactionRef.current?.setPicking(picking);
   }, [picking]);
   return null;
@@ -289,6 +295,8 @@ function MapContent(props: ConceMapProps) {
     pick,
     flyTo,
     surfaceOpen,
+    nearby,
+    approach,
   } = props;
   const actions = useRef<MapActions>({ pick, onPick: props.onPick, onSelect: props.onSelect });
   useLayoutEffect(() => {
@@ -331,7 +339,16 @@ function MapContent(props: ConceMapProps) {
         actions={actions}
       />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
-      <Vehicles feed={vehicleFeed} dense={vehiclesDense} focus={focus} theme={theme} picking={pick != null} actions={actions} />
+      {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
+      <Vehicles
+        feed={vehicleFeed}
+        dense={vehiclesDense}
+        focus={focus}
+        approach={approach}
+        theme={theme}
+        picking={pick != null}
+        actions={actions}
+      />
       <MyLocationLayer surfaceOpen={surfaceOpen} />
     </>
   );

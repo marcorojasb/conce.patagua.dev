@@ -17,7 +17,7 @@ import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
-import { POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
+import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import {
   CircleMarkerSwatch,
   LineSwatch,
@@ -174,7 +174,7 @@ function LineList({ routes, theme }: { routes: readonly Route[]; theme: Theme })
   );
 }
 
-export function MapLegend({ micros, layers, collapsed, plannerPoints = false, lines }: MapLegendProps) {
+export function MapLegend({ micros, layers, collapsed, plannerPoints = false, nearby = false, lines }: MapLegendProps) {
   const theme = useCurrentTheme();
   // Las micros GTFS llegan en un chunk diferido: al llegar se resuelven sus ids.
   useRoutesVersion();
@@ -255,6 +255,12 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, li
               data-legend-symbol="corridor"
             >
               Corredor sin recorrido oficial (sin GTFS)
+            </Row>
+          )}
+          {nearby && (
+            <Row swatch={<PinSwatch html={nearbyStopPinHtml(3)} scale={0.7} />} data-legend-symbol="nearby">
+              Paradero cerca de ti (minutos a pie)
+              {micros !== 'off' && <span className="text-muted-foreground">; destacadas, las micros que vienen</span>}
             </Row>
           )}
           {plannerPoints && (
