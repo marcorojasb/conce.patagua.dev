@@ -267,19 +267,18 @@ function ArrivalRow({
       <div className="min-w-0">
         <div className="truncate text-sm font-medium">{towards(match, arrival.direction)}</div>
         {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
-        {!arrival.realtime && (
-          <StatusChip tone="estimate" className="mt-0.5">
-            estimado, sin GPS
-          </StatusChip>
-        )}
-        {waiting && (
-          <StatusChip
-            tone="muted"
-            className="mt-0.5"
-            title={`La fuente le da minutos de llegada como si ya viniera; el visor no los muestra hasta que salga a las ${waiting}.`}
-          >
-            aún no sale de la cabecera
-          </StatusChip>
+        {(!arrival.realtime || waiting) && (
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
+            {waiting && (
+              <StatusChip
+                tone="muted"
+                title={`La fuente le da minutos de llegada como si ya viniera; el visor no los muestra hasta que salga a las ${waiting}.`}
+              >
+                aún no sale de la cabecera
+              </StatusChip>
+            )}
+          </div>
         )}
         {/* Puede ocupar dos líneas: la patente no se pierde en pantallas angostas. */}
         <div className="text-[11px] leading-snug text-muted-foreground">

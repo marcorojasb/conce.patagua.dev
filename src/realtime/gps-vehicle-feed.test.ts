@@ -187,6 +187,32 @@ describe('buildGpsMapVehicles', () => {
     expect(older.find((v) => v.id === '24F:R#PRUE51')).toMatchObject({ lat: -36.8221, bearing: 239 });
   });
 
+  it('el rumbo solo se hereda del mismo sentido; el rótulo de salida sobrevive al dato más nuevo de la línea', () => {
+    const { state } = polled(lines, NOW);
+    // PRUE51 va en el 24F de regreso (rumbo 239); el paradero la da en el otro sentido, esperando su próximo viaje.
+    const otherWay = buildGpsMapVehicles(
+      input(lines, state, NOW, {
+        ageMs: 10_000,
+        stale: false,
+        arrivals: [arrival({ route: '24F', direction: 'I', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
+      }),
+    );
+    expect(otherWay.filter((v) => v.id.endsWith('#PRUE51'))).toHaveLength(1);
+    expect(otherWay.find((v) => v.id === '24F:I#PRUE51')).toMatchObject({ bearing: null });
+
+    // Mismo sentido, pero el reporte de la línea (20 s) es más nuevo que el del paradero (60 s): queda
+    // el de la línea, con su posición y rumbo, y sigue diciendo que aún no sale.
+    const kept = buildGpsMapVehicles(
+      input(lines, state, NOW, {
+        ageMs: 60_000,
+        stale: false,
+        arrivals: [arrival({ route: '24F', direction: 'R', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
+      }),
+    ).find((v) => v.id === '24F:R#PRUE51');
+    expect(kept).toMatchObject({ lat: -36.8221, bearing: 239 });
+    expect(kept?.tooltip).toMatch(/aún no sale \(sale 13:11\)/);
+  });
+
   it('las del paradero envejecen igual: viejas pasados 2 min y fuera pasados 5 min', () => {
     const view = (ageMs: number): LiveView => ({
       kind: ageMs > 2 * 60_000 ? 'stale' : 'live',

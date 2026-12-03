@@ -1472,6 +1472,11 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     await visible(pins, 'nearby stop pins on the map');
     // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
     await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    // PRUE50 (30Q) espera en la cabecera: va con su hora de salida, no con los minutos de la fuente.
+    await visible(
+      card.locator('[data-nearby-live="live"] [data-realtime="waiting"]').filter({ hasText: /en cabecera, sale \d{2}:\d{2}/ }),
+      'a bus waiting at its terminal shows its departure time',
+    );
     if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
     // De noche puede no venir ninguna: basta con que el mapa esté marcando.
     await page

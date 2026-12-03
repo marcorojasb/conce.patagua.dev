@@ -40,7 +40,11 @@ export interface LiveArrival {
   distanceM: number | null;
   plate: string | null;
   tripId: string | null;
-  /** Salida programada del viaje desde su cabecera (ms Unix), leída del `tripId`: ver `tripDeparture`. */
+  /**
+   * Salida programada desde la cabecera (ms Unix, del `tripId`: ver
+   * `tripDeparture`) si al consultar el viaje todavía no salía; null si ya
+   * había salido o no se sabe. Con salida, `arrivalAt` no vale.
+   */
   departsAt: number | null;
   position: { lat: number; lng: number } | null;
   /** `true` solo si la fuente marca la predicción con `realtime: true` (GPS). */
@@ -174,7 +178,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     distanceM: distance != null && distance >= 0 ? distance : null,
     plate: readPlate(p.licensePlate),
     tripId,
-    departsAt: tripDeparture(tripId, fetchedAt),
+    departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
   };
@@ -204,14 +208,24 @@ export function tripDeparture(tripId: string | null, fetchedAt: number): number 
   let delta = departureMin - chileClock(new Date(fetchedAt)).minutes;
   if (delta > 720) delta -= 1440;
   else if (delta <= -720) delta += 1440;
-  return Math.round(fetchedAt + delta * 60_000);
+  const at = fetchedAt + delta * 60_000;
+  // Si entre la consulta y la salida cambia la hora de Chile, la diferencia de
+  // reloj de pared no es tiempo real: se corrige para que la hora sea la del tripId.
+  const drift = ((Math.round(chileClock(new Date(at)).minutes) - departureMin + 2160) % 1440) - 720;
+  return Math.round(at - drift * 60_000);
+}
+
+/** La salida del viaje solo si al consultar todavía no ocurría: después, los minutos de la fuente valen. */
+function waitingDeparture(tripId: string | null, fetchedAt: number): number | null {
+  const departure = tripDeparture(tripId, fetchedAt);
+  return departure != null && departure > fetchedAt ? departure : null;
 }
 
 /**
- * El viaje todavía no sale de su cabecera: sus minutos de llegada no valen. Se
- * sostiene hasta PASSED_TOLERANCE_MS después de la hora de salida, igual que una
- * llegada: el dato es de la consulta anterior (cada 30 s) y la fila no debe
- * desaparecer justo al salir para volver con la consulta siguiente.
+ * Según el dato, el viaje espera en su cabecera: sus minutos de llegada no
+ * valen. Se sostiene hasta PASSED_TOLERANCE_MS después de la hora de salida,
+ * igual que una llegada, para que la fila no desaparezca justo al salir y
+ * vuelva con la consulta siguiente (cada 30 s), que ya trae minutos válidos.
  */
 export function notDepartedYet(arrival: Pick<LiveArrival, 'departsAt'>, now: number): boolean {
   return arrival.departsAt != null && arrival.departsAt > now - PASSED_TOLERANCE_MS;
@@ -318,9 +332,13 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
 
 // ── Reglas sobre el dato ya interpretado ────────────────────────────────────
 
-/** Ya pasó por el paradero; una micro que todavía no sale de la cabecera no. */
+/**
+ * Ya pasó por el paradero. Una que esperaba en la cabecera se da por pasada
+ * cuando vence su salida, no su llegada: sin un dato posterior a la salida no
+ * se sabe dónde va.
+ */
 export function isGone(arrival: LiveArrival, now: number): boolean {
-  return arrivalOrder(arrival) < now - PASSED_TOLERANCE_MS;
+  return (arrival.departsAt ?? arrival.arrivalAt) < now - PASSED_TOLERANCE_MS;
 }
 
 /** Minutos que faltan: redondeado, nunca negativo. */

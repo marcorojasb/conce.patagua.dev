@@ -242,8 +242,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                       {i > 0 && ', '}
                       {waiting ? (
                         <span data-realtime="waiting" className="font-semibold text-foreground">
-                          sale {waiting}
-                          <span className="sr-only"> (aún no sale de la cabecera)</span>
+                          en cabecera, sale {waiting}
                         </span>
                       ) : (
                         <span
