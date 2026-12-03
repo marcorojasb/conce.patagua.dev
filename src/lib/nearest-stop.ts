@@ -30,3 +30,24 @@ export function nearestStop<T extends NamedPoint>(
   }
   return best;
 }
+
+/**
+ * Los `limit` puntos más cercanos a `point` dentro de `maxMeters`, del más
+ * cercano al más lejano ("Cerca de ti": paraderos y punto de recarga).
+ */
+export function nearestPoints<T extends { lat: number; lng: number }>(
+  point: LatLng,
+  items: readonly T[],
+  maxMeters: number,
+  limit: number,
+): Array<{ item: T; meters: number }> {
+  const maxDLat = maxMeters / METERS_PER_DEG_LAT;
+  const maxDLng = maxDLat / Math.max(Math.cos((point.lat * Math.PI) / 180), 0.01);
+  const found: Array<{ item: T; meters: number }> = [];
+  for (const item of items) {
+    if (Math.abs(item.lat - point.lat) > maxDLat || Math.abs(item.lng - point.lng) > maxDLng) continue;
+    const meters = distanceMeters([point.lat, point.lng], [item.lat, item.lng]);
+    if (meters <= maxMeters) found.push({ item, meters });
+  }
+  return found.sort((a, b) => a.meters - b.meters).slice(0, limit);
+}

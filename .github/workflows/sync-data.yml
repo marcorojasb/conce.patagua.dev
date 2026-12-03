@@ -1,4 +1,4 @@
-name: Sync OSM + GTFS data
+name: Sync OSM + GTFS + BusApp data
 
 on:
   schedule:
@@ -30,6 +30,14 @@ jobs:
 
       - name: Sync all OSM-backed datasets
         run: npm run sync:osm
+
+      - name: Sync BusApp service centers and recharge points
+        id: busapp
+        # API pública del buscador "Dónde recargar" de mibusapp.cl. Si falla
+        # (sitio caído, respuesta degradada), el script no toca el dataset y el
+        # PR sigue con lo demás.
+        continue-on-error: true
+        run: npm run sync:busapp
 
       - name: Restore GTFS zip cache
         # El script reutiliza .cache/gtfs/ si dtpr.gob.cl informa el mismo
@@ -88,6 +96,8 @@ jobs:
             - `src/data/cycleways.generated.ts` (infra ciclista)
             - `src/data/greenspace.generated.ts` (parques, plazas, reservas)
             - `src/data/schools.generated.ts` (establecimientos educacionales)
+            - `src/data/busapp-points.generated.ts` (centros de atención y puntos de
+              recarga del pago electrónico, API pública de mibusapp.cl)
             - `src/data/gtfs-*.generated.ts` (GTFS oficial DTPR: paraderos, recorridos,
               horarios y pasadas por paradero; solo cambian si cambió el feed)
             - `src/data/coverage.generated.ts` (grilla de cobertura de paraderos)
@@ -95,6 +105,7 @@ jobs:
             Si cambió el GTFS, revisar `GTFS_CONCEPCION_SOURCE` en
             `gtfs-stops.generated.ts` (versión, vigencia y sha256 del zip).
             ${{ steps.gtfs.outcome == 'failure' && '**Atención:** en esta corrida falló el sync del GTFS oficial (ver el log de Actions); los archivos GTFS quedaron como estaban.' || '' }}
+            ${{ steps.busapp.outcome == 'failure' && '**Atención:** falló el sync de puntos de recarga BusApp; el archivo quedó como estaba.' || '' }}
 
             Review the diff: if it looks reasonable, merge and Vercel will redeploy.
           labels: |

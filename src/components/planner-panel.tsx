@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Footprints, LocateFixed, MapPin, X } from 'lucide-react';
+import { Footprints, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -26,6 +26,7 @@ export function PlannerPanel({
   onSearchAllChange,
   linesOnMap,
   onPick,
+  onUseMyLocation,
   onCancelPick,
   onClear,
   onSelectRoute,
@@ -38,8 +39,22 @@ export function PlannerPanel({
   return (
     <div className="min-w-0 space-y-3">
       <div className="space-y-2">
-        <PointRow target="a" point={a} active={pick === 'a'} onPick={onPick} onCancel={onCancelPick} />
-        <PointRow target="b" point={b} active={pick === 'b'} onPick={onPick} onCancel={onCancelPick} />
+        <PointRow
+          target="a"
+          point={a}
+          active={pick === 'a'}
+          onPick={onPick}
+          onUseMyLocation={onUseMyLocation}
+          onCancel={onCancelPick}
+        />
+        <PointRow
+          target="b"
+          point={b}
+          active={pick === 'b'}
+          onPick={onPick}
+          onUseMyLocation={onUseMyLocation}
+          onCancel={onCancelPick}
+        />
       </div>
 
       {(a || b) && (
@@ -120,12 +135,14 @@ function PointRow({
   point,
   active,
   onPick,
+  onUseMyLocation,
   onCancel,
 }: {
   target: 'a' | 'b';
   point: LatLng | null;
   active: boolean;
   onPick: (target: 'a' | 'b') => void;
+  onUseMyLocation: (target: 'a' | 'b') => void;
   onCancel: () => void;
 }) {
   const isOrigin = target === 'a';
@@ -178,16 +195,29 @@ function PointRow({
           Cancelar
         </Button>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant={point ? 'ghost' : 'outline'}
-          className="shrink-0"
-          onClick={() => onPick(target)}
-        >
-          <MapPin className="size-3.5" />
-          Elegir {noun}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="size-8 px-0 max-md:size-10"
+            onClick={() => onUseMyLocation(target)}
+            aria-label={`Usar mi ubicación como ${noun}`}
+            title={`Usar mi ubicación como ${noun}`}
+          >
+            <Locate className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={point ? 'ghost' : 'outline'}
+            className="shrink-0"
+            onClick={() => onPick(target)}
+          >
+            <MapPin className="size-3.5" />
+            Elegir {noun}
+          </Button>
+        </div>
       )}
     </div>
   );

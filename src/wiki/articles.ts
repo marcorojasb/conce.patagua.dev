@@ -47,9 +47,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'buspay',
     title: 'BusPay · pago electrónico del Gran Concepción',
     summary:
-      'Cómo funcionará el pago electrónico en las micros del Gran Concepción: medios de pago, fechas de la marcha blanca, costo de la tarjeta y qué comunas cubre.',
+      'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
-    updated: '2026-11-25',
+    updated: '2026-12-02',
     Component: lazy(() => import('./articles/buspay')),
   },
   {
@@ -85,7 +85,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El servicio rural subsidiado entre Santa Juana y Concepción: quién lo opera, cuánto cuesta, cómo se ve en el visor y qué falta para el pago electrónico.',
     section: 'interurbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-02',
     Component: lazy(() => import('./articles/ruta-201-santa-juana')),
   },
   {
@@ -103,7 +103,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El corredor norte por la Ruta 150: servicios 401, 401Y, 411 y 421 de Transportes Tomé, sus tarifas vigentes, los refuerzos y cómo se ven en el visor.',
     section: 'interurbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-02',
     Component: lazy(() => import('./articles/concepcion-tome')),
   },
   {

@@ -24,11 +24,14 @@ import { CyclewaysLayer } from '@/components/cycleways-layer';
 import { GreenspaceLayer } from '@/components/greenspace-layer';
 import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-layer';
 import { ParaderosLayer } from '@/components/paraderos-layer';
+import { RechargeLayer } from '@/components/recharge-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
 import { MapMarkers, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
+import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
+import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { setMapViewport } from '@/lib/map-viewport';
 import type { ConceMapProps, MapFocus, VehicleFeed } from '@/types/ui-contracts';
 import type { FlyToToken, Theme } from '@/types/transport';
@@ -66,60 +69,6 @@ const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.esri.com/">Esri</a>, HERE, Garmin · GTFS <a href="https://dtpr.gob.cl/">DTPR</a><span class="attr-long"> · itinerarios EFE</span>';
 
 const MAP_CENTER: L.LatLngTuple = [CONCE_CENTER.lat, CONCE_CENTER.lng];
-
-// Lo que tapa la superficie abierta ([data-surface]: panel derecho en
-// escritorio, hoja inferior en móvil), en px del contenedor del mapa. Al
-// centrar se descuenta para que lo pedido quede en la parte visible. Si la
-// superficie todavía no está en el DOM (se carga diferida), se usan las
-// medidas de diseño. Nunca más del 70% del mapa.
-const COVER_GAP_PX = 12;
-const FALLBACK_PANEL = { media: '(min-width: 640px)', width: 420, right: 64, sheetRatio: 0.58, sheetBottom: 8 };
-
-interface Covered {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-
-/**
- * Lo que tapa "Micros en el mapa" y los avisos ([data-map-overlay], arriba a
- * la izquierda). En un teléfono ocupan casi todo el ancho: se descuenta por
- * arriba. En escritorio son una columna angosta que con el detalle GPS o la
- * tarjeta de inicio se alarga: se descuenta por el lado que quita menos mapa.
- */
-function coveredByOverlay(rect: DOMRect): Pick<Covered, 'top' | 'left'> {
-  const overlay = document.querySelector('[data-map-overlay="top-left"]')?.getBoundingClientRect();
-  if (!overlay || overlay.width === 0 || overlay.height === 0) return { top: 0, left: 0 };
-  const width = overlay.right - rect.left + COVER_GAP_PX;
-  const height = overlay.bottom - rect.top + COVER_GAP_PX;
-  if (overlay.width > rect.width / 2 || height / rect.height <= width / rect.width) {
-    return { top: Math.min(Math.max(0, height), rect.height * 0.35), left: 0 };
-  }
-  return { top: 0, left: Math.min(Math.max(0, width), rect.width * 0.4) };
-}
-
-function coveredBySurface(map: L.Map, surfaceOpen: boolean): Covered {
-  const rect = map.getContainer().getBoundingClientRect();
-  const { top, left } = coveredByOverlay(rect);
-  const clampRight = (v: number) => Math.min(Math.max(0, v), rect.width * 0.7 - left);
-  if (!surfaceOpen) return { top, right: 0, bottom: 0, left };
-  const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.7 - top);
-  const surface = document.querySelector('[data-surface]')?.getBoundingClientRect();
-  if (surface && surface.width > 0 && surface.height > 0) {
-    // Panel a la derecha (escritorio) u hoja abajo (móvil), según dónde quedó.
-    if (surface.left > rect.left + rect.width / 2) {
-      return { top, right: clampRight(rect.right - surface.left + COVER_GAP_PX), bottom: 0, left };
-    }
-    return { top, right: 0, bottom: clampBottom(rect.bottom - surface.top + COVER_GAP_PX), left };
-  }
-  if (window.matchMedia(FALLBACK_PANEL.media).matches) {
-    const panelLeft = window.innerWidth - FALLBACK_PANEL.right - FALLBACK_PANEL.width - COVER_GAP_PX;
-    return { top, right: clampRight(rect.right - panelLeft), bottom: 0, left };
-  }
-  const sheetTop = window.innerHeight * (1 - FALLBACK_PANEL.sheetRatio) - FALLBACK_PANEL.sheetBottom;
-  return { top, right: 0, bottom: clampBottom(rect.bottom - sheetTop), left };
-}
 
 function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfaceOpen: boolean }) {
   const map = useMap();
@@ -165,16 +114,7 @@ function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfac
         else map.flyToBounds(bounds, { ...padding, duration: 0.7 });
         return;
       }
-      const zoom = token.target.zoom ?? map.getZoom();
-      // El centro se corre la mitad de lo tapado: el punto queda al medio de la parte visible.
-      const center = map.unproject(
-        map
-          .project([token.target.lat, token.target.lng], zoom)
-          .add([(covered.right - covered.left) / 2, (covered.bottom - covered.top) / 2]),
-        zoom,
-      );
-      if (reduceMotion) map.setView(center, zoom, { animate: false });
-      else map.flyTo(center, zoom, { duration: 0.7 });
+      centerOnPoint(map, token.target.lat, token.target.lng, token.target.zoom ?? map.getZoom(), covered, reduceMotion);
     };
     tryFly();
     return () => {
@@ -384,8 +324,15 @@ function MapContent(props: ConceMapProps) {
         actions={actions}
       />
       <InterurbanCorridorsLayer enabled={layers.corridors} selectedId={selectedCorridorId} actions={actions} />
+      <RechargeLayer
+        enabled={layers.recharge}
+        retryKey={layerRetryKeys.recharge}
+        loadStatus={layerLoad.recharge}
+        actions={actions}
+      />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       <Vehicles feed={vehicleFeed} dense={vehiclesDense} focus={focus} theme={theme} picking={pick != null} actions={actions} />
+      <MyLocationLayer surfaceOpen={surfaceOpen} />
     </>
   );
 }

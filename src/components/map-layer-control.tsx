@@ -12,6 +12,7 @@ import {
   Building2,
   CheckCircle2,
   CircleHelp,
+  CreditCard,
   Crosshair,
   Download,
   Ellipsis,
@@ -104,6 +105,7 @@ const LOADING_TEXT: Record<LoadableLayer | 'airQuality', string> = {
   cycleways: 'Cargando trazados…',
   greenspace: 'Cargando polígonos…',
   schools: 'Cargando establecimientos…',
+  recharge: 'Cargando puntos de recarga…',
   airQuality: 'Cargando estaciones…',
 };
 
@@ -139,6 +141,13 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
     },
     { key: 'greenspace', label: 'Áreas verdes', detail: 'Parques, plazas y reservas (OSM)', Icon: Trees, load: 'greenspace' },
     { key: 'schools', label: 'Educación', detail: 'Jardines, colegios y universidades (OSM)', Icon: School, load: 'schools' },
+    {
+      key: 'recharge',
+      label: 'Recarga BusApp',
+      detail: 'Dónde comprar y cargar la tarjeta de las micros (mibusapp.cl)',
+      Icon: CreditCard,
+      load: 'recharge',
+    },
   ];
   // Solo si hay corredores sin GTFS en el dataset (hoy Florida y Yumbel).
   if (INTERURBAN_CORRIDORS.length > 0) {
@@ -372,7 +381,7 @@ export function MapLayerControl({
   const [anchorRight, setAnchorRight] = useState<number | null>(null);
 
   const enabledCount = (
-    ['paraderos', 'terminals', 'pois', 'airQuality', 'coverage', 'cycleways', 'greenspace', 'schools', 'corridors'] as const
+    ['paraderos', 'terminals', 'pois', 'airQuality', 'coverage', 'cycleways', 'greenspace', 'schools', 'corridors', 'recharge'] as const
   ).filter((key) => layers[key]).length;
 
   useLayoutEffect(() => {

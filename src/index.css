@@ -192,6 +192,46 @@
     margin-right: 12px !important;
   }
 }
+/* "Mi ubicación": sobre el zoom, con su mismo margen derecho y la receta de
+   los botones del riel (my-location-layer.tsx). */
+.leaflet-right .my-location-control {
+  margin-right: 8px !important;
+  margin-bottom: 6px !important;
+}
+@media (min-width: 768px) {
+  .leaflet-right .my-location-control {
+    margin-right: 12px !important;
+  }
+}
+/* El punto de mi ubicación: azul con aro blanco (no es una micro ni una
+   línea), y un cono de rumbo cuando hay movimiento. */
+.my-location-wrap {
+  pointer-events: none;
+}
+.my-location-dot {
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+  background: #2563eb;
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.my-location-heading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  margin-top: -21px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 14px solid rgb(37 99 235 / 0.55);
+  transform-origin: 7px 21px;
+}
+.my-location-heading[hidden] {
+  display: none;
+}
 .leaflet-control-zoom a {
   background: hsl(var(--background)) !important;
   color: hsl(var(--foreground)) !important;

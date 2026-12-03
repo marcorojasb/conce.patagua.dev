@@ -90,6 +90,16 @@ export default function ConcepcionTome() {
       <NewsPulse
         items={[
           {
+            date: '1-dic-2026',
+            title: 'Pago electrónico: en Tomé se valida al subir y al bajar',
+            detail:
+              'Con la tarifa por tramo, el pasajero valida al subir por la puerta delantera y otra vez al bajar (puerta trasera o delantera) para que se cobre el tramo corto, por ejemplo Concepción-Penco. El centro de atención de Tomé ya figura en mibusapp.cl.',
+            source: {
+              href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/',
+              label: 'El Conquistador · 1-dic-2026',
+            },
+          },
+          {
             date: '23-nov-2026',
             title: 'Pago electrónico: marcha blanca el 1-dic-2026 y centro de atención en Tomé',
             detail:

@@ -14,10 +14,13 @@ const OVERPASS_MIRRORS = [
 
 const UA = 'conce-patagua-dev/0.1 (https://github.com/marcorojasb/conce.patagua.dev)';
 
-function curlGet(url: string, timeoutSec = 30): Promise<string> {
+/** GET con curl y el User-Agent del proyecto (lo usan también otros sync con APIs JSON). */
+export function curlGet(url: string, timeoutSec = 30): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn('curl', [
       '-sS',
+      '-f',
+      '-L',
       '-m', String(timeoutSec),
       '-H', `User-Agent: ${UA}`,
       '-H', 'Accept: application/json',

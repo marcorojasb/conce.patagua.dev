@@ -73,15 +73,26 @@ export default function Ruta201SantaJuana() {
             discapacidad y menores de 7 años van gratis.
           </>,
           <>
-            Será el primer servicio rural del país con pago electrónico
-            (BusPay). La marcha blanca estaba prevista para noviembre de 2026;
-            no hay confirmación de que ya haya partido.
+            Primer servicio rural del país con pago electrónico (BusPay).
+            La marcha blanca partió el 1-dic-2026 en la red regulada, de
+            Tomé a Santa Juana; no hay reporte propio de la 201. Efectivo
+            hasta el 28-feb-2027.
           </>,
         ]}
       />
 
       <NewsPulse
         items={[
+          {
+            date: '1-dic-2026',
+            title: 'Parte la marcha blanca del pago electrónico, Santa Juana incluida',
+            detail:
+              'Cerca de 2.000 buses de nueve comunas, de Tomé a Santa Juana, aceptan tarjeta, tarjeta bancaria o QR además del efectivo. Desde el 1-mar-2027, solo electrónico. Detalle en BusPay.',
+            source: {
+              href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/',
+              label: 'El Conquistador · 1-dic-2026',
+            },
+          },
           {
             date: 'Jun-2026',
             title: 'DTPR sigue declarando el sistema de Santa Juana como subsidiado, con 23 buses',

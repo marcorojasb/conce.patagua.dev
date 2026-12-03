@@ -96,3 +96,8 @@ export const SCHOOL_COLOR: Record<SchoolKindColor, string> = {
   college: '#644ba5',
   university: '#335bad',
 };
+
+// Capa Recarga BusApp (comercios y centros de atención del pago electrónico):
+// el verde de "Recarga" del buscador de mibusapp.cl (Tailwind emerald 600,
+// #059669) con el croma acotado como los de arriba.
+export const RECHARGE_COLOR = '#017652';

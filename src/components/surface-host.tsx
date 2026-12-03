@@ -65,6 +65,8 @@ interface SurfaceHostProps {
   onSetLineVisible: (id: string, visible: boolean) => void;
   onShowOperatorRoutes: (operator: string) => void;
   onShowGpsOnMap: () => void;
+  /** "Dónde recargar": enciende la capa Recarga BusApp. */
+  onShowRecharge: () => void;
   onPlanFrom: (point: LatLng) => void;
   onPlanTo: (point: LatLng) => void;
   /** El chunk de la superficie no cargó: se cierra y el mapa sigue. */
@@ -102,6 +104,7 @@ function renderSurface({
   onSetLineVisible,
   onShowOperatorRoutes,
   onShowGpsOnMap,
+  onShowRecharge,
   onPlanFrom,
   onPlanTo,
 }: SurfaceHostProps) {
@@ -146,6 +149,7 @@ function renderSurface({
           }}
           onFocusRoute={focusOn(selection)}
           onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
+          onShowRecharge={onShowRecharge}
         />
       );
     }
