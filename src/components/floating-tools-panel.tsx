@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
-import { Building2, Download, Gauge, ImageDown, Plus, Route as RouteIcon } from 'lucide-react';
+import { Building2, CreditCard, Download, Gauge, ImageDown, Plus, Route as RouteIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { PlannerPanel } from '@/components/planner-panel';
@@ -12,6 +12,7 @@ import type { FloatingToolsPanelProps, ToolId } from '@/types/ui-contracts';
 const ExportTool = lazy(() => import('@/components/export-tool'));
 const WallpaperTool = lazy(() => import('@/components/wallpaper-tool'));
 const DataQualityTool = lazy(() => import('@/components/data-quality-tool'));
+const BusappCardTool = lazy(() => import('@/components/busapp-card-tool'));
 
 // Mismos nombres que los botones de la columna de herramientas (map-layer-control).
 const TOOL_META: Record<ToolId, { label: string; description: string; Icon: typeof RouteIcon }> = {
@@ -19,6 +20,11 @@ const TOOL_META: Record<ToolId, { label: string; description: string; Icon: type
     label: 'Planificador',
     description: 'Recorridos que pasan a ≤400 m de A y B',
     Icon: RouteIcon,
+  },
+  card: {
+    label: 'Tarjeta BusApp',
+    description: 'Ver el saldo y recargar en mibusapp.cl, y cuántos pasajes alcanzan.',
+    Icon: CreditCard,
   },
   operators: {
     label: 'Operadores',
@@ -53,6 +59,7 @@ export function FloatingToolsPanel({
   micros,
   scope,
   layers,
+  onShowRecharge,
 }: FloatingToolsPanelProps) {
   const meta = TOOL_META[tool];
 
@@ -73,6 +80,12 @@ export function FloatingToolsPanel({
       fit={tool === 'planner' || tool === 'quality' || tool === 'export'}
     >
       {tool === 'planner' && <PlannerPanel {...planner} />}
+
+      {tool === 'card' && (
+        <LazyPanelFallback>
+          <BusappCardTool onShowRecharge={onShowRecharge} />
+        </LazyPanelFallback>
+      )}
 
       {tool === 'operators' && (
         <OperatorsTool visibleRouteIds={visibleRouteIds} onShowOperatorRoutes={onShowOperatorRoutes} />
@@ -166,7 +179,7 @@ function OperatorsTool({
       <Notice>
         Los km suman la distancia entre vértices del trazado GTFS simplificado (Douglas–Peucker
         ~16 m): una aproximación al largo operacional, sin recorridos en vacío. Total flota:{' '}
-        <span className="font-mono tabular-nums">{microCount}</span> servicios urbanos.
+        <span className="tabular-nums">{microCount}</span> servicios urbanos.
       </Notice>
     </div>
   );

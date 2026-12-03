@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Footprints, LocateFixed, MapPin, X } from 'lucide-react';
+import { Footprints, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -7,6 +7,8 @@ import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { ROUTE_TYPES } from '@/data/routes';
+import { busPaymentPhase } from '@/lib/bus-payment';
+import { routeFare } from '@/lib/fares';
 import { nearestStop } from '@/lib/nearest-stop';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -26,6 +28,7 @@ export function PlannerPanel({
   onSearchAllChange,
   linesOnMap,
   onPick,
+  onUseMyLocation,
   onCancelPick,
   onClear,
   onSelectRoute,
@@ -35,11 +38,26 @@ export function PlannerPanel({
   onComputeMidpoint,
   onClearMidpoint,
 }: PlannerPanelProps) {
+  const phase = busPaymentPhase(new Date());
   return (
     <div className="min-w-0 space-y-3">
       <div className="space-y-2">
-        <PointRow target="a" point={a} active={pick === 'a'} onPick={onPick} onCancel={onCancelPick} />
-        <PointRow target="b" point={b} active={pick === 'b'} onPick={onPick} onCancel={onCancelPick} />
+        <PointRow
+          target="a"
+          point={a}
+          active={pick === 'a'}
+          onPick={onPick}
+          onUseMyLocation={onUseMyLocation}
+          onCancel={onCancelPick}
+        />
+        <PointRow
+          target="b"
+          point={b}
+          active={pick === 'b'}
+          onPick={onPick}
+          onUseMyLocation={onUseMyLocation}
+          onCancel={onCancelPick}
+        />
       </div>
 
       {(a || b) && (
@@ -64,31 +82,46 @@ export function PlannerPanel({
               onSearchAllChange={onSearchAllChange}
             />
             {matches.length > 0 && (
-              <ul className="space-y-1">
-                {matches.slice(0, MAX_LISTED).map((m) => (
-                  <li key={m.route.id}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectRoute(m.route.id)}
-                      className="flex w-full items-center gap-2 rounded-md border bg-card p-2 text-left transition-colors hover:bg-accent focus-ring"
-                    >
-                      <RouteBadge code={routePillCode(m.route)} color={m.route.color} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-medium">{routeShortName(m.route)}</div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
-                          {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
-                          {Math.round(m.destinationDistance)} m
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-                {matches.length > MAX_LISTED && (
-                  <li className="text-center text-[11px] text-muted-foreground">
-                    + {matches.length - MAX_LISTED} más
-                  </li>
-                )}
-              </ul>
+              <>
+                <ul className="space-y-1">
+                  {matches.slice(0, MAX_LISTED).map((m) => {
+                    // Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha.
+                    const fare = routeFare(m.route, phase).value;
+                    return (
+                      <li key={m.route.id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectRoute(m.route.id)}
+                          className="flex w-full items-center gap-2 rounded-md border bg-card p-2 text-left transition-colors hover:bg-accent focus-ring"
+                          data-planner-match={m.route.id}
+                        >
+                          <RouteBadge code={routePillCode(m.route)} color={m.route.color} />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[13px] font-medium">{routeShortName(m.route)}</div>
+                            <div className="text-[11px] text-muted-foreground tabular-nums">
+                              {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
+                              {Math.round(m.destinationDistance)} m
+                            </div>
+                          </div>
+                          {fare.startsWith('$') && (
+                            <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
+                              {fare}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {matches.length > MAX_LISTED && (
+                    <li className="text-center text-[11px] text-muted-foreground">
+                      + {matches.length - MAX_LISTED} más
+                    </li>
+                  )}
+                </ul>
+                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                  Pasaje adulto de una micro, sin transbordo: si combinas, pagas cada una.
+                </p>
+              </>
             )}
           </section>
 
@@ -120,12 +153,14 @@ function PointRow({
   point,
   active,
   onPick,
+  onUseMyLocation,
   onCancel,
 }: {
   target: 'a' | 'b';
   point: LatLng | null;
   active: boolean;
   onPick: (target: 'a' | 'b') => void;
+  onUseMyLocation: (target: 'a' | 'b') => void;
   onCancel: () => void;
 }) {
   const isOrigin = target === 'a';
@@ -142,7 +177,7 @@ function PointRow({
       <span
         className={cn(
           // Redondo, como el pin A/B del mapa y de la leyenda.
-          'inline-flex size-7 shrink-0 items-center justify-center rounded-full font-mono text-[12px] font-bold text-white shadow-sm',
+          'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white',
           isOrigin ? 'bg-origin' : 'bg-destination',
         )}
         aria-hidden
@@ -150,25 +185,20 @@ function PointRow({
         {isOrigin ? 'A' : 'B'}
       </span>
       <div className="min-w-0 flex-1">
-        <SectionLabel className="mb-0">{isOrigin ? 'Origen' : 'Destino'}</SectionLabel>
+        <div className="text-[11px] leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
         {active ? (
           <div className="flex items-center gap-1 text-[13px] font-medium">
             <LocateFixed className="size-3.5 shrink-0" aria-hidden />
             Toca el mapa…
           </div>
         ) : described ? (
-          <>
-            <div
-              // Sin paradero cerca el título son las coordenadas: en mono, como cuando van de detalle.
-              className={cn('truncate text-[13px] font-medium', !described.detail && 'font-mono tabular-nums')}
-              title={described.label}
-            >
-              {described.label}
-            </div>
-            {described.detail && (
-              <div className="truncate font-mono text-[11px] text-muted-foreground">{described.detail}</div>
-            )}
-          </>
+          <div
+            // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
+            className={cn('truncate text-[13px] font-medium', !described.detail && 'tabular-nums')}
+            title={described.detail ?? described.label}
+          >
+            {described.label}
+          </div>
         ) : (
           <div className="text-[13px] text-muted-foreground">Sin elegir</div>
         )}
@@ -178,16 +208,32 @@ function PointRow({
           Cancelar
         </Button>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant={point ? 'ghost' : 'outline'}
-          className="shrink-0"
-          onClick={() => onPick(target)}
-        >
-          <MapPin className="size-3.5" />
-          Elegir {noun}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="size-8 px-0 max-md:size-10"
+            onClick={() => onUseMyLocation(target)}
+            aria-label={`Usar mi ubicación como ${noun}`}
+            title={`Usar mi ubicación como ${noun}`}
+          >
+            <Locate className="size-3.5" />
+          </Button>
+          {/* Elegido el punto, el botón queda solo con su ícono: el nombre del lugar necesita el ancho. */}
+          <Button
+            type="button"
+            size="sm"
+            variant={point ? 'ghost' : 'outline'}
+            className={cn('shrink-0', point && 'size-8 px-0 max-md:size-10')}
+            onClick={() => onPick(target)}
+            aria-label={point ? `Elegir ${noun}` : undefined}
+            title={point ? `Elegir otro ${noun}` : undefined}
+          >
+            <MapPin className="size-3.5" />
+            {!point && <>Elegir {noun}</>}
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -255,7 +301,6 @@ function MidpointSection({
     <section aria-label="Punto medio caminando" className="space-y-2 border-t pt-3">
       <SectionLabel
         className="mb-0"
-        icon={<Footprints />}
         aside={
           midpoint && (
             <button

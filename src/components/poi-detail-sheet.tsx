@@ -4,7 +4,6 @@ import {
   ExternalLink,
   GraduationCap,
   HeartPulse,
-  Route as RouteIcon,
   ShoppingBag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -91,7 +90,7 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
       }
     >
       <div>
-        <SectionLabel icon={<RouteIcon />} aside={`${nearby.length} encontrados`}>
+        <SectionLabel aside={`${nearby.length} encontrados`}>
           Recorridos a ≤{NEARBY_RADIUS_M} m
         </SectionLabel>
         {nearby.length === 0 ? (

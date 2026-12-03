@@ -1,0 +1,95 @@
+// Tarifas de cada red y cómo se pagan: la ficha del recorrido, el
+// planificador y "Tarjeta BusApp" leen de aquí.
+
+import type { BusPaymentPhase } from '@/lib/bus-payment';
+import { isInterurban } from '@/lib/route-labels';
+import type { Route } from '@/types/transport';
+
+export type FareKind = 'adult' | 'senior' | 'student';
+
+/** Tarifa urbana desde el 23-feb-2025; el pago electrónico no la cambió. */
+export const URBAN_FARES: Record<FareKind, { label: string; amount: number }> = {
+  adult: { label: 'Adulto', amount: 580 },
+  senior: { label: 'Persona mayor', amount: 290 },
+  student: { label: 'Estudiante (TNE)', amount: 190 },
+};
+
+export function formatClp(amount: number): string {
+  return `$${Math.round(amount).toLocaleString('es-CL')}`;
+}
+
+export interface Fare {
+  value: string;
+  unit: string;
+  /** Medio de pago, cuando se sabe cuál es. */
+  payment: string | null;
+  note: string;
+  /** Servicio del pago electrónico BusApp: la tarjeta dice cómo pagar y dónde recargar. */
+  busapp: boolean;
+}
+
+const BUSAPP_CHIP: Record<BusPaymentPhase, string> = {
+  'cash-only': 'Efectivo',
+  mixed: 'Efectivo o BusApp',
+  electronic: 'Solo pago electrónico',
+};
+
+// Tarifa adulto vigente de cada red, la misma que citan sus artículos del
+// wiki (biotren, ruta-201-santa-juana, concepcion-tome,
+// concepcion-coronel-lota, buspay y el perímetro de exclusión urbano). El
+// pago electrónico BusApp cubre las micros urbanas, Tomé y Santa Juana; no
+// cambió la tarifa.
+export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaymentPhase): Fare {
+  if (route.type === 'biotren') {
+    return {
+      value: '$420 – $850',
+      unit: 'CLP adulto, por zona',
+      payment: 'Tarjeta Conecta',
+      note: 'Zonas Z1–Z10 vigentes desde el 2-ene-2026: el valor depende del tramo origen-destino. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
+      busapp: false,
+    };
+  }
+  if (route.network === 'Interurbano Santa Juana') {
+    return {
+      value: '$1.000',
+      unit: 'CLP adulto',
+      payment: BUSAPP_CHIP[phase],
+      note: 'Tarifa del servicio licitado Santa Juana ↔ Concepción (DTPR ELC0007); no aplica la tarifa urbana. Estudiantes $330; adultos mayores y personas con discapacidad, gratis.',
+      busapp: true,
+    };
+  }
+  if (route.network === 'Interurbano Tomé') {
+    return {
+      value: '$780 – $830',
+      unit: 'CLP adulto',
+      payment: BUSAPP_CHIP[phase],
+      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana. Con pago electrónico se cobra por tramo: valida al subir y otra vez al bajar (en cualquiera de los dos validadores) para que se cobre el de tu viaje.',
+      busapp: true,
+    };
+  }
+  if (route.network === 'Interurbano Lota') {
+    return {
+      value: 'Sin tarifa única',
+      unit: 'interurbano',
+      payment: null,
+      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. No está confirmado que acepte el pago electrónico BusApp: las comunas anunciadas no incluyen Coronel ni Lota. Revisa el artículo del corredor en el wiki.',
+      busapp: false,
+    };
+  }
+  if (isInterurban(route)) {
+    return {
+      value: 'Tarifa propia',
+      unit: 'interurbano',
+      payment: null,
+      note: 'No aplica la tarifa urbana. Revisa el artículo del recorrido en el wiki.',
+      busapp: false,
+    };
+  }
+  return {
+    value: formatClp(URBAN_FARES.adult.amount),
+    unit: 'CLP adulto',
+    payment: BUSAPP_CHIP[phase],
+    note: `Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025: persona mayor ${formatClp(URBAN_FARES.senior.amount)} con su tarjeta, estudiante ${formatClp(URBAN_FARES.student.amount)} con TNE. El pago electrónico no la cambió.`,
+    busapp: true,
+  };
+}

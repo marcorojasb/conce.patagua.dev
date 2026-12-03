@@ -5,6 +5,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
+import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
 
@@ -72,6 +73,14 @@ function buildSources(): Source[] {
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
+      title: 'BusApp · centros de atención y puntos de recarga',
+      detail:
+        `Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago electrónico de las micros (marcha blanca desde el 1-12-2026, solo electrónico desde el 1-03-2027). Sale de la API pública del buscador "Dónde recargar" de mibusapp.cl (BusApp, Busmatick), revisada cada noche. El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no guarda el nombre del local, porque muchos están a nombre de una persona. Descarta los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y junta los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}). No es un dato abierto con licencia declarada.`,
+      count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${dmy(BUSAPP_SOURCE.fetchedAt.slice(0, 10))}`,
+      link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
+      license: 'Información pública del operador · sin licencia de datos declarada',
+    },
+    {
       title: 'OpenStreetMap · Overpass API',
       detail:
         'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM.',
@@ -108,9 +117,9 @@ const PENDING: Source[] = [
       'El GTFS oficial ya trae los interurbanos 201/201-AU, 401/401Y/411/421 y 302/304. Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
   },
   {
-    title: 'Tarifa y pago electrónico DTPR',
+    title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
     detail:
-      'Tarifa urbana vigente desde el 23-feb-2025: $580 adulto, $290 adulto mayor, $190 estudiante. Cada interurbano tiene la suya: 201/201-AU $1.000 adulto, Concepción–Tomé $780 y –Dichato $830; para 302/304 no hay una tarifa única publicada. El Biotrén cobra por zonas (Z1–Z10, $420–$850 adulto) con su tarjeta Conecta. DTPR anunció que el pago electrónico se activará en buses urbanos del Gran Concepción durante el ciclo 2026, los valores oficiales por tarjeta integrada y reglas de transbordo se sumarán al visor cuando la resolución se publique.',
+      'El pago electrónico (BusApp) partió el 1-12-2026 en marcha blanca, con efectivo hasta el 28-02-2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201/201-AU $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
   },
 ];
 
@@ -181,7 +190,7 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
             <div className="text-sm font-medium">{s.title}</div>
             <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">{s.detail}</p>
             {s.count && (
-              <div className="mt-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
+              <div className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
               {s.link && (

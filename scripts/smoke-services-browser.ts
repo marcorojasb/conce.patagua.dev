@@ -146,12 +146,18 @@ interface OpenOptions {
   vehicles?: VehiclesMode;
   /** Sin el reloj fijo: el paso instala el reloj de Playwright. */
   playwrightClock?: boolean;
+  /** Posición simulada con el permiso concedido, o el permiso negado. */
+  geolocation?: { latitude: number; longitude: number } | 'denied';
+  /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
+  cardBalance?: 'on' | 'off';
 }
 
 interface Session {
   page: Page;
   liveStops: string[];
   vehicleQueries: string[][];
+  /** Cuerpos de los POST a /api/card-balance. */
+  cardBalanceBodies: string[];
   unexpected: string[];
   errors: string[];
   setLiveUp(up: boolean): void;
@@ -186,7 +192,12 @@ async function open(options: OpenOptions = {}): Promise<Session> {
     ? { ...devices['iPhone 13'], ...(options.viewport ? { viewport: options.viewport, screen: options.viewport } : {}) }
     : { viewport: options.viewport ?? { width: 1440, height: 900 } };
   delete (contextOptions as { defaultBrowserType?: string }).defaultBrowserType;
-  const context = await browser.newContext({ ...contextOptions, acceptDownloads: true });
+  const geo = options.geolocation;
+  const context = await browser.newContext({
+    ...contextOptions,
+    acceptDownloads: true,
+    ...(geo && geo !== 'denied' ? { geolocation: { ...geo, accuracy: 20 }, permissions: ['geolocation'] } : {}),
+  });
   const page = await context.newPage();
   const clock = options.clock ?? MORNING;
   const nowMs = new Date(clock).valueOf();
@@ -196,6 +207,7 @@ async function open(options: OpenOptions = {}): Promise<Session> {
     page,
     liveStops: [],
     vehicleQueries: [],
+    cardBalanceBodies: [],
     unexpected: [],
     errors: [],
     setLiveUp: (up) => {
@@ -238,6 +250,18 @@ async function open(options: OpenOptions = {}): Promise<Session> {
             }
           : vehicleFixtures.responseFor(pairs);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/card-balance') {
+      const on = options.cardBalance === 'on';
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ enabled: on }) });
+      }
+      session.cardBalanceBodies.push(route.request().postData() ?? '');
+      return route.fulfill(
+        on
+          ? { status: 200, contentType: 'application/json', body: JSON.stringify({ balance: 3_420 }) }
+          : { status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'disabled' }) },
+      );
     }
     session.unexpected.push(url.pathname + url.search);
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
@@ -1432,6 +1456,121 @@ step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', 
   }),
 );
 
+// Plaza de la Independencia: paraderos y comercios de recarga a pocos metros.
+const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
+
+step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que vienen, paradero y Salir desde aquí (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page, liveStops }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-my-location="on"]'), 'locate button on');
+    await visible(page.locator('.my-location-dot'), 'location dot');
+    const card = page.locator('[data-nearby-card]');
+    await visible(card, '"Cerca de ti" card');
+    await visible(card.locator('[data-nearby-recharge]'), 'nearest recharge point');
+    if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
+    const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
+    await visible(pins, 'nearby stop pins on the map');
+    // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
+    await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
+    // De noche puede no venir ninguna: basta con que el mapa esté marcando.
+    await page
+      .waitForFunction(() => document.querySelector<HTMLElement>('canvas.vehicle-canvas')?.dataset.coming != null, null, { timeout: 10_000 })
+      .catch(() => fail('The vehicle canvas is not marking the micros that come (no data-coming).'));
+    await card.locator('ul button').first().click();
+    await waitForUrl(page, (u) => u.searchParams.has('stop'), 'a nearby stop opens its sheet');
+    await gone(pins, 'nearby pins give way to the open stop');
+    if ((await canvasData(page)).coming != null) fail('The stop sheet is open but the map still marks the micros that come.');
+    await page.goBack();
+    await noSurface(page, 'Back closes the stop');
+    await visible(pins, 'nearby pins come back after Back');
+    await card.getByRole('button', { name: 'Salir desde aquí' }).click();
+    await waitForUrl(
+      page,
+      (u) => u.searchParams.get('panel') === 'planificador' && u.searchParams.get('a') === '-36.82680,-73.04970',
+      '"Salir desde aquí" sets point A',
+    );
+  }),
+);
+
+step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
+  withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await waitForBody(page, /No hay permiso para usar tu ubicación/, 'denied notice');
+    await visible(page.locator('[data-my-location="error"]'), 'locate button in error');
+    if ((await page.locator('[data-nearby-card]').count()) > 0) fail('"Cerca de ti" showed without a location.');
+  }),
+);
+
+// Número inventado: el saldo sale del fixture, nunca de mibusapp.cl.
+const TEST_CARD = 'TEST0000001AB';
+
+step('C1 Tarjeta BusApp: el número no va a la URL; recarga en mibusapp.cl con el número (móvil)', () =>
+  withSession({ mobile: true, url: '/?panel=tarjeta' }, async ({ page, cardBalanceBodies }) => {
+    const tool = page.locator('[data-busapp-card]');
+    await visible(tool, 'card tool');
+    await page.getByLabel('Número de la tarjeta').fill('test 0000-001ab');
+    await page.getByRole('button', { name: 'Usar esta tarjeta' }).click();
+    await visible(page.locator('[data-busapp-card-masked]', { hasText: '01AB' }), 'masked card');
+    const href = await page.locator('[data-busapp-recharge-link]').getAttribute('href');
+    if (href !== `https://mibusapp.cl/recargar/?c=${encodeURIComponent(Buffer.from(TEST_CARD).toString('base64'))}`) {
+      fail(`Unexpected recharge link: ${href}`);
+    }
+    // Apagada: no hay botón de saldo ni consulta; el enlace muestra el saldo allá.
+    if ((await page.getByRole('button', { name: 'Consultar saldo' }).count()) > 0) fail('Balance button shown with the lookup off.');
+    if (cardBalanceBodies.length > 0) fail('The card number was sent with the lookup off.');
+    const leaked = await page.evaluate((card) => {
+      const inHistory = JSON.stringify(history.state ?? null).includes(card);
+      return location.href.includes(card) || inHistory || localStorage.getItem('conce.busapp-card') !== null;
+    }, TEST_CARD);
+    if (leaked) fail('The card number leaked to the URL, the history state or localStorage without asking.');
+    await visible(page.locator('[data-busapp-trips]'), 'trips table');
+  }),
+);
+
+step('C2 Tarjeta BusApp: saldo con la consulta activada, recordar y olvidar', () =>
+  withSession({ url: '/?panel=tarjeta', cardBalance: 'on' }, async ({ page, cardBalanceBodies }) => {
+    await page.getByLabel('Número de la tarjeta').fill(TEST_CARD);
+    await page.getByRole('switch', { name: 'Recordar en este equipo' }).click();
+    await page.getByRole('button', { name: 'Usar esta tarjeta' }).click();
+    await page.getByRole('button', { name: 'Consultar saldo' }).click();
+    await visible(page.locator('[data-busapp-balance="ok"]', { hasText: '$3.420' }), 'balance from the fixture');
+    await visible(page.getByText('5 pasajes de adulto ($580)'), 'trips for the balance');
+    if (cardBalanceBodies.length !== 1 || JSON.parse(cardBalanceBodies[0]).cardNumber !== TEST_CARD) {
+      fail(`Unexpected balance requests: ${cardBalanceBodies.join(' | ')}`);
+    }
+    if (page.url().includes(TEST_CARD)) fail(`The card number leaked into the URL: ${page.url()}`);
+    // Recordada: sigue al recargar la página; olvidada, ya no.
+    await page.reload();
+    await visible(page.locator('[data-busapp-card-masked]', { hasText: '01AB' }), 'remembered card after reload');
+    await page.getByRole('button', { name: 'Olvidar' }).click();
+    await visible(page.locator('[data-busapp-card-form]'), 'form after forgetting');
+    if (await page.evaluate(() => localStorage.getItem('conce.busapp-card') !== null)) fail('Forgetting kept the card in localStorage.');
+  }),
+);
+
+step('C3 ficha de recorrido: "Tu tarjeta" abre la herramienta y Atrás vuelve', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    await page.locator('[data-fare-card-link]').click();
+    await waitForUrl(page, (u) => u.searchParams.get('panel') === 'tarjeta', '"Tu tarjeta" opens ?panel=tarjeta');
+    await visible(page.locator('[data-busapp-card]'), 'card tool');
+    await page.goBack();
+    await waitForUrl(page, (u) => !u.searchParams.has('panel') && u.searchParams.get('route') === '30QE', 'Back returns to the route');
+  }),
+);
+
+step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp]');
+    await visible(fare, 'payment block in the fare card');
+    await fare.getByRole('button', { name: 'Dónde recargar' }).click();
+    await waitForUrl(page, (u) => u.searchParams.get('recarga') === '1', '"Dónde recargar" turns on recarga=1');
+    await visible(page.locator('[data-recharge-center]'), 'service center pins');
+    const centers = await page.locator('[data-recharge-center]').count();
+    if (centers < 1) fail('No BusApp service center pins on the map.');
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1449,7 +1588,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, services, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

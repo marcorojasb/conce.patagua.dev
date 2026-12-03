@@ -90,6 +90,16 @@ export default function ConcepcionTome() {
       <NewsPulse
         items={[
           {
+            date: '1-dic-2026',
+            title: 'Pago electrónico: en Tomé se valida al subir y al bajar',
+            detail:
+              'Con la tarifa por tramo, el pasajero valida al subir por la puerta delantera y otra vez al bajar (puerta trasera o delantera) para que se cobre el tramo corto, por ejemplo Concepción-Penco. El centro de atención de Tomé ya figura en mibusapp.cl.',
+            source: {
+              href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/',
+              label: 'El Conquistador · 1-dic-2026',
+            },
+          },
+          {
             date: '23-nov-2026',
             title: 'Pago electrónico: marcha blanca el 1-dic-2026 y centro de atención en Tomé',
             detail:
@@ -449,7 +459,7 @@ export default function ConcepcionTome() {
           Base municipal y documentación comunitaria (PorDóndeVaLaMicro).
         </p>
         <div className="mt-2 rounded-md border bg-card p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-[12px] font-semibold">
             Concepción → Tomé (ida)
           </div>
           <p className="mt-1 text-[12px] leading-snug">
@@ -464,7 +474,7 @@ export default function ConcepcionTome() {
           </p>
         </div>
         <div className="mt-2 rounded-md border bg-card p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-[12px] font-semibold">
             Tomé → Concepción (vuelta)
           </div>
           <p className="mt-1 text-[12px] leading-snug">

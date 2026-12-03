@@ -126,7 +126,7 @@ function TrackedLiveArrivals({
         )}
 
         {(view.kind === 'live' || view.kind === 'stale') && (
-          <ul className="space-y-1.5">
+          <ul className="-mt-1 divide-y">
             {view.arrivals.map((arrival) => (
               <ArrivalRow
                 key={`${arrival.route}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? ''}`}
@@ -232,7 +232,7 @@ function TrackedLiveArrivals({
       </div>
 
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        GPS de las micros vía Transapp/DTPR: fuente no oficial, puede fallar o quedar vacía.
+        GPS de las micros vía Transapp/DTPR (fuente no oficial); distancias en línea recta.
       </p>
     </section>
   );
@@ -255,12 +255,12 @@ function ArrivalRow({
   const waiting = arrival.departsAt != null && notDepartedYet(arrival, now) ? formatDeparture(arrival.departsAt) : null;
   const details = [
     match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
-    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)} en línea recta` : null,
+    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
   ].filter(Boolean);
   return (
     <li
-      className="grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-md border bg-card p-2.5"
+      className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
     >
       <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
@@ -288,7 +288,7 @@ function ArrivalRow({
       </div>
       <div
         className={cn(
-          'text-right font-mono text-sm font-semibold tabular-nums',
+          'text-right text-[15px] font-semibold tabular-nums',
           arrival.realtime && !stale && !waiting ? 'text-live' : 'text-foreground',
         )}
       >

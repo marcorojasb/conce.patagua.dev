@@ -89,6 +89,7 @@ describe('parseView y serializeView', () => {
           greenspace: true,
           schools: true,
           corridors: true,
+          recharge: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
@@ -96,7 +97,7 @@ describe('parseView y serializeView', () => {
     const search = serializeView(state, serializeCtx);
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
-        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1' +
+        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1&recarga=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);
@@ -114,7 +115,7 @@ describe('parseView y serializeView', () => {
       const state = view({ selection });
       expect(read(serializeView(state, serializeCtx)).state).toEqual(state);
     }
-    for (const panel of ['planner', 'operators', 'quality', 'export', 'wallpaper', 'sources'] as const) {
+    for (const panel of ['planner', 'card', 'operators', 'quality', 'export', 'wallpaper', 'sources'] as const) {
       const state = view({ panel });
       expect(read(serializeView(state, serializeCtx)).state).toEqual(state);
     }

@@ -13,6 +13,7 @@ import {
   openPanel,
   setPrefs,
 } from '@/hooks/use-view-state';
+import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import { findRoutes } from '@/lib/planner';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { pickStep } from '@/lib/view-state';
@@ -27,6 +28,8 @@ interface Options {
   networkIds: readonly string[];
   routesVersion: number;
   onSelectRoute: (id: string) => void;
+  /** Avisos sobre el mapa (ubicación fuera del Gran Concepción). */
+  onNotice: (text: string) => void;
 }
 
 interface MidpointState {
@@ -52,7 +55,7 @@ export interface PlannerState {
   onPlanTo: (point: LatLng) => void;
 }
 
-export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSelectRoute }: Options): PlannerState {
+export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSelectRoute, onNotice }: Options): PlannerState {
   const [searchAll, setSearchAll] = useState(false);
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
   const midpointAbortRef = useRef<AbortController | null>(null);
@@ -149,6 +152,22 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
   );
   const onPlanFrom = useCallback((point: LatLng) => planWith('a', point), [planWith]);
   const onPlanTo = useCallback((point: LatLng) => planWith('b', point), [planWith]);
+  // Mi ubicación como A o B. Si falla (sin permiso, sin señal) el aviso lo da
+  // quien vigila la ubicación en App; aquí solo lo que es del planificador.
+  const onUseMyLocation = useCallback(
+    (target: 'a' | 'b') => {
+      nextMyLocationFix()
+        .then((fix) => {
+          if (!inGranConcepcion(fix.lat, fix.lng)) {
+            onNotice('Tu ubicación está fuera del Gran Concepción: elige el punto en el mapa');
+            return;
+          }
+          planWith(target, { lat: Math.round(fix.lat * 1e5) / 1e5, lng: Math.round(fix.lng * 1e5) / 1e5 });
+        })
+        .catch(() => undefined);
+    },
+    [planWith, onNotice],
+  );
 
   const panel = useMemo<PlannerPanelProps>(
     () => ({
@@ -160,6 +179,7 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
       onSearchAllChange: setSearchAll,
       linesOnMap: networkIds.length,
       onPick,
+      onUseMyLocation,
       onCancelPick,
       onClear,
       onSelectRoute,
@@ -169,7 +189,7 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
       onComputeMidpoint: () => void onComputeMidpoint(),
       onClearMidpoint,
     }),
-    [a, b, pick, matches, searchAll, networkIds.length, onPick, onCancelPick, onClear, onSelectRoute, midpoint, onComputeMidpoint, onClearMidpoint],
+    [a, b, pick, matches, searchAll, networkIds.length, onPick, onUseMyLocation, onCancelPick, onClear, onSelectRoute, midpoint, onComputeMidpoint, onClearMidpoint],
   );
 
   return { panel, pick, midpoint: midpoint?.result ?? null, onMapPick, onPlanFrom, onPlanTo };

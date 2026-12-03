@@ -33,7 +33,7 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
             i === 0 ? '' : 'border-t'
           }`}
         >
-          <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <dt className="text-[12px] text-muted-foreground">
             {key}
           </dt>
           <dd>{value}</dd>
@@ -62,7 +62,7 @@ export function SourceLink({ href, children }: { href: string; children: ReactNo
 export function Sources({ children }: { children: ReactNode }) {
   return (
     <div className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-      <span className="font-medium uppercase tracking-wider">Fuentes</span>
+      <span className="font-semibold text-foreground">Fuentes</span>
       <div className="mt-1 flex flex-col gap-0.5">{children}</div>
     </div>
   );
@@ -81,7 +81,7 @@ export function Timeline({
             aria-hidden
             className="absolute -left-[18px] mt-1 inline-block size-2 rounded-full bg-muted-foreground"
           />
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {item.date}
           </div>
           <div className="text-[13px] leading-snug">
@@ -178,10 +178,10 @@ export function FactStrip({
             key={item.label}
             className="inline-flex max-w-full items-baseline gap-1.5 rounded-md border bg-card px-2 py-1 leading-snug"
           >
-            <span className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="shrink-0 text-[12px] text-muted-foreground">
               {item.label}
             </span>
-            <span className="min-w-0 font-mono text-[13px] font-medium tabular-nums text-foreground">
+            <span className="min-w-0 text-[13px] font-semibold tabular-nums text-foreground">
               {item.value}
             </span>
           </div>
@@ -245,7 +245,7 @@ export function NewsPulse({
             key={`${item.date}-${item.title}`}
             className="rounded-md border bg-card px-3 py-2"
           >
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground tabular-nums">
+            <div className="text-[12px] text-muted-foreground tabular-nums">
               {item.date}
             </div>
             <div className="text-[13px] font-medium leading-snug">{item.title}</div>
@@ -321,7 +321,7 @@ export function DataTable({
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full text-[13px]">
         <thead>
-          <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b bg-muted/40 text-left text-[12px] text-muted-foreground">
             {columns.map((label) => (
               <th key={label} className="px-3 py-2 font-medium">
                 {label}

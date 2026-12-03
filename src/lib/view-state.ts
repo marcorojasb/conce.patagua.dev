@@ -37,6 +37,7 @@ export const DEFAULT_LAYERS: MapLayersState = {
   greenspace: false,
   schools: false,
   corridors: false,
+  recharge: false,
 };
 
 export const DEFAULT_PREFS: ViewPrefs = {
@@ -104,6 +105,7 @@ const REGION = { minLat: -37.6, maxLat: -36.3, minLng: -73.6, maxLng: -72.5 };
 
 const PANEL_PARAM: Record<PanelId, string> = {
   planner: 'planificador',
+  card: 'tarjeta',
   operators: 'operadores',
   quality: 'calidad',
   export: 'exportar',
@@ -124,6 +126,7 @@ const LAYER_PARAMS_AFTER_COVERAGE: Array<[Exclude<keyof MapLayersState, 'coverag
   ['greenspace', 'verdes'],
   ['schools', 'educacion'],
   ['corridors', 'corredores'],
+  ['recharge', 'recarga'],
 ];
 
 const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi']);
@@ -469,6 +472,7 @@ export function pickStep(
 
 export const PANEL_LABELS: Record<PanelId, string> = {
   planner: 'Planificador',
+  card: 'Tarjeta BusApp',
   operators: 'Operadores',
   quality: 'Calidad de datos',
   export: 'Exportar GeoJSON',

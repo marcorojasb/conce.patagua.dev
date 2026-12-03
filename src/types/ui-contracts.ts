@@ -11,6 +11,8 @@ import type { PlannerMatch } from '@/lib/planner';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
+import type { Approach } from '@/lib/nearby-approach';
+import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
@@ -34,7 +36,7 @@ export type Selection =
   | { kind: 'poi'; id: string }
   | { kind: 'corridor'; id: string };
 
-export type ToolId = 'planner' | 'operators' | 'quality' | 'export' | 'wallpaper';
+export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
 export type PanelId = ToolId | 'sources';
 
 /** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
@@ -59,6 +61,8 @@ export interface MapLayersState {
   greenspace: boolean;
   schools: boolean;
   corridors: boolean;
+  /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
+  recharge: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -136,6 +140,8 @@ export interface MapVehicle {
   code: string;
   /** Solo GPS: posición con más de GPS_STALE_AFTER_MS. Siempre false en estimadas. */
   stale: boolean;
+  /** Solo estimadas: fracción recorrida de su sentido (0..1), para saber si viene a un paradero. */
+  progress?: number;
   /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */
   tooltip: string;
 }
@@ -163,7 +169,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -204,6 +210,9 @@ export interface ConceMapProps {
   flyTo: FlyToToken | null;
   /** Hay superficie abierta: al centrar se descuenta lo que tapa ([data-surface]). */
   surfaceOpen: boolean;
+  /** "Cerca de ti" en el mapa: sus paraderos marcados y las micros que vienen destacadas. */
+  nearby: NearbyState | null;
+  approach: Approach | null;
   onSelect: (target: MapTarget) => void;
 }
 
@@ -275,6 +284,8 @@ export interface MapLegendProps {
   collapsed: boolean;
   /** Hay puntos A o B del planificador en el mapa. */
   plannerPoints?: boolean;
+  /** Están los pines de "Cerca de ti". */
+  nearby?: boolean;
   /** Ids de los recorridos en el mapa, en orden de pintado. Sin ella la leyenda no lista líneas. */
   lines?: readonly string[];
 }
@@ -366,6 +377,8 @@ export interface RouteDetailSheetProps {
   membership: { onMap: boolean; hiddenByFilter: boolean; onAdd: () => void; onRemove: () => void };
   onFocusRoute: () => void;
   onSelectStop: (id: string) => void;
+  /** "Dónde recargar" en Tarifa: enciende la capa Recarga BusApp. */
+  onShowRecharge: () => void;
 }
 
 export interface StopDetailSheetProps {
@@ -416,6 +429,8 @@ export interface PlannerPanelProps {
   onSearchAllChange: (value: boolean) => void;
   linesOnMap: number;
   onPick: (target: 'a' | 'b') => void;
+  /** Pone A o B en la ubicación del usuario (la pide si está apagada). */
+  onUseMyLocation: (target: 'a' | 'b') => void;
   onCancelPick: () => void;
   onClear: () => void;
   onSelectRoute: (id: string) => void;
@@ -438,4 +453,6 @@ export interface FloatingToolsPanelProps {
   micros: MicrosMode;
   scope: SimulationScope;
   layers: MapLayersState;
+  /** "Tarjeta BusApp": enciende la capa Recarga BusApp. */
+  onShowRecharge: () => void;
 }

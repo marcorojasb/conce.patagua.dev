@@ -17,7 +17,7 @@ import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
-import { POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
+import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import {
   CircleMarkerSwatch,
   LineSwatch,
@@ -27,6 +27,7 @@ import {
   VehicleSwatch,
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
+import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
@@ -86,7 +87,7 @@ function Row({
 }
 
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <li className="pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{children}</li>;
+  return <li className="pb-1 pt-2 text-[11px] font-semibold text-foreground">{children}</li>;
 }
 
 /** Abierta de entrada solo con lugar de sobra: entre 768 y 1024 px tapaba un cuarto del mapa. */
@@ -135,7 +136,7 @@ function LineRows({ routes }: { routes: readonly Route[] }) {
           onClick={toggle}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
+          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
         >
           <span>
             Líneas en el mapa · <span className="tabular-nums">{routes.length}</span>
@@ -173,7 +174,7 @@ function LineList({ routes, theme }: { routes: readonly Route[]; theme: Theme })
   );
 }
 
-export function MapLegend({ micros, layers, collapsed, plannerPoints = false, lines }: MapLegendProps) {
+export function MapLegend({ micros, layers, collapsed, plannerPoints = false, nearby = false, lines }: MapLegendProps) {
   const theme = useCurrentTheme();
   // Las micros GTFS llegan en un chunk diferido: al llegar se resuelven sus ids.
   useRoutesVersion();
@@ -211,7 +212,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, li
         onClick={toggle}
         aria-expanded={open}
         className={cn(
-          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
+          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[13px] font-medium text-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
           open ? 'rounded-t-lg' : 'rounded-lg',
         )}
       >
@@ -254,6 +255,12 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, li
               data-legend-symbol="corridor"
             >
               Corredor sin recorrido oficial (sin GTFS)
+            </Row>
+          )}
+          {nearby && (
+            <Row swatch={<PinSwatch html={nearbyStopPinHtml(3)} scale={0.7} />} data-legend-symbol="nearby">
+              Paradero cerca de ti (minutos a pie)
+              {micros !== 'off' && <span className="text-muted-foreground">; destacadas, las micros que vienen</span>}
             </Row>
           )}
           {plannerPoints && (
@@ -301,6 +308,20 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, li
                   ))}
                 </ul>
               </li>
+            </>
+          )}
+          {layers.recharge && (
+            <>
+              <GroupTitle>Recarga BusApp</GroupTitle>
+              <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
+                Centro de atención (venta, recarga y reclamos)
+              </Row>
+              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
+                Comercio que vende y recarga la tarjeta
+              </Row>
+              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
+                Comercio de recarga
+              </Row>
             </>
           )}
           {layers.greenspace && (

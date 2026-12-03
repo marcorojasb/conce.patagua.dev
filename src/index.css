@@ -192,6 +192,46 @@
     margin-right: 12px !important;
   }
 }
+/* "Mi ubicación": sobre el zoom, con su mismo margen derecho y la receta de
+   los botones del riel (my-location-layer.tsx). */
+.leaflet-right .my-location-control {
+  margin-right: 8px !important;
+  margin-bottom: 6px !important;
+}
+@media (min-width: 768px) {
+  .leaflet-right .my-location-control {
+    margin-right: 12px !important;
+  }
+}
+/* El punto de mi ubicación: azul con aro blanco (no es una micro ni una
+   línea), y un cono de rumbo cuando hay movimiento. */
+.my-location-wrap {
+  pointer-events: none;
+}
+.my-location-dot {
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+  background: #2563eb;
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.my-location-heading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  margin-top: -21px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 14px solid rgb(37 99 235 / 0.55);
+  transform-origin: 7px 21px;
+}
+.my-location-heading[hidden] {
+  display: none;
+}
 .leaflet-control-zoom a {
   background: hsl(var(--background)) !important;
   color: hsl(var(--foreground)) !important;
@@ -275,6 +315,31 @@
     0 0 0 2px hsl(var(--foreground) / 0.35),
     0 1px 3px rgba(0, 0, 0, 0.35);
   transform: none;
+}
+
+/* Paradero de "Cerca de ti": el punto va sobre el paradero (ancla del ícono)
+   y a su derecha los minutos a pie, en una píldora del color del texto. */
+.nearby-stop-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  height: 22px;
+  padding: 0 7px 0 3px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font: 600 11px/1 ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.nearby-stop-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  border: 2.5px solid hsl(var(--background));
 }
 
 .terminal-marker {

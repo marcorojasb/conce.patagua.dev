@@ -12,7 +12,7 @@ Visor open source del transporte público del Gran Concepción, Chile: Biotrén,
 
 ## Qué se ve al entrar
 
-- `conce.patagua.dev` (`/`) — el visor: mapa Leaflet con capas conmutables (Biotrén, buses urbanos GTFS, terminales, ciclovías, áreas verdes, colegios, POIs, calidad del aire) y un planificador de viajes.
+- `conce.patagua.dev` (`/`) — el visor: mapa Leaflet con capas conmutables (Biotrén, buses urbanos GTFS, terminales, ciclovías, áreas verdes, colegios, POIs, calidad del aire, puntos de recarga BusApp), "Mi ubicación" con los paraderos cercanos y un planificador de viajes.
 - `conce.patagua.dev/wiki` — el wiki: un sitio de artículos con navegación lateral por secciones, buscable por índice, sin mapa. Cada artículo puede enlazar de vuelta a una vista específica del visor (ver "Wiki ↔ visor" más abajo).
 
 Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y despliegue, pero no comparten pantalla ni estado: no hay forma de tener el mapa y un artículo abiertos a la vez, son rutas separadas.
@@ -26,7 +26,7 @@ Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y des
 - `src/data/*.ts` (sin `.generated`) — datos curados a mano (`routes.ts`, `bus-lines.ts`, `interurban-corridors.ts`, `static-service-patterns.ts`, `operator-timetables.ts` con las salidas que vende el operador de la 201 y `fleets.ts` con las flotas oficiales conocidas).
 - `src/lib/` — lógica de dominio (planner, routing, horarios de operación, exportación GeoJSON, calidad de datos).
 - `src/hooks/` — hooks de datos en vivo (calidad del aire vía SINCA, llegadas en vivo al paradero abierto).
-- `api/` — funciones de Vercel, intermediarias de la fuente en vivo: `stop-arrivals.ts` (llegadas al paradero abierto) y `route-vehicles.ts` (micros con GPS por línea y sentido). `_transapp.ts` es lo común a ambas; por empezar con `_`, Vercel no lo publica como función.
+- `api/` — funciones de Vercel, intermediarias de la fuente en vivo: `stop-arrivals.ts` (llegadas al paradero abierto) y `route-vehicles.ts` (micros con GPS por línea y sentido). `_transapp.ts` es lo común a ambas; por empezar con `_`, Vercel no lo publica como función. Además `card-balance.ts`, el saldo de la tarjeta BusApp, **apagado por defecto** (ver "Tarjeta BusApp").
 - `scripts/` — scripts de sync/generación de datos y de verificación (`check`).
 
 ## De dónde salen los datos
@@ -37,6 +37,7 @@ Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y des
 - **Códigos de recorrido**: el código del GTFS junta las dos letras de un recorrido, una por sentido: `10AN` es el sentido 0 `10A` más el sentido 1 `10N`. La variante es el código que muestra el bus y sale del letrero oficial ("Vía Láctea 10A - Centinela"). En 02AD, 02KP y 23BS el feed trae el letrero cruzado entre sentidos (en 23BS también el destino); la sincronización lo corrige solo cuando viene cruzado (`correctTripHeadsign` en `scripts/lib/gtfs-transform.ts`).
 - **Biotrén**: estaciones y vía desde OpenStreetMap; horarios de los [itinerarios oficiales de EFE](https://www.efe.cl/itinerario-biotren/) vigentes desde el 15-07-2026, transcritos tren por tren en `src/data/static-service-patterns.ts` (día hábil: L1 37 trenes, L2 104). EFE no publica GTFS.
 - **Florida y Yumbel**: no tienen GTFS; en el mapa son solo un pin de corredor con enlace al wiki (`src/data/interurban-corridors.ts`).
+- **Pago electrónico (BusApp)**: centros de atención y comercios de recarga desde la API pública del buscador "Dónde recargar" de [mibusapp.cl](https://mibusapp.cl/puntos-de-atencion/) (Busmatick, operador del recaudo), con `sync:busapp`. Se guarda solo dirección, posición y si el comercio vende la tarjeta: nunca el nombre del local (muchos son de personas naturales). Las fechas de la marcha blanca (efectivo hasta el 28-02-2027) están en `src/lib/bus-payment.ts`; la ficha de cada recorrido dice con eso qué medios se aceptan. mibusapp.cl no declara licencia para esos datos.
 - **Llegadas en vivo**: fuente no oficial de la app de Transapp, solo para el paradero abierto (ver más abajo).
 - **Micros con GPS por línea**: la misma fuente, consultada por servicio y sentido a través de `/api/route-vehicles`; nunca se mezcla con la estimación de abajo (ver más abajo).
 - **Micros estimadas (modo Horario)**: estimación según el programa (GTFS, la lista del operador de la 201 y EFE), nunca GPS; la UI la rotula como estimación. En las líneas con flota oficial conocida se ralean las salidas del programa para no dibujar más micros que buses (`capToKnownFleets` en `src/realtime/schedule-index.ts`).
@@ -67,7 +68,7 @@ Esto corre en orden: `typecheck` → `test` (Vitest) → `data:validate` (valida
 La URL más `history.state` son la única fuente de verdad de lo que hay en pantalla (`src/lib/view-state.ts`, puro y con pruebas; el store que lo aplica al navegador es `src/hooks/use-view-state.ts`).
 
 - **Navegación** (propia de cada entrada del historial): la selección (`route` + `dir` + `tab`, `stop`, `terminal`, `poi`, `corredor`) y el panel (`panel=planificador|operadores|calidad|exportar|fondo|fuentes`). Abrir una ficha o un panel es una entrada nueva; pestaña, sentido y pasar de una herramienta a otra ajustan la misma. Elegir lo que ya está abierto no lo cierra.
-- **Preferencias** (van en la URL con replace y Atrás no las deshace): `lineas=30QE,10AN,L1` (líneas en el mapa en orden de agregado; sin el parámetro, las por defecto; `lineas=` vacío, ninguna), `activos=1`, `micros=gps|off`, `red=1`, las capas (`paraderos`, `terminales`, `pois`, `aire`, `cobertura=1|mal`, `ciclovias`, `verdes`, `educacion`, `corredores`) y los puntos del planificador (`a=lat,lng`, `b=lat,lng`).
+- **Preferencias** (van en la URL con replace y Atrás no las deshace): `lineas=30QE,10AN,L1` (líneas en el mapa en orden de agregado; sin el parámetro, las por defecto; `lineas=` vacío, ninguna), `activos=1`, `micros=gps|off`, `red=1`, las capas (`paraderos`, `terminales`, `pois`, `aire`, `cobertura=1|mal`, `ciclovias`, `verdes`, `educacion`, `corredores`, `recarga`) y los puntos del planificador (`a=lat,lng`, `b=lat,lng`).
 - **Capas transitorias** (solo en `history.state`, nunca en la URL): la barra lateral en móvil, el popover de Capas y elegir un punto del planificador. Atrás y Escape las cierran; una recarga o un enlace nunca vuelven "eligiendo un punto". Elegir un punto existe solo sobre el planificador: cerrarlo termina la elección.
 - Fichas, herramientas y fuentes comparten un único espacio (panel derecho en escritorio, hoja inferior en móvil) con "← anterior" y "×". Atrás y Adelante vuelven a cada superficie con el encuadre del mapa que tenía (cada entrada guarda el suyo mientras se mira).
 - Un enlace con algo abierto (`/?route=30QE`) agrega una entrada base debajo: el primer Atrás cierra la ficha y deja al usuario en el visor. Desde un `<MapLink>` del wiki no: ahí el primer Atrás vuelve al artículo. Un recorrido, paradero o línea del enlace que no existe se avisa sobre el mapa, sale de la URL y no deja una entrada muerta en el historial (la de un recorrido se agrega recién cuando llega el chunk GTFS y se sabe si existe).
@@ -85,7 +86,26 @@ Un control siempre visible sobre el mapa, "Micros en el mapa: Horario | GPS en v
 - Las micros con GPS del paradero abierto se suman al mapa **solo en modo GPS** y con la misma regla con que la ficha lo dice (dato de hasta 5 min). En Horario la ficha del paradero las lista y ofrece "Ver en el mapa con GPS en vivo", que cambia el modo.
 - Las píldoras de código (sidebar, buscador, fichas y letreros de micros a zoom 15+) llevan texto blanco o negro según el contraste WCAG con el color de la línea, siempre opacas; "30Q/E" se puede buscar tal cual.
 
+## Mi ubicación
+
+El botón sobre el zoom (abajo a la derecha) pide la ubicación con `watchPosition` (`src/lib/my-location.ts`, un store fuera de React como `map-viewport.ts`) y la dibuja con su círculo de precisión (`src/components/map/my-location-layer.tsx`). Con la primera posición el mapa vuela al punto; después lo sigue solo cuando el punto se acerca al borde, y arrastrar el mapa deja de seguir (el botón vuelve a centrar). Fuera del Gran Concepción no se mueve el mapa y se avisa. Con la pestaña oculta deja de pedir la posición.
+
+- **Privacidad**: la posición vive solo en la memoria de la pestaña: no va a la URL, al historial, a `localStorage` ni a un servidor. Solo sale si el usuario la usa como punto A o B del planificador ("Usar mi ubicación", "Salir desde aquí"), redondeada a 5 decimales, y entonces va en el enlace como cualquier punto.
+- **Cerca de ti** (`src/components/nearby-card.tsx`): con la ubicación encendida, los paraderos a 800 m o menos (dos en el teléfono, tres en escritorio) con los minutos a pie en línea recta, las próximas micros del más cercano según el GPS (por línea: "62H 1, ~6 min"; verde con GPS, "~" sin GPS; sin dato en vivo no se muestra nada en su lugar), el punto de recarga BusApp más cercano y "Salir desde aquí". El estado es uno para la tarjeta y el mapa (`src/lib/nearby.ts`) y se recalcula solo al moverse unos 25 m. El primer vuelo encuadra el punto con sus paraderos.
+- **En el mapa** (mientras no hay una ficha abierta): cada paradero cercano lleva un pin con los minutos a pie (tocarlo abre sus llegadas) y se destacan las micros que **vienen** a ellos (`src/lib/nearby-approach.ts`): las de un sentido que pasa por el paradero, que todavía no llegan y están a 3 km o menos por el recorrido; las demás se atenúan. En Horario son estimadas (se suman a la simulación las líneas de esos paraderos, y las que no vienen de esas líneas no se dibujan); en GPS se proyecta cada posición sobre el trazado (a más de 150 m no cuenta) y se consultan las llegadas en vivo del paradero más cercano, una sola consulta como al abrir su ficha. El canvas expone `data-coming`.
+
 Cómo se dibuja (`src/components/conce-map.tsx` y `src/components/map/`): trazados, paradas de recorrido, paraderos y capas temáticas comparten el único canvas por defecto de Leaflet (un solo canvas recibe los clics), salvo la cobertura, que es una sola imagen de la grilla en un panel sin eventos (Leaflet solo la escala); las micros van en un canvas propio sin eventos, con su propia detección de toques; quedan como marcadores DOM solo los pines (paradero abierto, A/B, terminales, lugares, aire, corredores). Zoom y encuadre no pasan por React. Con la pestaña oculta no se calcula la simulación de Horario ni avanzan los relojes de la interfaz; al volver se ponen al día en el acto. Las paradas de la red se ven desde zoom 13, o desde 14 cuando hay más de 800 a la vista (con muchas líneas, a zoom 13 son una alfombra de puntos); las del recorrido abierto, desde 11.
+
+## Tarjeta BusApp
+
+Herramienta "Tarjeta BusApp" (`?panel=tarjeta`; en la columna de herramientas, en "Más herramientas" del teléfono y en "Tu tarjeta: saldo y recarga" de la tarifa de cada recorrido): `src/components/busapp-card-tool.tsx` con la lógica en `src/lib/busapp-card.ts`.
+
+- **Recargar y ver el saldo en mibusapp.cl**: con el número escrito, el botón principal abre `https://mibusapp.cl/recargar/?c=<Base64 del número>`, el mismo enlace que arma el botón "Recargar esta tarjeta" del sitio oficial: muestra el saldo, se elige el monto y se paga allá (hoy, transferencia desde el banco). El visor no arma formularios de pago ni llama a la API de recarga. mibusapp.cl no manda CORS ni se deja mostrar dentro de otro sitio (`frame-ancestors 'self'`), así que el saldo dentro del visor necesita `api/card-balance.ts`.
+- **Tarifas** (`src/lib/fares.ts`): la de cada red, una sola fuente para la ficha del recorrido, el planificador (pasaje adulto junto a cada recorrido que sirve; cada micro se paga aparte, no hay transbordo) y esta herramienta.
+- **¿Cuánto te alcanza?**: pasajes por monto con la tarifa urbana (adulto $580, persona mayor $290, estudiante con TNE $190), montos de recarga y saldo máximo de `BUSAPP_SOURCE.rechargeRules` (`sync:busapp`). Recarga en persona: lleva a la capa Recarga BusApp. Enlaces a la app BusApp (Android, iPhone).
+- **Privacidad**: el número es un dato personal. Vive en la memoria de la pestaña; solo si se elige "Recordar en este equipo" se guarda en `localStorage` (`conce.busapp-card`, con la tarifa elegida), y "Olvidar" lo borra. Nunca va a la URL, al historial ni a logs; en pantalla se ve enmascarado (`•••• 01AB`).
+- **Saldo dentro del visor (`api/card-balance.ts`), apagado por defecto**: solo con `BUSAPP_BALANCE_LOOKUP=1` en Vercel. Usa la consulta pública que usa la página "Consultar saldo" de mibusapp.cl (`POST /api/public/balance/`, sin login), que **no es una API publicada para terceros**: los términos de BusApp autorizan el uso personal y el número y los movimientos son datos personales (Ley 21.719, vigente desde el 1-12-2026). Activarla es decisión de quien administra el sitio, idealmente con permiso de Busmatick. Contrato: `GET` → `{"enabled": bool}` sin consultar nada; `POST {"cardNumber": "…"}` → `{"balance": <pesos>}` y nada más (ni los últimos movimientos, ni el tipo de tarjeta, que dice edad o discapacidad, ni el id de cuenta); errores `{"error": "disabled"|"forbidden"|"bad_request"|"not_found"|"blocked"|"not_enabled"|"rate_limited"|"upstream"}`. `cache-control: no-store`, sin caché ni registros del número, solo desde el propio visor (`Sec-Fetch-Site`/`Origin`, no es una barrera de seguridad) y tope de 20 consultas por minuto por instancia. Apagada, la herramienta no muestra "Consultar saldo" y el botón principal dice "Ver saldo y recargar en mibusapp.cl".
+- Pruebas: `src/lib/busapp-card.test.ts` y `api/card-balance.test.ts` (con `fetch` simulado y un número inventado); smoke C1–C3 con `/api/card-balance` interceptado. Nunca se consulta mibusapp.cl con un número real.
 
 ## El wiki (`/wiki`)
 
@@ -122,7 +142,7 @@ Para agregar un enlace mapa→wiki: crear o identificar el artículo, añadir la
 
 ## Scripts de sincronización de datos (`sync:*`)
 
-Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a partir de fuentes externas (Overpass/OSM, GTFS, Wikidata) corriendo los scripts correspondientes en `scripts/`. Un workflow de GitHub Actions (`.github/workflows/sync-data.yml`) corre `sync:osm` y `sync:gtfs` (lo mismo que `sync:all`) diariamente (06:30 UTC) y abre un PR automático si hay cambios en `src/data`. Si falla el paso del GTFS (por ejemplo, dtpr.gob.cl caído), el PR igual se abre con los datos OSM y los archivos GTFS quedan como estaban.
+Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a partir de fuentes externas (Overpass/OSM, GTFS, Wikidata) corriendo los scripts correspondientes en `scripts/`. Un workflow de GitHub Actions (`.github/workflows/sync-data.yml`) corre `sync:osm`, `sync:busapp` y `sync:gtfs` (lo mismo que `sync:all`) diariamente (06:30 UTC) y abre un PR automático si hay cambios en `src/data`. Si falla el paso del GTFS (por ejemplo, dtpr.gob.cl caído) o el de BusApp, el PR igual se abre con el resto y esos archivos quedan como estaban.
 
 | Script | Fuente | Genera |
 |---|---|---|
@@ -137,7 +157,8 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 | `sync:greenspace` | Overpass | `greenspace.generated.ts` |
 | `sync:schools` | Overpass | `schools.generated.ts` |
 | `sync:interurban-routes` | Overpass | `interurban-routes.generated.ts` (trazados OSM de 201/401/411/421 digitalizados a mano; el visor ya no los usa ni `sync:osm` los regenera: esos servicios vienen del GTFS oficial) |
-| `sync:all` | — | `sync:osm` + `sync:gtfs` (todos los anteriores) |
+| `sync:busapp` | API pública del buscador de [mibusapp.cl](https://mibusapp.cl/puntos-de-atencion/) (centros de atención, comercios de recarga y montos de recarga) | `busapp-points.generated.ts` (sin nombres de locales; deja fuera los de otras regiones, corrige longitudes con el signo cambiado y junta los duplicados en el mismo punto; falla sin escribir si llegan menos de 100 comercios) |
+| `sync:all` | — | `sync:osm` + `sync:busapp` + `sync:gtfs` (todos los anteriores) |
 
 `sync:gtfs` (`scripts/sync-gtfs-official.ts`) no necesita credenciales ni binarios del sistema: descarga el zip oficial y lo lee en streaming con Node (`stop_times.txt` pesa ~300 MB descomprimido). Detalles:
 
@@ -147,7 +168,7 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 - **Sentidos y letreros**: cada recorrido trae sus dos sentidos (`direction_id` 0 y 1), con la secuencia de paraderos más común, su shape y su letrero; del letrero salen la variante (`10A`) y el destino. Si el letrero de un sentido viene cruzado con el del otro (hoy 02AD, 02KP y 23BS), `correctTripHeadsign` lo corrige; la evidencia es el orden de letras del código, los paraderos terminales de cada sentido y la red publicada en la app Transapp/DTPR.
 - **Formato**: horarios y ventanas por paradero se guardan compactos (ver `scripts/lib/gtfs-encode.ts`) y se decodifican al cargar el módulo, para respetar los presupuestos de `bundle:budget`. Si lo único que cambia es la marca de tiempo, ni estos archivos ni `coverage.generated.ts` se reescriben.
 
-El resto de los scripts (Overpass, Wikidata) no requieren credenciales: usan endpoints públicos con un User-Agent identificándose como este proyecto.
+El resto de los scripts (Overpass, Wikidata, mibusapp.cl) no requieren credenciales: usan endpoints públicos con un User-Agent identificándose como este proyecto.
 
 ## Llegadas en vivo (fuente no oficial)
 
@@ -171,4 +192,4 @@ Al abrir un paradero GTFS, la ficha muestra las micros que vienen a ese paradero
 
 ## Despliegue
 
-Configurado para Vercel (`vercel.json`). Ajustes no default: rewrites de `/wiki` y `/wiki/:slug*` hacia `/index.html`, para que el router basado en `pathname` de `src/main.tsx` reciba la ruta y monte la wiki en el cliente (SPA); las funciones `api/stop-arrivals.ts` y `api/route-vehicles.ts` (requieren `TRANSAPP_PHONE_ID` en las variables de entorno del proyecto); y `.vercelignore` para que las pruebas de `api/` no se publiquen como funciones.
+Configurado para Vercel (`vercel.json`). Ajustes no default: rewrites de `/wiki` y `/wiki/:slug*` hacia `/index.html`, para que el router basado en `pathname` de `src/main.tsx` reciba la ruta y monte la wiki en el cliente (SPA); las funciones `api/stop-arrivals.ts` y `api/route-vehicles.ts` (requieren `TRANSAPP_PHONE_ID` en las variables de entorno del proyecto) y `api/card-balance.ts` (apagada salvo con `BUSAPP_BALANCE_LOOKUP=1`, ver "Tarjeta BusApp"); y `.vercelignore` para que las pruebas de `api/` no se publiquen como funciones.

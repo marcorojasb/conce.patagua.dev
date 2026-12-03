@@ -1,8 +1,6 @@
 import {
   AlertTriangle,
-  ArrowLeftRight,
   ArrowRight,
-  BarChart3,
   ChevronRight,
   Clock,
   CreditCard,
@@ -15,7 +13,6 @@ import {
   MapPin,
   Plus,
   Route as RouteIcon,
-  Wallet,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -36,7 +33,11 @@ import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operat
 import { ROUTE_TYPES } from '@/data/routes';
 import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import { WikiLinkButton } from '@/components/wiki-link';
+import { wikiUrl } from '@/wiki/map-links';
+import { openPanel } from '@/hooks/use-view-state';
+import { busPaymentPhase, cashDaysLeft, type BusPaymentPhase } from '@/lib/bus-payment';
 import { chileClock } from '@/lib/chile-time';
+import { routeFare } from '@/lib/fares';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import {
   departuresByHour,
@@ -306,6 +307,7 @@ export function RouteDetailSheet({
   membership,
   onFocusRoute,
   onSelectStop,
+  onShowRecharge,
 }: RouteDetailSheetProps) {
   const schedule = useRouteSchedule(route);
   const now = useNow();
@@ -398,6 +400,7 @@ export function RouteDetailSheet({
               now={now}
               routeKm={routeKm}
               onShowDirection={showDirection}
+              onShowRecharge={onShowRecharge}
             />
           </ScrollArea>
         </TabsContent>
@@ -592,6 +595,7 @@ function InfoTab({
   now,
   routeKm,
   onShowDirection,
+  onShowRecharge,
 }: {
   route: Route;
   directions: DirectionView[];
@@ -601,6 +605,7 @@ function InfoTab({
   now: Date;
   routeKm: number;
   onShowDirection: (key: string) => void;
+  onShowRecharge: () => void;
 }) {
   const today = chileClock(now).day;
   const routeCard =
@@ -622,7 +627,7 @@ function InfoTab({
   return (
     <div className="space-y-4">
       <section>
-        <SectionLabel icon={<Clock />} aside={`hoy, ${DAY_NAMES[today]}`}>
+        <SectionLabel aside={`hoy, ${DAY_NAMES[today]}`}>
           Servicio
         </SectionLabel>
         {schedule.status === 'loading' ? (
@@ -652,7 +657,7 @@ function InfoTab({
 
       {directions.length > 0 && (
         <section aria-label="Sentidos">
-          <SectionLabel icon={<ArrowLeftRight />}>
+          <SectionLabel>
             {directions.length === 1 ? 'Sentido' : 'Sentidos'}
           </SectionLabel>
           <ul className="space-y-1.5">
@@ -703,82 +708,86 @@ function InfoTab({
         </section>
       )}
 
-      <FareCard route={route} />
+      <FareCard route={route} now={now} onShowRecharge={onShowRecharge} />
 
       <SourceNote route={route} schedule={schedule} />
     </div>
   );
 }
 
-interface Fare {
-  value: string;
-  unit: string;
-  /** Medio de pago, cuando se sabe cuál es. */
-  payment: string | null;
-  note: string;
+
+/** Cómo se paga hoy en un servicio BusApp, según la etapa del cronograma. */
+function BusappHowToPay({
+  phase,
+  cashDays,
+  onShowRecharge,
+}: {
+  phase: BusPaymentPhase;
+  /** En las dos últimas semanas con efectivo, cuántos días quedan (hoy incluido). */
+  cashDays: number | null;
+  onShowRecharge: () => void;
+}) {
+  return (
+    <div className="mt-2 border-t pt-2 text-[11px] leading-snug" data-fare-busapp={phase}>
+      <p className="font-medium text-foreground" data-fare-cash-days={cashDays ?? undefined}>
+        {cashDays != null && <Clock className="mr-1 inline size-3 -translate-y-px text-stale" aria-hidden />}
+        {cashDays === 1
+          ? 'Último día con efectivo a bordo: desde mañana, 1-03-2027, solo pago electrónico.'
+          : cashDays != null
+            ? `Quedan ${cashDays} días con efectivo a bordo: desde el 1-03-2027, solo pago electrónico.`
+            : phase === 'electronic'
+              ? 'Solo pago electrónico: ya no se recibe efectivo a bordo.'
+              : phase === 'mixed'
+                ? 'Marcha blanca: efectivo o pago electrónico hasta el 28-02-2027; desde el 1-03-2027, solo electrónico.'
+                : 'Pago electrónico desde el 1-12-2026 (marcha blanca con efectivo hasta el 28-02-2027).'}
+      </p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+        <li>
+          Tarjeta BusApp ($1.550; la de persona mayor, solo en centros de atención), tarjeta bancaria o celular sin
+          contacto (los viajes del día se cobran juntos), o QR de la app BusApp. Estudiantes, con su TNE.
+        </li>
+        <li>Cada micro se paga aparte: no hay transbordo gratuito ni integración con el Biotrén.</li>
+        {phase === 'mixed' && <li>En la marcha blanca hay validadores que todavía fallan: lleva efectivo por si acaso.</li>}
+      </ul>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={() => onShowRecharge()}
+          className="inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10"
+        >
+          <MapPin className="size-3" aria-hidden />
+          Dónde recargar
+        </button>
+        <button
+          type="button"
+          onClick={() => openPanel('card')}
+          data-fare-card-link
+          className="inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10"
+        >
+          <CreditCard className="size-3" aria-hidden />
+          Tu tarjeta: saldo y recarga
+        </button>
+        <a
+          href={wikiUrl('buspay')}
+          className="inline-flex min-h-8 items-center text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+        >
+          Más en el wiki
+        </a>
+      </div>
+    </div>
+  );
 }
 
-// Tarifa adulto vigente de cada red, la misma que citan sus artículos del
-// wiki (biotren, ruta-201-santa-juana, concepcion-tome,
-// concepcion-coronel-lota y el perímetro de exclusión urbano).
-function routeFare(route: Route): Fare {
-  if (route.type === 'biotren') {
-    return {
-      value: '$420 – $850',
-      unit: 'CLP adulto, por zona',
-      payment: 'Tarjeta Conecta',
-      note: 'Zonas Z1–Z10 vigentes desde el 2-ene-2026: el valor depende del tramo origen-destino. Se paga con la tarjeta Conecta en los validadores de estación, sin integración tarifaria con las micros.',
-    };
-  }
-  if (route.network === 'Interurbano Santa Juana') {
-    return {
-      value: '$1.000',
-      unit: 'CLP adulto',
-      payment: 'Pago electrónico próximamente',
-      note: 'Tarifa del servicio licitado Santa Juana ↔ Concepción (DTPR ELC0007); no aplica la tarifa urbana. Estudiantes $330; adultos mayores y personas con discapacidad, gratis.',
-    };
-  }
-  if (route.network === 'Interurbano Tomé') {
-    return {
-      value: '$780 – $830',
-      unit: 'CLP adulto',
-      payment: 'Pago electrónico próximamente',
-      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana.',
-    };
-  }
-  if (route.network === 'Interurbano Lota') {
-    return {
-      value: 'Sin tarifa única',
-      unit: 'interurbano',
-      payment: null,
-      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. Revisa el artículo del corredor en el wiki.',
-    };
-  }
-  if (isInterurban(route)) {
-    return {
-      value: 'Tarifa propia',
-      unit: 'interurbano',
-      payment: null,
-      note: 'No aplica la tarifa urbana. Revisa el artículo del recorrido en el wiki.',
-    };
-  }
-  return {
-    value: '$580',
-    unit: 'CLP adulto',
-    payment: 'Pago electrónico próximamente',
-    note: 'Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025, en efectivo. DTPR anunció pago electrónico integrado para 2026; reglas y descuentos aún no publicados.',
-  };
-}
-
-function FareCard({ route }: { route: Route }) {
-  const fare = routeFare(route);
+function FareCard({ route, now, onShowRecharge }: { route: Route; now: Date; onShowRecharge: () => void }) {
+  const phase = busPaymentPhase(now);
+  const fare = routeFare(route, phase);
   return (
     <section>
-      <SectionLabel icon={<Wallet />}>Tarifa</SectionLabel>
+      <SectionLabel>Tarifa</SectionLabel>
       <div className="rounded-md border bg-card p-2.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-sm font-semibold tabular-nums">{fare.value}</span>
+            <span className="text-[15px] font-semibold tabular-nums">{fare.value}</span>
             <span className="text-[11px] text-muted-foreground">{fare.unit}</span>
           </div>
           {fare.payment && (
@@ -788,6 +797,7 @@ function FareCard({ route }: { route: Route }) {
           )}
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{fare.note}</p>
+        {fare.busapp && <BusappHowToPay phase={phase} cashDays={cashDaysLeft(now)} onShowRecharge={onShowRecharge} />}
       </div>
     </section>
   );
@@ -1114,7 +1124,7 @@ function ScheduleTab({
 
           {scheduledDirections.length > 1 && (
             <section aria-label="Por sentido">
-              <SectionLabel icon={<ArrowLeftRight />} aside={dayLabel}>
+              <SectionLabel aside={dayLabel}>
                 Por sentido
               </SectionLabel>
               <ul className="divide-y rounded-md border bg-card">
@@ -1159,7 +1169,7 @@ function ScheduleTab({
             </div>
           ) : (
             <section>
-              <SectionLabel icon={<BarChart3 />} aside={dayLabel}>
+              <SectionLabel aside={dayLabel}>
                 {scheduledDirections.length > 1 ? 'Salidas por hora · ambos sentidos' : 'Salidas por hora'}
               </SectionLabel>
               <HourlyChart
@@ -1255,7 +1265,7 @@ function HourlyChart({
           );
         })}
       </div>
-      <div className="mt-1 flex gap-[2px] font-mono text-[11px] text-muted-foreground" aria-hidden>
+      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
         {hourly.map((_, hour) => (
           <span
             key={hour}
@@ -1356,7 +1366,7 @@ function StopsTab({
         </Notice>
       ) : (
         <section>
-          <SectionLabel icon={<MapPin />} aside={`${stops.length} · ${formatKm(km)}`}>
+          <SectionLabel aside={`${stops.length} · ${formatKm(km)}`}>
             {direction
               ? `${route.type === 'biotren' ? 'Estaciones' : 'Paraderos'} hacia ${direction.destination}`
               : route.type === 'biotren'
@@ -1395,7 +1405,7 @@ function StopsTab({
                     </span>
                     <span className="min-w-0 flex-1">
                       {endpoint && (
-                        <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        <span className="block text-[11px] text-muted-foreground">
                           {endpoint}
                         </span>
                       )}
@@ -1408,7 +1418,7 @@ function StopsTab({
                         {stop.name}
                       </span>
                     </span>
-                    <span aria-hidden className="shrink-0 pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
                       {i + 1}
                     </span>
                   </button>

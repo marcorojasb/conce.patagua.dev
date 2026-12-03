@@ -3,21 +3,19 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   children: ReactNode;
-  /** Ícono lucide antes del texto. */
+  /** Ícono antes del texto: solo cuando dice un estado (p. ej. "en vivo"), no de adorno. */
   icon?: ReactNode;
   /** Dato a la derecha (conteo, hora, estado). */
   aside?: ReactNode;
-  /** El dato de la derecha es una hora o cifra: va en JetBrains Mono. */
-  asideMono?: boolean;
   className?: string;
 }
 
-/** Rótulo de sección de las fichas: mayúsculas chicas, con dato opcional a la derecha. */
-export function SectionLabel({ children, icon, aside, asideMono = false, className }: Props) {
+/** Título de sección de las fichas y herramientas, con un dato opcional a la derecha. */
+export function SectionLabel({ children, icon, aside, className }: Props) {
   return (
     <div
       className={cn(
-        'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground',
+        'mb-2 flex items-baseline justify-between gap-2 text-[12px] font-semibold leading-tight text-foreground',
         className,
       )}
     >
@@ -25,11 +23,7 @@ export function SectionLabel({ children, icon, aside, asideMono = false, classNa
         {icon}
         <span className="truncate">{children}</span>
       </span>
-      {aside != null && (
-        <span className={cn('shrink-0 normal-case tracking-normal tabular-nums', asideMono && 'font-mono')}>
-          {aside}
-        </span>
-      )}
+      {aside != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{aside}</span>}
     </div>
   );
 }

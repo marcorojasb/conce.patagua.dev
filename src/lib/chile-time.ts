@@ -43,3 +43,16 @@ export function chileClock(date: Date): ChileClock {
   }
   return { day, minutes: hour * 60 + minute + second / 60 };
 }
+
+const chileDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Santiago',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Fecha de pared en Chile como "YYYY-MM-DD" (para comparar con fechas de un cronograma). */
+export function chileDate(date: Date): string {
+  const parts = Object.fromEntries(chileDateFormatter.formatToParts(date).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
