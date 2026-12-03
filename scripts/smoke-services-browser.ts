@@ -1444,18 +1444,20 @@ step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', 
 // Plaza de la Independencia: paraderos y comercios de recarga a pocos metros.
 const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
 
-step('L1 Mi ubicación: punto, Cerca de ti, pines, micros que vienen, paradero y Salir desde aquí (móvil)', () =>
-  withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page }) => {
+step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que vienen, paradero y Salir desde aquí (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page, liveStops }) => {
     await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await visible(page.locator('[data-my-location="on"]'), 'locate button on');
     await visible(page.locator('.my-location-dot'), 'location dot');
     const card = page.locator('[data-nearby-card]');
     await visible(card, '"Cerca de ti" card');
-    await visible(card.getByText(/^Recarga BusApp: /), 'nearest recharge point');
+    await visible(card.locator('[data-nearby-recharge]'), 'nearest recharge point');
     if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
     const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
     await visible(pins, 'nearby stop pins on the map');
-    await visible(card.locator('[data-nearby-coming]'), '"micros que vienen" note');
+    // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
+    await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
     // De noche puede no venir ninguna: basta con que el mapa esté marcando.
     await page
       .waitForFunction(() => document.querySelector<HTMLElement>('canvas.vehicle-canvas')?.dataset.coming != null, null, { timeout: 10_000 })

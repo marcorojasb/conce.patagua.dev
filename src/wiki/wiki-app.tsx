@@ -218,8 +218,7 @@ function WikiHome({ onSelect }: { onSelect: (slug: string | null) => void }) {
       </header>
 
       <section className="rounded-md border bg-card p-4">
-        {/* Receta de SectionLabel sobre un h2: conserva el encabezado para lectores de pantalla. */}
-        <h2 className="mb-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        <h2 className="mb-2 text-[13px] font-semibold">
           Qué hay acá
         </h2>
         <ul className="space-y-2">

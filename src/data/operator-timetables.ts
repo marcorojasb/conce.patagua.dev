@@ -7,7 +7,10 @@
 // se asume la misma lista de lunes a viernes. No separa la 201 de la 201-AU. La
 // página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana)
 // dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día
-// empieza a las 06:30. Reemplaza las 220 + 200 salidas
+// empieza a las 06:30: la página lista solo lo que sigue a la venta cuando se
+// genera (de madrugada), así que pueden faltar las primeras. Releída el jueves
+// 3-12-2026: la misma lista (docs/research/kupos-201-2026-12-03.md). Reemplaza
+// las 220 + 200 salidas
 // del programa GTFS, que con la 201-AU pedirían 86 micros en ruta a la vez
 // para una flota de 23.
 //
@@ -46,7 +49,7 @@ function departures(list: string, durationMin: number, exceptions: Record<string
 
 const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (25-11-2026)';
 const KUPOS_NOTE =
-  'Lista de venta del operador del miércoles 25-11-2026, la única fecha leída: el visor la usa de lunes a viernes. No separa la 201 de la 201-AU. La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30.';
+  'Lista de venta del operador del miércoles 25-11-2026, igual el jueves 3-12-2026: el visor la usa de lunes a viernes. No separa la 201 de la 201-AU. La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {

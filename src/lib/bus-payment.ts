@@ -20,3 +20,13 @@ export function busPaymentPhase(now: Date): BusPaymentPhase {
   if (today <= BUS_CASH_LAST_DAY) return 'mixed';
   return 'electronic';
 }
+
+/** Desde cuántos días antes del fin del efectivo la tarifa lo avisa. */
+const CASH_WARNING_DAYS = 14;
+
+/** Días con efectivo a bordo que quedan, hoy incluido, en las dos últimas semanas de la marcha blanca; null fuera de ellas. */
+export function cashDaysLeft(now: Date): number | null {
+  if (busPaymentPhase(now) !== 'mixed') return null;
+  const days = Math.round((Date.parse(BUS_CASH_LAST_DAY) - Date.parse(chileDate(now))) / 86_400_000) + 1;
+  return days <= CASH_WARNING_DAYS ? days : null;
+}

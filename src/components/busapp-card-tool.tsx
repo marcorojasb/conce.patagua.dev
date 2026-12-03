@@ -9,7 +9,7 @@
 // El pago siempre se hace allá: el visor no arma formularios de pago.
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { CreditCard, ExternalLink, Loader2, MapPin, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
+import { ExternalLink, Loader2, MapPin, ShieldCheck, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
@@ -21,7 +21,6 @@ import {
   BUSAPP_APP_LINKS,
   BUSAPP_BALANCE_PAGE,
   forgetBusappCard,
-  formatClp,
   getBusappCard,
   maskCardNumber,
   normalizeCardNumber,
@@ -30,9 +29,8 @@ import {
   setBusappFare,
   subscribeBusappCard,
   tripsFor,
-  URBAN_FARES,
-  type FareKind,
 } from '@/lib/busapp-card';
+import { formatClp, URBAN_FARES, type FareKind } from '@/lib/fares';
 import { cn } from '@/lib/utils';
 
 const QUICK_AMOUNTS = [1_000, 2_000, 3_000, 5_000, 10_000];
@@ -137,8 +135,9 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
   return (
     <div className="space-y-4 text-[12px]" data-busapp-card={card ? 'set' : 'empty'}>
-      <section>
-        <SectionLabel icon={<CreditCard />}>Tu tarjeta</SectionLabel>
+      <section aria-label="Tu tarjeta">
+        {/* Con el formulario a la vista, su rótulo ("Número de la tarjeta") hace de título. */}
+        {!showForm && <SectionLabel>Tu tarjeta</SectionLabel>}
         {showForm ? (
           <CardForm
             initialRemember={remembered}
@@ -211,7 +210,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
       </section>
 
       <section>
-        <SectionLabel icon={<Wallet />}>¿Cuánto te alcanza?</SectionLabel>
+        <SectionLabel>¿Cuánto te alcanza?</SectionLabel>
         <SegmentedControl
           label="Tarifa"
           variant="radio"
@@ -235,8 +234,8 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
           <tbody>
             {QUICK_AMOUNTS.map((amount) => (
               <tr key={amount} className="border-t">
-                <td className="py-1 font-mono">{formatClp(amount)}</td>
-                <td className="py-1 text-right font-mono">{tripsFor(amount, fareAmount)}</td>
+                <td className="py-1">{formatClp(amount)}</td>
+                <td className="py-1 text-right">{tripsFor(amount, fareAmount)}</td>
               </tr>
             ))}
           </tbody>
@@ -248,7 +247,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
       </section>
 
       <section>
-        <SectionLabel icon={<MapPin />}>Recargar en persona</SectionLabel>
+        <SectionLabel>Recargar en persona</SectionLabel>
         <p className="leading-snug">
           {BUSAPP_SERVICE_CENTERS.length} centros de atención y {BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')}{' '}
           comercios del Gran Concepción.
@@ -260,7 +259,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
       </section>
 
       <section>
-        <SectionLabel icon={<Smartphone />}>App BusApp</SectionLabel>
+        <SectionLabel>App BusApp</SectionLabel>
         <p className="leading-snug">Paga con QR desde el celular y revisa tus movimientos con tu cuenta.</p>
         <div className="mt-1 flex gap-4">
           <a href={BUSAPP_APP_LINKS.android} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
@@ -374,7 +373,7 @@ function BalanceBlock({
         <div className="flex items-end justify-between gap-2">
           <div>
             <div className="text-[11px] text-muted-foreground">Saldo a las {timeLabel(lookup.at)}</div>
-            <div className="font-mono text-xl font-semibold tabular-nums">{formatClp(lookup.balance)}</div>
+            <div className="text-2xl font-semibold tabular-nums">{formatClp(lookup.balance)}</div>
             <div className="text-[11px] text-muted-foreground">
               {tripsFor(lookup.balance, fareAmount)} pasajes de {fareLabel.toLowerCase()} ({formatClp(fareAmount)})
             </div>

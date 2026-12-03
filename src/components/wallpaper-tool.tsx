@@ -611,7 +611,7 @@ function SizeGroup({
           label: (
             <span className="flex w-full items-center justify-between gap-2">
               <span className="text-sm font-normal">{p.label}</span>
-              <span className="font-mono text-[11px] font-normal tabular-nums opacity-75">
+              <span className="text-[11px] font-normal tabular-nums opacity-75">
                 {p.width}×{p.height}
               </span>
             </span>

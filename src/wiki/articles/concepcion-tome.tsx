@@ -459,7 +459,7 @@ export default function ConcepcionTome() {
           Base municipal y documentación comunitaria (PorDóndeVaLaMicro).
         </p>
         <div className="mt-2 rounded-md border bg-card p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-[12px] font-semibold">
             Concepción → Tomé (ida)
           </div>
           <p className="mt-1 text-[12px] leading-snug">
@@ -474,7 +474,7 @@ export default function ConcepcionTome() {
           </p>
         </div>
         <div className="mt-2 rounded-md border bg-card p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-[12px] font-semibold">
             Tomé → Concepción (vuelta)
           </div>
           <p className="mt-1 text-[12px] leading-snug">

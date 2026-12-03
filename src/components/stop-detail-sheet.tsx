@@ -4,14 +4,12 @@ import {
   ArrowDownToDot,
   ArrowRight,
   ArrowUpFromDot,
-  ChartColumn,
   ChevronRight,
   ExternalLink,
   Footprints,
   Info,
   MapPin,
   TrainFront,
-  Waypoints,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -161,7 +159,7 @@ export function StopDetailSheet({
 
       {hasAbout && wikidata && (
         <section aria-label="Sobre la estación">
-          <SectionLabel icon={<Info />}>Sobre la estación</SectionLabel>
+          <SectionLabel>Sobre la estación</SectionLabel>
           {wikidata.imageUrl && (
             <img
               src={wikidata.imageUrl}
@@ -246,7 +244,6 @@ function RoutesSection({
   return (
     <section aria-label="Recorridos que pasan">
       <SectionLabel
-        icon={<Waypoints />}
         aside={
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-live" aria-hidden />
@@ -353,7 +350,7 @@ function FrequencyBlock({
   if (!loading && !todaySlice && !showEmpty) return null;
 
   const label = (
-    <SectionLabel icon={<ChartColumn />} aside={todaySlice ? DAY_NAMES[today] : undefined}>
+    <SectionLabel aside={todaySlice ? DAY_NAMES[today] : undefined}>
       Programa por hora
     </SectionLabel>
   );
@@ -440,7 +437,7 @@ function HourlyBars({
           );
         })}
       </div>
-      <div className="mt-1 grid grid-cols-[repeat(24,minmax(0,1fr))] gap-[2px] font-mono text-[11px] text-muted-foreground" aria-hidden>
+      <div className="mt-1 grid grid-cols-[repeat(24,minmax(0,1fr))] gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
         {HOUR_TICKS.map((hour) => (
           <span key={hour} className="col-span-6" style={{ gridColumnStart: hour + 1 }}>
             {hh(hour)}

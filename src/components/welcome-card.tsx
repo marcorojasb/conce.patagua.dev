@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { MapPin, Radio, Search, X } from 'lucide-react';
+import { Radio, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -72,8 +72,7 @@ export function WelcomeCard({ routesCount, stopsCount, onSearch, onShowStops, on
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* En el teléfono el rótulo queda para lectores de pantalla y arriba va qué hacer. */}
-          <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground max-sm:sr-only">
-            <MapPin aria-hidden className="size-3.5 shrink-0" />
+          <h2 className="text-[12px] font-semibold text-foreground max-sm:sr-only">
             Concepción · Biobío
           </h2>
           <p className="text-[13px] leading-snug sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</p>

@@ -87,7 +87,7 @@ function Row({
 }
 
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <li className="pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{children}</li>;
+  return <li className="pb-1 pt-2 text-[11px] font-semibold text-foreground">{children}</li>;
 }
 
 /** Abierta de entrada solo con lugar de sobra: entre 768 y 1024 px tapaba un cuarto del mapa. */
@@ -136,7 +136,7 @@ function LineRows({ routes }: { routes: readonly Route[] }) {
           onClick={toggle}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
+          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
         >
           <span>
             Líneas en el mapa · <span className="tabular-nums">{routes.length}</span>
@@ -212,7 +212,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
         onClick={toggle}
         aria-expanded={open}
         className={cn(
-          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
+          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[13px] font-medium text-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
           open ? 'rounded-t-lg' : 'rounded-lg',
         )}
       >

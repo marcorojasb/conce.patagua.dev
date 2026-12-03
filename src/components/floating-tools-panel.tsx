@@ -179,7 +179,7 @@ function OperatorsTool({
       <Notice>
         Los km suman la distancia entre vértices del trazado GTFS simplificado (Douglas–Peucker
         ~16 m): una aproximación al largo operacional, sin recorridos en vacío. Total flota:{' '}
-        <span className="font-mono tabular-nums">{microCount}</span> servicios urbanos.
+        <span className="tabular-nums">{microCount}</span> servicios urbanos.
       </Notice>
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busPaymentPhase } from './bus-payment';
+import { busPaymentPhase, cashDaysLeft } from './bus-payment';
 import { chileDate } from './chile-time';
 
 describe('chileDate', () => {
@@ -16,5 +16,17 @@ describe('busPaymentPhase', () => {
     expect(busPaymentPhase(new Date('2026-12-01T15:00:00Z'))).toBe('mixed');
     expect(busPaymentPhase(new Date('2027-02-28T23:00:00Z'))).toBe('mixed');
     expect(busPaymentPhase(new Date('2027-03-01T12:00:00Z'))).toBe('electronic');
+  });
+});
+
+describe('cashDaysLeft', () => {
+  it('avisa solo en las dos últimas semanas con efectivo, en hora de Chile', () => {
+    expect(cashDaysLeft(new Date('2026-12-03T15:00:00Z'))).toBeNull();
+    expect(cashDaysLeft(new Date('2027-02-14T15:00:00Z'))).toBeNull();
+    expect(cashDaysLeft(new Date('2027-02-15T15:00:00Z'))).toBe(14);
+    expect(cashDaysLeft(new Date('2027-02-28T15:00:00Z'))).toBe(1);
+    // 01:00 UTC del 1-mar es todavía 28-feb en Chile.
+    expect(cashDaysLeft(new Date('2027-03-01T01:00:00Z'))).toBe(1);
+    expect(cashDaysLeft(new Date('2027-03-01T12:00:00Z'))).toBeNull();
   });
 });

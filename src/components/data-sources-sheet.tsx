@@ -190,7 +190,7 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
             <div className="text-sm font-medium">{s.title}</div>
             <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">{s.detail}</p>
             {s.count && (
-              <div className="mt-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
+              <div className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
               {s.link && (
