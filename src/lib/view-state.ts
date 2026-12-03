@@ -105,6 +105,7 @@ const REGION = { minLat: -37.6, maxLat: -36.3, minLng: -73.6, maxLng: -72.5 };
 
 const PANEL_PARAM: Record<PanelId, string> = {
   planner: 'planificador',
+  card: 'tarjeta',
   operators: 'operadores',
   quality: 'calidad',
   export: 'exportar',
@@ -471,6 +472,7 @@ export function pickStep(
 
 export const PANEL_LABELS: Record<PanelId, string> = {
   planner: 'Planificador',
+  card: 'Tarjeta BusApp',
   operators: 'Operadores',
   quality: 'Calidad de datos',
   export: 'Exportar GeoJSON',

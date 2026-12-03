@@ -18,6 +18,7 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
 import { categorize } from '@/hooks/use-air-quality';
 import { POI_COLOR } from '@/lib/map-theme';
+import { walkingMinutes, type NearbyState } from '@/lib/nearby';
 import { hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
 import type { RoutingResult } from '@/lib/routing';
 import type { LatLng, MapLayersState, MapTarget, Selection } from '@/types/ui-contracts';
@@ -135,7 +136,7 @@ interface PointMarkerProps {
   title: string;
   subtitle?: string;
   /** Qué abre el clic; null = nada (solo informa). */
-  kind: 'terminal' | 'poi' | 'corridor' | 'planner' | null;
+  kind: 'terminal' | 'poi' | 'corridor' | 'planner' | 'stop' | null;
   id: string;
   actions: RefObject<MapActions>;
   zIndexOffset?: number;
@@ -190,6 +191,57 @@ const StaticMarker = memo(function StaticMarker({
 }) {
   const position = useMemo<L.LatLngTuple>(() => [lat, lng], [lat, lng]);
   return <Marker position={position} icon={icon} interactive={false} keyboard={false} zIndexOffset={zIndexOffset} />;
+});
+
+/** HTML del pin de "Cerca de ti" (también la muestra de la leyenda). */
+export function nearbyStopPinHtml(minutes: number): string {
+  return `<div class="nearby-stop-pin"><span class="nearby-stop-dot"></span>${minutes} min</div>`;
+}
+
+function nearbyStopIcon(minutes: number): L.DivIcon {
+  return cachedIcon(`nearby|${minutes}`, () =>
+    L.divIcon({
+      className: 'nearby-stop-wrap',
+      html: nearbyStopPinHtml(minutes),
+      iconSize: [58, 22],
+      iconAnchor: [8, 11],
+    }),
+  );
+}
+
+/**
+ * Paraderos de "Cerca de ti": el punto sobre el paradero y, al lado, los
+ * minutos a pie; tocarlo abre sus llegadas. Están aunque ninguna de sus
+ * líneas esté en el mapa.
+ */
+export const NearbyStopPins = memo(function NearbyStopPins({
+  nearby,
+  actions,
+}: {
+  nearby: NearbyState;
+  actions: RefObject<MapActions>;
+}) {
+  return (
+    <>
+      {nearby.stops.map(({ stop, meters }) => {
+        const minutes = walkingMinutes(meters);
+        return (
+          <PointMarker
+            key={stop.id}
+            lat={stop.lat}
+            lng={stop.lng}
+            icon={nearbyStopIcon(minutes)}
+            title={stop.name ?? 'Paradero'}
+            subtitle={`Cerca de ti · ${minutes} min a pie · llegadas`}
+            kind="stop"
+            id={stop.id}
+            actions={actions}
+            zIndexOffset={400}
+          />
+        );
+      })}
+    </>
+  );
 });
 
 /** Paradero abierto: siempre marcado, aunque ninguno de sus recorridos esté en el mapa. */

@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dismissNearby, getNearby, subscribeNearby } from './nearby';
+import { startMyLocation, stopMyLocation } from './my-location';
+
+// Plaza de la Independencia, Concepción.
+const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
+
+function fakeGeolocation() {
+  let success: PositionCallback | null = null;
+  return {
+    geo: {
+      watchPosition: vi.fn((ok: PositionCallback) => {
+        success = ok;
+        return 1;
+      }),
+      clearWatch: vi.fn(),
+      getCurrentPosition: vi.fn(),
+    },
+    emit(latitude: number, longitude: number) {
+      success?.({
+        coords: { latitude, longitude, accuracy: 10, heading: null, speed: null, altitude: null, altitudeAccuracy: null },
+        timestamp: Date.now(),
+      } as GeolocationPosition);
+    },
+  };
+}
+
+describe('nearby', () => {
+  let fake: ReturnType<typeof fakeGeolocation>;
+  beforeEach(() => {
+    fake = fakeGeolocation();
+    vi.stubGlobal('navigator', { geolocation: fake.geo });
+  });
+  afterEach(() => {
+    stopMyLocation();
+    vi.unstubAllGlobals();
+  });
+
+  it('sin ubicación no hay nada; con ella, los paraderos más cercanos en orden', () => {
+    expect(getNearby()).toBeNull();
+    startMyLocation();
+    fake.emit(PLAZA.latitude, PLAZA.longitude);
+    const nearby = getNearby();
+    expect(nearby?.stops.length).toBeGreaterThan(0);
+    expect(nearby?.stops.length).toBeLessThanOrEqual(3);
+    const meters = nearby!.stops.map((s) => s.meters);
+    expect([...meters].sort((a, b) => a - b)).toEqual(meters);
+    expect(meters[meters.length - 1]).toBeLessThanOrEqual(800);
+  });
+
+  it('moverse dentro de la misma celda no cambia el estado ni avisa', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeNearby(listener);
+    startMyLocation();
+    fake.emit(PLAZA.latitude, PLAZA.longitude);
+    const first = getNearby();
+    const calls = listener.mock.calls.length;
+    fake.emit(PLAZA.latitude + 0.00001, PLAZA.longitude);
+    expect(getNearby()).toBe(first);
+    expect(listener.mock.calls.length).toBe(calls);
+    unsubscribe();
+  });
+
+  it('fuera del Gran Concepción no hay paraderos cercanos', () => {
+    startMyLocation();
+    fake.emit(-33.45, -70.66);
+    expect(getNearby()).toBeNull();
+  });
+
+  it('cerrarlo dura hasta el próximo encendido', () => {
+    startMyLocation();
+    fake.emit(PLAZA.latitude, PLAZA.longitude);
+    dismissNearby();
+    expect(getNearby()).toBeNull();
+    stopMyLocation();
+    startMyLocation();
+    fake.emit(PLAZA.latitude, PLAZA.longitude);
+    expect(getNearby()).not.toBeNull();
+  });
+});

@@ -122,6 +122,7 @@ function renderSurface({
         micros={prefs.micros}
         scope={prefs.scope}
         layers={prefs.layers}
+        onShowRecharge={onShowRecharge}
       />
     );
   }

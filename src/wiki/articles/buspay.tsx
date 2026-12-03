@@ -599,9 +599,18 @@ export default function BusPay() {
             personas naturales.
           </li>
           <li>
+            <strong>Tarjeta BusApp</strong> (
+            <a href="/?panel=tarjeta" className={LINK}>abrir</a>): escribe
+            el número de tu tarjeta y el visor abre la recarga de
+            mibusapp.cl con el número ya puesto, donde se ve el saldo y se
+            paga. Calcula cuántos pasajes alcanzan con cada monto. El número
+            queda en tu equipo, nunca en el enlace del visor.
+          </li>
+          <li>
             <strong>Cerca de ti</strong>: con &ldquo;Mi ubicación&rdquo;
-            encendida, el visor muestra el paradero y el punto de recarga
-            más cercanos. La ubicación no sale del teléfono.
+            encendida, el visor muestra los paraderos y el punto de recarga
+            más cercanos, marca los paraderos en el mapa y destaca las
+            micros que vienen. La ubicación no sale del teléfono.
           </li>
           <li>
             <strong>Ficha de cada recorrido</strong>: la tarifa dice qué

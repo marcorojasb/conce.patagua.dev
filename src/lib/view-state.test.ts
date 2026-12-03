@@ -115,7 +115,7 @@ describe('parseView y serializeView', () => {
       const state = view({ selection });
       expect(read(serializeView(state, serializeCtx)).state).toEqual(state);
     }
-    for (const panel of ['planner', 'operators', 'quality', 'export', 'wallpaper', 'sources'] as const) {
+    for (const panel of ['planner', 'card', 'operators', 'quality', 'export', 'wallpaper', 'sources'] as const) {
       const state = view({ panel });
       expect(read(serializeView(state, serializeCtx)).state).toEqual(state);
     }

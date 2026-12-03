@@ -79,6 +79,7 @@ describe('toMapVehicles', () => {
       code: '30E',
       stale: false,
       tooltip: '30E hacia Centro · estimado según el programa',
+      progress: 0.5,
     });
   });
 

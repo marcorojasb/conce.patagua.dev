@@ -40,6 +40,8 @@ import {
   subscribeMyLocation,
   type MyLocationState,
 } from '@/lib/my-location';
+import { getNearby, subscribeNearby } from '@/lib/nearby';
+import { buildApproach } from '@/lib/nearby-approach';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { cn } from '@/lib/utils';
 import type { InvalidRef } from '@/lib/view-state';
@@ -204,10 +206,26 @@ export default function App() {
   }, [shownSelection, networkIds, routesVersion]);
   const surfaceOpen = !!panel || !!shownSelection;
 
+  // ── Cerca de ti en el mapa ────────────────────────────────────────────────
+  // Sus paraderos marcados y las micros que vienen a ellos destacadas. Con una
+  // ficha o un panel abierto manda eso; vuelve al cerrarlo. Nada de esto va a
+  // la URL: saldría la ubicación.
+  const nearby = useSyncExternalStore(subscribeNearby, getNearby, getNearby);
+  const nearbyOnMap = surfaceOpen ? null : nearby;
+  const nearbyStopsKey = nearbyOnMap?.stops.map((s) => s.stop.id).join(',') ?? '';
+  const approach = useMemo(() => {
+    void routesVersion;
+    if (!nearbyStopsKey || prefs.micros === 'off') return null;
+    return buildApproach(nearbyStopsKey.split(','), ROUTES, networkIds);
+  }, [nearbyStopsKey, prefs.micros, networkIds, routesVersion]);
+
   // ── Micros: una sola fuente a la vez ──────────────────────────────────────
   const vehicleFeed = prefs.micros === 'gps' ? gpsVehicleFeed : prefs.micros === 'schedule' ? scheduleVehicleFeed : null;
+  // Las de los recorridos que pasan por "Cerca de ti" también, aunque no sean de mis líneas.
   const simulationKey =
-    prefs.scope === 'all' ? 'all' : [...new Set([...networkIds, ...(focus?.routeIds ?? [])])].sort().join(',');
+    prefs.scope === 'all'
+      ? 'all'
+      : [...new Set([...networkIds, ...(focus?.routeIds ?? []), ...(approach?.routeIds ?? [])])].sort().join(',');
   const simulationRoutes = useMemo(() => {
     void routesVersion;
     if (simulationKey === 'all') return buildSimulationRoutes(ROUTES);
@@ -225,14 +243,18 @@ export default function App() {
     return [...new Set(ids)].flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   }, [focus, networkIds, routesVersion]);
 
-  // Llegadas en vivo solo del paradero con la ficha a la vista, y no de los
-  // que solo tocan líneas que la fuente no sigue (302/304).
+  // Llegadas en vivo de un solo paradero: el de la ficha a la vista o, en GPS
+  // con "Cerca de ti" en el mapa, el más cercano (sus llegadas traen las micros
+  // que vienen, de cualquier línea). Nunca de los que solo tocan líneas que la
+  // fuente no sigue (302/304).
   const liveStop = shownSelection?.kind === 'stop' && !panel ? findStop(shownSelection.id) : null;
+  const nearestStopId = prefs.micros === 'gps' ? (nearbyOnMap?.stops[0]?.stop.id ?? null) : null;
+  const liveSource = liveStop ?? (nearestStopId ? findStop(nearestStopId) : null);
   const liveStopTracked = useMemo(() => {
-    if (!liveStop || routesVersion === 0) return false;
-    return !onlyUntrackedLines(liveStop.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));
-  }, [liveStop, routesVersion]);
-  const live = useLiveArrivals(liveStop && liveStopTracked ? liveStopCode(liveStop.id) : null);
+    if (!liveSource || routesVersion === 0) return false;
+    return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));
+  }, [liveSource, routesVersion]);
+  const live = useLiveArrivals(liveSource && liveStopTracked ? liveStopCode(liveSource.id) : null);
 
   // ── Capas ─────────────────────────────────────────────────────────────────
   const coverage = useLayerStatus();
@@ -524,6 +546,8 @@ export default function App() {
             onPick={planner.onMapPick}
             flyTo={nav.flyTo}
             surfaceOpen={surfaceOpen}
+            nearby={nearbyOnMap}
+            approach={approach}
             onSelect={onMapSelect}
           />
 
@@ -543,7 +567,7 @@ export default function App() {
                   onScopeChange={onScopeChange}
                   routes={gpsRoutes}
                   selectedRouteId={selectedRouteId}
-                  stopLive={liveStop ? live : null}
+                  stopLive={liveSource ? live : null}
                   onOpenLines={onOpenLines}
                   compact={surfaceOpen && !isDesktop}
                   detailCollapsed={gpsDetailCollapsed}
@@ -564,6 +588,7 @@ export default function App() {
               {!(surfaceOpen && !isDesktop) && (
                 <div className="pointer-events-auto max-w-full">
                   <NearbyCard
+                    micros={prefs.micros}
                     onSelectStop={onSelectStopFromList}
                     onShowRecharge={onShowRechargePoint}
                     onPlanFrom={planner.onPlanFrom}
@@ -589,6 +614,7 @@ export default function App() {
                 layers={prefs.layers}
                 collapsed={surfaceOpen || showWelcome}
                 plannerPoints={hasPlannerPoints}
+                nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
               />
             </div>

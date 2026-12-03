@@ -49,6 +49,7 @@ interface ToolButton {
 
 const TOOLS: ToolButton[] = [
   { id: 'planner', label: 'Planificador', Icon: RouteIcon },
+  { id: 'card', label: 'Tarjeta BusApp', Icon: CreditCard },
   { id: 'operators', label: 'Operadores', Icon: Building2 },
   { id: 'quality', label: 'Calidad de datos', Icon: Gauge },
   { id: 'export', label: 'Exportar GeoJSON', Icon: Download },

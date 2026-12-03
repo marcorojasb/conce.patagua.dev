@@ -15,7 +15,7 @@ import L from 'leaflet';
 import { Loader2, Locate, LocateFixed, LocateOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
-import { centerOnPoint, coveredBySurface, pointInVisibleArea } from '@/components/map/map-cover';
+import { centerOnPoint, coveredBySurface, fitInVisibleArea, pointInVisibleArea } from '@/components/map/map-cover';
 import {
   getMyLocation,
   inGranConcepcion,
@@ -26,9 +26,20 @@ import {
   subscribeMyLocation,
   type MyLocationState,
 } from '@/lib/my-location';
+import { getNearby } from '@/lib/nearby';
 import { cn } from '@/lib/utils';
 
 const FIRST_FIX_ZOOM = 16;
+/**
+ * Encuadre del punto con sus paraderos cercanos: a zoom 16 como el primer
+ * vuelo de siempre (se ven las micros que vienen), o 15 si los paraderos no
+ * caben.
+ */
+const NEARBY_FIT_ZOOM = { min: 15, max: FIRST_FIX_ZOOM };
+/** Los botones de abajo (leyenda, zoom) y la columna de la derecha, que no cuentan como tapados. */
+const NEARBY_FIT_CONTROLS_PX = 48;
+/** En el teléfono la tarjeta "Cerca de ti" alarga la columna de arriba: se descuenta hasta el 60 % del mapa. */
+const NEARBY_FIT_MAX_TOP = 0.6;
 /** Mientras se sigue, el mapa se mueve si el punto sale del 60 % central de lo visible. */
 const FOLLOW_INSET = 0.2;
 const ACCURACY_STYLE: L.CircleMarkerOptions = {
@@ -105,7 +116,18 @@ function MyLocationMarker({ surfaceOpen }: { surfaceOpen: boolean }) {
     const covered = coveredBySurface(map, surfaceOpenRef.current);
     if (flownSessionRef.current !== session) {
       flownSessionRef.current = session;
-      centerOnPoint(map, fix.lat, fix.lng, Math.max(map.getZoom(), FIRST_FIX_ZOOM), covered, reduceMotion());
+      // Con "Cerca de ti" a la vista (misma posición, mismo render), el primer
+      // vuelo muestra el punto y sus paraderos: los pines no quedan fuera.
+      const nearby = surfaceOpenRef.current ? null : getNearby();
+      if (nearby && nearby.stops.length > 0) {
+        const bounds = L.latLngBounds([latlng, ...nearby.stops.map(({ stop }) => L.latLng(stop.lat, stop.lng))]);
+        const fitCovered = coveredBySurface(map, false, NEARBY_FIT_MAX_TOP);
+        fitCovered.right += NEARBY_FIT_CONTROLS_PX;
+        fitCovered.bottom += NEARBY_FIT_CONTROLS_PX;
+        fitInVisibleArea(map, bounds, fitCovered, NEARBY_FIT_ZOOM.min, NEARBY_FIT_ZOOM.max, reduceMotion());
+      } else {
+        centerOnPoint(map, fix.lat, fix.lng, Math.max(map.getZoom(), FIRST_FIX_ZOOM), covered, reduceMotion());
+      }
     } else if (!pointInVisibleArea(map, map.latLngToContainerPoint(latlng), covered, FOLLOW_INSET)) {
       centerOnPoint(map, fix.lat, fix.lng, map.getZoom(), covered, reduceMotion());
     }

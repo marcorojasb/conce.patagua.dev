@@ -25,20 +25,25 @@ export interface Covered {
  * arriba. En escritorio son una columna angosta que con el detalle GPS o la
  * tarjeta de inicio se alarga: se descuenta por el lado que quita menos mapa.
  */
-function coveredByOverlay(rect: DOMRect): Pick<Covered, 'top' | 'left'> {
+function coveredByOverlay(rect: DOMRect, maxTop: number): Pick<Covered, 'top' | 'left'> {
   const overlay = document.querySelector('[data-map-overlay="top-left"]')?.getBoundingClientRect();
   if (!overlay || overlay.width === 0 || overlay.height === 0) return { top: 0, left: 0 };
   const width = overlay.right - rect.left + COVER_GAP_PX;
   const height = overlay.bottom - rect.top + COVER_GAP_PX;
   if (overlay.width > rect.width / 2 || height / rect.height <= width / rect.width) {
-    return { top: Math.min(Math.max(0, height), rect.height * 0.35), left: 0 };
+    return { top: Math.min(Math.max(0, height), rect.height * maxTop), left: 0 };
   }
   return { top: 0, left: Math.min(Math.max(0, width), rect.width * 0.4) };
 }
 
-export function coveredBySurface(map: L.Map, surfaceOpen: boolean): Covered {
+/**
+ * `maxTop`: tope de lo que se descuenta por arriba en el teléfono. El 35 % deja
+ * mapa de sobra para centrar un punto; para encuadrar varios cerca del punto
+ * propio ("Cerca de ti") se descuenta lo que de verdad tapa la columna.
+ */
+export function coveredBySurface(map: L.Map, surfaceOpen: boolean, maxTop = 0.35): Covered {
   const rect = map.getContainer().getBoundingClientRect();
-  const { top, left } = coveredByOverlay(rect);
+  const { top, left } = coveredByOverlay(rect, maxTop);
   const clampRight = (v: number) => Math.min(Math.max(0, v), rect.width * 0.7 - left);
   if (!surfaceOpen) return { top, right: 0, bottom: 0, left };
   const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.7 - top);
@@ -85,4 +90,29 @@ export function pointInVisibleArea(map: L.Map, point: L.Point, covered: Covered,
   const dx = (right - left) * inset;
   const dy = (bottom - top) * inset;
   return point.x >= left + dx && point.x <= right - dx && point.y >= top + dy && point.y <= bottom - dy;
+}
+
+/**
+ * Encuadra `bounds` en la parte visible, con el zoom entre `minZoom` y
+ * `maxZoom` (como fitBounds de Leaflet, que no acepta zoom mínimo).
+ */
+export function fitInVisibleArea(
+  map: L.Map,
+  bounds: L.LatLngBounds,
+  covered: Covered,
+  minZoom: number,
+  maxZoom: number,
+  reduceMotion: boolean,
+): void {
+  const topLeft = L.point(covered.left + COVER_GAP_PX, covered.top + COVER_GAP_PX);
+  const bottomRight = L.point(covered.right + COVER_GAP_PX, covered.bottom + COVER_GAP_PX);
+  const zoom = Math.max(minZoom, Math.min(maxZoom, map.getBoundsZoom(bounds, false, topLeft.add(bottomRight))));
+  const middle = map
+    .project(bounds.getSouthWest(), zoom)
+    .add(map.project(bounds.getNorthEast(), zoom))
+    .divideBy(2)
+    .add(bottomRight.subtract(topLeft).divideBy(2));
+  const center = map.unproject(middle, zoom);
+  if (reduceMotion) map.setView(center, zoom, { animate: false });
+  else map.flyTo(center, zoom, { duration: 0.7 });
 }
