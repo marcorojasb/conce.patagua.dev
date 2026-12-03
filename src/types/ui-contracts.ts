@@ -36,7 +36,7 @@ export type Selection =
   | { kind: 'poi'; id: string }
   | { kind: 'corridor'; id: string };
 
-export type ToolId = 'planner' | 'operators' | 'quality' | 'export' | 'wallpaper';
+export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
 export type PanelId = ToolId | 'sources';
 
 /** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
@@ -451,4 +451,6 @@ export interface FloatingToolsPanelProps {
   micros: MicrosMode;
   scope: SimulationScope;
   layers: MapLayersState;
+  /** "Tarjeta BusApp": enciende la capa Recarga BusApp. */
+  onShowRecharge: () => void;
 }

@@ -1,7 +1,8 @@
 // Lo común a las dos intermediarias de la fuente en vivo de la app de Transapp
 // (phone.dtpr.transapp.cl/v7/phone/<id>/…): api/stop-arrivals.ts y
-// api/route-vehicles.ts. Vercel no publica como función los archivos de api/
-// que empiezan con "_".
+// api/route-vehicles.ts (api/card-balance.ts usa solo `isRecord` y
+// `minuteBudget`). Vercel no publica como función los archivos de api/ que
+// empiezan con "_".
 //
 // El <id> sale de TRANSAPP_PHONE_ID y nunca se escribe en respuestas, errores
 // ni registros: una falla de la fuente se reduce a un mensaje sin la URL.

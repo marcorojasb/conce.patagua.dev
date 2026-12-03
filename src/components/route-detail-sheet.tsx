@@ -37,6 +37,7 @@ import { ROUTE_TYPES } from '@/data/routes';
 import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { wikiUrl } from '@/wiki/map-links';
+import { openPanel } from '@/hooks/use-view-state';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
@@ -820,15 +821,15 @@ function BusappHowToPay({ phase, onShowRecharge }: { phase: BusPaymentPhase; onS
           <MapPin className="size-3" aria-hidden />
           Dónde recargar
         </button>
-        <a
-          href="https://mibusapp.cl/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-8 items-center gap-1 text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+        <button
+          type="button"
+          onClick={() => openPanel('card')}
+          data-fare-card-link
+          className="inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10"
         >
-          mibusapp.cl
-          <ExternalLink className="size-3" aria-hidden />
-        </a>
+          <CreditCard className="size-3" aria-hidden />
+          Tu tarjeta: saldo y recarga
+        </button>
         <a
           href={wikiUrl('buspay')}
           className="inline-flex min-h-8 items-center text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
