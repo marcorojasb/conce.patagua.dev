@@ -29,7 +29,7 @@ import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
-import { endsAt } from '@/lib/stop-services';
+import { endsAt, operatorListRoutesAt } from '@/lib/stop-services';
 import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode } from '@/realtime/live-arrivals';
 import { cn } from '@/lib/utils';
@@ -159,6 +159,8 @@ export function StopDetailSheet({
       )}
 
       <FrequencyBlock
+        stopId={stop.id}
+        routes={routes}
         hourly={frequency.hourly}
         loading={frequency.loading}
         showEmpty={!!freqStopId && hasRoutes}
@@ -369,10 +371,14 @@ const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábad
 const HOUR_TICKS = new Set([6, 12, 18, 0]);
 
 function FrequencyBlock({
+  stopId,
+  routes,
   hourly,
   loading,
   showEmpty,
 }: {
+  stopId: string;
+  routes: Route[];
   hourly: number[] | null;
   loading: boolean;
   /** Avisar que falta el dato (paradero GTFS con recorridos) en vez de omitir la sección. */
@@ -413,13 +419,18 @@ function FrequencyBlock({
     );
   }
 
+  // La 201 de lunes a viernes: «Próximas pasadas» y «Últimas de hoy» usan la
+  // lista del operador, y este programa no; se dice para que la ficha no se contradiga.
+  const listed = operatorListRoutesAt(routes, stopId, day).map(routePillCode);
   return (
     <section aria-label="Programa por hora">
       {label}
-      <p className="mb-1 text-[13px]">{scheduledHoursSentence(daySlice)}</p>
+      <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
         Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.
+        {listed.length > 0 &&
+          ` Hoy la ${listed.join(' y la ')} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.`}
       </p>
     </section>
   );
@@ -438,6 +449,9 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
           ahora
         </span>
       </div>
+      {/* Con servicio, la celda entera al 55 % (contra el fondo, 4,4:1 en claro y
+          6:1 en oscuro; la hora actual, sobre 3:1 contra ella); sin servicio, solo
+          una línea al pie, así que también se lee por el alto. */}
       <ol className="flex h-3 gap-[2px]" aria-label="Horas con servicio programado">
         {SERVICE_DAY_HOURS.map((hour) => {
           const on = (hourly[hour] ?? 0) > 0;
@@ -446,14 +460,21 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
           return (
             <li
               key={hour}
-              aria-label={name}
               title={name}
               className={cn(
-                'min-w-0 flex-1 rounded-[2px]',
-                on ? (isCurrent ? 'bg-foreground' : 'bg-foreground/35') : 'bg-foreground/10',
+                'relative flex min-w-0 flex-1 items-end rounded-[2px]',
                 isCurrent && !on && 'ring-1 ring-inset ring-foreground/70',
               )}
-            />
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'w-full rounded-[2px]',
+                  !on ? 'h-1 bg-foreground/25' : isCurrent ? 'h-full bg-foreground' : 'h-full bg-foreground/55',
+                )}
+              />
+              <span className="sr-only">{name}</span>
+            </li>
           );
         })}
       </ol>

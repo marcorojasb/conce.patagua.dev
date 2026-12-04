@@ -752,11 +752,11 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     await gone(section.locator('[role="status"]'), '"Programa por hora" loaded at 37477');
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
-    // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio.
-    if (!text.includes('Servicio programado de 06 h hasta pasada la medianoche')) {
-      fail(`Expected the service window from 06 h past midnight: ${text}`);
-    }
-    const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.getAttribute('aria-label') ?? ''));
+    // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
+    if (!text.includes('Servicio programado de 06 a 00 h')) fail(`Expected the service window from 06 to 00 h: ${text}`);
+    if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
+    // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
+    const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
     if (names.length !== 24) fail(`Expected 24 hours in the strip, got ${names.length}`);
     const odd = names.filter((name) => !/^\d{2} h(, ahora)?: (hay|sin) servicio$/.test(name));
     if (odd.length > 0) fail(`Hour names with counts or without a state: ${odd.join(' | ')}`);
@@ -764,12 +764,20 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
       fail(`Expected the service day from 04 h to 03 h: ${names.join(' | ')}`);
     }
     if (!names.includes('08 h, ahora: hay servicio')) fail(`The current hour is not marked: ${names.join(' | ')}`);
+    // Con y sin servicio se distinguen también por el alto, no solo por el tono.
+    const heights = await section.locator('ol li > span[aria-hidden]').evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
+    if (!(heights[0] < heights[2] / 2)) fail(`An hour without service (04 h) is not lower than one with service (06 h): ${heights.join(', ')}`);
   });
   // A las 02:30 del martes sigue el lunes, con la hora actual entre las de después de medianoche.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T02:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
-    await visible(section.locator('ol li[aria-label="02 h, ahora: sin servicio"]'), 'current hour after midnight at 37477');
+    await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
+  });
+  // La 201 de lunes a viernes va por la lista del operador: el programa lo avisa en vez de contradecir a «Próximas pasadas».
+  await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section.getByText(/Hoy la 201 sale según la lista del operador/), '201 operator list note at 20101 on Monday');
   });
 });
 

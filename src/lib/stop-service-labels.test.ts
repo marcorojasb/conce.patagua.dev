@@ -139,7 +139,8 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
     // El programa trae pasadas a las 00 h y desde las 06 h.
     expect(monday[0]).toBeGreaterThan(0);
     expect(monday.slice(1, 6).every((n) => n === 0)).toBe(true);
-    expect(scheduledHoursSentence(monday)).toBe('Servicio programado de 06 h hasta pasada la medianoche');
+    expect(scheduledHoursSentence(monday)).toBe('Servicio programado de 06 a 00 h');
+    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado de 05 a 02 h');
     expect(scheduledHoursSentence(day('gtfs-stop-10217', 0))).toBe('Servicio programado de 05 a 23 h');
     expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
   });

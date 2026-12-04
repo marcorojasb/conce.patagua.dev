@@ -4,6 +4,7 @@ import {
   formatServiceClock,
   getLastStopServices,
   getNextStopServices,
+  operatorListRoutesAt,
   stopPositionAlong,
 } from './stop-services';
 import * as routesModule from '@/data/routes';
@@ -259,6 +260,14 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
     await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
     routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     windows = STOP_SERVICE_WINDOWS[STOP];
+  });
+
+  it('de lunes a viernes la 201 va por la lista; la 201-AU y el fin de semana, por el programa', () => {
+    const ids = (day: number) => operatorListRoutesAt(routes201, STOP, day).map((route) => route.id);
+    expect(ids(0)).toEqual(['gtfs-route-949']);
+    expect(ids(4)).toEqual(['gtfs-route-949']);
+    expect(ids(5)).toEqual([]);
+    expect(ids(6)).toEqual([]);
   });
 
   // 2026-11-25 es miércoles; en noviembre Chile está en CLST (-03).
