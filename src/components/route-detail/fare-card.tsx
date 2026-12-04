@@ -1,29 +1,24 @@
-import { ChevronRight, Clock, CreditCard, MapPin } from 'lucide-react';
-import { DISCLOSURE_CHEVRON, DISCLOSURE_SUMMARY } from '@/components/route-detail/data-notes';
+import { Clock, CreditCard, MapPin } from 'lucide-react';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatusChip } from '@/components/ui/status-chip';
 import { wikiUrl } from '@/wiki/map-links';
 import { openPanel } from '@/hooks/use-view-state';
 import {
   BUS_CASH_LAST_DAY,
+  BUS_ELECTRONIC_ONLY_FROM,
   BUS_PAYMENT_START,
   busPaymentPhase,
   cashDaysLeft,
   type BusPaymentPhase,
 } from '@/lib/bus-payment';
+import { formatIsoDate } from '@/lib/chile-time';
 import { routeFare, type Fare } from '@/lib/fares';
-import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 
-/** "2026-12-01" → "1-12-2026", como se escriben las fechas del cronograma. */
-function formatDay(iso: string): string {
-  const [y, m, d] = iso.split('-');
-  return `${Number(d)}-${m}-${y}`;
-}
-
-const START = formatDay(BUS_PAYMENT_START);
-const CASH_LAST_DAY = formatDay(BUS_CASH_LAST_DAY);
-const ELECTRONIC_ONLY = formatDay(new Date(Date.parse(BUS_CASH_LAST_DAY) + 86_400_000).toISOString().slice(0, 10));
+const START = formatIsoDate(BUS_PAYMENT_START);
+const CASH_LAST_DAY = formatIsoDate(BUS_CASH_LAST_DAY);
+const ELECTRONIC_ONLY = formatIsoDate(BUS_ELECTRONIC_ONLY_FROM);
 
 /** La línea de la etapa del cronograma: corta, para que la tarifa plegada quepa en cuatro líneas. */
 function phaseLine(phase: BusPaymentPhase, cashDays: number | null): string {
@@ -67,10 +62,9 @@ function BusappHowToPay({
         </button>
       </div>
       <details className="group text-muted-foreground">
-        <summary className={cn(DISCLOSURE_SUMMARY, 'min-h-8 items-center hover:text-foreground max-md:min-h-10')}>
-          <ChevronRight aria-hidden className={DISCLOSURE_CHEVRON} />
+        <DisclosureSummary className="min-h-8 items-center hover:text-foreground max-md:min-h-10">
           Cómo pagar
-        </summary>
+        </DisclosureSummary>
         <ul className="mt-0.5 list-disc space-y-0.5 pl-9">
           {phase !== 'electronic' && (
             <li>

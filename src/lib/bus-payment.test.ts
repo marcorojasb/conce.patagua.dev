@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busPaymentPhase, cashDaysLeft } from './bus-payment';
+import { BUS_CASH_LAST_DAY, BUS_ELECTRONIC_ONLY_FROM, busPaymentPhase, cashDaysLeft } from './bus-payment';
 import { chileDate } from './chile-time';
 
 describe('chileDate', () => {
@@ -11,6 +11,11 @@ describe('chileDate', () => {
 });
 
 describe('busPaymentPhase', () => {
+  it('el primer día solo electrónico sigue al último con efectivo', () => {
+    const next = new Date(Date.parse(`${BUS_CASH_LAST_DAY}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    expect(BUS_ELECTRONIC_ONLY_FROM).toBe(next);
+  });
+
   it('sigue el cronograma: efectivo, marcha blanca y solo electrónico', () => {
     expect(busPaymentPhase(new Date('2026-11-30T15:00:00Z'))).toBe('cash-only');
     expect(busPaymentPhase(new Date('2026-12-01T15:00:00Z'))).toBe('mixed');

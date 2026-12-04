@@ -10,6 +10,8 @@ import { chileDate } from '@/lib/chile-time';
 
 export const BUS_PAYMENT_START = '2026-12-01';
 export const BUS_CASH_LAST_DAY = '2027-02-28';
+/** Primer día sin efectivo a bordo: el que sigue a BUS_CASH_LAST_DAY. */
+export const BUS_ELECTRONIC_ONLY_FROM = '2027-03-01';
 
 /** Antes de la marcha blanca, durante (efectivo o electrónico) y después (solo electrónico). */
 export type BusPaymentPhase = 'cash-only' | 'mixed' | 'electronic';
@@ -17,7 +19,7 @@ export type BusPaymentPhase = 'cash-only' | 'mixed' | 'electronic';
 export function busPaymentPhase(now: Date): BusPaymentPhase {
   const today = chileDate(now);
   if (today < BUS_PAYMENT_START) return 'cash-only';
-  if (today <= BUS_CASH_LAST_DAY) return 'mixed';
+  if (today < BUS_ELECTRONIC_ONLY_FROM) return 'mixed';
   return 'electronic';
 }
 

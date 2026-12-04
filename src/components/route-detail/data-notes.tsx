@@ -1,6 +1,7 @@
-import { AlertTriangle, ChevronRight, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { Notice } from '@/components/ui/notice';
 import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
@@ -9,6 +10,7 @@ import { GTFS_CONCEPCION_SOURCE } from '@/data/gtfs-stops.generated';
 import type { OperatorTimetable } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { EFE_VALID_FROM, type StaticServicePattern } from '@/data/static-service-patterns';
+import { formatIsoDate } from '@/lib/chile-time';
 import { routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
@@ -25,12 +27,6 @@ export function routeCodeOf(routeId: string): string | undefined {
 export function programNote(route: Route): string {
   const fleet = knownFleetOfRoute(route.id);
   return fleet ? `${PROGRAM_SENTENCE} ${fleetClause(fleet, routeCodeOf)}, según ${fleet.sourceLabel}.` : PROGRAM_SENTENCE;
-}
-
-/** "2025-12-31" → "31-12-2025". */
-function formatIsoDate(iso: string): string {
-  const [y, m, d] = iso.split('-');
-  return `${d}-${m}-${y}`;
 }
 
 // DTPR versiona como "Gran Concepción20250228": la fecha del programa va al final.
@@ -98,8 +94,7 @@ export function AboutData({
         };
   return (
     <details className="group border-t pt-3 text-[12px] leading-snug text-muted-foreground" data-about-data>
-      <summary className={DISCLOSURE_SUMMARY}>
-        <ChevronRight aria-hidden className={DISCLOSURE_CHEVRON} />
+      <DisclosureSummary>
         <span className="min-w-0">
           <span className="block font-medium text-foreground">Sobre estos datos</span>
           {/* Cada tramo entero en su línea: una fecha no se corta en el guion. */}
@@ -112,17 +107,11 @@ export function AboutData({
             ))}
           </span>
         </span>
-      </summary>
+      </DisclosureSummary>
       <div className="mt-2 space-y-1.5 pl-5">{note.body}</div>
     </details>
   );
 }
-
-/** Resumen de un desplegable de la ficha: chevron que gira al abrirse (el <details> lleva `group`). */
-export const DISCLOSURE_SUMMARY =
-  'flex cursor-pointer list-none items-start gap-1.5 rounded-sm focus-ring [&::-webkit-details-marker]:hidden';
-export const DISCLOSURE_CHEVRON =
-  'mt-px size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90';
 
 function gtfsNote(
   route: Route,

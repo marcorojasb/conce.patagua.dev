@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chileClock } from '@/lib/chile-time';
+import { chileClock, formatIsoDate } from '@/lib/chile-time';
 
 describe('chileClock', () => {
   it('reads Chile wall time when the UTC instant is already the next day (CLST, -03)', () => {
@@ -17,5 +17,12 @@ describe('chileClock', () => {
   it('normalizes weekdays to Monday-first indexes', () => {
     expect(chileClock(new Date('2026-05-24T00:00:00-04:00'))).toEqual({ day: 6, minutes: 0 });
     expect(chileClock(new Date('2026-05-23T23:59:00-04:00')).day).toBe(5);
+  });
+});
+
+describe('formatIsoDate', () => {
+  it('escribe día-mes-año, con el día sin cero adelante', () => {
+    expect(formatIsoDate('2026-12-01')).toBe('1-12-2026');
+    expect(formatIsoDate('2025-12-31')).toBe('31-12-2025');
   });
 });

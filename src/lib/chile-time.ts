@@ -56,3 +56,9 @@ export function chileDate(date: Date): string {
   const parts = Object.fromEntries(chileDateFormatter.formatToParts(date).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+
+/** "2026-12-01" → "1-12-2026", como se escriben las fechas de un cronograma en el visor. */
+export function formatIsoDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${Number(d)}-${m}-${y}`;
+}
