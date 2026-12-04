@@ -14,7 +14,7 @@ import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -108,7 +108,10 @@ function invalidNoticeText(ref: InvalidRef): string {
 /**
  * Avisos sobre el mapa, uno a la vez y por 8 s. Un aviso con "Deshacer"
  * reemplaza a los otros con acción, así nunca queda a la vista un deshacer
- * de un estado que ya cambió.
+ * de un estado que ya cambió. Uno con el mismo texto que el que está a la
+ * vista (otro intento de ubicación sin permiso) lo reemplaza: vuelve a contar
+ * los 8 s y a anunciarse ahora, no cuando se cierre el primero. Si el mismo
+ * texto espera en la cola, se queda solo el nuevo, al final.
  */
 function useNotices() {
   const [queue, setQueue] = useState<MapNotice[]>([]);
@@ -116,7 +119,11 @@ function useNotices() {
   const push = useCallback((text: string, action?: MapNotice['action']) => {
     nextId.current += 1;
     const notice: MapNotice = { id: nextId.current, text, action };
-    setQueue((q) => [...(action ? q.filter((n) => !n.action) : q), notice]);
+    setQueue((q) => {
+      const kept = action ? q.filter((n) => !n.action) : q;
+      const rest = kept.filter((n) => n.text !== text);
+      return kept[0]?.text === text ? [notice, ...rest] : [...rest, notice];
+    });
   }, []);
   const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);
   const current = queue[0] ?? null;
@@ -493,6 +500,15 @@ export default function App() {
     [closeSurface, backSurface, backLabel, overlay],
   );
 
+  const routeCounts = useMemo(() => {
+    void routesVersion;
+    return {
+      micro: ROUTES.filter((r) => r.type === 'micro').length,
+      biotren: ROUTES.filter((r) => r.type === 'biotren').length,
+      microsLoaded: microRoutesReady,
+    };
+  }, [routesVersion]);
+
   const pickHint = useMemo(
     () => (planner.pick ? { target: planner.pick, onCancel: planner.panel.onCancelPick } : null),
     [planner.pick, planner.panel.onCancelPick],
@@ -582,8 +598,10 @@ export default function App() {
 
           {/* Columna izquierda sobre el mapa: arriba el control de micros, los
               avisos y la tarjeta de inicio; abajo la leyenda. Lo de arriba
-              nunca pasa por debajo de la leyenda: si no cabe, se desplaza. */}
-          <div className="pointer-events-none absolute bottom-6 left-2 top-2 z-10 flex max-w-[calc(100%-4rem)] flex-col justify-between gap-1.5 md:left-3 md:top-3">
+              nunca pasa por debajo de la leyenda: si no cabe, se desplaza. La
+              leyenda se apoya sobre la atribución (--sheet-bottom), que en
+              una pantalla angosta ocupa dos líneas y todo el ancho. */}
+          <div className="pointer-events-none absolute bottom-[calc(var(--sheet-bottom)+0.625rem)] left-2 top-2 z-10 flex max-w-[calc(100%-4rem)] flex-col justify-between gap-1.5 md:left-3 md:top-3">
             <div
               data-map-overlay="top-left"
               className="thin-scroll pointer-events-none -m-1 flex min-h-0 shrink flex-col items-start gap-1.5 overflow-y-auto p-1"
@@ -628,7 +646,7 @@ export default function App() {
               {showWelcome && (
                 <div className="pointer-events-auto max-w-full animate-fade-in">
                   <WelcomeCard
-                    routesCount={ROUTES.length}
+                    routeCounts={routeCounts}
                     stopsCount={GTFS_STOPS.length}
                     onSearch={onSearch}
                     onShowStops={onShowStops}

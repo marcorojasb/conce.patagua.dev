@@ -154,6 +154,8 @@ interface OpenOptions {
   geolocation?: { latitude: number; longitude: number } | 'denied';
   /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
   cardBalance?: 'on' | 'off';
+  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera) o solo con GPS. */
+  live?: 'withBuses' | 'onlyGps';
 }
 
 interface Session {
@@ -232,7 +234,7 @@ async function open(options: OpenOptions = {}): Promise<Session> {
           ? {
               status: 200,
               contentType: 'application/json',
-              body: JSON.stringify({ fetchedAt: nowMs, data: liveFixtures.withBuses }),
+              body: JSON.stringify({ fetchedAt: nowMs, data: liveFixtures[options.live ?? 'withBuses'] }),
             }
           : { status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'upstream' }) },
       );
@@ -775,10 +777,47 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
   });
-  // La 201 de lunes a viernes va por la lista del operador: el programa lo avisa en vez de contradecir a «Próximas pasadas».
+  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas» y lo dice.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
-    await visible(section.getByText(/Hoy la 201 sale según la lista del operador/), '201 operator list note at 20101 on Monday');
+    await visible(section.getByText(/hoy en la 201, la lista del operador/), '201 operator list note at 20101 on Monday');
+  });
+});
+
+/** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
+async function row201(page: Page, section: string): Promise<string> {
+  // textContent pega la insignia y el destino: «201Concepción…» (no la 201-AU ni hacia Santa Juana).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201Concepción/ }).first();
+  await visible(row, `201 row to Concepción in "${section}"`);
+  return (await row.innerText()).replace(/\s+/g, ' ').trim();
+}
+
+step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj', async () => {
+  // 20150: la 201 por la lista (sale de Santa Juana 06:30–22:01) y la 201-AU por el programa (06:55–20:30).
+  await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
+    const strip = page.locator('section[aria-label="Programa por hora"]');
+    await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
+    const text = (await strip.innerText()).replace(/\s+/g, ' ');
+    // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
+    if (!text.includes('Servicio programado de 06 a 22 h')) fail(`Expected the weekday window of the operator list and the 201-AU: ${text}`);
+    const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
+    const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
+    const last = await row201(page, 'Últimas de hoy');
+    const lastHour = /aprox\. (\d{2}):\d{2}/.exec(last)?.[1];
+    if (!lastHour || !lastOn.startsWith(`${lastHour} h`)) fail(`The strip ends at "${lastOn}" but the last 201 passes at ${last}`);
+    // Con la ficha abierta, la hora de la tira y la espera de las filas siguen al reloj.
+    await page.clock.fastForward('31:00');
+    await visible(strip.locator('ol li').filter({ hasText: '22 h, ahora: hay servicio' }), 'current hour 22 h after 31 min');
+    await page
+      .waitForFunction(() => /en 11 min/.test(document.querySelector<HTMLElement>('section[aria-label="Últimas de hoy"]')?.innerText ?? ''), null, { timeout: 10_000 })
+      .catch(() => fail('31 min later the last 201 does not say "en 11 min"'));
+  });
+  // 20116, donde sale la 201 hacia Concepción: la misma pasada se rotula igual en las dos listas.
+  await withSession({ url: '/?stop=gtfs-stop-20116', clock: '2026-05-18T21:30:00-04:00' }, async ({ page }) => {
+    const next = await row201(page, 'Próximas pasadas según el horario');
+    const last = await row201(page, 'Últimas de hoy');
+    if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
+    if (!next.includes('sale de aquí · lista del operador')) fail(`Expected the source at the 201 terminal: ${next}`);
   });
 });
 
@@ -862,7 +901,7 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await visible(page.getByRole('dialog', { name: /Planificador/ }), 'planner surface');
     await tool(page, 'Calidad de datos').click();
     await visible(page.getByRole('dialog', { name: /Calidad de datos/ }), 'data quality surface');
-    await waitForBody(page, /Cobertura de simulación|Segmento largo|Calidad de datos/, 'data quality tool');
+    await waitForBody(page, /Cobertura de simulación|Tramo largo|Calidad de datos/, 'data quality tool');
     await waitForBody(page, /Programa a intervalo fijo/, 'fixed-interval program check');
     await tool(page, 'Fondo de pantalla').click();
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
@@ -1700,7 +1739,7 @@ step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
     await page.getByRole('button', { name: 'Elegir origen' }).click();
-    await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el origen' }), 'origin pick banner');
+    await visible(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir el origen' }), 'origin pick banner');
     if (!(await page.locator('.leaflet-container.is-picking').count())) fail('Expected the crosshair (is-picking) while picking.');
     // El punto que se elige se marca con una barra, no solo con el fondo (1,1:1 sobre blanco).
     const marks = await page
@@ -1711,7 +1750,7 @@ step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar
     }
     await page.locator('.leaflet-container').focus();
     await page.keyboard.press('Escape');
-    await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'Escape cancels the pick');
+    await gone(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }), 'Escape cancels the pick');
     if (new URL(page.url()).searchParams.has('a')) fail('Escape while picking set a point.');
     await visible(page.getByRole('dialog', { name: /Planificador/ }), 'planner stays after cancelling the pick');
     // Elegir de nuevo y cerrar el planificador termina la elección.
@@ -1729,12 +1768,12 @@ step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar
     const a = await linePoint(page, COLOR_30QE);
     await page.mouse.click(a.x, a.y);
     await waitForUrl(page, (u) => u.searchParams.has('a'), 'Expected a= after picking the origin');
-    await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el destino' }), 'pick moves to B');
+    await visible(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir el destino' }), 'pick moves to B');
     await visible(page.getByRole('dialog', { name: /Planificador/ }), 'still the planner after tapping a line in pick mode');
     const b = await emptyMapPoint(page, 0.35, 0.6);
     await page.mouse.click(b.x, b.y);
     await waitForUrl(page, (u) => u.searchParams.has('b'), 'Expected b= after picking the destination');
-    await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'pick ends after B');
+    await gone(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }), 'pick ends after B');
     await gone(page.locator('.leaflet-container.is-picking'), 'crosshair gone after B');
   }),
 );
@@ -1744,9 +1783,9 @@ step('N5 "Salir desde aquí": planificador con A y destino; Atrás en dos pasos'
     await page.getByRole('button', { name: 'Salir desde aquí' }).click();
     await visible(page.getByRole('dialog', { name: /Planificador/ }), 'planner after "Salir desde aquí"');
     await waitForBody(page, /Cerca de/, 'origin shown as the nearest stop');
-    await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el destino' }), 'destination pick banner');
+    await visible(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir el destino' }), 'destination pick banner');
     await page.goBack();
-    await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'first Back ends the pick');
+    await gone(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }), 'first Back ends the pick');
     await visible(page.getByRole('dialog', { name: /Planificador/ }), 'planner stays after the first Back');
     await page.goBack();
     await visible(page.locator('[data-live-state]'), 'second Back returns to the stop sheet');
@@ -1907,7 +1946,7 @@ step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
     await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(() =>
       fail('Expected the sheet to peek while picking a point'),
     );
-    await page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }).getByRole('button', { name: 'Cancelar' }).click();
+    await page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }).getByRole('button', { name: 'Cancelar' }).click();
     // La bienvenida no vuelve tras el primer uso; "Cómo usar el mapa" la muestra.
     await goto(page, '/');
     await wait(1_000);
@@ -3138,7 +3177,7 @@ step('A2 título del documento: el paradero, la línea o el panel a la vista; el
   }),
 );
 
-step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambia por dentro', () =>
+step('A3 avisos del mapa: una sola región viva, siempre montada, que se vacía y se vuelve a llenar', () =>
   withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
     const live = page.locator('[role="status"][aria-live="polite"]');
     await visible(page.locator('[data-micros-control]'), 'map overlay');
@@ -3148,33 +3187,57 @@ step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambi
     if (!(await handle.evaluate((el) => el.hasAttribute('data-map-live') && el.textContent === ''))) {
       fail('The polite status region is not the empty MapHints one.');
     }
+    const says = (text: RegExp | '', what: string) =>
+      page
+        .waitForFunction(
+          ([el, source, flags]) =>
+            el.isConnected &&
+            el === document.querySelector('[role="status"][aria-live="polite"]') &&
+            (source === '' ? el.textContent === '' : new RegExp(source, flags).test(el.textContent ?? '')),
+          [handle, text === '' ? '' : text.source, text === '' ? '' : text.flags] as const,
+          { timeout: 5_000 },
+        )
+        .catch(async () => fail(`${what}: the live region says "${await handle.evaluate((el) => el.textContent)}".`));
     await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'notice chip');
-    const same = await page.evaluate(
-      (el) =>
-        el.isConnected &&
-        el === document.querySelector('[role="status"][aria-live="polite"]') &&
-        /No hay permiso para usar tu ubicación/.test(el.textContent ?? ''),
-      handle,
-    );
-    if (!same) fail('The notice did not go through the same live region node.');
+    await says(/No hay permiso para usar tu ubicación/, 'The notice did not go through the same live region node');
     if ((await live.count()) !== 1) fail(`Expected one polite status region with a notice, found ${await live.count()}.`);
     if ((await page.locator('[data-map-notice][role="status"]').count()) > 0) fail('The notice chip is a live region of its own.');
-    // Otro aviso con el mismo texto, en cola tras el primero: al cerrar el primero el texto no
-    // cambia, pero entra otro nodo a la región, y así se vuelve a anunciar.
-    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
-    await wait(500);
-    await visible(page.locator('[data-my-location="error"]'), 'second denied attempt');
+    // Otro intento con el aviso todavía a la vista: el mismo texto se anuncia de nuevo ahora
+    // (la región se vacía y vuelve a llenarse con otro nodo), sin dejar un segundo aviso en cola.
     const first = await handle.evaluateHandle((el) => el.firstElementChild);
-    await page.locator('[data-map-notice]').getByRole('button', { name: 'Cerrar aviso' }).click();
-    await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'the second notice, same text');
+    await handle.evaluate((el) => {
+      const seen: string[] = [];
+      new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, { childList: true, subtree: true, characterData: true });
+      (el as HTMLElement & { seen?: string[] }).seen = seen;
+    });
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await page
       .waitForFunction(
         ([el, before]) => !!el.firstElementChild && el.firstElementChild !== before && /No hay permiso/.test(el.textContent ?? ''),
         [handle, first] as const,
         { timeout: 5_000 },
       )
-      .catch(() => fail('A second notice with the same text did not put a new node in the live region.'));
+      .catch(() => fail('A second notice with the same text, while the first was open, did not put a new node in the live region.'));
+    const seen = await handle.evaluate((el) => (el as HTMLElement & { seen?: string[] }).seen ?? []);
+    if (!seen.includes('')) fail(`The live region was not emptied before the repeated text: ${JSON.stringify(seen)}.`);
+    if ((await page.locator('[data-map-notice]').count()) !== 1) fail('The repeated notice left more than one notice chip.');
+    await page.locator('[data-map-notice]').getByRole('button', { name: 'Cerrar aviso' }).click();
+    await wait(500);
+    if ((await page.locator('[data-map-notice]').count()) > 0) fail('A copy of the same notice was still queued after closing it.');
+    await says('', 'Closing the notice did not empty the live region');
+    // Elegir un punto del planificador se anuncia por la misma región; el chip no es una región propia.
+    await tool(page, 'Planificador').click();
+    await page.getByRole('button', { name: 'Elegir origen' }).click();
+    await visible(page.locator('[data-map-hint="pick"]'), 'pick banner');
+    await says(/Toca el mapa para elegir el origen/, 'The pick banner was not announced');
+    if ((await page.locator('[data-map-hint="pick"][role="status"], [data-map-hint="pick"] [role="status"]').count()) > 0) {
+      fail('The pick banner is a live region of its own.');
+    }
+    if ((await live.count()) !== 1) fail(`Expected one polite status region while picking, found ${await live.count()}.`);
+    await page.locator('[data-map-hint="pick"]').getByRole('button', { name: 'Cancelar' }).click();
+    await gone(page.locator('[data-map-hint="pick"]'), 'pick cancelled');
+    await says('', 'Cancelling the pick did not empty the live region');
   }),
 );
 
@@ -3250,6 +3313,167 @@ step('A6 riel del mapa: «Centrar Gran Concepción» y «Mostrar mi ubicación»
   }),
 );
 
+step('U1 táctil: tras tocar un terminal o un lugar, el dedo encima no deja el marcador agrandado', () =>
+  withSession({ mobile: true, url: '/?terminales=1&pois=1' }, async ({ page }) => {
+    for (const [selector, param, label] of [
+      ['.terminal-marker', 'terminal', 'terminal'],
+      ['.poi-marker', 'poi', 'place'],
+    ] as const) {
+      const markers = page.locator(`.leaflet-marker-pane ${selector}`);
+      await visible(markers.first(), `${label} markers`);
+      // Uno en el medio del mapa, lejos de la cabecera, los controles y la hoja.
+      const inView = () =>
+        markers.evaluateAll((els) =>
+          els.findIndex((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top > 140 && r.bottom < innerHeight * 0.4 && r.left > 60 && r.right < innerWidth - 70;
+          }),
+        );
+      let index = await inView();
+      if (index < 0) fail(`No ${label} marker in the middle of the map.`);
+      await markers.nth(index).tap();
+      await waitForUrl(page, (u) => u.searchParams.has(param), `tapping a ${label} opens its sheet`);
+      await page.goBack();
+      await noSurface(page, `Back closes the ${label}`);
+      // El dedo queda sobre el marcador, como en T1: sin puntero fino el :hover no lo agranda.
+      index = await inView();
+      if (index < 0) fail(`No ${label} marker in the middle of the map after Back.`);
+      const marker = markers.nth(index);
+      await marker.hover();
+      await wait(300);
+      const transform = await marker.evaluate((el) => getComputedStyle(el).transform);
+      if (transform !== 'none') fail(`A ${label} marker under the finger is scaled on a touch screen: ${transform}.`);
+    }
+    // Los :hover de todos los marcadores van con la misma consulta, también los
+    // que no se tocan arriba: calidad del aire (pide SINCA) y los pines
+    // interurbanos (fuera de la vista inicial).
+    const rules = await page.evaluate(() => {
+      const hover = /\.(terminal-marker|poi-marker|aq-marker|interurban-pin|stop-marker):hover/;
+      const found: string[] = [];
+      const loose: string[] = [];
+      const walk = (list: CSSRuleList, media: string | null) => {
+        for (const rule of Array.from(list)) {
+          if (rule instanceof CSSMediaRule) walk(rule.cssRules, rule.conditionText);
+          else if (rule instanceof CSSStyleRule && hover.test(rule.selectorText)) {
+            found.push(rule.selectorText);
+            if (!media || !/hover:\s*hover/.test(media) || !/pointer:\s*fine/.test(media)) loose.push(`${rule.selectorText} @ ${media ?? 'no media query'}`);
+          }
+        }
+      };
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          walk(sheet.cssRules, null);
+        } catch {
+          // Hoja de otro origen: no se puede leer (si fuera index.css, falta su :hover y falla abajo).
+        }
+      }
+      return { found, loose };
+    });
+    const missing = ['terminal-marker', 'poi-marker', 'aq-marker', 'interurban-pin'].filter((name) => !rules.found.some((s) => s.includes(`.${name}:hover`)));
+    if (missing.length > 0) fail(`No :hover rule found for ${missing.join(', ')}: ${rules.found.join(' | ')}.`);
+    if (rules.loose.length > 0) fail(`Marker :hover rules outside (hover: hover) and (pointer: fine): ${rules.loose.join(' | ')}.`);
+  }),
+);
+
+step('U2 la leyenda del mapa queda sobre la atribución de 280 px a escritorio', async () => {
+  for (const options of [
+    { mobile: true, viewport: { width: 280, height: 653 } },
+    { mobile: true, viewport: { width: 320, height: 640 } },
+    { mobile: true },
+    {},
+  ] satisfies OpenOptions[]) {
+    await withSession({ ...options, url: '/' }, async ({ page }) => {
+      const legend = '[aria-label="Leyenda del mapa"]';
+      await visible(page.locator(legend), 'map legend');
+      await wait(300);
+      const covered = await attributionCovered(page, legend);
+      if (covered) fail(`The map legend covers the attribution at ${page.viewportSize()?.width} px: ${covered}.`);
+    });
+  }
+});
+
+step('U3 barra lateral: el final de la lista se marca (data-at-end) al llegar abajo', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const area = page.getByRole('complementary', { name: 'Recorridos' }).locator('.scroll-fade-y');
+    await visible(area, 'sidebar list');
+    await page
+      .waitForFunction(() => document.querySelector('aside[aria-label="Recorridos"] .scroll-fade-y')?.getAttribute('data-at-end') === 'false', null, {
+        timeout: 5_000,
+      })
+      .catch(async () => fail(`The long sidebar list is not marked data-at-end="false": ${await area.getAttribute('data-at-end')}.`));
+    await area.locator('[data-radix-scroll-area-viewport]').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await page
+      .waitForFunction(() => document.querySelector('aside[aria-label="Recorridos"] .scroll-fade-y')?.getAttribute('data-at-end') === 'true', null, {
+        timeout: 5_000,
+      })
+      .catch(() => fail('At the end of the sidebar list the area is not marked data-at-end="true".'));
+  }),
+);
+
+step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS» (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA, live: 'onlyGps' }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    const live = page.locator('[data-nearby-card] [data-nearby-live="live"]');
+    await visible(live.locator('[data-realtime="gps"]').first(), 'arrivals with GPS in "Cerca de ti"');
+    const legend = await live.evaluate((el) => ({
+      estimate: el.querySelector('[data-realtime="estimate"]') != null,
+      text: el.querySelector('p')?.textContent ?? '',
+    }));
+    if (legend.estimate) fail('The onlyGps fixture still shows an estimate without GPS.');
+    if (!legend.text.includes('con GPS') || legend.text.includes('sin GPS')) {
+      fail(`With only GPS arrivals the legend reads "${legend.text}".`);
+    }
+  }),
+);
+
+step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Exportar; teclas del buscador con nombre', async () => {
+  const counts: string[] = [];
+  const countIn = async (scope: Locator, label: string) => {
+    await visible(scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first(), `route count in ${label}`);
+    counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
+  };
+  await withSession({ welcome: true }, async ({ page }) => {
+    // Mientras llega el chunk de las micros solo están las del Biotrén: la bienvenida no dice «0 de micro».
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/gtfs-bus-routes\.generated/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    const welcome = page.getByRole('region', { name: 'Cómo empezar' });
+    await visible(welcome.getByText('Recorridos', { exact: true }), 'route count in the welcome card while the micro routes load');
+    const early = (await welcome.innerText()).replace(/\s+/g, ' ');
+    release();
+    if (/de micro/.test(early)) fail(`Before the micro routes load the welcome card reads: ${early}`);
+    await countIn(welcome, 'welcome');
+    await page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
+    const hints = page.locator('[data-key-hint]');
+    await visible(hints.first(), 'palette key hints');
+    const spoken = await hints.evaluateAll((els) =>
+      els.map((el) => ({
+        sr: el.querySelector('.sr-only')?.textContent ?? '',
+        hidden: !!el.querySelector('kbd')?.closest('[aria-hidden="true"]'),
+      })),
+    );
+    const names = spoken.map((h) => h.sr).join(' | ');
+    if (names !== 'Flechas arriba y abajo para navegar | Enter para abrir | Escape para cerrar' || spoken.some((h) => !h.hidden)) {
+      fail(`Palette key hints read as: ${JSON.stringify(spoken)}.`);
+    }
+  });
+  await withSession({ url: '/?panel=calidad' }, async ({ page }) => countIn(surface(page), 'Calidad de datos'));
+  // A 280 px la casilla de Calidad mide unos 53 px: el desglose se parte sin salirse de ella.
+  await withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?panel=calidad' }, async ({ page }) => {
+    const detail = surface(page).locator('[data-stat-detail]');
+    await visible(detail, 'route count in Calidad de datos at 280 px');
+    const size = await detail.first().evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    if (size.scroll > size.client) fail(`At 280 px the route count spills out of its tile: ${size.scroll} px in ${size.client} px.`);
+  });
+  await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Exportar'));
+  const numbers = new Set(counts.map((c) => c.split(': ')[1]));
+  if (numbers.size !== 1 || counts.length !== 3) fail(`Route counts differ: ${counts.join(' · ')}.`);
+});
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -3267,7 +3491,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P4, services S1–S22, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22, wiki W1, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

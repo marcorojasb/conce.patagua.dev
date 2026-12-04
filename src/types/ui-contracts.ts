@@ -334,7 +334,11 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  routesCount: number;
+  /**
+   * Recorridos cargados por tipo. Las micros llegan en un chunk aparte: hasta
+   * entonces (o si falla) `microsLoaded` es false y solo están las del Biotrén.
+   */
+  routeCounts: { micro: number; biotren: number; microsLoaded: boolean };
   stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;

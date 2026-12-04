@@ -23,16 +23,20 @@ function publishedSource(service: NextStopService, routeType: RouteTypeId | unde
   return routeType === 'biotren' ? 'itinerario EFE' : 'lista del operador';
 }
 
-/** «sale de Coronel 05:55 · itinerario EFE», o la fuente sola en la cabecera. */
-function staticDetail(service: NextStopService, routeType: RouteTypeId | undefined, atOrigin: string): string {
+/**
+ * «sale de Coronel 05:55 · itinerario EFE», o en la cabecera «sale de aquí ·
+ * itinerario EFE»: igual en «Próximas pasadas», «Últimas de hoy» y la frase
+ * tras la última, con la hora (y su «aprox.») siempre aparte.
+ */
+function staticDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
   const source = publishedSource(service, routeType);
-  if (!service.origin) return atOrigin + source;
+  if (!service.origin) return `sale de aquí · ${source}`;
   return `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)} · ${source}`;
 }
 
 /** Segunda línea de «Próximas pasadas». */
 export function nextServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  if (service.source !== 'gtfs-window') return staticDetail(service, routeType, 'sale de aquí · ');
+  if (service.source !== 'gtfs-window') return staticDetail(service, routeType);
   const passes = service.passesInDay ?? 0;
   if (service.windowEdge === 'first') return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
   if (service.windowEdge === 'last') return 'última pasada del día';
@@ -41,7 +45,7 @@ export function nextServiceDetail(service: NextStopService, routeType: RouteType
 
 /** Segunda línea de «Últimas de hoy». */
 export function lastServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType, '');
+  return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType);
 }
 
 /**
@@ -56,7 +60,7 @@ export function afterLastSentence(next: NextStopService | null, routeType: Route
   const day = next.scheduledMin >= 1440 && next.minutesUntil >= 60 ? 'mañana ' : '';
   const clock = formatServiceClock(next.scheduledMin);
   const at = isApproxPass(next) ? `aprox. a las ${clock}` : `a las ${clock}`;
-  const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType, '');
+  const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType);
   return `${passed}; la próxima pasa ${day}${at} (${detail}).`;
 }
 

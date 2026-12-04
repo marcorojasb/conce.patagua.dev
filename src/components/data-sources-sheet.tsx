@@ -8,6 +8,7 @@ import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.gener
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { TERMINALS } from '@/data/terminals.generated';
+import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
 
 interface Source {
@@ -16,11 +17,6 @@ interface Source {
   link?: { href: string; label: string };
   license?: string | { name: string; href: string };
   count?: string;
-}
-
-// "2025-12-31" → "31-12-2025", como se escriben las fechas en el resto del visor.
-function dmy(iso: string): string {
-  return iso.split('-').reverse().join('-');
 }
 
 // Los conteos se calculan al renderizar, no al importar: `ROUTES` se muta
@@ -36,7 +32,7 @@ function buildSources(): Source[] {
     {
       title: 'GTFS oficial Gran Concepción · DTPR',
       detail:
-        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl: trazado y paraderos de cada sentido y un programa de salidas por día, para la red urbana y los interurbanos 201/201-AU (Santa Juana), 401/401Y/411/421 (Tomé y Dichato) y 302/304 (Lota). Versión «${gtfs.feedVersion}», calendario declarado del ${dmy(gtfs.feedStartDate)} al ${dmy(gtfs.feedEndDate)}` +
+        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl: trazado y paraderos de cada sentido y un programa de salidas por día, para la red urbana y los interurbanos 201/201-AU (Santa Juana), 401/401Y/411/421 (Tomé y Dichato) y 302/304 (Lota). Versión «${gtfs.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.feedStartDate)} al ${formatIsoDate(gtfs.feedEndDate)}` +
         (gtfsExpired
           ? ': ya venció, pero es la última publicación oficial y el visor la usa como el programa más reciente.'
           : '.') +
@@ -77,7 +73,7 @@ function buildSources(): Source[] {
       title: 'BusApp · centros de atención y puntos de recarga',
       detail:
         `Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago electrónico de las micros (marcha blanca desde el 1-12-2026, solo electrónico desde el 1-03-2027). Sale de la API pública del buscador "Dónde recargar" de mibusapp.cl (BusApp, Busmatick), revisada cada noche. El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no guarda el nombre del local, porque muchos están a nombre de una persona. Descarta los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y junta los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}). No es un dato abierto con licencia declarada.`,
-      count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${dmy(BUSAPP_SOURCE.fetchedAt.slice(0, 10))}`,
+      count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${formatIsoDate(chileDate(new Date(BUSAPP_SOURCE.fetchedAt)))}`,
       link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
       license: 'Información pública del operador · sin licencia de datos declarada',
     },

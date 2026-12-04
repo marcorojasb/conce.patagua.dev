@@ -41,6 +41,8 @@ export interface DataQualityReport {
   issues: DataQualityIssue[];
   summary: Record<DataQualitySeverity, number>;
   routeCount: number;
+  /** routeCount por tipo: los del GTFS son micros; el Biotrén, sus dos líneas. */
+  routeCounts: { micro: number; biotren: number };
   stopCount: number;
   scheduledRouteCount: number;
   simulatedRouteCount: number;
@@ -53,6 +55,11 @@ const PROGRAM_DAYS = { weekday: 0, saturday: 5, sunday: 6 } as const;
 function clock(minutes: number): string {
   const m = ((minutes % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Metros como los demás números de la herramienta: "8.110 m". */
+function meters(value: number): string {
+  return `${Math.round(value).toLocaleString('es-CL')} m`;
 }
 
 function capitalize(text: string): string {
@@ -81,7 +88,8 @@ export function summarizeIssues(issues: readonly DataQualityIssue[]): Record<Dat
 export function buildDataQualityReport(): DataQualityReport {
   const issues: DataQualityIssue[] = [];
   const gtfsRouteIds = new Set(GTFS_BUS_ROUTES.map((route) => route.id));
-  const routeIds = new Set(['bt-l1', 'bt-l2', ...gtfsRouteIds]);
+  const biotrenRouteIds = ['bt-l1', 'bt-l2'];
+  const routeIds = new Set([...biotrenRouteIds, ...gtfsRouteIds]);
   const stopIds = new Set(GTFS_STOPS.map((stop) => stop.id));
   // Los horarios GTFS van por sentido: `<routeId>#<directionId>`.
   const directionScheduleIds = new Set(Object.keys(ROUTE_DIRECTION_SCHEDULES));
@@ -91,19 +99,19 @@ export function buildDataQualityReport(): DataQualityReport {
   const directionIds = new Set<string>();
 
   if (GTFS_BUS_ROUTES.length === 0) {
-    issue(issues, 'error', 'routes', 'GTFS sin recorridos', 'GTFS_BUS_ROUTES está vacío.');
+    issue(issues, 'error', 'routes', 'GTFS sin recorridos', 'No se cargó ningún recorrido de micro del GTFS.');
   }
   if (GTFS_STOPS.length === 0) {
-    issue(issues, 'error', 'stops', 'GTFS sin paraderos', 'GTFS_STOPS está vacío.');
+    issue(issues, 'error', 'stops', 'GTFS sin paraderos', 'No se cargó ningún paradero del GTFS.');
   }
   if (directionScheduleIds.size === 0) {
-    issue(issues, 'error', 'schedules', 'Horarios vacíos', 'ROUTE_DIRECTION_SCHEDULES no tiene sentidos.');
+    issue(issues, 'error', 'schedules', 'Horarios vacíos', 'No se cargó el horario de ningún sentido.');
   }
 
   for (const route of GTFS_BUS_ROUTES) {
     const directions = route.directions ?? [];
     if (directions.length === 0) {
-      issue(issues, 'error', 'routes', 'Recorrido GTFS sin sentidos', `${route.ref} no trae sentidos.`, {
+      issue(issues, 'error', 'routes', 'Recorrido sin sentidos', `${route.ref} no trae ningún sentido en el GTFS.`, {
         routeId: route.id,
       });
     }
@@ -112,7 +120,7 @@ export function buildDataQualityReport(): DataQualityReport {
       const scheduleId = `${route.id}#${direction.directionId}`;
       directionIds.add(scheduleId);
       if (direction.path.length < 2) {
-        issue(issues, 'error', 'geometry', 'Sentido GTFS sin trazado usable', `${label} no tiene trazado suficiente para dibujarse.`, {
+        issue(issues, 'error', 'geometry', 'Sentido sin trazado para dibujar', `${label} no trae puntos suficientes para dibujarse en el mapa.`, {
           routeId: route.id,
         });
       }
@@ -122,8 +130,8 @@ export function buildDataQualityReport(): DataQualityReport {
             issues,
             'error',
             'stops',
-            'Paradero referenciado sin geometría',
-            `${label} referencia ${stopId}, pero no existe en GTFS_STOPS.`,
+            'Paradero que no está en el mapa',
+            `${label} pasa por el paradero ${stopId}, que no está entre los paraderos cargados.`,
             { routeId: route.id, stopId },
           );
         }
@@ -133,8 +141,8 @@ export function buildDataQualityReport(): DataQualityReport {
           issues,
           'warning',
           'schedules',
-          'Sentido GTFS sin horario',
-          `${label} es un sentido del recorrido, pero no tiene horario en ROUTE_DIRECTION_SCHEDULES.`,
+          'Sentido sin horario',
+          `${label} es un sentido del recorrido, pero no tiene horario cargado.`,
           { routeId: route.id },
         );
       }
@@ -144,8 +152,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'warning',
         'schedules',
-        'Recorrido GTFS sin tramos de servicio',
-        `${route.ref} no trae serviceSpans: «Operando ahora» lo mostrará siempre fuera de horario.`,
+        'Recorrido sin horas de servicio',
+        `${route.ref} no trae a qué horas opera: «Operando ahora» lo mostrará siempre fuera de horario.`,
         { routeId: route.id },
       );
     }
@@ -158,8 +166,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'error',
         'schedules',
-        'Horario referencia sentido inexistente',
-        `${scheduleId} existe en ROUTE_DIRECTION_SCHEDULES pero no como sentido de un recorrido cargable.`,
+        'Horario de un sentido que no existe',
+        `Hay horario para ${scheduleId}, pero ningún recorrido cargado tiene ese sentido.`,
         { routeId },
       );
     }
@@ -193,7 +201,7 @@ export function buildDataQualityReport(): DataQualityReport {
 
   for (const route of routeQualityInputs) {
     if (route.path.length < 2) {
-      issue(issues, 'error', 'geometry', 'Recorrido sin trazado usable', `${route.label} no tiene trazado usable.`, {
+      issue(issues, 'error', 'geometry', 'Recorrido sin trazado para dibujar', `${route.label} no trae puntos suficientes para dibujarse en el mapa.`, {
         routeId: route.id,
       });
       continue;
@@ -204,8 +212,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'warning',
         'geometry',
-        'Segmento largo en trazado fuente',
-        `${route.label} tiene un segmento fuente de ${Math.round(rawMax)} m; el visor le agrega puntos al cargar.`,
+        'Tramo largo en el trazado de la fuente',
+        `${route.label} trae un tramo recto de ${meters(rawMax)} entre dos puntos; el visor le agrega puntos al cargar.`,
         { routeId: route.id },
       );
     }
@@ -215,8 +223,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'error',
         'geometry',
-        'Segmento largo tras densificar',
-        `${route.label} queda con segmento de ${Math.round(normalizedMax)} m tras densificar.`,
+        'Tramo largo aun con puntos agregados',
+        `${route.label} sigue con un tramo recto de ${meters(normalizedMax)} después de agregarle puntos.`,
         { routeId: route.id },
       );
     }
@@ -228,7 +236,7 @@ export function buildDataQualityReport(): DataQualityReport {
           'error',
           'geometry',
           'Paradero lejos del trazado',
-          `${stop.id} está a ${Math.round(distance)} m de ${route.label}.`,
+          `${stop.id} está a ${meters(distance)} de ${route.label}.`,
           { routeId: route.id, stopId: stop.id },
         );
       }
@@ -242,8 +250,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'error',
         'simulation',
-        'Patrón estático sin recorrido',
-        `${routeId} tiene patrón de simulación, pero no existe como recorrido.`,
+        'Itinerario sin recorrido',
+        `${routeId} tiene un itinerario transcrito para estimar sus pasadas, pero no existe como recorrido.`,
         { routeId },
       );
     }
@@ -254,7 +262,7 @@ export function buildDataQualityReport(): DataQualityReport {
     'info',
     'simulation',
     'Cobertura de simulación',
-    `${simulatedRouteCount} recorridos tienen horarios GTFS o patrones estáticos para servicios en curso.`,
+    `${simulatedRouteCount} recorridos tienen horario (el programa del GTFS o un itinerario transcrito) para estimar en el mapa dónde van sus micros y trenes.`,
   );
 
   const programs = checkFixedIntervalPrograms(issues, gtfsRouteIds, directionScheduleIds);
@@ -263,6 +271,7 @@ export function buildDataQualityReport(): DataQualityReport {
     issues,
     summary: summarizeIssues(issues),
     routeCount: routeIds.size,
+    routeCounts: { micro: gtfsRouteIds.size, biotren: biotrenRouteIds.length },
     stopCount: stopIds.size,
     scheduledRouteCount: scheduleRouteIds.size,
     simulatedRouteCount,
@@ -338,8 +347,8 @@ function checkFixedIntervalPrograms(
           issues,
           'error',
           'simulation',
-          'Flota curada con recorrido inexistente',
-          `${capitalize(fleet.label)}: ${routeId} no existe en GTFS_BUS_ROUTES (src/data/fleets.ts).`,
+          'Flota de un recorrido que no existe',
+          `${capitalize(fleet.label)}: el recorrido ${routeId} no está entre los recorridos cargados.`,
         );
       }
     }
@@ -366,8 +375,8 @@ function checkFixedIntervalPrograms(
         issues,
         'error',
         'schedules',
-        'Itinerario del operador sin sentido GTFS',
-        `${timetable.label}: ${timetable.scheduleKey} no existe en ROUTE_DIRECTION_SCHEDULES (src/data/operator-timetables.ts).`,
+        'Lista del operador de un sentido que no está en el GTFS',
+        `${timetable.label}: el sentido ${timetable.scheduleKey} no tiene horario cargado.`,
       );
       continue;
     }

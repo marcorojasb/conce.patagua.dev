@@ -35,7 +35,7 @@ describe('rótulos de las horas del paradero', () => {
     expect(lastServiceDetail(fromCoronel, 'biotren')).toBe('sale de Coronel 05:55 · itinerario EFE');
     const atSantaJuana = service({ source: 'static-trips' });
     expect(nextServiceDetail(atSantaJuana, 'micro')).toBe('sale de aquí · lista del operador');
-    expect(lastServiceDetail(atSantaJuana, 'micro')).toBe('lista del operador');
+    expect(lastServiceDetail(atSantaJuana, 'micro')).toBe('sale de aquí · lista del operador');
     const estimated = service({ source: 'static-frequency', origin: { name: 'Coronel', departureMin: 355 } });
     expect(lastServiceDetail(estimated, 'biotren')).toBe('sale de Coronel 05:55 · estimada según frecuencia publicada');
     expect(nextServiceDetail(service({ source: 'static-frequency' }), 'biotren')).toBe(
