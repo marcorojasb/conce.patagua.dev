@@ -89,7 +89,9 @@ export function ScheduleTab({
   // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por
   // sentido. Con un solo sentido, su fila ya dice lo mismo que los totales.
   const showTotals = scheduledDirections.length === 0 || (!isToday && scheduledDirections.length > 1);
-  // El día se nombra una vez, en la primera sección que sigue al selector.
+  // El día se nombra una sola vez: junto a los sentidos o, si no hay, en
+  // «Salidas por hora». Un programa sin sentidos no tiene gráfico: ahí lo
+  // nombra solo el selector.
   const dayOnChart = scheduledDirections.length === 0;
   // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
   const programNoticeShown = summary.departures > 0 && program !== null;
