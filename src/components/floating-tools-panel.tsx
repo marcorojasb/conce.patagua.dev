@@ -180,8 +180,8 @@ function OperatorsTool({
         })}
       </ul>
       <Notice>
-        Los km suman el trazado del GTFS, simplificado (~9 m): una aproximación a lo que recorren
-        con pasajeros, sin los viajes en vacío.{' '}
+        Los km suman el largo de cada recorrido con todos sus sentidos, según el trazado del GTFS
+        simplificado (~9 m): no son los km que hacen las micros en el día.{' '}
         <span className="tabular-nums">
           {microCounts.all} recorridos de micro en el GTFS ({microCounts.urban} urbanos y{' '}
           {microCounts.interurban} interurbanos).

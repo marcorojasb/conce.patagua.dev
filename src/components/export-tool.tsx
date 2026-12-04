@@ -34,7 +34,7 @@ const EXPORT_ROWS: ExportRow[] = [
     detail: () => {
       const micros = ROUTES.filter((r) => r.type === 'micro').length;
       const biotren = ROUTES.filter((r) => r.type === 'biotren').length;
-      return `${micros} recorridos de micro + ${biotren} líneas del Biotrén, aunque no estén en el mapa`;
+      return `${micros + biotren} recorridos (${micros} de micro y ${biotren} del Biotrén), aunque no estén en el mapa`;
     },
     defaultChecked: false,
   },

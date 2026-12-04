@@ -103,7 +103,7 @@ export function buildDataQualityReport(): DataQualityReport {
   for (const route of GTFS_BUS_ROUTES) {
     const directions = route.directions ?? [];
     if (directions.length === 0) {
-      issue(issues, 'error', 'routes', 'Ruta GTFS sin sentidos', `${route.ref} no trae sentidos (directions).`, {
+      issue(issues, 'error', 'routes', 'Recorrido GTFS sin sentidos', `${route.ref} no trae sentidos.`, {
         routeId: route.id,
       });
     }
@@ -112,7 +112,7 @@ export function buildDataQualityReport(): DataQualityReport {
       const scheduleId = `${route.id}#${direction.directionId}`;
       directionIds.add(scheduleId);
       if (direction.path.length < 2) {
-        issue(issues, 'error', 'geometry', 'Sentido GTFS sin trazado usable', `${label} no tiene path suficiente para dibujarse.`, {
+        issue(issues, 'error', 'geometry', 'Sentido GTFS sin trazado usable', `${label} no tiene trazado suficiente para dibujarse.`, {
           routeId: route.id,
         });
       }
@@ -133,8 +133,8 @@ export function buildDataQualityReport(): DataQualityReport {
           issues,
           'warning',
           'schedules',
-          'Ruta GTFS sin bucket horario',
-          `${label} aparece como ruta, pero no tiene entradas en ROUTE_DIRECTION_SCHEDULES.`,
+          'Sentido GTFS sin horario',
+          `${label} es un sentido del recorrido, pero no tiene horario en ROUTE_DIRECTION_SCHEDULES.`,
           { routeId: route.id },
         );
       }
@@ -144,8 +144,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'warning',
         'schedules',
-        'Ruta GTFS sin tramos de servicio',
-        `${route.ref} no trae serviceSpans: "Operando ahora" la mostrará siempre fuera de horario.`,
+        'Recorrido GTFS sin tramos de servicio',
+        `${route.ref} no trae serviceSpans: «Operando ahora» lo mostrará siempre fuera de horario.`,
         { routeId: route.id },
       );
     }
@@ -193,7 +193,7 @@ export function buildDataQualityReport(): DataQualityReport {
 
   for (const route of routeQualityInputs) {
     if (route.path.length < 2) {
-      issue(issues, 'error', 'geometry', 'Ruta sin trazado usable', `${route.label} no tiene trazado usable.`, {
+      issue(issues, 'error', 'geometry', 'Recorrido sin trazado usable', `${route.label} no tiene trazado usable.`, {
         routeId: route.id,
       });
       continue;
@@ -242,8 +242,8 @@ export function buildDataQualityReport(): DataQualityReport {
         issues,
         'error',
         'simulation',
-        'Patrón estático sin ruta',
-        `${routeId} tiene patrón de simulación, pero no existe como ruta.`,
+        'Patrón estático sin recorrido',
+        `${routeId} tiene patrón de simulación, pero no existe como recorrido.`,
         { routeId },
       );
     }

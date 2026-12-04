@@ -1859,6 +1859,15 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
       card.locator('[data-nearby-live="live"] [data-realtime="waiting"]').filter({ hasText: /en cabecera, sale \d{2}:\d{2}/ }),
       'a bus waiting at its terminal shows its departure time',
     );
+    // La leyenda explica solo las marcas que se ven.
+    const legend = await card.locator('[data-nearby-live="live"]').evaluate((el) => ({
+      gps: el.querySelector('[data-realtime="gps"]') != null,
+      estimate: el.querySelector('[data-realtime="estimate"]') != null,
+      text: el.querySelector('p')?.textContent ?? '',
+    }));
+    if (legend.gps !== legend.text.includes('con GPS') || legend.estimate !== legend.text.includes('sin GPS')) {
+      fail(`"Cerca de ti" legend "${legend.text}" does not match the marks shown (GPS ${legend.gps}, without GPS ${legend.estimate}).`);
+    }
     if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
     // De noche puede no venir ninguna: basta con que el mapa esté marcando.
     await page

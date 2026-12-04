@@ -215,6 +215,14 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
         lines.push({ code, color: match?.route.color ?? NEUTRAL_COLOR, arrivals: [arrival] });
       }
     }
+    // Las que esperan en la cabecera van con su hora de salida, no con los
+    // minutos que les da la fuente (ver tripDeparture).
+    const passes = lines.flatMap((line) =>
+      line.arrivals.map((arrival, i) => ({ line, arrival, i, departure: departureLabel(arrival, now) })),
+    );
+    // La leyenda solo explica las marcas que se ven.
+    const showsGps = !stale && passes.some((p) => !p.departure && p.arrival.realtime);
+    const showsEstimate = passes.some((p) => !p.departure && !p.arrival.realtime);
     return (
       <div
         className="flex items-start gap-2 px-2 pb-1.5 text-[12px] leading-6"
@@ -224,42 +232,44 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
         <Radio className={cn('mt-1.5 size-3 shrink-0', stale ? 'text-stale' : 'text-live')} aria-hidden />
         <div className="min-w-0">
           <ul className="flex flex-wrap gap-x-3">
-            {lines.flatMap((line) =>
-              line.arrivals.map((arrival, i) => {
-                // Las que esperan en la cabecera van con su hora de salida, no
-                // con los minutos que les da la fuente (ver tripDeparture).
-                const departure = departureLabel(arrival, now);
-                const label = nearbyPassLabel({ minutes: minutesUntil(arrival, now), realtime: arrival.realtime, departure });
-                return (
-                  <li
-                    key={`${line.code}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap"
+            {passes.map(({ line, arrival, i, departure }) => {
+              const label = nearbyPassLabel({ minutes: minutesUntil(arrival, now), realtime: arrival.realtime, departure });
+              return (
+                <li
+                  key={`${line.code}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <RouteBadge size="sm" code={line.code} color={line.color} />
+                  <span
+                    data-realtime={departure ? 'waiting' : arrival.realtime ? 'gps' : 'estimate'}
+                    className={cn(
+                      'font-semibold tabular-nums',
+                      !departure && arrival.realtime && !stale ? 'text-live' : 'text-foreground',
+                    )}
                   >
-                    <RouteBadge size="sm" code={line.code} color={line.color} />
-                    <span
-                      data-realtime={departure ? 'waiting' : arrival.realtime ? 'gps' : 'estimate'}
-                      className={cn(
-                        'font-semibold tabular-nums',
-                        !departure && arrival.realtime && !stale ? 'text-live' : 'text-foreground',
-                      )}
-                    >
-                      {label}
-                    </span>
-                    {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
-                  </li>
-                );
-              }),
-            )}
+                    {label}
+                  </span>
+                  {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+                </li>
+              );
+            })}
             {stale && view.ageMs != null && <li className="text-muted-foreground">dato de {formatAge(view.ageMs)}</li>}
           </ul>
-          <p className="text-[11px] leading-4 text-muted-foreground" aria-hidden>
-            {!stale && (
-              <>
-                <span className="font-semibold text-live">verde</span>: con GPS ·{' '}
-              </>
-            )}
-            <span className="font-semibold text-foreground">~</span>: sin GPS
-          </p>
+          {(showsGps || showsEstimate) && (
+            <p className="text-[11px] leading-4 text-muted-foreground" aria-hidden>
+              {showsGps && (
+                <>
+                  <span className="font-semibold text-live">verde</span>: con GPS
+                </>
+              )}
+              {showsGps && showsEstimate && ' · '}
+              {showsEstimate && (
+                <>
+                  <span className="font-semibold text-foreground">~</span>: sin GPS
+                </>
+              )}
+            </p>
+          )}
         </div>
       </div>
     );
