@@ -639,7 +639,7 @@ async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; tex
   );
 }
 
-step('S17 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
+step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 21:00');
@@ -693,7 +693,7 @@ step('S17 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, 
   });
 });
 
-step('S19 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
+step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
   withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
     await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
     const [first] = await lastServiceRows(page);
@@ -720,7 +720,7 @@ async function unlabelledInterpolated(page: Page): Promise<string[]> {
     );
 }
 
-step('S18 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tras el último tren, la próxima con su cabecera', async () => {
+step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tras el último tren, la próxima con su cabecera', async () => {
   await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
     const rows = page.locator('section[aria-label="Últimas de hoy"] li');
     await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
@@ -2084,7 +2084,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P3, services S1–S19, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);
