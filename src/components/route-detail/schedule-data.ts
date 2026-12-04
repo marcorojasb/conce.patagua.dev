@@ -146,10 +146,10 @@ const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM
  * itinerario. La 201 tiene lista los días que la vende el operador (la misma
  * regla que «Ahora» en Info) y el Biotrén, la de EFE.
  */
-export function departuresForDay(route: Route, directionKey: string, day: number): DayDepartures | null {
+export function departuresForDay(route: Route, direction: DirectionView, day: number): DayDepartures | null {
   const group = groupOfDay(day);
   const timetable = operatorTimetablesOfRoute(route.id).find(
-    (t) => t.scheduleKey === directionKey && t.days.includes(group),
+    (t) => t.scheduleKey === direction.key && t.days.includes(group),
   );
   if (timetable) {
     return {
@@ -161,12 +161,13 @@ export function departuresForDay(route: Route, directionKey: string, day: number
   }
   if (route.type !== 'biotren') return null;
   const pattern = PATTERNS_BY_ROUTE.get(route.id)?.find(
-    (p) => p.direction === directionKey && p.days.includes(group) && p.confidence === 'official',
+    (p) => p.direction === direction.key && p.days.includes(group) && p.confidence === 'official',
   );
   if (!pattern?.trips) return null;
   return {
     source: 'efe',
-    origin: pattern.directionLabel.split('→')[0].trim(),
+    // Todos los patrones de un sentido salen de la misma estación (la de routeDirections).
+    origin: direction.origin ?? pattern.directionLabel,
     minutes: pattern.trips.map(([start]) => start),
     sourceLabel: EFE_BOARD_SOURCE_LABEL,
   };

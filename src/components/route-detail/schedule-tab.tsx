@@ -93,7 +93,7 @@ export function ScheduleTab({
   // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
   const boardBlocks = directions.flatMap((direction): BoardBlock[] => {
     if (activeKey !== null && direction.key !== activeKey) return [];
-    const departures = departuresForDay(route, direction.key, day);
+    const departures = departuresForDay(route, direction, day);
     return departures ? [{ direction, departures }] : [];
   });
 

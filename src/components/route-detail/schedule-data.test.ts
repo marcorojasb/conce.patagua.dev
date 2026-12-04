@@ -103,11 +103,11 @@ describe('scheduleForRoute', () => {
 
 describe('departuresForDay: salidas que se listan hora por hora', () => {
   const countsOf = (route: Route, day: number) =>
-    routeDirections(route).map((direction) => departuresForDay(route, direction.key, day)?.minutes.length ?? null);
+    routeDirections(route).map((direction) => departuresForDay(route, direction, day)?.minutes.length ?? null);
 
   it('la 201 de lunes a viernes lista lo que vende el operador: 53 desde Santa Juana y 60 desde Concepción', () => {
     const route = routeOf('201');
-    const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d.key, WEDNESDAY));
+    const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY));
     expect(toConcepcion).toMatchObject({ source: 'operator', origin: 'Santa Juana' });
     expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
     expect(toConcepcion?.minutes).toHaveLength(53);
@@ -117,7 +117,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
     const data = dataOf(route);
     for (const direction of routeDirections(route)) {
-      expect(departuresForDay(route, direction.key, WEDNESDAY)?.minutes.length).toBe(
+      expect(departuresForDay(route, direction, WEDNESDAY)?.minutes.length).toBe(
         summarizeDay(data.byDirection.get(direction.key) ?? [], WEDNESDAY).departures,
       );
     }
@@ -139,15 +139,16 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
   it('un sentido del GTFS que no sale a intervalo fijo sigue siendo un programa: no se lista', () => {
     // La 11C (sentido 0) en día hábil no es de intervalo fijo, y aun así es el programa del GTFS.
     const route = routeOf('11C');
-    const key = `${route.id}#0`;
-    expect(directionProgram(dataOf(route).byDirection.get(key) ?? [], MONDAY)).toBeNull();
-    expect(departuresForDay(route, key, MONDAY)).toBeNull();
+    const [outbound] = routeDirections(route);
+    expect(outbound.key).toBe(`${route.id}#0`);
+    expect(directionProgram(dataOf(route).byDirection.get(outbound.key) ?? [], MONDAY)).toBeNull();
+    expect(departuresForDay(route, outbound, MONDAY)).toBeNull();
     // Y ningún otro sentido del GTFS, salvo la 201 de lunes a viernes.
     for (const match of routes.ROUTES_BY_ID.values()) {
       if (match.type === 'biotren') continue;
       for (const direction of routeDirections(match)) {
         for (const day of WEEK) {
-          const listed = departuresForDay(match, direction.key, day) !== null;
+          const listed = departuresForDay(match, direction, day) !== null;
           expect(listed, `${match.code} ${direction.code} día ${day}`).toBe(match.code === '201' && day < SATURDAY);
         }
       }
@@ -157,7 +158,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
   it('Biotrén: el itinerario de EFE en sus dos sentidos', () => {
     const l2 = routeOf('L2');
     expect(countsOf(l2, WEDNESDAY)).toEqual([52, 52]);
-    const [fromCoronel] = routeDirections(l2).map((d) => departuresForDay(l2, d.key, WEDNESDAY));
+    const [fromCoronel] = routeDirections(l2).map((d) => departuresForDay(l2, d, WEDNESDAY));
     expect(fromCoronel).toMatchObject({
       source: 'efe',
       origin: 'Coronel',
@@ -166,6 +167,11 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     const l1 = routeOf('L1');
     expect(countsOf(l1, WEDNESDAY)).toEqual([19, 18]);
     expect(countsOf(l1, SUNDAY)).toEqual([4, 4]);
+    // La estación de salida es la del sentido (routeDirections) también sábado y domingo.
+    for (const day of [WEDNESDAY, SATURDAY, SUNDAY]) {
+      expect(routeDirections(l1).map((d) => departuresForDay(l1, d, day)?.origin)).toEqual(['Hualqui', 'Mercado Talcahuano']);
+      expect(routeDirections(l2).map((d) => departuresForDay(l2, d, day)?.origin)).toEqual(['Coronel', 'Concepción']);
+    }
   });
 });
 
