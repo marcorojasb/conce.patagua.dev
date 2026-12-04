@@ -314,7 +314,13 @@ function GpsStatus({
             ? ` · ${plural(liveLines, 'línea', 'líneas')}`
             : ` · ${liveLines} de ${plural(queried, 'línea', 'líneas')}`;
       line = (
-        <StatusLine state="gps-live" icon={gps.loading ? <Loader2 className="mt-px size-3.5 shrink-0 animate-spin" /> : null}>
+        <StatusLine
+          state="gps-live"
+          icon={
+            // Con movimiento reducido no gira: lo dice su nombre.
+            gps.loading ? <Loader2 role="img" aria-label="Actualizando" className="mt-px size-3.5 shrink-0 animate-spin" /> : null
+          }
+        >
           <span className="font-medium text-foreground">{gps.vehicles.toLocaleString('es-CL')} con GPS</span>
           {linesText}
           {age}

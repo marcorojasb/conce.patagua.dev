@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_TITLE,
   DEFAULT_LAYERS,
   DEFAULT_PREFS,
+  documentTitle,
   historyOpFor,
   landingEntries,
   mergeOnPop,
@@ -392,5 +395,35 @@ describe('surfaceLabel', () => {
     expect(surfaceLabel(view({ selection: { kind: 'project', id: 'x' } }), labels)).toBe(
       'Biotrén a Lota (extensión de la L2 desde Coronel)',
     );
+  });
+});
+
+describe('documentTitle', () => {
+  const labels = {
+    route: (id: string) => (id === 'gtfs-route-877' ? '30Q/E' : null),
+    stop: (id: string) => (id === 'gtfs-stop-37477' ? 'O’Higgins esq. Salas' : null),
+    terminal: () => null,
+    poi: () => null,
+    corridor: () => null,
+    project: () => null,
+  };
+
+  it('es el mismo <title> de index.html', () => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toContain(`<title>${BASE_TITLE}</title>`);
+  });
+
+  it('con ?stop= empieza con el nombre del paradero', () => {
+    expect(documentTitle(parseView('?stop=gtfs-stop-37477', null), labels)).toBe(`O’Higgins esq. Salas · ${BASE_TITLE}`);
+  });
+
+  it('con ?panel= lleva el nombre del panel, aunque haya una ficha debajo', () => {
+    expect(documentTitle(parseView('?panel=planificador', null), labels)).toBe(`Planificador · ${BASE_TITLE}`);
+    expect(documentTitle(view({ selection: route30, panel: 'card' }), labels)).toBe(`Tarjeta BusApp · ${BASE_TITLE}`);
+  });
+
+  it('sin superficie, o con una que todavía no tiene nombre (micros sin cargar), es el título base', () => {
+    expect(documentTitle(parseView('', null), labels)).toBe(BASE_TITLE);
+    expect(documentTitle(view({ selection: { ...route30, id: 'gtfs-route-1' } }), labels)).toBe(BASE_TITLE);
   });
 });

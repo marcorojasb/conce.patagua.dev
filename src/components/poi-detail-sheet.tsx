@@ -83,9 +83,12 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
             <Crosshair className="size-3.5" />
             Centrar en el mapa
           </Button>
-          <Button size="sm" variant="outline" onClick={() => window.open(osmUrl, '_blank', 'noopener')}>
-            <ExternalLink className="size-3.5" />
-            Ver en OSM
+          <Button asChild size="sm" variant="outline">
+            <a href={osmUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" aria-hidden />
+              Ver en OSM
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
           </Button>
         </div>
       }

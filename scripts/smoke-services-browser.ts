@@ -2565,6 +2565,153 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
   });
 });
 
+// ── Accesibilidad ───────────────────────────────────────────────────────────
+
+/** El <title> de index.html (BASE_TITLE en src/lib/view-state.ts). */
+const BASE_TITLE = 'conce.patagua.dev — Visor del Gran Concepción';
+
+async function waitForTitle(page: Page, test: (title: string) => boolean, label: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  let title = await page.title();
+  while (!test(title) && Date.now() < deadline) {
+    await wait(100);
+    title = await page.title();
+  }
+  if (!test(title)) fail(`${label}; document.title is "${title}"`);
+}
+
+step('A1 movimiento reducido: la ficha entra sin animación', () =>
+  withSession({}, async ({ page }) => {
+    // Segundos de animation-duration de la ficha recién abierta.
+    const duration = async () => {
+      await goto(page, '/?stop=gtfs-stop-37477');
+      const section = surface(page).locator('section').first();
+      await visible(section, 'stop sheet');
+      return section.evaluate((el) => {
+        const value = getComputedStyle(el).animationDuration;
+        return value.endsWith('ms') ? parseFloat(value) / 1000 : parseFloat(value);
+      });
+    };
+    const normal = await duration();
+    if (!(normal >= 0.1)) fail(`The sheet has no entry animation to reduce (${normal} s).`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await duration();
+    if (reduced > 0.00001) fail(`With reduced motion the sheet still animates for ${reduced * 1000} ms (max 0.01 ms).`);
+  }),
+);
+
+step('A2 título del documento: el paradero, la línea o el panel a la vista; el base sin ficha', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    await waitForTitle(page, (t) => t === BASE_TITLE, 'Expected the base title with no surface');
+    const stopName = GTFS_STOPS.find((stop) => stop.id === 'gtfs-stop-37477')?.name ?? fail('No GTFS stop 37477');
+    await goto(page, '/?stop=gtfs-stop-37477');
+    await waitForTitle(page, (t) => t === `${stopName} · ${BASE_TITLE}`, `Expected the title to start with "${stopName}"`);
+    await page.evaluate(() => history.back());
+    await noSurface(page, 'Back closes the stop');
+    await waitForTitle(page, (t) => t === BASE_TITLE, 'Expected the base title after Back');
+    // El nombre de la línea llega con el chunk diferido de micros.
+    await goto(page, '/?route=30QE');
+    await waitForTitle(page, (t) => t.startsWith('30Q/E · '), 'Expected the route in the title');
+    await goto(page, '/?panel=planificador');
+    await waitForTitle(page, (t) => t === `Planificador · ${BASE_TITLE}`, 'Expected the panel in the title');
+  }),
+);
+
+step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambia de texto', () =>
+  withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
+    const live = page.locator('[role="status"][aria-live="polite"]');
+    await visible(page.locator('[data-micros-control]'), 'map overlay');
+    if ((await live.count()) !== 1) fail(`Expected one polite status region before any notice, found ${await live.count()}.`);
+    const handle = await live.elementHandle();
+    if (!handle) fail('No live region handle.');
+    if (!(await handle.evaluate((el) => el.hasAttribute('data-map-live') && el.textContent === ''))) {
+      fail('The polite status region is not the empty MapHints one.');
+    }
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'notice chip');
+    const same = await page.evaluate(
+      (el) =>
+        el.isConnected &&
+        el === document.querySelector('[role="status"][aria-live="polite"]') &&
+        /No hay permiso para usar tu ubicación/.test(el.textContent ?? ''),
+      handle,
+    );
+    if (!same) fail('The notice did not go through the same live region node.');
+    if ((await live.count()) !== 1) fail(`Expected one polite status region with a notice, found ${await live.count()}.`);
+    if ((await page.locator('[data-map-notice][role="status"]').count()) > 0) fail('The notice chip is a live region of its own.');
+  }),
+);
+
+step('A4 enlaces externos: GitHub de la cabecera y OSM de la terminal son enlaces a otra pestaña', () =>
+  withSession({ url: '/?terminal=osm-way-135488014' }, async ({ page }) => {
+    for (const [link, href, label] of [
+      [page.getByRole('banner').getByRole('link', { name: /GitHub/ }), /^https:\/\/github\.com\//, 'GitHub'],
+      [surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/135488014$/, 'OSM'],
+    ] as const) {
+      await visible(link, `${label} link`);
+      const attrs = await link.evaluate((el) => ({
+        href: el.getAttribute('href') ?? '',
+        target: el.getAttribute('target'),
+        rel: el.getAttribute('rel') ?? '',
+        name: el.textContent ?? '',
+      }));
+      if (!href.test(attrs.href) || attrs.target !== '_blank' || !/noopener/.test(attrs.rel)) {
+        fail(`${label} link is not an external link to a new tab: ${JSON.stringify(attrs)}`);
+      }
+      if (!/\(abre en otra pestaña\)/.test(attrs.name)) fail(`${label} link does not say it opens another tab: "${attrs.name}"`);
+    }
+  }),
+);
+
+step('A5 al cerrar el buscador sin elegir, el foco vuelve al botón de la cabecera (Escape, fondo y ×)', async () => {
+  const backToButton = async (page: Page, how: string) => {
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), `palette closed (${how})`);
+    await page
+      .waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Buscar recorrido o paradero', null, {
+        timeout: 5_000,
+      })
+      .catch(async () => {
+        const active = await page.evaluate(() => {
+          const el = document.activeElement;
+          return el ? `${el.tagName} ${el.getAttribute('aria-label') ?? ''}`.trim() : 'none';
+        });
+        fail(`After closing the palette (${how}) focus is on ${active}, not the search button.`);
+      });
+  };
+  await withSession({ url: '/' }, async ({ page }) => {
+    await openPalette(page);
+    await page.keyboard.press('Escape');
+    await backToButton(page, 'Escape');
+    await openPalette(page);
+    await page.mouse.click(12, 888);
+    await backToButton(page, 'backdrop');
+    // Al elegir, la ficha que se abre se queda con el foco.
+    await pickFromPalette(page, '30', /30Q\/E/);
+    await surfaceWith(page, /30Q\/E/, 'route picked from the palette');
+    await wait(400);
+    const onButton = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Buscar recorrido o paradero');
+    if (onButton) fail('Picking a result sent focus back to the search button instead of the sheet.');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await openPalette(page);
+    await page.getByRole('button', { name: 'Cerrar buscador' }).click();
+    await backToButton(page, '×');
+  });
+});
+
+step('A6 riel del mapa: «Centrar Gran Concepción» y «Mostrar mi ubicación» con íconos distintos', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const iconOf = (name: string) =>
+      page.getByRole('button', { name, exact: true }).locator('svg').first().getAttribute('class');
+    const recenter = (await iconOf('Centrar Gran Concepción')) ?? '';
+    const locate = (await iconOf('Mostrar mi ubicación')) ?? '';
+    const lucide = (cls: string) => cls.split(/\s+/).find((c) => c.startsWith('lucide-')) ?? '';
+    if (!lucide(recenter) || lucide(recenter) === lucide(locate) || /crosshair|locate/.test(lucide(recenter))) {
+      fail(`Recenter (${lucide(recenter)}) and my location (${lucide(locate)}) look alike.`);
+    }
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];

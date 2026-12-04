@@ -521,3 +521,15 @@ export function surfaceLabel(state: Pick<ViewState, 'selection' | 'panel'>, labe
       return labels.project(sel.id);
   }
 }
+
+/** El <title> de index.html: la página sin ficha ni panel, y la cola del título de las demás. */
+export const BASE_TITLE = 'conce.patagua.dev — Visor del Gran Concepción';
+
+/**
+ * Título de la pestaña y del historial: lo que está a la vista y, tras él, el
+ * del sitio. Sin superficie (o sin su nombre todavía), el de index.html.
+ */
+export function documentTitle(state: Pick<ViewState, 'selection' | 'panel'>, labels: SurfaceLabels): string {
+  const label = surfaceLabel(state, labels);
+  return label ? `${label} · ${BASE_TITLE}` : BASE_TITLE;
+}

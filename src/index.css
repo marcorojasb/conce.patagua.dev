@@ -99,6 +99,20 @@
   }
 }
 
+/* Movimiento reducido: entradas, transiciones y desplazamientos suaves pasan
+   al instante (el mapa ya vuela sin animar: conce-map.tsx). Los
+   indicadores de carga quedan quietos: cada uno lleva su texto o aria-label. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @layer components {
   /* Tres superficies para todo lo que flota (spec visual §2.2). Opacas y sin
      backdrop-blur: el desenfoque cuesta en cada cuadro de arrastre del mapa en

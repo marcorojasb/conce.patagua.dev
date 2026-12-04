@@ -11,16 +11,17 @@ import {
   CheckCircle2,
   CircleHelp,
   CreditCard,
-  Crosshair,
   Download,
   Ellipsis,
   Gauge,
   ImageDown,
   Layers2,
   Loader2,
+  Maximize,
   Route as RouteIcon,
   RotateCcw,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ import type { LoadableLayer, MapLayerControlProps, MapLayersState, ToolId } from
 interface ToolButton {
   id: ToolId;
   label: string;
-  Icon: typeof Crosshair;
+  Icon: LucideIcon;
 }
 
 const TOOLS: ToolButton[] = [
@@ -438,7 +439,7 @@ export function MapLayerControl({
         <div className={GROUP_CLASS}>
           <Tooltip content="Centrar Gran Concepción" side="left">
             <Button type="button" variant="ghost" size="icon" onClick={onRecenter} aria-label="Centrar Gran Concepción" className={cn(BTN_CLASS, 'rounded-t-lg')}>
-              <Crosshair />
+              <Maximize />
             </Button>
           </Tooltip>
 

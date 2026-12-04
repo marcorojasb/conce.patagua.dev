@@ -8,6 +8,9 @@
 // `history.back()` es asíncrono: mientras no llega su `popstate`, las demás
 // operaciones esperan en una cola, así "cerrar Capas y elegir una línea" en
 // el mismo toque no se pisan.
+//
+// El título del documento (pestaña, historial, marcadores) también sale de
+// aquí: la ficha o el panel a la vista, desde un solo efecto en useNavigation.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
@@ -29,6 +32,7 @@ import { distanceMeters } from '@/lib/geo';
 import { getMapViewport, subscribeMapViewport } from '@/lib/map-viewport';
 import { routePillCode } from '@/lib/route-labels';
 import {
+  documentTitle,
   historyOpFor,
   landingEntries,
   mergeOnPop,
@@ -654,6 +658,12 @@ export function useNavigation(): Navigation {
   useEffect(() => {
     if (routesVersion > 0) resolvePendingRefs();
   }, [routesVersion]);
+  const { selection, panel } = current.state;
+  // Con la versión de rutas: los nombres de las micros llegan en un chunk diferido.
+  useEffect(() => {
+    void routesVersion;
+    document.title = documentTitle({ selection, panel }, SURFACE_LABELS);
+  }, [selection, panel, routesVersion]);
   return useMemo(
     () => ({ ...ACTIONS, state: current.state, flyTo: current.flyTo, invalid: current.invalid }),
     [current],

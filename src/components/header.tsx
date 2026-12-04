@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bus, Github, Moon, PanelLeft, Search, Sun, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -66,14 +66,11 @@ export function AppHeader({
       {children}
 
       <Tooltip content={repoLabel} side="bottom">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => window.open(repoUrl, '_blank', 'noopener')}
-          aria-label={repoLabel}
-          className="shrink-0"
-        >
-          <Github className="size-[18px]" />
+        <Button asChild variant="ghost" size="icon" className="shrink-0">
+          <a href={repoUrl} target="_blank" rel="noopener noreferrer">
+            <Github className="size-[18px]" aria-hidden />
+            <span className="sr-only">{repoLabel} (abre en otra pestaña)</span>
+          </a>
         </Button>
       </Tooltip>
 
@@ -99,6 +96,7 @@ export function Header({
   // Montado desde la primera apertura: conserva lo escrito entre aperturas.
   const [paletteLoaded, setPaletteLoaded] = useState(commandOpen);
   if (commandOpen && !paletteLoaded) setPaletteLoaded(true);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -136,6 +134,7 @@ export function Header({
       onToggleTheme={onToggleTheme}
     >
       <button
+        ref={searchButtonRef}
         type="button"
         onClick={() => setCommandOpen(true)}
         className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
@@ -159,6 +158,7 @@ export function Header({
             onOpenChange={setCommandOpen}
             onSelectRoute={onSelectRoute}
             onSelectStop={onSelectStop}
+            searchButtonRef={searchButtonRef}
           />
         </Suspense>
       )}
