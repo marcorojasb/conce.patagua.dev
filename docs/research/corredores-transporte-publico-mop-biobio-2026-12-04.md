@@ -30,7 +30,7 @@ Pasada sobre las licitaciones de los corredores de buses del MOP ("electrocorred
 | 2026-10-06 | El MOP anuncia la RS del corredor de la Ruta 160 (fecha formal no encontrada); según la prensa, cubre el estudio de ingeniería de detalle | primaria + prensa | comunicado MOP; Diario Concepción |
 | 2026-11-05 | La cartera 2026–2030 de la DGC ya no incluye los corredores | primaria | concesiones.mop.gob.cl/cartera-de-proyectos/ |
 | 2026-11-25 | Radio UdeC informa la RS para la ingeniería de detalle de la Ruta 150 + Tramo II, $4.362 millones, sin la fecha del documento (De Grange había escrito el 29-oct "ya se obtuvieron ambas RS recientemente") | prensa | Radio UdeC; Diario Concepción 29-oct |
-| 2026-11-25 | El Congreso despacha la Ley de Presupuestos 2027; según la prensa, con una glosa que obliga al MOP a informar cada trimestre sobre los tres corredores | prensa | Diario Concepción 25 y 27-nov |
+| 2026-11-25 | El Congreso despacha la Ley de Presupuestos 2027; según la prensa, con una glosa que obliga al MOP a informar cada trimestre sobre los tres corredores, sin asignarles recursos adicionales | prensa | Diario Concepción 25-nov (despacho); 11, 16 y 27-nov (glosa) |
 | 2026-11-30 | Vialidad licita el "Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel": 600 días, ofertas hasta el 27-ene-2027, apertura económica el 10-feb-2027; el portal estima adjudicar el 11-ago-2027 | primaria | Diario Oficial N° 44.612, CVE 2909031; Mercado Público 5048-74-O126 |
 | 2026-12-01 | El seremi MOP espera iniciar la consultoría de la Ruta 160 en marzo de 2027 y publicar las bases de la Ruta 150 + Tramo II antes de fin de mes | prensa | Canal 9 |
 

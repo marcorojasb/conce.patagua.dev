@@ -59,7 +59,8 @@ export default function BiotrenExtensionesProyectos() {
           </>,
           <>
             <strong>Tomé y Carriel Sur</strong>: ideas sin estudio ni
-            recomendación social.
+            recomendación satisfactoria (RS) del Ministerio de Desarrollo
+            Social y Familia (MDSF).
           </>,
           <>
             En ago-2026 los alcaldes de Lota y Penco temieron que la
@@ -128,7 +129,7 @@ export default function BiotrenExtensionesProyectos() {
           <tr>
             <td className="px-3 py-2 font-medium">Tomé</td>
             <td className="px-3 py-2">
-              Sin proyecto de EFE ni recomendación social. Tomé pidió en
+              Sin proyecto de EFE ni RS del MDSF. Tomé pidió en
               nov-2025 extender el beneficio del corredor de bus, no el tren.
             </td>
             <td className="px-3 py-2">Sin cifras.</td>
@@ -172,29 +173,34 @@ export default function BiotrenExtensionesProyectos() {
         </Sources>
         <PendingBanner>
           <strong>Pendiente:</strong> trazado y estaciones de Penco-Lirquén,
-          inversión de Tomé y Carriel Sur, recomendación social (MIDESO) de
-          cada una y si la licitación de consultorías se aprobó en
-          noviembre. Cierre: Ley de Transparencia a EFE Sur y reunión del
+          inversión de Tomé y Carriel Sur, RS del MDSF de cada una y si la
+          licitación de consultorías se aprobó en noviembre. Cierre: Ley de Transparencia a EFE Sur y reunión del
           27-nov.
         </PendingBanner>
       </Section>
 
       <Section title="Tensión con el electrocorredor Ruta 150">
         <p>
-          El alcalde de Penco Víctor Hugo Figueroa advirtió en nov-2022 que
-          el corredor de bus podía "frenar" el tren. La licitación de
-          concesión del corredor no se adjudicó, y desde ago-2026 es obra
-          pública del MOP, vía Vialidad; según la prensa, su diseño tiene RS
-          y su licitación se anunció para diciembre de 2026. No hay
-          licitación de obras. La extensión Penco-Lirquén avanza en
+          En nov-2022 el alcalde de Penco, Víctor Hugo Figueroa, advirtió que
+          con buenos buses por la Ruta 150 "la gran mayoría va a utilizar los
+          buses" y dudó de que Penco sola diera la rentabilidad para un tren
+          con frecuencia razonable (
+          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html">
+            Diario Concepción · 1-nov-2022
+          </SourceLink>
+          ). La licitación de concesión del corredor no se adjudicó, y desde
+          ago-2026 es obra pública del MOP, vía Vialidad. Según Radio UdeC, su
+          ingeniería de detalle tiene RS del MDSF y el seremi MOP anunció su
+          licitación para diciembre de 2026 (
+          <SourceLink href="https://www.radioudec.cl/obras-podrian-comenzar-en-2030-ruta-150-obtiene-rs-y-avanza-hacia-su-ingenieria-de-detalles/">
+            Radio UdeC · 25-nov-2026
+          </SourceLink>
+          ). No hay licitación de obras. La extensión Penco-Lirquén avanza en
           estudios. El detalle del corredor está en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">
             Corredores de Transporte Público MOP
           </a>
-          .{' '}
-          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html">
-            Diario Concepción · 1-nov-2022
-          </SourceLink>
+          .
         </p>
       </Section>
 
@@ -230,7 +236,7 @@ export default function BiotrenExtensionesProyectos() {
             },
             {
               date: '1-nov-2022',
-              event: 'El alcalde de Penco advierte que el corredor MOP Ruta 150 puede frenar la llegada del Biotrén.',
+              event: 'Diario Concepción plantea que el corredor MOP Ruta 150 puede frenar la llegada del Biotrén a Penco; el alcalde duda de que Penco sola rentabilice el tren.',
               source: { href: 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html', label: 'Diario Concepción' },
             },
             {
@@ -289,7 +295,7 @@ export default function BiotrenExtensionesProyectos() {
         </ul>
         <p className="text-[12px] text-muted-foreground">
           Vías de cierre: Ley de Transparencia a EFE Sur, SUBTRANS Biobío y
-          MIDESO; cartas de las municipalidades de Penco, Tomé y Lota.
+          MDSF; cartas de las municipalidades de Penco, Tomé y Lota.
         </p>
         <p className="text-[13px]">
           ¿Tienes bases de las consultorías o la carta Gantt actualizada?

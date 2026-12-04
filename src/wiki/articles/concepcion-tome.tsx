@@ -119,16 +119,6 @@ export default function ConcepcionTome() {
               label: 'Tomé al Día · 12-sep-2026',
             },
           },
-          {
-            date: '4-ago-2026',
-            title: 'Hacienda frena la adjudicación del corredor MOP Ruta 150',
-            detail:
-              'Desde el 6-ago el MOP lo ejecuta como obra pública. Estado actual en la ficha de corredores MOP.',
-            source: {
-              href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml',
-              label: 'BioBioChile · 4-ago-2026',
-            },
-          },
         ]}
       />
 

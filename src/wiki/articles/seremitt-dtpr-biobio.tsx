@@ -73,7 +73,7 @@ export default function SeremittDtprBiobio() {
             date: 'ago-2026',
             title: 'Corredores Ruta 160 y Ruta 150 pasan de concesión a obra pública',
             detail:
-              'El decreto de adjudicación nunca se firmó. El Gobierno anuncia ejecución por Vialidad del MOP; falta confirmar si habrá licitación de obras. Ver Electrocorredores MOP.',
+              'El decreto de adjudicación nunca se firmó. El Gobierno anuncia ejecución por Vialidad del MOP; falta confirmar si habrá licitación de obras. Ver Corredores de Transporte Público MOP del Biobío.',
             source: {
               href: 'https://www.biobiochile.cl/noticias/bbcl-explica/bbcl-explica-notas/2026/08/07/de-concesion-a-obra-publica-el-nuevo-escenario-de-los-corredores-de-transporte-para-gran-concepcion.shtml',
               label: 'BioBioChile · 7-ago-2026',
@@ -100,7 +100,7 @@ export default function SeremittDtprBiobio() {
           <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">licitación Santa Juana</a>,{' '}
           <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>,{' '}
           <a href="/wiki/concepcion-florida" className="underline underline-offset-2">subsidios a Florida</a> y{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP</a>.
+          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>.
         </p>
         <p>
           Distinción clave: <strong>la SEREMITT no licita ni paga
@@ -239,7 +239,7 @@ export default function SeremittDtprBiobio() {
             <td className="px-3 py-2"><a href="/wiki/buspay" className="underline underline-offset-2">Ver</a></td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-medium">Electrocorredores MOP</td>
+            <td className="px-3 py-2 font-medium">Corredores MOP (Rutas 160 y 150)</td>
             <td className="px-3 py-2">Sin adjudicación. Desde ago-2026, anunciado como obra pública por Vialidad del MOP.</td>
             <td className="px-3 py-2"><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Ver</a></td>
           </tr>
@@ -375,7 +375,7 @@ export default function SeremittDtprBiobio() {
           <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: capas subsidiadas sin licitar el troncal.</li>
           <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: corredor privado; solo autorizaciones individuales.</li>
           <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: índice de servicios, con y sin GTFS.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP</a>: infraestructura del MOP; operación de buses coordinada por la SEREMITT.</li>
+          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses coordinada por la SEREMITT.</li>
           <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: integración intermodal con EFE.</li>
           <li><a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>: feed estático que publica la DTPR.</li>
           <li><a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Subsidio Ley 20.378</a>: el marco de financiamiento.</li>
