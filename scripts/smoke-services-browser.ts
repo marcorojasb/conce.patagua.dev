@@ -2246,6 +2246,51 @@ step('R2 tarifa: las fechas de la nota no se cortan en el guion, de 320 a 440 px
   }),
 );
 
+// Marcha blanca del pago electrónico: 1-12-2026 a 28-02-2027 (src/lib/bus-payment.ts).
+const MARCHA_BLANCA_DAY_4 = '2026-12-04T10:30:00-03:00';
+
+step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tarjeta BusApp, no en el Biotrén ni en la 302', () =>
+  withSession({ url: '/?route=30QE', clock: MARCHA_BLANCA_DAY_4 }, async ({ page }) => {
+    const label = 'Marcha blanca: día 4 de 90; efectivo hasta el 28-02-2027';
+    const fare = page.locator('[data-fare-busapp="mixed"]');
+    await visible(fare.getByRole('img', { name: label, exact: true }), '30QE payment timeline');
+    await visible(fare.getByText('quedan 87 días', { exact: true }), '30QE days left');
+    if ((await fare.locator('[data-fare-cash-days]').count()) > 0) fail('87 days left already shows the last-two-weeks warning.');
+    // El cronograma no se repite en viñetas dentro de «Cómo pagar».
+    await fare.locator('details').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    if (/Marcha blanca del/i.test(await fare.innerText())) fail('«Cómo pagar» repeats the payment schedule next to the timeline.');
+    // Tomé cobra por tramo: validar al subir y al bajar, a la vista y no en la nota plegada.
+    await goto(page, '/?route=401');
+    const tome = page.locator('[data-fare-busapp="mixed"]');
+    await visible(tome.getByRole('img', { name: label, exact: true }), '401 payment timeline');
+    const validation = tome.getByText(/valida al subir y otra vez al bajar/);
+    await visible(validation, '401 validation line');
+    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation line is folded inside «Cómo pagar».');
+    for (const code of ['L1', '302']) {
+      await goto(page, `/?route=${code}`);
+      await visible(surface(page).getByText('Tarifa', { exact: true }), `${code} fare card`);
+      if ((await page.locator('[data-payment-timeline]').count()) > 0) fail(`${code} shows the BusApp payment timeline.`);
+    }
+    await goto(page, '/?panel=tarjeta');
+    await visible(page.locator('[data-busapp-card]').getByRole('img', { name: label, exact: true }), 'card tool payment timeline');
+  }),
+);
+
+step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-2027, solo la línea de la etapa', async () => {
+  await withSession({ url: '/?route=30QE', clock: '2027-02-20T10:30:00-03:00' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp="mixed"]');
+    await visible(fare.getByRole('img', { name: 'Marcha blanca: día 82 de 90; efectivo hasta el 28-02-2027', exact: true }), 'timeline on day 82');
+    await visible(fare.getByText('quedan 9 días', { exact: true }), '9 days left');
+    const days = await fare.locator('[data-fare-cash-days]').getAttribute('data-fare-cash-days');
+    if (days !== '9') fail(`Expected data-fare-cash-days="9" on 20-02-2027, got ${days}.`);
+  });
+  await withSession({ url: '/?route=30QE', clock: '2027-03-01T10:30:00-03:00' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp="electronic"]');
+    await visible(fare.getByText('Solo pago electrónico: ya no se recibe efectivo.', { exact: true }), 'electronic-only phase line');
+    if ((await page.locator('[data-payment-timeline]').count()) > 0) fail('The payment timeline is still shown after the cash period.');
+  });
+});
+
 const FUTURE_PROJECT = FUTURE_PROJECTS[0];
 // El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
 const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];

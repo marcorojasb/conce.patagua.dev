@@ -10,6 +10,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ExternalLink, Loader2, MapPin, ShieldCheck, Wallet } from 'lucide-react';
+import { PaymentTimeline } from '@/components/payment-timeline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
@@ -113,6 +114,8 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
   const [editing, setEditing] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' });
   const [canLookup, setCanLookup] = useState(false);
+  // El día de la marcha blanca basta con el de la apertura del panel.
+  const [now] = useState(() => new Date());
 
   useEffect(() => {
     let cancelled = false;
@@ -135,6 +138,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
   return (
     <div className="space-y-4 text-[12px]" data-busapp-card={card ? 'set' : 'empty'}>
+      <PaymentTimeline now={now} />
       <section aria-label="Tu tarjeta">
         {/* Con el formulario a la vista, su rótulo ("Número de la tarjeta") hace de título. */}
         {!showForm && <SectionLabel>Tu tarjeta</SectionLabel>}

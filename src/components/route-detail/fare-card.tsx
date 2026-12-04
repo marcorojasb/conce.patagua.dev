@@ -1,4 +1,5 @@
-import { Clock, CreditCard, MapPin } from 'lucide-react';
+import { CreditCard, MapPin } from 'lucide-react';
+import { PaymentTimeline } from '@/components/payment-timeline';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -20,13 +21,9 @@ const START = formatIsoDate(BUS_PAYMENT_START);
 const CASH_LAST_DAY = formatIsoDate(BUS_CASH_LAST_DAY);
 const ELECTRONIC_ONLY = formatIsoDate(BUS_ELECTRONIC_ONLY_FROM);
 
-/** La línea de la etapa del cronograma: corta, para que la tarifa plegada quepa en cuatro líneas. */
-function phaseLine(phase: BusPaymentPhase, cashDays: number | null): string {
-  if (cashDays === 1) return 'Último día con efectivo a bordo.';
-  if (cashDays != null) return `Quedan ${cashDays} días con efectivo a bordo.`;
-  if (phase === 'electronic') return 'Solo pago electrónico: ya no se recibe efectivo.';
-  if (phase === 'mixed') return `Efectivo a bordo hasta el ${CASH_LAST_DAY}.`;
-  return `Pago electrónico desde el ${START}.`;
+/** Antes y después de la marcha blanca, una línea; durante, el calendario (PaymentTimeline). */
+function phaseLine(phase: Exclude<BusPaymentPhase, 'mixed'>): string {
+  return phase === 'electronic' ? 'Solo pago electrónico: ya no se recibe efectivo.' : `Pago electrónico desde el ${START}.`;
 }
 
 /**
@@ -57,21 +54,25 @@ const linkClass =
 function BusappHowToPay({
   fare,
   phase,
-  cashDays,
+  now,
   onShowRecharge,
 }: {
   fare: Fare;
   phase: BusPaymentPhase;
-  /** En las dos últimas semanas con efectivo, cuántos días quedan (hoy incluido). */
-  cashDays: number | null;
+  now: Date;
   onShowRecharge: () => void;
 }) {
   return (
     <div className="mt-1 text-[12px] leading-snug" data-fare-busapp={phase}>
-      <p className={cashDays != null ? 'font-medium' : undefined} data-fare-cash-days={cashDays ?? undefined}>
-        {cashDays != null && <Clock className="mr-1 inline size-3 -translate-y-px text-stale" aria-hidden />}
-        {phaseLine(phase, cashDays)}
-      </p>
+      {phase === 'mixed' ? (
+        // data-fare-cash-days: en las dos últimas semanas con efectivo, cuántos días quedan (hoy incluido).
+        <div className="mt-2" data-fare-cash-days={cashDaysLeft(now) ?? undefined}>
+          <PaymentTimeline now={now} />
+        </div>
+      ) : (
+        <p>{phaseLine(phase)}</p>
+      )}
+      {fare.validation && <p className="mt-1">{fare.validation}</p>}
       <div className="flex flex-wrap items-center gap-x-4">
         <button type="button" onClick={() => onShowRecharge()} className={linkClass}>
           <MapPin className="size-3" aria-hidden />
@@ -87,7 +88,7 @@ function BusappHowToPay({
           Cómo pagar
         </DisclosureSummary>
         <ul className="mt-0.5 list-disc space-y-0.5 pl-9">
-          {phase !== 'electronic' && (
+          {phase === 'cash-only' && (
             <li>
               Marcha blanca del {START} al {CASH_LAST_DAY}: efectivo o pago electrónico. Desde el {ELECTRONIC_ONLY},
               solo pago electrónico.
@@ -132,7 +133,7 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
         )}
       </div>
       {fare.busapp ? (
-        <BusappHowToPay fare={fare} phase={phase} cashDays={cashDaysLeft(now)} onShowRecharge={onShowRecharge} />
+        <BusappHowToPay fare={fare} phase={phase} now={now} onShowRecharge={onShowRecharge} />
       ) : (
         <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
           <FareNote note={fare.note} />

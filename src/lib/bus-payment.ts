@@ -23,12 +23,32 @@ export function busPaymentPhase(now: Date): BusPaymentPhase {
   return 'electronic';
 }
 
+/** Días entre dos fechas "YYYY-MM-DD" (b − a). */
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** Días de la marcha blanca, el primero y el último incluidos. */
+const MIXED_DAYS = daysBetween(BUS_PAYMENT_START, BUS_CASH_LAST_DAY) + 1;
+
+export interface CashPeriodProgress {
+  /** Día de la marcha blanca que es hoy, desde 1. */
+  day: number;
+  totalDays: number;
+  /** Días con efectivo a bordo que quedan, hoy incluido. */
+  daysLeft: number;
+}
+
+/** En qué día de la marcha blanca va hoy; null antes y después de ella. */
+export function cashPeriodProgress(now: Date): CashPeriodProgress | null {
+  if (busPaymentPhase(now) !== 'mixed') return null;
+  const day = daysBetween(BUS_PAYMENT_START, chileDate(now)) + 1;
+  return { day, totalDays: MIXED_DAYS, daysLeft: MIXED_DAYS - day + 1 };
+}
+
 /** Desde cuántos días antes del fin del efectivo la tarifa lo avisa. */
 const CASH_WARNING_DAYS = 14;
 
 /** Días con efectivo a bordo que quedan, hoy incluido, en las dos últimas semanas de la marcha blanca; null fuera de ellas. */
 export function cashDaysLeft(now: Date): number | null {
-  if (busPaymentPhase(now) !== 'mixed') return null;
-  const days = Math.round((Date.parse(BUS_CASH_LAST_DAY) - Date.parse(chileDate(now))) / 86_400_000) + 1;
-  return days <= CASH_WARNING_DAYS ? days : null;
+  const progress = cashPeriodProgress(now);
+  return progress && progress.daysLeft <= CASH_WARNING_DAYS ? progress.daysLeft : null;
 }
