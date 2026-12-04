@@ -7,10 +7,12 @@ import { cn } from '@/lib/utils';
  * respaldo de `scroll-fade-y` (index.css) donde no hay animation-timeline
  * (Safari, Firefox): ahí el degradado de abajo sale solo con "false". Se
  * recalcula al desplazarse y cuando cambia el alto del área o de su contenido
- * (la hoja cambia de altura, se abre un desplegable) sin desplazarse.
+ * (la hoja cambia de altura, se abre un desplegable) sin desplazarse. Solo en
+ * las áreas con ese degradado: en las demás nadie lee la marca.
  */
-function useAtEndFlag(viewportRef: React.RefObject<HTMLDivElement | null>) {
+function useAtEndFlag(viewportRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
   React.useEffect(() => {
+    if (!enabled) return undefined;
     const viewport = viewportRef.current;
     const root = viewport?.parentElement;
     if (!viewport || !root) return undefined;
@@ -32,7 +34,7 @@ function useAtEndFlag(viewportRef: React.RefObject<HTMLDivElement | null>) {
       viewport.removeEventListener('scroll', mark);
       resize.disconnect();
     };
-  }, [viewportRef]);
+  }, [viewportRef, enabled]);
 }
 
 export const ScrollArea = React.forwardRef<
@@ -40,7 +42,7 @@ export const ScrollArea = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
 >(({ className, children, ...props }, ref) => {
   const viewportRef = React.useRef<HTMLDivElement>(null);
-  useAtEndFlag(viewportRef);
+  useAtEndFlag(viewportRef, className?.split(/\s+/).includes('scroll-fade-y') ?? false);
   return (
     <ScrollAreaPrimitive.Root
       ref={ref}

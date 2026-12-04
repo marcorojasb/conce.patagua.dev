@@ -372,15 +372,6 @@
   height: 12px;
   border-radius: 999px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-  transition: transform 120ms ease;
-}
-/* Los :hover de los marcadores van con la consulta del zoom: tras tocar uno
-   en el teléfono, el agrandado no queda pegado. Las consultas no suman
-   especificidad, así que cada .is-active sigue después de su :hover. */
-@media (hover: hover) and (pointer: fine) {
-  .stop-marker:hover {
-    transform: scale(1.35);
-  }
 }
 /* Paradero elegido: siempre neutro (no el color de una de sus líneas), con
    aro del fondo y halo. 14 px dentro del ícono de 12: margin -1 lo centra. */
@@ -393,7 +384,6 @@
   box-shadow:
     0 0 0 2px hsl(var(--foreground) / 0.35),
     0 1px 3px rgba(0, 0, 0, 0.35);
-  transform: none;
 }
 
 /* Paradero de "Cerca de ti": el punto va sobre el paradero (ancla del ícono)
@@ -434,6 +424,9 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
   transition: transform 120ms ease;
 }
+/* Los :hover de los marcadores van con la consulta del zoom: tras tocar uno
+   en el teléfono, el agrandado no queda pegado. Las consultas no suman
+   especificidad, así que cada .is-active sigue después de su :hover. */
 @media (hover: hover) and (pointer: fine) {
   .terminal-marker:hover {
     transform: scale(1.12);

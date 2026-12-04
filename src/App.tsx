@@ -110,7 +110,8 @@ function invalidNoticeText(ref: InvalidRef): string {
  * reemplaza a los otros con acción, así nunca queda a la vista un deshacer
  * de un estado que ya cambió. Uno con el mismo texto que el que está a la
  * vista (otro intento de ubicación sin permiso) lo reemplaza: vuelve a contar
- * los 8 s y a anunciarse ahora, no cuando se cierre el primero.
+ * los 8 s y a anunciarse ahora, no cuando se cierre el primero. Si el mismo
+ * texto espera en la cola, se queda solo el nuevo, al final.
  */
 function useNotices() {
   const [queue, setQueue] = useState<MapNotice[]>([]);
@@ -119,8 +120,9 @@ function useNotices() {
     nextId.current += 1;
     const notice: MapNotice = { id: nextId.current, text, action };
     setQueue((q) => {
-      const rest = action ? q.filter((n) => !n.action) : q;
-      return rest[0]?.text === text ? [notice, ...rest.slice(1)] : [...rest, notice];
+      const kept = action ? q.filter((n) => !n.action) : q;
+      const rest = kept.filter((n) => n.text !== text);
+      return kept[0]?.text === text ? [notice, ...rest] : [...rest, notice];
     });
   }, []);
   const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);

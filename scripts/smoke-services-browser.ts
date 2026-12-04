@@ -3053,6 +3053,34 @@ step('U1 táctil: tras tocar un terminal o un lugar, el dedo encima no deja el m
       const transform = await marker.evaluate((el) => getComputedStyle(el).transform);
       if (transform !== 'none') fail(`A ${label} marker under the finger is scaled on a touch screen: ${transform}.`);
     }
+    // Los :hover de todos los marcadores van con la misma consulta, también los
+    // que no se tocan arriba: calidad del aire (pide SINCA) y los pines
+    // interurbanos (fuera de la vista inicial).
+    const rules = await page.evaluate(() => {
+      const hover = /\.(terminal-marker|poi-marker|aq-marker|interurban-pin|stop-marker):hover/;
+      const found: string[] = [];
+      const loose: string[] = [];
+      const walk = (list: CSSRuleList, media: string | null) => {
+        for (const rule of Array.from(list)) {
+          if (rule instanceof CSSMediaRule) walk(rule.cssRules, rule.conditionText);
+          else if (rule instanceof CSSStyleRule && hover.test(rule.selectorText)) {
+            found.push(rule.selectorText);
+            if (!media || !/hover:\s*hover/.test(media) || !/pointer:\s*fine/.test(media)) loose.push(`${rule.selectorText} @ ${media ?? 'no media query'}`);
+          }
+        }
+      };
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          walk(sheet.cssRules, null);
+        } catch {
+          // Hoja de otro origen: no se puede leer (si fuera index.css, falta su :hover y falla abajo).
+        }
+      }
+      return { found, loose };
+    });
+    const missing = ['terminal-marker', 'poi-marker', 'aq-marker', 'interurban-pin'].filter((name) => !rules.found.some((s) => s.includes(`.${name}:hover`)));
+    if (missing.length > 0) fail(`No :hover rule found for ${missing.join(', ')}: ${rules.found.join(' | ')}.`);
+    if (rules.loose.length > 0) fail(`Marker :hover rules outside (hover: hover) and (pointer: fine): ${rules.loose.join(' | ')}.`);
   }),
 );
 
