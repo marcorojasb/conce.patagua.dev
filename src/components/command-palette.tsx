@@ -108,12 +108,16 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
         placeholder="Buscar recorridos, paraderos…"
         className="max-sm:pr-10"
       />
-      {/* A pantalla completa no queda fondo que tocar para salir. */}
+      {/* A pantalla completa no queda fondo que tocar para salir. El Enter
+          se queda en el botón: en la raíz de cmdk abriría el resultado activo. */}
       <Button
         type="button"
         variant="ghost"
         size="icon"
         onClick={() => setCommandOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.stopPropagation();
+        }}
         aria-label="Cerrar buscador"
         className="absolute right-0 top-0 text-muted-foreground hover:text-foreground sm:hidden"
       >

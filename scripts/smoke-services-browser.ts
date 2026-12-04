@@ -1200,6 +1200,17 @@ step('S20 ⌘K en el teléfono: pantalla completa, la lista al alto que queda y 
     // Sin fondo que tocar, se sale con el botón de cerrar.
     await dialog.getByRole('button', { name: 'Cerrar buscador' }).click();
     await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), 'palette closed with its close button');
+    // Con teclado (Tab desde el campo y Enter) también cierra, sin abrir el primer resultado.
+    const input = await openPalette(page);
+    await input.fill('30');
+    await visible(page.locator('[cmdk-item]').first(), 'route results for "30"');
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
+    if (focused !== 'Cerrar buscador') fail(`Tab from the palette input lands on "${focused}", not on the close button.`);
+    await page.keyboard.press('Enter');
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), 'palette closed with Enter on its close button');
+    await noSurface(page, 'Enter on the close button opens no result');
+    if (new URL(page.url()).search) fail(`Enter on the close button changed the URL to ${page.url()}.`);
   }),
 );
 
