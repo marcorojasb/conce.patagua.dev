@@ -568,7 +568,8 @@ export function MicrosControl({
       data-mode={mode}
       className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-[12px] md:w-80"
     >
-      <div className="p-1">
+      {/* En el teléfono 2 px de margen: con segmentos de 40 px la fila sigue en 52 px. */}
+      <div className="p-0.5 md:p-1">
         {desktop && (
           <SectionLabel className="mb-1 px-1.5 pt-1">
             <span aria-hidden>Micros en el mapa</span>

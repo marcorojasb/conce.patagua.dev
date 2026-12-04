@@ -20,6 +20,16 @@
     --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
+    /* --destructive es el relleno del botón; como texto o ícono sobre el fondo
+       queda bajo AA (3,8:1 en claro, 2:1 en oscuro). text-destructive lee
+       este (tailwind.config.js). */
+    --destructive-text: 0 72% 45%;
+    /* Opción elegida de SegmentedControl y pestaña activa, sobre el riel
+       --muted. En claro, blanco; en oscuro un gris que se despega del riel
+       (en oscuro --muted y --accent son el mismo gris). -muted es el texto
+       secundario dentro de la elegida (AA sobre ella en ambos temas). */
+    --control-selected: 0 0% 100%;
+    --control-selected-muted: 240 3.8% 46.1%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* Darkened from `240 5% 64.9%` (~2.6:1 against white, failed WCAG 1.4.11
@@ -56,6 +66,9 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
+    --destructive-text: 0 84% 70%;
+    --control-selected: 240 5.2% 33.9%;
+    --control-selected-muted: 240 4.9% 83.9%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;

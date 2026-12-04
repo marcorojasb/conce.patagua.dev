@@ -2,6 +2,11 @@
 export default {
   darkMode: ['class'],
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // hover: solo con un puntero que de verdad pasa por encima: en pantallas
+  // táctiles el :hover queda pegado tras tocar (dos opciones parecen elegidas).
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       fontFamily: {
@@ -47,6 +52,17 @@ export default {
         origin: 'hsl(var(--origin) / <alpha-value>)',
         destination: 'hsl(var(--destination) / <alpha-value>)',
         'map-land': 'hsl(var(--map-land) / <alpha-value>)',
+        'control-selected': {
+          DEFAULT: 'hsl(var(--control-selected) / <alpha-value>)',
+          muted: 'hsl(var(--control-selected-muted) / <alpha-value>)',
+        },
+      },
+      // text-destructive (texto e íconos sobre el fondo) usa --destructive-text;
+      // bg-destructive sigue siendo el relleno del botón (index.css).
+      textColor: {
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive-text) / <alpha-value>)',
+        },
       },
       // Objetivo táctil mínimo en móvil (40 px).
       minHeight: {

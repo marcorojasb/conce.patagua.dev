@@ -1,6 +1,8 @@
 // Selector de opciones en fila (Horario / GPS en vivo, Mis líneas / Toda la red,
-// filtros, sentido). Un riel gris con la opción elegida en blanco, con sombra y
-// en negrita: la elección se ve por forma y peso, no solo por color.
+// filtros, sentido). Un riel gris con la opción elegida en --control-selected
+// (blanco en claro, un gris más claro que el riel en oscuro), con sombra y en
+// negrita: la elección se ve por forma y peso, no solo por color. La pestaña
+// activa de TabsTrigger usa la misma receta.
 //
 // - variant 'radio': una sola elección (patrón radiogroup de ARIA): un solo
 //   tab stop, flechas para moverse y elegir.
@@ -15,7 +17,7 @@ export interface SegmentedOption<T extends string> {
   label: ReactNode;
   /** Nombre accesible; sin él, el nombre sale del contenido visible. */
   name?: string;
-  /** Segunda línea corta (11 px), solo en la opción elegida. */
+  /** Segunda línea corta (11 px), solo en la opción elegida (en --control-selected-muted). */
   meta?: ReactNode;
   icon?: ReactNode;
   title?: string;
@@ -87,12 +89,13 @@ export function SegmentedControl<T extends string>({
             tabIndex={radio ? (option.value === focusable ? 0 : -1) : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 transition-colors focus-ring',
-              size === 'md' ? 'min-h-9 text-[13px] md:min-h-7' : 'min-h-9 text-xs md:min-h-6',
+              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring',
+              // 40 px de alto en el teléfono, como todo objetivo táctil.
+              size === 'md' ? 'min-h-10 text-[13px] md:min-h-7' : 'min-h-10 text-xs md:min-h-6',
               showMeta ? 'justify-start py-1 text-left' : 'justify-center',
               fit === 'equal' ? 'min-w-0 flex-1' : checked ? 'min-w-0 flex-[1_1_auto]' : 'flex-none',
               checked
-                ? 'bg-background font-semibold text-foreground shadow-sm ring-1 ring-black/5 dark:bg-accent dark:ring-white/10'
+                ? 'bg-control-selected font-semibold text-foreground shadow-sm ring-1 ring-black/5 dark:ring-white/15'
                 : 'font-medium text-muted-foreground hover:text-foreground',
             )}
           >
@@ -104,7 +107,7 @@ export function SegmentedControl<T extends string>({
             {showMeta ? (
               <span className="min-w-0">
                 <span className="block leading-tight">{option.label}</span>
-                <span id={metaId} className="block truncate text-[11px] font-normal leading-tight text-muted-foreground">
+                <span id={metaId} className="block truncate text-[11px] font-normal leading-tight text-control-selected-muted">
                   {option.meta}
                 </span>
               </span>

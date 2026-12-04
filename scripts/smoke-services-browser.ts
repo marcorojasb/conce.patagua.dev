@@ -1639,6 +1639,103 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
   }),
 );
 
+/** Luminancia relativa (WCAG) de un color computado: "rgb(82, 82, 91)". */
+function luminance(color: string): number {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((c) => {
+    const v = Number(c) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const computed = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { color: s.color, background: s.backgroundColor };
+  });
+
+/** Segmentos (SegmentedControl) y pestañas a la vista con menos de 40 px de alto. */
+function shortControls(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[role="tab"], [role="radiogroup"] > [role="radio"], [role="group"] > button[aria-pressed]')]
+      .filter((el) => el.checkVisibility())
+      .flatMap((el) => {
+        const { height } = el.getBoundingClientRect();
+        const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+        return height < 39.5 ? [`«${name}» ${height.toFixed(1)} px`] : [];
+      }),
+  );
+}
+
+step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
+  withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
+    // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      fail('The touch context reports a hover-capable fine pointer.');
+    }
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await visible(sentido, '401 direction group');
+    const both = sentido.getByRole('button', { name: 'Ambos' });
+    const toConcepcion = sentido.getByRole('button', { name: /Concepción$/ });
+    const toTome = sentido.getByRole('button', { name: /Tomé$/ });
+    const short: string[] = [];
+    short.push(...(await shortControls(page)));
+    await page.getByRole('tab', { name: 'Horarios' }).tap();
+    await visible(page.getByRole('group', { name: 'Día de la semana' }), 'day selector in Horarios');
+    short.push(...(await shortControls(page)));
+    await page.getByRole('tab', { name: 'Info' }).tap();
+
+    // Tocar un sentido y volver a "Ambos": el sentido tocado no queda marcado
+    // (el dedo sobre él deja el :hover, como en un teléfono).
+    await toConcepcion.tap();
+    await visible(sentido.getByRole('button', { name: /Concepción$/, pressed: true }), '401 → Concepción pressed');
+    await both.tap();
+    await visible(sentido.getByRole('button', { name: 'Ambos', pressed: true }), '"Ambos" pressed again');
+    await toConcepcion.hover();
+    await wait(300);
+    const [concepcion, tome] = [await computed(toConcepcion), await computed(toTome)];
+    if (concepcion.color !== tome.color || concepcion.background !== tome.background) {
+      fail(`Sticky hover after tapping: Concepción ${JSON.stringify(concepcion)} vs Tomé ${JSON.stringify(tome)}.`);
+    }
+    const lightSelected = await computed(both);
+    if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
+
+    // En oscuro la elegida (segmento y pestaña, la misma receta) se ve más clara que el riel.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload({ waitUntil: 'load' });
+    await visible(both, '401 direction group in dark');
+    if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) fail('Dark scheme did not apply.');
+    await wait(300);
+    const selected = await computed(both);
+    const rail = await computed(sentido);
+    const tab = await computed(page.getByRole('tab', { name: 'Info' }));
+    if (contrast(selected.background, rail.background) < 1.8) {
+      fail(`Dark chosen segment ${selected.background} vs rail ${rail.background}: ${contrast(selected.background, rail.background).toFixed(2)}:1 (min 1.8).`);
+    }
+    if (tab.background !== selected.background) fail(`Dark active tab ${tab.background} differs from the chosen segment ${selected.background}.`);
+
+    // Fuera de la ficha: el alcance del Horario y los filtros de la barra lateral.
+    await goto(page, '/');
+    const meta = page.locator('[data-micros-meta]');
+    await visible(meta, 'micros meta in dark');
+    const chosen = page.getByRole('radio', { name: 'Horario' });
+    const metaContrast = contrast((await computed(meta)).color, (await computed(chosen)).background);
+    if (metaContrast < 4.5) fail(`Micros meta on the chosen option is ${metaContrast.toFixed(2)}:1 in dark (min 4.5).`);
+    await page.getByRole('button', { name: 'Estado de las micros' }).tap();
+    await visible(page.getByRole('radiogroup', { name: 'Qué micros estimar' }), '"Qué micros estimar"');
+    short.push(...(await shortControls(page)));
+    await page.getByRole('button', { name: 'Mostrar u ocultar barra lateral' }).tap();
+    await visible(page.getByRole('group', { name: 'Filtrar la lista' }), 'sidebar filters');
+    short.push(...(await shortControls(page)));
+    if (short.length > 0) fail(`Segments or tabs under 40 px at 390 px: ${[...new Set(short)].join(', ')}`);
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1656,7 +1753,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, services, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);
