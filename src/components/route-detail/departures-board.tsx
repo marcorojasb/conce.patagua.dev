@@ -71,9 +71,12 @@ export function DeparturesBoard({
   const boardRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
   const today = nowMinutes === null ? null : Math.floor(nowMinutes);
-  // Con dos bloques, la próxima del primero que tenga una es la que se lleva a la vista.
-  const scrollTarget = blocks.find(({ departures }) => today !== null && departures.minutes.some((m) => m >= today));
-  const scrollKey = scrollTarget?.direction.key ?? null;
+  // Bloques con próxima hoy: al cambiar (sentido, día) se vuelve a llevar a la vista.
+  const scrollKey =
+    blocks
+      .filter(({ departures }) => today !== null && departures.minutes.some((m) => m >= today))
+      .map(({ direction }) => direction.key)
+      .join(' ') || null;
   const sources = [...new Set(blocks.map(({ departures }) => departures.sourceLabel))];
 
   // Al abrir, al cambiar de sentido o al volver a hoy, no con cada minuto.
@@ -96,20 +99,25 @@ export function DeparturesBoard({
       if (sheet && !desktop.matches && sheet.dataset.snap !== 'full') return;
       stop();
       // Se busca ahora y no al montar: el minuto pudo pasar o el sentido cambiar mientras tanto.
-      const block = [...board.querySelectorAll<HTMLElement>('[data-board-block]')].find(
-        (el) => el.dataset.boardBlock === scrollKey,
-      );
-      const row = block?.querySelector('[aria-current="time"]')?.closest('tr');
-      const head = block?.querySelector('[data-board-head]')?.getBoundingClientRect();
-      if (!block || !row || !head) return;
       const view = viewport.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      // Si ya se ve entera (bajo el encabezado, si está pegado), no se mueve nada.
-      if (box.top >= Math.max(view.top, head.bottom) && box.bottom <= view.bottom) return;
+      const all = [...board.querySelectorAll<HTMLElement>('[data-board-block]')].flatMap((block) => {
+        const row = block.querySelector('[aria-current="time"]')?.closest('tr');
+        const head = block.querySelector('[data-board-head]')?.getBoundingClientRect();
+        const blockTop = block.getBoundingClientRect().top;
+        return row && head ? [{ row, box: row.getBoundingClientRect(), head, blockTop }] : [];
+      });
+      // Apilados cuenta el primer bloque con próxima; en dos columnas, los dos.
+      const firstTop = Math.min(...all.map((t) => t.blockTop));
+      const targets = all.filter((t) => t.blockTop - firstTop < 1);
+      // Si se ven enteras (bajo su encabezado, si está pegado), no se mueve nada.
+      const seen = ({ box, head }: (typeof all)[number]) =>
+        box.top >= Math.max(view.top, head.bottom) && box.bottom <= view.bottom;
+      if (targets.length === 0 || targets.every(seen)) return;
+      // Manda la más alta: en dos columnas la otra queda más abajo, a la vista.
+      const { row, box, head, blockTop } = targets.reduce((a, b) => (b.box.top < a.box.top ? b : a));
       // El bloque desde su encabezado si caben la próxima y una fila más sobre
       // el degradado de abajo; si no, la próxima bajo el encabezado pegado,
       // con la fila anterior.
-      const blockTop = block.getBoundingClientRect().top;
       const before = row.previousElementSibling?.getBoundingClientRect().height ?? 0;
       const delta =
         box.bottom + box.height - blockTop <= view.height - FADE_PX

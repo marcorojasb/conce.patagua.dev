@@ -948,6 +948,7 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
 // solo el viewport de la pestaña.
 const WEDNESDAY_0830 = '2026-05-20T08:30:00-04:00';
 const WEDNESDAY_1200 = '2026-05-20T12:00:00-04:00';
+const WEDNESDAY_1800 = '2026-05-20T18:00:00-04:00';
 const SATURDAY_1000 = '2026-05-23T10:00:00-04:00';
 
 function departuresBoard(page: Page): Locator {
@@ -1072,6 +1073,23 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       }
     },
   );
+  // En dos columnas (escritorio, Biotrén a las 18:00) las filas de cada sentido
+  // no van parejas: se desplaza por la próxima más alta y la otra queda a la vista.
+  await withSession({ url: '/?route=L2&tab=horarios', clock: WEDNESDAY_1800, playwrightClock: true }, async ({ page }) => {
+    const board = departuresBoard(page);
+    await visible(board.locator('table').nth(1), 'L2 board with both directions at 18:00');
+    await settledScroll(board);
+    const hidden = await board.evaluate((el) => {
+      const view = el.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      return [...el.querySelectorAll('[data-board-block]')].flatMap((block) => {
+        const next = block.querySelector('[aria-current="time"]')?.closest('tr')?.getBoundingClientRect();
+        const head = block.querySelector('[data-board-head]')!.getBoundingClientRect();
+        const seen = !!next && next.top >= head.bottom - 1 && next.bottom <= view.bottom;
+        return seen ? [] : [block.getAttribute('data-board-block')];
+      });
+    });
+    if (hidden.length > 0) fail(`L2 at 18:00: the next train of ${hidden.join(', ')} is out of view or under its header.`);
+  });
   // A 390 px: los bloques apilados caben, cada hora mide 32 px o más, y al
   // expandir la hoja la próxima queda en el viewport sin mover nada más.
   await withSession(
