@@ -25,16 +25,20 @@ import { RouteBadge } from '@/components/route-badge';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
+import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
+import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
-import { endsAt, operatorListRoutesAt } from '@/lib/stop-services';
+import { endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
 import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode } from '@/realtime/live-arrivals';
 import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
+
+const SHEET_CLOCK_MS = 30_000;
 
 /** stop_id del GTFS ("gtfs-stop-37520" → "37520"); Biotrén y paraderos OSM no tienen. */
 function gtfsStopCode(stopId: string): string | null {
@@ -87,6 +91,11 @@ export function StopDetailSheet({
   // La frecuencia por hora solo existe para paraderos del GTFS.
   const freqStopId = gtfsStopCode(stop.id) ? stop.id : null;
   const frequency = useStopFrequency(freqStopId);
+  // Solo los paraderos GTFS con micros necesitan el chunk de ventanas.
+  const windows = useStopServiceWindows(freqStopId && routes.some((r) => r.id.startsWith('gtfs-route-')) ? stop.id : null);
+  // Un reloj para toda la ficha: las pasadas programadas y la hora de la tira
+  // siguen a la hora mientras está abierta.
+  const now = useClock(SHEET_CLOCK_MS);
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
   const hasRoutes = stop.routes.length > 0;
@@ -146,7 +155,7 @@ export function StopDetailSheet({
 
       {hasRoutes ? (
         <>
-          <NextStopServicesBlock stopId={stop.id} routes={routes} enabled />
+          <NextStopServicesBlock stopId={stop.id} routes={routes} windows={windows} now={now} />
           <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
         </>
       ) : (
@@ -164,6 +173,8 @@ export function StopDetailSheet({
         hourly={frequency.hourly}
         loading={frequency.loading}
         showEmpty={!!freqStopId && hasRoutes}
+        windows={windows}
+        now={now}
       />
 
       {hasAbout && wikidata && (
@@ -376,6 +387,8 @@ function FrequencyBlock({
   hourly,
   loading,
   showEmpty,
+  windows,
+  now,
 }: {
   stopId: string;
   routes: Route[];
@@ -383,11 +396,27 @@ function FrequencyBlock({
   loading: boolean;
   /** Avisar que falta el dato (paradero GTFS con recorridos) en vez de omitir la sección. */
   showEmpty: boolean;
+  windows: StopWindowsState;
+  now: number;
 }) {
-  const { day, hour: hourNow } = serviceDayHour(new Date());
-  const daySlice = useMemo(() => hourly?.slice(day * 24, day * 24 + 24) ?? null, [hourly, day]);
+  const { day, hour: hourNow } = serviceDayHour(new Date(now));
+  // La 201 de lunes a viernes va por la lista del operador, no por el programa
+  // (que la trae cada 5 min, desde antes y hasta después que la lista): ese
+  // día la tira sale de las mismas fuentes que «Próximas pasadas» y «Últimas
+  // de hoy», para no contradecirlas.
+  const listed = operatorListRoutesAt(routes, stopId, day).map(routePillCode);
+  const fromSources = listed.length > 0 && !windows.loading && !windows.error;
+  const stopWindows = windows.windows;
+  const daySlice = useMemo(
+    () =>
+      fromSources
+        ? serviceHoursOfDay({ stopId, routes, windows: stopWindows }, day)
+        : (hourly?.slice(day * 24, day * 24 + 24) ?? null),
+    [fromSources, stopId, routes, stopWindows, hourly, day],
+  );
+  const waiting = loading || (listed.length > 0 && windows.loading);
 
-  if (!loading && !daySlice && !showEmpty) return null;
+  if (!waiting && !daySlice && !showEmpty) return null;
 
   const label = (
     <SectionLabel aside={daySlice ? DAY_NAMES[day] : undefined}>
@@ -395,7 +424,7 @@ function FrequencyBlock({
     </SectionLabel>
   );
 
-  if (loading) {
+  if (waiting) {
     return (
       <section aria-label="Programa por hora">
         {label}
@@ -419,18 +448,19 @@ function FrequencyBlock({
     );
   }
 
-  // La 201 de lunes a viernes: «Próximas pasadas» y «Últimas de hoy» usan la
-  // lista del operador, y este programa no; se dice para que la ficha no se contradiga.
-  const listed = operatorListRoutesAt(routes, stopId, day).map(routePillCode);
+  const lines = listed.join(' y la ');
   return (
     <section aria-label="Programa por hora">
       {label}
       <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.
+        {fromSources
+          ? `Según el programa de la DTPR y, hoy en la ${lines}, la lista del operador, como en Próximas pasadas: muestra a qué horas hay servicio, no cuántas micros pasan.`
+          : 'Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.'}
         {listed.length > 0 &&
-          ` Hoy la ${listed.join(' y la ')} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.`}
+          !fromSources &&
+          ` Hoy la ${lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.`}
       </p>
     </section>
   );

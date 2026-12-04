@@ -775,10 +775,47 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
   });
-  // La 201 de lunes a viernes va por la lista del operador: el programa lo avisa en vez de contradecir a «Próximas pasadas».
+  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas» y lo dice.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
-    await visible(section.getByText(/Hoy la 201 sale según la lista del operador/), '201 operator list note at 20101 on Monday');
+    await visible(section.getByText(/hoy en la 201, la lista del operador/), '201 operator list note at 20101 on Monday');
+  });
+});
+
+/** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
+async function row201(page: Page, section: string): Promise<string> {
+  // textContent pega la insignia y el destino: «201Concepción…» (no la 201-AU ni hacia Santa Juana).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201Concepción/ }).first();
+  await visible(row, `201 row to Concepción in "${section}"`);
+  return (await row.innerText()).replace(/\s+/g, ' ').trim();
+}
+
+step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj', async () => {
+  // 20150: la 201 por la lista (sale de Santa Juana 06:30–22:01) y la 201-AU por el programa (06:55–20:30).
+  await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
+    const strip = page.locator('section[aria-label="Programa por hora"]');
+    await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
+    const text = (await strip.innerText()).replace(/\s+/g, ' ');
+    // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
+    if (!text.includes('Servicio programado de 06 a 22 h')) fail(`Expected the weekday window of the operator list and the 201-AU: ${text}`);
+    const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
+    const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
+    const last = await row201(page, 'Últimas de hoy');
+    const lastHour = /aprox\. (\d{2}):\d{2}/.exec(last)?.[1];
+    if (!lastHour || !lastOn.startsWith(`${lastHour} h`)) fail(`The strip ends at "${lastOn}" but the last 201 passes at ${last}`);
+    // Con la ficha abierta, la hora de la tira y la espera de las filas siguen al reloj.
+    await page.clock.fastForward('31:00');
+    await visible(strip.locator('ol li').filter({ hasText: '22 h, ahora: hay servicio' }), 'current hour 22 h after 31 min');
+    await page
+      .waitForFunction(() => /en 11 min/.test(document.querySelector<HTMLElement>('section[aria-label="Últimas de hoy"]')?.innerText ?? ''), null, { timeout: 10_000 })
+      .catch(() => fail('31 min later the last 201 does not say "en 11 min"'));
+  });
+  // 20116, donde sale la 201 hacia Concepción: la misma pasada se rotula igual en las dos listas.
+  await withSession({ url: '/?stop=gtfs-stop-20116', clock: '2026-05-18T21:30:00-04:00' }, async ({ page }) => {
+    const next = await row201(page, 'Próximas pasadas según el horario');
+    const last = await row201(page, 'Últimas de hoy');
+    if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
+    if (!next.includes('sale de aquí · lista del operador')) fail(`Expected the source at the 201 terminal: ${next}`);
   });
 });
 
