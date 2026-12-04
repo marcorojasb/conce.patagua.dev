@@ -13,7 +13,7 @@
 import { spawn } from 'node:child_process';
 import { register } from 'node:module';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
-import { FUTURE_PROJECTS } from '../src/data/future-projects.ts';
+import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { stopInfoFixtures } from '../src/realtime/live-arrivals.fixtures.ts';
@@ -1581,6 +1581,11 @@ step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
 const FUTURE_PROJECT = FUTURE_PROJECTS[0];
 // El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
 const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];
+// La ficha muestra el tipo de respaldo y el comienzo de la etiqueta del acto.
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const FUTURE_ACT = new RegExp(
+  `${literal(FUTURE_BACKING_LABEL[FUTURE_PROJECT.backing])}[\\s\\S]*${literal(FUTURE_PROJECT.act.label.slice(0, 40))}`,
+);
 
 step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en el trazado', () =>
   withSession({}, async ({ page }) => {
@@ -1607,7 +1612,7 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
 
     await goto(page, `/?lineas=&micros=off&futuros=1&proyecto=${FUTURE_PROJECT.id}`);
     await surfaceWith(page, /Todavía no existe/, 'project sheet says it does not exist yet');
-    await surfaceWith(page, /Acto oficial[\s\S]*Licitación pública de EFE/, 'project sheet shows the official act');
+    await surfaceWith(page, FUTURE_ACT, 'project sheet shows the official backing');
     await visible(page.getByRole('link', { name: /Ver en el wiki/i }), 'project sheet links to the wiki');
     await page.goBack();
     await noSurface(page, 'Back closes the project sheet');
