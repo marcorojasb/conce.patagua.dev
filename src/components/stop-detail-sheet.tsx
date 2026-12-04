@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { List, ListRow } from '@/components/ui/list';
+import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -331,44 +331,36 @@ function RouteRow({
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   return (
-    <ListRow
-      onClick={() => onSelectRoute(route.id, direction?.directionId)}
-      leading={
-        <RouteBadge
-          code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
-          color={route.color}
-        />
-      }
-      title={
-        !direction ? (
-          routeShortName(route)
-        ) : ends ? (
-          <span className="font-normal text-muted-foreground">termina aquí</span>
-        ) : (
-          <span className="flex min-w-0 items-center gap-1">
-            <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-            <span className="truncate">{direction.destination ?? direction.headsign}</span>
-          </span>
-        )
-      }
-      meta={
-        <>
-          <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
-          <span className="truncate">{route.operator}</span>
-        </>
-      }
-      trailing={
-        <>
-          <span
-            className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')}
-            title={active ? 'Operando ahora' : 'Fuera de horario o sin datos'}
-            aria-hidden
-          />
-          <span className="sr-only">{active ? 'Operando ahora' : 'Fuera de horario o sin datos'}</span>
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-        </>
-      }
-    />
+    <ListRow onClick={() => onSelectRoute(route.id, direction?.directionId)}>
+      <RouteBadge
+        code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
+        color={route.color}
+      />
+      <ListRowText
+        title={
+          !direction ? (
+            routeShortName(route)
+          ) : ends ? (
+            <span className="font-normal text-muted-foreground">termina aquí</span>
+          ) : (
+            <span className="flex min-w-0 items-center gap-1">
+              <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
+              <span className="truncate">{direction.destination ?? direction.headsign}</span>
+            </span>
+          )
+        }
+      >
+        <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
+        <span className="truncate">{route.operator}</span>
+      </ListRowText>
+      <span
+        className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')}
+        title={active ? 'Operando ahora' : 'Fuera de horario o sin datos'}
+        aria-hidden
+      />
+      <span className="sr-only">{active ? 'Operando ahora' : 'Fuera de horario o sin datos'}</span>
+      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+    </ListRow>
   );
 }
 

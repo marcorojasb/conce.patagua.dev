@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Footprints, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { List, ListRow } from '@/components/ui/list';
+import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -89,26 +89,20 @@ export function PlannerPanel({
                     // Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha.
                     const fare = routeFare(m.route, phase).value;
                     return (
-                      <ListRow
-                        key={m.route.id}
-                        onClick={() => onSelectRoute(m.route.id)}
-                        data-planner-match={m.route.id}
-                        leading={<RouteBadge code={routePillCode(m.route)} color={m.route.color} />}
-                        title={routeShortName(m.route)}
-                        meta={
+                      <ListRow key={m.route.id} onClick={() => onSelectRoute(m.route.id)} data-planner-match={m.route.id}>
+                        <RouteBadge code={routePillCode(m.route)} color={m.route.color} />
+                        <ListRowText title={routeShortName(m.route)}>
                           <span className="truncate">
                             {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
                             {Math.round(m.destinationDistance)} m
                           </span>
-                        }
-                        trailing={
-                          fare.startsWith('$') && (
-                            <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
-                              {fare}
-                            </span>
-                          )
-                        }
-                      />
+                        </ListRowText>
+                        {fare.startsWith('$') && (
+                          <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
+                            {fare}
+                          </span>
+                        )}
+                      </ListRow>
                     );
                   })}
                 </List>

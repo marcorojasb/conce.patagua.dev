@@ -7,7 +7,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { List, ListRow } from '@/components/ui/list';
+import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
@@ -105,20 +105,15 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
               {nearby.slice(0, 20).map(({ route, minDistance }) => {
                 const Icon = ROUTE_TYPES[route.type].Icon;
                 return (
-                  <ListRow
-                    key={route.id}
-                    onClick={() => onSelectRoute(route.id)}
-                    leading={<RouteBadge code={routePillCode(route)} color={route.color} />}
-                    title={routeShortName(route)}
-                    meta={
-                      <>
-                        <Icon className="size-[11px] shrink-0" />
-                        {ROUTE_TYPES[route.type].short}
-                        <span aria-hidden>·</span>
-                        <span>{Math.round(minDistance)} m</span>
-                      </>
-                    }
-                  />
+                  <ListRow key={route.id} onClick={() => onSelectRoute(route.id)}>
+                    <RouteBadge code={routePillCode(route)} color={route.color} />
+                    <ListRowText title={routeShortName(route)}>
+                      <Icon className="size-[11px] shrink-0" />
+                      {ROUTE_TYPES[route.type].short}
+                      <span aria-hidden>·</span>
+                      <span>{Math.round(minDistance)} m</span>
+                    </ListRowText>
+                  </ListRow>
                 );
               })}
             </List>

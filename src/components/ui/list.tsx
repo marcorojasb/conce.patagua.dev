@@ -5,42 +5,25 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+export { ListRowText } from './list-row-text';
+
 export function List({ className, ...props }: HTMLAttributes<HTMLUListElement>) {
   return <ul className={cn('divide-y', className)} {...props} />;
 }
 
 interface ListRowProps {
-  /** Insignia o marca a la izquierda. */
-  leading?: ReactNode;
-  title: ReactNode;
-  /** Segunda línea: 12 px, gris y con cifras tabulares. Lo que pueda ser largo va en un <span className="truncate">. */
-  meta?: ReactNode;
-  /** A la derecha: hora, precio, estado o chevron. */
-  trailing?: ReactNode;
+  /** En fila: la insignia, un ListRowText y lo de la derecha (hora, precio, estado o chevron). */
+  children: ReactNode;
   onClick?: () => void;
   className?: string;
 }
 
 /** Fila de una List. Los data-* que reciba pasan al botón o, sin acción, al <li>. */
-export function ListRow({ leading, title, meta, trailing, onClick, className, ...data }: ListRowProps) {
-  const content = (
-    <>
-      {leading}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium leading-5">{title}</div>
-        {meta != null && (
-          <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 tabular-nums text-muted-foreground">
-            {meta}
-          </div>
-        )}
-      </div>
-      {trailing}
-    </>
-  );
+export function ListRow({ children, onClick, className, ...data }: ListRowProps) {
   if (!onClick) {
     return (
       <li className={cn('flex items-center gap-2 py-2', className)} {...data}>
-        {content}
+        {children}
       </li>
     );
   }
@@ -56,7 +39,7 @@ export function ListRow({ leading, title, meta, trailing, onClick, className, ..
         )}
         {...data}
       >
-        {content}
+        {children}
       </button>
     </li>
   );

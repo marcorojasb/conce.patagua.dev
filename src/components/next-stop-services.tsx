@@ -1,7 +1,7 @@
 import { useEffect, useReducer, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
-import { List, ListRow } from '@/components/ui/list';
+import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -255,26 +255,24 @@ function LastServicesSection({
           {lasts.pending.map((service) => {
             const route = routeById.get(service.routeId);
             return (
-              <ListRow
-                key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
-                leading={
-                  <RouteBadge code={service.variant ?? route?.code ?? service.routeId} color={route?.color ?? '#71717a'} />
-                }
-                title={
-                  <span className="flex min-w-0 items-center gap-1">
-                    <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-                    <span className="truncate">{service.destination}</span>
-                  </span>
-                }
-                // Sin cortar: la fuente va al final y no puede quedar oculta.
-                meta={<span>{lastServiceDetail(service, route?.type)}</span>}
-                trailing={
-                  <div className="shrink-0 text-right">
-                    <PassClock service={service} />
-                    <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
-                  </div>
-                }
-              />
+              <ListRow key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}>
+                <RouteBadge code={service.variant ?? route?.code ?? service.routeId} color={route?.color ?? '#71717a'} />
+                <ListRowText
+                  title={
+                    <span className="flex min-w-0 items-center gap-1">
+                      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
+                      <span className="truncate">{service.destination}</span>
+                    </span>
+                  }
+                >
+                  {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
+                  <span>{lastServiceDetail(service, route?.type)}</span>
+                </ListRowText>
+                <div className="shrink-0 text-right">
+                  <PassClock service={service} />
+                  <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
+                </div>
+              </ListRow>
             );
           })}
         </List>
