@@ -625,6 +625,52 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
   }),
 );
 
+/** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
+async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
+  return page.locator('section[aria-label="Últimas de hoy"] li').evaluateAll((items) =>
+    items.map((li) => {
+      const text = (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim();
+      const [h, m] = (/(\d{2}):(\d{2})(?!.*\d{2}:\d{2})/.exec(text) ?? ['', 'NaN', 'NaN']).slice(1).map(Number);
+      return { minutes: (h < 4 ? h + 24 : h) * 60 + m, text };
+    }),
+  );
+}
+
+step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fuente, a las 10:00 no, de madrugada la próxima', async () => {
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 21:00');
+    // Debajo de «Próximas pasadas» y sin mezclarse con las llegadas en vivo.
+    const order = await page.evaluate(() =>
+      ['Llegadas en vivo', 'Próximas pasadas según el horario', 'Últimas de hoy'].map((name) => {
+        const all = [...document.querySelectorAll('[data-surface] *')];
+        return all.findIndex((el) => el.matches(`section[aria-label="${name}"]`) || (name === 'Llegadas en vivo' && el.matches('[data-live-state]')));
+      }),
+    );
+    if (!(order[0] >= 0 && order[0] < order[1] && order[1] < order[2])) fail(`Section order (live, next, last): ${order.join(', ')}`);
+    if ((await section.locator('[data-live-state], [data-realtime]').count()) > 0) fail('"Últimas de hoy" mixes in live arrivals.');
+    if ((await section.getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
+    const rows = await lastServiceRows(page);
+    if (rows.length < 10) fail(`Expected many last services at 37477 at 21:00, got ${rows.length}.`);
+    if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
+    const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
+    if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);
+    const unlabelled = rows.filter((row) => Number.isNaN(row.minutes) || !/según el programa|lista del operador|itinerario EFE/.test(row.text));
+    if (unlabelled.length > 0) fail(`Rows without a source: ${unlabelled.map((r) => r.text).join(' | ')}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
+    if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
+  });
+  // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 01:00');
+    const text = await section.innerText();
+    if (!/Ya pasó la última programada de todas las líneas; la próxima es \d{2}:\d{2}\./.test(text)) fail(`Unexpected text after the last service: ${text}`);
+  });
+});
+
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
     await visible(page.locator('[data-live-state="untracked"]'), `${lotaOnlyStop} (302/304 only) says the source does not follow its lines`);

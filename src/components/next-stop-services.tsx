@@ -1,12 +1,15 @@
 import { useEffect, useReducer, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
+import { List, ListRow } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   formatServiceClock,
+  getLastStopServices,
   getNextStopServices,
+  type LastStopServices,
   type NextStopService,
   type StopServiceSnapshot,
 } from '@/lib/stop-services';
@@ -25,17 +28,19 @@ interface State {
   loading: boolean;
   error: string | null;
   snapshot: StopServiceSnapshot | null;
+  lasts: LastStopServices | null;
 }
 
 type Action =
   | { type: 'loading' }
-  | { type: 'success'; snapshot: StopServiceSnapshot }
+  | { type: 'success'; snapshot: StopServiceSnapshot; lasts: LastStopServices }
   | { type: 'error'; error: string };
 
 const initialState: State = {
   loading: false,
   error: null,
   snapshot: null,
+  lasts: null,
 };
 
 function reducer(state: State, action: Action): State {
@@ -43,16 +48,15 @@ function reducer(state: State, action: Action): State {
     return { ...state, loading: true, error: null };
   }
   if (action.type === 'success') {
-    return { loading: false, error: null, snapshot: action.snapshot };
+    return { loading: false, error: null, snapshot: action.snapshot, lasts: action.lasts };
   }
-  return { loading: false, error: action.error, snapshot: null };
+  return { loading: false, error: action.error, snapshot: null, lasts: null };
 }
 
-/** "ahora", "en 12 min", "en 1 h 05 min", o "mañana" si pasa después de medianoche y falta más de una hora. */
-function formatWait(minutesUntil: number, scheduledMin: number): string {
+/** "ahora", "en 12 min", "en 1 h 05 min". */
+function formatWait(minutesUntil: number): string {
   if (minutesUntil === 0) return 'ahora';
   if (minutesUntil < 60) return `en ${minutesUntil} min`;
-  if (scheduledMin >= 1440) return 'mañana';
   const minutes = minutesUntil % 60;
   return `en ${Math.floor(minutesUntil / 60)} h${minutes ? ` ${String(minutes).padStart(2, '0')} min` : ''}`;
 }
@@ -84,17 +88,23 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
     if (!enabled || !stopId) return;
     let cancelled = false;
     dispatch({ type: 'loading' });
-    const snapshot = (windows: StopServiceWindow[] | undefined) =>
-      getNextStopServices({ stopId, routes, windows, now: new Date() });
+    const success = (windows: StopServiceWindow[] | undefined) => {
+      const now = new Date();
+      dispatch({
+        type: 'success',
+        snapshot: getNextStopServices({ stopId, routes, windows, now }),
+        lasts: getLastStopServices({ stopId, routes, windows, now }),
+      });
+    };
     // Solo los paraderos GTFS con micros necesitan el chunk de ventanas.
     if (!stopId.startsWith('gtfs-stop-') || !routes.some((r) => r.id.startsWith('gtfs-route-'))) {
-      dispatch({ type: 'success', snapshot: snapshot(undefined) });
+      success(undefined);
       return;
     }
     void import('@/data/gtfs-stop-services.generated')
       .then((mod) => {
         if (cancelled) return;
-        dispatch({ type: 'success', snapshot: snapshot(mod.STOP_SERVICE_WINDOWS[stopId]) });
+        success(mod.STOP_SERVICE_WINDOWS[stopId]);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -169,7 +179,8 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
                         {formatServiceClock(service.scheduledMin)}
                       </div>
                       <div className="text-[11px] tabular-nums text-muted-foreground">
-                        {formatWait(service.minutesUntil, service.scheduledMin)}
+                        {/* Pasada la medianoche y a más de una hora, la primera de mañana. */}
+                        {service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil)}
                       </div>
                     </>
                   )}
@@ -188,16 +199,99 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
   }
 
   const clock = state.snapshot ? formatServiceClock(chileClock(state.snapshot.generatedAt).minutes) : null;
+  const lasts = state.loading ? null : state.lasts;
 
   return (
-    <section aria-label="Próximas pasadas según el horario">
-      <SectionLabel
-        aside={clock && !state.loading ? <span title="Hora de Chile">{clock}</span> : undefined}
-      >
-        Próximas pasadas · horario
-      </SectionLabel>
+    <>
+      <section aria-label="Próximas pasadas según el horario">
+        <SectionLabel
+          aside={clock && !state.loading ? <span title="Hora de Chile">{clock}</span> : undefined}
+        >
+          Próximas pasadas · horario
+        </SectionLabel>
 
-      {content}
+        {content}
+      </section>
+      {lasts?.show && (lasts.pending.length > 0 || lasts.passed > 0) && (
+        <LastServicesSection lasts={lasts} next={services[0] ?? null} routeById={routeById} />
+      )}
+    </>
+  );
+}
+
+/** La fuente de la última, con «aprox.» y la salida desde la cabecera cuando se interpola. */
+function lastDetail(service: NextStopService, route: Route | undefined): string {
+  if (service.source === 'gtfs-window') return 'según el programa';
+  const source =
+    service.source === 'static-frequency'
+      ? 'estimada según frecuencia publicada'
+      : route?.type === 'biotren'
+        ? 'itinerario EFE'
+        : 'lista del operador';
+  return service.origin
+    ? `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)} · ${source}`
+    : source;
+}
+
+// Una fila por recorrido y sentido con su última pasada de hoy, sin acción y
+// aparte de las llegadas en vivo: horas del programa, de la lista del operador
+// o del itinerario EFE, cada una con su fuente.
+function LastServicesSection({
+  lasts,
+  next,
+  routeById,
+}: {
+  lasts: LastStopServices;
+  next: NextStopService | null;
+  routeById: ReadonlyMap<string, Route>;
+}) {
+  return (
+    <section aria-label="Últimas de hoy">
+      <SectionLabel>Últimas de hoy</SectionLabel>
+      {lasts.pending.length === 0 ? (
+        <p className="text-[12px] leading-snug text-muted-foreground">
+          Ya pasó la última programada de todas las líneas
+          {next ? (
+            <>
+              ; la próxima es <span className="tabular-nums">{formatServiceClock(next.scheduledMin)}</span>.
+            </>
+          ) : (
+            '.'
+          )}
+        </p>
+      ) : (
+        <List className="-mt-1">
+          {lasts.pending.map((service) => {
+            const route = routeById.get(service.routeId);
+            const approx = service.origin != null || service.source === 'static-frequency';
+            return (
+              <ListRow
+                key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
+                leading={
+                  <RouteBadge code={service.variant ?? route?.code ?? service.routeId} color={route?.color ?? '#71717a'} />
+                }
+                title={
+                  <span className="flex min-w-0 items-center gap-1">
+                    <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
+                    <span className="truncate">{service.destination}</span>
+                  </span>
+                }
+                // Sin cortar: la fuente va al final y no puede quedar oculta.
+                meta={<span>{lastDetail(service, route)}</span>}
+                trailing={
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-semibold tabular-nums">
+                      {approx && <span className="mr-1 text-[12px] font-normal text-muted-foreground">aprox.</span>}
+                      {formatServiceClock(service.scheduledMin)}
+                    </div>
+                    <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
+                  </div>
+                }
+              />
+            );
+          })}
+        </List>
+      )}
     </section>
   );
 }
