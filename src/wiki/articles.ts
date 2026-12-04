@@ -56,9 +56,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'corredores-transporte-publico-mop-biobio',
     title: 'Corredores de Transporte Público MOP del Biobío',
     summary:
-      'Los tres corredores exclusivos para buses que el MOP quiere construir en el Gran Concepción: qué son, por qué quedaron congelados y qué se sabe de los plazos.',
+      'Los tres corredores exclusivos para buses que el MOP quiere construir en el Gran Concepción: las licitaciones de concesión que no se adjudicaron, el paso a obra pública y la licitación del diseño de la Ruta 160.',
     section: 'estructural',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/corredores-transporte-publico-mop-biobio')),
   },
   {

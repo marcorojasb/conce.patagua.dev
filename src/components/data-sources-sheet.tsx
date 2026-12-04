@@ -91,7 +91,7 @@ function buildSources(): Source[] {
     {
       title: 'OpenStreetMap · Overpass API',
       detail:
-        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y el trazado de referencia de la extensión del Biotrén a Lota es la vía del ramal Concepción–Curanilahue en OSM.',
+        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',

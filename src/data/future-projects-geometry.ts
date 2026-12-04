@@ -82,4 +82,27 @@ export const FUTURE_PROJECT_GEOMETRY: Record<string, FutureProjectGeometry> = {
     // la estación del proyecto, cuya ubicación EFE no ha publicado.
     stations: [],
   },
+  // Eje de la Ruta 160 en OpenStreetMap (relación 9239557, ref=160), Overpass
+  // consultado el 2026-12-04. © colaboradores de OpenStreetMap, ODbL. Recortado
+  // entre los extremos de las bases de la concesión de 2024 (Parte 2, art.
+  // 2.2.2.2 a): calle Daniel Belmar, San Pedro de la Paz (Dm 1.200), y la
+  // pasarela «Bypass Coronel» del acceso al Parque Industrial Escuadrón I,
+  // Coronel (way 319612162, Dm 15.400). 38 puntos a 5 decimales: 14,1 km contra
+  // los 14,2 de las bases; los cruces que las bases ubican por Dm caen a ±45 m
+  // del dibujo (el extremo sur, a 63 m). Vialidad no ha publicado el trazado
+  // del estudio de ingeniería; las 29 paradas no tienen ubicación publicada.
+  'corredor-ruta-160': {
+    lines: [
+      [
+        [-36.84106, -73.12888], [-36.84171, -73.12932], [-36.84205, -73.12951], [-36.84219, -73.12957], [-36.84247, -73.12968], [-36.84293, -73.12982],
+        [-36.84395, -73.13006], [-36.84434, -73.13013], [-36.8455, -73.13041], [-36.85328, -73.13229], [-36.85446, -73.1326], [-36.85512, -73.13276],
+        [-36.85562, -73.13285], [-36.8562, -73.13299], [-36.85806, -73.13345], [-36.86106, -73.13417], [-36.86135, -73.13423], [-36.86196, -73.1344],
+        [-36.86332, -73.13473], [-36.86409, -73.1349], [-36.86776, -73.13578], [-36.86834, -73.13591], [-36.86965, -73.13624], [-36.87408, -73.13731],
+        [-36.87757, -73.13814], [-36.87872, -73.13844], [-36.88025, -73.13881], [-36.88114, -73.13902], [-36.89576, -73.14255], [-36.9158, -73.14737],
+        [-36.92872, -73.15049], [-36.94213, -73.15375], [-36.9447, -73.15436], [-36.94846, -73.15523], [-36.96285, -73.15873], [-36.96345, -73.15887],
+        [-36.96489, -73.15914], [-36.9657, -73.15932],
+      ],
+    ],
+    stations: [],
+  },
 };

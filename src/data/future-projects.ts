@@ -153,6 +153,93 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     ],
     checkedAt: '2026-12-03',
   },
+  {
+    id: 'corredor-ruta-160',
+    title: 'Corredor de buses Ruta 160 (San Pedro de la Paz–Coronel)',
+    mode: 'corredor',
+    // Se licita el estudio de ingeniería de detalle, no la obra.
+    stage: 'diseño',
+    statusLabel: 'Ingeniería de detalle en licitación (ofertas hasta el 27-ene-2027); obras sin licitar',
+    agency: 'MOP · Dirección de Vialidad',
+    backing: 'acto',
+    act: {
+      label:
+        'Aviso de licitación pública de la Dirección de Vialidad «Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel» (Mercado Público 5048-74-O126), Diario Oficial N.º 44.612, CVE 2909031',
+      date: '2026-11-30',
+      href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf',
+    },
+    next: 'Cierre de ofertas y apertura técnica el 27-ene-2027; apertura económica, con el presupuesto oficial del estudio, el 10-feb-2027 (aviso del Diario Oficial). Mercado Público estima adjudicar el 11-ago-2027; el seremi MOP José Piña espera que la consultoría parta en marzo de 2027 (Canal 9, 1-dic-2026).',
+    years:
+      'Estudio de 600 días (aviso del Diario Oficial); obras sin licitar. El MOP mantuvo «fines de 2031» para abrir los corredores (comunicado del 6-ago-2026); el biministro Louis de Grange estimó después unos 2 meses de atraso en la Ruta 160 por el paso a obra pública (BioBioChile, 21-ago-2026).',
+    investment: {
+      amount:
+        'UF 4.414.000 sin IVA: presupuesto oficial de la concesión licitada en 2024 (obras, expropiaciones e ingeniería); la obra pública y el estudio no tienen monto publicado',
+      source: {
+        label: 'MOP Concesiones · ficha Electrocorredores de Concepción R160',
+        href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf',
+        date: '2025-12',
+      },
+    },
+    summary:
+      'Calzada central para buses en la Ruta 160, de Daniel Belmar (San Pedro de la Paz) al acceso a Escuadrón (Coronel): 14,2 km en el proyecto de 2024. Se licita su ingeniería de detalle.',
+    stations: [],
+    wikiSlug: 'corredores-transporte-publico-mop-biobio',
+    precision: 'osm',
+    precisionNote:
+      'sigue el eje de la Ruta 160 en OpenStreetMap entre Daniel Belmar (Dm 1.200) y la pasarela del acceso a Escuadrón (Dm 15.400), extremos de las bases de la concesión de 2024; Vialidad no ha publicado el trazado del estudio.',
+    bounds: [
+      [-36.968, -73.162],
+      [-36.839, -73.127],
+    ],
+    sources: [
+      {
+        label: 'Diario Oficial · aviso de licitación del estudio de ingeniería de detalle (CVE 2909031)',
+        href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf',
+        date: '2026-11-30',
+      },
+      {
+        label: 'Mercado Público · ficha 5048-74-O126 (calendario y adjudicación estimada)',
+        href: 'https://www.mercadopublico.cl/Procurement/Modules/RFB/DetailsAcquisition.aspx?idlicitacion=5048-74-O126',
+        date: '2026-11-30',
+      },
+      {
+        label: 'Canal 9 · seremi MOP José Piña: consultoría desde marzo de 2027',
+        href: 'https://www.canal9.cl/episodios/2026/12/01/bio-bio-publican-bases-de-licitacion-para-disenar-corredor-del-transporte-publico-en-la-ruta-160',
+        date: '2026-12-01',
+      },
+      {
+        label: 'MOP · el corredor de buses de la Ruta 160 tiene RS',
+        href: 'https://www.mop.gob.cl/plan-chile-despega-mop-proyecta-inversion-adicional-en-region-del-biobio-por-37-000-millones-para-crear-2-300-nuevos-empleos/',
+        date: '2026-10-06',
+      },
+      {
+        label: 'Diario Concepción · la RS cubre el estudio de ingeniería de detalle',
+        href: 'https://www.diarioconcepcion.cl/ciudad/2026/10/06/corredor-ruta-160-rs.html',
+        date: '2026-10-06',
+      },
+      {
+        label: 'BioBioChile · De Grange: atraso de 2 meses en la Ruta 160 y 11 en la Ruta 150',
+        href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/21/de-grange-corredores-del-gran-concepcion-se-atrasaran-solo-de-2-a-11-meses-al-pasar-a-obra-publica.shtml',
+        date: '2026-08-21',
+      },
+      {
+        label: 'MOP · De Grange: ingeniería en 2027-2028 y apertura a fines de 2031',
+        href: 'https://www.mop.gob.cl/biministro-louis-de-grange-entrega-certezas-sobre-corredores-de-transporte-publico-del-gran-concepcion-el-compromiso-del-gobierno-es-cumplir-con-los-plazos-y-los-estandares-de-la-obra/',
+        date: '2026-08-06',
+      },
+      {
+        label: 'MOP Concesiones · ficha Electrocorredores de Concepción R160 (14,2 km, 29 paradas)',
+        href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf',
+        date: '2025-12',
+      },
+      {
+        label: 'MOP Concesiones · bases de la concesión R160, parte 2 (extremos y Dm, art. 2.2.2.2)',
+        href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/03/Bases-de-Licitacion-Parte-2-TPR160.pdf',
+        date: '2024-09-12',
+      },
+    ],
+    checkedAt: '2026-12-04',
+  },
 ];
 
 export const FUTURE_PROJECT_BY_ID = new Map(FUTURE_PROJECTS.map((p) => [p.id, p] as const));
