@@ -354,7 +354,7 @@ export default function OpenstreetmapFuenteVisor() {
           <li><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>: 401, 411 y 421 desde el GTFS.</li>
           <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: cita la relation 6582801 (Ruta 146); servicio no graficado.</li>
           <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: solo un pin con coordenadas OSM.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP del Biobío</a>: refs MOP de las Rutas 160 y 150 vía OSM.</li>
+          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>: refs MOP de las Rutas 160 y 150 vía OSM.</li>
           <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: publica el GTFS.</li>
           <li><a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">Sobre este wiki</a>: sin fuente abierta no entra al visor.</li>
         </ul>

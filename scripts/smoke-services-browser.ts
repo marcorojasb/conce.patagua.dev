@@ -13,6 +13,7 @@
 import { spawn } from 'node:child_process';
 import { register } from 'node:module';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
+import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { stopInfoFixtures } from '../src/realtime/live-arrivals.fixtures.ts';
@@ -43,6 +44,7 @@ register(
     }`)}`,
 );
 const { displayRouteColor } = await import('../src/lib/route-colors.ts');
+const { FUTURE_PROJECT_COLOR } = await import('../src/lib/map-theme.ts');
 
 const ROUTE_30QE = byRef('30QE');
 // El mapa pinta el color de pantalla (tono oficial, luminosidad del tema); el smoke corre en claro.
@@ -1567,6 +1569,76 @@ step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
   }),
 );
 
+const FUTURE_PROJECT = FUTURE_PROJECTS[0];
+// El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
+const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];
+// La ficha muestra el tipo de respaldo y el comienzo de la etiqueta del acto.
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const FUTURE_ACT = new RegExp(
+  `${literal(FUTURE_BACKING_LABEL[FUTURE_PROJECT.backing])}[\\s\\S]*${literal(FUTURE_PROJECT.act.label.slice(0, 40))}`,
+);
+
+step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en el trazado', () =>
+  withSession({}, async ({ page }) => {
+    // El listener va antes de navegar: así cuenta también lo que pide la carga inicial.
+    const geometryRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/future-projects-geometry/.test(request.url())) geometryRequests.push(request.url());
+    });
+    await goto(page, '/?lineas=&micros=off');
+    await wait(1_000);
+    if (geometryRequests.length > 0) fail('The future projects geometry loaded with the layer off.');
+    const dialog = await capas(page);
+    const length = await page.evaluate(() => history.length);
+    await dialog.getByRole('switch', { name: 'Tramos futuros' }).click();
+    await waitForUrl(page, (u) => param(u, 'futuros') === '1', 'Expected futuros=1 after the switch');
+    if ((await page.evaluate(() => history.length)) !== length) fail('Turning on Tramos futuros pushed a history entry.');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: 'Capas del mapa' }), 'Escape closes Capas');
+    await visible(
+      page.locator(`[data-legend-symbol="future-${FUTURE_PROJECT.mode}"]`).filter({ hasText: 'Tramo futuro (proyecto)' }),
+      'legend row for the future layer',
+    );
+    if (geometryRequests.length === 0) fail('The future projects geometry never loaded with the layer on.');
+
+    await goto(page, `/?lineas=&micros=off&futuros=1&proyecto=${FUTURE_PROJECT.id}`);
+    await surfaceWith(page, /Todavía no existe/, 'project sheet says it does not exist yet');
+    await surfaceWith(page, FUTURE_ACT, 'project sheet shows the official backing');
+    await visible(page.getByRole('link', { name: /Ver en el wiki/i }), 'project sheet links to the wiki');
+    await page.goBack();
+    await noSurface(page, 'Back closes the project sheet');
+    await waitForUrl(page, (u) => !u.searchParams.has('proyecto') && param(u, 'futuros') === '1', 'Back keeps futuros=1');
+
+    // El mapa quedó sobre el tramo: tocar el trazado del canvas abre la ficha.
+    await wait(800);
+    const point = await linePoint(page, FUTURE_COLOR);
+    await page.mouse.click(point.x, point.y);
+    await surfaceWith(page, /Todavía no existe/, 'clicking the dashed line opens the project sheet');
+    await waitForUrl(page, (u) => param(u, 'proyecto') === FUTURE_PROJECT.id, 'Expected ?proyecto= after the click');
+
+    // Un <MapLink project> del wiki: ?focus=project:<id> abre la ficha y sale de
+    // la URL. Con la capa apagada el proyecto abierto se dibuja solo y se borra
+    // al cerrar la ficha.
+    await goto(page, `/?lineas=&micros=off&focus=project:${FUTURE_PROJECT.id}`);
+    await surfaceWith(page, /Todavía no existe/, 'project sheet from ?focus=project:');
+    await waitForUrl(
+      page,
+      (u) => param(u, 'proyecto') === FUTURE_PROJECT.id && !u.searchParams.has('focus') && !u.searchParams.has('futuros'),
+      'Expected ?proyecto= instead of focus=, with the layer off',
+    );
+    await wait(1_000);
+    await linePoint(page, FUTURE_COLOR);
+    await page.keyboard.press('Escape');
+    await noSurface(page, 'Escape closes the project sheet');
+    await wait(500);
+    const stillDrawn = await linePoint(page, FUTURE_COLOR).then(
+      () => true,
+      () => false,
+    );
+    if (stillDrawn) fail('The project line stayed on the map after closing its sheet with the layer off.');
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1584,7 +1656,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, services, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

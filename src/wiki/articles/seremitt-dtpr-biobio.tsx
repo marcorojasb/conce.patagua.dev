@@ -73,7 +73,7 @@ export default function SeremittDtprBiobio() {
             date: 'ago-2026',
             title: 'Corredores Ruta 160 y Ruta 150 pasan de concesión a obra pública',
             detail:
-              'El decreto de adjudicación nunca se firmó. El Gobierno anuncia ejecución por Vialidad del MOP; falta confirmar si habrá licitación de obras. Ver Electrocorredores MOP.',
+              'El decreto de adjudicación nunca se firmó. El Gobierno anuncia ejecución por Vialidad del MOP; falta confirmar si habrá licitación de obras. Ver Corredores de Transporte Público MOP del Biobío.',
             source: {
               href: 'https://www.biobiochile.cl/noticias/bbcl-explica/bbcl-explica-notas/2026/08/07/de-concesion-a-obra-publica-el-nuevo-escenario-de-los-corredores-de-transporte-para-gran-concepcion.shtml',
               label: 'BioBioChile · 7-ago-2026',
@@ -100,7 +100,7 @@ export default function SeremittDtprBiobio() {
           <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">licitación Santa Juana</a>,{' '}
           <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>,{' '}
           <a href="/wiki/concepcion-florida" className="underline underline-offset-2">subsidios a Florida</a> y{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP</a>.
+          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>.
         </p>
         <p>
           Distinción clave: <strong>la SEREMITT no licita ni paga
@@ -239,7 +239,7 @@ export default function SeremittDtprBiobio() {
             <td className="px-3 py-2"><a href="/wiki/buspay" className="underline underline-offset-2">Ver</a></td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-medium">Electrocorredores MOP</td>
+            <td className="px-3 py-2 font-medium">Corredores MOP (Rutas 160 y 150)</td>
             <td className="px-3 py-2">Sin adjudicación. Desde ago-2026, anunciado como obra pública por Vialidad del MOP.</td>
             <td className="px-3 py-2"><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Ver</a></td>
           </tr>
@@ -294,7 +294,7 @@ export default function SeremittDtprBiobio() {
           <li><strong>GORE Biobío</strong>: cofinancia subsidios complementarios vía FNDR y el Consejo Regional.</li>
           <li><strong>MOP</strong>: licita y ejecuta la infraestructura de los electrocorredores.</li>
           <li><strong>MINVU, municipios y EFE</strong>: paraderos, permisos de vía y coordinación intermodal con el Biotrén.</li>
-          <li><strong>Contraloría</strong>: visa resoluciones afectas (Res. 29/2023; bases de electrocorredores, 13-nov-2024).</li>
+          <li><strong>Contraloría</strong>: visa resoluciones afectas (Res. 29/2023; bases de los corredores MOP, 11-nov-2024).</li>
           <li><strong>Carabineros y SII</strong>: fiscalización en ruta y cruce de padrones tributarios.</li>
         </ul>
       </Section>
@@ -324,7 +324,7 @@ export default function SeremittDtprBiobio() {
             { date: '22-nov-2023', event: 'SEREMITT facilita el acuerdo con las cinco federaciones gremiales del Gran Concepción. Vocería: Héctor Silva.', source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2023/11/22/perimetro-de-exclusion-gremios-del-gran-concepcion-llegan-a-acuerdo-con-ministerio-de-transportes.shtml', label: 'BioBioChile · 22-nov-2023' } },
             { date: '1-ene-2024', event: 'Entra en vigor el PE Gran Concepción 2024. Silva anuncia GPS obligatorio, fiscalización online y ranking.', source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' } },
             { date: '15-jul-2024', event: 'Inicia operación la Ruta 201 Santa Juana (licitación ELC0007).', source: { href: 'https://dprbiobio.dpr.gob.cl/2024/07/22/santa-juana-cuenta-con-nuevo-sistema-de-transporte-publico-licitado-y-renovada-flota-de-buses/', label: 'DPR Biobío · 22-jul-2024' } },
-            { date: '13-nov-2024', event: 'Contraloría visa las bases de los Electrocorredores MOP (Rutas 150 y 160; Autopista Concepción-Talcahuano).' },
+            { date: '11-nov-2024', event: 'Contraloría toma razón de las bases de las dos licitaciones de concesión de los corredores MOP: la Ruta 160, y la Ruta 150 con el Tramo II de la Autopista Concepción-Talcahuano.', source: { href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/03/Bases-de-Licitacion-Parte-1-TPR160.pdf', label: 'Bases Ruta 160 (timbre de la CGR)' } },
             { date: '9-dic-2024', event: 'Primer ajuste polinómico del perímetro: tarifa adulto de $550 a $560.' },
             { date: '10-ene-2025', event: 'Patricio Fierro asume como SEREMI de Transportes del Biobío, en reemplazo de Héctor Silva.', source: { href: 'https://www.diarioconcepcion.cl/politica/2025/01/10/nombran-nuevo-seremi-de-transportes-y-telecomunicaciones-en-biobio.html', label: 'Diario Concepción · 10-ene-2025' } },
             { date: '23-feb-2025', event: 'Segundo ajuste polinómico: tarifa adulto $580, escolar $190, adulto mayor $290.', source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/02/14/anuncian-alza-en-las-tarifas-del-transporte-publico-en-el-gran-concepcion-y-tome.html', label: 'Diario Concepción · 14-feb-2025' } },
@@ -375,7 +375,7 @@ export default function SeremittDtprBiobio() {
           <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: capas subsidiadas sin licitar el troncal.</li>
           <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: corredor privado; solo autorizaciones individuales.</li>
           <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: índice de servicios, con y sin GTFS.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP</a>: infraestructura del MOP; operación de buses coordinada por la SEREMITT.</li>
+          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses coordinada por la SEREMITT.</li>
           <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: integración intermodal con EFE.</li>
           <li><a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>: feed estático que publica la DTPR.</li>
           <li><a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Subsidio Ley 20.378</a>: el marco de financiamiento.</li>

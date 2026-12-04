@@ -22,7 +22,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Quién decide el transporte público en el Biobío: qué hace la SEREMITT, qué hace la DTPR y por qué casi toda resolución, licitación y subsidio del wiki pasa por una de las dos.',
     section: 'estructural',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/seremitt-dtpr-biobio')),
   },
   {
@@ -56,9 +56,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'corredores-transporte-publico-mop-biobio',
     title: 'Corredores de Transporte Público MOP del Biobío',
     summary:
-      'Los tres corredores exclusivos para buses que el MOP quiere construir en el Gran Concepción: qué son, por qué quedaron congelados y qué se sabe de los plazos.',
+      'Los tres corredores exclusivos para buses que el MOP quiere construir en el Gran Concepción: las licitaciones de concesión que no se adjudicaron, el paso a obra pública y la licitación del diseño de la Ruta 160.',
     section: 'estructural',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/corredores-transporte-publico-mop-biobio')),
   },
   {
@@ -103,7 +103,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El corredor norte por la Ruta 150: servicios 401, 401Y, 411 y 421 de Transportes Tomé, sus tarifas vigentes, los refuerzos y cómo se ven en el visor.',
     section: 'interurbanos',
-    updated: '2026-12-02',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/concepcion-tome')),
   },
   {
@@ -121,7 +121,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El corredor sur por la Ruta 160: sin operador único ni perímetro formal, con una licitación pendiente. Qué muestra el visor (302, 304 y Biotrén L2) y qué no.',
     section: 'interurbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/concepcion-coronel-lota')),
   },
   {
@@ -148,7 +148,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué se sabe de las extensiones del Biotrén a Penco-Lirquén y Lota, y de las ideas sin estudio para Tomé y Carriel Sur: costos, plazos y dudas.',
     section: 'urbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/biotren-extensiones-proyectos')),
   },
   {
@@ -184,7 +184,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué es este wiki, qué no es y cómo contribuir. Incluye el glosario de siglas que se repiten en los artículos.',
     section: 'metodologia',
-    updated: '2026-11-25',
+    updated: '2026-12-04',
     Component: lazy(() => import('./articles/sobre-este-wiki')),
   },
 ];

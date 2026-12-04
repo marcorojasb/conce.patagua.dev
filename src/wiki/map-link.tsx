@@ -10,6 +10,7 @@
 //   <MapLink corridor="ruta-201">Ver corredor en el mapa →</MapLink>
 //   <MapLink route="10A">Trazado 10A en el visor →</MapLink>
 //   <MapLink terminal="osm-way-135488014">Estación Intermodal →</MapLink>
+//   <MapLink project="biotren-extension-coronel-lota">Tramo futuro →</MapLink>
 //
 // El componente NO valida que la entidad exista, eso es decisión del
 // autor del artículo. El visor sí hace fallback graceful: si el id no
@@ -27,13 +28,18 @@ type Props = {
   | { terminal: string }
   | { stop: string }
   | { poi: string }
+  | { project: string }
 );
 
-function resolveTarget(props: Props): { kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi'; id: string } {
+function resolveTarget(props: Props): {
+  kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project';
+  id: string;
+} {
   if ('route' in props) return { kind: 'route', id: props.route };
   if ('corridor' in props) return { kind: 'corridor', id: props.corridor };
   if ('terminal' in props) return { kind: 'terminal', id: props.terminal };
   if ('stop' in props) return { kind: 'stop', id: props.stop };
+  if ('project' in props) return { kind: 'project', id: props.project };
   return { kind: 'poi', id: props.poi };
 }
 

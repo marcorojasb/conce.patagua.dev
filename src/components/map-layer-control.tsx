@@ -28,6 +28,7 @@ import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmente
 import { Switch } from '@/components/ui/switch';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useWelcomeCard } from '@/components/welcome-card';
+import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { cn } from '@/lib/utils';
 import type { LayerLoadStatus } from '@/hooks/use-layer-status';
@@ -100,6 +101,7 @@ const LOADING_TEXT: Record<LoadableLayer | 'airQuality', string> = {
   greenspace: 'Cargando polígonos…',
   schools: 'Cargando establecimientos…',
   recharge: 'Cargando puntos de recarga…',
+  future: 'Cargando trazados…',
   airQuality: 'Cargando estaciones…',
 };
 
@@ -144,6 +146,14 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       key: 'corridors',
       label: 'Corredores interurbanos',
       detail: 'Servicios privados sin GTFS (Florida, Yumbel)',
+    });
+  }
+  if (FUTURE_PROJECTS.length > 0) {
+    rows.push({
+      key: 'future',
+      label: 'Tramos futuros',
+      detail: 'Proyectos con respaldo oficial; todavía no existen',
+      load: 'future',
     });
   }
   return rows;
@@ -365,7 +375,7 @@ export function MapLayerControl({
   const [anchorRight, setAnchorRight] = useState<number | null>(null);
 
   const enabledCount = (
-    ['paraderos', 'terminals', 'pois', 'airQuality', 'coverage', 'cycleways', 'greenspace', 'schools', 'corridors', 'recharge'] as const
+    ['paraderos', 'terminals', 'pois', 'airQuality', 'coverage', 'cycleways', 'greenspace', 'schools', 'corridors', 'recharge', 'future'] as const
   ).filter((key) => layers[key]).length;
 
   useLayoutEffect(() => {

@@ -6,6 +6,7 @@
 // oscuro son el color exacto de las tripletas enteras de index.css
 // (≈ emerald-400 y amber-400 de Tailwind, a 2 unidades por canal).
 
+import type { FutureProjectMode } from '@/data/future-projects';
 import type { PoiCategory, Theme } from '@/types/transport';
 
 export interface MapThemeColors {
@@ -102,3 +103,19 @@ export const SCHOOL_COLOR: Record<SchoolKindColor, string> = {
 // el verde de "Recarga" del buscador de mibusapp.cl (Tailwind emerald 600,
 // #059669) con el croma acotado como los de arriba.
 export const RECHARGE_COLOR = '#017652';
+
+// Tramos futuros (proyectos que todavía no existen): un tono apagado por modo,
+// fuera de las familias de las líneas, oscuro en claro y claro en oscuro (al
+// menos 4,5:1 contra la tierra, map-theme.test.ts). Que no existe lo dice el
+// trazo discontinuo, igual para todos los modos.
+export const FUTURE_PROJECT_COLOR: Record<Theme, Record<FutureProjectMode, string>> = {
+  light: { tren: '#6d3b5e', corredor: '#2f5d73', vialidad: '#6b5523', bus: '#3d5c3a' },
+  dark: { tren: '#e3b3d2', corredor: '#a9cfe0', vialidad: '#e0cc9a', bus: '#b5d6ad' },
+};
+
+/** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
+export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
+
+export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
+  return FUTURE_PROJECT_COLOR[theme][mode];
+}

@@ -10,6 +10,7 @@ import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   findWikiSlugForCorridor,
+  findWikiSlugForProject,
   findWikiSlugForRouteCode,
   findWikiSlugForTerminal,
   wikiUrl,
@@ -19,6 +20,7 @@ type Props =
   | { kind: 'route'; code: string; className?: string }
   | { kind: 'corridor'; corridorId: string; className?: string }
   | { kind: 'terminal'; terminalId: string; className?: string }
+  | { kind: 'project'; projectId: string; className?: string }
   | { kind: 'slug'; slug: string; className?: string };
 
 function resolveSlug(props: Props): string | null {
@@ -29,6 +31,8 @@ function resolveSlug(props: Props): string | null {
       return findWikiSlugForCorridor(props.corridorId);
     case 'terminal':
       return findWikiSlugForTerminal(props.terminalId);
+    case 'project':
+      return findWikiSlugForProject(props.projectId);
     case 'slug':
       return props.slug;
   }

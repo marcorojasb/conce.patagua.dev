@@ -331,7 +331,7 @@ export default function SubsidioLey20378() {
           <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Concepción ↔ Santa Juana</a>: caso de art. 4°.</li>
           <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: capas subsidiadas sin licitar el troncal.</li>
           <li><a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>: pago electrónico en los buses subsidiados.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP</a>: infraestructura del MOP; operación de buses bajo subsidio.</li>
+          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses bajo subsidio.</li>
           <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: servicios licitados según art. 4°.</li>
         </ul>
       </Section>

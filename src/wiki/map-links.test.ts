@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARTICLES } from '@/wiki/articles';
 import {
   findWikiSlugForCorridor,
+  findWikiSlugForProject,
   findWikiSlugForRouteCode,
   findWikiSlugForTerminal,
   MAP_WIKI_LINK_INDEX,
@@ -76,5 +77,13 @@ describe('wikiUrl / mapFocusUrl', () => {
     expect(mapFocusUrl('corridor', 'concepcion-florida')).toBe(
       '/?focus=corridor:concepcion-florida',
     );
+    expect(mapFocusUrl('project', 'biotren-extension-coronel-lota')).toBe(
+      '/?focus=project:biotren-extension-coronel-lota',
+    );
+  });
+
+  it('finds the article of a future project from its own data', () => {
+    expect(findWikiSlugForProject('biotren-extension-coronel-lota')).toBe('biotren-extensiones-proyectos');
+    expect(findWikiSlugForProject('no-existe')).toBeNull();
   });
 });

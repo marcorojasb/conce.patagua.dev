@@ -43,6 +43,9 @@ const PoiDetailSheet = lazy(() =>
 const CorridorDetailSheet = lazy(() =>
   import('@/components/corridor-detail-sheet').then((m) => ({ default: m.CorridorDetailSheet })),
 );
+const FutureProjectSheet = lazy(() =>
+  import('@/components/future-project-sheet').then((m) => ({ default: m.FutureProjectSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -71,6 +74,9 @@ interface SurfaceHostProps {
   onPlanTo: (point: LatLng) => void;
   /** El chunk de la superficie no cargó: se cierra y el mapa sigue. */
   onError: () => void;
+  /** Falló la geometría de Tramos futuros (la ficha del proyecto lo avisa). */
+  futureTraceError: boolean;
+  onRetryFutureTrace: () => void;
 }
 
 function selectRoute(onSelect: SurfaceHostProps['onSelect']) {
@@ -107,6 +113,8 @@ function renderSurface({
   onShowRecharge,
   onPlanFrom,
   onPlanTo,
+  futureTraceError,
+  onRetryFutureTrace,
 }: SurfaceHostProps) {
   if (panel === 'sources') return <DataSourcesSheet chrome={chrome} />;
   if (panel) {
@@ -192,5 +200,16 @@ function renderSurface({
     }
     case 'corridor':
       return <CorridorDetailSheet key={selection.id} chrome={chrome} corridorId={selection.id} onFocus={focusOn(selection)} />;
+    case 'project':
+      return (
+        <FutureProjectSheet
+          key={selection.id}
+          chrome={chrome}
+          projectId={selection.id}
+          onFocus={focusOn(selection)}
+          traceError={futureTraceError}
+          onRetryTrace={onRetryFutureTrace}
+        />
+      );
   }
 }

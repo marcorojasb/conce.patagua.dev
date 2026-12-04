@@ -23,6 +23,7 @@ import 'leaflet/dist/leaflet.css';
 import { CONCE_CENTER, useRoutesVersion } from '@/data/routes';
 import { CoverageLayer } from '@/components/coverage-layer';
 import { CyclewaysLayer } from '@/components/cycleways-layer';
+import { FutureProjectsLayer } from '@/components/future-projects-layer';
 import { GreenspaceLayer } from '@/components/greenspace-layer';
 import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-layer';
 import { ParaderosLayer } from '@/components/paraderos-layer';
@@ -291,6 +292,7 @@ function MapContent(props: ConceMapProps) {
   );
   const selectedStopId = selection?.kind === 'stop' ? selection.id : null;
   const selectedCorridorId = selection?.kind === 'corridor' ? selection.id : null;
+  const selectedProjectId = selection?.kind === 'project' ? selection.id : null;
 
   return (
     <>
@@ -306,6 +308,13 @@ function MapContent(props: ConceMapProps) {
       <GreenspaceLayer enabled={layers.greenspace} retryKey={layerRetryKeys.greenspace} loadStatus={layerLoad.greenspace} />
       <CyclewaysLayer enabled={layers.cycleways} retryKey={layerRetryKeys.cycleways} loadStatus={layerLoad.cycleways} />
       <SchoolsLayer enabled={layers.schools} retryKey={layerRetryKeys.schools} loadStatus={layerLoad.schools} />
+      <FutureProjectsLayer
+        enabled={layers.future}
+        selectedId={selectedProjectId}
+        retryKey={layerRetryKeys.future}
+        loadStatus={layerLoad.future}
+        actions={actions}
+      />
       <RouteNetwork networkRouteIds={networkRouteIds} focus={focus} theme={theme} actions={actions} />
       <ParaderosLayer
         enabled={layers.paraderos}

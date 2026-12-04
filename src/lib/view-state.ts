@@ -38,6 +38,7 @@ export const DEFAULT_LAYERS: MapLayersState = {
   schools: false,
   corridors: false,
   recharge: false,
+  future: false,
 };
 
 export const DEFAULT_PREFS: ViewPrefs = {
@@ -91,6 +92,7 @@ export interface ResolveContext {
   terminalExists(id: string): boolean;
   poiExists(id: string): boolean;
   corridorExists(id: string): boolean;
+  projectExists(id: string): boolean;
   /** Llegó el chunk de recorridos GTFS: recién ahí un código desconocido es inválido. */
   routesReady: boolean;
 }
@@ -127,9 +129,10 @@ const LAYER_PARAMS_AFTER_COVERAGE: Array<[Exclude<keyof MapLayersState, 'coverag
   ['schools', 'educacion'],
   ['corridors', 'corredores'],
   ['recharge', 'recarga'],
+  ['future', 'futuros'],
 ];
 
-const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi']);
+const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi', 'project']);
 
 function round5(value: number): number {
   return Math.round(value * 1e5) / 1e5;
@@ -220,12 +223,14 @@ export function parseView(search: string, historyState: unknown): RawView {
   const terminal = p.get('terminal');
   const poi = p.get('poi');
   const corridor = p.get('corredor');
+  const project = p.get('proyecto');
   let selection: Selection | null = null;
   if (route) selection = { kind: 'route', id: route, dir: parseDir(p.get('dir')), tab: parseTab(p.get('tab')) };
   else if (stop) selection = { kind: 'stop', id: stop };
   else if (terminal) selection = { kind: 'terminal', id: terminal };
   else if (poi) selection = { kind: 'poi', id: poi };
   else if (corridor) selection = { kind: 'corridor', id: corridor };
+  else if (project) selection = { kind: 'project', id: project };
   const hadFocus = p.has('focus');
   if (!selection) selection = selectionFromFocus(p.get('focus'));
 
@@ -306,6 +311,12 @@ export function resolveView(
           selection = null;
         }
         break;
+      case 'project':
+        if (!ctx.projectExists(selection.id)) {
+          invalid.push({ kind: 'project', ref: selection.id });
+          selection = null;
+        }
+        break;
     }
   }
 
@@ -360,6 +371,7 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   else if (sel?.kind === 'terminal') parts.push(['terminal', sel.id]);
   else if (sel?.kind === 'poi') parts.push(['poi', sel.id]);
   else if (sel?.kind === 'corridor') parts.push(['corredor', sel.id]);
+  else if (sel?.kind === 'project') parts.push(['proyecto', sel.id]);
   if (state.panel) parts.push(['panel', PANEL_PARAM[state.panel]]);
 
   const { prefs } = state;
@@ -486,6 +498,7 @@ export interface SurfaceLabels {
   terminal(id: string): string | null;
   poi(id: string): string | null;
   corridor(id: string): string | null;
+  project(id: string): string | null;
 }
 
 /** Nombre de la superficie a la vista (el panel tapa a la selección), para el "← …" de la siguiente. */
@@ -504,5 +517,7 @@ export function surfaceLabel(state: Pick<ViewState, 'selection' | 'panel'>, labe
       return labels.poi(sel.id);
     case 'corridor':
       return labels.corridor(sel.id);
+    case 'project':
+      return labels.project(sel.id);
   }
 }

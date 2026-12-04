@@ -457,12 +457,22 @@ export function paintLineSample(
   x0: number,
   x1: number,
   y: number,
-  o: { lineColor: string; theme: Theme; focus?: boolean; dash?: string; casing?: boolean; weight?: number; opacity?: number },
+  o: {
+    lineColor: string;
+    theme: Theme;
+    focus?: boolean;
+    dash?: string;
+    casing?: boolean;
+    weight?: number;
+    opacity?: number;
+    /** Guiones planos ('butt'), como los tramos futuros; por defecto redondos. */
+    cap?: CanvasLineCap;
+  },
 ): void {
   const style = routeStyleFor({ focus: o.focus === true, dim: false }, o.theme);
   const casing = o.casing !== false;
   ctx.save();
-  ctx.lineCap = 'round';
+  ctx.lineCap = o.cap ?? 'round';
   if (casing) {
     ctx.beginPath();
     ctx.moveTo(x0, y);

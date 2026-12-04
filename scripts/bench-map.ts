@@ -50,7 +50,7 @@ const SELECTORS = {
 
 // Capas temáticas del escenario "layers" (todas menos la calidad del aire,
 // que consulta SINCA fuera de /api).
-const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1';
+const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1';
 
 type ScenarioId = 'default' | 'f20' | 'all' | 'gps-f20' | 'layers';
 const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string; query?: string }> = {
@@ -65,7 +65,7 @@ const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string
   layers: {
     lines: Infinity,
     gps: false,
-    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares y corredores',
+    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores y tramos futuros',
     query: ALL_LAYERS_QUERY,
   },
 };
