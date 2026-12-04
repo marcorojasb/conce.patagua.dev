@@ -16,6 +16,7 @@ import { chromium, devices, type Browser, type BrowserContextOptions, type Locat
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
+import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { stopInfoFixtures } from '../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../src/realtime/route-vehicles.fixtures.ts';
 import { routeBasemap } from './lib/basemap-fixture.ts';
@@ -2604,9 +2605,6 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
 
 // ── Accesibilidad ───────────────────────────────────────────────────────────
 
-/** El <title> de index.html (BASE_TITLE en src/lib/view-state.ts). */
-const BASE_TITLE = 'conce.patagua.dev — Visor del Gran Concepción';
-
 async function waitForTitle(page: Page, test: (title: string) => boolean, label: string): Promise<void> {
   const deadline = Date.now() + 10_000;
   let title = await page.title();
@@ -2646,15 +2644,17 @@ step('A2 título del documento: el paradero, la línea o el panel a la vista; el
     await page.evaluate(() => history.back());
     await noSurface(page, 'Back closes the stop');
     await waitForTitle(page, (t) => t === BASE_TITLE, 'Expected the base title after Back');
-    // El nombre de la línea llega con el chunk diferido de micros.
+    // El nombre de la línea llega con el chunk diferido de micros; en el título va con lo que es.
     await goto(page, '/?route=30QE');
-    await waitForTitle(page, (t) => t.startsWith('30Q/E · '), 'Expected the route in the title');
+    await waitForTitle(page, (t) => t === `Recorrido 30Q/E · ${BASE_TITLE}`, 'Expected the route in the title');
+    await goto(page, '/?route=L1');
+    await waitForTitle(page, (t) => t === `Biotrén L1 · ${BASE_TITLE}`, 'Expected the Biotrén line in the title');
     await goto(page, '/?panel=planificador');
     await waitForTitle(page, (t) => t === `Planificador · ${BASE_TITLE}`, 'Expected the panel in the title');
   }),
 );
 
-step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambia de texto', () =>
+step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambia por dentro', () =>
   withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
     const live = page.locator('[role="status"][aria-live="polite"]');
     await visible(page.locator('[data-micros-control]'), 'map overlay');
@@ -2676,15 +2676,32 @@ step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambi
     if (!same) fail('The notice did not go through the same live region node.');
     if ((await live.count()) !== 1) fail(`Expected one polite status region with a notice, found ${await live.count()}.`);
     if ((await page.locator('[data-map-notice][role="status"]').count()) > 0) fail('The notice chip is a live region of its own.');
+    // Otro aviso con el mismo texto, en cola tras el primero: al cerrar el primero el texto no
+    // cambia, pero entra otro nodo a la región, y así se vuelve a anunciar.
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await wait(500);
+    await visible(page.locator('[data-my-location="error"]'), 'second denied attempt');
+    const first = await handle.evaluateHandle((el) => el.firstElementChild);
+    await page.locator('[data-map-notice]').getByRole('button', { name: 'Cerrar aviso' }).click();
+    await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'the second notice, same text');
+    await page
+      .waitForFunction(
+        ([el, before]) => !!el.firstElementChild && el.firstElementChild !== before && /No hay permiso/.test(el.textContent ?? ''),
+        [handle, first] as const,
+        { timeout: 5_000 },
+      )
+      .catch(() => fail('A second notice with the same text did not put a new node in the live region.'));
   }),
 );
 
-step('A4 enlaces externos: GitHub de la cabecera y OSM de la terminal son enlaces a otra pestaña', () =>
+step('A4 enlaces externos: GitHub de la cabecera y OSM de la terminal y del centro de atracción son enlaces a otra pestaña', () =>
   withSession({ url: '/?terminal=osm-way-135488014' }, async ({ page }) => {
-    for (const [link, href, label] of [
-      [page.getByRole('banner').getByRole('link', { name: /GitHub/ }), /^https:\/\/github\.com\//, 'GitHub'],
-      [surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/135488014$/, 'OSM'],
+    for (const [path, link, href, label] of [
+      [null, page.getByRole('banner').getByRole('link', { name: /GitHub/ }), /^https:\/\/github\.com\//, 'GitHub'],
+      [null, surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/135488014$/, 'terminal OSM'],
+      ['/?poi=osm-way-264669448', surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/264669448$/, 'POI OSM'],
     ] as const) {
+      if (path) await goto(page, path);
       await visible(link, `${label} link`);
       const attrs = await link.evaluate((el) => ({
         href: el.getAttribute('href') ?? '',

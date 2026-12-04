@@ -7,8 +7,9 @@
 // en silencio y todo lo que queda puesto se puede quitar desde aquí.
 //
 // Los lectores de pantalla oyen el aviso del momento por una región viva que
-// está siempre montada y solo cambia de texto: una que aparece ya con el
-// texto puesto (o con otra key) muchas veces no se anuncia.
+// está siempre montada y solo cambia lo de adentro: una que aparece ya con el
+// texto puesto (o con otra key) muchas veces no se anuncia. Adentro, un nodo
+// por aviso: dos seguidos con el mismo texto también se anuncian.
 
 import { useSyncExternalStore } from 'react';
 import { Clock, Crosshair, MapPin, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
@@ -58,7 +59,7 @@ export function MapHints({
 }: MapHintsProps) {
   const live = (
     <div role="status" aria-live="polite" aria-atomic="true" data-map-live className="sr-only">
-      {notice?.text ?? ''}
+      {notice && <span key={notice.id}>{notice.text}</span>}
     </div>
   );
   if (!operatingFilter && !paraderosZoom && !pick && !plannerPoints && !notice) return live;

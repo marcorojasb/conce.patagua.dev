@@ -17,7 +17,7 @@ import {
   ImageDown,
   Layers2,
   Loader2,
-  Maximize,
+  Map as MapIcon,
   Route as RouteIcon,
   RotateCcw,
   X,
@@ -439,7 +439,7 @@ export function MapLayerControl({
         <div className={GROUP_CLASS}>
           <Tooltip content="Centrar Gran Concepción" side="left">
             <Button type="button" variant="ghost" size="icon" onClick={onRecenter} aria-label="Centrar Gran Concepción" className={cn(BTN_CLASS, 'rounded-t-lg')}>
-              <Maximize />
+              <MapIcon />
             </Button>
           </Tooltip>
 

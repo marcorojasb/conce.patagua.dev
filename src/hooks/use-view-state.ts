@@ -131,6 +131,16 @@ export const SURFACE_LABELS: SurfaceLabels = {
   project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
 };
 
+/** En el título la línea va con lo que es («Recorrido 30Q/E», «Biotrén L1»); el "← …" queda con el código. */
+const TITLE_LABELS: SurfaceLabels = {
+  ...SURFACE_LABELS,
+  route: (id) => {
+    const route = ROUTES_BY_ID.get(id);
+    if (!route) return null;
+    return route.type === 'biotren' ? `Biotrén ${route.code}` : `Recorrido ${routePillCode(route)}`;
+  },
+};
+
 /** A dónde mira el mapa al abrir una selección desde una lista o un enlace. */
 export function flyTargetFor(selection: Selection): FlyToTarget | null {
   switch (selection.kind) {
@@ -662,7 +672,7 @@ export function useNavigation(): Navigation {
   // Con la versión de rutas: los nombres de las micros llegan en un chunk diferido.
   useEffect(() => {
     void routesVersion;
-    document.title = documentTitle({ selection, panel }, SURFACE_LABELS);
+    document.title = documentTitle({ selection, panel }, TITLE_LABELS);
   }, [selection, panel, routesVersion]);
   return useMemo(
     () => ({ ...ACTIONS, state: current.state, flyTo: current.flyTo, invalid: current.invalid }),
