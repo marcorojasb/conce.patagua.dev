@@ -25,12 +25,12 @@ import { RouteBadge } from '@/components/route-badge';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
-import { isoDayOfWeek, useStopFrequency } from '@/hooks/use-stop-frequency';
-import { chileClock } from '@/lib/chile-time';
+import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
-import { endsAt } from '@/lib/stop-services';
+import { endsAt, operatorListRoutesAt } from '@/lib/stop-services';
+import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode } from '@/realtime/live-arrivals';
 import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
@@ -159,6 +159,8 @@ export function StopDetailSheet({
       )}
 
       <FrequencyBlock
+        stopId={stop.id}
+        routes={routes}
         hourly={frequency.hourly}
         loading={frequency.loading}
         showEmpty={!!freqStopId && hasRoutes}
@@ -365,32 +367,30 @@ function RouteRow({
 }
 
 const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-const HOUR_TICKS = [0, 6, 12, 18];
-
-function hh(hour: number): string {
-  return String(hour).padStart(2, '0');
-}
+/** Horas rotuladas bajo la tira (las 00 van casi al final: el día de servicio parte a las 04). */
+const HOUR_TICKS = new Set([6, 12, 18, 0]);
 
 function FrequencyBlock({
+  stopId,
+  routes,
   hourly,
   loading,
   showEmpty,
 }: {
+  stopId: string;
+  routes: Route[];
   hourly: number[] | null;
   loading: boolean;
   /** Avisar que falta el dato (paradero GTFS con recorridos) en vez de omitir la sección. */
   showEmpty: boolean;
 }) {
-  const now = new Date();
-  const today = isoDayOfWeek(now);
-  const hourNow = Math.floor(chileClock(now).minutes / 60);
-  const todaySlice = useMemo(() => hourly?.slice(today * 24, today * 24 + 24) ?? null, [hourly, today]);
-  const passesNow = todaySlice?.[hourNow] ?? 0;
+  const { day, hour: hourNow } = serviceDayHour(new Date());
+  const daySlice = useMemo(() => hourly?.slice(day * 24, day * 24 + 24) ?? null, [hourly, day]);
 
-  if (!loading && !todaySlice && !showEmpty) return null;
+  if (!loading && !daySlice && !showEmpty) return null;
 
   const label = (
-    <SectionLabel aside={todaySlice ? DAY_NAMES[today] : undefined}>
+    <SectionLabel aside={daySlice ? DAY_NAMES[day] : undefined}>
       Programa por hora
     </SectionLabel>
   );
@@ -400,14 +400,14 @@ function FrequencyBlock({
       <section aria-label="Programa por hora">
         {label}
         <div role="status" aria-label="Cargando programa por hora">
-          <Skeleton className="mb-2 h-4 w-40" />
-          <Skeleton className="h-12 w-full" />
+          <Skeleton className="mb-2 h-4 w-48" />
+          <Skeleton className="h-3 w-full" />
         </div>
       </section>
     );
   }
 
-  if (!todaySlice) {
+  if (!daySlice) {
     return (
       <section aria-label="Programa por hora">
         {label}
@@ -419,68 +419,69 @@ function FrequencyBlock({
     );
   }
 
+  // La 201 de lunes a viernes: «Próximas pasadas» y «Últimas de hoy» usan la
+  // lista del operador, y este programa no; se dice para que la ficha no se contradiga.
+  const listed = operatorListRoutesAt(routes, stopId, day).map(routePillCode);
   return (
     <section aria-label="Programa por hora">
       {label}
-      <p className="mb-2 text-[12px] text-muted-foreground">
-        {`${hh(hourNow)}–${hh((hourNow + 1) % 24)} h: `}
-        <span className="font-medium text-foreground">
-          {passesNow} {passesNow === 1 ? 'pasada' : 'pasadas'}
-        </span>{' '}
-        en el programa
-      </p>
-      <HourlyBars hourly={todaySlice} max={Math.max(...todaySlice, 1)} currentHour={hourNow} />
+      <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
+      <HourStrip hourly={daySlice} currentHour={hourNow} />
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        Suma las salidas del programa oficial de la DTPR (GTFS), que reparte cada recorrido a
-        intervalo fijo: sirve para ver a qué horas hay servicio, no cuántas micros pasan de verdad.
-        La barra resaltada es la hora actual.
+        Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.
+        {listed.length > 0 &&
+          ` Hoy la ${listed.join(' y la ')} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.`}
       </p>
     </section>
   );
 }
 
-function HourlyBars({
-  hourly,
-  max,
-  currentHour,
-}: {
-  hourly: number[];
-  max: number;
-  currentHour: number;
-}) {
+/** Una celda por hora del día de servicio, llena si el programa trae pasadas; sin cifras. */
+function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: number }) {
+  const currentIndex = SERVICE_DAY_HOURS.indexOf(currentHour);
+  // «ahora» centrado sobre la celda de la hora actual; en las de los bordes, sin salirse.
+  const edge = currentIndex === 0 ? 'left-0' : currentIndex === 23 ? 'right-0' : null;
+  const nowLeft = edge ? undefined : `${((currentIndex + 0.5) / 24) * 100}%`;
   return (
     <div>
-      <div className="flex h-12 items-end gap-[2px]">
-        {hourly.map((count, hour) => {
-          const pct = max > 0 ? (count / max) * 100 : 0;
+      <div className="relative h-4 text-[11px] leading-4 text-foreground" aria-hidden>
+        <span className={cn('absolute top-0 font-medium', edge ?? '-translate-x-1/2')} style={{ left: nowLeft }}>
+          ahora
+        </span>
+      </div>
+      {/* Con servicio, la celda entera al 55 % (contra el fondo, 4,4:1 en claro y
+          6:1 en oscuro; la hora actual, sobre 3:1 contra ella); sin servicio, solo
+          una línea al pie, así que también se lee por el alto. */}
+      <ol className="flex h-3 gap-[2px]" aria-label="Horas con servicio programado">
+        {SERVICE_DAY_HOURS.map((hour) => {
+          const on = (hourly[hour] ?? 0) > 0;
           const isCurrent = hour === currentHour;
-          const tooltip = `${hh(hour)}:00 · ${count} pasadas`;
+          const name = hourPresenceLabel(hour, on, isCurrent);
           return (
-            <div
+            <li
               key={hour}
-              className="flex h-full min-w-0 flex-1 flex-col justify-end"
-              title={tooltip}
-              aria-label={tooltip}
+              title={name}
+              className={cn(
+                'relative flex min-w-0 flex-1 items-end rounded-[2px]',
+                isCurrent && !on && 'ring-1 ring-inset ring-foreground/70',
+              )}
             >
-              <div
+              <span
+                aria-hidden
                 className={cn(
-                  'w-full rounded-t-sm transition-colors',
-                  isCurrent
-                    ? 'bg-foreground'
-                    : count > 0
-                      ? 'bg-foreground/35'
-                      : 'bg-foreground/10',
+                  'w-full rounded-[2px]',
+                  !on ? 'h-1 bg-foreground/25' : isCurrent ? 'h-full bg-foreground' : 'h-full bg-foreground/55',
                 )}
-                style={{ height: `${Math.max(pct, count > 0 ? 4 : 1)}%` }}
               />
-            </div>
+              <span className="sr-only">{name}</span>
+            </li>
           );
         })}
-      </div>
-      <div className="mt-1 grid grid-cols-[repeat(24,minmax(0,1fr))] gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
-        {HOUR_TICKS.map((hour) => (
-          <span key={hour} className="col-span-6" style={{ gridColumnStart: hour + 1 }}>
-            {hh(hour)}
+      </ol>
+      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+        {SERVICE_DAY_HOURS.map((hour) => (
+          <span key={hour} className="min-w-0 flex-1 overflow-visible whitespace-nowrap">
+            {HOUR_TICKS.has(hour) ? String(hour).padStart(2, '0') : ''}
           </span>
         ))}
       </div>

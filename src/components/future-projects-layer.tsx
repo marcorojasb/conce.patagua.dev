@@ -66,7 +66,7 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
         if (!shape || (!enabled && project.id !== selectedId)) continue;
         const selected = project.id === selectedId;
         const color = futureLineColor(project.mode, theme);
-        const secondary = `Proyecto · ${project.statusLabel} · toca para ver`;
+        const secondary = `Proyecto · ${project.statusLabel} · ver la ficha`;
         const open = (e: L.LeafletMouseEvent) => {
           const current = actions.current;
           hideMapTooltip(map);
@@ -97,7 +97,7 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
           marker.on('click', open);
           bindMapTooltip(marker, map, () => ({
             primary: station.name,
-            secondary: `Proyecto · ${project.title} · toca para ver`,
+            secondary: `Proyecto · ${project.title} · ver la ficha`,
             at: station.at,
           }));
           stations.push(marker);

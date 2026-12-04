@@ -132,6 +132,14 @@ function operatorLegs(route: Route, stopId: string) {
   });
 }
 
+/**
+ * Recorridos del paradero que ese día de servicio salen de la lista del
+ * operador (la 201 de lunes a viernes): sus pasadas no son las del programa.
+ */
+export function operatorListRoutesAt(routes: readonly Route[], stopId: string, day: number): Route[] {
+  return routes.filter((route) => operatorLegs(route, stopId).some(({ timetable }) => runsOn(timetable.days, day)));
+}
+
 function windowServices(
   windows: readonly StopServiceWindow[],
   routes: ReadonlyMap<string, Route>,

@@ -13,7 +13,7 @@ import {
   groupByLine,
   groupDetail,
   isInterurban,
-  matchesRouteQuery,
+  rankRoutes,
   routeDirectionsLabel,
   routeGroupContext,
   routePillCode,
@@ -107,13 +107,14 @@ export function Sidebar({
   // Catálogo con búsqueda y tipo, antes del filtro de horario: así se puede
   // decir "N de M" y por qué la lista quedó vacía. Micros por línea (empresa
   // y número) e interurbanos por corredor; la búsqueda deja la línea entera
-  // si calza su número o su empresa, o solo los recorridos que calzan.
+  // si calza su número o su empresa, o solo los recorridos que calzan. El
+  // calce (routeMatchScore) ordena solo dentro de cada sección.
   const matching = useMemo((): Catalog => {
     void routesVersion;
     const ofKind = (kind: Exclude<ListFilter, 'all'>) =>
       filter === 'all' || filter === kind ? routes.filter((r) => kindOf(r) === kind) : [];
     return {
-      biotren: ofKind('biotren').filter((r) => matchesRouteQuery(r, q)),
+      biotren: rankRoutes(ofKind('biotren'), q),
       interurban: searchGroups(groupByCorridor(ofKind('interurban')), q),
       micro: searchGroups(groupByLine(ofKind('micro')), q),
     };

@@ -3,8 +3,13 @@
 // última de todas las líneas: cada hora dice de dónde sale, y la que el visor
 // calcula (interpolada desde la cabecera o reconstruida desde una frecuencia)
 // va con «aprox.» y, si sale de otra parte, con la salida desde la cabecera.
+//
+// «Programa por hora» dice a qué horas del día de servicio hay pasadas en el
+// programa, sin contarlas: el GTFS reparte cada recorrido a intervalo fijo y
+// la suma por hora no es cuántas micros pasan («Programa, no itinerario»).
 
-import { formatServiceClock, type NextStopService } from '@/lib/stop-services';
+import { chileClock } from '@/lib/chile-time';
+import { formatServiceClock, SERVICE_DAY_START_MIN, type NextStopService } from '@/lib/stop-services';
 import type { RouteTypeId } from '@/types/transport';
 
 /** La hora es un cálculo del visor, no una hora publicada. */
@@ -53,4 +58,39 @@ export function afterLastSentence(next: NextStopService | null, routeType: Route
   const at = isApproxPass(next) ? `aprox. a las ${clock}` : `a las ${clock}`;
   const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType, '');
   return `${passed}; la próxima pasa ${day}${at} (${detail}).`;
+}
+
+const FIRST_SERVICE_HOUR = SERVICE_DAY_START_MIN / 60;
+
+/** Las 24 horas de un día de servicio en orden: de las 04 a las 03 del día siguiente. */
+export const SERVICE_DAY_HOURS: readonly number[] = Array.from({ length: 24 }, (_, i) => (i + FIRST_SERVICE_HOUR) % 24);
+
+const hh = (hour: number) => String(hour).padStart(2, '0');
+
+/**
+ * Día de servicio (0 = lunes) y hora de ahora: entre las 00:00 y las 04:00
+ * sigue el día anterior, como en «Últimas de hoy».
+ */
+export function serviceDayHour(now: Date): { day: number; hour: number } {
+  const clock = chileClock(now);
+  const hour = Math.floor(clock.minutes / 60);
+  return { day: hour < FIRST_SERVICE_HOUR ? (clock.day + 6) % 7 : clock.day, hour };
+}
+
+/**
+ * Frase de «Programa por hora» con las pasadas por hora de un día de servicio
+ * (`hourly[hora]`): la primera y la última hora con pasadas, como las celdas
+ * de la tira. Las de 00 a 03 h son las de ese día que pasan después de
+ * medianoche (en el GTFS, 24:xx, que STOP_FREQUENCY dobla a la hora 0…3): no
+ * abren el servicio, lo cierran («de 06 a 00 h»).
+ */
+export function scheduledHoursSentence(hourly: readonly number[]): string {
+  const on = SERVICE_DAY_HOURS.filter((hour) => (hourly[hour] ?? 0) > 0);
+  if (on.length === 0) return 'Sin servicio programado hoy';
+  return `Servicio programado de ${hh(on[0])} a ${hh(on[on.length - 1])} h`;
+}
+
+/** Nombre de una hora de la tira, sin cifras de pasadas: «08 h, ahora: hay servicio». */
+export function hourPresenceLabel(hour: number, on: boolean, current: boolean): string {
+  return `${hh(hour)} h${current ? ', ahora' : ''}: ${on ? 'hay servicio' : 'sin servicio'}`;
 }

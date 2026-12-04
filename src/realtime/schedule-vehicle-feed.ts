@@ -4,7 +4,7 @@
 // aunque haya más de un suscriptor.
 
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
-import { estimateTooltipLine, simulationVehicleLabels, type VehicleLabel } from '@/lib/vehicle-labels';
+import { simulationVehicleLabels, vehicleHeadline, type VehicleLabel } from '@/lib/vehicle-labels';
 import { subscribeSimulatedVehicles } from '@/realtime/use-simulated-vehicles';
 import type { DirectionId, MapVehicle, VehicleFeed } from '@/types/ui-contracts';
 import type { Route, SimulatedVehicle } from '@/types/transport';
@@ -45,7 +45,7 @@ function scheduleMeta(
       code,
       color: route?.color ?? FALLBACK_COLOR,
       directionId: scheduleDirectionId(vehicle.scheduleId),
-      tooltip: estimateTooltipLine(code, label?.destination ?? null),
+      tooltip: vehicleHeadline(code, label?.destination ?? null),
     };
     cache.set(key, meta);
   }

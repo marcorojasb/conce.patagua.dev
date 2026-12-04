@@ -193,7 +193,7 @@ export class RouteNetworkLayer {
       () => ({
         // Con un sentido elegido el trazado es el de ese sentido: "30E", si no "30Q/E".
         primary: `${directionCode(route, this.routes.get(route.id)?.state.directionId ?? null)} · ${routeShortName(route)}`,
-        secondary: 'Toca para ver la ficha',
+        secondary: 'Recorrido · ver la ficha',
       }),
       { sticky: true },
     );
@@ -252,7 +252,7 @@ export class RouteNetworkLayer {
       });
       bindMapTooltip(marker, this.map, () => ({
         primary: stop.name,
-        secondary: 'Paradero · toca para ver llegadas',
+        secondary: 'Paradero · ver llegadas',
         at: [stop.lat, stop.lng],
       }));
       entry = { stop, marker, refs: [], station: false, shown: false, focus: false, styleKey: '' };
