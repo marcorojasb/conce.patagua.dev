@@ -2028,6 +2028,53 @@ step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
   }),
 );
 
+// En «Cómo pagar», la fecha de la tarifa se partía en el guion («23-» y
+// «feb-2025»): en la 30QE de 422 a 440 px y en la 401 de 320 a 324 px.
+step('R2 tarifa: las fechas de la nota no se cortan en el guion, de 320 a 440 px', () =>
+  withSession({ mobile: true, viewport: { width: 440, height: 900 }, url: '/?route=30QE' }, async ({ page }) => {
+    for (const [code, date] of [['30QE', '23-feb-2025'], ['401', '23-feb-2025'], ['L2', '2-ene-2026']] as const) {
+      if (code !== '30QE') await goto(page, `/?route=${code}`);
+      await surface(page)
+        .getByText(new RegExp(literal(date)))
+        .first()
+        .waitFor({ state: 'attached', timeout: 15_000 })
+        .catch(() => fail(`${code}: fare note with ${date}`));
+      // Un teléfono de W px deja la hoja en W − 16 (inset-x-2): se mide cada
+      // ancho moviendo solo la hoja, en una pasada.
+      const result = await page.evaluate((pattern) => {
+        document.querySelectorAll<HTMLDetailsElement>('[data-fare-busapp] details').forEach((d) => (d.open = true));
+        const sheet = document.querySelector<HTMLElement>('[data-surface]')!;
+        sheet.style.right = 'auto';
+        const broken: number[] = [];
+        let missing = 0;
+        for (let width = 320; width <= 440; width++) {
+          sheet.style.width = `${width - 16}px`;
+          // Líneas que ocupa cada fecha (rangos de texto, sin depender de cómo se marque).
+          const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+          let found = 0;
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of (node.textContent ?? '').matchAll(new RegExp(pattern, 'g'))) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size;
+              if (lines > 0) found++;
+              if (lines > 1) broken.push(width);
+            }
+          }
+          if (found === 0) missing++;
+        }
+        sheet.style.removeProperty('width');
+        sheet.style.removeProperty('right');
+        return { broken, missing };
+      }, literal(date));
+      if (result.missing > 0) fail(`${code}: no "${date}" laid out in the route sheet.`);
+      const broken = result.broken;
+      if (broken.length > 0) fail(`${code}: "${date}" breaks across lines at ${broken.join(', ')} px.`);
+    }
+  }),
+);
+
 const FUTURE_PROJECT = FUTURE_PROJECTS[0];
 // El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
 const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];

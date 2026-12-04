@@ -28,7 +28,8 @@ describe('routeFare', () => {
     });
   });
 
-  it('las fechas de las notas no se cortan en el guion', () => {
+  it('las fechas de las notas van con el guion común (se buscan y se copian tal cual)', () => {
+    // fare-card las envuelve en un span sin cortes de línea: no hacen falta guiones especiales.
     const networks = [
       { type: 'micro', network: 'Urbano' },
       { type: 'biotren', network: 'Biotrén' },
@@ -36,10 +37,10 @@ describe('routeFare', () => {
       { type: 'micro', network: 'Interurbano Tomé' },
       { type: 'micro', network: 'Interurbano Lota' },
     ] as const;
-    for (const route of networks) expect(routeFare(route, 'mixed').note).not.toMatch(/\d-[a-z]{3}-\d/);
-    // Guiones no separables (U+2011): se ve igual, la fecha no cambia.
-    expect(routeFare(networks[0], 'mixed').note).toContain('vigente desde el 23\u2011feb\u20112025');
-    expect(routeFare(networks[1], 'mixed').note).toContain('desde el 2\u2011ene\u20112026');
+    for (const route of networks) expect(routeFare(route, 'mixed').note).not.toContain('\u2011');
+    expect(routeFare(networks[0], 'mixed').note).toContain('vigente desde el 23-feb-2025');
+    expect(routeFare(networks[1], 'mixed').note).toContain('desde el 2-ene-2026');
+    expect(routeFare(networks[3], 'mixed').note).toContain('reajuste del 23-feb-2025');
   });
 
   it('formatea pesos chilenos', () => {

@@ -29,6 +29,27 @@ function phaseLine(phase: BusPaymentPhase, cashDays: number | null): string {
   return `Pago electrónico desde el ${START}.`;
 }
 
+/**
+ * Nota de la tarifa con sus fechas («23-feb-2025») sin cortes de línea: el
+ * guion común permite cortar ahí y dejaba «23-» en una línea y «feb-2025» en
+ * la otra. Un span y no guiones no separables, que no se buscan ni se copian igual.
+ */
+function FareNote({ note }: { note: string }) {
+  return (
+    <>
+      {note.split(/(\d{1,2}-[a-z]{3}-\d{4})/).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 const linkClass =
   'inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10';
 
@@ -76,7 +97,9 @@ function BusappHowToPay({
             Tarjeta BusApp ($1.550; la de persona mayor, solo en centros de atención), tarjeta bancaria o celular sin
             contacto (los viajes del día se cobran juntos), o QR de la app BusApp. Estudiantes, con su TNE.
           </li>
-          <li>{fare.note}</li>
+          <li>
+            <FareNote note={fare.note} />
+          </li>
           <li>Cada micro se paga aparte: no hay transbordo gratuito ni integración con el Biotrén.</li>
           {phase === 'mixed' && <li>En la marcha blanca hay validadores que todavía fallan: lleva efectivo por si acaso.</li>}
         </ul>
@@ -111,7 +134,9 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
       {fare.busapp ? (
         <BusappHowToPay fare={fare} phase={phase} cashDays={cashDaysLeft(now)} onShowRecharge={onShowRecharge} />
       ) : (
-        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{fare.note}</p>
+        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+          <FareNote note={fare.note} />
+        </p>
       )}
     </section>
   );
