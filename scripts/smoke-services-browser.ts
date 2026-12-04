@@ -1036,12 +1036,19 @@ step('N3 Escape: cierra solo ⌘K; en un campo de texto no cierra la ficha', () 
   }),
 );
 
-step('N4 elegir origen/destino: cancelar, cerrar, captura y paso a B', () =>
+step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
     await page.getByRole('button', { name: 'Elegir origen' }).click();
     await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el origen' }), 'origin pick banner');
     if (!(await page.locator('.leaflet-container.is-picking').count())) fail('Expected the crosshair (is-picking) while picking.');
+    // El punto que se elige se marca con una barra, no solo con el fondo (1,1:1 sobre blanco).
+    const marks = await page
+      .locator('[data-planner-point]')
+      .evaluateAll((rows) => rows.map((row) => `${row.getAttribute('data-planner-point')}:${getComputedStyle(row).boxShadow}`));
+    if (!marks.some((m) => m.startsWith('a:') && /inset/.test(m)) || marks.some((m) => m.startsWith('b:') && /inset/.test(m))) {
+      fail(`Expected only the origin row to carry the active bar: ${marks.join(' | ')}`);
+    }
     await page.locator('.leaflet-container').focus();
     await page.keyboard.press('Escape');
     await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'Escape cancels the pick');

@@ -160,9 +160,11 @@ function PointRow({
   return (
     <div
       className={cn(
-        // Sin caja con borde: eligiendo en el mapa, la fila se marca con fondo.
+        // Sin caja con borde: eligiendo en el mapa, la fila se marca con fondo y
+        // una barra del color del pin (el fondo solo mide 1,1:1 sobre blanco).
         '-mx-2 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 motion-reduce:transition-none',
         active && 'bg-muted',
+        active && (isOrigin ? 'shadow-[inset_3px_0_0_hsl(var(--origin))]' : 'shadow-[inset_3px_0_0_hsl(var(--destination))]'),
       )}
       data-planner-point={target}
     >
