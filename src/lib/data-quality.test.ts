@@ -32,6 +32,11 @@ describe('data quality report', () => {
     expect(jargon).toEqual([]);
   });
 
+  it('escribe los metros con punto de miles, como las demás cifras («8.110 m»)', () => {
+    const details = buildDataQualityReport().issues.map((issue) => issue.detail);
+    expect(details.filter((detail) => /\d{4,} m\b/.test(detail))).toEqual([]);
+  });
+
   it('dice que el GTFS es un programa a intervalo fijo y coteja la flota real', () => {
     const report = buildDataQualityReport();
     const find = (title: string, routeId?: string) =>

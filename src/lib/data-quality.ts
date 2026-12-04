@@ -57,6 +57,11 @@ function clock(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/** Metros como los demás números de la herramienta: "8.110 m". */
+function meters(value: number): string {
+  return `${Math.round(value).toLocaleString('es-CL')} m`;
+}
+
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -208,7 +213,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'warning',
         'geometry',
         'Tramo largo en el trazado de la fuente',
-        `${route.label} trae un tramo recto de ${Math.round(rawMax)} m entre dos puntos; el visor le agrega puntos al cargar.`,
+        `${route.label} trae un tramo recto de ${meters(rawMax)} entre dos puntos; el visor le agrega puntos al cargar.`,
         { routeId: route.id },
       );
     }
@@ -219,7 +224,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'error',
         'geometry',
         'Tramo largo aun con puntos agregados',
-        `${route.label} sigue con un tramo recto de ${Math.round(normalizedMax)} m después de agregarle puntos.`,
+        `${route.label} sigue con un tramo recto de ${meters(normalizedMax)} después de agregarle puntos.`,
         { routeId: route.id },
       );
     }
@@ -231,7 +236,7 @@ export function buildDataQualityReport(): DataQualityReport {
           'error',
           'geometry',
           'Paradero lejos del trazado',
-          `${stop.id} está a ${Math.round(distance)} m de ${route.label}.`,
+          `${stop.id} está a ${meters(distance)} de ${route.label}.`,
           { routeId: route.id, stopId: stop.id },
         );
       }
@@ -370,7 +375,7 @@ function checkFixedIntervalPrograms(
         issues,
         'error',
         'schedules',
-        'Lista del operador sin sentido en el GTFS',
+        'Lista del operador de un sentido que no está en el GTFS',
         `${timetable.label}: el sentido ${timetable.scheduleKey} no tiene horario cargado.`,
       );
       continue;
