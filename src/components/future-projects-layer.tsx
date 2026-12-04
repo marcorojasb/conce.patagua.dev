@@ -1,4 +1,4 @@
-// Capa "Tramos futuros": proyectos con acto oficial que todavía no existen
+// Capa "Tramos futuros": proyectos con respaldo oficial que todavía no existen
 // (src/data/future-projects.ts). Todos con el mismo trazo discontinuo, que es
 // lo que dice "no existe"; el color, sobrio y propio de la capa, dice el modo.
 // Las estaciones con ubicación respaldada van como círculos huecos chicos.
@@ -12,34 +12,17 @@
 import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { FUTURE_PROJECTS, type FutureProjectMode } from '@/data/future-projects';
-import type { FutureProjectGeometry } from '@/data/future-projects-geometry';
+import {
+  FUTURE_PROJECTS,
+  loadFutureProjectGeometry,
+  loadedFutureProjectGeometry,
+  type FutureProjectGeometryById,
+} from '@/data/future-projects';
 import type { MapActions } from '@/components/map/map-markers';
 import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
 import type { LayerStatusControls } from '@/hooks/use-layer-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { FUTURE_PROJECT_COLOR, MAP_THEME } from '@/lib/map-theme';
-import type { Theme } from '@/types/transport';
-
-/** Trazo de todo tramo futuro (mapa y leyenda): guiones planos, el mismo para todos los modos. */
-export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
-
-export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
-  return FUTURE_PROJECT_COLOR[theme][mode];
-}
-
-type Geometry = Record<string, FutureProjectGeometry>;
-
-let geometryCache: Geometry | null = null;
-let geometryPromise: Promise<Geometry> | null = null;
-function loadGeometry(): Promise<Geometry> {
-  if (geometryCache) return Promise.resolve(geometryCache);
-  geometryPromise ??= import('@/data/future-projects-geometry').then((mod) => {
-    geometryCache = mod.FUTURE_PROJECT_GEOMETRY;
-    return geometryCache;
-  });
-  return geometryPromise;
-}
+import { FUTURE_LINE, futureLineColor, MAP_THEME } from '@/lib/map-theme';
 
 interface Props {
   enabled: boolean;
@@ -69,7 +52,7 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
       hovering = false;
     });
 
-    const draw = (geometry: Geometry) => {
+    const draw = (geometry: FutureProjectGeometryById) => {
       if (cancelled) return;
       const lines: L.Path[] = [];
       const stations: L.Path[] = [];
@@ -131,14 +114,14 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
       loadStatus.succeed();
     };
 
-    if (geometryCache) {
-      draw(geometryCache);
+    const loaded = loadedFutureProjectGeometry();
+    if (loaded) {
+      draw(loaded);
     } else {
       loadStatus.start();
-      loadGeometry()
+      loadFutureProjectGeometry()
         .then(draw)
         .catch((err: unknown) => {
-          geometryPromise = null;
           if (!cancelled) loadStatus.fail(err, 'No se pudieron cargar los tramos futuros');
         });
     }

@@ -18,6 +18,7 @@ import {
   VerifiedBanner,
 } from './_components';
 import { MapLink } from '@/wiki/map-link';
+import { TraceFigure } from '@/wiki/trace-figure';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function BiotrenExtensionesProyectos() {
@@ -214,9 +215,7 @@ export default function BiotrenExtensionesProyectos() {
           </a>
           ).
         </p>
-        <p className="text-[12px]">
-          <MapLink project="biotren-extension-coronel-lota">Ver el tramo a Lota en el mapa →</MapLink>
-        </p>
+        <TraceFigure project="biotren-extension-coronel-lota" ends={['Estación Coronel', 'Antigua estación Lota']} />
       </Section>
 
       <CollapsibleSection title="Línea temporal">

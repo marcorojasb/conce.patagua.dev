@@ -168,7 +168,7 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
     rows.push({
       key: 'future',
       label: 'Tramos futuros',
-      detail: 'Proyectos con acto oficial; todavía no existen',
+      detail: 'Proyectos con respaldo oficial; todavía no existen',
       Icon: Milestone,
       load: 'future',
     });

@@ -3,6 +3,7 @@
 //  2. Cada slug del índice reverso MAP_WIKI_LINKS existe en ARTICLES.
 //  3. Cada key del índice (route code / terminal / corridor) existe en data.
 //  4. El wikiSlug de cada corredor y de cada tramo futuro existe en ARTICLES.
+//  5. Cada <TraceFigure project=…> apunta a un tramo futuro que existe.
 //
 // Se corre con: npm run maplinks:validate  (incluido en npm run check).
 
@@ -104,6 +105,19 @@ const articleFiles = readdirSync(ARTICLES_DIR).filter(
 const allHits: MapLinkHit[] = [];
 for (const file of articleFiles) {
   allHits.push(...scanArticleFile(join(ARTICLES_DIR, file), `src/wiki/articles/${file}`));
+}
+
+// <TraceFigure project="…"> dibuja la geometría de un tramo futuro: el id
+// tiene que estar en future-projects.ts (si no, la figura no se muestra).
+for (const file of articleFiles) {
+  const relative = `src/wiki/articles/${file}`;
+  const text = readFileSync(join(ARTICLES_DIR, file), 'utf8');
+  for (const tag of text.matchAll(/<TraceFigure\b([^>]*)\/?>/g)) {
+    const line = text.slice(0, tag.index).split('\n').length;
+    const id = /\bproject=["']([^"']+)["']/.exec(tag[1] ?? '')?.[1];
+    if (!id) fail(`${relative}:${line}: <TraceFigure> without a literal project prop`);
+    else if (!projectIds.has(id)) fail(`${relative}:${line} TraceFigure project="${id}": project id not found in future-projects.ts`);
+  }
 }
 
 for (const hit of allHits) {

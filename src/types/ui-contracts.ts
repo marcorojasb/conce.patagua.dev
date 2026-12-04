@@ -64,7 +64,7 @@ export interface MapLayersState {
   corridors: boolean;
   /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
   recharge: boolean;
-  /** Tramos futuros: proyectos con acto oficial que todavía no existen. */
+  /** Tramos futuros: proyectos con respaldo oficial que todavía no existen. */
   future: boolean;
 }
 

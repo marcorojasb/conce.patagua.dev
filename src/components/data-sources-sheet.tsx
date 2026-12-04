@@ -82,9 +82,9 @@ function buildSources(): Source[] {
       license: 'Información pública del operador · sin licencia de datos declarada',
     },
     {
-      title: 'Tramos futuros · proyectos con acto oficial',
+      title: 'Tramos futuros · proyectos con respaldo oficial',
       detail:
-        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un acto oficial verificable (licitación adjudicada, contrato, decreto, RS o RCA), leído en la fuente primaria. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
+        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un respaldo oficial verificable, leído en la fuente primaria: un acto (licitación publicada en el Diario Oficial, adjudicación, contrato, decreto, RS o RCA) o un documento del organismo sin número de acto a la vista, y la ficha dice cuál de los dos es. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto o documento, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
       count: `${FUTURE_PROJECTS.length.toLocaleString('es-CL')} ${FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos'}`,
       license: 'Organismos y prensa citados en cada ficha · trazados de OSM bajo ODbL',
     },

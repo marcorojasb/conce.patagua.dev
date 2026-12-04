@@ -1,7 +1,10 @@
 // Tramos futuros: proyectos de transporte del Gran Concepción que todavía no
-// existen pero ya tienen un acto oficial verificable (licitación adjudicada,
-// contrato, decreto, RS del Sistema Nacional de Inversiones, RCA), leído en la
-// fuente primaria (el organismo, Mercado Público, el SEIA, el Diario Oficial).
+// existen pero ya tienen respaldo oficial verificable, leído en la fuente
+// primaria (el organismo, Mercado Público, el SEIA, el Diario Oficial):
+// - `acto`: un acto con número o publicación oficial (licitación publicada en
+//   el Diario Oficial, adjudicación, contrato, decreto, RS, RCA);
+// - `documento`: una publicación oficial del organismo sin número de acto a la
+//   vista (por ejemplo, una ficha de licitación de EFE en estado «Adjudicado»).
 //
 // No entran: ideas, anuncios sin acto, promesas de campaña ni proyectos cuyo
 // único respaldo es la prensa. X y las redes sociales no son fuente. La prensa
@@ -13,12 +16,15 @@
 // `id` estable (va en la URL), su geometría con procedencia y, si hay
 // artículo, `wikiSlug`. future-projects.test.ts revisa lo demás.
 
+import type { FutureProjectGeometry } from '@/data/future-projects-geometry';
 import type { LatLngTuple } from '@/types/transport';
 
 export type FutureProjectMode = 'tren' | 'corredor' | 'vialidad' | 'bus';
 export type FutureProjectStage = 'estudio' | 'diseño' | 'licitación' | 'adjudicado' | 'contrato' | 'obras';
 /** De dónde sale el dibujo: trazado publicado por el organismo, la faja en OSM o un dibujo aproximado. */
 export type FutureProjectPrecision = 'oficial' | 'osm' | 'aproximado';
+/** Qué respalda que el proyecto esté en la capa (ver la cabecera). */
+export type FutureProjectBacking = 'acto' | 'documento';
 
 export interface FutureProjectSource {
   label: string;
@@ -38,8 +44,9 @@ export interface FutureProject {
   /** Frase corta del estado ("Ingeniería de detalle y EIA en curso"). */
   statusLabel: string;
   agency: string;
-  /** El acto oficial que lo hace entrar a la capa. Sin acto no entra. */
-  act: { label: string; date: string; href: string };
+  backing: FutureProjectBacking;
+  /** El acto o documento oficial que lo hace entrar a la capa. Sin respaldo oficial no entra. */
+  act: FutureProjectSource;
   /** Próximo hito con fecha y quién la dice. */
   next: string | null;
   /** Plazo anunciado, con quién lo anuncia. */
@@ -68,6 +75,11 @@ export const FUTURE_MODE_LABEL: Record<FutureProjectMode, string> = {
   bus: 'bus',
 };
 
+export const FUTURE_BACKING_LABEL: Record<FutureProjectBacking, string> = {
+  acto: 'Acto oficial',
+  documento: 'Documento oficial (sin número de acto)',
+};
+
 export const FUTURE_PRECISION_LABEL: Record<FutureProjectPrecision, string> = {
   oficial: 'Trazado oficial',
   osm: 'Trazado de referencia',
@@ -84,11 +96,16 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     stage: 'diseño',
     statusLabel: 'Ingeniería de detalle y estudio de impacto ambiental en curso',
     agency: 'EFE (EFE Sur)',
+    // La ficha dice «Adjudicado» sin fecha ni acto; «abril de 2025» era la
+    // fecha estimada de la Circular Aclaratoria N.º 13 (19-mar-2025), no la
+    // de una adjudicación publicada.
+    backing: 'documento',
     act: {
       label:
-        'Licitación pública de EFE «Ingeniería de detalle Construcción Servicio Ferroviario Coronel-Lota», adjudicada en abril de 2025',
-      date: '2025-04',
+        'Ficha de la licitación pública de EFE «Ingeniería de detalle Construcción Servicio Ferroviario Coronel-Lota», en estado «Adjudicado»; EFE no publica el acto ni su fecha (la Circular Aclaratoria N.º 13 la estimaba para abril de 2025)',
+      date: '2026-12-03',
       href: 'https://www.efe.cl/licitacion/ingenieria-de-detalle-coronel-lota/',
+      accessed: true,
     },
     next: 'Fin de la ingeniería y del EIA en 2028, según Jorge Sabag, presidente del directorio de EFE Sur (Sabes.cl, 14-oct-2026); obras sin financiamiento comprometido.',
     // Sabag da 2028 como posible inicio de obras, sujeto al EIA y a recursos
@@ -139,3 +156,29 @@ export const FUTURE_PROJECTS: FutureProject[] = [
 ];
 
 export const FUTURE_PROJECT_BY_ID = new Map(FUTURE_PROJECTS.map((p) => [p.id, p] as const));
+
+export type FutureProjectGeometryById = Record<string, FutureProjectGeometry>;
+
+// Un solo pedido del chunk de geometría para el mapa y las figuras del wiki;
+// si falla, el siguiente intento vuelve a pedirlo.
+let geometryLoaded: FutureProjectGeometryById | null = null;
+let geometryPending: Promise<FutureProjectGeometryById> | null = null;
+
+export function loadedFutureProjectGeometry(): FutureProjectGeometryById | null {
+  return geometryLoaded;
+}
+
+export function loadFutureProjectGeometry(): Promise<FutureProjectGeometryById> {
+  if (geometryLoaded) return Promise.resolve(geometryLoaded);
+  geometryPending ??= import('@/data/future-projects-geometry').then(
+    (mod) => {
+      geometryLoaded = mod.FUTURE_PROJECT_GEOMETRY;
+      return geometryLoaded;
+    },
+    (err: unknown) => {
+      geometryPending = null;
+      throw err;
+    },
+  );
+  return geometryPending;
+}

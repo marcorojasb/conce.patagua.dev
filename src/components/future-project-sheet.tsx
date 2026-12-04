@@ -1,7 +1,7 @@
 // Ficha de un tramo futuro (src/data/future-projects.ts): lo primero que dice
-// es que todavía no existe y de dónde sale el dibujo; después el acto oficial
-// que lo hace entrar a la capa, lo que viene, quién lo anuncia y las fuentes
-// con su fecha, para que cada dato se pueda revisar.
+// es que todavía no existe y de dónde sale el dibujo; después el acto o
+// documento oficial que lo hace entrar a la capa, lo que viene, quién lo
+// anuncia y las fuentes con su fecha, para que cada dato se pueda revisar.
 
 import type { ReactNode } from 'react';
 import { AlertTriangle, Crosshair, ExternalLink, Milestone } from 'lucide-react';
@@ -10,7 +10,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
+import { FUTURE_BACKING_LABEL, FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
 import type { FutureProjectSheetProps } from '@/types/ui-contracts';
 
 const PROJECT_EYEBROW = (
@@ -92,9 +92,12 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
         <p className="text-[13px] leading-snug">{project.summary}</p>
 
         <dl className="divide-y border-y">
-          <Fact label="Acto oficial">
+          <Fact label={FUTURE_BACKING_LABEL[project.backing]}>
             <ExternalAnchor href={project.act.href}>{project.act.label}</ExternalAnchor>
-            <span className="text-muted-foreground tabular-nums"> · {shortDate(project.act.date)}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {' · '}
+              {project.act.accessed ? `consultada el ${shortDate(project.act.date)}` : shortDate(project.act.date)}
+            </span>
           </Fact>
           {project.next && <Fact label="Próximo hito">{project.next}</Fact>}
           {project.years && <Fact label="Plazo anunciado">{project.years}</Fact>}

@@ -26,10 +26,12 @@ describe('FUTURE_PROJECTS', () => {
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it.each(FUTURE_PROJECTS.map((p) => [p.id, p] as const))('%s: acto oficial, fuentes y textos', (_, project) => {
+  it.each(FUTURE_PROJECTS.map((p) => [p.id, p] as const))('%s: respaldo oficial, fuentes y textos', (_, project) => {
+    expect(['acto', 'documento']).toContain(project.backing);
     expect(isHttps(project.act.href), project.act.href).toBe(true);
     expect(project.act.label.trim()).not.toBe('');
     expect(project.act.date).toMatch(DATE);
+    if (project.act.accessed) expect(project.act.date, project.act.href).toBe(project.checkedAt);
     expect(project.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const dated = project.sources.filter((s) => isHttps(s.href) && DATE.test(s.date));
     expect(dated.length).toBeGreaterThan(0);
