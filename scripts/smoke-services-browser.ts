@@ -376,7 +376,7 @@ async function waitForCanvas(
 }
 
 async function openPalette(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Buscar recorridos y paraderos' }).click();
+  await page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
   const input = page.getByPlaceholder('Buscar recorridos, paraderos…');
   await visible(input, 'command palette input');
   return input;
@@ -1216,7 +1216,7 @@ step('S20 ⌘K en el teléfono: pantalla completa, la lista al alto que queda y 
 
 step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30» con la línea 30 primero', () =>
   withSession({ url: '/' }, async ({ page }) => {
-    const button = page.getByRole('button', { name: 'Buscar recorridos y paraderos' });
+    const button = page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true });
     await visible(button, 'header search button');
     const header = await button.evaluate((el) => {
       const text = [...el.querySelectorAll('span')].find((span) => !span.querySelector('kbd'));
@@ -1230,6 +1230,8 @@ step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30�
     if (header.keys !== 'Ctrl K') fail(`Header shortcut on Linux reads "${header.keys}" (expected "Ctrl K").`);
     if (header.shortcuts !== 'Meta+K Control+K') fail(`Header button aria-keyshortcuts is "${header.shortcuts}".`);
     if (header.cut) fail(`Header search text "${header.text}" is cut at 1440 px.`);
+    // El nombre del botón es el texto que se ve (WCAG 2.5.3): se dice lo que se lee.
+    if (header.text !== 'Buscar recorrido o paradero') fail(`Header search text reads "${header.text}", not its accessible name.`);
     await page.locator('.leaflet-container').focus();
     await page.keyboard.press('Control+k');
     const input = page.getByPlaceholder('Buscar recorridos, paraderos…');

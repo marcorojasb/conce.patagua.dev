@@ -139,7 +139,7 @@ export function Header({
         type="button"
         onClick={() => setCommandOpen(true)}
         className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
-        aria-label="Buscar recorridos y paraderos"
+        aria-label="Buscar recorrido o paradero"
         aria-keyshortcuts="Meta+K Control+K"
       >
         <Search className="size-[18px] md:size-[15px] md:opacity-70" />
