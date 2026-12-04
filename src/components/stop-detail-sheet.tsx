@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { List, ListRow } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -259,13 +260,17 @@ function RoutesSection({
       >
         Recorridos que pasan
       </SectionLabel>
-      <ul className="space-y-1.5">
+      <List className="-mt-1">
         {rows.map(({ route, direction }) => (
-          <li key={`${route.id}#${direction?.directionId ?? ''}`}>
-            <RouteRow stopId={stopId} route={route} direction={direction} onSelectRoute={onSelectRoute} />
-          </li>
+          <RouteRow
+            key={`${route.id}#${direction?.directionId ?? ''}`}
+            stopId={stopId}
+            route={route}
+            direction={direction}
+            onSelectRoute={onSelectRoute}
+          />
         ))}
-      </ul>
+      </List>
     </section>
   );
 }
@@ -326,48 +331,44 @@ function RouteRow({
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   return (
-    <button
-      type="button"
+    <ListRow
       onClick={() => onSelectRoute(route.id, direction?.directionId)}
-      className="flex w-full items-center gap-2 rounded-md border bg-card p-2.5 text-left transition-colors hover:bg-accent focus-ring"
-    >
-      <RouteBadge
-        code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
-        color={route.color}
-      />
-      <div className="min-w-0 flex-1">
-        {direction ? (
-          <div
-            className={cn(
-              'flex min-w-0 items-center gap-1 text-sm',
-              ends ? 'text-muted-foreground' : 'font-medium',
-            )}
-          >
-            {ends ? (
-              <span className="truncate">termina aquí</span>
-            ) : (
-              <>
-                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-                <span className="truncate">{direction.destination ?? direction.headsign}</span>
-              </>
-            )}
-          </div>
+      leading={
+        <RouteBadge
+          code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
+          color={route.color}
+        />
+      }
+      title={
+        !direction ? (
+          routeShortName(route)
+        ) : ends ? (
+          <span className="font-normal text-muted-foreground">termina aquí</span>
         ) : (
-          <div className="truncate text-sm font-medium">{routeShortName(route)}</div>
-        )}
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1">
+            <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
+            <span className="truncate">{direction.destination ?? direction.headsign}</span>
+          </span>
+        )
+      }
+      meta={
+        <>
           <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
           <span className="truncate">{route.operator}</span>
-        </div>
-      </div>
-      <span
-        className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')}
-        title={active ? 'Operando ahora' : 'Fuera de horario o sin datos'}
-        aria-hidden
-      />
-      <span className="sr-only">{active ? 'Operando ahora' : 'Fuera de horario o sin datos'}</span>
-      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-    </button>
+        </>
+      }
+      trailing={
+        <>
+          <span
+            className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')}
+            title={active ? 'Operando ahora' : 'Fuera de horario o sin datos'}
+            aria-hidden
+          />
+          <span className="sr-only">{active ? 'Operando ahora' : 'Fuera de horario o sin datos'}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+        </>
+      }
+    />
   );
 }
 

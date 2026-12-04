@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Footprints, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { List, ListRow } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -41,7 +42,7 @@ export function PlannerPanel({
   const phase = busPaymentPhase(new Date());
   return (
     <div className="min-w-0 space-y-3">
-      <div className="space-y-2">
+      <div className="space-y-1">
         <PointRow
           target="a"
           point={a}
@@ -83,41 +84,37 @@ export function PlannerPanel({
             />
             {matches.length > 0 && (
               <>
-                <ul className="space-y-1">
+                <List className="-mt-1">
                   {matches.slice(0, MAX_LISTED).map((m) => {
                     // Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha.
                     const fare = routeFare(m.route, phase).value;
                     return (
-                      <li key={m.route.id}>
-                        <button
-                          type="button"
-                          onClick={() => onSelectRoute(m.route.id)}
-                          className="flex w-full items-center gap-2 rounded-md border bg-card p-2 text-left transition-colors hover:bg-accent focus-ring"
-                          data-planner-match={m.route.id}
-                        >
-                          <RouteBadge code={routePillCode(m.route)} color={m.route.color} />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[13px] font-medium">{routeShortName(m.route)}</div>
-                            <div className="text-[11px] text-muted-foreground tabular-nums">
-                              {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
-                              {Math.round(m.destinationDistance)} m
-                            </div>
-                          </div>
-                          {fare.startsWith('$') && (
+                      <ListRow
+                        key={m.route.id}
+                        onClick={() => onSelectRoute(m.route.id)}
+                        data-planner-match={m.route.id}
+                        leading={<RouteBadge code={routePillCode(m.route)} color={m.route.color} />}
+                        title={routeShortName(m.route)}
+                        meta={
+                          <span className="truncate">
+                            {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
+                            {Math.round(m.destinationDistance)} m
+                          </span>
+                        }
+                        trailing={
+                          fare.startsWith('$') && (
                             <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
                               {fare}
                             </span>
-                          )}
-                        </button>
-                      </li>
+                          )
+                        }
+                      />
                     );
                   })}
-                  {matches.length > MAX_LISTED && (
-                    <li className="text-center text-[11px] text-muted-foreground">
-                      + {matches.length - MAX_LISTED} más
-                    </li>
-                  )}
-                </ul>
+                </List>
+                {matches.length > MAX_LISTED && (
+                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {matches.length - MAX_LISTED} más</p>
+                )}
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
                   Pasaje adulto de una micro, sin transbordo: si combinas, pagas cada una.
                 </p>
@@ -169,8 +166,9 @@ function PointRow({
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-md border bg-card p-2 transition-colors',
-        active && 'border-foreground/60 bg-accent/60',
+        // Sin caja con borde: eligiendo en el mapa, la fila se marca con fondo.
+        '-mx-2 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 motion-reduce:transition-none',
+        active && 'bg-muted',
       )}
       data-planner-point={target}
     >

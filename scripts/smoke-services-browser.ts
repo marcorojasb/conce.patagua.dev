@@ -587,6 +587,24 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
     await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
+    // Recorridos que pasan: filas <li> de una lista dividida por líneas, sin una tarjeta con borde por fila.
+    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
+    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" rows');
+    const rowProblems = await routeRows.evaluate((section) => {
+      const list = section.querySelector('ul');
+      if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
+      if (list.children.length === 0) return ['empty list'];
+      return [...list.children].flatMap((li, i) => {
+        if (li.tagName !== 'LI') return [`child ${i} is a ${li.tagName}`];
+        // El <li> solo lleva la línea de arriba (divide-y); el botón de la fila, ningún borde.
+        return [li, ...li.children].flatMap((el) => {
+          const s = getComputedStyle(el);
+          const sides = [el === li ? '0px' : s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
+          return sides.some((w) => w !== '0px') ? [`row ${i} ${el.tagName.toLowerCase()} border ${sides.join(' ')}`] : [];
+        });
+      });
+    });
+    if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
     // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
     if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
       fail('Expected the open stop to be drawn as exactly one active stop marker.');
