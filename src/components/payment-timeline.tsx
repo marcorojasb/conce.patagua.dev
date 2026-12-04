@@ -12,22 +12,20 @@ import {
   cashDaysLeft,
   cashPeriodProgress,
 } from '@/lib/bus-payment';
-import { formatIsoDate } from '@/lib/chile-time';
+import { MONTH_ABBREVIATIONS, formatIsoDate } from '@/lib/chile-time';
 import { cn } from '@/lib/utils';
-
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 /** "2026-12-01" → "1 dic", el rótulo corto de los extremos de la barra. */
 function dayMonth(iso: string): string {
   const [, month, day] = iso.split('-');
-  return `${Number(day)} ${MONTHS[Number(month) - 1]}`;
+  return `${Number(day)} ${MONTH_ABBREVIATIONS[Number(month) - 1]}`;
 }
 
 const CASH_LAST_DAY = formatIsoDate(BUS_CASH_LAST_DAY);
 const ELECTRONIC_ONLY = formatIsoDate(BUS_ELECTRONIC_ONLY_FROM);
 
 /** Nada fuera de la marcha blanca: antes y después basta la línea de la etapa. */
-export function PaymentTimeline({ now, className }: { now: Date; className?: string }) {
+export function PaymentTimeline({ now }: { now: Date }) {
   const progress = cashPeriodProgress(now);
   if (!progress) return null;
   const { day, totalDays, daysLeft } = progress;
@@ -37,7 +35,7 @@ export function PaymentTimeline({ now, className }: { now: Date; className?: str
   const warn = cashDaysLeft(now) != null;
 
   return (
-    <div className={cn('space-y-1', className)} data-payment-timeline>
+    <div className="space-y-1" data-payment-timeline>
       {/* Los rótulos repiten lo que dicen la barra (su nombre) y la frase: el lector de pantalla los salta. */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 text-[11px] leading-none text-muted-foreground">
         <span aria-hidden className="relative col-start-2 h-3.5">
@@ -53,8 +51,8 @@ export function PaymentTimeline({ now, className }: { now: Date; className?: str
           aria-label={`Marcha blanca: día ${day} de ${totalDays}; efectivo hasta el ${CASH_LAST_DAY}`}
           className="h-3 w-full overflow-visible"
         >
-          <rect y="3" width="100%" height="6" rx="3" className="fill-muted-foreground/20" />
-          <rect y="3" width={at} height="6" rx="3" className="fill-muted-foreground/60" />
+          <rect y="3" width="100%" height="6" rx="3" className="fill-muted-foreground/40" />
+          <rect y="3" width={at} height="6" rx="3" className="fill-muted-foreground" />
           <line x1={at} x2={at} y1="0" y2="12" strokeWidth="2" strokeLinecap="round" className="stroke-foreground" />
         </svg>
         <span aria-hidden>{dayMonth(BUS_CASH_LAST_DAY)}</span>

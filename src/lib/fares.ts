@@ -27,8 +27,9 @@ export interface Fare {
   /** Servicio del pago electrónico BusApp: la tarjeta dice cómo pagar y dónde recargar. */
   busapp: boolean;
   /**
-   * Cómo validar cuando de eso depende lo que se cobra (Tomé, por tramo). Va a
-   * la vista y no en la nota: sin la segunda validación se cobra el viaje completo.
+   * Cómo validar cuando de eso depende lo que se cobra (Tomé, por tramo): va a
+   * la vista y no en la nota. La segunda validación es para que se cobre el
+   * tramo del viaje (El Conquistador, 1-12-2026; docs/research/buspay-2026-12-02.md).
    */
   validation: string | null;
 }
@@ -75,7 +76,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       validation:
         phase === 'cash-only'
           ? null
-          : 'Pago electrónico por tramo: valida al subir y otra vez al bajar (en cualquier validador) para que se cobre el de tu viaje.',
+          : 'Pago electrónico por tramo: valida al subir y otra vez al bajar (en cualquier validador) para que se cobre solo el tramo de tu viaje.',
     };
   }
   if (route.network === 'Interurbano Lota') {

@@ -2289,6 +2289,15 @@ step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-
     await visible(fare.getByText('Solo pago electrónico: ya no se recibe efectivo.', { exact: true }), 'electronic-only phase line');
     if ((await page.locator('[data-payment-timeline]').count()) > 0) fail('The payment timeline is still shown after the cash period.');
   });
+  // Tarjeta BusApp abierta al pasar la medianoche del último día: la barra sigue al reloj.
+  await withSession({ url: '/?panel=tarjeta', clock: '2027-02-28T23:58:30-03:00', playwrightClock: true }, async ({ page }) => {
+    const timeline = page.locator('[data-busapp-card] [data-payment-timeline]');
+    await visible(timeline.getByText('hoy es el último día', { exact: true }), 'last cash day in Tarjeta BusApp');
+    await page.clock.fastForward('03:00');
+    await page
+      .waitForFunction(() => document.querySelector('[data-busapp-card] [data-payment-timeline]') === null, null, { timeout: 5_000 })
+      .catch(() => fail('Tarjeta BusApp still shows the cash period after midnight of 28-02-2027.'));
+  });
 });
 
 const FUTURE_PROJECT = FUTURE_PROJECTS[0];

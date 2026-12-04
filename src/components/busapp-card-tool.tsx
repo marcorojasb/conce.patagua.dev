@@ -18,6 +18,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
+import { useClock } from '@/hooks/use-clock';
 import {
   BUSAPP_APP_LINKS,
   BUSAPP_BALANCE_PAGE,
@@ -114,8 +115,8 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
   const [editing, setEditing] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' });
   const [canLookup, setCanLookup] = useState(false);
-  // El día de la marcha blanca basta con el de la apertura del panel.
-  const [now] = useState(() => new Date());
+  // El día de la marcha blanca cambia a medianoche: con el panel abierto basta un tic por minuto.
+  const now = useClock(60_000);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,7 +139,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
   return (
     <div className="space-y-4 text-[12px]" data-busapp-card={card ? 'set' : 'empty'}>
-      <PaymentTimeline now={now} />
+      <PaymentTimeline now={new Date(now)} />
       <section aria-label="Tu tarjeta">
         {/* Con el formulario a la vista, su rótulo ("Número de la tarjeta") hace de título. */}
         {!showForm && <SectionLabel>Tu tarjeta</SectionLabel>}
