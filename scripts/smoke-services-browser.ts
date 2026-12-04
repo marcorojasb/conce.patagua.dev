@@ -1262,6 +1262,30 @@ step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30�
   }),
 );
 
+step('S22 ⌘K en un teléfono horizontal: la paleta no pasa del borde de abajo', () =>
+  withSession({ url: '/', mobile: true, viewport: { width: 844, height: 390 } }, async ({ page }) => {
+    await openPalette(page);
+    const dialog = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') });
+    // Espera a que termine la animación de entrada antes de medir.
+    let box = { bottom: 0, listBottom: 0, scrolls: false };
+    for (let i = 0; i < 20; i += 1) {
+      const next = await dialog.evaluate((el) => {
+        const list = el.querySelector<HTMLElement>('[cmdk-list]');
+        return {
+          bottom: Math.round(el.getBoundingClientRect().bottom),
+          listBottom: Math.round(list?.getBoundingClientRect().bottom ?? 0),
+          scrolls: !!list && list.scrollHeight > list.clientHeight,
+        };
+      });
+      if (next.bottom === box.bottom) break;
+      box = next;
+      await wait(100);
+    }
+    if (box.bottom > 390 || box.listBottom > 390) fail(`Palette on an 844×390 phone ends at ${box.bottom} px (list ${box.listBottom} px), below the screen.`);
+    if (!box.scrolls) fail('Palette list on an 844×390 phone does not scroll: it was not shortened to fit.');
+  }),
+);
+
 step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
@@ -2196,7 +2220,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P4, services S1–S21, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P4, services S1–S22, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

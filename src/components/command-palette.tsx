@@ -50,9 +50,11 @@ function kindLabel(route: Route): string {
 
 // Bajo 640 px la paleta tapa la pantalla entera (sin el 18 % de arriba ni las
 // esquinas) para que la lista use el alto que deja el teclado; solo aquí, no
-// en ui/dialog. El flex en columna le pasa ese alto a la lista.
-const PHONE_FULL_SCREEN =
-  'max-sm:inset-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:flex max-sm:flex-col max-sm:[&>[cmdk-root]]:min-h-0 max-sm:[&>[cmdk-root]]:flex-1';
+// en ui/dialog. El flex en columna le pasa ese alto a la lista. Más ancha
+// (un teléfono horizontal, 844×390) sigue al 18 % y no pasa del borde de
+// abajo: la lista se acorta.
+const PALETTE_LAYOUT =
+  'flex max-h-[calc(82dvh-0.5rem)] flex-col [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
 
 type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop'> & {
   open: boolean;
@@ -100,7 +102,7 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
       open={open}
       onOpenChange={setCommandOpen}
       shouldFilter={false}
-      contentClassName={PHONE_FULL_SCREEN}
+      contentClassName={PALETTE_LAYOUT}
     >
       <CommandInput
         value={query}
@@ -123,7 +125,7 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
       >
         <X className="size-5" />
       </Button>
-      <CommandList className="max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1">
+      <CommandList className="min-h-0 max-sm:max-h-none max-sm:flex-1">
         {routeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
