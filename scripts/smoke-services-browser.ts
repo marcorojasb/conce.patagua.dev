@@ -376,7 +376,7 @@ async function waitForCanvas(
 }
 
 async function openPalette(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
   const input = page.getByPlaceholder('Buscar recorridos, paraderos…');
   await visible(input, 'command palette input');
   return input;
@@ -1224,7 +1224,7 @@ step('S20 ⌘K en el teléfono: pantalla completa, la lista al alto que queda y 
 
 step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30» con la línea 30 primero', () =>
   withSession({ url: '/' }, async ({ page }) => {
-    const button = page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true });
+    const button = page.getByRole('banner').getByRole('button', { name: 'Buscar recorrido o paradero', exact: true });
     await visible(button, 'header search button');
     const header = await button.evaluate((el) => {
       const text = [...el.querySelectorAll('span')].find((span) => !span.querySelector('kbd'));
