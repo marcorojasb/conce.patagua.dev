@@ -405,6 +405,16 @@ describe('últimas de hoy', () => {
     expect(at('2026-05-19T20:10:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320, minutesUntil: 110 }], show: true });
   });
 
+  it('una ventana de una sola pasada es la última del día, no la primera', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [['gtfs-route-835', HEADSIGN_10A, 0, 1290, 1290, 0, 1]],
+      now: new Date('2026-05-18T21:00:00-04:00'),
+    });
+    expect(lasts.pending).toMatchObject([{ scheduledMin: 1290, windowEdge: 'last' }]);
+  });
+
   it('una ventana de un solo viaje después de las 04:00 del día siguiente no es una última de hoy', () => {
     const lasts = getLastStopServices({
       stopId: 'gtfs-stop-1',

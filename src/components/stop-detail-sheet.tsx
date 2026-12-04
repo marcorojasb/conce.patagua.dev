@@ -456,7 +456,7 @@ function FrequencyBlock({
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
         {fromSources
-          ? `Según el programa de la DTPR y, hoy en la ${lines}, la lista del operador, como en Próximas pasadas: muestra a qué horas hay servicio, no cuántas micros pasan.`
+          ? `Según el programa de la DTPR y, hoy en la ${lines}, la lista del operador: muestra a qué horas hay servicio, no cuántas micros pasan.`
           : 'Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.'}
         {listed.length > 0 &&
           !fromSources &&

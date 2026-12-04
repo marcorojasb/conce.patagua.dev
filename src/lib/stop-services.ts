@@ -324,7 +324,9 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
     (key, pass, fields) => {
       const current = latest.get(key);
       if (current && current.scheduledMin + shift >= pass) return;
-      latest.set(key, { ...fields, scheduledMin: pass - shift, minutesUntil: Math.max(0, Math.round(pass - nowMin)) });
+      // De la ventana solo se ofrece su «last»: con una sola pasada en el día, eachStopPass la marca 'first'.
+      const windowEdge = fields.source === 'gtfs-window' ? 'last' : undefined;
+      latest.set(key, { ...fields, windowEdge, scheduledMin: pass - shift, minutesUntil: Math.max(0, Math.round(pass - nowMin)) });
     },
   );
 
