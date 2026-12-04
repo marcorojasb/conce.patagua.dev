@@ -15,8 +15,9 @@
 // Nunca consulta la fuente en vivo: preview arranca sin TRANSAPP_PHONE_ID en el
 // entorno, /api/** se responde con datos de ejemplo (micros GPS sintéticas sobre
 // los trazados GTFS; cualquier otra ruta de /api responde 404 y hace fallar la
-// corrida), los tiles con un PNG fijo y la calidad del aire (SINCA, externa)
-// no se enciende. El reloj del navegador queda
+// corrida), el mapa base con teselas vectoriales vacías (scripts/lib/basemap-fixture.ts:
+// mide lo que cuesta el mapa GL, no el dibujo de las calles) y la calidad del
+// aire (SINCA, externa) no se enciende. El reloj del navegador queda
 // en martes 24-11-2026 08:00 de Chile (punta de la mañana) y avanza en tiempo
 // real; timers y performance.now son los reales.
 //
@@ -32,6 +33,7 @@ import { dirname } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
+import { routeBasemap } from './lib/basemap-fixture.ts';
 
 const DEFAULT_PORT = 5176;
 const FIXED_NOW_MS = Date.parse('2026-11-24T11:00:00Z');
@@ -346,7 +348,7 @@ async function runScenario(
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });
-    await page.route(/arcgisonline\.com/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: tile }));
+    await routeBasemap(page, tile);
     await page.addInitScript({ content: INIT_SCRIPT });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });

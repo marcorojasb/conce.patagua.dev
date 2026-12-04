@@ -108,13 +108,15 @@ export default function OpenstreetmapFuenteVisor() {
           <tr>
             <td className="px-3 py-2 font-medium">Capas y basemap</td>
             <td className="px-3 py-2 text-[12px]">
-              POIs, ciclovías, áreas verdes y escuelas. Basemap Esri Gray Canvas, derivado de OSM,
-              con atribución «© OSM · Esri, HERE, Garmin».
+              POIs, ciclovías, áreas verdes y escuelas. Mapa base vectorial de OpenFreeMap (teselas
+              OpenMapTiles hechas con datos de OSM), con atribución «OpenFreeMap © OpenMapTiles © OSM»; sin
+              WebGL2 queda de respaldo Esri Gray Canvas, también derivado de OSM.
             </td>
             <td className="px-3 py-2 text-[12px]">
               <code className="font-mono">fetch-pois.ts</code>, <code className="font-mono">fetch-cycleways.ts</code>,{' '}
               <code className="font-mono">fetch-greenspace.ts</code>, <code className="font-mono">fetch-schools.ts</code>.
-              Basemap en runtime (<code className="font-mono">conce-map.tsx</code>).
+              Mapa base en runtime (<code className="font-mono">basemap-layer.tsx</code>, estilo en{' '}
+              <code className="font-mono">basemap-style.ts</code>).
             </td>
           </tr>
         </DataTable>
@@ -149,7 +151,7 @@ export default function OpenstreetmapFuenteVisor() {
           <li>
             <strong>Archivo y render.</strong> Banner <code className="font-mono">// AUTO-GENERATED</code> con fecha ISO.
             Las capas pesadas entran con import dinámico. Leaflet dibuja en <code className="font-mono">conce-map.tsx</code>,
-            atribución «© OSM · Esri, HERE, Garmin».
+            sobre el mapa base vectorial (MapLibre), con atribución «OpenFreeMap © OpenMapTiles © OSM».
           </li>
         </ol>
         <p className="text-[12px] text-muted-foreground">
@@ -172,7 +174,7 @@ export default function OpenstreetmapFuenteVisor() {
         </p>
         <p>
           Los datos están bajo <strong>ODbL 1.0</strong>, vigente desde el 12-sep-2012 en reemplazo de CC BY-SA 2.0.
-          Atribución: el visor muestra «© OSM · Esri, HERE, Garmin» al pie del mapa. Share-alike: una base derivada distribuida
+          Atribución: el visor muestra «OpenFreeMap © OpenMapTiles © OSM» al pie del mapa. Share-alike: una base derivada distribuida
           debe ofrecerse bajo ODbL, y los <code className="font-mono">*.generated.ts</code> son derivados que citan
           su fuente. Una captura del mapa solo requiere atribución.
         </p>
@@ -183,8 +185,9 @@ export default function OpenstreetmapFuenteVisor() {
           <SourceLink href="https://wiki.osmfoundation.org/wiki/Licence">OSMF · License (CC BY-SA → ODbL, 12-sep-2012)</SourceLink>
         </Sources>
         <p className="text-[12px] text-muted-foreground">
-          <code className="font-mono">data-sources-sheet.tsx</code> declara ODbL como licencia de OSM. El basemap Esri se
-          rige por sus términos de servicio:{' '}
+          <code className="font-mono">data-sources-sheet.tsx</code> declara ODbL como licencia de OSM. El mapa base son
+          teselas de <SourceLink href="https://openfreemap.org/">OpenFreeMap</SourceLink> (esquema OpenMapTiles), que piden
+          esa atribución; el respaldo Esri se rige por sus términos de servicio:{' '}
           <SourceLink href="https://www.esri.com/en-us/legal/terms/full-master-agreement">Esri · términos de servicio de basemaps</SourceLink>.
         </p>
       </Section>

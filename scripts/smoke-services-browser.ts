@@ -18,6 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { stopInfoFixtures } from '../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../src/realtime/route-vehicles.fixtures.ts';
+import { routeBasemap } from './lib/basemap-fixture.ts';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 5175);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -219,10 +220,8 @@ async function open(options: OpenOptions = {}): Promise<Session> {
   };
   let liveUp = true;
 
-  // Teselas de fondo: una imagen vacía, sin salir a internet.
-  await page.route(/server\.arcgisonline\.com/, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: TRANSPARENT_PNG }),
-  );
+  // Mapa base sin salir a internet: teselas vectoriales vacías (o una imagen vacía en el respaldo).
+  await routeBasemap(page, TRANSPARENT_PNG);
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/stop-arrivals') {
@@ -395,18 +394,9 @@ async function capas(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Zoom del mapa, leído de las teselas del nivel activo ({z}/{y}/{x}). */
+/** Zoom del mapa, del `data-zoom` que publica conce-map.tsx tras cada movimiento. */
 async function mapZoom(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    let best: { z: number; level: number } | null = null;
-    for (const container of document.querySelectorAll<HTMLElement>('.leaflet-tile-container')) {
-      const level = Number(container.style.zIndex || 0);
-      const img = container.querySelector<HTMLImageElement>('img.leaflet-tile');
-      const z = img ? Number(/\/tile\/(\d+)\//.exec(img.src)?.[1]) : NaN;
-      if (Number.isFinite(z) && (!best || level > best.level)) best = { z, level };
-    }
-    return best?.z ?? NaN;
-  });
+  return page.evaluate(() => Number(document.querySelector<HTMLElement>('.leaflet-container')?.dataset.zoom ?? NaN));
 }
 
 /**
@@ -418,9 +408,8 @@ async function linePoint(page: Page, hex: string): Promise<{ x: number; y: numbe
     const r = parseInt(color.slice(1, 3), 16);
     const g = parseInt(color.slice(3, 5), 16);
     const b = parseInt(color.slice(5, 7), 16);
-    const canvas = [...document.querySelectorAll<HTMLCanvasElement>('.leaflet-container canvas')].find(
-      (c) => !c.classList.contains('vehicle-canvas'),
-    );
+    // El de vectores es el del panel de capas: el de micros va aparte y el mapa base (WebGL) en el de teselas.
+    const canvas = document.querySelector<HTMLCanvasElement>('.leaflet-overlay-pane canvas:not(.vehicle-canvas)');
     if (!canvas) return null;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
@@ -1214,7 +1203,7 @@ step('N13 enlaces inválidos avisan y se limpian; aviso de zoom de paraderos', a
     await goto(page, '/?paraderos=1');
     const chip = page.getByText('Acércate para ver paraderos');
     await visible(chip, 'paraderos zoom chip at the initial zoom');
-    await page.getByRole('button', { name: 'Acercar' }).click();
+    await page.getByRole('button', { name: 'Acercar', exact: true }).click();
     await gone(chip, 'chip hides after zooming in');
   });
 });
@@ -1346,7 +1335,9 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
   for (const [url, max, label] of [
     ['/', 12, 'inicio'],
     // En GPS "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %).
-    ['/?lineas=24MF,24TR,30QE,201-AU&micros=gps', 15, 'GPS'],
+    // +0,5: la atribución del mapa base vectorial (OpenFreeMap © OpenMapTiles © OSM)
+    // es ~30 px más ancha que la de Esri, y es obligatoria.
+    ['/?lineas=24MF,24TR,30QE,201-AU&micros=gps', 15.5, 'GPS'],
   ] as const) {
     await withSession({ viewport: { width: 1440, height: 900 }, url }, async ({ page }) => {
       const legend = page.getByRole('region', { name: 'Leyenda del mapa' });

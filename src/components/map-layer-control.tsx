@@ -7,8 +7,6 @@
 
 import {
   AlertTriangle,
-  Bike,
-  BookOpen,
   Building2,
   CheckCircle2,
   CircleHelp,
@@ -17,18 +15,11 @@ import {
   Download,
   Ellipsis,
   Gauge,
-  GraduationCap,
-  Grid3x3,
   ImageDown,
   Layers2,
   Loader2,
-  MapPin,
-  Milestone,
   Route as RouteIcon,
   RotateCcw,
-  School,
-  Trees,
-  Wind,
   X,
 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -83,7 +74,6 @@ interface LayerRow {
   key: keyof MapLayersState;
   label: string;
   detail: string;
-  Icon: typeof Crosshair;
   /** Capa que se descarga al prenderla: muestra carga, error y "Reintentar". */
   load?: LoadableLayer | 'airQuality';
 }
@@ -121,37 +111,32 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       key: 'paraderos',
       label: 'Paraderos GTFS',
       detail: `${counts.paraderos.toLocaleString('es-CL')} paraderos con llegadas en vivo · desde zoom 14`,
-      Icon: MapPin,
     },
-    { key: 'terminals', label: 'Terminales', detail: `${counts.terminals.toLocaleString('es-CL')} terminales`, Icon: Building2 },
+    { key: 'terminals', label: 'Terminales', detail: `${counts.terminals.toLocaleString('es-CL')} terminales` },
     {
       key: 'pois',
       label: 'Centros de atracción',
       detail: `${counts.pois.toLocaleString('es-CL')} lugares (universidades, hospitales…)`,
-      Icon: GraduationCap,
     },
-    { key: 'airQuality', label: 'Calidad del aire', detail: 'Estaciones SINCA', Icon: Wind, load: 'airQuality' },
+    { key: 'airQuality', label: 'Calidad del aire', detail: 'Estaciones SINCA', load: 'airQuality' },
     {
       key: 'coverage',
       label: 'Cobertura territorial',
       detail: 'Distancia caminando al paradero más cercano',
-      Icon: Grid3x3,
       load: 'coverage',
     },
     {
       key: 'cycleways',
       label: 'Ciclovías',
       detail: 'Segregadas, ciclobandas y rutas compartidas (OSM)',
-      Icon: Bike,
       load: 'cycleways',
     },
-    { key: 'greenspace', label: 'Áreas verdes', detail: 'Parques, plazas y reservas (OSM)', Icon: Trees, load: 'greenspace' },
-    { key: 'schools', label: 'Educación', detail: 'Jardines, colegios y universidades (OSM)', Icon: School, load: 'schools' },
+    { key: 'greenspace', label: 'Áreas verdes', detail: 'Parques, plazas y reservas (OSM)', load: 'greenspace' },
+    { key: 'schools', label: 'Educación', detail: 'Jardines, colegios y universidades (OSM)', load: 'schools' },
     {
       key: 'recharge',
       label: 'Recarga BusApp',
       detail: 'Dónde comprar y cargar la tarjeta de las micros (mibusapp.cl)',
-      Icon: CreditCard,
       load: 'recharge',
     },
   ];
@@ -161,7 +146,6 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       key: 'corridors',
       label: 'Corredores interurbanos',
       detail: 'Servicios privados sin GTFS (Florida, Yumbel)',
-      Icon: BookOpen,
     });
   }
   if (FUTURE_PROJECTS.length > 0) {
@@ -169,7 +153,6 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       key: 'future',
       label: 'Tramos futuros',
       detail: 'Proyectos con respaldo oficial; todavía no existen',
-      Icon: Milestone,
       load: 'future',
     });
   }
@@ -185,13 +168,12 @@ function LayersPopover({
 }: Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   const rows = layerRows(counts);
   return (
-    <div className="space-y-0.5 p-2">
+    <div className="divide-y px-3 py-1">
       {rows.map((row) => {
         const checked = layers[row.key] === true;
         const load = loadState(row, status);
         const loading = checked && !!load?.loading;
         const error = checked ? (load?.error ?? null) : null;
-        const Icon = error ? AlertTriangle : loading ? Loader2 : row.Icon;
         const detail = error
           ? 'No se pudo cargar'
           : loading && row.load
@@ -201,10 +183,7 @@ function LayersPopover({
               : row.detail;
         return (
           <div key={row.key}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-md p-2 text-sm transition-colors hover:bg-accent/50">
-              <span className="grid size-8 shrink-0 place-items-center rounded-md border bg-muted/40 text-muted-foreground">
-                <Icon className={cn('size-4', loading && 'animate-spin', error && 'text-stale')} />
-              </span>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium leading-tight">{row.label}</span>
                 <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
@@ -223,8 +202,11 @@ function LayersPopover({
                   </button>
                 )}
               </span>
+              {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
+              {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+              {error && <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-stale" />}
               {checked && load?.ready && !loading && !error && (
-                <CheckCircle2 className="size-3.5 shrink-0 text-live" />
+                <CheckCircle2 aria-hidden className="size-3.5 shrink-0 text-live" />
               )}
               <Switch
                 checked={checked}
@@ -240,15 +222,12 @@ function LayersPopover({
                 value={layers.coverageThreshold}
                 options={COVERAGE_OPTIONS}
                 onChange={(value) => onLayersChange({ coverageThreshold: value })}
-                className="ml-12 mr-2 pb-1"
+                className="mx-2 mb-2"
               />
             )}
           </div>
         );
       })}
-      <p className="px-2 pt-1 text-[11px] text-muted-foreground">
-        Las claves de color de las capas encendidas están en la leyenda del mapa.
-      </p>
     </div>
   );
 }

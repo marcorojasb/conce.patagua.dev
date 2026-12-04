@@ -12,7 +12,6 @@ import {
   Info,
   MapPin,
   Plus,
-  Route as RouteIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -366,19 +365,10 @@ export function RouteDetailSheet({
         }}
         className="flex h-full min-h-0 flex-col gap-3 px-5 pb-5 pt-4"
       >
-        <TabsList className="self-start">
-          <TabsTrigger value="info">
-            <Info className="size-3" />
-            Info
-          </TabsTrigger>
-          <TabsTrigger value="recorrido">
-            <RouteIcon className="size-3" />
-            Recorrido
-          </TabsTrigger>
-          <TabsTrigger value="horarios">
-            <Clock className="size-3" />
-            Horarios
-          </TabsTrigger>
+        <TabsList className="grid grid-cols-3">
+          <TabsTrigger value="info">Info</TabsTrigger>
+          <TabsTrigger value="recorrido">Recorrido</TabsTrigger>
+          <TabsTrigger value="horarios">Horarios</TabsTrigger>
         </TabsList>
 
         {twoWay && (
@@ -660,7 +650,7 @@ function InfoTab({
           <SectionLabel>
             {directions.length === 1 ? 'Sentido' : 'Sentidos'}
           </SectionLabel>
-          <ul className="space-y-1.5">
+          <ul className="-mt-1 divide-y">
             {directions.map((direction) => {
               const daySchedules = data?.byDirection.get(direction.key);
               const day = daySchedules ? summarizeDay(daySchedules, today) : null;
@@ -679,22 +669,19 @@ function InfoTab({
                     onClick={() => onShowDirection(direction.key)}
                     title="Ver sus paraderos en orden"
                     aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'flex w-full items-center gap-2 rounded-md border bg-card p-2 text-left transition-colors hover:bg-accent focus-ring',
-                      active && 'border-foreground/40 bg-accent/60',
-                    )}
+                    className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                   >
                     <div className="min-w-0 flex-1">
                       <DirectionSign
                         route={route}
                         direction={direction}
-                        className="text-sm font-medium"
+                        className={cn('text-sm', active ? 'font-semibold' : 'font-medium')}
                       />
                       <div className="mt-0.5 truncate text-[11px] text-muted-foreground tabular-nums">
                         {details.join(' · ')}
                       </div>
                     </div>
-                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                   </button>
                 </li>
               );
@@ -1338,13 +1325,13 @@ function StopsTab({
             El mapa muestra los dos sentidos. Elige uno para ver sus paraderos en orden (el mapa
             dibuja solo ese).
           </p>
-          <ul className="space-y-1.5">
+          <ul className="divide-y">
             {directions.map((d) => (
               <li key={d.key}>
                 <button
                   type="button"
                   onClick={() => onPickDirection(d.key)}
-                  className="flex w-full items-center gap-2 rounded-md border bg-card p-2 text-left transition-colors hover:bg-accent focus-ring"
+                  className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                 >
                   <div className="min-w-0 flex-1">
                     <DirectionSign route={route} direction={d} className="text-sm font-medium" />
@@ -1352,7 +1339,7 @@ function StopsTab({
                       {d.stops.length} {stopsNoun(route, d.stops.length)} · {formatKm(d.km)}
                     </div>
                   </div>
-                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </button>
               </li>
             ))}

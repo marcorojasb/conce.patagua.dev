@@ -8,6 +8,8 @@
 // navegador de escritorio con PointerEvent. Las micros van en su propio
 // canvas sin eventos (vehicle-canvas-layer.ts) y quedan pocos marcadores DOM
 // (map-markers.tsx). Colores y formas por tema: map-paint.ts y map-theme.ts.
+// Bajo todo va el mapa base vectorial, en su propio canvas WebGL sin eventos
+// (map/basemap-layer.tsx).
 //
 // Zoom, encuadre y gestos no pasan por React: las capas escuchan a Leaflet y
 // el encuadre se publica en map-viewport.ts. El componente está envuelto en
@@ -15,7 +17,7 @@
 // callback nunca rearma capas.
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { MapContainer, TileLayer, useMap, ZoomControl } from 'react-leaflet';
+import { MapContainer, useMap, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CONCE_CENTER, useRoutesVersion } from '@/data/routes';
@@ -30,6 +32,7 @@ import { SchoolsLayer } from '@/components/schools-layer';
 import { MapMarkers, NearbyStopPins, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
+import { BasemapLayer, MAP_MAX_ZOOM } from '@/components/map/basemap-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
 import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
@@ -38,39 +41,14 @@ import type { Approach } from '@/lib/nearby-approach';
 import type { ConceMapProps, MapFocus, VehicleFeed } from '@/types/ui-contracts';
 import type { FlyToToken, Theme } from '@/types/transport';
 
-// Esri Gray Canvas. CARTO pasó sus basemaps a un modelo con API key en 2026:
-// los tiles de `basemaps.cartocdn.com` siguen respondiendo 200 pero devuelven
-// una imagen con marca de agua "API KEY REQUIRED", así que el mapa base quedaba
-// inservible. Esri sirve la misma estética gris minimalista sin credenciales.
-// La URL lleva {z}/{y}/{x} (y antes que x), al revés que el resto de los
-// proveedores XYZ; leaflet la expande igual.
-const TILE_URL = {
-  light:
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-};
-// Rótulos (calles, comunas, lugares) del mismo Gray Canvas, en su propia capa:
-// la base no los trae al zoom de inicio y sin ellos cuesta ubicarse. Va sobre
-// la base y bajo las líneas, que siguen mandando.
-const LABELS_URL = {
-  light:
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-};
-
-// Esri corta los tiles reales en z16: más allá responde un placeholder, así que
-// Leaflet tiene que sobreescalar el z16 en vez de pedir z17+.
-const TILE_MAX_NATIVE_ZOOM = 16;
-const TILE_MAX_ZOOM = 19;
-
-// Atribución en dos partes: la corta siempre se ve; la larga se oculta por
-// CSS en pantallas angostas para no partir en dos líneas el borde del mapa.
-// El crédito completo de cada fuente está en "Fuentes de datos". El GTFS de
-// DTPR no declara licencia: se cita la fuente sin atribuirle una.
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.esri.com/">Esri</a>, HERE, Garmin · GTFS <a href="https://dtpr.gob.cl/">DTPR</a><span class="attr-long"> · itinerarios EFE</span>';
-
 const MAP_CENTER: L.LatLngTuple = [CONCE_CENTER.lat, CONCE_CENTER.lng];
+// Más lejos que esto ya no se ve el Gran Concepción, sino la región entera.
+const MAP_MIN_ZOOM = 8;
+// Zoom en cuartos de nivel: el pellizco y el trackpad quedan donde se sueltan
+// en vez de saltar al entero más cercano, y el encuadre de un recorrido calza
+// más justo. Con el mapa base vectorial se ve nítido a cualquier zoom. Los
+// botones y el teclado siguen avanzando un nivel entero.
+const MAP_ZOOM_SNAP = 0.25;
 
 function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfaceOpen: boolean }) {
   const map = useMap();
@@ -146,7 +124,11 @@ function MapAutoResize() {
   return null;
 }
 
-/** Publica el encuadre en map-viewport.ts (fuera de React) al cargar y tras cada movimiento o zoom. */
+/**
+ * Publica el encuadre en map-viewport.ts (fuera de React) al cargar y tras
+ * cada movimiento o zoom. El zoom queda además en `data-zoom` del contenedor
+ * para los smokes: con el mapa base vectorial ninguna tesela lo dice.
+ */
 function MapViewportSync() {
   const map = useMap();
   useEffect(() => {
@@ -161,6 +143,7 @@ function MapViewportSync() {
         center: { lat: c.lat, lng: c.lng },
         zoom: map.getZoom(),
       });
+      map.getContainer().dataset.zoom = String(map.getZoom());
     };
     publish();
     map.on('load moveend zoomend', publish);
@@ -374,27 +357,17 @@ export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
     <MapContainer
       center={MAP_CENTER}
       zoom={13}
+      minZoom={MAP_MIN_ZOOM}
+      maxZoom={MAP_MAX_ZOOM}
+      zoomSnap={MAP_ZOOM_SNAP}
       zoomControl={false}
       attributionControl
       preferCanvas
       renderer={renderer}
       className="absolute inset-0"
     >
-      <TileLayer
-        key={props.theme}
-        url={TILE_URL[props.theme]}
-        attribution={ATTRIBUTION}
-        maxNativeZoom={TILE_MAX_NATIVE_ZOOM}
-        maxZoom={TILE_MAX_ZOOM}
-      />
-      <TileLayer
-        key={`labels-${props.theme}`}
-        url={LABELS_URL[props.theme]}
-        maxNativeZoom={TILE_MAX_NATIVE_ZOOM}
-        maxZoom={TILE_MAX_ZOOM}
-        zIndex={2}
-      />
-      <ZoomControl position="bottomright" />
+      <BasemapLayer theme={props.theme} />
+      <ZoomControl position="bottomright" zoomInTitle="Acercar el mapa" zoomOutTitle="Alejar el mapa" />
       <MapContent {...props} />
     </MapContainer>
   );
