@@ -864,6 +864,13 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
 
     await goto(page, '/?route=401');
     await surfaceWith(page, /Flota\s+65 buses\s+compartida con 401Y, 411 y 421/, '401 fleet tile with the DTPR figure');
+    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open.
+    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre en otra pestaña)' });
+    await visible(report, '"Reportar" link');
+    const [href, target, rel] = await Promise.all(['href', 'target', 'rel'].map((name) => report.getAttribute(name)));
+    if (!href?.startsWith('https://github.com/') || target !== '_blank' || !/\bnoopener\b/.test(rel ?? '')) {
+      fail(`"Reportar" link is ${JSON.stringify({ href, target, rel })}.`);
+    }
   }),
 );
 

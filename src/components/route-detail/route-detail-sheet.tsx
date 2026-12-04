@@ -194,7 +194,6 @@ function RouteActions({
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
-  const report = () => window.open(REPORT_URL, '_blank', 'noopener');
 
   return (
     <div>
@@ -220,14 +219,16 @@ function RouteActions({
           <span className="hidden sm:contents">
             <WikiLinkButton kind="route" code={route.code} />
             <Button
+              asChild
               size="iconSm"
               variant="ghost"
               className="text-muted-foreground hover:text-foreground"
-              aria-label="Reportar un problema con este recorrido"
               title="Reportar un problema con este recorrido"
-              onClick={report}
             >
-              <Github className="size-4" />
+              <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
+                <Github className="size-4" aria-hidden />
+                <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
+              </a>
             </Button>
           </span>
         </div>
@@ -246,9 +247,12 @@ function RouteActions({
       {moreOpen && (
         <div id={moreId} className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
           <WikiLinkButton kind="route" code={route.code} />
-          <Button size="sm" variant="outline" onClick={report}>
-            <Github className="size-3.5" />
-            Reportar un problema
+          <Button asChild size="sm" variant="outline">
+            <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
+              <Github className="size-3.5" aria-hidden />
+              Reportar un problema
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
           </Button>
         </div>
       )}
