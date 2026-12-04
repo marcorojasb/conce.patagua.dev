@@ -21,6 +21,8 @@ interface MicrosSlotProps {
   onOpenLines: () => void;
   /** Teléfono con una ficha abierta: el selector y, si algo falla, una línea. */
   compact: boolean;
+  /** "Cerca de ti" con recorridos que no son de mis líneas: el mapa destaca los que vienen, fuera de la cifra. */
+  nearby: boolean;
   /** Detalle GPS por línea plegado: ficha abierta en escritorio o avisos debajo. */
   detailCollapsed: boolean;
   onRetrySchedule: () => void;
@@ -36,6 +38,7 @@ export const MicrosSlot = memo(function MicrosSlot({
   stopLive,
   onOpenLines,
   compact,
+  nearby,
   detailCollapsed,
   onRetrySchedule,
 }: MicrosSlotProps) {
@@ -49,6 +52,7 @@ export const MicrosSlot = memo(function MicrosSlot({
       gps={gps}
       onOpenLines={onOpenLines}
       compact={compact}
+      nearby={nearby}
       onRetrySchedule={onRetrySchedule}
       selectedRouteId={selectedRouteId}
       linesOnMap={routes.length}

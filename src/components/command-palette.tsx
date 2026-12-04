@@ -3,7 +3,7 @@
 // (cmdk y el diálogo de Radix no van en el chunk inicial del visor); después
 // queda montado y conserva lo escrito.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { ArrowRight, BookOpen, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -59,11 +59,29 @@ const PALETTE_LAYOUT =
 type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** El botón de la cabecera: adónde vuelve el foco si no había otro al abrir. */
+  searchButtonRef: RefObject<HTMLElement | null>;
 };
 
-export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSelectStop }: CommandPaletteProps) {
+export default function CommandPalette({
+  open,
+  onOpenChange,
+  onSelectRoute,
+  onSelectStop,
+  searchButtonRef,
+}: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const setCommandOpen = onOpenChange;
+  // Al cerrar sin elegir (Escape, fondo, «Cerrar buscador») el foco vuelve a
+  // donde estaba al abrir, o al botón de la cabecera. Al elegir, la ficha que
+  // se abre se queda con él.
+  const opener = useRef<HTMLElement | null>(null);
+  const picked = useRef(false);
+  const pick = () => {
+    picked.current = true;
+    setCommandOpen(false);
+    setQuery('');
+  };
 
   // Todo se compara sin tildes ("Lirquén" = "lirquen") y la lista ya filtrada
   // es la que se muestra: cmdk no vuelve a filtrar (shouldFilter={false}).
@@ -103,6 +121,16 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
       onOpenChange={setCommandOpen}
       shouldFilter={false}
       contentClassName={PALETTE_LAYOUT}
+      onOpenAutoFocus={() => {
+        picked.current = false;
+        const active = document.activeElement;
+        opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (picked.current) return;
+        (opener.current?.isConnected ? opener.current : searchButtonRef.current)?.focus();
+      }}
     >
       <CommandInput
         value={query}
@@ -140,8 +168,7 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
                   key={r.id}
                   value={r.id}
                   onSelect={() => {
-                    setCommandOpen(false);
-                    setQuery('');
+                    pick();
                     if (hit) onSelectRoute(r.id, hit.directionId);
                     else onSelectRoute(r.id);
                   }}
@@ -168,8 +195,7 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
                 key={s.id}
                 value={s.id}
                 onSelect={() => {
-                  setCommandOpen(false);
-                  setQuery('');
+                  pick();
                   onSelectStop(s.id);
                 }}
               >
@@ -194,8 +220,7 @@ export default function CommandPalette({ open, onOpenChange, onSelectRoute, onSe
                 key={a.slug}
                 value={`wiki-${a.slug}`}
                 onSelect={() => {
-                  setCommandOpen(false);
-                  setQuery('');
+                  pick();
                   // Navegación interna al wiki: usar mismo patrón que
                   // WikiLinkButton (anchor href) para que respete history
                   // y service worker / preloading del browser.

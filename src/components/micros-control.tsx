@@ -17,14 +17,14 @@ import { GpsStatusList } from '@/components/gps-status-list';
 import { VehicleSwatch } from '@/components/map/map-swatches';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
-import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { gpsMeta, plural, scheduleMeta, scheduleProgramNote } from '@/lib/micros-meta';
 import { routePillCode } from '@/lib/route-labels';
 import { formatAge } from '@/realtime/live-arrivals';
 import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
 import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
-import { useSimulationStatus, type SimulationStatus } from '@/realtime/use-simulated-vehicles';
+import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
 import { cn } from '@/lib/utils';
 import type { GpsLineStatus, GpsModeView, MicrosControlProps, MicrosMode, SimulationScope } from '@/types/ui-contracts';
 
@@ -74,98 +74,10 @@ function initialDetailOpen(): boolean {
   return typeof window === 'undefined' || window.matchMedia(DESKTOP_QUERY).matches;
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('es-CL')} ${n === 1 ? one : many}`;
-}
-
 const SCOPE_OPTIONS: readonly SegmentedOption<SimulationScope>[] = [
   { value: 'visible', name: 'Mis líneas', label: 'Mis líneas' },
   { value: 'all', name: 'Toda la red', label: 'Toda la red' },
 ];
-
-/** Cuenta corta de la opción elegida ("171 estimadas", "5 con GPS"): lo que se ve con el estado plegado. */
-export function scheduleMeta(simulation: SimulationStatus, noLines: boolean): string {
-  if (noLines) return 'sin líneas';
-  if (simulation.error) return 'sin horario';
-  if (simulation.loading) return 'cargando…';
-  return plural(simulation.count, 'estimada', 'estimadas');
-}
-
-/**
- * Aviso del modo Horario sobre el programa del GTFS, o null sin micros del
- * GTFS (el Biotrén sale de los itinerarios de EFE). Si las urbanas pasan de la
- * flota inscrita del perímetro, lo dice entero y con la cifra: en la calle hay
- * menos. Si no, una línea corta (el control abierto en escritorio entra en el
- * tope de mapa tapado) y la explicación en `detail`; no asegura una sola
- * dirección: en Tomé la prensa cuenta en la punta de la tarde un poco más de
- * salidas que el programa.
- */
-export function scheduleProgramNote(simulation: SimulationStatus): { text: string; detail: string } | null {
-  if (simulation.count <= simulation.nonGtfsCount) return null;
-  if (simulation.urbanCount > URBAN_PERIMETER_FLEET.buses) {
-    const text = `El programa oficial de la DTPR reparte salidas a intervalo fijo y pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas en el perímetro: en la calle hay menos.`;
-    return { text, detail: text };
-  }
-  return {
-    text: 'En la calle suele haber menos micros.',
-    detail:
-      'El programa oficial de la DTPR reparte salidas a intervalo fijo: en la calle puede haber otra cantidad de micros, casi siempre menos. Solo las líneas con flota conocida se recortan a ella.',
-  };
-}
-
-export interface GpsMeta {
-  /** Lo que se ve (~18 letras: cabe a 360 px). */
-  text: string;
-  /** Lo que no cupo, solo para lectores de pantalla (el meta se enlaza con aria-describedby). */
-  note: string;
-  /** Hay micros con dato viejo: el meta lleva además un ícono de aviso. */
-  stale: boolean;
-}
-
-const short = (text: string): GpsMeta => ({ text, note: '', stale: false });
-
-/**
- * Cuenta del modo GPS con el control plegado en el teléfono, donde es lo
- * único que se ve. Primero la edad si el dato más nuevo tiene un minuto o
- * más (todo el mapa está atrasado), si no las líneas sin GPS (quedan sin
- * micros y nada más lo avisa); el dato viejo lleva además un ícono que no
- * depende del texto. Lo que no cabe va en `note`.
- */
-export function gpsMeta(gps: GpsModeView, now: number = Date.now()): GpsMeta {
-  const headline = gpsHeadline(gps);
-  switch (headline.state) {
-    case 'live': {
-      const count = gps.vehicles.toLocaleString('es-CL');
-      // El mismo total que la línea de estado: solo las líneas consultadas.
-      const total = headline.queried;
-      const partial = headline.liveLines > 0 && headline.liveLines < total;
-      const age = gps.fetchedAt != null ? Math.max(0, now - gps.fetchedAt) : 0;
-      const staleNote = gps.stale > 0 ? `${gps.stale.toLocaleString('es-CL')} con dato viejo` : '';
-      const linesNote = partial ? `${headline.liveLines} de ${plural(total, 'línea', 'líneas')} con GPS` : '';
-      const notes = (...parts: string[]) => parts.filter(Boolean).join(' · ');
-      if (age >= 60_000) {
-        return { text: `${count} GPS · ${formatAge(age)}`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
-      }
-      if (partial) {
-        return { text: `${count} GPS · ${headline.liveLines}/${total} líneas`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
-      }
-      if (gps.stale > 0) return { text: `${count} GPS · ${plural(gps.stale, 'viejo', 'viejos')}`, note: staleNote, stale: true };
-      return short(`${count} con GPS`);
-    }
-    case 'loading':
-      return short('buscando…');
-    case 'empty':
-      return short('sin GPS aún');
-    case 'untracked-only':
-      return short('sin GPS');
-    case 'no-lines':
-      return short('sin líneas');
-    case 'failed':
-      return short('reintentando…');
-    case 'unconfigured':
-      return short('no activado');
-  }
-}
 
 function StatusLine({ state, icon, children }: { state: string; icon?: ReactNode; children: ReactNode }) {
   return (
@@ -176,11 +88,24 @@ function StatusLine({ state, icon, children }: { state: string; icon?: ReactNode
   );
 }
 
-function ActionLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+function ActionLink({
+  onClick,
+  children,
+  expanded,
+  controls,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+  /** Despliega algo debajo (aria-expanded). */
+  expanded?: boolean;
+  controls?: string;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-expanded={expanded}
+      aria-controls={controls}
       className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground focus-ring"
     >
       {children}
@@ -188,21 +113,65 @@ function ActionLink({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
+/**
+ * Aviso del programa bajo la línea de estado. El corto lleva «¿Por qué?», que
+ * despliega la explicación debajo; el del perímetro ya va entero.
+ */
+function ProgramNote({ text, detail }: { text: string; detail: string }) {
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const expandable = detail !== text;
+  return (
+    <>
+      <p data-micros-note="program" className="leading-snug">
+        {text}
+        {expandable && (
+          <>
+            {' '}
+            <ActionLink onClick={() => setOpen(!open)} expanded={open} controls={open ? detailId : undefined}>
+              ¿Por qué?
+            </ActionLink>
+          </>
+        )}
+      </p>
+      {expandable && open && (
+        <p id={detailId} data-micros-note="program-detail" className="leading-snug">
+          {detail}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Horario: primero el alcance, después la línea de estado y el aviso del
+ * programa. Lo que cambia de alto al pasar de «Mis líneas» a «Toda la red»
+ * queda bajo el selector y no lo mueve bajo el dedo.
+ */
 function ScheduleStatus({
   scope,
   onScopeChange,
   onRetry,
   linesOnMap,
+  nearby,
   onOpenLines,
 }: {
   scope: SimulationScope;
   onScopeChange: (s: SimulationScope) => void;
   onRetry?: () => void;
   linesOnMap: number | undefined;
+  nearby: boolean;
   onOpenLines: () => void;
 }) {
   const simulation = useSimulationStatus();
   const programNote = scheduleProgramNote(simulation);
+  const { count } = simulation;
+  // Sin cifra: son las que el mapa destaca porque vienen, no todas las de esos recorridos.
+  const nearbyLine = scope === 'visible' && nearby && (
+    <span data-micros-nearby className="block">
+      Además, las que vienen a los paraderos cerca de ti (destacadas)
+    </span>
+  );
   let line: ReactNode;
   if (scope === 'visible' && linesOnMap === 0) {
     // Sin líneas no hay qué estimar: se dice eso, no que el horario esté vacío.
@@ -210,6 +179,7 @@ function ScheduleStatus({
       <StatusLine state="schedule-no-lines">
         No hay líneas en tu mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink> ·{' '}
         <ActionLink onClick={() => onScopeChange('all')}>Toda la red</ActionLink>
+        {nearbyLine}
       </StatusLine>
     );
   } else if (simulation.error) {
@@ -234,26 +204,22 @@ function ScheduleStatus({
     line = (
       <>
         <StatusLine state="schedule">
-          {simulation.count > 0 ? (
+          {count > 0 ? (
             <>
-              <span className="font-medium text-foreground">{plural(simulation.count, 'estimada', 'estimadas')}</span> ·
+              <span className="font-medium text-foreground">{plural(count, 'estimada', 'estimadas')}</span> ·
               según el programa, no es GPS
             </>
           ) : (
             'Ninguna micro programada ahora · según el programa, no es GPS'
           )}
+          {nearbyLine}
         </StatusLine>
-        {programNote && (
-          <p data-micros-note="program" className="leading-snug" title={programNote.detail}>
-            {programNote.text}
-          </p>
-        )}
+        {programNote && <ProgramNote text={programNote.text} detail={programNote.detail} />}
       </>
     );
   }
   return (
     <>
-      {line}
       <SegmentedControl
         variant="radio"
         size="sm"
@@ -262,6 +228,7 @@ function ScheduleStatus({
         options={SCOPE_OPTIONS}
         onChange={onScopeChange}
       />
+      {line}
     </>
   );
 }
@@ -347,7 +314,13 @@ function GpsStatus({
             ? ` · ${plural(liveLines, 'línea', 'líneas')}`
             : ` · ${liveLines} de ${plural(queried, 'línea', 'líneas')}`;
       line = (
-        <StatusLine state="gps-live" icon={gps.loading ? <Loader2 className="mt-px size-3.5 shrink-0 animate-spin" /> : null}>
+        <StatusLine
+          state="gps-live"
+          icon={
+            // Con movimiento reducido no gira: lo dice su nombre.
+            gps.loading ? <Loader2 role="img" aria-label="Actualizando" className="mt-px size-3.5 shrink-0 animate-spin" /> : null
+          }
+        >
           <span className="font-medium text-foreground">{gps.vehicles.toLocaleString('es-CL')} con GPS</span>
           {linesText}
           {age}
@@ -491,6 +464,7 @@ export function MicrosControl({
   onRetrySchedule,
   selectedRouteId = null,
   linesOnMap,
+  nearby = false,
   detailCollapsed = false,
 }: MicrosControlProps) {
   const desktop = useIsDesktop();
@@ -624,6 +598,7 @@ export function MicrosControl({
               onScopeChange={onScopeChange}
               onRetry={onRetrySchedule}
               linesOnMap={linesOnMap}
+              nearby={nearby}
               onOpenLines={onOpenLines}
             />
           ) : (

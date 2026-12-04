@@ -8,6 +8,9 @@
 // `history.back()` es asíncrono: mientras no llega su `popstate`, las demás
 // operaciones esperan en una cola, así "cerrar Capas y elegir una línea" en
 // el mismo toque no se pisan.
+//
+// El título del documento (pestaña, historial, marcadores) también sale de
+// aquí: la ficha o el panel a la vista, desde un solo efecto en useNavigation.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
@@ -29,6 +32,7 @@ import { distanceMeters } from '@/lib/geo';
 import { getMapViewport, subscribeMapViewport } from '@/lib/map-viewport';
 import { routePillCode } from '@/lib/route-labels';
 import {
+  documentTitle,
   historyOpFor,
   landingEntries,
   mergeOnPop,
@@ -125,6 +129,16 @@ export const SURFACE_LABELS: SurfaceLabels = {
   poi: (id) => POIS.find((p) => p.id === id)?.name ?? null,
   corridor: (id) => CORRIDOR_BY_ID.get(id)?.title ?? null,
   project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
+};
+
+/** En el título la línea va con lo que es («Recorrido 30Q/E», «Biotrén L1»); el "← …" queda con el código. */
+const TITLE_LABELS: SurfaceLabels = {
+  ...SURFACE_LABELS,
+  route: (id) => {
+    const route = ROUTES_BY_ID.get(id);
+    if (!route) return null;
+    return route.type === 'biotren' ? `Biotrén ${route.code}` : `Recorrido ${routePillCode(route)}`;
+  },
 };
 
 /** A dónde mira el mapa al abrir una selección desde una lista o un enlace. */
@@ -654,6 +668,12 @@ export function useNavigation(): Navigation {
   useEffect(() => {
     if (routesVersion > 0) resolvePendingRefs();
   }, [routesVersion]);
+  const { selection, panel } = current.state;
+  // Con la versión de rutas: los nombres de las micros llegan en un chunk diferido.
+  useEffect(() => {
+    void routesVersion;
+    document.title = documentTitle({ selection, panel }, TITLE_LABELS);
+  }, [selection, panel, routesVersion]);
   return useMemo(
     () => ({ ...ACTIONS, state: current.state, flyTo: current.flyTo, invalid: current.invalid }),
     [current],

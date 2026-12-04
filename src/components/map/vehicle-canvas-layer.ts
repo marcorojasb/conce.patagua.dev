@@ -391,9 +391,13 @@ export class VehicleCanvasLayer extends L.Canvas {
     if (!trackPositions) drawnAt.clear();
     const approach = this.focus ? null : this.approach;
     let coming = 0;
+    let hidden = 0;
     for (const vehicle of visible) {
       const emphasis = approach ? approachEmphasis(vehicle, approach) : vehicleEmphasis(vehicle, this.focus);
-      if (emphasis === 'hidden') continue;
+      if (emphasis === 'hidden') {
+        hidden += 1;
+        continue;
+      }
       if (approach && emphasis === 'focus') coming += 1;
       let { lat, lng } = vehicle;
       const from = interpolation?.from.get(vehicle.id);
@@ -412,7 +416,7 @@ export class VehicleCanvasLayer extends L.Canvas {
 
     const mode = this.feed ? (this.feed.kind === 'gps' ? 'gps' : 'schedule') : 'off';
     const comingStat = approach ? String(coming) : '';
-    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${comingStat}`;
+    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${hidden}|${comingStat}`;
     if (stats !== this.stats) {
       this.stats = stats;
       canvas.dataset.mode = mode;
@@ -421,6 +425,8 @@ export class VehicleCanvasLayer extends L.Canvas {
       canvas.dataset.gps = String(gps);
       canvas.dataset.stale = String(stale);
       canvas.dataset.drawn = String(sorted.length);
+      // Del encuadre, las que no se dibujan: otro sentido del elegido o de Cerca de ti que no vienen.
+      canvas.dataset.hidden = String(hidden);
       // Micros que vienen a "Cerca de ti" dibujadas ahora; sin el modo, no está.
       if (approach) canvas.dataset.coming = comingStat;
       else delete canvas.dataset.coming;

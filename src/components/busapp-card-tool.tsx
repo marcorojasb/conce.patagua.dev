@@ -391,7 +391,7 @@ function BalanceBlock({
         <div className="space-y-1.5">
           <Button type="button" variant="outline" size="sm" onClick={onLookup} disabled={lookup.status === 'loading'}>
             {lookup.status === 'loading' && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-            Consultar saldo
+            {lookup.status === 'loading' ? 'Consultando…' : 'Consultar saldo'}
           </Button>
           {lookup.status === 'error' && <p className="text-[11px] leading-snug">{LOOKUP_ERROR_TEXT[lookup.error]}</p>}
         </div>

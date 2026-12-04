@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { gpsMeta, scheduleMeta, scheduleProgramNote } from '@/components/micros-control';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as routesModule from '@/data/routes';
+import { gpsMeta, scheduleMeta, scheduleProgramNote, simulationCounts } from '@/lib/micros-meta';
+import type { SimulatedVehicle } from '@/types/transport';
 import type { GpsLineStatus, GpsModeView } from '@/types/ui-contracts';
 
 const line = (status: GpsLineStatus['status'], vehicles = 0): GpsLineStatus => ({
@@ -21,9 +23,78 @@ const view = (patch: Partial<GpsModeView>): GpsModeView => ({
   ...patch,
 });
 
-describe('scheduleMeta', () => {
-  const idle = { loading: false, error: null, count: 0, nonGtfsCount: 0, urbanCount: 0 };
+const idle = { loading: false, error: null, count: 0, nonGtfsCount: 0, urbanCount: 0 };
 
+describe('simulationCounts', () => {
+  let trip = 0;
+  const vehicle = (
+    routeId: string,
+    sourceKind: SimulatedVehicle['sourceKind'] = 'gtfs',
+    scheduleId = `${routeId}#0`,
+  ): SimulatedVehicle => ({
+    id: `${routeId}|${(trip += 1)}`,
+    scheduleId,
+    routeId,
+    progress: 0.5,
+    lat: -36.82,
+    lng: -73.05,
+    bearing: 0,
+    elapsedMin: 10,
+    durationMin: 60,
+    startMin: 500,
+    sourceKind,
+    confidence: 'official',
+  });
+  const idOf = (code: string) => {
+    const route = routesModule.findRoute(code)?.route;
+    if (!route) throw new Error(`No route ${code}`);
+    return route.id;
+  };
+
+  beforeAll(async () => {
+    await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
+  });
+
+  const all = { routeIds: null, hiddenScheduleId: null };
+
+  it('en «Mis líneas» deja fuera las micros de recorridos que no son mis líneas ni el foco (las de Cerca de ti)', () => {
+    const own = idOf('30QE');
+    const nearbyOnly = idOf('10AN');
+    const biotren = idOf('L1');
+    const vehicles = [vehicle(own), vehicle(own), vehicle(nearbyOnly), vehicle(nearbyOnly), vehicle(nearbyOnly), vehicle(biotren, 'official', 'bt-l1-ida')];
+    const mine = { routeIds: new Set([own, biotren]), hiddenScheduleId: null };
+    expect(simulationCounts(vehicles, mine)).toEqual({ count: 3, nonGtfsCount: 1, urbanCount: 2 });
+    // El aviso del programa sale de las mismas cuentas: con solo el Biotrén propio no hay micros del GTFS.
+    expect(simulationCounts(vehicles, { routeIds: new Set([biotren]), hiddenScheduleId: null })).toEqual({
+      count: 1,
+      nonGtfsCount: 1,
+      urbanCount: 0,
+    });
+    expect(simulationCounts(vehicles, { routeIds: new Set(), hiddenScheduleId: null }).count).toBe(0);
+    expect(simulationCounts([], mine)).toEqual({ count: 0, nonGtfsCount: 0, urbanCount: 0 });
+  });
+
+  it('en «Toda la red» cuenta todas', () => {
+    const vehicles = [vehicle(idOf('30QE')), vehicle(idOf('10AN')), vehicle(idOf('L1'), 'official', 'bt-l1-ida')];
+    expect(simulationCounts(vehicles, all)).toEqual({ count: 3, nonGtfsCount: 1, urbanCount: 2 });
+  });
+
+  it('con un sentido elegido deja fuera las del otro sentido, que el mapa no dibuja', () => {
+    const route = idOf('30QE');
+    const other = idOf('10AN');
+    const vehicles = [vehicle(route), vehicle(route), vehicle(route, 'gtfs', `${route}#1`), vehicle(other, 'gtfs', `${other}#1`)];
+    expect(simulationCounts(vehicles, { routeIds: new Set([route, other]), hiddenScheduleId: `${route}#1` }).count).toBe(3);
+    expect(simulationCounts(vehicles, { routeIds: null, hiddenScheduleId: `${route}#1` }).count).toBe(3);
+    expect(simulationCounts(vehicles, { routeIds: null, hiddenScheduleId: `${route}#0` }).count).toBe(2);
+  });
+
+  it('las interurbanas no cuentan como urbanas del perímetro', () => {
+    const counts = simulationCounts([vehicle(idOf('201')), vehicle(idOf('30QE'))], all);
+    expect(counts.urbanCount).toBe(1);
+  });
+});
+
+describe('scheduleMeta', () => {
   it('cuenta las estimadas, en singular y con separador de miles', () => {
     expect(scheduleMeta({ ...idle, count: 171 }, false)).toBe('171 estimadas');
     expect(scheduleMeta({ ...idle, count: 1 }, false)).toBe('1 estimada');
@@ -39,8 +110,6 @@ describe('scheduleMeta', () => {
 });
 
 describe('scheduleProgramNote', () => {
-  const idle = { loading: false, error: null, count: 0, nonGtfsCount: 0, urbanCount: 0 };
-
   it('sin micros del GTFS no hay aviso (el Biotrén va por itinerario de EFE)', () => {
     expect(scheduleProgramNote(idle)).toBeNull();
     expect(scheduleProgramNote({ ...idle, count: 12, nonGtfsCount: 12 })).toBeNull();

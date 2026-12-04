@@ -26,6 +26,9 @@ interface CommandDialogProps extends React.ComponentProps<typeof Dialog> {
   shouldFilter?: boolean;
   /** Clases extra del DialogContent (la paleta lo lleva a pantalla completa en el teléfono). */
   contentClassName?: string;
+  onOpenAutoFocus?: React.ComponentProps<typeof DialogContent>['onOpenAutoFocus'];
+  /** Sin DialogTrigger, Radix deja el foco en BODY al cerrar: quien llama dice adónde vuelve. */
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
 }
 
 export function CommandDialog({
@@ -34,11 +37,17 @@ export function CommandDialog({
   description = 'Buscar recorridos y paraderos',
   shouldFilter,
   contentClassName,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: CommandDialogProps) {
   return (
     <Dialog {...props}>
-      <DialogContent className={cn('overflow-hidden p-0', contentClassName)}>
+      <DialogContent
+        className={cn('overflow-hidden p-0', contentClassName)}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
         <Command shouldFilter={shouldFilter} className="bg-transparent [&_[cmdk-item]_svg]:size-4">

@@ -33,6 +33,7 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { getMapViewport } from '@/lib/map-viewport';
+import type { SimulationCounting } from '@/lib/micros-meta';
 import {
   getMyLocation,
   inGranConcepcion,
@@ -217,16 +218,32 @@ export default function App() {
   const approach = useMemo(() => {
     void routesVersion;
     if (!nearbyStopsKey || prefs.micros === 'off') return null;
-    return buildApproach(nearbyStopsKey.split(','), ROUTES, networkIds);
-  }, [nearbyStopsKey, prefs.micros, networkIds, routesVersion]);
+    // En "Toda la red" todos los recorridos están en el mapa: ninguna micro se esconde por no venir.
+    const onMap = prefs.micros === 'schedule' && prefs.scope === 'all' ? ROUTES.map((r) => r.id) : networkIds;
+    return buildApproach(nearbyStopsKey.split(','), ROUTES, onMap);
+  }, [nearbyStopsKey, prefs.micros, prefs.scope, networkIds, routesVersion]);
 
   // ── Micros: una sola fuente a la vez ──────────────────────────────────────
   const vehicleFeed = prefs.micros === 'gps' ? gpsVehicleFeed : prefs.micros === 'schedule' ? scheduleVehicleFeed : null;
-  // Las de los recorridos que pasan por "Cerca de ti" también, aunque no sean de mis líneas.
+  // La cifra es de lo que el mapa dibuja. "Mis líneas" cuenta las de la red y
+  // del foco: las de los recorridos que pasan por "Cerca de ti" también se
+  // simulan, pero el mapa dibuja solo las que vienen. Con un sentido elegido,
+  // el mapa no dibuja las del otro. Por clave, así el reloj de "Operando
+  // ahora" o elegir otro paradero de las mismas líneas no reinicia el tic.
+  const ownKey = [...new Set([...networkIds, ...(focus?.routeIds ?? [])])].sort().join(',');
+  const hiddenScheduleId =
+    focus?.routeIds.length === 1 && focus.directionId != null ? `${focus.routeIds[0]}#${1 - focus.directionId}` : null;
+  const counting = useMemo<SimulationCounting>(
+    () => ({
+      routeIds: prefs.scope === 'all' ? null : new Set(ownKey.split(',').filter(Boolean)),
+      hiddenScheduleId,
+    }),
+    [prefs.scope, ownKey, hiddenScheduleId],
+  );
   const simulationKey =
     prefs.scope === 'all'
       ? 'all'
-      : [...new Set([...networkIds, ...(focus?.routeIds ?? []), ...(approach?.routeIds ?? [])])].sort().join(',');
+      : [...new Set([...ownKey.split(',').filter(Boolean), ...(approach?.routeIds ?? [])])].sort().join(',');
   const simulationRoutes = useMemo(() => {
     void routesVersion;
     if (simulationKey === 'all') return buildSimulationRoutes(ROUTES);
@@ -235,7 +252,12 @@ export default function App() {
   }, [simulationKey, routesVersion]);
   const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
-  useSimulationControl({ enabled: prefs.micros === 'schedule', routes: simulationRoutes, retryKey: scheduleRetryKey });
+  useSimulationControl({
+    enabled: prefs.micros === 'schedule',
+    routes: simulationRoutes,
+    counting,
+    retryKey: scheduleRetryKey,
+  });
   // GPS: primero el foco, luego las líneas agregadas más recientemente (el
   // tope de 16 sentidos deja fuera las más antiguas).
   const gpsRoutes = useMemo(() => {
@@ -577,6 +599,7 @@ export default function App() {
                   stopLive={liveSource ? live : null}
                   onOpenLines={onOpenLines}
                   compact={surfaceOpen && !isDesktop}
+                  nearby={!!approach && approach.onlyNearby.size > 0}
                   detailCollapsed={gpsDetailCollapsed}
                   onRetrySchedule={onRetrySchedule}
                 />
