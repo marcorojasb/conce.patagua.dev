@@ -179,7 +179,7 @@ export default function BusPay() {
         <KeyValueList
           items={[
             ['Centros de atención', 'Concepción (Angol 564), Talcahuano (Thompson 7), Tomé (Ignacio Serrano 1225) y San Pedro de la Paz (Lota 23). Lunes a viernes de 08:30 a 19:30; sábado, domingo y festivos de 9:00 a 14:00. Teléfono 600 600 0701. Sabes contaba también uno en Lota; mibusapp.cl no lo publica.'],
-            ['Tomé', 'Tarifa por tramo: se valida al subir (puerta delantera) y otra vez al bajar para que se cobre el tramo corto. Sin la segunda validación se cobra el viaje completo.'],
+            ['Tomé', 'Tarifa por tramo: se valida al subir (puerta delantera) y otra vez al bajar para que se cobre solo el tramo del viaje.'],
             ['Biotrén', 'Sin integración al inicio por diferencias tecnológicas; se trabaja con EFE para "los próximos meses". La tarjeta BusApp no sirve en el Biotrén.'],
           ]}
         />
@@ -323,20 +323,20 @@ export default function BusPay() {
           Gran Concepción tienen tarifa propia (201 Santa Juana $1.000;
           401/411/421 Tomé $780-$830).
         </p>
-        <DataTable columns={['Categoría', 'Tarifa', 'Nota']} bodyClassName="divide-y">
+        <DataTable fitsPhone columns={['Categoría', { label: 'Tarifa', numeric: true }, 'Nota']} bodyClassName="divide-y">
           <tr>
             <td className="px-3 py-2 font-medium">Adulto</td>
-            <td className="px-3 py-2 font-mono">$580</td>
+            <td className="px-3 py-2 text-right tabular-nums">$580</td>
             <td className="px-3 py-2 text-muted-foreground">Sin diferencial tarjeta/efectivo confirmado.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Estudiante (TNE)</td>
-            <td className="px-3 py-2 font-mono">$190</td>
+            <td className="px-3 py-2 text-right tabular-nums">$190</td>
             <td className="px-3 py-2 text-muted-foreground">~33% del adulto. Coordinación JUNAEB.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Adulto mayor</td>
-            <td className="px-3 py-2 font-mono">$290</td>
+            <td className="px-3 py-2 text-right tabular-nums">$290</td>
             <td className="px-3 py-2 text-muted-foreground">50% del adulto. Coordinación SENAMA.</td>
           </tr>
         </DataTable>

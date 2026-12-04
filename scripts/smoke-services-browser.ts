@@ -1773,7 +1773,7 @@ step('N12 la flecha del wiki vuelve a la misma entrada del visor', () =>
     const articleUrl = page.url();
     const nav = page.getByRole('navigation', { name: 'Índice del wiki' });
     if ((await nav.count()) > 0 && (await nav.isVisible())) {
-      await nav.locator('button:not([aria-current])').nth(1).click();
+      await nav.locator('a:not([aria-current])').nth(1).click();
       await page.waitForURL((u) => u.href !== articleUrl, { timeout: 10_000 });
     }
     await page.getByRole('link', { name: 'Volver al visor' }).click();
@@ -1809,6 +1809,64 @@ step('N12b un <MapLink> del wiki: Atrás vuelve al artículo en un paso', () =>
         .waitForURL((u) => u.pathname === '/wiki/biotren', { timeout: 10_000 })
         .catch(() => fail(`Back after the MapLink ${href} should return to the article, got ${page.url()}`));
     }
+  }),
+);
+
+// Bajo md el índice lateral del wiki no se ve: «Índice» en la cabecera lo abre
+// en una hoja. Las tablas se desplazan de lado en vez de aplastarse, los pares
+// clave-valor van apilados y cada <MapLink> mide 40 px para el dedo.
+const WIKI_TITLE = 'Wiki — conce.patagua.dev';
+
+step('W1 wiki en el teléfono: índice en una hoja, tabla que se desplaza, pares apilados, MapLink de 40 px y título', () =>
+  withSession({ mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
+    await waitForTitle(page, (t) => t === WIKI_TITLE, 'Expected the wiki home title');
+    await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
+    await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
+    await waitForTitle(page, (t) => t === `Biotrén · ${WIKI_TITLE}`, 'Expected the article in the title');
+
+    const button = page.getByRole('banner').getByRole('button', { name: 'Índice', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Índice del wiki' });
+    const nav = sheet.getByRole('navigation', { name: 'Índice del wiki' });
+    const length = await page.evaluate(() => history.length);
+    await button.click();
+    await visible(nav, 'wiki index in a sheet');
+    const links = await nav.getByRole('link').count();
+    if (links < 19) fail(`The wiki index lists ${links} links (expected at least 19).`);
+    await page.keyboard.press('Escape');
+    await gone(sheet, 'index sheet after Escape');
+    if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to «Índice».');
+    if ((await page.evaluate(() => history.length)) !== length) fail('Opening and closing the index touched the history.');
+
+    const table = await page.evaluate(() => {
+      const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Horario oficial y trenes en el mapa');
+      const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
+      return wrapper ? { scroll: wrapper.scrollWidth, client: wrapper.clientWidth } : null;
+    });
+    if (!table || table.scroll <= table.client) fail(`The Biotrén schedule table does not scroll sideways: ${JSON.stringify(table)}.`);
+    const narrow = await page
+      .locator('article dl > div > dd')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).filter((width) => width < 300));
+    if (narrow.length > 0) fail(`Key-value rows narrower than 300 px at 390 px: ${narrow.join(', ')}`);
+    const short = await page
+      .locator('article a[href^="/?focus="]')
+      .evaluateAll((els) => els.flatMap((el) => (el.getBoundingClientRect().height < 40 ? [el.textContent ?? ''] : [])));
+    if (short.length > 0) fail(`${short.length} MapLinks are shorter than 40 px: ${short.slice(0, 3).join(', ')}`);
+    const prices = await page
+      .locator('article td')
+      .evaluateAll((els) =>
+        els.filter((el) => /^\$\d/.test(el.textContent?.trim() ?? '')).map((el) => getComputedStyle(el).fontFamily),
+      );
+    if (prices.length === 0 || prices.some((font) => /mono/i.test(font))) {
+      fail(`Price cells should be in the sans font: ${[...new Set(prices)].join(' | ') || 'none found'}`);
+    }
+
+    // Elegir un artículo la cierra y cambia el título.
+    await button.click();
+    await nav.getByRole('link', { name: /^BusPay/ }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki/buspay', 'Expected /wiki/buspay after picking it in the index');
+    await gone(sheet, 'index sheet after picking an article');
+    await waitForTitle(page, (t) => /^BusPay/.test(t) && t.endsWith(` · ${WIKI_TITLE}`), 'Expected BusPay in the title');
   }),
 );
 

@@ -6,7 +6,7 @@
 //
 // Mantener la API estable: el 201 sigue importando los mismos nombres.
 
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, CircleCheck } from 'lucide-react';
 import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -27,11 +27,11 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   return (
     <dl className="overflow-hidden rounded-md border">
       {items.map(([key, value], i) => (
+        // En el teléfono la etiqueta va encima, como sobretítulo: en dos
+        // columnas de 140 px el valor quedaba en la mitad del ancho.
         <div
           key={key}
-          className={`grid grid-cols-[140px_1fr] gap-3 px-3 py-2 text-[13px] ${
-            i === 0 ? '' : 'border-t'
-          }`}
+          className={cn('grid grid-cols-1 gap-0.5 px-3 py-2 text-[13px] sm:grid-cols-[140px_1fr] sm:gap-3', i > 0 && 'border-t')}
         >
           <dt className="text-[12px] text-muted-foreground">
             {key}
@@ -308,25 +308,52 @@ export function CollapsibleSection({
 // tbody estaban copiados en cada tabla de cada artículo (10 copias en 9
 // archivos): acá viven una sola vez. Las filas van como children porque las
 // celdas llevan JSX propio (links, <code>, notas).
+
+/** Columna de cifras (precios): la cabecera va a la derecha, como sus celdas. */
+type DataColumn = string | { label: string; numeric: true };
+
+// Sombras laterales solo en CSS: las capas `local` (del color del fondo) se
+// mueven con el contenido y tapan las `scroll`, fijas en los bordes, salvo
+// donde todavía queda tabla por desplazar.
+const SCROLL_SHADOWS: CSSProperties = {
+  background: [
+    'linear-gradient(to right, hsl(var(--background)) 30%, hsl(var(--background) / 0)) left / 2.5rem 100% no-repeat local',
+    'linear-gradient(to left, hsl(var(--background)) 30%, hsl(var(--background) / 0)) right / 2.5rem 100% no-repeat local',
+    'radial-gradient(farthest-side at 0 50%, hsl(var(--foreground) / 0.16), transparent) left / 0.75rem 100% no-repeat scroll',
+    'radial-gradient(farthest-side at 100% 50%, hsl(var(--foreground) / 0.16), transparent) right / 0.75rem 100% no-repeat scroll',
+  ].join(', '),
+};
+
 export function DataTable({
   columns,
   children,
   bodyClassName = 'divide-y align-top',
+  fitsPhone = false,
 }: {
-  columns: string[];
+  columns: DataColumn[];
   children: ReactNode;
   bodyClassName?: string;
+  /**
+   * Columnas cortas (zona, precio, código) que caben en un teléfono sin apretarse:
+   * sin ancho mínimo, para no esconder una columna tras el desplazamiento.
+   */
+  fitsPhone?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-[13px]">
+    // Con 560 px de mínimo, en el teléfono la tabla se desplaza de lado en vez
+    // de aplastar cada columna a una palabra por línea.
+    <div className="overflow-x-auto rounded-md border" style={SCROLL_SHADOWS}>
+      <table className={cn('w-full text-[13px]', !fitsPhone && 'min-w-[560px]')}>
         <thead>
           <tr className="border-b bg-muted/40 text-left text-[12px] text-muted-foreground">
-            {columns.map((label) => (
-              <th key={label} className="px-3 py-2 font-medium">
-                {label}
-              </th>
-            ))}
+            {columns.map((column) => {
+              const label = typeof column === 'string' ? column : column.label;
+              return (
+                <th key={label} className={cn('px-3 py-2 font-medium', typeof column !== 'string' && 'text-right')}>
+                  {label}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className={bodyClassName}>{children}</tbody>

@@ -215,10 +215,10 @@ export default function Ruta201SantaJuana() {
       </Section>
 
       <Section title="Tarifas">
-        <DataTable columns={['Categoría', 'Tarifa', 'Notas']} bodyClassName="divide-y">
+        <DataTable columns={['Categoría', { label: 'Tarifa', numeric: true }, 'Notas']} bodyClassName="divide-y">
           <tr>
             <td className="px-3 py-2 font-medium">Adulto</td>
-            <td className="px-3 py-2 font-mono">$1.000</td>
+            <td className="px-3 py-2 text-right tabular-nums">$1.000</td>
             <td className="px-3 py-2 text-muted-foreground">
               Desde el 15-jul-2024 (antes $1.700). No encontré reajuste
               publicado hasta el 25-nov-2026.
@@ -226,12 +226,12 @@ export default function Ruta201SantaJuana() {
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Estudiante TNE</td>
-            <td className="px-3 py-2 font-mono">$330</td>
+            <td className="px-3 py-2 text-right tabular-nums">$330</td>
             <td className="px-3 py-2 text-muted-foreground">33 % de la tarifa adulto.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Adulto mayor (65+)</td>
-            <td className="px-3 py-2 font-mono">Gratis</td>
+            <td className="px-3 py-2 text-right">Gratis</td>
             <td className="px-3 py-2 text-muted-foreground">
               Según las bases. En el resto de los buses de la región la
               rebaja es de 50 % (DTPR 2026).
@@ -239,7 +239,7 @@ export default function Ruta201SantaJuana() {
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Discapacidad / menores de 7 años</td>
-            <td className="px-3 py-2 font-mono">Gratis</td>
+            <td className="px-3 py-2 text-right">Gratis</td>
             <td className="px-3 py-2 text-muted-foreground">Menores acompañados.</td>
           </tr>
         </DataTable>

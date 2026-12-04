@@ -53,7 +53,8 @@ export function MapLink(props: Props) {
       href={href}
       className={
         props.className ??
-        'inline-flex items-center gap-1 rounded-sm text-[12px] underline underline-offset-2 focus-ring hover:text-foreground'
+        // 40 px de alto en el teléfono, para el dedo: medía 17 px.
+        'inline-flex min-h-10 items-center gap-1 rounded-sm py-1 text-[13px] underline underline-offset-2 focus-ring hover:text-foreground md:min-h-0'
       }
     >
       <MapPin className="size-3" aria-hidden />
