@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  estimateTooltipLine,
   gpsTooltipLine,
   nearbyPassLabel,
   simulationVehicleLabels,
   VEHICLE_SECONDARY,
+  vehicleHeadline,
 } from '@/lib/vehicle-labels';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -44,12 +44,12 @@ describe('textos del tooltip de una micro', () => {
   });
 
   it('estimada: la primera línea es el letrero y la segunda dice una vez que es según el programa, no GPS', () => {
-    expect(estimateTooltipLine('201', 'Concepción')).toBe('201 hacia Concepción');
-    expect(estimateTooltipLine('L1', null)).toBe('L1');
+    expect(vehicleHeadline('201', 'Concepción')).toBe('201 hacia Concepción');
+    expect(vehicleHeadline('L1', null)).toBe('L1');
     expect(VEHICLE_SECONDARY.estimate).toBe('Estimada según el programa · no es GPS');
-    const tooltip = `${estimateTooltipLine('201', 'Concepción')}\n${VEHICLE_SECONDARY.estimate}`;
+    const tooltip = `${vehicleHeadline('201', 'Concepción')}\n${VEHICLE_SECONDARY.estimate}`;
     expect(tooltip.match(/según el programa/g)).toHaveLength(1);
-    expect(estimateTooltipLine('24F', 'Hualpén')).not.toMatch(/GPS/);
+    expect(vehicleHeadline('24F', 'Hualpén')).not.toMatch(/GPS/);
   });
 });
 

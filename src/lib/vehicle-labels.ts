@@ -42,7 +42,11 @@ export function simulationVehicleLabels(routes: readonly Route[]): Map<string, V
   return labels;
 }
 
-function headline(code: string, destination: string | null): string {
+/**
+ * "24F hacia Hualpén": primera línea del tooltip de una micro. En la estimada
+ * va sola; que no es GPS lo dice la segunda línea (VEHICLE_SECONDARY.estimate).
+ */
+export function vehicleHeadline(code: string, destination: string | null): string {
   return destination ? `${code} hacia ${destination}` : code;
 }
 
@@ -55,16 +59,11 @@ export function gpsTooltipLine(vehicle: {
   /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera (ver departureLabel). */
   departure?: string | null;
 }): string {
-  const parts = [headline(vehicle.code, vehicle.destination)];
+  const parts = [vehicleHeadline(vehicle.code, vehicle.destination)];
   if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
   parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
   if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);
   return parts.join(' · ');
-}
-
-/** "24F hacia Hualpén": que es estimada lo dice la segunda línea (VEHICLE_SECONDARY.estimate). */
-export function estimateTooltipLine(code: string, destination: string | null): string {
-  return headline(code, destination);
 }
 
 /** Segunda línea del tooltip de una micro: de dónde sale su posición. */
