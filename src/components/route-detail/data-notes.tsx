@@ -2,29 +2,29 @@ import { AlertTriangle, ChevronRight, ExternalLink } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
-import { PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
+import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
-import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
+import { knownFleetOfRoute } from '@/data/fleets';
 import { GTFS_CONCEPCION_SOURCE } from '@/data/gtfs-stops.generated';
 import type { OperatorTimetable } from '@/data/operator-timetables';
+import { ROUTES_BY_ID } from '@/data/routes';
 import { EFE_VALID_FROM, type StaticServicePattern } from '@/data/static-service-patterns';
+import { routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
 export const PROGRAM_SENTENCE =
   'El GTFS de la DTPR reparte las salidas a intervalo fijo entre la primera y la última: es un programa, no un itinerario. Las salidas reales pueden ser otras, casi siempre menos, y variar según la hora.';
 
-/** "Flota real de la 201 y la 201-AU: 23 buses" (con lo que cuenta la cifra, si se sabe). */
-function fleetClause(fleet: KnownFleet): string {
-  const outside = fleet.sharedOutsideGtfs?.map((code) => ` y la ${code}`).join('') ?? '';
-  const measure =
-    fleet.measure === 'total' ? ' (total, con reserva)' : fleet.measure === 'minimum' ? ' (mínima, sin reserva)' : '';
-  return `Flota real de ${fleet.label}${outside}: ${fleet.buses} buses${measure}`;
+/** Letrero de un recorrido por su id ("30Q/E"), para nombrar los que comparten flota. */
+export function routeCodeOf(routeId: string): string | undefined {
+  const route = ROUTES_BY_ID.get(routeId);
+  return route ? routePillCode(route) : undefined;
 }
 
 /** Frase del programa más, si se conoce, la flota real de la línea. */
 export function programNote(route: Route): string {
   const fleet = knownFleetOfRoute(route.id);
-  return fleet ? `${PROGRAM_SENTENCE} ${fleetClause(fleet)}, según ${fleet.sourceLabel}.` : PROGRAM_SENTENCE;
+  return fleet ? `${PROGRAM_SENTENCE} ${fleetClause(fleet, routeCodeOf)}, según ${fleet.sourceLabel}.` : PROGRAM_SENTENCE;
 }
 
 /** "2025-12-31" → "31-12-2025". */
@@ -70,13 +70,24 @@ function SourceLink({ href, children }: { href: string; children: ReactNode }) {
  * solo desplegable al pie. El resumen, siempre a la vista, nombra la fuente y
  * si su calendario venció: eso no puede quedar escondido.
  */
-export function AboutData({ route, schedule, now }: { route: Route; schedule: ScheduleState; now: Date }) {
+export function AboutData({
+  route,
+  schedule,
+  now,
+  withFleet = true,
+}: {
+  route: Route;
+  schedule: ScheduleState;
+  now: Date;
+  /** false cuando la pestaña ya cita la flota (el aviso del programa de Horarios). */
+  withFleet?: boolean;
+}) {
   const patterns = PATTERNS_BY_ROUTE.get(route.id);
   const data = schedule.status === 'ready' ? schedule.data : null;
   const note = patterns
     ? patternNote(route, patterns)
     : route.id.startsWith('gtfs-route-')
-      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now)
+      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now, withFleet)
       : {
           source: ['OpenStreetMap', 'descripción oficial del servicio'],
           body: (
@@ -113,10 +124,16 @@ export const DISCLOSURE_SUMMARY =
 export const DISCLOSURE_CHEVRON =
   'mt-px size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90';
 
-function gtfsNote(route: Route, hasSchedule: boolean, operatorTimetables: OperatorTimetable[], now: Date) {
+function gtfsNote(
+  route: Route,
+  hasSchedule: boolean,
+  operatorTimetables: OperatorTimetable[],
+  now: Date,
+  withFleet: boolean,
+) {
   const feed = GTFS_CONCEPCION_SOURCE;
   const expired = Date.parse(`${feed.feedEndDate}T23:59:59-03:00`) < now.getTime();
-  const fleet = knownFleetOfRoute(route.id);
+  const fleet = withFleet ? knownFleetOfRoute(route.id) : null;
   const source = [
     ...(operatorTimetables.length > 0 ? ['kupos.cl (lun–vie)'] : []),
     FEED_PROGRAM_DATE ? `GTFS DTPR, programa del ${FEED_PROGRAM_DATE}` : 'GTFS DTPR',
@@ -140,7 +157,7 @@ function gtfsNote(route: Route, hasSchedule: boolean, operatorTimetables: Operat
         </p>
         {fleet && (
           <p>
-            {fleetClause(fleet)}, según <SourceLink href={fleet.sourceUrl}>{fleet.sourceLabel}</SourceLink>.
+            {fleetClause(fleet, routeCodeOf)}, según <SourceLink href={fleet.sourceUrl}>{fleet.sourceLabel}</SourceLink>.
           </p>
         )}
         {operatorTimetables.length > 0 && (

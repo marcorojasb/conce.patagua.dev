@@ -83,6 +83,8 @@ export function ScheduleTab({
   const scheduledDirections = directions.filter((d) => data.byDirection.has(d.key));
   // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por sentido.
   const showTotals = !isToday || scheduledDirections.length === 0;
+  // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
+  const programNoticeShown = summary.departures > 0 && program !== null;
   const operatorSources = [
     ...new Set(data.operatorTimetables.filter((t) => t.days.includes(group)).map((t) => t.sourceLabel)),
   ];
@@ -133,7 +135,7 @@ export function ScheduleTab({
             ))}
 
           {scheduledDirections.length > 0 && (
-            <section aria-label={scheduledDirections.length > 1 ? 'Por sentido' : 'Sentido'}>
+            <section aria-label={scheduledDirections.length > 1 ? 'Por sentido' : undefined}>
               <SectionLabel aside={dayLabel}>{scheduledDirections.length > 1 ? 'Por sentido' : 'Sentido'}</SectionLabel>
               <ul className="-mt-1 divide-y">
                 {scheduledDirections.map((direction) => {
@@ -196,7 +198,7 @@ export function ScheduleTab({
         </>
       )}
 
-      <AboutData route={route} schedule={schedule} now={now} />
+      <AboutData route={route} schedule={schedule} now={now} withFleet={!programNoticeShown} />
     </div>
   );
 }

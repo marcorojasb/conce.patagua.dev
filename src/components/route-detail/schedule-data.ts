@@ -209,27 +209,52 @@ export function nowStatus({
     return { value: 'Sin servicio', detail: nextLabel ? `vuelve ${nextLabel}` : 'sin salidas programadas' };
   }
   const value = !next || next.dayOffset > 0 ? 'Últimos viajes' : 'En servicio';
-  if (listed) return { value, detail: next && next.dayOffset === 0 ? `próxima ${nextLabel}` : 'sin más salidas hoy' };
-  return { value, detail: last !== null ? `última ${formatServiceClock(last)}` : 'según el programa' };
+  if (listed) return { value, detail: next && next.dayOffset === 0 ? `próxima salida ${nextLabel}` : 'sin más salidas hoy' };
+  return { value, detail: last !== null ? `última salida ${formatServiceClock(last)}` : 'según el programa' };
 }
 
 const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
 
+/** Qué cuenta la cifra de flota: en el tile, corto para que quepa en una línea; en las notas, entero. */
+const FLEET_MEASURE = {
+  total: { tile: 'con reserva', note: 'total, con reserva' },
+  minimum: { tile: 'mínima', note: 'mínima, sin reserva' },
+} as const;
+
+/** Con más recorridos que estos, el tile los cuenta y la lista va a las notas. */
+const FLEET_TILE_MAX_CODES = 3;
+
 /**
- * Detalle del tile Flota: qué cuenta la cifra, si la ficha lo dice, y con qué
- * otros servicios se comparte, para que no se lea como la flota propia.
+ * Detalle del tile Flota, en una línea: qué cuenta la cifra, si la ficha lo
+ * dice, y con qué otros servicios se comparte, para que no se lea como la
+ * flota propia.
  */
 export function fleetDetail(
   fleet: KnownFleet,
   routeId: string,
   codeOf: (routeId: string) => string | undefined,
 ): string {
-  const measure =
-    fleet.measure === 'total' ? 'total con reserva' : fleet.measure === 'minimum' ? 'mínima, sin reserva' : null;
+  const measure = fleet.measure ? FLEET_MEASURE[fleet.measure].tile : null;
+  const partners = fleet.routeIds.filter((id) => id !== routeId).flatMap((id) => codeOf(id) ?? []);
   const others = [
-    ...fleet.routeIds.filter((id) => id !== routeId).flatMap((id) => codeOf(id) ?? []),
-    ...(fleet.sharedOutsideGtfs ?? []).map((code) => `${code} (fuera del GTFS)`),
+    ...(partners.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
+    ...(fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`),
   ];
   const shared = others.length > 0 ? `compartida con ${LIST.format(others)}` : null;
   return [measure, shared].filter(Boolean).join(' · ');
+}
+
+/**
+ * "Flota real de la 201 y la 201-AU: 23 buses", con lo que cuenta la cifra y,
+ * cuando el tile solo los cuenta, todos los servicios que la comparten.
+ */
+export function fleetClause(fleet: KnownFleet, codeOf: (routeId: string) => string | undefined): string {
+  const measure = fleet.measure ? ` (${FLEET_MEASURE[fleet.measure].note})` : '';
+  const codes = fleet.routeIds.flatMap((id) => codeOf(id) ?? []);
+  const outside = (fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code} (fuera del GTFS)`);
+  const sharing =
+    codes.length - 1 > FLEET_TILE_MAX_CODES || outside.length > 0
+      ? `, compartida por ${LIST.format([...codes, ...outside])}`
+      : '';
+  return `Flota real de ${fleet.label}: ${fleet.buses} buses${measure}${sharing}`;
 }

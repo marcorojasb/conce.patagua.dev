@@ -5,7 +5,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusDot } from '@/components/ui/status-dot';
-import { AboutData, PROGRAM_SENTENCE, ScheduleError } from '@/components/route-detail/data-notes';
+import { AboutData, PROGRAM_SENTENCE, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { FareCard } from '@/components/route-detail/fare-card';
 import {
@@ -23,10 +23,8 @@ import {
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
 import { knownFleetOfRoute } from '@/data/fleets';
-import { ROUTES_BY_ID } from '@/data/routes';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
-import { routePillCode } from '@/lib/route-labels';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
@@ -57,7 +55,8 @@ export function InfoTab({
       <StatTile
         label="Recorrido"
         value={`${route.stops.length} ${stopsNoun(route, route.stops.length)}`}
-        detail={(route.directions?.length ?? 0) > 1 ? 'ambos sentidos' : formatKm(directions[0]?.km ?? routeKm)}
+        // "Distintos": un paradero que sirve a los dos sentidos se cuenta una vez.
+        detail={(route.directions?.length ?? 0) > 1 ? 'distintos, 2 sentidos' : formatKm(directions[0]?.km ?? routeKm)}
       />
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
@@ -200,10 +199,7 @@ function TodayCards({
       className="col-span-2"
       label="Flota"
       value={`${fleet.buses} buses`}
-      detail={fleetDetail(fleet, route.id, (id) => {
-        const other = ROUTES_BY_ID.get(id);
-        return other ? routePillCode(other) : undefined;
-      })}
+      detail={fleetDetail(fleet, route.id, routeCodeOf)}
     />
   );
 
@@ -216,27 +212,28 @@ function TodayCards({
           <StatTile
             label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
             value={formatProgramHeadway(program)}
-            detail={
-              <>
-                según el programa{' '}
-                <button
-                  type="button"
-                  aria-expanded={whyOpen}
-                  aria-controls={whyOpen ? whyId : undefined}
-                  onClick={() => setWhyOpen((open) => !open)}
-                  className="whitespace-nowrap rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground focus-ring"
-                >
-                  ¿Por qué?
-                </button>
-              </>
-            }
+            detail="según el programa"
           />
           {nowTile}
           {routeCard}
           {fleetTile}
         </div>
+        {/* Fuera del tile: su detalle cabe en una línea y la explicación abre junto al botón. */}
+        <button
+          type="button"
+          aria-expanded={whyOpen}
+          aria-controls={whyOpen ? whyId : undefined}
+          onClick={() => setWhyOpen((open) => !open)}
+          className="mt-1 flex min-h-8 items-center gap-1.5 rounded-sm text-left text-[12px] text-muted-foreground hover:text-foreground focus-ring max-md:min-h-10"
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn('size-3.5 shrink-0 transition-transform', whyOpen && 'rotate-90')}
+          />
+          ¿Por qué «según el programa»?
+        </button>
         {whyOpen && (
-          <p id={whyId} className="mt-2 text-[12px] leading-snug text-muted-foreground">
+          <p id={whyId} className="pl-5 text-[12px] leading-snug text-muted-foreground">
             {PROGRAM_SENTENCE}
           </p>
         )}

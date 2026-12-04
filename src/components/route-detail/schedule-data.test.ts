@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import {
+  fleetClause,
   fleetDetail,
   formatHeadway,
   formatProgramHeadway,
@@ -114,11 +115,11 @@ describe('tile «Ahora»', () => {
     const base = { listed: false, last: 1308, today: MONDAY };
     expect(nowStatus({ ...base, operatingNow: true, next: at(515) })).toEqual({
       value: 'En servicio',
-      detail: 'última 21:48',
+      detail: 'última salida 21:48',
     });
     expect(nowStatus({ ...base, operatingNow: true, next: at(348, 1) })).toEqual({
       value: 'Últimos viajes',
-      detail: 'última 21:48',
+      detail: 'última salida 21:48',
     });
     expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('según el programa');
     for (const next of [at(515), at(348, 1), null]) {
@@ -132,7 +133,7 @@ describe('tile «Ahora»', () => {
     const base = { listed: true, last: 1385, today: MONDAY };
     expect(nowStatus({ ...base, operatingNow: true, next: at(515) })).toEqual({
       value: 'En servicio',
-      detail: 'próxima 08:35',
+      detail: 'próxima salida 08:35',
     });
     expect(nowStatus({ ...base, operatingNow: true, next: at(375, 1) })).toEqual({
       value: 'Últimos viajes',
@@ -176,10 +177,16 @@ describe('tile Flota', () => {
   });
 
   it('dice si la cifra es la total con reserva o la mínima, y lo que comparte fuera del GTFS', () => {
-    expect(fleetDetail(fleetOf('11C'), routeOf('11C').id, codeOf)).toMatch(/^total con reserva · compartida con /);
-    const un80 = fleetDetail(fleetOf('80H'), routeOf('80H').id, codeOf);
-    expect(un80).toMatch(/^mínima, sin reserva · compartida con /);
-    expect(un80).toMatch(/ y 80BV \(fuera del GTFS\)$/);
-    expect(un80).not.toMatch(/80H/);
+    expect(fleetDetail(fleetOf('11C'), routeOf('11C').id, codeOf)).toMatch(/^con reserva · compartida con \S+, \S+ y \S+$/);
+    // Siete recorridos y la 80BV no caben en una línea: el tile los cuenta.
+    expect(fleetDetail(fleetOf('80H'), routeOf('80H').id, codeOf)).toBe('mínima · compartida con 6 recorridos y la 80BV');
+  });
+
+  it('las notas dicen la cifra entera y, si el tile solo los cuenta, quiénes la comparten', () => {
+    expect(fleetClause(fleetOf('201'), codeOf)).toBe('Flota real de la 201 y la 201-AU: 23 buses');
+    expect(fleetClause(fleetOf('11C'), codeOf)).toBe('Flota real de la línea 11 (Vía Futuro): 68 buses (total, con reserva)');
+    expect(fleetClause(fleetOf('80H'), codeOf)).toBe(
+      'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80H, 80J, 80J-Y, 80K, 80L, 80Q, 80Z y la 80BV (fuera del GTFS)',
+    );
   });
 });

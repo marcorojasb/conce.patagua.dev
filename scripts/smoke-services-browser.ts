@@ -874,27 +874,61 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
   }),
 );
 
-// El programa se nombra una vez por pestaña: en Info, en el tile Frecuencia
-// con «¿Por qué?»; en Horarios, en un solo aviso. «Ahora» no proyecta una
-// salida del intervalo fijo, y el calendario vencido queda a la vista.
+// El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
+// «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
+// no proyecta una salida del intervalo fijo, y el calendario vencido queda a
+// la vista.
 step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
-    await surfaceWith(page, /Ahora\s+En servicio\s+última \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
+    await surfaceWith(page, /Ahora\s+En servicio\s+última salida \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
     const info = await sheet.innerText();
     if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
-    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué?".');
+    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
     await visible(sheet.locator('[data-about-data] > summary').filter({ hasText: /calendario vencido/ }), 'expired calendar in the summary');
-    const why = sheet.getByRole('button', { name: '¿Por qué?' });
+    const why = sheet.getByRole('button', { name: '¿Por qué «según el programa»?' });
     await why.click();
-    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué?" does not report aria-expanded="true".');
-    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué?"');
+    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');
+    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué…?"');
+    const besideButton = await why.evaluate((el) => {
+      const next = el.nextElementSibling;
+      return !!next && next.id === el.getAttribute('aria-controls') && /es un programa, no un itinerario/.test(next.textContent ?? '');
+    });
+    if (!besideButton) fail('The program sentence does not open right after "¿Por qué…?".');
 
     await page.getByRole('tab', { name: 'Horarios' }).click();
     await surfaceWith(page, /programa cada 5 min/, '30QE schedule by direction');
     if ((await sheet.locator('[data-schedule-program]').count()) !== 1) fail('Expected exactly one [data-schedule-program].');
     const mentions = (await sheet.innerText()).match(/es un programa, no un itinerario/g)?.length ?? 0;
     if (mentions !== 1) fail(`30QE Horarios names the program ${mentions} times (expected 1).`);
+  }),
+);
+
+// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea:
+// «¿Por qué…?» no cabe en el tile y va bajo la grilla (con 40 px para el dedo),
+// y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
+step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
+  withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
+    for (const code of ['30QE', '80H', '63FH', '401', '201', 'L2']) {
+      if (code !== '30QE') await goto(page, `/?route=${code}`);
+      await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
+      if (code === '80H') {
+        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
+      }
+      const details = surface(page).first().locator('[data-stat-detail]');
+      if ((await details.count()) < 4) fail(`${code}: expected at least 4 tile details.`);
+      const wrapped = await details.evaluateAll((els) =>
+        els.flatMap((el) => {
+          const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+          return lines > 1 ? [`"${(el as HTMLElement).innerText}" (${lines} lines)`] : [];
+        }),
+      );
+      if (wrapped.length > 0) fail(`${code}: tile details wrap at 360 px: ${wrapped.join(', ')}`);
+      if (code === '30QE') {
+        const box = await surface(page).first().getByRole('button', { name: '¿Por qué «según el programa»?' }).boundingBox();
+        if (!box || box.height < 40) fail(`"¿Por qué…?" is ${box?.height ?? 0} px tall on a phone (expected ≥ 40).`);
+      }
+    }
   }),
 );
 

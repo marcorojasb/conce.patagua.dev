@@ -4,7 +4,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DirectionSign } from '@/components/route-detail/direction-group';
-import { formatKm, type DirectionView } from '@/components/route-detail/schedule-data';
+import { formatKm, stopsNoun, type DirectionView } from '@/components/route-detail/schedule-data';
 import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
 import type { Route, Stop } from '@/types/transport';
@@ -117,7 +117,7 @@ function DirectionStops({
         />
         <DirectionSign route={route} direction={direction} className="min-w-0 flex-1 text-sm font-semibold" />
         <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
-          {direction.stops.length} · {formatKm(direction.km)}
+          {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
         </span>
       </summary>
       <StopList route={route} stops={direction.stops} onSelectStop={onSelectStop} />
