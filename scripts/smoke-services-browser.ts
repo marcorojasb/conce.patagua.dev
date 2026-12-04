@@ -1179,6 +1179,76 @@ step('N3 Escape: cierra solo ⌘K; en un campo de texto no cierra la ficha', () 
   }),
 );
 
+step('S20 ⌘K en el teléfono: pantalla completa, la lista al alto que queda y sin pie de atajos', () =>
+  withSession({ url: '/', mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
+    await openPalette(page);
+    const dialog = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') });
+    // Espera a que termine la animación de entrada (zoom-in-95) antes de medir.
+    let rects = { dialog: '', listBottom: 0 };
+    for (let i = 0; i < 20; i += 1) {
+      rects = await dialog.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const list = el.querySelector('[cmdk-list]')?.getBoundingClientRect();
+        return { dialog: [r.x, r.y, r.width, r.height].map(Math.round).join(','), listBottom: Math.round(list?.bottom ?? 0) };
+      });
+      if (rects.dialog === '0,0,390,664') break;
+      await wait(100);
+    }
+    if (rects.dialog !== '0,0,390,664') fail(`Palette on a 390×664 phone is at ${rects.dialog} (expected the whole viewport 0,0,390,664).`);
+    if (rects.listBottom < 660) fail(`Palette list ends at ${rects.listBottom} px on a 664 px phone: it should use the height left.`);
+    if (await dialog.locator('kbd', { hasText: '↵' }).isVisible()) fail('Keyboard shortcuts footer is visible on a touch phone.');
+    // Sin fondo que tocar, se sale con el botón de cerrar.
+    await dialog.getByRole('button', { name: 'Cerrar buscador' }).click();
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), 'palette closed with its close button');
+  }),
+);
+
+step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30» con la línea 30 primero', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const button = page.getByRole('button', { name: 'Buscar recorridos y paraderos' });
+    await visible(button, 'header search button');
+    const header = await button.evaluate((el) => {
+      const text = [...el.querySelectorAll('span')].find((span) => !span.querySelector('kbd'));
+      return {
+        keys: [...el.querySelectorAll('kbd')].map((kbd) => kbd.textContent).join(' '),
+        shortcuts: el.getAttribute('aria-keyshortcuts'),
+        text: text?.textContent ?? '',
+        cut: text ? text.scrollWidth > text.clientWidth : true,
+      };
+    });
+    if (header.keys !== 'Ctrl K') fail(`Header shortcut on Linux reads "${header.keys}" (expected "Ctrl K").`);
+    if (header.shortcuts !== 'Meta+K Control+K') fail(`Header button aria-keyshortcuts is "${header.shortcuts}".`);
+    if (header.cut) fail(`Header search text "${header.text}" is cut at 1440 px.`);
+    await page.locator('.leaflet-container').focus();
+    await page.keyboard.press('Control+k');
+    const input = page.getByPlaceholder('Buscar recorridos, paraderos…');
+    await visible(input, 'palette opened with Ctrl+K');
+    await visible(page.getByRole('dialog').locator('kbd', { hasText: '↵' }), 'keyboard shortcuts footer on desktop');
+    if (await page.getByRole('button', { name: 'Cerrar buscador' }).isVisible()) fail('Palette close button shows on desktop, where the backdrop closes it.');
+    await input.fill('30');
+    const items = page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Recorridos' }) }).locator('[cmdk-item]');
+    await visible(items.first(), 'route results for "30"');
+    const rows = await items.evaluateAll((els) =>
+      els.map((el) => {
+        const kind = el.lastElementChild as HTMLElement | null;
+        return {
+          text: el.textContent ?? '',
+          kind: kind?.textContent ?? '',
+          spacing: kind ? getComputedStyle(kind).letterSpacing : '',
+        };
+      }),
+    );
+    const firstFour = rows.slice(0, 4).map((row) => row.text);
+    if (!firstFour.every((text) => /^30[A-Z]\/[A-Z]/.test(text))) fail(`First results for "30" are ${firstFour.join(' | ')} (expected the line 30 variants).`);
+    const at302 = rows.findIndex((row) => row.text.startsWith('302'));
+    if (at302 < 4) fail(`302 is result ${at302} for "30": it should come after the line 30.`);
+    const row302 = rows[at302];
+    if (row302.kind !== 'Interurbano' || row302.spacing !== 'normal') {
+      fail(`302 in the palette is labelled "${row302.kind}" with letter-spacing ${row302.spacing} (expected "Interurbano", normal).`);
+    }
+  }),
+);
+
 step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
@@ -2113,7 +2183,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P4, services S1–S19, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P4, services S1–S21, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

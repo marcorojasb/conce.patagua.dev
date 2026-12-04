@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Bus, Github, Moon, PanelLeft, Search, Sun, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { Theme } from '@/types/transport';
@@ -137,13 +138,14 @@ export function Header({
       <button
         type="button"
         onClick={() => setCommandOpen(true)}
-        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[280px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
+        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
         aria-label="Buscar recorridos y paraderos"
+        aria-keyshortcuts="Meta+K Control+K"
       >
         <Search className="size-[18px] md:size-[15px] md:opacity-70" />
-        <span className="hidden truncate md:inline">Buscar recorridos, paraderos…</span>
+        <span className="hidden truncate md:inline">Buscar recorrido o paradero</span>
         <span className="ml-auto hidden items-center gap-1 md:flex">
-          <Kbd>⌘</Kbd>
+          <Kbd>{SEARCH_MODIFIER_KEY}</Kbd>
           <Kbd>K</Kbd>
         </span>
       </button>

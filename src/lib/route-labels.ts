@@ -120,30 +120,54 @@ export function lineOperatorName(code: string, headsignOperator: string | undefi
 }
 
 /**
- * Búsqueda de recorridos por número —el código o la variante que muestra la
- * micro en cada sentido ("10A" encuentra 10AN, "201 au" el 201-AU, "línea
- * 14" la 14; un número solo busca códigos)—, por destino del letrero o por
- * empresa, también con los nombres curados ("condor", "expreso chiguayante",
- * "riviera bio bio"). Sin tildes ("tome" encuentra Tomé) y desde el comienzo
- * de una palabra: "lota" no trae la 43 por "Flota Las Lilas".
+ * Cómo calza una búsqueda con un recorrido, de mejor a peor (null si no calza):
+ * 0, el número de la línea exacto ("30" → 30M/B, 30N/C…; "línea 14" → la 14);
+ * 1, un código o variante que empieza igual ("30" → 302, "30E" → 30Q/E,
+ * "201 au" → 201-AU); 2, el letrero o el destino; 3, la empresa, también con
+ * los nombres curados ("condor", "expreso chiguayante", "riviera bio bio").
+ * Un número solo busca códigos: "2" no trae la 12A por su nombre. Sin tildes
+ * ("tome" encuentra Tomé) y desde el comienzo de una palabra: "lota" no trae
+ * la 43 por "Flota Las Lilas". Sin búsqueda, todo calza igual (0).
  */
+export function routeMatchScore(
+  route: Pick<Route, 'code' | 'name' | 'operator' | 'directions'>,
+  query: string,
+): 0 | 1 | 2 | 3 | null {
+  const q = normalizeQuery(query);
+  if (!q) return 0;
+  // Con el cero escrito ("02") se busca tal cual: la 02 y no las 20.
+  const codeKey = /^0\d/.test(q) ? (code: string) => code.toUpperCase().replace(/[\s/-]+/g, '') : routeCodeKey;
+  const key = codeKey(q);
+  if (key !== '' && routeCodeKey(q) === lineFamily(route.code)) return 0;
+  const directions = route.directions ?? [];
+  // También lo que muestra la píldora ("30Q/E"): quien copia la etiqueta la encuentra.
+  const codes = [route.code, routePillCode(route), ...directions.flatMap((d) => (d.variant ? [d.variant] : []))];
+  if (key !== '' && codes.some((code) => codeKey(code).startsWith(key))) return 1;
+  if (/^\d+$/.test(q)) return null;
+  const signs = [route.name, ...directions.flatMap((d) => (d.destination ? [d.headsign, d.destination] : [d.headsign]))];
+  if (signs.some((text) => matchesFromWordStart(text, q))) return 2;
+  const operators = [route.operator, ...curatedLineNames(route.code)];
+  return operators.some((text) => matchesFromWordStart(text, q)) ? 3 : null;
+}
+
+/** Los recorridos que calzan, del mejor calce al peor y, con el mismo, en el orden recibido (⌘K). */
+export function rankRoutes<R extends Pick<Route, 'code' | 'name' | 'operator' | 'directions'>>(
+  routes: readonly R[],
+  query: string,
+): R[] {
+  return routes
+    .map((route) => ({ route, score: routeMatchScore(route, query) }))
+    .filter((hit): hit is { route: R; score: 0 | 1 | 2 | 3 } => hit.score !== null)
+    .sort((a, b) => a.score - b.score)
+    .map(({ route }) => route);
+}
+
+/** Si la búsqueda calza con el recorrido (ver routeMatchScore). */
 export function matchesRouteQuery(
   route: Pick<Route, 'code' | 'name' | 'operator' | 'directions'>,
   query: string,
 ): boolean {
-  const q = normalizeQuery(query);
-  if (!q) return true;
-  // Con el cero escrito ("02") se busca tal cual: la 02 y no las 20.
-  const codeKey = /^0\d/.test(q) ? (code: string) => code.toUpperCase().replace(/[\s/-]+/g, '') : routeCodeKey;
-  const key = codeKey(q);
-  const directions = route.directions ?? [];
-  // También lo que muestra la píldora ("30Q/E"): quien copia la etiqueta la encuentra.
-  const codes = [route.code, routePillCode(route), ...directions.flatMap((d) => (d.variant ? [d.variant] : []))];
-  if (key !== '' && codes.some((code) => codeKey(code).startsWith(key))) return true;
-  // Un número solo es un código: "2" no trae la 12A por su nombre.
-  if (/^\d+$/.test(q)) return false;
-  const texts = [route.name, ...directions.map((d) => d.headsign), route.operator, ...curatedLineNames(route.code)];
-  return texts.some((text) => matchesFromWordStart(text, q));
+  return routeMatchScore(route, query) !== null;
 }
 
 /**
@@ -360,6 +384,11 @@ export type GroupSearchResult<R extends GroupableRoute> = RouteGroup<R> & { matc
  * comuna muestra sueltos los recorridos cuyo letrero la nombra ("hualqui" →
  * 80H, 80Q…, "80 · Las Galaxias"); si ninguno la nombra (los de la 62 a Penco
  * dicen "Lirquen"), va entera y cerrada. Sin búsqueda, todo.
+ *
+ * Los grupos van del mejor calce de sus recorridos al peor (routeMatchScore;
+ * los que calzan solo por comuna, al final) y, con el mismo calce, en su
+ * orden: así, dentro de la sección, "30" pone la línea 30 primero. Las filas
+ * de cada grupo siguen en el orden de sus letras.
  */
 export function searchGroups<R extends GroupableRoute>(
   groups: readonly RouteGroup<R>[],
@@ -367,14 +396,19 @@ export function searchGroups<R extends GroupableRoute>(
 ): GroupSearchResult<R>[] {
   if (!query.trim()) return groups.map((group) => ({ ...group, match: null }));
   const byNumber = /^\d+$/.test(normalizeQuery(query));
-  return groups.flatMap((group): GroupSearchResult<R>[] => {
+  const ranked = (group: GroupSearchResult<R>) => ({
+    group,
+    score: Math.min(...group.routes.map((route) => routeMatchScore(route, query) ?? 4)),
+  });
+  const hits = groups.flatMap((group) => {
     const match = matchGroupQuery(group, query);
-    if (match === 'open') return [{ ...group, match }];
+    if (match === 'open') return [ranked({ ...group, match })];
     if (match === 'closed') {
       const naming = byNumber ? [] : group.routes.filter((route) => routeNamesPlace(route, query));
-      return [naming.length > 0 ? { ...group, routes: naming, match: null } : { ...group, match }];
+      return [ranked(naming.length > 0 ? { ...group, routes: naming, match: null } : { ...group, match })];
     }
     const routes = group.routes.filter((route) => matchesRouteQuery(route, query));
-    return routes.length > 0 ? [{ ...group, routes, match }] : [];
+    return routes.length > 0 ? [ranked({ ...group, routes, match })] : [];
   });
+  return hits.sort((a, b) => a.score - b.score).map(({ group }) => group);
 }

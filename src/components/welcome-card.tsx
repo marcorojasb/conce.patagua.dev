@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Radio, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { StatTile } from '@/components/ui/stat-tile';
 import type { WelcomeCardProps } from '@/types/ui-contracts';
 
@@ -97,7 +98,7 @@ export function WelcomeCard({ routesCount, stopsCount, onSearch, onShowStops, on
           <Search className="size-3.5" />
           Buscar recorrido o paradero
           <span className="ml-auto hidden items-center gap-0.5 md:flex">
-            <Kbd>⌘</Kbd>
+            <Kbd>{SEARCH_MODIFIER_KEY}</Kbd>
             <Kbd>K</Kbd>
           </span>
         </Button>

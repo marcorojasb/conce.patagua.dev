@@ -24,6 +24,8 @@ interface CommandDialogProps extends React.ComponentProps<typeof Dialog> {
   description?: string;
   /** false cuando quien llama ya filtró los ítems (cmdk no vuelve a filtrar ni ordenar). */
   shouldFilter?: boolean;
+  /** Clases extra del DialogContent (la paleta lo lleva a pantalla completa en el teléfono). */
+  contentClassName?: string;
 }
 
 export function CommandDialog({
@@ -31,11 +33,12 @@ export function CommandDialog({
   title = 'Buscar',
   description = 'Buscar recorridos y paraderos',
   shouldFilter,
+  contentClassName,
   ...props
 }: CommandDialogProps) {
   return (
     <Dialog {...props}>
-      <DialogContent className="overflow-hidden p-0">
+      <DialogContent className={cn('overflow-hidden p-0', contentClassName)}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
         <Command shouldFilter={shouldFilter} className="bg-transparent [&_[cmdk-item]_svg]:size-4">
@@ -125,7 +128,7 @@ CommandItem.displayName = CommandPrimitive.Item.displayName;
 export function CommandShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
-      className={cn('ml-auto text-xs tracking-widest text-muted-foreground', className)}
+      className={cn('ml-auto text-xs text-muted-foreground', className)}
       {...props}
     />
   );
