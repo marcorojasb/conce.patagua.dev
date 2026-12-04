@@ -1,0 +1,178 @@
+import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
+import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
+import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
+import { formatServiceClock } from '@/lib/stop-services';
+import { directionCode } from '@/lib/route-labels';
+import type { LatLngTuple, Route, RouteSchedule, Stop } from '@/types/transport';
+import type { DirectionId } from '@/types/ui-contracts';
+
+// Los horarios salen del mismo índice que el modo Horario del mapa (GTFS con
+// las listas del operador y el Biotrén), pero sin ralear: la ficha muestra el
+// programa tal cual, como frecuencia. Las micros se leen por sentido
+// ("gtfs-route-835#0") y Biotrén por patrón EFE (un id por sentido y tipo de día).
+
+export const PATTERNS_BY_ROUTE = new Map<string, StaticServicePattern[]>();
+for (const pattern of STATIC_SERVICE_PATTERNS) {
+  const list = PATTERNS_BY_ROUTE.get(pattern.routeId) ?? [];
+  list.push(pattern);
+  PATTERNS_BY_ROUTE.set(pattern.routeId, list);
+}
+
+/** Un sentido tal como lo muestra la ficha. */
+export interface DirectionView {
+  /** Clave de su horario: "gtfs-route-835#0" en micros, "forward"/"reverse" en patrones estáticos. */
+  key: string;
+  /** Sentido GTFS (cambia el mapa); null en los patrones de Biotrén. */
+  directionId: DirectionId | null;
+  /** Letrero en ese sentido ("30E"; el de la línea si no tiene variante). */
+  code: string;
+  destination: string;
+  /** Solo patrones estáticos (Biotrén): estación de salida. */
+  origin?: string;
+  stops: Stop[];
+  km: number;
+}
+
+export function routeDirections(route: Route): DirectionView[] {
+  if (route.directions && route.directions.length > 0) {
+    return [...route.directions]
+      .sort((a, b) => a.directionId - b.directionId)
+      .map((d) => ({
+        key: `${route.id}#${d.directionId}`,
+        directionId: d.directionId,
+        code: directionCode(route, d.directionId),
+        destination: d.destination ?? d.headsign,
+        stops: d.stops,
+        km: pathKilometers(d.path),
+      }));
+  }
+  // Biotrén no tiene sentidos en el modelo: salen de sus patrones EFE, que
+  // recorren `route.stops` en orden (forward) o al revés (reverse).
+  const patterns = PATTERNS_BY_ROUTE.get(route.id) ?? [];
+  const km = pathKilometers(route.path);
+  const views: DirectionView[] = [];
+  for (const direction of ['forward', 'reverse'] as const) {
+    const pattern = patterns.find((p) => p.direction === direction);
+    if (!pattern) continue;
+    const [origin, destination] = pattern.directionLabel.split('→').map((part) => part.trim());
+    views.push({
+      key: direction,
+      directionId: null,
+      code: route.code,
+      origin: destination ? origin : undefined,
+      destination: destination || pattern.directionLabel,
+      stops: direction === 'forward' ? route.stops : [...route.stops].reverse(),
+      km,
+    });
+  }
+  return views;
+}
+
+export interface RouteScheduleData {
+  /** Un horario por sentido (en Biotrén, por sentido y tipo de día). */
+  all: RouteSchedule[];
+  /** Horarios de cada sentido, por `DirectionView.key`. */
+  byDirection: Map<string, RouteSchedule[]>;
+  /** Reconstruido desde una frecuencia anunciada, no salidas publicadas una a una. */
+  estimated: boolean;
+  /** Listas del operador que reemplazan al GTFS algunos días (la 201 de lunes a viernes). */
+  operatorTimetables: OperatorTimetable[];
+}
+
+export function scheduleForRoute(
+  route: Route,
+  index: Record<string, RouteSchedule>,
+): RouteScheduleData | null {
+  const byDirection = new Map<string, RouteSchedule[]>();
+  const add = (key: string, schedule: RouteSchedule | undefined) => {
+    if (schedule) byDirection.set(key, [...(byDirection.get(key) ?? []), schedule]);
+  };
+  const patterns = PATTERNS_BY_ROUTE.get(route.id);
+  if (patterns) {
+    for (const pattern of patterns) add(pattern.direction, index[pattern.id]);
+  } else {
+    for (const directionId of [0, 1]) {
+      add(`${route.id}#${directionId}`, index[`${route.id}#${directionId}`]);
+    }
+  }
+  if (byDirection.size === 0) return null;
+  return {
+    all: [...byDirection.values()].flat(),
+    byDirection,
+    estimated: patterns?.some((p) => !p.trips) ?? false,
+    operatorTimetables: operatorTimetablesOfRoute(route.id),
+  };
+}
+
+export const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const DAY_SHORT = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+
+export type DayGroup = 'weekday' | 'saturday' | 'sunday';
+export const DAY_GROUPS: Array<{ id: DayGroup; label: string }> = [
+  { id: 'weekday', label: 'Lun–Vie' },
+  { id: 'saturday', label: 'Sáb' },
+  { id: 'sunday', label: 'Dom' },
+];
+
+export function groupOfDay(day: number): DayGroup {
+  if (day === 5) return 'saturday';
+  if (day === 6) return 'sunday';
+  return 'weekday';
+}
+
+/** Día que representa al grupo: hoy si cae en él; si no, lunes / sábado / domingo. */
+export function representativeDay(group: DayGroup, today: number): number {
+  if (groupOfDay(today) === group) return today;
+  return group === 'weekday' ? 0 : group === 'saturday' ? 5 : 6;
+}
+
+export function formatHeadway(minutes: number): string {
+  const m = Math.round(minutes);
+  if (m < 60) return `${m} min`;
+  return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/** "cada 5 min"; "cada 15–30 min" si los sentidos salen a distinto intervalo. */
+export function formatProgramHeadway({ headwayMin, headwayMax }: ProgramDaySummary): string {
+  if (headwayMin === headwayMax) return `cada ${formatHeadway(headwayMin)}`;
+  if (headwayMax < 60) return `cada ${headwayMin}–${headwayMax} min`;
+  return `cada ${formatHeadway(headwayMin)}–${formatHeadway(headwayMax)}`;
+}
+
+export function formatNext(next: NextDeparture, today: number): string {
+  const clock = formatServiceClock(next.minutes);
+  if (next.dayOffset === 0) return clock;
+  if (next.dayOffset === 1) return `mañana ${clock}`;
+  return `${DAY_SHORT[(today + next.dayOffset) % 7]} ${clock}`;
+}
+
+export function formatRange(first: number | null, last: number | null): string | null {
+  if (first === null || last === null) return null;
+  return `${formatServiceClock(first)}–${formatServiceClock(last)}`;
+}
+
+export function formatKm(km: number): string {
+  return `${km.toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;
+}
+
+export function pathKilometers(path: LatLngTuple[]): number {
+  let km = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    const R = 6371;
+    const dLat = ((b[0] - a[0]) * Math.PI) / 180;
+    const dLng = ((b[1] - a[1]) * Math.PI) / 180;
+    const lat1 = (a[0] * Math.PI) / 180;
+    const lat2 = (b[0] * Math.PI) / 180;
+    const x =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+    km += 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  return km;
+}
+
+export function stopsNoun(route: Route, count: number): string {
+  if (route.type === 'biotren') return count === 1 ? 'estación' : 'estaciones';
+  return count === 1 ? 'paradero' : 'paraderos';
+}

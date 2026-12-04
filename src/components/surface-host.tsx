@@ -29,7 +29,7 @@ import type {
 } from '@/types/ui-contracts';
 
 const RouteDetailSheet = lazy(() =>
-  import('@/components/route-detail-sheet').then((m) => ({ default: m.RouteDetailSheet })),
+  import('@/components/route-detail/route-detail-sheet').then((m) => ({ default: m.RouteDetailSheet })),
 );
 const StopDetailSheet = lazy(() =>
   import('@/components/stop-detail-sheet').then((m) => ({ default: m.StopDetailSheet })),
