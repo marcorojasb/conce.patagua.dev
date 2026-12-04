@@ -457,7 +457,7 @@ export function MapLayerControl({
               <Layers2 />
               {enabledCount > 0 && (
                 // Aro del color de fondo: se separa del botón también cuando éste va invertido.
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] tabular-nums font-medium leading-4 text-background ring-2 ring-background">
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-medium leading-none tabular-nums text-background ring-2 ring-background">
                   {enabledCount}
                 </span>
               )}

@@ -1736,6 +1736,59 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
   }),
 );
 
+const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+/** Textos a la vista bajo 11 px, sin la atribución del mapa (Leaflet la deja en 10 px). */
+function smallText(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.body.querySelectorAll<HTMLElement>('*')].flatMap((el) => {
+      if (el.closest('.leaflet-control-attribution') || !el.checkVisibility()) return [];
+      const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      return ownText && size < 10.95 ? [`${size} px «${el.textContent?.trim().slice(0, 30)}»`] : [];
+    }),
+  );
+}
+
+step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async () => {
+  await withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const sheet = surface(page);
+    const label = sheet.getByText('Sentidos', { exact: true });
+    await visible(label, '"Sentidos" section label');
+    const [labelSize, rowSize] = [await fontSize(label), await fontSize(sheet.locator('li').getByText('Higueras', { exact: true }))];
+    if (labelSize !== 14 || labelSize < rowSize) fail(`Section label is ${labelSize} px; its row title "30Q → Higueras" is ${rowSize} px.`);
+    const aside = sheet.getByText(/^hoy, lunes$/).first();
+    const asideStyle = await aside.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return `${s.fontSize} ${s.fontVariantNumeric}`;
+    });
+    if (asideStyle !== '12px tabular-nums') fail(`Section label aside is "${asideStyle}" (expected 12px tabular-nums).`);
+  });
+  await withSession({ url: '/?lineas=24MF,401,421,L1,302&micros=gps&recarga=1' }, async ({ page }) => {
+    const badge = page.locator('[data-gps-line]').first().locator(':scope > :first-child');
+    await visible(badge, 'small route badge in the GPS detail');
+    const { size, minWidth } = await badge.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { size: parseFloat(s.fontSize), minWidth: parseFloat(s.minWidth) };
+    });
+    if (size !== 11 || minWidth !== 44) fail(`Small route badge is ${size} px with min-width ${minWidth} px (expected 11 and 44).`);
+    const counter = page.getByRole('button', { name: 'Capas del mapa' }).locator('span').filter({ hasText: /^\d+$/ });
+    await visible(counter, 'Capas counter with a layer on');
+    const counterBox = await counter.boundingBox();
+    if ((await fontSize(counter)) !== 11 || Math.round(counterBox?.height ?? 0) !== 18) {
+      fail(`Capas counter is ${await fontSize(counter)} px, ${counterBox?.height} px tall (expected 11 and 18).`);
+    }
+    const small = await smallText(page);
+    if (small.length > 0) fail(`Text under 11 px with the GPS detail open: ${small.join(', ')}`);
+  });
+  await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
+    const small = await smallText(page);
+    if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
+  });
+});
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1753,7 +1806,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, services, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);
