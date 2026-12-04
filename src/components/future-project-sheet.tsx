@@ -11,6 +11,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { FUTURE_BACKING_LABEL, FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
+import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import type { FutureProjectSheetProps } from '@/types/ui-contracts';
 
 const PROJECT_EYEBROW = (
@@ -20,12 +21,10 @@ const PROJECT_EYEBROW = (
   </>
 );
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
 /** "2026-10-14" → "14-oct-2026"; "2025-04" → "abr-2025" (como en el wiki). */
 function shortDate(iso: string): string {
   const [year, month, day] = iso.split('-');
-  const name = MONTHS[Number(month) - 1] ?? month;
+  const name = MONTH_ABBREVIATIONS[Number(month) - 1] ?? month;
   return day ? `${Number(day)}-${name}-${year}` : `${name}-${year}`;
 }
 

@@ -1,0 +1,216 @@
+import { Info } from 'lucide-react';
+import { useState } from 'react';
+import { Notice } from '@/components/ui/notice';
+import { SectionLabel } from '@/components/ui/section-label';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatTile } from '@/components/ui/stat-tile';
+import { AboutData, programNote, ScheduleError } from '@/components/route-detail/data-notes';
+import { DeparturesBoard, type BoardBlock } from '@/components/route-detail/departures-board';
+import { DirectionSign } from '@/components/route-detail/direction-group';
+import { HourlyChart } from '@/components/route-detail/hourly-chart';
+import {
+  DAY_GROUPS,
+  DAY_NAMES,
+  departuresForDay,
+  formatHeadway,
+  formatProgramHeadway,
+  formatRange,
+  groupOfDay,
+  representativeDay,
+  type DayGroup,
+  type DirectionView,
+} from '@/components/route-detail/schedule-data';
+import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
+import { chileClock } from '@/lib/chile-time';
+import {
+  departuresByHour,
+  directionProgram,
+  isEvenlySpaced,
+  summarizeDay,
+  summarizeProgramDay,
+} from '@/lib/route-schedule-summary';
+import { formatServiceClock } from '@/lib/stop-services';
+import type { Route } from '@/types/transport';
+
+export function ScheduleTab({
+  route,
+  directions,
+  activeKey,
+  schedule,
+  now,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  /** Sentido elegido en la URL (micros de dos sentidos); null = ambos, y siempre en Biotrén. */
+  activeKey: string | null;
+  schedule: ScheduleState;
+  now: Date;
+}) {
+  const clock = chileClock(now);
+  const [pickedGroup, setPickedGroup] = useState<DayGroup | null>(null);
+  const group = pickedGroup ?? groupOfDay(clock.day);
+
+  if (schedule.status === 'loading') {
+    return (
+      <div className="space-y-3" aria-busy="true" aria-label="Cargando horario">
+        <Skeleton className="h-8 w-48" />
+        <div className="grid grid-cols-2 gap-2">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+        <Skeleton className="h-32" />
+      </div>
+    );
+  }
+  if (schedule.status === 'error') return <ScheduleError retry={schedule.retry} />;
+  if (!schedule.data) {
+    return (
+      <div className="space-y-4">
+        <Notice icon={<Info />}>
+          No hay horario abierto para este recorrido: los datos que usa el visor no
+          incluyen sus viajes programados ni una frecuencia publicada.
+        </Notice>
+        <AboutData route={route} schedule={schedule} now={now} />
+      </div>
+    );
+  }
+
+  const data = schedule.data;
+  const day = representativeDay(group, clock.day);
+  const isToday = day === clock.day;
+  const summary = summarizeDay(data.all, day);
+  const program = summarizeProgramDay([...data.byDirection.values()], day);
+  const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
+  const dayLabel = isToday ? `hoy, ${DAY_NAMES[day]}` : DAY_NAMES[day];
+  const scheduledDirections = directions.filter((d) => data.byDirection.has(d.key));
+  // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por sentido.
+  const showTotals = !isToday || scheduledDirections.length === 0;
+  // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
+  const programNoticeShown = summary.departures > 0 && program !== null;
+  // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
+  const boardBlocks = directions.flatMap((direction): BoardBlock[] => {
+    if (activeKey !== null && direction.key !== activeKey) return [];
+    const departures = departuresForDay(route, direction, day);
+    return departures ? [{ direction, departures }] : [];
+  });
+
+  return (
+    <div className="space-y-4">
+      <SegmentedControl
+        variant="toggle"
+        label="Día de la semana"
+        value={group}
+        onChange={setPickedGroup}
+        options={DAY_GROUPS.map((g) => ({
+          value: g.id,
+          label:
+            groupOfDay(clock.day) === g.id ? (
+              <>
+                {g.label} <span className="text-[11px] font-normal opacity-75">hoy</span>
+              </>
+            ) : (
+              g.label
+            ),
+        }))}
+      />
+
+      {summary.departures === 0 ? (
+        <Notice icon={<Info />}>Sin salidas el {DAY_NAMES[day]}.</Notice>
+      ) : (
+        <>
+          {showTotals &&
+            (program ? (
+              // Programa a intervalo fijo: ventana y frecuencia, sin conteo ni gráfico por hora.
+              <div className="grid grid-cols-3 gap-2">
+                <StatTile compact label="Primera" value={formatServiceClock(program.first)} />
+                <StatTile compact label="Última" value={formatServiceClock(program.last)} />
+                <StatTile compact label="Frecuencia" value={formatProgramHeadway(program)} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <StatTile compact label="Primera" value={formatServiceClock(summary.first ?? 0)} />
+                <StatTile compact label="Última" value={formatServiceClock(summary.last ?? 0)} />
+                <StatTile compact label="Salidas" value={summary.departures} />
+                <StatTile
+                  compact
+                  label="Intervalo"
+                  value={summary.medianHeadway ? `~${formatHeadway(summary.medianHeadway)}` : '—'}
+                />
+              </div>
+            ))}
+
+          {scheduledDirections.length > 0 && (
+            <section aria-label={scheduledDirections.length > 1 ? 'Por sentido' : undefined}>
+              <SectionLabel aside={dayLabel}>{scheduledDirections.length > 1 ? 'Por sentido' : 'Sentido'}</SectionLabel>
+              <ul className="-mt-1 divide-y">
+                {scheduledDirections.map((direction) => {
+                  const schedules = data.byDirection.get(direction.key) ?? [];
+                  const s = summarizeDay(schedules, day);
+                  const range = formatRange(s.first, s.last);
+                  const directionHeadway = directionProgram(schedules, day)?.headwayMin;
+                  return (
+                    <li key={direction.key} className="py-2">
+                      <DirectionSign
+                        route={route}
+                        direction={direction}
+                        className="text-sm font-medium leading-tight"
+                      />
+                      <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                        {range
+                          ? [
+                              direction.origin ? `sale de ${direction.origin}` : null,
+                              range,
+                              ...(directionHeadway
+                                ? [`programa cada ${formatHeadway(directionHeadway)}`]
+                                : [
+                                    `${s.departures} ${s.departures === 1 ? 'salida' : 'salidas'}`,
+                                    s.medianHeadway ? `cada ~${formatHeadway(s.medianHeadway)}` : null,
+                                  ]),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : 'sin servicio este día'}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {program ? (
+            <div data-schedule-program>
+              <Notice icon={<Info />}>{programNote(route)}</Notice>
+            </div>
+          ) : (
+            <>
+              {boardBlocks.length > 0 && (
+                <section aria-label="Salidas">
+                  {/* Sin margen: cada sentido trae su encabezado con aire arriba (va pegado al desplazar). */}
+                  <SectionLabel className="mb-0">Salidas</SectionLabel>
+                  <DeparturesBoard route={route} blocks={boardBlocks} nowMinutes={isToday ? clock.minutes : null} />
+                </section>
+              )}
+              <section>
+                <SectionLabel aside={dayLabel}>
+                  {scheduledDirections.length > 1 ? 'Salidas por hora · ambos sentidos' : 'Salidas por hora'}
+                </SectionLabel>
+                <HourlyChart
+                  hourly={departuresByHour(data.all, day)}
+                  currentHour={currentHour}
+                  dayName={DAY_NAMES[day]}
+                  evenlySpaced={data.estimated || isEvenlySpaced(data.all, day)}
+                />
+              </section>
+            </>
+          )}
+        </>
+      )}
+
+      <AboutData route={route} schedule={schedule} now={now} withFleet={!programNoticeShown} />
+    </div>
+  );
+}

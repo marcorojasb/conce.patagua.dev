@@ -16,6 +16,7 @@ import { chromium, devices, type Browser, type BrowserContextOptions, type Locat
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
+import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { stopInfoFixtures } from '../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../src/realtime/route-vehicles.fixtures.ts';
 import { routeBasemap } from './lib/basemap-fixture.ts';
@@ -346,6 +347,9 @@ async function waitForUrl(page: Page, test: (url: URL) => boolean, label: string
 
 const param = (url: URL, key: string) => url.searchParams.get(key);
 
+/** Texto tal cual dentro de una RegExp. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function vehicleCanvas(page: Page): Locator {
   return page.locator('canvas.vehicle-canvas');
 }
@@ -373,7 +377,7 @@ async function waitForCanvas(
 }
 
 async function openPalette(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Buscar recorridos y paraderos' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
   const input = page.getByPlaceholder('Buscar recorridos, paraderos…');
   await visible(input, 'command palette input');
   return input;
@@ -587,6 +591,24 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
     await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
+    // Recorridos que pasan: filas <li> de una lista dividida por líneas, sin una tarjeta con borde por fila.
+    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
+    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" rows');
+    const rowProblems = await routeRows.evaluate((section) => {
+      const list = section.querySelector('ul');
+      if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
+      if (list.children.length === 0) return ['empty list'];
+      return [...list.children].flatMap((li, i) => {
+        if (li.tagName !== 'LI') return [`child ${i} is a ${li.tagName}`];
+        // El <li> solo lleva la línea de arriba (divide-y); el botón de la fila, ningún borde.
+        return [li, ...li.children].flatMap((el) => {
+          const s = getComputedStyle(el);
+          const sides = [el === li ? '0px' : s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
+          return sides.some((w) => w !== '0px') ? [`row ${i} ${el.tagName.toLowerCase()} border ${sides.join(' ')}`] : [];
+        });
+      });
+    });
+    if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
     // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
     if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
       fail('Expected the open stop to be drawn as exactly one active stop marker.');
@@ -606,6 +628,159 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     if (gps.estimated !== '0') fail(`GPS mode drew estimated vehicles: ${JSON.stringify(gps)}`);
   }),
 );
+
+/** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
+async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
+  return page.locator('section[aria-label="Últimas de hoy"] li').evaluateAll((items) =>
+    items.map((li) => {
+      const text = (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim();
+      const [h, m] = (/(\d{2}):(\d{2})(?!.*\d{2}:\d{2})/.exec(text) ?? ['', 'NaN', 'NaN']).slice(1).map(Number);
+      return { minutes: (h < 4 ? h + 24 : h) * 60 + m, text };
+    }),
+  );
+}
+
+step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 21:00');
+    // Debajo de «Próximas pasadas» y sin mezclarse con las llegadas en vivo.
+    const order = await page.evaluate(() =>
+      ['Llegadas en vivo', 'Próximas pasadas según el horario', 'Últimas de hoy'].map((name) => {
+        const all = [...document.querySelectorAll('[data-surface] *')];
+        return all.findIndex((el) => el.matches(`section[aria-label="${name}"]`) || (name === 'Llegadas en vivo' && el.matches('[data-live-state]')));
+      }),
+    );
+    if (!(order[0] >= 0 && order[0] < order[1] && order[1] < order[2])) fail(`Section order (live, next, last): ${order.join(', ')}`);
+    if ((await section.locator('[data-live-state], [data-realtime]').count()) > 0) fail('"Últimas de hoy" mixes in live arrivals.');
+    if ((await section.locator('li').getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
+    // Se ven las 8 más próximas; el resto con «Mostrar las N».
+    const shown = await lastServiceRows(page);
+    if (shown.length !== 8) fail(`Expected the 8 nearest last services before expanding, got ${shown.length}.`);
+    const more = section.getByRole('button', { name: /^Mostrar las \d+$/ });
+    await visible(more, '"Mostrar las N" below the last services');
+    await more.click();
+    if ((await section.getByRole('button', { name: 'Mostrar menos' }).getAttribute('aria-expanded')) !== 'true') {
+      fail('"Mostrar las N" does not expand the last services.');
+    }
+    const rows = await lastServiceRows(page);
+    if (rows.length < 10) fail(`Expected many last services at 37477 at 21:00, got ${rows.length}.`);
+    if (rows.slice(0, 8).map((r) => r.text).join() !== shown.map((r) => r.text).join()) fail('Expanding changed the first rows.');
+    if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
+    const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
+    if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);
+    const unlabelled = rows.filter((row) => Number.isNaN(row.minutes) || !/según el programa|lista del operador|itinerario EFE/.test(row.text));
+    if (unlabelled.length > 0) fail(`Rows without a source: ${unlabelled.map((r) => r.text).join(' | ')}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
+    if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
+  });
+  // 07:10: antes de las 20:00 solo las que pasan dentro de 90 min (la 11M a las 08:35), no las de la noche.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T07:10:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 07:10');
+    const rows = await lastServiceRows(page);
+    const far = rows.filter((row) => row.minutes > 7 * 60 + 10 + 90);
+    if (rows.length > 2 || far.length > 0) fail(`At 07:10 "Últimas de hoy" lists ${rows.length} rows: ${rows.map((r) => r.text).join(' | ')}`);
+  });
+  // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 01:00');
+    const text = await section.innerText();
+    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2} \(según el programa\)\./.test(text)) {
+      fail(`Unexpected text after the last service: ${text}`);
+    }
+  });
+});
+
+step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
+  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
+    const [first] = await lastServiceRows(page);
+    if (!first || first.minutes > 21 * 60 + 10) fail(`Expected a last service by 21:10 at 37477: ${first?.text}`);
+    await page.clock.fastForward('11:00');
+    const deadline = Date.now() + 10_000;
+    let rows = await lastServiceRows(page);
+    while (rows[0] && rows[0].minutes < 21 * 60 + 11 && Date.now() < deadline) {
+      await wait(250);
+      rows = await lastServiceRows(page);
+    }
+    if (rows[0] && rows[0].minutes < 21 * 60 + 11) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
+  }),
+);
+
+/** Horas de la ficha que salen de otra parte (interpoladas desde la cabecera) sin «aprox.» delante. */
+async function unlabelledInterpolated(page: Page): Promise<string[]> {
+  return page
+    .locator('section[aria-label="Próximas pasadas según el horario"] li, section[aria-label="Últimas de hoy"] li')
+    .evaluateAll((items) =>
+      items
+        .map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
+        .filter((text) => /sale de (?!aquí)/.test(text) && !/aprox\. \d{2}:\d{2}/.test(text)),
+    );
+}
+
+step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tras el último tren, la próxima con su cabecera', async () => {
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const rows = page.locator('section[aria-label="Últimas de hoy"] li');
+    await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
+    const texts = await rows.evaluateAll((items) => items.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
+    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2} · itinerario EFE/.test(text))) {
+      fail(`Expected interpolated last trains with their departure and source: ${texts.join(' | ')}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
+  });
+  // Martes 01:00: el último tren del lunes ya pasó y el primero del martes viene de Coronel.
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at Lomas Coloradas at 01:00');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2} · itinerario EFE\)\./.test(text)) {
+      fail(`The next train after the last one lacks "aprox.", its departure or its source: ${text}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
+  });
+});
+
+// «Programa, no itinerario»: la suma por hora del programa no es cuántas micros pasan.
+step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin contar pasadas', async () => {
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section, '"Programa por hora" at 37477');
+    await gone(section.locator('[role="status"]'), '"Programa por hora" loaded at 37477');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
+    // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
+    if (!text.includes('Servicio programado de 06 a 00 h')) fail(`Expected the service window from 06 to 00 h: ${text}`);
+    if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
+    // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
+    const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
+    if (names.length !== 24) fail(`Expected 24 hours in the strip, got ${names.length}`);
+    const odd = names.filter((name) => !/^\d{2} h(, ahora)?: (hay|sin) servicio$/.test(name));
+    if (odd.length > 0) fail(`Hour names with counts or without a state: ${odd.join(' | ')}`);
+    if (names[0] !== '04 h: sin servicio' || names.at(-4) !== '00 h: hay servicio') {
+      fail(`Expected the service day from 04 h to 03 h: ${names.join(' | ')}`);
+    }
+    if (!names.includes('08 h, ahora: hay servicio')) fail(`The current hour is not marked: ${names.join(' | ')}`);
+    // Con y sin servicio se distinguen también por el alto, no solo por el tono.
+    const heights = await section.locator('ol li > span[aria-hidden]').evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().height));
+    if (!(heights[0] < heights[2] / 2)) fail(`An hour without service (04 h) is not lower than one with service (06 h): ${heights.join(', ')}`);
+  });
+  // A las 02:30 del martes sigue el lunes, con la hora actual entre las de después de medianoche.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T02:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
+    await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
+  });
+  // La 201 de lunes a viernes va por la lista del operador: el programa lo avisa en vez de contradecir a «Próximas pasadas».
+  await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section.getByText(/Hoy la 201 sale según la lista del operador/), '201 operator list note at 20101 on Monday');
+  });
+});
 
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
@@ -653,10 +828,15 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     if (mine.gps !== '0') fail(`Horario drew GPS vehicles: ${JSON.stringify(mine)}`);
     await waitForBody(page, /estimadas/, 'MicrosControl estimate count');
     // Mis líneas incluye interurbanos del GTFS: su programa a intervalo fijo lleva el aviso
-    // (una línea corta; la explicación entera va en el title).
+    // (una línea corta; la explicación entera, tras «¿Por qué?»).
     await waitForBody(page, /En la calle suele haber menos micros\./, 'program caveat in Horario status');
-    const caveatTitle = await page.locator('[data-micros-note="program"]').first().getAttribute('title');
-    if (!/casi siempre menos/.test(caveatTitle ?? '')) fail(`Program caveat lacks its explanation: "${caveatTitle}"`);
+    const why = page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' });
+    await why.click();
+    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('«¿Por qué?» did not expand.');
+    await visible(
+      page.locator('[data-micros-note="program-detail"]').filter({ hasText: /casi siempre menos/ }),
+      'program caveat explanation after «¿Por qué?»',
+    );
     await page.getByRole('radio', { name: 'Toda la red' }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(
@@ -666,6 +846,10 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     );
     // Lunes 08:30: el programa pone más urbanas que la flota inscrita del perímetro, y se dice con la cifra.
     await waitForBody(page, /más micros urbanas que las 1\.894 inscritas en el perímetro/, 'perimeter fleet caveat');
+    // Ese aviso ya va entero: no hay nada que desplegar.
+    if ((await page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' }).count()) > 0) {
+      fail('The perimeter caveat is shown whole but still offers «¿Por qué?».');
+    }
     if (vehicleQueries.length > 0) fail('Horario mode queried GPS vehicles.');
   }),
 );
@@ -684,7 +868,7 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
     await page.getByRole('button', { name: /Editorial/ }).click();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
-    await page.getByRole('button', { name: 'Generar preview' }).click();
+    await page.getByRole('button', { name: 'Generar vista previa' }).click();
     await visible(page.getByAltText('Vista previa del fondo de pantalla'), 'wallpaper preview', 30_000);
     const downloadPromise = page.waitForEvent('download', { timeout: 45_000 });
     await page.getByRole('button', { name: 'Descargar PNG' }).click();
@@ -800,18 +984,250 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
     await surfaceWith(page, /es un programa, no un itinerario/, '201 on Saturday explains the program');
     await surfaceWith(page, /23 buses/, '201 on Saturday shows the real fleet');
     const saturday = await surface(page).first().innerText();
-    const count = /\b\d+ salidas\b/.exec(saturday);
+    const count = /\b\d+\s+salidas\b/.exec(saturday);
     if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
   }),
 );
 
-step('S15 micro urbana a intervalo fijo: frecuencia sin conteo ni gráfico', () =>
-  withSession({ url: '/?route=30QE&tab=horarios' }, async ({ page }) => {
+// El tablero lista solo salidas publicadas una a una: la 201 de lunes a viernes
+// (lista del operador) y el Biotrén (EFE). Las horas pasadas llevan data-past,
+// la próxima aria-current="time", y al abrir se lleva a la vista desplazando
+// solo el viewport de la pestaña.
+const WEDNESDAY_0830 = '2026-05-20T08:30:00-04:00';
+const WEDNESDAY_1200 = '2026-05-20T12:00:00-04:00';
+const WEDNESDAY_1800 = '2026-05-20T18:00:00-04:00';
+const SATURDAY_1000 = '2026-05-23T10:00:00-04:00';
+
+function departuresBoard(page: Page): Locator {
+  return surface(page).locator('[data-departures-board]');
+}
+
+/** Elementos fuera del viewport de la pestaña que quedaron desplazados (la hoja, el mapa, la página). */
+async function scrolledOutsideTab(board: Locator): Promise<string[]> {
+  return board.evaluate((el) => {
+    const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+    const scrolled: string[] = [];
+    for (let node = viewport?.parentElement ?? null; node; node = node.parentElement) {
+      if (node.scrollTop !== 0 || node.scrollLeft !== 0) {
+        scrolled.push(`${node.tagName.toLowerCase()}.${String(node.className).slice(0, 60)} (${node.scrollTop})`);
+      }
+    }
+    return scrolled;
+  });
+}
+
+/** Horas del tablero que no están atenuadas como pasadas (o al revés) a las 08:30. */
+async function wrongPast(board: Locator): Promise<string[]> {
+  return board.locator('time').evaluateAll((els) =>
+    els.flatMap((el) => {
+      const time = el.getAttribute('datetime') ?? '';
+      return time < '08:30' !== el.hasAttribute('data-past') ? [`${time}${el.hasAttribute('data-past') ? ' (past)' : ''}`] : [];
+    }),
+  );
+}
+
+/** Alto del viewport de la pestaña, su desplazamiento y qué se ve del tablero (la próxima y el encabezado de su sentido). */
+async function boardLayout(board: Locator) {
+  const layout = await board.evaluate((el) => {
+    const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+    if (!viewport) return null;
+    const view = viewport.getBoundingClientRect();
+    const current = el.querySelector('[aria-current="time"]');
+    const next = current?.closest('tr')?.getBoundingClientRect();
+    const head = current?.closest('[data-board-block]')?.querySelector('[data-board-head]')?.getBoundingClientRect();
+    const days = document.querySelector('[role="group"][aria-label="Día de la semana"]')?.getBoundingClientRect();
+    return {
+      viewHeight: Math.round(view.height),
+      scrollTop: Math.round(viewport.scrollTop),
+      overflow: viewport.scrollWidth - viewport.clientWidth,
+      boardOverflow: el.scrollWidth - el.clientWidth,
+      shortRows: [...el.querySelectorAll('tbody tr')].filter((tr) => tr.getBoundingClientRect().height < 32).length,
+      // La próxima entera, bajo el encabezado de su sentido (que va pegado arriba al desplazar).
+      nextInView: !!next && !!head && next.top >= head.bottom - 1 && next.bottom <= view.bottom,
+      headInView: !!head && head.top >= view.top - 1 && head.bottom <= view.bottom,
+      daysInView: !!days && days.top >= view.top - 1 && days.bottom <= view.bottom,
+    };
+  });
+  if (!layout) fail('Departures board is not inside the tab ScrollArea.');
+  return layout;
+}
+
+/**
+ * El desplazamiento espera a que la hoja termine de crecer (300 ms) y quieta
+ * 150 ms más, y es suave: se lee cuando scrollTop deja de cambiar.
+ */
+async function settledScroll(board: Locator): Promise<void> {
+  const tabTop = () => board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
+  await wait(800);
+  let top = await tabTop();
+  for (let previous = -1, deadline = Date.now() + 5_000; top !== previous && Date.now() < deadline; ) {
+    await wait(250);
+    previous = top;
+    top = await tabTop();
+  }
+}
+
+async function expandSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Expandir panel' }).click();
+  await visible(page.getByRole('button', { name: 'Reducir panel' }), 'expanded mobile sheet');
+}
+
+step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxima marcada y a la vista', async () => {
+  await withSession(
+    { url: '/?route=201&tab=horarios&dir=0', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await visible(board, '201 departures board on a Wednesday');
+      await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 board header');
+      // En escritorio la próxima (08:35) ya se ve al abrir: nada se desplaza y el
+      // selector de día sigue a la vista.
+      await wait(1_000);
+      const opened = await boardLayout(board);
+      if (opened.scrollTop !== 0 || !opened.daysInView || !opened.nextInView) {
+        fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
+      }
+      await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU/, '201 board cites its source');
+      const current = board.locator('[aria-current="time"]');
+      if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
+      if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
+      const wrong = await wrongPast(board);
+      if (wrong.length > 0) fail(`Departures with the wrong data-past at 08:30: ${wrong.join(', ')}`);
+
+      await page.getByRole('group', { name: 'Sentido' }).getByRole('button', { name: 'Ambos' }).click();
+      await waitForUrl(page, (u) => !u.searchParams.has('dir'), 'Expected "Ambos" to drop dir from the URL');
+      await visible(board.locator('table').nth(1), 'second direction block with "Ambos"');
+      const cells = await board.locator('time').count();
+      if (cells !== 113) fail(`201 board with "Ambos" lists ${cells} departures (expected 53 + 60 = 113).`);
+      for (const table of await board.locator('table').all()) {
+        const count = await table.locator('[aria-current="time"]').count();
+        if (count !== 1) fail(`Each direction block should mark one next departure, got ${count}.`);
+      }
+      const wrongBoth = await wrongPast(board);
+      if (wrongBoth.length > 0) fail(`Departures with the wrong data-past at 08:30 ("Ambos"): ${wrongBoth.join(', ')}`);
+      if ((await board.getByText(/kupos\.cl/).count()) !== 1) fail('Both directions share one source line.');
+
+      // Biotrén: los dos sentidos siempre, del itinerario de EFE.
+      await goto(page, '/?route=L2&tab=horarios');
+      await visible(board.locator('table').nth(1), 'L2 board with both directions');
+      const trains = await board.locator('time').count();
+      if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
+      await surfaceWith(page, /EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+      await wait(1_000);
+      const l2 = await boardLayout(board);
+      if (l2.scrollTop !== 0 || !l2.daysInView || !l2.nextInView) {
+        fail(`L2 Horarios moved although its next train was in view (scrollTop ${l2.scrollTop}).`);
+      }
+    },
+  );
+  // En dos columnas (escritorio, Biotrén a las 18:00) las filas de cada sentido
+  // no van parejas: se desplaza por la próxima más alta y la otra queda a la vista.
+  await withSession({ url: '/?route=L2&tab=horarios', clock: WEDNESDAY_1800, playwrightClock: true }, async ({ page }) => {
+    const board = departuresBoard(page);
+    await visible(board.locator('table').nth(1), 'L2 board with both directions at 18:00');
+    await settledScroll(board);
+    const hidden = await board.evaluate((el) => {
+      const view = el.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
+      return [...el.querySelectorAll('[data-board-block]')].flatMap((block) => {
+        const next = block.querySelector('[aria-current="time"]')?.closest('tr')?.getBoundingClientRect();
+        const head = block.querySelector('[data-board-head]')!.getBoundingClientRect();
+        const seen = !!next && next.top >= head.bottom - 1 && next.bottom <= view.bottom;
+        return seen ? [] : [block.getAttribute('data-board-block')];
+      });
+    });
+    if (hidden.length > 0) fail(`L2 at 18:00: the next train of ${hidden.join(', ')} is out of view or under its header.`);
+  });
+  // A 390 px: los bloques apilados caben, cada hora mide 32 px o más, y al
+  // expandir la hoja la próxima queda en el viewport sin mover nada más.
+  await withSession(
+    { mobile: true, url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a phone'));
+      // A media altura la pestaña casi no tiene alto: nada se desplaza todavía
+      // (llevar la próxima a un viewport sin alto la dejaría arriba de todo al expandir).
+      await wait(1_000);
+      const early = await scrolledOutsideTab(board);
+      if (early.length > 0) fail(`The half-height sheet scrolled other elements: ${early.join(', ')}`);
+      const earlyTop = await board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
+      if (earlyTop !== 0) fail(`The tab scrolled (${earlyTop} px) while the half-height sheet hides it.`);
+      await expandSheet(page);
+      await visible(board.locator('[aria-current="time"]'), 'next departure after expanding the sheet');
+      await settledScroll(board);
+      const layout = await boardLayout(board);
+      if (layout.overflow > 0 || layout.boardOverflow > 0) {
+        fail(`201 board overflows at 390 px by ${Math.max(layout.overflow, layout.boardOverflow)} px.`);
+      }
+      if (layout.shortRows > 0) fail(`${layout.shortRows} hour rows are shorter than 32 px.`);
+      if (!layout.nextInView || layout.scrollTop === 0) fail(`Next departure was not brought into view (scrollTop ${layout.scrollTop}).`);
+      // Medido a mitad de la transición quedaría la próxima arriba y el sentido y «Próxima…» fuera.
+      if (!layout.headInView) fail('After expanding the sheet the header of the next departure ("201 → Concepción · Próxima 08:35") is out of view.');
+      const scrolled = await scrolledOutsideTab(board);
+      if (scrolled.length > 0) fail(`Bringing the next departure into view scrolled other elements: ${scrolled.join(', ')}`);
+    },
+  );
+  // Un teléfono más alto (412 × 839, como un Pixel 7): a media altura la
+  // pestaña ya asoma ~115 px, y aun así no se desplaza hasta que la expanden.
+  await withSession(
+    { mobile: true, viewport: { width: 412, height: 839 }, url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a 412 px phone'));
+      await wait(1_000);
+      const half = await boardLayout(board);
+      if (half.viewHeight === 0) fail('At 412 × 839 the half-height sheet was expected to show part of the tab.');
+      if (half.scrollTop !== 0) fail(`The tab scrolled (${half.scrollTop} px) with the sheet at half height (tab ${half.viewHeight} px tall).`);
+      await expandSheet(page);
+      await settledScroll(board);
+      const expanded = await boardLayout(board);
+      if (!expanded.headInView || !expanded.nextInView) {
+        fail(`After expanding at 412 × 839 the next departure or its direction is out of view (scrollTop ${expanded.scrollTop}).`);
+      }
+    },
+  );
+  // A las 12:00 la próxima queda lejos del encabezado del bloque: su sentido
+  // va pegado arriba, así la tabla nunca queda sin decir hacia dónde va.
+  await withSession(
+    { mobile: true, url: '/?route=201&tab=horarios', clock: WEDNESDAY_1200, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board at 12:00 on a phone'));
+      await expandSheet(page);
+      await settledScroll(board);
+      const layout = await boardLayout(board);
+      if (layout.scrollTop === 0 || !layout.nextInView) fail(`At 12:00 the next departure was not brought into view (scrollTop ${layout.scrollTop}).`);
+      if (!layout.headInView) fail('At 12:00 the direction of the block with the next departure is out of view.');
+      const head = await board.evaluate(
+        (el) =>
+          el.querySelector('[aria-current="time"]')?.closest('[data-board-block]')?.querySelector<HTMLElement>('[data-board-head]')?.innerText ?? '',
+      );
+      if (!/201\s*Concepción\s*Próxima 12:01/.test(head)) fail(`At 12:00 the pinned header reads "${head}".`);
+    },
+  );
+});
+
+step('S14c la 201 un sábado: sin tablero, el programa sin conteo de salidas', () =>
+  withSession({ url: '/?route=201&tab=horarios', clock: SATURDAY_1000, playwrightClock: true }, async ({ page }) => {
+    await surfaceWith(page, /cada 10 min/, '201 on Saturday shows the program frequency');
+    if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Saturday.');
+    const saturday = await surface(page).first().innerText();
+    const count = /\b\d+\s+salidas\b/.exec(saturday);
+    if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
+  }),
+);
+
+// Anclada: el group que no debe aparecer en la 30QE existe donde sí corresponde
+// (la 201 de lunes a viernes), así un cambio de nombre no la deja pasando sola.
+step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tablero', () =>
+  withSession({ url: '/?route=201&tab=horarios' }, async ({ page }) => {
+    await visible(page.getByRole('group', { name: /^Salidas por hora/ }), '201 weekday chart "Salidas por hora"');
+    await goto(page, '/?route=30QE&tab=horarios');
     await surfaceWith(page, /cada 5 min/, '30QE schedule shows the program frequency');
     await surfaceWith(page, /es un programa, no un itinerario/, '30QE schedule explains the program');
     if ((await page.getByRole('group', { name: /^Salidas por hora/ }).count()) > 0) {
       fail('30QE schedule draws departures per hour for a fixed-interval program.');
     }
+    if ((await departuresBoard(page).count()) > 0) fail('30QE lists the departures of a fixed-interval program.');
   }),
 );
 
@@ -825,6 +1241,107 @@ step('S16 paradero de enfrente: 20318 (hacia Concepción) lleva al 20317 (hacia 
     await visible(page.getByRole('button', { name: /Al frente: Camino el Patagual hacia concepción/ }), '20317 points back to 20318');
     await page.goBack();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20318', 'Back returns to 20318 in one step');
+  }),
+);
+
+// Con «Ambos», Recorrido muestra cada sentido plegable (el primero abierto) sin
+// tocar la URL ni el historial; la flota real de la DTPR va en su propio tile.
+const stopNameOf = (directionId: 0 | 1, index: number) => {
+  const id = ROUTE_30QE.directions?.[directionId]?.stopIds?.[index];
+  const name = GTFS_STOPS.find((stop) => stop.id === id)?.name;
+  if (!name) throw new Error(`30QE has no named stop ${index} in direction ${directionId}`);
+  return name;
+};
+
+step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 muestra su flota', () =>
+  withSession({ url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
+    const sheet = surface(page);
+    await visible(page.getByRole('group', { name: 'Sentido' }).getByRole('button', { name: 'Ambos', pressed: true }), '"Ambos" pressed');
+    const outbound = sheet.locator('[data-stops-direction="30Q"]');
+    const inbound = sheet.locator('[data-stops-direction="30E"]');
+    await visible(outbound.getByRole('button', { name: new RegExp(literal(stopNameOf(0, 2))) }), '30Q stops listed with "Ambos"');
+    if (await inbound.getByRole('button', { name: new RegExp(literal(stopNameOf(1, 2))) }).first().isVisible()) {
+      fail('The second direction should start folded.');
+    }
+    if ((await sheet.getByText(/El mapa muestra los dos sentidos/).count()) > 0) fail('"Ambos" still asks to pick a direction.');
+    const before = { length: await page.evaluate(() => history.length), url: page.url() };
+    await inbound.locator(':scope > summary').click();
+    await visible(inbound.getByRole('button', { name: new RegExp(literal(stopNameOf(1, 2))) }), '30E stops after unfolding');
+    await outbound.locator(':scope > summary').click();
+    await gone(outbound.getByRole('button', { name: new RegExp(literal(stopNameOf(0, 2))) }), '30Q stops folded');
+    const after = { length: await page.evaluate(() => history.length), url: page.url() };
+    if (after.length !== before.length || after.url !== before.url) {
+      fail(`Folding directions touched the history: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    }
+    if (new URL(after.url).searchParams.has('dir')) fail(`"Ambos" should keep the URL without dir, got ${after.url}`);
+
+    await goto(page, '/?route=401');
+    await surfaceWith(page, /Flota\s+65 buses\s+compartida con 401Y, 411 y 421/, '401 fleet tile with the DTPR figure');
+    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open.
+    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre en otra pestaña)' });
+    await visible(report, '"Reportar" link');
+    const [href, target, rel] = await Promise.all(['href', 'target', 'rel'].map((name) => report.getAttribute(name)));
+    if (!href?.startsWith('https://github.com/') || target !== '_blank' || !/\bnoopener\b/.test(rel ?? '')) {
+      fail(`"Reportar" link is ${JSON.stringify({ href, target, rel })}.`);
+    }
+  }),
+);
+
+// El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
+// «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
+// no proyecta una salida del intervalo fijo, y el calendario vencido queda a
+// la vista.
+step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /Ahora\s+En servicio\s+última salida \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
+    const info = await sheet.innerText();
+    if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
+    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
+    await visible(sheet.locator('[data-about-data] > summary').filter({ hasText: /calendario vencido/ }), 'expired calendar in the summary');
+    const why = sheet.getByRole('button', { name: '¿Por qué «según el programa»?' });
+    await why.click();
+    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');
+    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué…?"');
+    const besideButton = await why.evaluate((el) => {
+      const next = el.nextElementSibling;
+      return !!next && next.id === el.getAttribute('aria-controls') && /es un programa, no un itinerario/.test(next.textContent ?? '');
+    });
+    if (!besideButton) fail('The program sentence does not open right after "¿Por qué…?".');
+
+    await page.getByRole('tab', { name: 'Horarios' }).click();
+    await surfaceWith(page, /programa cada 5 min/, '30QE schedule by direction');
+    if ((await sheet.locator('[data-schedule-program]').count()) !== 1) fail('Expected exactly one [data-schedule-program].');
+    const mentions = (await sheet.innerText()).match(/es un programa, no un itinerario/g)?.length ?? 0;
+    if (mentions !== 1) fail(`30QE Horarios names the program ${mentions} times (expected 1).`);
+  }),
+);
+
+// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea:
+// «¿Por qué…?» no cabe en el tile y va bajo la grilla (con 40 px para el dedo),
+// y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
+step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
+  withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
+    for (const code of ['30QE', '80H', '63FH', '401', '201', 'L2']) {
+      if (code !== '30QE') await goto(page, `/?route=${code}`);
+      await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
+      if (code === '80H') {
+        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
+      }
+      const details = surface(page).first().locator('[data-stat-detail]');
+      if ((await details.count()) < 4) fail(`${code}: expected at least 4 tile details.`);
+      const wrapped = await details.evaluateAll((els) =>
+        els.flatMap((el) => {
+          const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+          return lines > 1 ? [`"${(el as HTMLElement).innerText}" (${lines} lines)`] : [];
+        }),
+      );
+      if (wrapped.length > 0) fail(`${code}: tile details wrap at 360 px: ${wrapped.join(', ')}`);
+      if (code === '30QE') {
+        const box = await surface(page).first().getByRole('button', { name: '¿Por qué «según el programa»?' }).boundingBox();
+        if (!box || box.height < 40) fail(`"¿Por qué…?" is ${box?.height ?? 0} px tall on a phone (expected ≥ 40).`);
+      }
+    }
   }),
 );
 
@@ -912,12 +1429,126 @@ step('N3 Escape: cierra solo ⌘K; en un campo de texto no cierra la ficha', () 
   }),
 );
 
-step('N4 elegir origen/destino: cancelar, cerrar, captura y paso a B', () =>
+step('S20 ⌘K en el teléfono: pantalla completa, la lista al alto que queda y sin pie de atajos', () =>
+  withSession({ url: '/', mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
+    await openPalette(page);
+    const dialog = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') });
+    // Espera a que termine la animación de entrada (zoom-in-95) antes de medir.
+    let rects = { dialog: '', listBottom: 0 };
+    for (let i = 0; i < 20; i += 1) {
+      rects = await dialog.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const list = el.querySelector('[cmdk-list]')?.getBoundingClientRect();
+        return { dialog: [r.x, r.y, r.width, r.height].map(Math.round).join(','), listBottom: Math.round(list?.bottom ?? 0) };
+      });
+      if (rects.dialog === '0,0,390,664') break;
+      await wait(100);
+    }
+    if (rects.dialog !== '0,0,390,664') fail(`Palette on a 390×664 phone is at ${rects.dialog} (expected the whole viewport 0,0,390,664).`);
+    if (rects.listBottom < 660) fail(`Palette list ends at ${rects.listBottom} px on a 664 px phone: it should use the height left.`);
+    if (await dialog.locator('kbd', { hasText: '↵' }).isVisible()) fail('Keyboard shortcuts footer is visible on a touch phone.');
+    // Sin fondo que tocar, se sale con el botón de cerrar.
+    await dialog.getByRole('button', { name: 'Cerrar buscador' }).click();
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), 'palette closed with its close button');
+    // Con teclado (Tab desde el campo y Enter) también cierra, sin abrir el primer resultado.
+    const input = await openPalette(page);
+    await input.fill('30');
+    await visible(page.locator('[cmdk-item]').first(), 'route results for "30"');
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
+    if (focused !== 'Cerrar buscador') fail(`Tab from the palette input lands on "${focused}", not on the close button.`);
+    await page.keyboard.press('Enter');
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), 'palette closed with Enter on its close button');
+    await noSurface(page, 'Enter on the close button opens no result');
+    if (new URL(page.url()).search) fail(`Enter on the close button changed the URL to ${page.url()}.`);
+  }),
+);
+
+step('S21 ⌘K en escritorio: «Ctrl» fuera de Mac, cabecera sin cortar y «30» con la línea 30 primero', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const button = page.getByRole('banner').getByRole('button', { name: 'Buscar recorrido o paradero', exact: true });
+    await visible(button, 'header search button');
+    const header = await button.evaluate((el) => {
+      const text = [...el.querySelectorAll('span')].find((span) => !span.querySelector('kbd'));
+      return {
+        keys: [...el.querySelectorAll('kbd')].map((kbd) => kbd.textContent).join(' '),
+        shortcuts: el.getAttribute('aria-keyshortcuts'),
+        text: text?.textContent ?? '',
+        cut: text ? text.scrollWidth > text.clientWidth : true,
+      };
+    });
+    if (header.keys !== 'Ctrl K') fail(`Header shortcut on Linux reads "${header.keys}" (expected "Ctrl K").`);
+    if (header.shortcuts !== 'Meta+K Control+K') fail(`Header button aria-keyshortcuts is "${header.shortcuts}".`);
+    if (header.cut) fail(`Header search text "${header.text}" is cut at 1440 px.`);
+    // El nombre del botón es el texto que se ve (WCAG 2.5.3): se dice lo que se lee.
+    if (header.text !== 'Buscar recorrido o paradero') fail(`Header search text reads "${header.text}", not its accessible name.`);
+    await page.locator('.leaflet-container').focus();
+    await page.keyboard.press('Control+k');
+    const input = page.getByPlaceholder('Buscar recorridos, paraderos…');
+    await visible(input, 'palette opened with Ctrl+K');
+    await visible(page.getByRole('dialog').locator('kbd', { hasText: '↵' }), 'keyboard shortcuts footer on desktop');
+    if (await page.getByRole('button', { name: 'Cerrar buscador' }).isVisible()) fail('Palette close button shows on desktop, where the backdrop closes it.');
+    await input.fill('30');
+    const items = page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Recorridos' }) }).locator('[cmdk-item]');
+    await visible(items.first(), 'route results for "30"');
+    const rows = await items.evaluateAll((els) =>
+      els.map((el) => {
+        const kind = el.lastElementChild as HTMLElement | null;
+        return {
+          text: el.textContent ?? '',
+          kind: kind?.textContent ?? '',
+          spacing: kind ? getComputedStyle(kind).letterSpacing : '',
+        };
+      }),
+    );
+    const firstFour = rows.slice(0, 4).map((row) => row.text);
+    if (!firstFour.every((text) => /^30[A-Z]\/[A-Z]/.test(text))) fail(`First results for "30" are ${firstFour.join(' | ')} (expected the line 30 variants).`);
+    const at302 = rows.findIndex((row) => row.text.startsWith('302'));
+    if (at302 < 4) fail(`302 is result ${at302} for "30": it should come after the line 30.`);
+    const row302 = rows[at302];
+    if (row302.kind !== 'Interurbano' || row302.spacing !== 'normal') {
+      fail(`302 in the palette is labelled "${row302.kind}" with letter-spacing ${row302.spacing} (expected "Interurbano", normal).`);
+    }
+  }),
+);
+
+step('S22 ⌘K en un teléfono horizontal: la paleta no pasa del borde de abajo', () =>
+  withSession({ url: '/', mobile: true, viewport: { width: 844, height: 390 } }, async ({ page }) => {
+    await openPalette(page);
+    const dialog = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') });
+    // Espera a que termine la animación de entrada antes de medir.
+    let box = { bottom: 0, listBottom: 0, scrolls: false };
+    for (let i = 0; i < 20; i += 1) {
+      const next = await dialog.evaluate((el) => {
+        const list = el.querySelector<HTMLElement>('[cmdk-list]');
+        return {
+          bottom: Math.round(el.getBoundingClientRect().bottom),
+          listBottom: Math.round(list?.getBoundingClientRect().bottom ?? 0),
+          scrolls: !!list && list.scrollHeight > list.clientHeight,
+        };
+      });
+      if (next.bottom === box.bottom) break;
+      box = next;
+      await wait(100);
+    }
+    if (box.bottom > 390 || box.listBottom > 390) fail(`Palette on an 844×390 phone ends at ${box.bottom} px (list ${box.listBottom} px), below the screen.`);
+    if (!box.scrolls) fail('Palette list on an 844×390 phone does not scroll: it was not shortened to fit.');
+  }),
+);
+
+step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
     await page.getByRole('button', { name: 'Elegir origen' }).click();
     await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el origen' }), 'origin pick banner');
     if (!(await page.locator('.leaflet-container.is-picking').count())) fail('Expected the crosshair (is-picking) while picking.');
+    // El punto que se elige se marca con una barra, no solo con el fondo (1,1:1 sobre blanco).
+    const marks = await page
+      .locator('[data-planner-point]')
+      .evaluateAll((rows) => rows.map((row) => `${row.getAttribute('data-planner-point')}:${getComputedStyle(row).boxShadow}`));
+    if (!marks.some((m) => m.startsWith('a:') && /inset/.test(m)) || marks.some((m) => m.startsWith('b:') && /inset/.test(m))) {
+      fail(`Expected only the origin row to carry the active bar: ${marks.join(' | ')}`);
+    }
     await page.locator('.leaflet-container').focus();
     await page.keyboard.press('Escape');
     await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'Escape cancels the pick');
@@ -1357,6 +1988,34 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
   });
 });
 
+for (const [label, options, mobile] of [
+  ['1440×900', { viewport: { width: 1440, height: 900 } }, false],
+  ['390×664', { mobile: true, viewport: { width: 390, height: 664 } }, true],
+] as const) {
+  step(`G16 Horario (${label}): «Toda la red» no mueve el selector del alcance`, () =>
+    withSession({ ...options, url: '/' }, async ({ page }) => {
+      const control = page.locator('[data-micros-control]');
+      await visible(control, '"Micros en el mapa"');
+      if (mobile) await control.getByRole('button', { name: 'Estado de las micros' }).click();
+      const scope = page.getByRole('radiogroup', { name: 'Qué micros estimar' });
+      await visible(scope, 'scope radiogroup');
+      await waitForBody(page, /En la calle suele haber menos micros\./, 'short program caveat with Mis líneas');
+      const top = () => scope.evaluate((el) => el.getBoundingClientRect().top);
+      const before = await top();
+      // Lunes 08:30: con toda la red el aviso pasa a la cifra del perímetro (tres líneas).
+      await scope.getByRole('radio', { name: 'Toda la red' }).click();
+      await waitForBody(page, /inscritas en el perímetro/, 'perimeter caveat with Toda la red');
+      const all = await top();
+      await scope.getByRole('radio', { name: 'Mis líneas' }).click();
+      await waitForBody(page, /En la calle suele haber menos micros\./, 'short caveat back with Mis líneas');
+      const back = await top();
+      if (all !== before || back !== before) {
+        fail(`The scope selector moved: top ${before} → ${all} (Toda la red) → ${back} (Mis líneas).`);
+      }
+    }),
+  );
+}
+
 step('G2 modo GPS en la URL, con replace', () =>
   withSession({ url: '/' }, async ({ page }) => {
     const before = await page.evaluate(() => history.length);
@@ -1470,6 +2129,15 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
       card.locator('[data-nearby-live="live"] [data-realtime="waiting"]').filter({ hasText: /en cabecera, sale \d{2}:\d{2}/ }),
       'a bus waiting at its terminal shows its departure time',
     );
+    // La leyenda explica solo las marcas que se ven.
+    const legend = await card.locator('[data-nearby-live="live"]').evaluate((el) => ({
+      gps: el.querySelector('[data-realtime="gps"]') != null,
+      estimate: el.querySelector('[data-realtime="estimate"]') != null,
+      text: el.querySelector('p')?.textContent ?? '',
+    }));
+    if (legend.gps !== legend.text.includes('con GPS') || legend.estimate !== legend.text.includes('sin GPS')) {
+      fail(`"Cerca de ti" legend "${legend.text}" does not match the marks shown (GPS ${legend.gps}, without GPS ${legend.estimate}).`);
+    }
     if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
     // De noche puede no venir ninguna: basta con que el mapa esté marcando.
     await page
@@ -1497,6 +2165,72 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
     await waitForBody(page, /No hay permiso para usar tu ubicación/, 'denied notice');
     await visible(page.locator('[data-my-location="error"]'), 'locate button in error');
     if ((await page.locator('[data-nearby-card]').count()) > 0) fail('"Cerca de ti" showed without a location.');
+  }),
+);
+
+step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Toda la red» no esconde ninguna (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
+    const control = page.locator('[data-micros-control]');
+    const meta = control.locator('[data-micros-meta]');
+    await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
+    // Reloj detenido y un tic a mano: las dos cifras son del mismo instante del programa.
+    await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
+    await page.clock.runFor(1000);
+    await wait(500);
+    const before = (await meta.textContent())?.trim() ?? '';
+    await control.getByRole('button', { name: 'Estado de las micros' }).click();
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-nearby-card]'), '"Cerca de ti" card');
+    await wait(500);
+    const after = (await meta.textContent())?.trim() ?? '';
+    if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
+    await visible(
+      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (destacadas)' }),
+      'status line names the nearby micros without a figure',
+    );
+    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ');
+    if (!status.startsWith(before)) fail(`The status line "${status}" does not lead with "${before}".`);
+    // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
+    // simulan y, si no vienen, no se dibujan (el canvas publica al dibujar, con el reloj andando).
+    const shown = Number(before.replace(/\D/g, ''));
+    await page.clock.resume();
+    await waitForCanvas(
+      page,
+      (d) => Number(d.vehicles) >= 2 * shown && Number(d.hidden) > 0,
+      `nearby routes simulated beyond the ${shown} of "Mis líneas", the ones not coming hidden`,
+    );
+    // En «Toda la red» todos los recorridos están en el mapa: ninguna se esconde por no venir.
+    await control.getByRole('radio', { name: 'Toda la red' }).click();
+    await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
+    await waitForCanvas(page, (d) => d.coming != null && d.hidden === '0', 'no micro hidden with "Toda la red" and "Cerca de ti"');
+    if ((await control.locator('[data-micros-nearby]').count()) > 0) fail('"Toda la red" still adds the nearby line.');
+  }),
+);
+
+step('G18 con un sentido elegido, la cifra no cuenta las del otro sentido, que el mapa no dibuja', () =>
+  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true }, async ({ page }) => {
+    const status = page.locator('[data-micros-control] [data-micros-status][data-state="schedule"]');
+    await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'schedule status');
+    await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
+    await page.clock.runFor(1000);
+    const count = async (label: string) => {
+      await wait(500);
+      const text = (await status.innerText()).replace(/\s+/g, ' ');
+      const match = /^(\d+) estimadas?/.exec(text);
+      if (!match) fail(`No count in the status line (${label}): "${text}"`);
+      return Number(match[1]);
+    };
+    const both = await count('Ambos');
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await sentido.getByRole('button', { name: /^30Q → / }).click();
+    await waitForUrl(page, (u) => param(u, 'dir') === '0', 'Expected dir=0 for 30Q');
+    const outbound = await count('30Q');
+    await sentido.getByRole('button', { name: /^30E → / }).click();
+    await waitForUrl(page, (u) => param(u, 'dir') === '1', 'Expected dir=1 for 30E');
+    const inbound = await count('30E');
+    if (outbound === 0 || inbound === 0 || outbound + inbound !== both) {
+      fail(`With a direction picked the count should drop the other one: 30Q ${outbound} + 30E ${inbound} vs Ambos ${both}.`);
+    }
   }),
 );
 
@@ -1569,11 +2303,111 @@ step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
   }),
 );
 
+// En «Cómo pagar», la fecha de la tarifa se partía en el guion («23-» y
+// «feb-2025»): en la 30QE de 422 a 440 px y en la 401 de 320 a 324 px.
+step('R2 tarifa: las fechas de la nota no se cortan en el guion, de 320 a 440 px', () =>
+  withSession({ mobile: true, viewport: { width: 440, height: 900 }, url: '/?route=30QE' }, async ({ page }) => {
+    for (const [code, date] of [['30QE', '23-feb-2025'], ['401', '23-feb-2025'], ['L2', '2-ene-2026']] as const) {
+      if (code !== '30QE') await goto(page, `/?route=${code}`);
+      await surface(page)
+        .getByText(new RegExp(literal(date)))
+        .first()
+        .waitFor({ state: 'attached', timeout: 15_000 })
+        .catch(() => fail(`${code}: fare note with ${date}`));
+      // Un teléfono de W px deja la hoja en W − 16 (inset-x-2): se mide cada
+      // ancho moviendo solo la hoja, en una pasada.
+      const result = await page.evaluate((pattern) => {
+        document.querySelectorAll<HTMLDetailsElement>('[data-fare-busapp] details').forEach((d) => (d.open = true));
+        const sheet = document.querySelector<HTMLElement>('[data-surface]')!;
+        sheet.style.right = 'auto';
+        const broken: number[] = [];
+        let missing = 0;
+        for (let width = 320; width <= 440; width++) {
+          sheet.style.width = `${width - 16}px`;
+          // Líneas que ocupa cada fecha (rangos de texto, sin depender de cómo se marque).
+          const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+          let found = 0;
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of (node.textContent ?? '').matchAll(new RegExp(pattern, 'g'))) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size;
+              if (lines > 0) found++;
+              if (lines > 1) broken.push(width);
+            }
+          }
+          if (found === 0) missing++;
+        }
+        sheet.style.removeProperty('width');
+        sheet.style.removeProperty('right');
+        return { broken, missing };
+      }, literal(date));
+      if (result.missing > 0) fail(`${code}: no "${date}" laid out in the route sheet.`);
+      const broken = result.broken;
+      if (broken.length > 0) fail(`${code}: "${date}" breaks across lines at ${broken.join(', ')} px.`);
+    }
+  }),
+);
+
+// Marcha blanca del pago electrónico: 1-12-2026 a 28-02-2027 (src/lib/bus-payment.ts).
+const MARCHA_BLANCA_DAY_4 = '2026-12-04T10:30:00-03:00';
+
+step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tarjeta BusApp, no en el Biotrén ni en la 302', () =>
+  withSession({ url: '/?route=30QE', clock: MARCHA_BLANCA_DAY_4 }, async ({ page }) => {
+    const label = 'Marcha blanca: día 4 de 90; efectivo hasta el 28-02-2027';
+    const fare = page.locator('[data-fare-busapp="mixed"]');
+    await visible(fare.getByRole('img', { name: label, exact: true }), '30QE payment timeline');
+    await visible(fare.getByText('quedan 87 días', { exact: true }), '30QE days left');
+    if ((await fare.locator('[data-fare-cash-days]').count()) > 0) fail('87 days left already shows the last-two-weeks warning.');
+    // El cronograma no se repite en viñetas dentro de «Cómo pagar».
+    await fare.locator('details').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    if (/Marcha blanca del/i.test(await fare.innerText())) fail('«Cómo pagar» repeats the payment schedule next to the timeline.');
+    // Tomé cobra por tramo: validar al subir y al bajar, a la vista y no en la nota plegada.
+    await goto(page, '/?route=401');
+    const tome = page.locator('[data-fare-busapp="mixed"]');
+    await visible(tome.getByRole('img', { name: label, exact: true }), '401 payment timeline');
+    const validation = tome.getByText(/valida al subir y otra vez al bajar/);
+    await visible(validation, '401 validation line');
+    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation line is folded inside «Cómo pagar».');
+    for (const code of ['L1', '302']) {
+      await goto(page, `/?route=${code}`);
+      await visible(surface(page).getByText('Tarifa', { exact: true }), `${code} fare card`);
+      if ((await page.locator('[data-payment-timeline]').count()) > 0) fail(`${code} shows the BusApp payment timeline.`);
+    }
+    await goto(page, '/?panel=tarjeta');
+    await visible(page.locator('[data-busapp-card]').getByRole('img', { name: label, exact: true }), 'card tool payment timeline');
+  }),
+);
+
+step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-2027, solo la línea de la etapa', async () => {
+  await withSession({ url: '/?route=30QE', clock: '2027-02-20T10:30:00-03:00' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp="mixed"]');
+    await visible(fare.getByRole('img', { name: 'Marcha blanca: día 82 de 90; efectivo hasta el 28-02-2027', exact: true }), 'timeline on day 82');
+    await visible(fare.getByText('quedan 9 días', { exact: true }), '9 days left');
+    const days = await fare.locator('[data-fare-cash-days]').getAttribute('data-fare-cash-days');
+    if (days !== '9') fail(`Expected data-fare-cash-days="9" on 20-02-2027, got ${days}.`);
+  });
+  await withSession({ url: '/?route=30QE', clock: '2027-03-01T10:30:00-03:00' }, async ({ page }) => {
+    const fare = page.locator('[data-fare-busapp="electronic"]');
+    await visible(fare.getByText('Solo pago electrónico: ya no se recibe efectivo.', { exact: true }), 'electronic-only phase line');
+    if ((await page.locator('[data-payment-timeline]').count()) > 0) fail('The payment timeline is still shown after the cash period.');
+  });
+  // Tarjeta BusApp abierta al pasar la medianoche del último día: la barra sigue al reloj.
+  await withSession({ url: '/?panel=tarjeta', clock: '2027-02-28T23:58:30-03:00', playwrightClock: true }, async ({ page }) => {
+    const timeline = page.locator('[data-busapp-card] [data-payment-timeline]');
+    await visible(timeline.getByText('hoy es el último día', { exact: true }), 'last cash day in Tarjeta BusApp');
+    await page.clock.fastForward('03:00');
+    await page
+      .waitForFunction(() => document.querySelector('[data-busapp-card] [data-payment-timeline]') === null, null, { timeout: 5_000 })
+      .catch(() => fail('Tarjeta BusApp still shows the cash period after midnight of 28-02-2027.'));
+  });
+});
+
 const FUTURE_PROJECT = FUTURE_PROJECTS[0];
 // El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
 const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];
 // La ficha muestra el tipo de respaldo y el comienzo de la etiqueta del acto.
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FUTURE_ACT = new RegExp(
   `${literal(FUTURE_BACKING_LABEL[FUTURE_PROJECT.backing])}[\\s\\S]*${literal(FUTURE_PROJECT.act.label.slice(0, 40))}`,
 );
@@ -1639,6 +2473,492 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
   }),
 );
 
+/** Luminancia relativa (WCAG) de un color computado: "rgb(82, 82, 91)". */
+function luminance(color: string): number {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((c) => {
+    const v = Number(c) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const computed = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { color: s.color, background: s.backgroundColor };
+  });
+
+/** Segmentos (SegmentedControl) y pestañas a la vista con menos de 40 px de alto. */
+function shortControls(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[role="tab"], [role="radiogroup"] > [role="radio"], [role="group"] > button[aria-pressed]')]
+      .filter((el) => el.checkVisibility())
+      .flatMap((el) => {
+        const { height } = el.getBoundingClientRect();
+        const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+        return height < 39.5 ? [`«${name}» ${height.toFixed(1)} px`] : [];
+      }),
+  );
+}
+
+/**
+ * Con el foco de teclado, la sombra de un control debe ser solo el anillo de
+ * .focus-ring (index.css): 2 px del fondo y 2 px de --ring. Devuelve lo que
+ * sobra o falta, o '' si está.
+ */
+async function keyboardFocusRing(page: Page, locator: Locator): Promise<string> {
+  // Tras una tecla, focus() cuenta como foco de teclado (:focus-visible).
+  await page.keyboard.press('Shift');
+  await locator.focus();
+  await wait(250); // la transición de 150 ms de la sombra
+  return locator.evaluate((el) => {
+    if (!el.matches(':focus-visible')) return 'no :focus-visible';
+    const probe = document.createElement('div');
+    probe.style.color = 'hsl(var(--background))';
+    probe.style.backgroundColor = 'hsl(var(--ring))';
+    document.body.append(probe);
+    const { color: background, backgroundColor: ring } = getComputedStyle(probe);
+    probe.remove();
+    const shadow = getComputedStyle(el).boxShadow;
+    return shadow === `${background} 0px 0px 0px 2px, ${ring} 0px 0px 0px 4px` ? '' : shadow;
+  });
+}
+
+step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
+  withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
+    // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      fail('The touch context reports a hover-capable fine pointer.');
+    }
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await visible(sentido, '401 direction group');
+    const both = sentido.getByRole('button', { name: 'Ambos' });
+    const toConcepcion = sentido.getByRole('button', { name: /Concepción$/ });
+    const toTome = sentido.getByRole('button', { name: /Tomé$/ });
+    const short: string[] = [];
+    short.push(...(await shortControls(page)));
+    await page.getByRole('tab', { name: 'Horarios' }).tap();
+    await visible(page.getByRole('group', { name: 'Día de la semana' }), 'day selector in Horarios');
+    short.push(...(await shortControls(page)));
+    await page.getByRole('tab', { name: 'Info' }).tap();
+
+    // Tocar un sentido y volver a "Ambos": el sentido tocado no queda marcado
+    // (el dedo sobre él deja el :hover, como en un teléfono).
+    await toConcepcion.tap();
+    await visible(sentido.getByRole('button', { name: /Concepción$/, pressed: true }), '401 → Concepción pressed');
+    await both.tap();
+    await visible(sentido.getByRole('button', { name: 'Ambos', pressed: true }), '"Ambos" pressed again');
+    await toConcepcion.hover();
+    await wait(300);
+    const [concepcion, tome] = [await computed(toConcepcion), await computed(toTome)];
+    if (concepcion.color !== tome.color || concepcion.background !== tome.background) {
+      fail(`Sticky hover after tapping: Concepción ${JSON.stringify(concepcion)} vs Tomé ${JSON.stringify(tome)}.`);
+    }
+    const lightSelected = await computed(both);
+    if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
+    // El anillo de foco se ve sobre la elegida: la sombra de la pestaña activa no lo tapa.
+    const activeTab = page.getByRole('tab', { name: 'Info' });
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.reload({ waitUntil: 'load' });
+        await visible(both, '401 direction group in dark');
+      }
+      for (const [name, control] of [['active tab "Info"', activeTab], ['chosen segment "Ambos"', both]] as const) {
+        const wrong = await keyboardFocusRing(page, control);
+        if (wrong) fail(`Keyboard focus ring missing on the ${name} in ${theme}: ${wrong}`);
+      }
+    }
+
+    // En oscuro la elegida (segmento y pestaña, la misma receta) se ve más clara que el riel.
+    if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) fail('Dark scheme did not apply.');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await wait(300);
+    const selected = await computed(both);
+    const rail = await computed(sentido);
+    const tab = await computed(activeTab);
+    if (contrast(selected.background, rail.background) < 1.8) {
+      fail(`Dark chosen segment ${selected.background} vs rail ${rail.background}: ${contrast(selected.background, rail.background).toFixed(2)}:1 (min 1.8).`);
+    }
+    if (tab.background !== selected.background) fail(`Dark active tab ${tab.background} differs from the chosen segment ${selected.background}.`);
+
+    // Fuera de la ficha: el alcance del Horario y los filtros de la barra lateral.
+    await goto(page, '/');
+    const meta = page.locator('[data-micros-meta]');
+    await visible(meta, 'micros meta in dark');
+    const chosen = page.getByRole('radio', { name: 'Horario' });
+    const metaContrast = contrast((await computed(meta)).color, (await computed(chosen)).background);
+    if (metaContrast < 4.5) fail(`Micros meta on the chosen option is ${metaContrast.toFixed(2)}:1 in dark (min 4.5).`);
+    await page.getByRole('button', { name: 'Estado de las micros' }).tap();
+    await visible(page.getByRole('radiogroup', { name: 'Qué micros estimar' }), '"Qué micros estimar"');
+    short.push(...(await shortControls(page)));
+    await page.getByRole('button', { name: 'Mostrar u ocultar barra lateral' }).tap();
+    await visible(page.getByRole('group', { name: 'Filtrar la lista' }), 'sidebar filters');
+    short.push(...(await shortControls(page)));
+    if (short.length > 0) fail(`Segments or tabs under 40 px at 390 px: ${[...new Set(short)].join(', ')}`);
+  }),
+);
+
+/** Lo que el rect de [data-surface] (o del selector dado) tapa de la atribución del mapa, en px de alto; null si no se cruzan. */
+function attributionCovered(page: Page, selector = '[data-surface]'): Promise<string | null> {
+  return page.evaluate((sel) => {
+    const attribution = document.querySelector('.leaflet-control-attribution')?.getBoundingClientRect();
+    const sheet = document.querySelector(sel)?.getBoundingClientRect();
+    if (!attribution || !sheet) return `missing ${attribution ? sel : 'attribution'}`;
+    const x = Math.min(attribution.right, sheet.right) - Math.max(attribution.left, sheet.left);
+    const y = Math.min(attribution.bottom, sheet.bottom) - Math.max(attribution.top, sheet.top);
+    return x > 0.5 && y > 0.5 ? `${y.toFixed(1)} px (attribution ${attribution.top}–${attribution.bottom}, ${sel} bottom ${sheet.bottom})` : null;
+  }, selector);
+}
+
+const scrollEdge = (page: Page) =>
+  page.locator('[data-surface] [data-scroll-edge]').evaluate((el) => {
+    const s = getComputedStyle(el);
+    const area = document.querySelector<HTMLElement>('[data-surface] .scroll-fade-y');
+    return {
+      scrolled: el.getAttribute('data-scrolled'),
+      width: s.borderBottomWidth,
+      color: s.borderBottomColor,
+      atEnd: area?.getAttribute('data-at-end') ?? null,
+    };
+  });
+
+step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al desplazar y la atribución a la vista', () =>
+  withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await visible(sentido.getByRole('button', { name: /^30E → / }), '30E direction');
+    const boxes = await sentido.getByRole('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    if (boxes.length !== 3) fail(`Expected Ambos and two directions, got ${boxes.length} buttons.`);
+    if (new Set(boxes.map((b) => Math.round(b.top))).size !== 1) fail(`Direction buttons are not in one row: tops ${boxes.map((b) => b.top).join(', ')}.`);
+    const short = boxes.filter((b) => b.height < 44);
+    if (short.length > 0) fail(`Direction buttons under 44 px: ${boxes.map((b) => b.height).join(', ')}.`);
+
+    // Sin desplazar: sin borde y, con contenido debajo, el degradado de abajo (data-at-end="false").
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false');
+    let edge = await scrollEdge(page);
+    if (edge.color !== 'rgba(0, 0, 0, 0)' || edge.atEnd !== 'false') fail(`Unscrolled Info: ${JSON.stringify(edge)}.`);
+    await page.locator('[data-surface] [data-radix-scroll-area-viewport]').evaluate((el) => el.scrollTo({ top: 40 }));
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'true', null, { timeout: 3_000 }).catch(() =>
+      fail('Scrolling Info by 40 px did not mark the fixed zone (data-scrolled).'),
+    );
+    await wait(250);
+    edge = await scrollEdge(page);
+    if (edge.width !== '1px' || edge.color === 'rgba(0, 0, 0, 0)') fail(`Fixed zone border after scrolling: ${JSON.stringify(edge)}.`);
+    await page.locator('[data-surface] [data-radix-scroll-area-viewport]').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await page.waitForFunction(() => document.querySelector('[data-surface] .scroll-fade-y')?.getAttribute('data-at-end') === 'true', null, { timeout: 3_000 }).catch(() =>
+      fail('At the end of Info the area is not marked data-at-end="true".'),
+    );
+    // Otra pestaña monta otra área, que parte arriba: la zona fija pierde el borde.
+    await page.getByRole('tab', { name: 'Recorrido' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false', null, { timeout: 3_000 }).catch(() =>
+      fail('The fixed zone kept its scrolled border after switching tabs.'),
+    );
+    // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
+    const fallback = await page.evaluate(() =>
+      [...document.styleSheets].some((sheet) => {
+        try {
+          return [...sheet.cssRules].some(
+            (rule) =>
+              rule instanceof CSSSupportsRule &&
+              /^not\s/.test(rule.conditionText) &&
+              /animation-timeline/.test(rule.conditionText) &&
+              [...rule.cssRules].some((r) => r instanceof CSSStyleRule && /\.scroll-fade-y\[data-at-end="?false"?\]/.test(r.selectorText) && /mask-image/.test(r.cssText)),
+          );
+        } catch {
+          return false;
+        }
+      }),
+    );
+    if (!fallback) fail('No @supports not (animation-timeline) fallback for .scroll-fade-y[data-at-end="false"].');
+
+    // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
+    await page.getByRole('tab', { name: 'Info' }).click();
+    const snap = () => surface(page).first().getAttribute('data-snap');
+    await railClearOfSheet(page, 'route sheet at half height');
+    let covered = await attributionCovered(page);
+    if (covered) fail(`Half-height sheet covers the map attribution: ${covered}.`);
+    await page.getByRole('button', { name: 'Expandir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Full sheet covers the map attribution: ${covered}.`);
+    await page.getByRole('button', { name: 'Reducir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
+    // La hoja baja con una transición de 300 ms: la manija se mide ya en su lugar.
+    await wait(450);
+    const handle = await page.getByRole('button', { name: 'Expandir panel' }).boundingBox();
+    if (!handle) fail('No sheet handle');
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 160, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(async () =>
+      fail(`Expected peek after a swipe down, got ${await snap()}`),
+    );
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Peeking sheet covers the map attribution: ${covered}.`);
+  }),
+);
+
+step('H2 Capas en el teléfono: sin manija que no se arrastra y sobre la atribución', () =>
+  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const dialog = await capas(page);
+    // Lo primero del panel es su encabezado (rótulo, «Capas» y «×»), no una manija.
+    const first = await dialog.evaluate((el) => {
+      const head = el.firstElementChild;
+      return head?.querySelector('h2')?.textContent ?? `${head?.tagName} aria-hidden=${head?.getAttribute('aria-hidden')}`;
+    });
+    if (first !== 'Capas') fail(`The mobile Capas panel starts with ${first}, not its header (a handle that does not drag?).`);
+    const covered = await attributionCovered(page, '[role="dialog"][aria-label="Capas del mapa"]');
+    if (covered) fail(`Mobile Capas covers the map attribution: ${covered}.`);
+  }),
+);
+
+step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos líneas, y la hoja y Capas sobre ella', () =>
+  withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
+    await visible(page.getByRole('group', { name: 'Sentido' }), 'route sheet at 280 px');
+    const box = await page.locator('.leaflet-control-attribution').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, height: r.height, overflow: el.scrollWidth - el.clientWidth };
+    });
+    if (box.left < 0 || box.right > 280 || box.overflow > 0) fail(`The map attribution is cut at 280 px: ${JSON.stringify(box)}.`);
+    await wait(450);
+    let covered = await attributionCovered(page);
+    if (covered) fail(`Half-height sheet covers the map attribution at 280 px: ${covered}.`);
+    await page.getByRole('button', { name: 'Expandir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Full sheet covers the map attribution at 280 px: ${covered}.`);
+    await goto(page, '/');
+    await capas(page);
+    covered = await attributionCovered(page, '[role="dialog"][aria-label="Capas del mapa"]');
+    if (covered) fail(`Mobile Capas covers the map attribution at 280 px: ${covered}.`);
+  }),
+);
+
+const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+/** Textos a la vista bajo 11 px, sin la atribución del mapa (Leaflet la deja en 10 px). */
+function smallText(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.body.querySelectorAll<HTMLElement>('*')].flatMap((el) => {
+      if (el.closest('.leaflet-control-attribution') || !el.checkVisibility()) return [];
+      const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      return ownText && size < 10.95 ? [`${size} px «${el.textContent?.trim().slice(0, 30)}»`] : [];
+    }),
+  );
+}
+
+step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async () => {
+  await withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const sheet = surface(page);
+    const label = sheet.getByText('Sentidos', { exact: true });
+    await visible(label, '"Sentidos" section label');
+    const [labelSize, rowSize] = [await fontSize(label), await fontSize(sheet.locator('li').getByText('Higueras', { exact: true }))];
+    if (labelSize !== 14 || labelSize < rowSize) fail(`Section label is ${labelSize} px; its row title "30Q → Higueras" is ${rowSize} px.`);
+    const aside = sheet.getByText(/^hoy, lunes$/).first();
+    const asideStyle = await aside.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return `${s.fontSize} ${s.fontVariantNumeric}`;
+    });
+    if (asideStyle !== '12px tabular-nums') fail(`Section label aside is "${asideStyle}" (expected 12px tabular-nums).`);
+  });
+  await withSession({ url: '/?lineas=24MF,401,421,L1,302&micros=gps&recarga=1' }, async ({ page }) => {
+    const badge = page.locator('[data-gps-line]').first().locator(':scope > :first-child');
+    await visible(badge, 'small route badge in the GPS detail');
+    const { size, minWidth } = await badge.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { size: parseFloat(s.fontSize), minWidth: parseFloat(s.minWidth) };
+    });
+    if (size !== 11 || minWidth !== 44) fail(`Small route badge is ${size} px with min-width ${minWidth} px (expected 11 and 44).`);
+    const counter = page.getByRole('button', { name: 'Capas del mapa' }).locator('span').filter({ hasText: /^\d+$/ });
+    await visible(counter, 'Capas counter with a layer on');
+    const counterBox = await counter.boundingBox();
+    if ((await fontSize(counter)) !== 11 || Math.round(counterBox?.height ?? 0) !== 18) {
+      fail(`Capas counter is ${await fontSize(counter)} px, ${counterBox?.height} px tall (expected 11 and 18).`);
+    }
+    const small = await smallText(page);
+    if (small.length > 0) fail(`Text under 11 px with the GPS detail open: ${small.join(', ')}`);
+  });
+  await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
+    const small = await smallText(page);
+    if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
+  });
+});
+
+// ── Accesibilidad ───────────────────────────────────────────────────────────
+
+async function waitForTitle(page: Page, test: (title: string) => boolean, label: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  let title = await page.title();
+  while (!test(title) && Date.now() < deadline) {
+    await wait(100);
+    title = await page.title();
+  }
+  if (!test(title)) fail(`${label}; document.title is "${title}"`);
+}
+
+step('A1 movimiento reducido: la ficha entra sin animación', () =>
+  withSession({}, async ({ page }) => {
+    // Segundos de animation-duration de la ficha recién abierta.
+    const duration = async () => {
+      await goto(page, '/?stop=gtfs-stop-37477');
+      const section = surface(page).locator('section').first();
+      await visible(section, 'stop sheet');
+      return section.evaluate((el) => {
+        const value = getComputedStyle(el).animationDuration;
+        return value.endsWith('ms') ? parseFloat(value) / 1000 : parseFloat(value);
+      });
+    };
+    const normal = await duration();
+    if (!(normal >= 0.1)) fail(`The sheet has no entry animation to reduce (${normal} s).`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await duration();
+    if (reduced > 0.00001) fail(`With reduced motion the sheet still animates for ${reduced * 1000} ms (max 0.01 ms).`);
+  }),
+);
+
+step('A2 título del documento: el paradero, la línea o el panel a la vista; el base sin ficha', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    await waitForTitle(page, (t) => t === BASE_TITLE, 'Expected the base title with no surface');
+    const stopName = GTFS_STOPS.find((stop) => stop.id === 'gtfs-stop-37477')?.name ?? fail('No GTFS stop 37477');
+    await goto(page, '/?stop=gtfs-stop-37477');
+    await waitForTitle(page, (t) => t === `${stopName} · ${BASE_TITLE}`, `Expected the title to start with "${stopName}"`);
+    await page.evaluate(() => history.back());
+    await noSurface(page, 'Back closes the stop');
+    await waitForTitle(page, (t) => t === BASE_TITLE, 'Expected the base title after Back');
+    // El nombre de la línea llega con el chunk diferido de micros; en el título va con lo que es.
+    await goto(page, '/?route=30QE');
+    await waitForTitle(page, (t) => t === `Recorrido 30Q/E · ${BASE_TITLE}`, 'Expected the route in the title');
+    await goto(page, '/?route=L1');
+    await waitForTitle(page, (t) => t === `Biotrén L1 · ${BASE_TITLE}`, 'Expected the Biotrén line in the title');
+    await goto(page, '/?panel=planificador');
+    await waitForTitle(page, (t) => t === `Planificador · ${BASE_TITLE}`, 'Expected the panel in the title');
+  }),
+);
+
+step('A3 avisos del mapa: una sola región viva, siempre montada, que solo cambia por dentro', () =>
+  withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
+    const live = page.locator('[role="status"][aria-live="polite"]');
+    await visible(page.locator('[data-micros-control]'), 'map overlay');
+    if ((await live.count()) !== 1) fail(`Expected one polite status region before any notice, found ${await live.count()}.`);
+    const handle = await live.elementHandle();
+    if (!handle) fail('No live region handle.');
+    if (!(await handle.evaluate((el) => el.hasAttribute('data-map-live') && el.textContent === ''))) {
+      fail('The polite status region is not the empty MapHints one.');
+    }
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'notice chip');
+    const same = await page.evaluate(
+      (el) =>
+        el.isConnected &&
+        el === document.querySelector('[role="status"][aria-live="polite"]') &&
+        /No hay permiso para usar tu ubicación/.test(el.textContent ?? ''),
+      handle,
+    );
+    if (!same) fail('The notice did not go through the same live region node.');
+    if ((await live.count()) !== 1) fail(`Expected one polite status region with a notice, found ${await live.count()}.`);
+    if ((await page.locator('[data-map-notice][role="status"]').count()) > 0) fail('The notice chip is a live region of its own.');
+    // Otro aviso con el mismo texto, en cola tras el primero: al cerrar el primero el texto no
+    // cambia, pero entra otro nodo a la región, y así se vuelve a anunciar.
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await wait(500);
+    await visible(page.locator('[data-my-location="error"]'), 'second denied attempt');
+    const first = await handle.evaluateHandle((el) => el.firstElementChild);
+    await page.locator('[data-map-notice]').getByRole('button', { name: 'Cerrar aviso' }).click();
+    await visible(page.locator('[data-map-notice]').filter({ hasText: /No hay permiso/ }), 'the second notice, same text');
+    await page
+      .waitForFunction(
+        ([el, before]) => !!el.firstElementChild && el.firstElementChild !== before && /No hay permiso/.test(el.textContent ?? ''),
+        [handle, first] as const,
+        { timeout: 5_000 },
+      )
+      .catch(() => fail('A second notice with the same text did not put a new node in the live region.'));
+  }),
+);
+
+step('A4 enlaces externos: GitHub de la cabecera y OSM de la terminal y del centro de atracción son enlaces a otra pestaña', () =>
+  withSession({ url: '/?terminal=osm-way-135488014' }, async ({ page }) => {
+    for (const [path, link, href, label] of [
+      [null, page.getByRole('banner').getByRole('link', { name: /GitHub/ }), /^https:\/\/github\.com\//, 'GitHub'],
+      [null, surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/135488014$/, 'terminal OSM'],
+      ['/?poi=osm-way-264669448', surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/264669448$/, 'POI OSM'],
+    ] as const) {
+      if (path) await goto(page, path);
+      await visible(link, `${label} link`);
+      const attrs = await link.evaluate((el) => ({
+        href: el.getAttribute('href') ?? '',
+        target: el.getAttribute('target'),
+        rel: el.getAttribute('rel') ?? '',
+        name: el.textContent ?? '',
+      }));
+      if (!href.test(attrs.href) || attrs.target !== '_blank' || !/noopener/.test(attrs.rel)) {
+        fail(`${label} link is not an external link to a new tab: ${JSON.stringify(attrs)}`);
+      }
+      if (!/\(abre en otra pestaña\)/.test(attrs.name)) fail(`${label} link does not say it opens another tab: "${attrs.name}"`);
+    }
+  }),
+);
+
+step('A5 al cerrar el buscador sin elegir, el foco vuelve al botón de la cabecera (Escape, fondo y ×)', async () => {
+  const backToButton = async (page: Page, how: string) => {
+    await gone(page.getByPlaceholder('Buscar recorridos, paraderos…'), `palette closed (${how})`);
+    await page
+      .waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Buscar recorrido o paradero', null, {
+        timeout: 5_000,
+      })
+      .catch(async () => {
+        const active = await page.evaluate(() => {
+          const el = document.activeElement;
+          return el ? `${el.tagName} ${el.getAttribute('aria-label') ?? ''}`.trim() : 'none';
+        });
+        fail(`After closing the palette (${how}) focus is on ${active}, not the search button.`);
+      });
+  };
+  await withSession({ url: '/' }, async ({ page }) => {
+    await openPalette(page);
+    await page.keyboard.press('Escape');
+    await backToButton(page, 'Escape');
+    await openPalette(page);
+    await page.mouse.click(12, 888);
+    await backToButton(page, 'backdrop');
+    // Al elegir, la ficha que se abre se queda con el foco.
+    await pickFromPalette(page, '30', /30Q\/E/);
+    await surfaceWith(page, /30Q\/E/, 'route picked from the palette');
+    await wait(400);
+    const onButton = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Buscar recorrido o paradero');
+    if (onButton) fail('Picking a result sent focus back to the search button instead of the sheet.');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await openPalette(page);
+    await page.getByRole('button', { name: 'Cerrar buscador' }).click();
+    await backToButton(page, '×');
+  });
+});
+
+step('A6 riel del mapa: «Centrar Gran Concepción» y «Mostrar mi ubicación» con íconos distintos', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const iconOf = (name: string) =>
+      page.getByRole('button', { name, exact: true }).locator('svg').first().getAttribute('class');
+    const recenter = (await iconOf('Centrar Gran Concepción')) ?? '';
+    const locate = (await iconOf('Mostrar mi ubicación')) ?? '';
+    const lucide = (cls: string) => cls.split(/\s+/).find((c) => c.startsWith('lucide-')) ?? '';
+    if (!lucide(recenter) || lucide(recenter) === lucide(locate) || /crosshair|locate/.test(lucide(recenter))) {
+      fail(`Recenter (${lucide(recenter)}) and my location (${lucide(locate)}) look alike.`);
+    }
+  }),
+);
+
 // ── Corrida ─────────────────────────────────────────────────────────────────
 
 const passed: string[] = [];
@@ -1656,7 +2976,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, services, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P4, services S1–S22, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

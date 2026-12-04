@@ -35,15 +35,18 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetai
             <Crosshair className="size-3.5" />
             Centrar en el mapa
           </Button>
-          <Button size="sm" variant="outline" onClick={() => window.open(osmUrl, '_blank', 'noopener')}>
-            <ExternalLink className="size-3.5" />
-            Ver en OSM
+          <Button asChild size="sm" variant="outline">
+            <a href={osmUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" aria-hidden />
+              Ver en OSM
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
           </Button>
           <WikiLinkButton kind="terminal" terminalId={terminal.id} />
         </div>
       }
     >
-      <div className="space-y-2 rounded-md border bg-card p-2.5 text-sm">
+      <dl className="divide-y text-sm">
         <Row label="Red">
           {terminal.network ? (
             <Badge variant="secondary" className="font-mono">{terminal.network}</Badge>
@@ -57,7 +60,7 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetai
         <Row label="OSM ID">
           <span className="font-mono text-[11px] text-muted-foreground">{terminal.osmId}</span>
         </Row>
-      </div>
+      </dl>
 
       <Notice>
         Datos extraídos de OpenStreetMap. La cobertura depende de los aportes
@@ -69,9 +72,9 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetai
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[12px] text-muted-foreground">{label}</span>
-      <span className="text-right text-sm">{children}</span>
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dd className="text-right text-sm">{children}</dd>
     </div>
   );
 }

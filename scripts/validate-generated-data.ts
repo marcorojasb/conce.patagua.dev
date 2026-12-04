@@ -14,13 +14,13 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-const missingSchedule = warnings.filter((warning) => warning.title === 'Ruta GTFS sin bucket horario');
-const otherWarnings = warnings.filter((warning) => warning.title !== 'Ruta GTFS sin bucket horario');
+const missingSchedule = warnings.filter((warning) => warning.title === 'Sentido GTFS sin horario');
+const otherWarnings = warnings.filter((warning) => warning.title !== 'Sentido GTFS sin horario');
 if (missingSchedule.length > 0) {
   console.warn(
-    `Warning: ${missingSchedule.length} GTFS routes have no schedule bucket (sample: ${missingSchedule
+    `Warning: ${missingSchedule.length} GTFS directions have no schedule (sample: ${missingSchedule
       .slice(0, 10)
-      .map((warning) => warning.detail.split(' aparece')[0])
+      .map((warning) => warning.detail.split(' es un sentido')[0])
       .join(', ')}).`,
   );
 }

@@ -56,3 +56,12 @@ export function chileDate(date: Date): string {
   const parts = Object.fromEntries(chileDateFormatter.formatToParts(date).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
+
+/** Meses abreviados de las fechas cortas ("1 dic", "14-oct-2026"), sin punto como en el wiki. */
+export const MONTH_ABBREVIATIONS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** "2026-12-01" → "1-12-2026", como se escriben las fechas de un cronograma en el visor. */
+export function formatIsoDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${Number(d)}-${m}-${y}`;
+}

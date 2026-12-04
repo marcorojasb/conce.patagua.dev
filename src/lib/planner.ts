@@ -45,3 +45,9 @@ export function findRoutes(
   matches.sort((a, b) => a.totalDistance - b.totalDistance);
   return matches;
 }
+
+/** Entre qué líneas se buscó, con «Solo las del mapa»: «la única línea del mapa», «las 3 líneas del mapa». */
+export function plannerPoolLabel(linesOnMap: number): string {
+  if (linesOnMap === 0) return 'ninguna línea del mapa';
+  return linesOnMap === 1 ? 'la única línea del mapa' : `las ${linesOnMap} líneas del mapa`;
+}

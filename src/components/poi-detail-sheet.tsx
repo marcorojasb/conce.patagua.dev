@@ -7,6 +7,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
@@ -82,9 +83,12 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
             <Crosshair className="size-3.5" />
             Centrar en el mapa
           </Button>
-          <Button size="sm" variant="outline" onClick={() => window.open(osmUrl, '_blank', 'noopener')}>
-            <ExternalLink className="size-3.5" />
-            Ver en OSM
+          <Button asChild size="sm" variant="outline">
+            <a href={osmUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" aria-hidden />
+              Ver en OSM
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
           </Button>
         </div>
       }
@@ -99,35 +103,29 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
             todas las líneas, no solo en las que tienes en el mapa.
           </Notice>
         ) : (
-          <div className="space-y-1.5">
-            {nearby.slice(0, 20).map(({ route, minDistance }) => {
-              const Icon = ROUTE_TYPES[route.type].Icon;
-              return (
-                <button
-                  key={route.id}
-                  type="button"
-                  onClick={() => onSelectRoute(route.id)}
-                  className="flex w-full items-center gap-2 rounded-md border bg-card p-2.5 text-left transition-colors hover:bg-accent focus-ring"
-                >
-                  <RouteBadge code={routePillCode(route)} color={route.color} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{routeShortName(route)}</div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Icon className="size-[11px]" />
+          <>
+            <List className="-mt-1">
+              {nearby.slice(0, 20).map(({ route, minDistance }) => {
+                const Icon = ROUTE_TYPES[route.type].Icon;
+                return (
+                  <ListRow key={route.id} onClick={() => onSelectRoute(route.id)}>
+                    <RouteBadge code={routePillCode(route)} color={route.color} />
+                    <ListRowText title={routeShortName(route)}>
+                      <Icon className="size-[11px] shrink-0" />
                       {ROUTE_TYPES[route.type].short}
                       <span aria-hidden>·</span>
-                      <span className="tabular-nums">{Math.round(minDistance)} m</span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+                      <span>{Math.round(minDistance)} m</span>
+                    </ListRowText>
+                  </ListRow>
+                );
+              })}
+            </List>
             {nearby.length > 20 && (
-              <div className="pt-1 text-center text-[11px] text-muted-foreground">
+              <p className="pt-1 text-center text-[11px] text-muted-foreground">
                 + {nearby.length - 20} recorridos más
-              </div>
+              </p>
             )}
-          </div>
+          </>
         )}
       </div>
 

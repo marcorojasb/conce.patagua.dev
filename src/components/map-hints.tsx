@@ -5,6 +5,11 @@
 // del planificador que quedaron en el mapa con el planificador cerrado y el
 // aviso del momento ("Deshacer", enlaces que no existen). Ninguno se pierde
 // en silencio y todo lo que queda puesto se puede quitar desde aquí.
+//
+// Los lectores de pantalla oyen el aviso del momento por una región viva que
+// está siempre montada y solo cambia lo de adentro: una que aparece ya con el
+// texto puesto (o con otra key) muchas veces no se anuncia. Adentro, un nodo
+// por aviso: dos seguidos con el mismo texto también se anuncian.
 
 import { useSyncExternalStore } from 'react';
 import { Clock, Crosshair, MapPin, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
@@ -52,82 +57,90 @@ export function MapHints({
   notice,
   onDismissNotice,
 }: MapHintsProps) {
-  if (!operatingFilter && !paraderosZoom && !pick && !plannerPoints && !notice) return null;
+  const live = (
+    <div role="status" aria-live="polite" aria-atomic="true" data-map-live className="sr-only">
+      {notice && <span key={notice.id}>{notice.text}</span>}
+    </div>
+  );
+  if (!operatingFilter && !paraderosZoom && !pick && !plannerPoints && !notice) return live;
   return (
-    <div className="flex max-w-full flex-col items-start gap-1.5">
-      {pick && (
-        <div
-          role="status"
-          data-map-hint="pick"
-          className={cn(CHIP, 'border-foreground bg-foreground text-background')}
-        >
-          <Crosshair className="size-4 shrink-0" />
-          <span className="min-w-0 font-medium">
-            Toca el mapa para elegir {pick.target === 'a' ? 'el origen' : 'el destino'}
-          </span>
-          <button
-            type="button"
-            onClick={pick.onCancel}
-            className="-my-1.5 inline-flex min-h-10 shrink-0 items-center rounded-md border border-background/30 px-2.5 font-medium transition-colors hover:bg-background/15 focus-ring md:min-h-8"
+    <>
+      {live}
+      <div className="flex max-w-full flex-col items-start gap-1.5">
+        {pick && (
+          <div
+            role="status"
+            data-map-hint="pick"
+            className={cn(CHIP, 'border-foreground bg-foreground text-background')}
           >
-            Cancelar
-          </button>
-        </div>
-      )}
-      {operatingFilter && (
-        <div className={CHIP} data-map-hint="operating">
-          <Clock className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0">
-            Operando ahora ·{' '}
-            {operatingFilter.hiddenCount === 0
-              ? 'ninguna línea oculta'
-              : operatingFilter.hiddenCount === 1
-                ? '1 línea oculta'
-                : `${operatingFilter.hiddenCount} líneas ocultas`}
-          </span>
-          <button type="button" onClick={operatingFilter.onClear} className={CHIP_ACTION}>
-            Quitar
-          </button>
-        </div>
-      )}
-      {paraderosZoom && <ParaderosZoomChip onZoomIn={paraderosZoom.onZoomIn} />}
-      {plannerPoints && (
-        <div className={CHIP} data-map-hint="planner-points">
-          <RouteIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0">Puntos A/B del planificador</span>
-          <button type="button" onClick={plannerPoints.onOpen} className={CHIP_ACTION}>
-            Ver
-          </button>
-          <button type="button" onClick={plannerPoints.onClear} className={CHIP_ACTION}>
-            Quitar
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div key={notice.id} role="status" data-map-notice className={cn(CHIP, 'animate-fade-in pr-0.5')}>
-          <span className="min-w-0">{notice.text}</span>
-          {notice.action && (
+            <Crosshair className="size-4 shrink-0" />
+            <span className="min-w-0 font-medium">
+              Toca el mapa para elegir {pick.target === 'a' ? 'el origen' : 'el destino'}
+            </span>
             <button
               type="button"
-              onClick={() => {
-                notice.action?.run();
-                onDismissNotice();
-              }}
-              className={CHIP_ACTION}
+              onClick={pick.onCancel}
+              className="-my-1.5 inline-flex min-h-10 shrink-0 items-center rounded-md border border-background/30 px-2.5 font-medium transition-colors hover:bg-background/15 focus-ring md:min-h-8"
             >
-              {notice.action.label}
+              Cancelar
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onDismissNotice}
-            aria-label="Cerrar aviso"
-            className="-my-1.5 grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:size-8"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+        {operatingFilter && (
+          <div className={CHIP} data-map-hint="operating">
+            <Clock className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              Operando ahora ·{' '}
+              {operatingFilter.hiddenCount === 0
+                ? 'ninguna línea oculta'
+                : operatingFilter.hiddenCount === 1
+                  ? '1 línea oculta'
+                  : `${operatingFilter.hiddenCount} líneas ocultas`}
+            </span>
+            <button type="button" onClick={operatingFilter.onClear} className={CHIP_ACTION}>
+              Quitar
+            </button>
+          </div>
+        )}
+        {paraderosZoom && <ParaderosZoomChip onZoomIn={paraderosZoom.onZoomIn} />}
+        {plannerPoints && (
+          <div className={CHIP} data-map-hint="planner-points">
+            <RouteIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">Puntos A/B del planificador</span>
+            <button type="button" onClick={plannerPoints.onOpen} className={CHIP_ACTION}>
+              Ver
+            </button>
+            <button type="button" onClick={plannerPoints.onClear} className={CHIP_ACTION}>
+              Quitar
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div key={notice.id} data-map-notice className={cn(CHIP, 'animate-fade-in pr-0.5')}>
+            <span className="min-w-0">{notice.text}</span>
+            {notice.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  notice.action?.run();
+                  onDismissNotice();
+                }}
+                className={CHIP_ACTION}
+              >
+                {notice.action.label}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onDismissNotice}
+              aria-label="Cerrar aviso"
+              className="-my-1.5 grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:size-8"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

@@ -20,6 +20,16 @@
     --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
+    /* --destructive es el relleno del botón; como texto o ícono sobre el fondo
+       queda bajo AA (3,8:1 en claro, 2:1 en oscuro). text-destructive lee
+       este (tailwind.config.js). */
+    --destructive-text: 0 72% 45%;
+    /* Opción elegida de SegmentedControl y pestaña activa, sobre el riel
+       --muted. En claro, blanco; en oscuro un gris que se despega del riel
+       (en oscuro --muted y --accent son el mismo gris). -muted es el texto
+       secundario dentro de la elegida (AA sobre ella en ambos temas). */
+    --control-selected: 0 0% 100%;
+    --control-selected-muted: 240 3.8% 46.1%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* Darkened from `240 5% 64.9%` (~2.6:1 against white, failed WCAG 1.4.11
@@ -56,6 +66,9 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
+    --destructive-text: 0 84% 70%;
+    --control-selected: 240 5.2% 33.9%;
+    --control-selected-muted: 240 4.9% 83.9%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
@@ -83,6 +96,20 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
+  }
+}
+
+/* Movimiento reducido: entradas, transiciones y desplazamientos suaves pasan
+   al instante (el mapa ya vuela sin animar: conce-map.tsx). Los
+   indicadores de carga quedan quietos: cada uno lleva su texto o aria-label. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -128,7 +155,7 @@
      ya se bajó, abajo solo cuando queda contenido, y si no hay scroll no se
      difumina nada. La versión anterior era una máscara fija que tapaba los
      primeros 16 px aunque no hubiera nada que desplazar. Navegadores sin
-     scroll-driven animations quedan sin difuminado. */
+     scroll-driven animations usan el respaldo de abajo. */
   @supports (animation-timeline: scroll()) {
     .scroll-fade-y {
       timeline-scope: --scroll-fade-y;
@@ -151,6 +178,16 @@
     }
     .scroll-fade-y > [data-radix-scroll-area-viewport] {
       scroll-timeline: --scroll-fade-y y;
+    }
+  }
+  /* Respaldo (Safari, Firefox): en los paneles, FloatingInfoPanel marca el
+     área con data-at-end al desplazarse y al cambiar de alto, y abajo se
+     difumina solo mientras queda contenido. Arriba lo marca el borde de la
+     zona fija ([data-scroll-edge][data-scrolled]). */
+  @supports not (animation-timeline: scroll()) {
+    .scroll-fade-y[data-at-end='false'] {
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
     }
   }
 }
@@ -296,10 +333,19 @@
     0 0 0 2px hsl(var(--background)),
     0 0 0 4px hsl(var(--ring));
 }
+:root {
+  /* Una línea de 10 px (en el teléfono la parte larga se oculta, abajo). */
+  --map-attribution-h: 14px;
+  /* La hoja móvil y Capas se apoyan sobre la atribución en vez de taparla a
+     medias. BasemapLayer mide su alto (--map-attribution-block): en una
+     pantalla de menos de ~320 px ocupa dos líneas. */
+  --sheet-bottom: calc(var(--map-attribution-block, var(--map-attribution-h)) + env(safe-area-inset-bottom));
+}
 .leaflet-control-attribution {
   background: hsl(var(--background) / 0.85) !important;
   color: hsl(var(--muted-foreground)) !important;
   font-size: 10px !important;
+  line-height: var(--map-attribution-h) !important;
   border-top-left-radius: 6px;
 }
 .leaflet-control-attribution a {

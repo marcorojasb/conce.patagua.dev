@@ -10,6 +10,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ExternalLink, Loader2, MapPin, ShieldCheck, Wallet } from 'lucide-react';
+import { PaymentTimeline } from '@/components/payment-timeline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
@@ -17,6 +18,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
+import { useClock } from '@/hooks/use-clock';
 import {
   BUSAPP_APP_LINKS,
   BUSAPP_BALANCE_PAGE,
@@ -113,6 +115,8 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
   const [editing, setEditing] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ status: 'idle' });
   const [canLookup, setCanLookup] = useState(false);
+  // El día de la marcha blanca cambia a medianoche: con el panel abierto basta un tic por minuto.
+  const now = useClock(60_000);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,6 +139,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
   return (
     <div className="space-y-4 text-[12px]" data-busapp-card={card ? 'set' : 'empty'}>
+      <PaymentTimeline now={new Date(now)} />
       <section aria-label="Tu tarjeta">
         {/* Con el formulario a la vista, su rótulo ("Número de la tarjeta") hace de título. */}
         {!showForm && <SectionLabel>Tu tarjeta</SectionLabel>}
@@ -386,7 +391,7 @@ function BalanceBlock({
         <div className="space-y-1.5">
           <Button type="button" variant="outline" size="sm" onClick={onLookup} disabled={lookup.status === 'loading'}>
             {lookup.status === 'loading' && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-            Consultar saldo
+            {lookup.status === 'loading' ? 'Consultando…' : 'Consultar saldo'}
           </Button>
           {lookup.status === 'error' && <p className="text-[11px] leading-snug">{LOOKUP_ERROR_TEXT[lookup.error]}</p>}
         </div>

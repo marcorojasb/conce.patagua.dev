@@ -28,6 +28,30 @@ describe('routeFare', () => {
     });
   });
 
+  it('Tomé: validar al subir y al bajar, a la vista solo con pago electrónico', () => {
+    const tome = { type: 'micro', network: 'Interurbano Tomé' } as const;
+    expect(routeFare(tome, 'mixed').validation).toMatch(/valida al subir y otra vez al bajar/);
+    expect(routeFare(tome, 'electronic').validation).toMatch(/valida al subir y otra vez al bajar/);
+    expect(routeFare(tome, 'cash-only').validation).toBeNull();
+    expect(routeFare(tome, 'mixed').note).not.toMatch(/valida/);
+    expect(routeFare({ type: 'micro', network: 'Urbano' }, 'mixed').validation).toBeNull();
+  });
+
+  it('las fechas de las notas van con el guion común (se buscan y se copian tal cual)', () => {
+    // fare-card las envuelve en un span sin cortes de línea: no hacen falta guiones especiales.
+    const networks = [
+      { type: 'micro', network: 'Urbano' },
+      { type: 'biotren', network: 'Biotrén' },
+      { type: 'micro', network: 'Interurbano Santa Juana' },
+      { type: 'micro', network: 'Interurbano Tomé' },
+      { type: 'micro', network: 'Interurbano Lota' },
+    ] as const;
+    for (const route of networks) expect(routeFare(route, 'mixed').note).not.toContain('\u2011');
+    expect(routeFare(networks[0], 'mixed').note).toContain('vigente desde el 23-feb-2025');
+    expect(routeFare(networks[1], 'mixed').note).toContain('desde el 2-ene-2026');
+    expect(routeFare(networks[3], 'mixed').note).toContain('reajuste del 23-feb-2025');
+  });
+
   it('formatea pesos chilenos', () => {
     expect(formatClp(URBAN_FARES.adult.amount)).toBe('$580');
     expect(formatClp(25_000)).toBe('$25.000');

@@ -10,7 +10,9 @@ import {
   lineOperatorName,
   matchGroupQuery,
   matchesRouteQuery,
+  rankRoutes,
   routeCodeKey,
+  routeMatchScore,
   routeDirectionsLabel,
   routeGroupContext,
   routePillCode,
@@ -43,7 +45,7 @@ describe('routeShortName', () => {
       routeShortName({ code: '10AN', name, directions: [direction(1, 'Los Bloques'), direction(0, 'Centinela')] }),
     ).toBe('Centinela ↔ Los Bloques');
     expect(routeShortName({ code: '70F', name: 'Las Bahías 70F - Nonguén', directions: [direction(1, 'Nonguén')] })).toBe(
-      'hacia Nonguén',
+      'Hacia Nonguén',
     );
   });
 
@@ -246,6 +248,12 @@ describe('routeShortName y routeDirectionsLabel con el GTFS', () => {
     expect(routeShortName(byRef('401'))).toBe('Concepción ↔ Tomé');
   });
 
+  it('con un solo sentido la fila empieza con mayúscula; la frase con el código, no', () => {
+    expect(byRef('401Y').directions).toHaveLength(1);
+    expect(routeShortName(byRef('401Y'))).toMatch(/^Hacia /);
+    expect(routeDirectionsLabel(byRef('401Y'))).toMatch(/^401Y hacia /);
+  });
+
   it('dice lo que muestra cada letrero', () => {
     expect(routeDirectionsLabel(byRef('10AN'))).toBe('10A hacia Centinela, 10N hacia Los Bloques');
     expect(routeDirectionsLabel(byRef('80H'))).toBe('80H hacia Hualqui');
@@ -376,9 +384,10 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(chiguayante).toContain('18:closed');
     // La 80L sale de Chiguayante y lo dice su nombre oficial: va suelta.
     expect(chiguayante).toContain('80:80L');
-    // Los de la 30 que dicen "Penco" en el letrero van sueltos; en las demás
-    // ninguno lo dice (la 62 va a Lirquén, la 50 a Cosmito) y van cerradas.
-    expect(summary('penco')).toEqual(['17:closed', '30:30MB,30NC,30QE', '31:closed', '32:closed', '50:closed', '62:closed']);
+    // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero; en
+    // las demás ninguno lo dice (la 62 va a Lirquén, la 50 a Cosmito) y van
+    // cerradas, después, en orden de número.
+    expect(summary('penco')).toEqual(['30:30MB,30NC,30QE', '17:closed', '31:closed', '32:closed', '50:closed', '62:closed']);
   });
 
   it('una comuna muestra sueltos los recorridos cuyo letrero la nombra', () => {
@@ -446,5 +455,36 @@ describe('matchesRouteQuery con los nombres curados (también ⌘K)', () => {
     expect(matchesRouteQuery(byRef('43JT'), 'hualpencillo')).toBe(true);
     expect(matchesRouteQuery(byRef('10AN'), 'bloques')).toBe(true);
     expect(matchesRouteQuery(byRef('10AN'), 'loques')).toBe(false);
+  });
+});
+
+describe('routeMatchScore y rankRoutes (orden de ⌘K)', () => {
+  const ranked = (query: string) => rankRoutes(GTFS, query).map((r) => routePillCode(r));
+
+  it('el número de la línea exacto va antes que los códigos que empiezan igual', () => {
+    // En el GTFS la 302 y la 304 vienen antes que la 30: sin orden salían primero.
+    expect(GTFS.findIndex((r) => r.code === '302')).toBeLessThan(GTFS.findIndex((r) => r.code === '30QE'));
+    const thirty = ranked('30');
+    expect(thirty.slice(0, 4).sort()).toEqual(['30M/B', '30N/C', '30Q/E', '30R/D']);
+    expect(thirty.indexOf('302')).toBeGreaterThan(3);
+    expect(thirty.indexOf('304')).toBeGreaterThan(3);
+    expect(ranked('línea 30').slice(0, 4).sort()).toEqual(['30M/B', '30N/C', '30Q/E', '30R/D']);
+  });
+
+  it('una variante va primero; la empresa, al encontrar su línea', () => {
+    expect(ranked('30E')[0]).toBe('30Q/E');
+    const lactea = rankRoutes(GTFS, 'via lactea');
+    expect(lactea.length).toBeGreaterThan(0);
+    expect(lineFamily(lactea[0].code)).toBe('10');
+  });
+
+  it('cada nivel: número, código, letrero o destino, empresa', () => {
+    const byCode = (code: string) => GTFS.find((r) => r.code === code)!;
+    expect(routeMatchScore(byCode('30QE'), '30')).toBe(0);
+    expect(routeMatchScore(byCode('302'), '30')).toBe(1);
+    expect(routeMatchScore(byCode('302'), 'lota')).toBe(2);
+    expect(routeMatchScore(byCode('401'), 'transportes tome')).toBe(3);
+    expect(routeMatchScore(byCode('302'), '2')).toBeNull();
+    expect(routeMatchScore(byCode('302'), '')).toBe(0);
   });
 });

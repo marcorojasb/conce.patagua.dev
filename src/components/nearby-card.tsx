@@ -32,6 +32,7 @@ import { dismissNearby, getNearby, NEARBY_RADIUS_M, subscribeNearby, walkingMinu
 import { nearestPoints } from '@/lib/nearest-stop';
 import { loadRechargeData, rechargeDataNow, tidyAddress, type RechargeData } from '@/lib/recharge-points';
 import { cn } from '@/lib/utils';
+import { nearbyPassLabel } from '@/lib/vehicle-labels';
 import type { LatLng } from '@/types/ui-contracts';
 
 const RECHARGE_RADIUS_M = 3_000;
@@ -186,10 +187,11 @@ interface LineArrivals {
 }
 
 /**
- * Las próximas micros del paradero más cercano según la fuente en vivo,
- * agrupadas por línea ("62H 1, ~6 min"): en verde las que vienen con GPS, con
- * "~" las que la fuente da sin GPS. Si la fuente está caída o no está
- * activada no se dice nada: la ficha del paradero lo explica.
+ * Las próximas micros del paradero más cercano según la fuente en vivo, una
+ * por una con la insignia de su línea ([62H] 1 min, [62H] ~6 min): en verde
+ * las que vienen con GPS, con "~" las que la fuente da sin GPS, y la leyenda
+ * al pie. Si la fuente está caída o no está activada no se dice nada: la
+ * ficha del paradero lo explica.
  */
 function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
@@ -213,6 +215,14 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
         lines.push({ code, color: match?.route.color ?? NEUTRAL_COLOR, arrivals: [arrival] });
       }
     }
+    // Las que esperan en la cabecera van con su hora de salida, no con los
+    // minutos que les da la fuente (ver tripDeparture).
+    const passes = lines.flatMap((line) =>
+      line.arrivals.map((arrival, i) => ({ line, arrival, i, departure: departureLabel(arrival, now) })),
+    );
+    // La leyenda solo explica las marcas que se ven.
+    const showsGps = !stale && passes.some((p) => !p.departure && p.arrival.realtime);
+    const showsEstimate = passes.some((p) => !p.departure && !p.arrival.realtime);
     return (
       <div
         className="flex items-start gap-2 px-2 pb-1.5 text-[12px] leading-6"
@@ -220,44 +230,47 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
         aria-label="Próximas micros en este paradero"
       >
         <Radio className={cn('mt-1.5 size-3 shrink-0', stale ? 'text-stale' : 'text-live')} aria-hidden />
-        <ul className="flex min-w-0 flex-wrap gap-x-3">
-          {lines.map((line) => (
-            <li key={line.code} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <RouteBadge size="sm" code={line.code} color={line.color} />
-              <span className="tabular-nums">
-                {line.arrivals.map((arrival, i) => {
-                  const minutes = minutesUntil(arrival, now);
-                  // Las que esperan en la cabecera van con su hora de salida, no
-                  // con los minutos que les da la fuente (ver tripDeparture).
-                  const departure = departureLabel(arrival, now);
-                  const next = line.arrivals[i + 1];
-                  const unit = !departure && minutes > 0 && (!next || departureLabel(next, now) != null);
-                  return (
-                    <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
-                      {i > 0 && ', '}
-                      {departure ? (
-                        <span data-realtime="waiting" className="font-semibold text-foreground">
-                          en cabecera, {departure}
-                        </span>
-                      ) : (
-                        <span
-                          data-realtime={arrival.realtime ? 'gps' : 'estimate'}
-                          className={cn('font-semibold', arrival.realtime && !stale ? 'text-live' : 'text-foreground')}
-                        >
-                          {arrival.realtime ? '' : '~'}
-                          {minutes === 0 ? 'ahora' : minutes}
-                        </span>
-                      )}
-                      {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
-                      {unit && <span className="text-muted-foreground"> min</span>}
-                    </span>
-                  );
-                })}
-              </span>
-            </li>
-          ))}
-          {stale && view.ageMs != null && <li className="text-muted-foreground">dato de {formatAge(view.ageMs)}</li>}
-        </ul>
+        <div className="min-w-0">
+          <ul className="flex flex-wrap gap-x-3">
+            {passes.map(({ line, arrival, i, departure }) => {
+              const label = nearbyPassLabel({ minutes: minutesUntil(arrival, now), realtime: arrival.realtime, departure });
+              return (
+                <li
+                  key={`${line.code}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <RouteBadge size="sm" code={line.code} color={line.color} />
+                  <span
+                    data-realtime={departure ? 'waiting' : arrival.realtime ? 'gps' : 'estimate'}
+                    className={cn(
+                      'font-semibold tabular-nums',
+                      !departure && arrival.realtime && !stale ? 'text-live' : 'text-foreground',
+                    )}
+                  >
+                    {label}
+                  </span>
+                  {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+                </li>
+              );
+            })}
+            {stale && view.ageMs != null && <li className="text-muted-foreground">dato de {formatAge(view.ageMs)}</li>}
+          </ul>
+          {(showsGps || showsEstimate) && (
+            <p className="text-[11px] leading-4 text-muted-foreground" aria-hidden>
+              {showsGps && (
+                <>
+                  <span className="font-semibold text-live">verde</span>: con GPS
+                </>
+              )}
+              {showsGps && showsEstimate && ' · '}
+              {showsEstimate && (
+                <>
+                  <span className="font-semibold text-foreground">~</span>: sin GPS
+                </>
+              )}
+            </p>
+          )}
+        </div>
       </div>
     );
   }

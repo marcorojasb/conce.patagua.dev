@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 // El texto va siempre en foreground (AA en ambos temas); el tono lo dan el
-// borde, el fondo y el ícono con los tokens semánticos (--stale, --live).
+// borde, el fondo y el ícono con los tokens semánticos (--stale, --live y, en
+// el ícono de danger, --destructive-text vía text-destructive).
 const TONES = {
   muted: 'border bg-muted/40 text-muted-foreground',
   warning: 'border border-stale/30 bg-stale/10 text-foreground [&_svg]:text-stale',

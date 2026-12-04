@@ -10,15 +10,11 @@
 
 import L from 'leaflet';
 import { hideMapTooltip, setMapTooltipEnabled, showMapTooltip } from '@/components/map/map-tooltip';
+import { VEHICLE_SECONDARY } from '@/lib/vehicle-labels';
 import type { LatLng, MapVehicle } from '@/types/ui-contracts';
 
 const IGNORED_TARGETS = '.leaflet-marker-pane, .leaflet-popup-pane, .leaflet-control-container';
 const CLICK_SLOP_PX = 6;
-
-export const VEHICLE_SECONDARY = {
-  estimate: 'Estimada según el programa · no es GPS',
-  gps: 'GPS en vivo · Transapp/DTPR, no oficial',
-} as const;
 
 export interface MapInteractionHandlers {
   onPick: (point: LatLng) => void;

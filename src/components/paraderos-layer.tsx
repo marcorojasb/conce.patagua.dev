@@ -69,7 +69,7 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
       });
       bindMapTooltip(marker, map, () => ({
         primary: p.name ?? 'Paradero',
-        secondary: 'Paradero · toca para ver llegadas',
+        secondary: 'Paradero · ver llegadas',
         at: [p.lat, p.lng],
       }));
       markers.set(p.id, marker);

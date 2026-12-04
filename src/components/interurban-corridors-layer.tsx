@@ -77,7 +77,7 @@ export const InterurbanCorridorsLayer = memo(function InterurbanCorridorsLayer({
           lng={c.anchor[1]}
           icon={corridorIcon(c, c.id === selectedId)}
           title={c.title}
-          subtitle={`${c.subtitle} · toca para ver el corredor`}
+          subtitle={`${c.subtitle} · ver el corredor`}
           kind="corridor"
           id={c.id}
           actions={actions}

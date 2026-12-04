@@ -24,6 +24,11 @@ interface CommandDialogProps extends React.ComponentProps<typeof Dialog> {
   description?: string;
   /** false cuando quien llama ya filtró los ítems (cmdk no vuelve a filtrar ni ordenar). */
   shouldFilter?: boolean;
+  /** Clases extra del DialogContent (la paleta lo lleva a pantalla completa en el teléfono). */
+  contentClassName?: string;
+  onOpenAutoFocus?: React.ComponentProps<typeof DialogContent>['onOpenAutoFocus'];
+  /** Sin DialogTrigger, Radix deja el foco en BODY al cerrar: quien llama dice adónde vuelve. */
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
 }
 
 export function CommandDialog({
@@ -31,11 +36,18 @@ export function CommandDialog({
   title = 'Buscar',
   description = 'Buscar recorridos y paraderos',
   shouldFilter,
+  contentClassName,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: CommandDialogProps) {
   return (
     <Dialog {...props}>
-      <DialogContent className="overflow-hidden p-0">
+      <DialogContent
+        className={cn('overflow-hidden p-0', contentClassName)}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
         <Command shouldFilter={shouldFilter} className="bg-transparent [&_[cmdk-item]_svg]:size-4">
@@ -96,7 +108,7 @@ export const CommandGroup = React.forwardRef<
     ref={ref}
     className={cn(
       'overflow-hidden p-1 text-foreground',
-      // Encabezado de grupo con la receta de SectionLabel.
+      // Encabezado de grupo en 12 px y gris, menos destacado que los resultados: no es la receta de SectionLabel (14 px).
       '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
       className,
     )}
@@ -125,7 +137,7 @@ CommandItem.displayName = CommandPrimitive.Item.displayName;
 export function CommandShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
-      className={cn('ml-auto text-xs tracking-widest text-muted-foreground', className)}
+      className={cn('ml-auto text-xs text-muted-foreground', className)}
       {...props}
     />
   );

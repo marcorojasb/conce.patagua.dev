@@ -8,6 +8,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { useStickyState } from '@/hooks/use-sticky-state';
 import {
   buildDataQualityReport,
+  type DataQualityCategory,
   type DataQualityIssue,
   type DataQualitySeverity,
   type FixedIntervalRouteRow,
@@ -22,6 +23,14 @@ const SEVERITY_LABEL: Record<DataQualitySeverity, string> = {
   error: 'Errores',
   warning: 'Alertas',
   info: 'Info',
+};
+
+const CATEGORY_LABEL: Record<DataQualityCategory, string> = {
+  routes: 'Recorridos',
+  stops: 'Paraderos',
+  schedules: 'Horarios',
+  geometry: 'Trazado',
+  simulation: 'Simulación',
 };
 
 const SEVERITY_TONE: Record<DataQualitySeverity, string> = {
@@ -44,15 +53,15 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
   return (
     <div className="space-y-3">
       <p className="text-[12px] leading-snug text-muted-foreground">
-        Diagnóstico generado desde datasets locales: trazados, paraderos, horarios
-        y cobertura de simulación. Las alertas no siempre son bugs: algunas indican
-        datos fuente aproximados que el visor corrige en runtime.
+        Diagnóstico de los datos que trae el visor: trazados, paraderos, horarios y
+        cobertura de la simulación. Las alertas no siempre son errores: algunas marcan
+        datos de la fuente aproximados que el visor corrige al cargar.
       </p>
 
       <div className="grid grid-cols-3 gap-2">
-        <StatTile compact label="rutas" value={report.routeCount.toLocaleString('es-CL')} />
-        <StatTile compact label="paraderos" value={report.stopCount.toLocaleString('es-CL')} />
-        <StatTile compact label="simulables" value={report.simulatedRouteCount.toLocaleString('es-CL')} />
+        <StatTile compact label="Recorridos" value={report.routeCount.toLocaleString('es-CL')} />
+        <StatTile compact label="Paraderos" value={report.stopCount.toLocaleString('es-CL')} />
+        <StatTile compact label="Simulables" value={report.simulatedRouteCount.toLocaleString('es-CL')} />
       </div>
 
       <ProgramList programs={report.programs} onSelectRoute={onSelectRoute} />
@@ -193,7 +202,7 @@ function IssueRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{issue.title}</span>
-            <StatusChip tone="muted">{issue.category}</StatusChip>
+            <StatusChip tone="muted">{CATEGORY_LABEL[issue.category]}</StatusChip>
           </div>
           <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
             {issue.detail}

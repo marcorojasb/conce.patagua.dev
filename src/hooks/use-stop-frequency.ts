@@ -3,7 +3,6 @@
 // frequency; subsequent reads are synchronous against the cached map.
 
 import { useEffect, useReducer } from 'react';
-import { chileClock } from '@/lib/chile-time';
 
 let freqPromise: Promise<Record<string, number[]>> | null = null;
 function load(): Promise<Record<string, number[]>> {
@@ -46,13 +45,6 @@ function frequencyReducer(state: FrequencyState, action: FrequencyAction): Frequ
     return { loading: false, error: null, hourly: action.hourly };
   }
   return { loading: false, error: action.error, hourly: null };
-}
-
-/**
- * 0=Monday..6=Sunday in Chile time (matches RouteSchedule + STOP_FREQUENCY).
- */
-export function isoDayOfWeek(date: Date): number {
-  return chileClock(date).day;
 }
 
 const ZERO_PAD = new Array(168).fill(0);
