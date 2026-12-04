@@ -937,7 +937,7 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
     await surfaceWith(page, /es un programa, no un itinerario/, '201 on Saturday explains the program');
     await surfaceWith(page, /23 buses/, '201 on Saturday shows the real fleet');
     const saturday = await surface(page).first().innerText();
-    const count = /\b\d+ salidas\b/.exec(saturday);
+    const count = /\b\d+\s+salidas\b/.exec(saturday);
     if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
   }),
 );
@@ -947,6 +947,7 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
 // la próxima aria-current="time", y al abrir se lleva a la vista desplazando
 // solo el viewport de la pestaña.
 const WEDNESDAY_0830 = '2026-05-20T08:30:00-04:00';
+const WEDNESDAY_1200 = '2026-05-20T12:00:00-04:00';
 const SATURDAY_1000 = '2026-05-23T10:00:00-04:00';
 
 function departuresBoard(page: Page): Locator {
@@ -977,13 +978,66 @@ async function wrongPast(board: Locator): Promise<string[]> {
   );
 }
 
+/** Alto del viewport de la pestaña, su desplazamiento y qué se ve del tablero (la próxima y el encabezado de su sentido). */
+async function boardLayout(board: Locator) {
+  const layout = await board.evaluate((el) => {
+    const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+    if (!viewport) return null;
+    const view = viewport.getBoundingClientRect();
+    const current = el.querySelector('[aria-current="time"]');
+    const next = current?.closest('tr')?.getBoundingClientRect();
+    const head = current?.closest('[data-board-block]')?.querySelector('[data-board-head]')?.getBoundingClientRect();
+    const days = document.querySelector('[role="group"][aria-label="Día de la semana"]')?.getBoundingClientRect();
+    return {
+      viewHeight: Math.round(view.height),
+      scrollTop: Math.round(viewport.scrollTop),
+      overflow: viewport.scrollWidth - viewport.clientWidth,
+      boardOverflow: el.scrollWidth - el.clientWidth,
+      shortRows: [...el.querySelectorAll('tbody tr')].filter((tr) => tr.getBoundingClientRect().height < 32).length,
+      // La próxima entera, bajo el encabezado de su sentido (que va pegado arriba al desplazar).
+      nextInView: !!next && !!head && next.top >= head.bottom - 1 && next.bottom <= view.bottom,
+      headInView: !!head && head.top >= view.top - 1 && head.bottom <= view.bottom,
+      daysInView: !!days && days.top >= view.top - 1 && days.bottom <= view.bottom,
+    };
+  });
+  if (!layout) fail('Departures board is not inside the tab ScrollArea.');
+  return layout;
+}
+
+/**
+ * El desplazamiento espera a que la hoja termine de crecer (300 ms) y quieta
+ * 150 ms más, y es suave: se lee cuando scrollTop deja de cambiar.
+ */
+async function settledScroll(board: Locator): Promise<void> {
+  const tabTop = () => board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
+  await wait(800);
+  let top = await tabTop();
+  for (let previous = -1, deadline = Date.now() + 5_000; top !== previous && Date.now() < deadline; ) {
+    await wait(250);
+    previous = top;
+    top = await tabTop();
+  }
+}
+
+async function expandSheet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Expandir panel' }).click();
+  await visible(page.getByRole('button', { name: 'Reducir panel' }), 'expanded mobile sheet');
+}
+
 step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxima marcada y a la vista', async () => {
   await withSession(
     { url: '/?route=201&tab=horarios&dir=0', clock: WEDNESDAY_0830, playwrightClock: true },
     async ({ page }) => {
       const board = departuresBoard(page);
       await visible(board, '201 departures board on a Wednesday');
-      await surfaceWith(page, /Sale de Santa Juana · 53\s+salidas · lista del operador/, '201 board header');
+      await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 board header');
+      // En escritorio la próxima (08:35) ya se ve al abrir: nada se desplaza y el
+      // selector de día sigue a la vista.
+      await wait(1_000);
+      const opened = await boardLayout(board);
+      if (opened.scrollTop !== 0 || !opened.daysInView || !opened.nextInView) {
+        fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
+      }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
       await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU/, '201 board cites its source');
       const current = board.locator('[aria-current="time"]');
@@ -1011,6 +1065,11 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       const trains = await board.locator('time').count();
       if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
       await surfaceWith(page, /EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+      await wait(1_000);
+      const l2 = await boardLayout(board);
+      if (l2.scrollTop !== 0 || !l2.daysInView || !l2.nextInView) {
+        fail(`L2 Horarios moved although its next train was in view (scrollTop ${l2.scrollTop}).`);
+      }
     },
   );
   // A 390 px: los bloques apilados caben, cada hora mide 32 px o más, y al
@@ -1027,43 +1086,57 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       if (early.length > 0) fail(`The half-height sheet scrolled other elements: ${early.join(', ')}`);
       const earlyTop = await board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
       if (earlyTop !== 0) fail(`The tab scrolled (${earlyTop} px) while the half-height sheet hides it.`);
-      await page.getByRole('button', { name: 'Expandir panel' }).click();
-      await visible(page.getByRole('button', { name: 'Reducir panel' }), 'expanded mobile sheet');
+      await expandSheet(page);
       await visible(board.locator('[aria-current="time"]'), 'next departure after expanding the sheet');
-      // El desplazamiento espera a que la hoja termine de crecer y es suave: se
-      // lee cuando scrollTop deja de cambiar.
-      const tabTop = () => board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
-      for (let previous = -1, deadline = Date.now() + 5_000; Date.now() < deadline; ) {
-        await wait(250);
-        const top = await tabTop();
-        if (top > 0 && top === previous) break;
-        previous = top;
-      }
-      const layout = await board.evaluate((el) => {
-        const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
-        if (!viewport) return null;
-        const next = el.querySelector('[aria-current="time"]')!.getBoundingClientRect();
-        const head = el.querySelector('caption')!.getBoundingClientRect();
-        const view = viewport.getBoundingClientRect();
-        return {
-          overflow: viewport.scrollWidth - viewport.clientWidth,
-          boardOverflow: el.scrollWidth - el.clientWidth,
-          shortRows: [...el.querySelectorAll('tbody tr')].filter((tr) => tr.getBoundingClientRect().height < 32).length,
-          nextInView: next.top >= view.top && next.bottom <= view.bottom,
-          headInView: head.top >= view.top - 1 && head.bottom <= view.bottom,
-          scrolledTop: viewport.scrollTop,
-        };
-      });
-      if (!layout) fail('201 board is not inside the tab ScrollArea.');
+      await settledScroll(board);
+      const layout = await boardLayout(board);
       if (layout.overflow > 0 || layout.boardOverflow > 0) {
         fail(`201 board overflows at 390 px by ${Math.max(layout.overflow, layout.boardOverflow)} px.`);
       }
       if (layout.shortRows > 0) fail(`${layout.shortRows} hour rows are shorter than 32 px.`);
-      if (!layout.nextInView || layout.scrolledTop === 0) fail(`Next departure was not brought into view (scrollTop ${layout.scrolledTop}).`);
+      if (!layout.nextInView || layout.scrollTop === 0) fail(`Next departure was not brought into view (scrollTop ${layout.scrollTop}).`);
       // Medido a mitad de la transición quedaría la próxima arriba y el sentido y «Próxima…» fuera.
-      if (!layout.headInView) fail('After expanding the sheet the first block header ("Próxima 08:35") is out of view.');
+      if (!layout.headInView) fail('After expanding the sheet the header of the next departure ("201 → Concepción · Próxima 08:35") is out of view.');
       const scrolled = await scrolledOutsideTab(board);
       if (scrolled.length > 0) fail(`Bringing the next departure into view scrolled other elements: ${scrolled.join(', ')}`);
+    },
+  );
+  // Un teléfono más alto (412 × 839, como un Pixel 7): a media altura la
+  // pestaña ya asoma ~115 px, y aun así no se desplaza hasta que la expanden.
+  await withSession(
+    { mobile: true, viewport: { width: 412, height: 839 }, url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a 412 px phone'));
+      await wait(1_000);
+      const half = await boardLayout(board);
+      if (half.viewHeight === 0) fail('At 412 × 839 the half-height sheet was expected to show part of the tab.');
+      if (half.scrollTop !== 0) fail(`The tab scrolled (${half.scrollTop} px) with the sheet at half height (tab ${half.viewHeight} px tall).`);
+      await expandSheet(page);
+      await settledScroll(board);
+      const expanded = await boardLayout(board);
+      if (!expanded.headInView || !expanded.nextInView) {
+        fail(`After expanding at 412 × 839 the next departure or its direction is out of view (scrollTop ${expanded.scrollTop}).`);
+      }
+    },
+  );
+  // A las 12:00 la próxima queda lejos del encabezado del bloque: su sentido
+  // va pegado arriba, así la tabla nunca queda sin decir hacia dónde va.
+  await withSession(
+    { mobile: true, url: '/?route=201&tab=horarios', clock: WEDNESDAY_1200, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board at 12:00 on a phone'));
+      await expandSheet(page);
+      await settledScroll(board);
+      const layout = await boardLayout(board);
+      if (layout.scrollTop === 0 || !layout.nextInView) fail(`At 12:00 the next departure was not brought into view (scrollTop ${layout.scrollTop}).`);
+      if (!layout.headInView) fail('At 12:00 the direction of the block with the next departure is out of view.');
+      const head = await board.evaluate(
+        (el) =>
+          el.querySelector('[aria-current="time"]')?.closest('[data-board-block]')?.querySelector<HTMLElement>('[data-board-head]')?.innerText ?? '',
+      );
+      if (!/201\s*Concepción\s*Próxima 12:01/.test(head)) fail(`At 12:00 the pinned header reads "${head}".`);
     },
   );
 });
@@ -1073,7 +1146,7 @@ step('S14c la 201 un sábado: sin tablero, el programa sin conteo de salidas', (
     await surfaceWith(page, /cada 10 min/, '201 on Saturday shows the program frequency');
     if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Saturday.');
     const saturday = await surface(page).first().innerText();
-    const count = /\b\d+ salidas\b/.exec(saturday);
+    const count = /\b\d+\s+salidas\b/.exec(saturday);
     if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
   }),
 );

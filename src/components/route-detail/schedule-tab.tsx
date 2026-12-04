@@ -188,8 +188,9 @@ export function ScheduleTab({
           ) : (
             <>
               {boardBlocks.length > 0 && (
-                <section aria-label="Salidas del día">
-                  <SectionLabel aside={dayLabel}>Salidas</SectionLabel>
+                <section aria-label="Salidas">
+                  {/* Sin margen: cada sentido trae su encabezado con aire arriba (va pegado al desplazar). */}
+                  <SectionLabel className="mb-0">Salidas</SectionLabel>
                   <DeparturesBoard route={route} blocks={boardBlocks} nowMinutes={isToday ? clock.minutes : null} />
                 </section>
               )}
