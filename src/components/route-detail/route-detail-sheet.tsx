@@ -105,22 +105,29 @@ export function RouteDetailSheet({
         onValueChange={(value) => {
           if (isRouteTab(value)) onTabChange(value);
         }}
-        className="flex h-full min-h-0 flex-col gap-3 px-5 pb-5 pt-4"
+        className="flex h-full min-h-0 flex-col px-5 pb-5 pt-4"
       >
-        <TabsList className="grid grid-cols-3">
-          <TabsTrigger value="info">Info</TabsTrigger>
-          <TabsTrigger value="recorrido">Recorrido</TabsTrigger>
-          <TabsTrigger value="horarios">Horarios</TabsTrigger>
-        </TabsList>
+        {/* Zona fija: con la pestaña desplazada lleva un borde abajo (data-scrolled,
+            de FloatingInfoPanel), justo donde se corta el contenido. */}
+        <div
+          data-scroll-edge
+          className="-mx-5 flex shrink-0 flex-col gap-3 border-b border-transparent px-5 pb-3 transition-colors duration-150 motion-reduce:transition-none data-[scrolled=true]:border-border"
+        >
+          <TabsList className="grid grid-cols-3">
+            <TabsTrigger value="info">Info</TabsTrigger>
+            <TabsTrigger value="recorrido">Recorrido</TabsTrigger>
+            <TabsTrigger value="horarios">Horarios</TabsTrigger>
+          </TabsList>
 
-        {twoWay && (
-          <DirectionGroup
-            route={route}
-            directions={gtfsDirections}
-            directionId={directionId}
-            onChange={onDirectionChange}
-          />
-        )}
+          {twoWay && (
+            <DirectionGroup
+              route={route}
+              directions={gtfsDirections}
+              directionId={directionId}
+              onChange={onDirectionChange}
+            />
+          )}
+        </div>
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">

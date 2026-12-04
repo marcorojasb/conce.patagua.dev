@@ -141,7 +141,7 @@
      ya se bajó, abajo solo cuando queda contenido, y si no hay scroll no se
      difumina nada. La versión anterior era una máscara fija que tapaba los
      primeros 16 px aunque no hubiera nada que desplazar. Navegadores sin
-     scroll-driven animations quedan sin difuminado. */
+     scroll-driven animations usan el respaldo de abajo. */
   @supports (animation-timeline: scroll()) {
     .scroll-fade-y {
       timeline-scope: --scroll-fade-y;
@@ -164,6 +164,16 @@
     }
     .scroll-fade-y > [data-radix-scroll-area-viewport] {
       scroll-timeline: --scroll-fade-y y;
+    }
+  }
+  /* Respaldo (Safari, Firefox): en los paneles, FloatingInfoPanel marca el
+     área con data-at-end al desplazarse y al cambiar de alto, y abajo se
+     difumina solo mientras queda contenido. Arriba lo marca el borde de la
+     zona fija ([data-scroll-edge][data-scrolled]). */
+  @supports not (animation-timeline: scroll()) {
+    .scroll-fade-y[data-at-end='false'] {
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
     }
   }
 }
@@ -309,10 +319,17 @@
     0 0 0 2px hsl(var(--background)),
     0 0 0 4px hsl(var(--ring));
 }
+:root {
+  /* Una línea de 10 px (en el teléfono la parte larga se oculta, abajo). */
+  --map-attribution-h: 14px;
+  /* La hoja móvil y Capas se apoyan sobre la atribución en vez de taparla a medias. */
+  --sheet-bottom: calc(var(--map-attribution-h) + env(safe-area-inset-bottom));
+}
 .leaflet-control-attribution {
   background: hsl(var(--background) / 0.85) !important;
   color: hsl(var(--muted-foreground)) !important;
   font-size: 10px !important;
+  line-height: var(--map-attribution-h) !important;
   border-top-left-radius: 6px;
 }
 .leaflet-control-attribution a {
@@ -326,6 +343,9 @@
 /* Long-form license disclaimer is hidden in narrow viewports — full credit
    lives in the Data Sources sheet so license requirements are still met. */
 @media (max-width: 640px) {
+  .leaflet-control-attribution {
+    white-space: nowrap;
+  }
   .leaflet-control-attribution .attr-long {
     display: none;
   }

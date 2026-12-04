@@ -2491,6 +2491,122 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
   }),
 );
 
+/** Lo que el rect de [data-surface] (o del selector dado) tapa de la atribución del mapa, en px de alto; null si no se cruzan. */
+function attributionCovered(page: Page, selector = '[data-surface]'): Promise<string | null> {
+  return page.evaluate((sel) => {
+    const attribution = document.querySelector('.leaflet-control-attribution')?.getBoundingClientRect();
+    const sheet = document.querySelector(sel)?.getBoundingClientRect();
+    if (!attribution || !sheet) return `missing ${attribution ? sel : 'attribution'}`;
+    const x = Math.min(attribution.right, sheet.right) - Math.max(attribution.left, sheet.left);
+    const y = Math.min(attribution.bottom, sheet.bottom) - Math.max(attribution.top, sheet.top);
+    return x > 0.5 && y > 0.5 ? `${y.toFixed(1)} px (attribution ${attribution.top}–${attribution.bottom}, ${sel} bottom ${sheet.bottom})` : null;
+  }, selector);
+}
+
+const scrollEdge = (page: Page) =>
+  page.locator('[data-surface] [data-scroll-edge]').evaluate((el) => {
+    const s = getComputedStyle(el);
+    const area = document.querySelector<HTMLElement>('[data-surface] .scroll-fade-y');
+    return {
+      scrolled: el.getAttribute('data-scrolled'),
+      width: s.borderBottomWidth,
+      color: s.borderBottomColor,
+      atEnd: area?.getAttribute('data-at-end') ?? null,
+    };
+  });
+
+step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al desplazar y la atribución a la vista', () =>
+  withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await visible(sentido.getByRole('button', { name: /^30E → / }), '30E direction');
+    const boxes = await sentido.getByRole('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    if (boxes.length !== 3) fail(`Expected Ambos and two directions, got ${boxes.length} buttons.`);
+    if (new Set(boxes.map((b) => Math.round(b.top))).size !== 1) fail(`Direction buttons are not in one row: tops ${boxes.map((b) => b.top).join(', ')}.`);
+    const short = boxes.filter((b) => b.height < 44);
+    if (short.length > 0) fail(`Direction buttons under 44 px: ${boxes.map((b) => b.height).join(', ')}.`);
+
+    // Sin desplazar: sin borde y, con contenido debajo, el degradado de abajo (data-at-end="false").
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false');
+    let edge = await scrollEdge(page);
+    if (edge.color !== 'rgba(0, 0, 0, 0)' || edge.atEnd !== 'false') fail(`Unscrolled Info: ${JSON.stringify(edge)}.`);
+    await page.locator('[data-surface] [data-radix-scroll-area-viewport]').evaluate((el) => el.scrollTo({ top: 40 }));
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'true', null, { timeout: 3_000 }).catch(() =>
+      fail('Scrolling Info by 40 px did not mark the fixed zone (data-scrolled).'),
+    );
+    await wait(250);
+    edge = await scrollEdge(page);
+    if (edge.width !== '1px' || edge.color === 'rgba(0, 0, 0, 0)') fail(`Fixed zone border after scrolling: ${JSON.stringify(edge)}.`);
+    await page.locator('[data-surface] [data-radix-scroll-area-viewport]').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await page.waitForFunction(() => document.querySelector('[data-surface] .scroll-fade-y')?.getAttribute('data-at-end') === 'true', null, { timeout: 3_000 }).catch(() =>
+      fail('At the end of Info the area is not marked data-at-end="true".'),
+    );
+    // Otra pestaña monta otra área, que parte arriba: la zona fija pierde el borde.
+    await page.getByRole('tab', { name: 'Recorrido' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false', null, { timeout: 3_000 }).catch(() =>
+      fail('The fixed zone kept its scrolled border after switching tabs.'),
+    );
+    // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
+    const fallback = await page.evaluate(() =>
+      [...document.styleSheets].some((sheet) => {
+        try {
+          return [...sheet.cssRules].some(
+            (rule) =>
+              rule instanceof CSSSupportsRule &&
+              /^not\s/.test(rule.conditionText) &&
+              /animation-timeline/.test(rule.conditionText) &&
+              [...rule.cssRules].some((r) => r instanceof CSSStyleRule && /\.scroll-fade-y\[data-at-end="?false"?\]/.test(r.selectorText) && /mask-image/.test(r.cssText)),
+          );
+        } catch {
+          return false;
+        }
+      }),
+    );
+    if (!fallback) fail('No @supports not (animation-timeline) fallback for .scroll-fade-y[data-at-end="false"].');
+
+    // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
+    await page.getByRole('tab', { name: 'Info' }).click();
+    const snap = () => surface(page).first().getAttribute('data-snap');
+    await railClearOfSheet(page, 'route sheet at half height');
+    let covered = await attributionCovered(page);
+    if (covered) fail(`Half-height sheet covers the map attribution: ${covered}.`);
+    await page.getByRole('button', { name: 'Expandir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Full sheet covers the map attribution: ${covered}.`);
+    await page.getByRole('button', { name: 'Reducir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
+    // La hoja baja con una transición de 300 ms: la manija se mide ya en su lugar.
+    await wait(450);
+    const handle = await page.getByRole('button', { name: 'Expandir panel' }).boundingBox();
+    if (!handle) fail('No sheet handle');
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 160, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(async () =>
+      fail(`Expected peek after a swipe down, got ${await snap()}`),
+    );
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Peeking sheet covers the map attribution: ${covered}.`);
+  }),
+);
+
+step('H2 Capas en el teléfono: sin manija que no se arrastra y sobre la atribución', () =>
+  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const dialog = await capas(page);
+    // Lo primero del panel es su encabezado (rótulo, «Capas» y «×»), no una manija.
+    const first = await dialog.evaluate((el) => {
+      const head = el.firstElementChild;
+      return head?.querySelector('h2')?.textContent ?? `${head?.tagName} aria-hidden=${head?.getAttribute('aria-hidden')}`;
+    });
+    if (first !== 'Capas') fail(`The mobile Capas panel starts with ${first}, not its header (a handle that does not drag?).`);
+    const covered = await attributionCovered(page, '[role="dialog"][aria-label="Capas del mapa"]');
+    if (covered) fail(`Mobile Capas covers the map attribution: ${covered}.`);
+  }),
+);
+
 const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
 /** Textos a la vista bajo 11 px, sin la atribución del mapa (Leaflet la deja en 10 px). */

@@ -527,16 +527,15 @@ export function MapLayerControl({
           }}
           style={anchorRight != null ? { right: anchorRight } : undefined}
           className={cn(
-            // En móvil deja libre la columna de botones de la derecha.
-            'surface-panel fixed bottom-2 left-2 right-[3.25rem] z-[36] flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden outline-none animate-fade-in',
+            // En móvil deja libre la columna de botones de la derecha y, como
+            // las fichas, se apoya sobre la atribución del mapa.
+            'surface-panel fixed bottom-[var(--sheet-bottom)] left-2 right-[3.25rem] z-[36] flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden outline-none animate-fade-in',
             'sm:absolute sm:bottom-auto sm:left-auto sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 md:right-16 md:top-3 md:max-h-[calc(100%-1.5rem)]',
           )}
         >
-          {/* Encabezado como el de las fichas: rótulo, título y "×"; manija en el teléfono. */}
-          <div aria-hidden className="flex h-5 items-end justify-center sm:hidden">
-            <span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
-          </div>
-          <div className="flex items-start justify-between gap-3 border-b px-5 pb-3 pt-2 sm:py-4">
+          {/* Encabezado como el de las fichas: rótulo, título y "×". Sin manija:
+              este panel no se arrastra (las fichas sí). */}
+          <div className="flex items-start justify-between gap-3 border-b px-5 pb-3 pt-4 sm:py-4">
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
                 <Layers2 aria-hidden />

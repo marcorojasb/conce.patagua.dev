@@ -29,24 +29,57 @@ const DESKTOP_QUERY = '(min-width: 640px)';
 const DRAG_START_PX = 12;
 const DRAG_MIN_HEIGHT_PX = 72;
 
+// La hoja se apoya sobre la atribución del mapa (--sheet-bottom en index.css:
+// su alto más el safe-area) en vez de taparla a medias; las alturas descuentan
+// ese margen para que el borde de arriba quede donde estaba.
 const SNAP_HEIGHT: Record<SheetSnap, string> = {
   // Asomada: solo el encabezado (título y acción principal), ~120 px.
   peek: 'h-auto max-h-[45dvh]',
   // Media: nunca más arriba que el riel derecho del mapa (encabezado 48 +
-  // 8 + cinco botones de 40 con sus separaciones = 287 px, más 8 de aire y
-  // los 8 del margen de abajo ≈ 19rem): una ficha que cortaba "Más
-  // herramientas" por la mitad lo dejaba tocable solo en su parte de arriba.
-  // En pantallas bajas (< ~480 px) eso la dejaba más baja que su encabezado:
-  // ahí manda el contenido, con un piso de 15rem (sin pasar de 58dvh).
-  half: 'h-[max(min(58dvh,calc(100dvh-19rem)),min(58dvh,15rem))]',
+  // 8 + cinco botones de 40 con sus separaciones = 287 px, más 8 de aire ≈
+  // 18,5rem desde arriba): una ficha que cortaba "Más herramientas" por la
+  // mitad lo dejaba tocable solo en su parte de arriba. En pantallas bajas
+  // (< ~480 px) eso la dejaba más baja que su encabezado: ahí manda el
+  // contenido, con un piso de 15rem (sin pasar de 58dvh).
+  half: 'h-[max(min(58dvh,calc(100dvh-18.5rem-var(--sheet-bottom))),min(58dvh,15rem))]',
   // Deja a la vista el header (h-12) más un respiro, también bajo un notch.
-  full: 'h-[min(90dvh,calc(100dvh-4rem-env(safe-area-inset-top)))]',
+  full: 'h-[min(calc(90dvh+0.5rem-var(--sheet-bottom)),calc(100dvh-3.5rem-env(safe-area-inset-top)-var(--sheet-bottom)))]',
 };
+/** Lo que queda sobre la hoja expandida a mano: el header (h-12) y 8 px. */
+const DRAG_TOP_PX = 56;
+
+const VIEWPORT = '[data-radix-scroll-area-viewport]';
+
+const setFlag = (el: HTMLElement, key: 'scrolled' | 'atEnd', value: boolean) => {
+  const next = String(value);
+  if (el.dataset[key] !== next) el.dataset[key] = next;
+};
+
+/**
+ * Bordes del desplazamiento en todos los navegadores (`scroll-fade-y` solo
+ * existe con animation-timeline, en Chromium): en la raíz del área visible,
+ * `data-scrolled` (ya se bajó) y `data-at-end` (no queda nada abajo); en la
+ * zona fija de la ficha (`[data-scroll-edge]`), `data-scrolled`, que le da su
+ * borde. Una sola área montada a la vez: las pestañas inactivas no montan la suya.
+ */
+function markScrollEdges(panel: HTMLElement): void {
+  const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
+  const scrolled = viewport != null && viewport.scrollTop > 0;
+  // 1 px de holgura: con DPR fraccional scrollTop no llega justo al final.
+  const atEnd = viewport == null || viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1;
+  const root = viewport?.parentElement;
+  if (root) {
+    setFlag(root, 'scrolled', scrolled);
+    setFlag(root, 'atEnd', atEnd);
+  }
+  for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) setFlag(zone, 'scrolled', scrolled);
+}
 
 interface SheetDrag {
   pointerId: number;
   startY: number;
   startHeight: number;
+  maxHeight: number;
   dragging: boolean;
 }
 
@@ -70,6 +103,7 @@ export function FloatingInfoPanel({
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<SheetDrag | null>(null);
   const suppressClickRef = useRef(false);
+  const syncScrollEdgesRef = useRef<(() => void) | null>(null);
 
   const dialogLabel = typeof title === 'string' ? title : 'Detalle';
   const [snap, setSnap] = useState<SheetSnap>('half');
@@ -85,6 +119,38 @@ export function FloatingInfoPanel({
     // panel y no a la "×": así no se dibuja el anillo de foco al abrir.
     panelRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return undefined;
+    // Un solo listener en captura (el scroll no burbujea) para las áreas del
+    // panel, y el alto del área y de su contenido (la hoja cambia de altura,
+    // se abre un desplegable) por si cambia el final sin desplazarse.
+    let watched: HTMLElement | null = null;
+    const resize = new ResizeObserver(() => markScrollEdges(panel));
+    syncScrollEdgesRef.current = () => {
+      const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
+      if (viewport !== watched) {
+        resize.disconnect();
+        watched = viewport;
+        if (viewport) resize.observe(viewport);
+        if (viewport?.firstElementChild) resize.observe(viewport.firstElementChild);
+      }
+      markScrollEdges(panel);
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrollEdges(panel);
+    };
+    panel.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      panel.removeEventListener('scroll', onScroll, { capture: true });
+      resize.disconnect();
+      syncScrollEdgesRef.current = null;
+    };
+  }, []);
+
+  // Tras cada render: al cambiar de pestaña se monta otra área, que parte arriba.
+  useEffect(() => syncScrollEdgesRef.current?.());
 
   const applySnap = (next: SheetSnap | 'dismiss') => {
     if (next === 'dismiss') {
@@ -112,9 +178,8 @@ export function FloatingInfoPanel({
       captureTarget?.setPointerCapture(pointerId);
     }
     // La hoja sigue al dedo sin transición; al soltar vuelve a la clase.
-    const maxHeight = window.innerHeight - 64;
     sheet.style.transition = 'none';
-    sheet.style.height = `${Math.min(maxHeight, Math.max(DRAG_MIN_HEIGHT_PX, drag.startHeight - dy))}px`;
+    sheet.style.height = `${Math.min(drag.maxHeight, Math.max(DRAG_MIN_HEIGHT_PX, drag.startHeight - dy))}px`;
   };
 
   const endDrag = (pointerId: number, clientY: number) => {
@@ -144,6 +209,8 @@ export function FloatingInfoPanel({
       pointerId: event.pointerId,
       startY: event.clientY,
       startHeight: sheetRef.current.getBoundingClientRect().height,
+      // Sobre la atribución del mapa (bottom de la hoja), como la altura completa.
+      maxHeight: window.innerHeight - DRAG_TOP_PX - parseFloat(getComputedStyle(sheetRef.current).bottom),
       dragging: false,
     };
     // El dedo queda capturado solo por el elemento que tocó; el mouse no: al
@@ -193,7 +260,7 @@ export function FloatingInfoPanel({
       data-surface={dialogLabel}
       data-snap={shown}
       className={cn(
-        'pointer-events-none fixed inset-x-2 bottom-2 z-30 pb-[env(safe-area-inset-bottom)]',
+        'pointer-events-none fixed inset-x-2 bottom-[var(--sheet-bottom)] z-30 sm:pb-[env(safe-area-inset-bottom)]',
         SNAP_HEIGHT[shown],
         'transition-[height] duration-300 ease-out motion-reduce:transition-none',
         'sm:left-auto sm:right-[64px] sm:bottom-3 sm:top-16 sm:h-auto sm:max-h-none sm:transition-none',

@@ -30,16 +30,24 @@ export function DirectionGroup({
         { value: 'both', label: 'Ambos' },
         ...directions.map((d) => ({
           value: String(d.directionId),
-          label: <DirectionSign route={route} direction={d} />,
+          label: (
+            <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
+              <RouteBadge code={d.code} color={route.color} />
+              <span data-destination className="max-w-full truncate text-[11px] font-normal leading-tight">
+                {d.destination}
+              </span>
+            </span>
+          ),
           name: `${d.code} → ${d.destination}`,
           title: `${d.code} hacia ${d.destination}`,
         })),
       ]}
-      // "Ambos" a su ancho, a la izquierda, y los dos sentidos uno bajo el
-      // otro a todo lo ancho que queda: en una fila el destino quedaba en
-      // 5–7 letras ("Higuer…") y no se leía hacia dónde va cada uno. En
-      // móvil la flecha cede su lugar al destino.
-      className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] max-md:[&_svg]:hidden [&>button:first-child]:row-span-2 [&>button:first-child]:h-auto [&>button:not(:first-child)]:justify-start"
+      // Una sola fila: «Ambos» a su ancho y cada sentido en dos líneas, la
+      // insignia arriba y el destino abajo a todo el ancho del segmento. En
+      // dos filas el selector ocupaba ~75 px de la hoja y, con el destino al
+      // lado de la insignia, este quedaba en 5–7 letras ("Higuer…"). En la
+      // elegida el destino va en --control-selected-muted, como un meta.
+      className="shrink-0 max-md:[&>button]:min-h-11 [&>button:first-child]:flex-none [&>button:first-child]:px-3 [&>button[aria-pressed=true]_[data-destination]]:text-control-selected-muted"
     />
   );
 }
