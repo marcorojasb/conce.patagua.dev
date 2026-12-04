@@ -222,11 +222,12 @@ export default function App() {
 
   // ── Micros: una sola fuente a la vez ──────────────────────────────────────
   const vehicleFeed = prefs.micros === 'gps' ? gpsVehicleFeed : prefs.micros === 'schedule' ? scheduleVehicleFeed : null;
-  // Las de los recorridos que pasan por "Cerca de ti" también, aunque no sean de mis líneas.
+  // "Mis líneas" cuenta las de la red y del foco. Las de los recorridos que
+  // pasan por "Cerca de ti" también se simulan, pero el mapa dibuja solo las
+  // que vienen: no entran en la cifra.
+  const ownRouteIds = useMemo(() => new Set([...networkIds, ...(focus?.routeIds ?? [])]), [networkIds, focus]);
   const simulationKey =
-    prefs.scope === 'all'
-      ? 'all'
-      : [...new Set([...networkIds, ...(focus?.routeIds ?? []), ...(approach?.routeIds ?? [])])].sort().join(',');
+    prefs.scope === 'all' ? 'all' : [...new Set([...ownRouteIds, ...(approach?.routeIds ?? [])])].sort().join(',');
   const simulationRoutes = useMemo(() => {
     void routesVersion;
     if (simulationKey === 'all') return buildSimulationRoutes(ROUTES);
@@ -235,7 +236,12 @@ export default function App() {
   }, [simulationKey, routesVersion]);
   const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
-  useSimulationControl({ enabled: prefs.micros === 'schedule', routes: simulationRoutes, retryKey: scheduleRetryKey });
+  useSimulationControl({
+    enabled: prefs.micros === 'schedule',
+    routes: simulationRoutes,
+    ownRouteIds,
+    retryKey: scheduleRetryKey,
+  });
   // GPS: primero el foco, luego las líneas agregadas más recientemente (el
   // tope de 16 sentidos deja fuera las más antiguas).
   const gpsRoutes = useMemo(() => {
@@ -577,6 +583,7 @@ export default function App() {
                   stopLive={liveSource ? live : null}
                   onOpenLines={onOpenLines}
                   compact={surfaceOpen && !isDesktop}
+                  nearby={!!approach}
                   detailCollapsed={gpsDetailCollapsed}
                   onRetrySchedule={onRetrySchedule}
                 />

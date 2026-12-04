@@ -275,6 +275,11 @@ export interface MicrosControlProps {
   /** Líneas en el mapa (red + foco): sin ninguna, Horario lo dice en vez de culpar al horario. */
   linesOnMap?: number;
   /**
+   * "Cerca de ti" en el mapa: además de mis líneas se dibujan, resaltadas, las
+   * micros que vienen a sus paraderos. No entran en la cifra de "Mis líneas".
+   */
+  nearby?: boolean;
+  /**
    * Detalle por línea plegado (se puede abrir a mano): con una ficha abierta
    * en escritorio o con avisos debajo, la lista larga taparía el mapa.
    */

@@ -7,7 +7,9 @@
 //   (schedule-vehicle-feed.ts), que las pasa a MapVehicle, y las dibuja en su
 //   canvas de micros sin pasar por React;
 // - quien solo necesita el conteo usa `useSimulationStatus`, que cambia
-//   únicamente cuando entra o sale un viaje.
+//   únicamente cuando entra o sale un viaje. `ownCount` cuenta solo mis
+//   líneas y el foco: las de "Cerca de ti" se simulan, pero el mapa dibuja
+//   solo las que vienen.
 //
 // El chunk de horarios GTFS (~cientos de KB, por sentido) se carga recién la
 // primera vez que la capa se enciende; los de Biotrén (EFE) son chicos y ya
@@ -17,8 +19,7 @@
 // lunes a viernes la lista del operador (ver src/realtime/schedule-index.ts).
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
-import { ROUTES_BY_ID } from '@/data/routes';
+import { simulationCounts } from '@/lib/micros-meta';
 import { capToKnownFleets, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
 import type { RouteSchedule, SimulatedVehicle } from '@/types/transport';
@@ -29,12 +30,14 @@ export interface SimulationStatus {
   loading: boolean;
   error: string | null;
   count: number;
+  /** Las de mis líneas y del foco (sin las que solo pasan cerca de ti): la cifra de "Mis líneas". */
+  ownCount: number;
   nonGtfsCount: number;
   /** Micros urbanas (red del perímetro): se comparan con su flota inscrita. */
   urbanCount: number;
 }
 
-const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, nonGtfsCount: 0, urbanCount: 0 };
+const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, ownCount: 0, nonGtfsCount: 0, urbanCount: 0 };
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
@@ -57,6 +60,7 @@ function setStatus(next: SimulationStatus): void {
     next.loading === status.loading &&
     next.error === status.error &&
     next.count === status.count &&
+    next.ownCount === status.ownCount &&
     next.nonGtfsCount === status.nonGtfsCount &&
     next.urbanCount === status.urbanCount
   ) {
@@ -66,16 +70,10 @@ function setStatus(next: SimulationStatus): void {
   for (const listener of statusListeners) listener();
 }
 
-function publish(next: SimulatedVehicle[]): void {
+function publish(next: SimulatedVehicle[], ownRouteIds: ReadonlySet<string>): void {
   vehicles = next;
   for (const listener of vehicleListeners) listener(next);
-  let nonGtfsCount = 0;
-  let urbanCount = 0;
-  for (const v of next) {
-    if (v.sourceKind !== 'gtfs') nonGtfsCount += 1;
-    else if (ROUTES_BY_ID.get(v.routeId)?.network === URBAN_PERIMETER_FLEET.network) urbanCount += 1;
-  }
-  setStatus({ loading: false, error: null, count: next.length, nonGtfsCount, urbanCount });
+  setStatus({ loading: false, error: null, ...simulationCounts(next, ownRouteIds) });
 }
 
 /** La capa del mapa recibe cada tick sin pasar por React. */
@@ -105,6 +103,8 @@ export function useSimulationStatus(): SimulationStatus {
 interface Options {
   enabled: boolean;
   routes: SimulationRouteInput[];
+  /** Mis líneas y el foco: lo que cuenta `ownCount`. */
+  ownRouteIds: ReadonlySet<string>;
   retryKey?: number;
 }
 
@@ -113,16 +113,16 @@ interface Options {
  * vez. Con la pestaña oculta no calcula: al volver a la vista calcula en el
  * acto y retoma el tic.
  */
-export function useSimulationControl({ enabled, routes, retryKey = 0 }: Options): void {
+export function useSimulationControl({ enabled, routes, ownRouteIds, retryKey = 0 }: Options): void {
   useEffect(() => {
     if (!enabled) {
-      publish([]);
+      publish([], ownRouteIds);
       return;
     }
     let cancelled = false;
     let timer: number | null = null;
     const tick = () => {
-      if (schedules) publish(computeActiveVehicles(new Date(), routes, schedules));
+      if (schedules) publish(computeActiveVehicles(new Date(), routes, schedules), ownRouteIds);
     };
     const startTicking = () => {
       if (cancelled || !schedules || timer != null || document.hidden) return;
@@ -161,5 +161,5 @@ export function useSimulationControl({ enabled, routes, retryKey = 0 }: Options)
       stopTicking();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, routes, retryKey]);
+  }, [enabled, routes, ownRouteIds, retryKey]);
 }

@@ -1,0 +1,124 @@
+// Cuentas y textos del control "Micros en el mapa" (micros-control.tsx), sin
+// React: lo que cuenta cada alcance y lo que se dice del programa y del GPS.
+//
+// "Mis líneas" cuenta solo las micros de las líneas en el mapa y del foco. Con
+// "Cerca de ti" se simulan además los recorridos que pasan por sus paraderos,
+// pero el mapa dibuja solo las que vienen: contarlas inflaba la cifra con
+// micros que no se ven.
+
+import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
+import { ROUTES_BY_ID } from '@/data/routes';
+import { formatAge } from '@/realtime/live-arrivals';
+import { gpsHeadline } from '@/realtime/gps-mode-summary';
+import type { SimulationStatus } from '@/realtime/use-simulated-vehicles';
+import type { SimulatedVehicle } from '@/types/transport';
+import type { GpsModeView, SimulationScope } from '@/types/ui-contracts';
+
+export function plural(n: number, one: string, many: string): string {
+  return `${n.toLocaleString('es-CL')} ${n === 1 ? one : many}`;
+}
+
+export type SimulationCounts = Pick<SimulationStatus, 'count' | 'ownCount' | 'nonGtfsCount' | 'urbanCount'>;
+
+/** Las cuentas de un tic de la simulación; `ownCount`, solo las de `ownRouteIds` (mis líneas y el foco). */
+export function simulationCounts(vehicles: readonly SimulatedVehicle[], ownRouteIds: ReadonlySet<string>): SimulationCounts {
+  let ownCount = 0;
+  let nonGtfsCount = 0;
+  let urbanCount = 0;
+  for (const v of vehicles) {
+    if (ownRouteIds.has(v.routeId)) ownCount += 1;
+    if (v.sourceKind !== 'gtfs') nonGtfsCount += 1;
+    else if (ROUTES_BY_ID.get(v.routeId)?.network === URBAN_PERIMETER_FLEET.network) urbanCount += 1;
+  }
+  return { count: vehicles.length, ownCount, nonGtfsCount, urbanCount };
+}
+
+/** Las estimadas del alcance elegido: toda la red, o mis líneas sin las que solo pasan cerca de ti. */
+export function scheduleCount(simulation: Pick<SimulationStatus, 'count' | 'ownCount'>, scope: SimulationScope): number {
+  return scope === 'all' ? simulation.count : simulation.ownCount;
+}
+
+/** Cuenta corta de la opción elegida ("171 estimadas"): lo que se ve con el estado plegado. */
+export function scheduleMeta(simulation: SimulationStatus, scope: SimulationScope, noLines: boolean): string {
+  if (noLines) return 'sin líneas';
+  if (simulation.error) return 'sin horario';
+  if (simulation.loading) return 'cargando…';
+  return plural(scheduleCount(simulation, scope), 'estimada', 'estimadas');
+}
+
+/**
+ * Aviso del modo Horario sobre el programa del GTFS, o null sin micros del
+ * GTFS (el Biotrén sale de los itinerarios de EFE). Si las urbanas pasan de la
+ * flota inscrita del perímetro, lo dice entero y con la cifra: en la calle hay
+ * menos. Si no, una línea corta (el control abierto en escritorio entra en el
+ * tope de mapa tapado) y la explicación en `detail`, que «¿Por qué?» despliega
+ * debajo; no asegura una sola
+ * dirección: en Tomé la prensa cuenta en la punta de la tarde un poco más de
+ * salidas que el programa.
+ */
+export function scheduleProgramNote(simulation: SimulationStatus): { text: string; detail: string } | null {
+  if (simulation.count <= simulation.nonGtfsCount) return null;
+  if (simulation.urbanCount > URBAN_PERIMETER_FLEET.buses) {
+    const text = `El programa oficial de la DTPR reparte salidas a intervalo fijo y pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas en el perímetro: en la calle hay menos.`;
+    return { text, detail: text };
+  }
+  return {
+    text: 'En la calle suele haber menos micros.',
+    detail:
+      'El programa oficial de la DTPR reparte salidas a intervalo fijo: en la calle puede haber otra cantidad de micros, casi siempre menos. Solo las líneas con flota conocida se recortan a ella.',
+  };
+}
+
+export interface GpsMeta {
+  /** Lo que se ve (~18 letras: cabe a 360 px). */
+  text: string;
+  /** Lo que no cupo, solo para lectores de pantalla (el meta se enlaza con aria-describedby). */
+  note: string;
+  /** Hay micros con dato viejo: el meta lleva además un ícono de aviso. */
+  stale: boolean;
+}
+
+const short = (text: string): GpsMeta => ({ text, note: '', stale: false });
+
+/**
+ * Cuenta del modo GPS con el control plegado en el teléfono, donde es lo
+ * único que se ve. Primero la edad si el dato más nuevo tiene un minuto o
+ * más (todo el mapa está atrasado), si no las líneas sin GPS (quedan sin
+ * micros y nada más lo avisa); el dato viejo lleva además un ícono que no
+ * depende del texto. Lo que no cabe va en `note`.
+ */
+export function gpsMeta(gps: GpsModeView, now: number = Date.now()): GpsMeta {
+  const headline = gpsHeadline(gps);
+  switch (headline.state) {
+    case 'live': {
+      const count = gps.vehicles.toLocaleString('es-CL');
+      // El mismo total que la línea de estado: solo las líneas consultadas.
+      const total = headline.queried;
+      const partial = headline.liveLines > 0 && headline.liveLines < total;
+      const age = gps.fetchedAt != null ? Math.max(0, now - gps.fetchedAt) : 0;
+      const staleNote = gps.stale > 0 ? `${gps.stale.toLocaleString('es-CL')} con dato viejo` : '';
+      const linesNote = partial ? `${headline.liveLines} de ${plural(total, 'línea', 'líneas')} con GPS` : '';
+      const notes = (...parts: string[]) => parts.filter(Boolean).join(' · ');
+      if (age >= 60_000) {
+        return { text: `${count} GPS · ${formatAge(age)}`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
+      }
+      if (partial) {
+        return { text: `${count} GPS · ${headline.liveLines}/${total} líneas`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
+      }
+      if (gps.stale > 0) return { text: `${count} GPS · ${plural(gps.stale, 'viejo', 'viejos')}`, note: staleNote, stale: true };
+      return short(`${count} con GPS`);
+    }
+    case 'loading':
+      return short('buscando…');
+    case 'empty':
+      return short('sin GPS aún');
+    case 'untracked-only':
+      return short('sin GPS');
+    case 'no-lines':
+      return short('sin líneas');
+    case 'failed':
+      return short('reintentando…');
+    case 'unconfigured':
+      return short('no activado');
+  }
+}

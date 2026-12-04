@@ -827,10 +827,15 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     if (mine.gps !== '0') fail(`Horario drew GPS vehicles: ${JSON.stringify(mine)}`);
     await waitForBody(page, /estimadas/, 'MicrosControl estimate count');
     // Mis líneas incluye interurbanos del GTFS: su programa a intervalo fijo lleva el aviso
-    // (una línea corta; la explicación entera va en el title).
+    // (una línea corta; la explicación entera, tras «¿Por qué?»).
     await waitForBody(page, /En la calle suele haber menos micros\./, 'program caveat in Horario status');
-    const caveatTitle = await page.locator('[data-micros-note="program"]').first().getAttribute('title');
-    if (!/casi siempre menos/.test(caveatTitle ?? '')) fail(`Program caveat lacks its explanation: "${caveatTitle}"`);
+    const why = page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' });
+    await why.click();
+    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('«¿Por qué?» did not expand.');
+    await visible(
+      page.locator('[data-micros-note="program-detail"]').filter({ hasText: /casi siempre menos/ }),
+      'program caveat explanation after «¿Por qué?»',
+    );
     await page.getByRole('radio', { name: 'Toda la red' }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(
@@ -840,6 +845,10 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     );
     // Lunes 08:30: el programa pone más urbanas que la flota inscrita del perímetro, y se dice con la cifra.
     await waitForBody(page, /más micros urbanas que las 1\.894 inscritas en el perímetro/, 'perimeter fleet caveat');
+    // Ese aviso ya va entero: no hay nada que desplegar.
+    if ((await page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' }).count()) > 0) {
+      fail('The perimeter caveat is shown whole but still offers «¿Por qué?».');
+    }
     if (vehicleQueries.length > 0) fail('Horario mode queried GPS vehicles.');
   }),
 );
@@ -1978,6 +1987,34 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
   });
 });
 
+for (const [label, options, mobile] of [
+  ['1440×900', { viewport: { width: 1440, height: 900 } }, false],
+  ['390×664', { mobile: true, viewport: { width: 390, height: 664 } }, true],
+] as const) {
+  step(`G16 Horario (${label}): «Toda la red» no mueve el selector del alcance`, () =>
+    withSession({ ...options, url: '/' }, async ({ page }) => {
+      const control = page.locator('[data-micros-control]');
+      await visible(control, '"Micros en el mapa"');
+      if (mobile) await control.getByRole('button', { name: 'Estado de las micros' }).click();
+      const scope = page.getByRole('radiogroup', { name: 'Qué micros estimar' });
+      await visible(scope, 'scope radiogroup');
+      await waitForBody(page, /En la calle suele haber menos micros\./, 'short program caveat with Mis líneas');
+      const top = () => scope.evaluate((el) => el.getBoundingClientRect().top);
+      const before = await top();
+      // Lunes 08:30: con toda la red el aviso pasa a la cifra del perímetro (tres líneas).
+      await scope.getByRole('radio', { name: 'Toda la red' }).click();
+      await waitForBody(page, /inscritas en el perímetro/, 'perimeter caveat with Toda la red');
+      const all = await top();
+      await scope.getByRole('radio', { name: 'Mis líneas' }).click();
+      await waitForBody(page, /En la calle suele haber menos micros\./, 'short caveat back with Mis líneas');
+      const back = await top();
+      if (all !== before || back !== before) {
+        fail(`The scope selector moved: top ${before} → ${all} (Toda la red) → ${back} (Mis líneas).`);
+      }
+    }),
+  );
+}
+
 step('G2 modo GPS en la URL, con replace', () =>
   withSession({ url: '/' }, async ({ page }) => {
     const before = await page.evaluate(() => history.length);
@@ -2127,6 +2164,35 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
     await waitForBody(page, /No hay permiso para usar tu ubicación/, 'denied notice');
     await visible(page.locator('[data-my-location="error"]'), 'locate button in error');
     if ((await page.locator('[data-nearby-card]').count()) > 0) fail('"Cerca de ti" showed without a location.');
+  }),
+);
+
+step('G17 Mis líneas con Cerca de ti: la cifra no suma las micros que el mapa no dibuja (móvil)', () =>
+  withSession({ mobile: true, url: '/', geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
+    const control = page.locator('[data-micros-control]');
+    const meta = control.locator('[data-micros-meta]');
+    await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
+    // Reloj detenido: las dos cifras son del mismo instante del programa.
+    await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
+    await wait(500);
+    const before = (await meta.textContent())?.trim() ?? '';
+    await control.getByRole('button', { name: 'Estado de las micros' }).click();
+    await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
+    await visible(page.locator('[data-nearby-card]'), '"Cerca de ti" card');
+    await visible(
+      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (resaltadas)' }),
+      'status line names the nearby micros without a figure',
+    );
+    await wait(500);
+    const after = (await meta.textContent())?.trim() ?? '';
+    if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
+    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ');
+    if (!status.startsWith(before)) fail(`The status line "${status}" does not lead with "${before}".`);
+    // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
+    // simulan (el canvas publica su total al terminar de centrar el mapa, con el reloj andando).
+    const shown = Number(before.replace(/\D/g, ''));
+    await page.clock.resume();
+    await waitForCanvas(page, (d) => Number(d.vehicles) >= 2 * shown, `nearby routes simulated beyond the ${shown} of "Mis líneas"`);
   }),
 );
 
