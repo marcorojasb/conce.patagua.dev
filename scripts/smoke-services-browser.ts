@@ -3113,8 +3113,21 @@ step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Exportar
     await visible(scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first(), `route count in ${label}`);
     counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
   };
-  await withSession({ url: '/', welcome: true }, async ({ page }) => {
-    await countIn(page.getByRole('region', { name: 'Cómo empezar' }), 'welcome');
+  await withSession({ welcome: true }, async ({ page }) => {
+    // Mientras llega el chunk de las micros solo están las del Biotrén: la bienvenida no dice «0 de micro».
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/gtfs-bus-routes\.generated/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+    const welcome = page.getByRole('region', { name: 'Cómo empezar' });
+    await visible(welcome.getByText('Recorridos', { exact: true }), 'route count in the welcome card while the micro routes load');
+    const early = (await welcome.innerText()).replace(/\s+/g, ' ');
+    release();
+    if (/de micro/.test(early)) fail(`Before the micro routes load the welcome card reads: ${early}`);
+    await countIn(welcome, 'welcome');
     await page.getByRole('button', { name: 'Buscar recorrido o paradero', exact: true }).click();
     const hints = page.locator('[data-key-hint]');
     await visible(hints.first(), 'palette key hints');
@@ -3130,6 +3143,13 @@ step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Exportar
     }
   });
   await withSession({ url: '/?panel=calidad' }, async ({ page }) => countIn(surface(page), 'Calidad de datos'));
+  // A 280 px la casilla de Calidad mide unos 53 px: el desglose se parte sin salirse de ella.
+  await withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?panel=calidad' }, async ({ page }) => {
+    const detail = surface(page).locator('[data-stat-detail]');
+    await visible(detail, 'route count in Calidad de datos at 280 px');
+    const size = await detail.first().evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    if (size.scroll > size.client) fail(`At 280 px the route count spills out of its tile: ${size.scroll} px in ${size.client} px.`);
+  });
   await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Exportar'));
   const numbers = new Set(counts.map((c) => c.split(': ')[1]));
   if (numbers.size !== 1 || counts.length !== 3) fail(`Route counts differ: ${counts.join(' · ')}.`);

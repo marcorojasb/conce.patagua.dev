@@ -191,11 +191,12 @@ export function compareRouteCodes(a: string, b: string): number {
 
 /**
  * Cuántos recorridos hay, dicho igual en la bienvenida, Calidad de datos y
- * Exportar: "102 de micro y 2 del Biotrén". Con espacios duros: en una
- * casilla angosta se parte solo en " y ", no en "2 del / Biotrén".
+ * Exportar: "102 de micro y 2 del Biotrén". Solo la cifra va pegada a la
+ * palabra que sigue (espacio duro): a 280 px la casilla de Calidad mide unos
+ * 53 px y un "102 de micro" sin cortes se sale de ella.
  */
 export function routeCountsText(counts: { micro: number; biotren: number }): string {
-  return `${counts.micro.toLocaleString('es-CL')}\u00a0de\u00a0micro y ${counts.biotren.toLocaleString('es-CL')}\u00a0del\u00a0Biotrén`;
+  return `${counts.micro.toLocaleString('es-CL')}\u00a0de micro y ${counts.biotren.toLocaleString('es-CL')}\u00a0del Biotrén`;
 }
 
 /**

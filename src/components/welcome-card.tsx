@@ -123,7 +123,8 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
           compact
           label="Recorridos"
           value={(routeCounts.micro + routeCounts.biotren).toLocaleString('es-CL')}
-          detail={routeCountsText(routeCounts)}
+          // Sin las micros todavía, el desglose diría «0 de micro».
+          detail={routeCounts.microsLoaded ? routeCountsText(routeCounts) : undefined}
         />
         <StatTile compact label="Paraderos" value={stopsCount.toLocaleString('es-CL')} />
       </div>

@@ -14,7 +14,7 @@ import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -503,6 +503,7 @@ export default function App() {
     return {
       micro: ROUTES.filter((r) => r.type === 'micro').length,
       biotren: ROUTES.filter((r) => r.type === 'biotren').length,
+      microsLoaded: microRoutesReady,
     };
   }, [routesVersion]);
 
