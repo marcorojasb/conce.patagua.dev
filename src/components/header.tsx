@@ -5,6 +5,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
 
@@ -19,11 +20,18 @@ interface AppHeaderProps {
   /** Ícono de la marca: micro en el visor, libro en el wiki. */
   icon: LucideIcon;
   title: string;
+  /**
+   * Bajo sm, en lugar de `title`. En el wiki la marca entera no cabe junto a
+   * «Índice»: a 390 px quedaba «conce.patag…» y a 280 px no quedaba nada.
+   */
+  phoneTitle?: string;
   /** El visor rotula la página con la marca; en el wiki el h1 es el del artículo. */
   titleAs?: 'h1' | 'div';
   subtitle: string;
   repoUrl: string;
   repoLabel: string;
+  /** Sin el enlace al repositorio bajo sm (el wiki lo tiene en cada artículo: «Editar en GitHub»). */
+  repoHiddenOnPhone?: boolean;
   theme: Theme;
   onToggleTheme: () => void;
   /** Ranura derecha, antes de GitHub y el tema (el buscador del visor). */
@@ -38,10 +46,12 @@ export function AppHeader({
   leading,
   icon: Icon,
   title,
+  phoneTitle,
   titleAs: Title = 'div',
   subtitle,
   repoUrl,
   repoLabel,
+  repoHiddenOnPhone = false,
   theme,
   onToggleTheme,
   children,
@@ -56,7 +66,16 @@ export function AppHeader({
         </div>
         {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">
-          <Title className="truncate text-[15px] font-semibold tracking-tight">{title}</Title>
+          <Title className="truncate text-[15px] font-semibold tracking-tight">
+            {phoneTitle ? (
+              <>
+                <span className="sm:hidden">{phoneTitle}</span>
+                <span className="max-sm:hidden">{title}</span>
+              </>
+            ) : (
+              title
+            )}
+          </Title>
           <div className="hidden truncate text-[11px] text-muted-foreground md:block">{subtitle}</div>
         </div>
       </div>
@@ -66,7 +85,7 @@ export function AppHeader({
       {children}
 
       <Tooltip content={repoLabel} side="bottom">
-        <Button asChild variant="ghost" size="icon" className="shrink-0">
+        <Button asChild variant="ghost" size="icon" className={cn('shrink-0', repoHiddenOnPhone && 'max-sm:hidden')}>
           <a href={repoUrl} target="_blank" rel="noopener noreferrer">
             <Github className="size-[18px]" aria-hidden />
             <span className="sr-only">{repoLabel} (abre en otra pestaña)</span>

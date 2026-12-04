@@ -53,11 +53,19 @@ export function MapLink(props: Props) {
       href={href}
       className={
         props.className ??
-        'inline-flex items-center gap-1 rounded-sm text-[12px] underline underline-offset-2 focus-ring hover:text-foreground'
+        // 40×40 px en el teléfono, para el dedo (medía 31×17). El margen
+        // negativo deja fuera del flujo lo que pasa de una línea de texto: ni
+        // la línea ni el chip de FactStrip crecen con el enlace.
+        'inline-flex min-h-10 min-w-10 -my-3 items-center justify-center rounded-sm text-[13px] underline underline-offset-2 focus-ring hover:text-foreground md:my-0 md:min-h-0 md:min-w-0'
       }
     >
-      <MapPin className="size-3" aria-hidden />
-      {label}
+      {/* Ícono y texto en una misma línea: la línea base del enlace es la del
+          texto (con el ícono como primer hijo flex era el borde del ícono, 2 px
+          más abajo que la letra de al lado). */}
+      <span>
+        <MapPin className="mr-1 inline size-3 align-[-0.125em]" aria-hidden />
+        {label}
+      </span>
     </a>
   );
 }

@@ -6,7 +6,7 @@
 //
 // Mantener la API estable: el 201 sigue importando los mismos nombres.
 
-import { Fragment, useState, type ReactNode } from 'react';
+import { createContext, Fragment, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, CircleCheck } from 'lucide-react';
 import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -14,11 +14,16 @@ import { curatedRouteColor } from '@/data/route-identity';
 import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
 
+// Título de la sección que envuelve a una tabla: nombra su zona de desplazamiento.
+const SectionTitle = createContext<string | null>(null);
+
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
       <h2 className="mt-4 text-base font-semibold tracking-tight">{title}</h2>
-      <div className="space-y-2">{children}</div>
+      <div className="space-y-2">
+        <SectionTitle value={title}>{children}</SectionTitle>
+      </div>
     </section>
   );
 }
@@ -27,11 +32,11 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   return (
     <dl className="overflow-hidden rounded-md border">
       {items.map(([key, value], i) => (
+        // En el teléfono la etiqueta va encima, como sobretítulo: en dos
+        // columnas de 140 px el valor quedaba en la mitad del ancho.
         <div
           key={key}
-          className={`grid grid-cols-[140px_1fr] gap-3 px-3 py-2 text-[13px] ${
-            i === 0 ? '' : 'border-t'
-          }`}
+          className={cn('grid grid-cols-1 gap-0.5 px-3 py-2 text-[13px] sm:grid-cols-[140px_1fr] sm:gap-3', i > 0 && 'border-t')}
         >
           <dt className="text-[12px] text-muted-foreground">
             {key}
@@ -56,6 +61,12 @@ export function SourceLink({ href, children }: { href: string; children: ReactNo
   );
 }
 
+// Fuentes una por línea (al pie de la sección y en NewsPulse): en el teléfono
+// cada enlace es una fila de 40 px, para el dedo. Al ir solas en su línea no
+// cambian el ritmo del texto; el margen negativo de abajo descuenta el relleno
+// de la última fila.
+const SOURCE_ROWS = 'flex flex-col items-start max-md:-mb-2 max-md:[&>a]:min-h-10 max-md:[&>a]:py-[11px]';
+
 // Nota al pie de sección, no un landmark de página: un artículo encadena hasta
 // 12 <Sources> y como <aside> producía 12 landmarks "Fuentes citadas" iguales,
 // que en el listado de landmarks de un lector de pantalla no aportan nada.
@@ -63,7 +74,7 @@ export function Sources({ children }: { children: ReactNode }) {
   return (
     <div className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
       <span className="font-semibold text-foreground">Fuentes</span>
-      <div className="mt-1 flex flex-col gap-0.5">{children}</div>
+      <div className={cn(SOURCE_ROWS, 'mt-1 gap-0.5 max-md:mt-0 max-md:gap-0')}>{children}</div>
     </div>
   );
 }
@@ -172,7 +183,8 @@ export function FactStrip({
     // role="group" para que el aria-label sea válido: un <div> pelado no tiene
     // rol y aria-label está prohibido ahí.
     <div className="space-y-1.5" role="group" aria-label="Hechos vigentes">
-      <div className="flex flex-wrap gap-1.5">
+      {/* items-start: un chip de dos líneas no estira a los de su fila. */}
+      <div className="flex flex-wrap items-start gap-1.5">
         {items.map((item) => (
           <div
             key={item.label}
@@ -254,7 +266,7 @@ export function NewsPulse({
                 {item.detail}
               </p>
             )}
-            <div className="mt-1 text-[11px] text-muted-foreground">
+            <div className={cn(SOURCE_ROWS, 'mt-1 text-[11px] text-muted-foreground max-md:mt-0')}>
               <SourceLink href={item.source.href}>{item.source.label}</SourceLink>
             </div>
           </li>
@@ -298,7 +310,7 @@ export function CollapsibleSection({
         </span>
       </summary>
       <div className="space-y-2 border-t px-3 pt-3 text-[14px] leading-relaxed">
-        {children}
+        <SectionTitle value={title}>{children}</SectionTitle>
       </div>
     </details>
   );
@@ -308,25 +320,70 @@ export function CollapsibleSection({
 // tbody estaban copiados en cada tabla de cada artículo (10 copias en 9
 // archivos): acá viven una sola vez. Las filas van como children porque las
 // celdas llevan JSX propio (links, <code>, notas).
+
+/** Columna de cifras (precios): la cabecera va a la derecha, como sus celdas. */
+type DataColumn = string | { label: string; numeric: true };
+
+// Sombras laterales solo en CSS: las capas `local` (del color del fondo) se
+// mueven con el contenido y tapan las `scroll`, fijas en los bordes, salvo
+// donde todavía queda tabla por desplazar.
+const SCROLL_SHADOWS: CSSProperties = {
+  background: [
+    'linear-gradient(to right, hsl(var(--background)) 30%, hsl(var(--background) / 0)) left / 2.5rem 100% no-repeat local',
+    'linear-gradient(to left, hsl(var(--background)) 30%, hsl(var(--background) / 0)) right / 2.5rem 100% no-repeat local',
+    'radial-gradient(farthest-side at 0 50%, hsl(var(--foreground) / 0.16), transparent) left / 0.75rem 100% no-repeat scroll',
+    'radial-gradient(farthest-side at 100% 50%, hsl(var(--foreground) / 0.16), transparent) right / 0.75rem 100% no-repeat scroll',
+  ].join(', '),
+};
+
 export function DataTable({
   columns,
   children,
   bodyClassName = 'divide-y align-top',
+  fitsPhone = false,
 }: {
-  columns: string[];
+  columns: DataColumn[];
   children: ReactNode;
   bodyClassName?: string;
+  /**
+   * Columnas cortas (zona, precio, código) que caben en un teléfono sin apretarse:
+   * sin ancho mínimo, para no esconder una columna tras el desplazamiento.
+   */
+  fitsPhone?: boolean;
 }) {
+  const sectionTitle = use(SectionTitle);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const observer = new ResizeObserver(() => setScrolls(wrapper.scrollWidth > wrapper.clientWidth));
+    // react-doctor-disable-next-line react-doctor/no-initialize-state -- Si la tabla se desplaza se sabe al medirla ya pintada, no al crear el estado; y cambia con el ancho de la ventana.
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-[13px]">
+    // Con 560 px de mínimo, en el teléfono la tabla se desplaza de lado en vez
+    // de aplastar cada columna a una palabra por línea. Solo cuando se desplaza
+    // entra al orden del tabulador (Safari no deja llegar con el teclado a una
+    // zona que se desplaza) y lleva nombre; si cabe, no es una parada más.
+    <div
+      ref={wrapperRef}
+      className="overflow-x-auto rounded-md border focus-ring"
+      style={SCROLL_SHADOWS}
+      {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': sectionTitle ? `Tabla: ${sectionTitle}` : 'Tabla' })}
+    >
+      <table className={cn('w-full text-[13px]', !fitsPhone && 'min-w-[560px]')}>
         <thead>
           <tr className="border-b bg-muted/40 text-left text-[12px] text-muted-foreground">
-            {columns.map((label) => (
-              <th key={label} className="px-3 py-2 font-medium">
-                {label}
-              </th>
-            ))}
+            {columns.map((column) => {
+              const label = typeof column === 'string' ? column : column.label;
+              return (
+                <th key={label} className={cn('px-3 py-2 font-medium', typeof column !== 'string' && 'text-right')}>
+                  {label}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className={bodyClassName}>{children}</tbody>

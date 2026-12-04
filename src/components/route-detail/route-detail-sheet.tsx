@@ -213,7 +213,8 @@ function RouteActions({
       <div className="flex items-center gap-1.5">
         <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
           {/* En el teléfono, padding más corto: con "Más acciones" (40 px) al
-              lado, "Centrar en el mapa" cabe entero en 390 px. */}
+              lado, "Centrar en el mapa" cabe entero en 390 px. Más angosto
+              (un plegable de 280 px) queda su ícono, con el mismo nombre. */}
           {membership.onMap ? (
             <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
               <EyeOff className="size-3.5" />
@@ -225,9 +226,14 @@ function RouteActions({
               Agregar al mapa
             </Button>
           )}
-          <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={onFocusRoute}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0 max-sm:gap-1.5 max-sm:px-2 max-[389px]:min-w-10"
+            onClick={onFocusRoute}
+          >
             <Crosshair className="size-3.5" />
-            Centrar en el mapa
+            <span className="max-[389px]:sr-only">Centrar en el mapa</span>
           </Button>
           <span className="hidden sm:contents">
             <WikiLinkButton kind="route" code={route.code} />

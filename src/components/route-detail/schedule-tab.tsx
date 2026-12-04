@@ -86,8 +86,13 @@ export function ScheduleTab({
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
   const dayLabel = isToday ? `hoy, ${DAY_NAMES[day]}` : DAY_NAMES[day];
   const scheduledDirections = directions.filter((d) => data.byDirection.has(d.key));
-  // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por sentido.
-  const showTotals = !isToday || scheduledDirections.length === 0;
+  // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por
+  // sentido. Con un solo sentido, su fila ya dice lo mismo que los totales.
+  const showTotals = scheduledDirections.length === 0 || (!isToday && scheduledDirections.length > 1);
+  // El día se nombra una sola vez: junto a los sentidos o, si no hay, en
+  // «Salidas por hora». Un programa sin sentidos no tiene gráfico: ahí lo
+  // nombra solo el selector.
+  const dayOnChart = scheduledDirections.length === 0;
   // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
   const programNoticeShown = summary.departures > 0 && program !== null;
   // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
@@ -195,7 +200,7 @@ export function ScheduleTab({
                 </section>
               )}
               <section>
-                <SectionLabel aside={dayLabel}>
+                <SectionLabel aside={dayOnChart ? dayLabel : undefined}>
                   {scheduledDirections.length > 1 ? 'Salidas por hora · ambos sentidos' : 'Salidas por hora'}
                 </SectionLabel>
                 <HourlyChart

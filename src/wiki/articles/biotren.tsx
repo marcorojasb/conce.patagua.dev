@@ -197,17 +197,17 @@ export default function Biotren() {
           energía e IPC no aplicado en pandemia. Al 25-nov-2026 no
           hay un reajuste posterior publicado.
         </p>
-        <DataTable columns={['Zona', 'Estaciones (extracto)', 'Adulto']} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-2">
-          <tr><td className="font-mono">Z1</td><td>Hualqui (terminal sur L1)</td><td className="font-mono">$550</td></tr>
-          <tr><td className="font-mono">Z2</td><td>La Leonera, Manquimávida, Pedro Medina, Chiguayante</td><td className="font-mono">$510</td></tr>
-          <tr><td className="font-mono">Z3</td><td>Concepción, Lorenzo Arenas</td><td className="font-mono">$420</td></tr>
-          <tr><td className="font-mono">Z4</td><td>UTFSM, Los Cóndores, Higueras</td><td className="font-mono">$500</td></tr>
-          <tr><td className="font-mono">Z5</td><td>El Arenal, Mercado de Talcahuano</td><td className="text-muted-foreground">por confirmar</td></tr>
-          <tr><td className="font-mono">Z6</td><td>Juan Pablo II, Diagonal Bío-Bío (L2)</td><td className="font-mono">$570</td></tr>
-          <tr><td className="font-mono">Z7</td><td>Alborada, Costa Mar (L2)</td><td className="font-mono">$570</td></tr>
-          <tr><td className="font-mono">Z8</td><td>El Parque, Lomas Coloradas (L2)</td><td className="font-mono">$570</td></tr>
-          <tr><td className="font-mono">Z9</td><td>Cardenal Raúl Silva Henríquez (L2)</td><td className="font-mono">$570</td></tr>
-          <tr><td className="font-mono">Z10</td><td>Coronel, Laguna Quiñenco, Cristo Redentor, Huinca, Los Canelos, Hito Galvarino (L2)</td><td className="font-mono">$850</td></tr>
+        <DataTable fitsPhone columns={['Zona', 'Estaciones (extracto)', { label: 'Adulto', numeric: true }]} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-2">
+          <tr><td className="font-mono">Z1</td><td>Hualqui (terminal sur L1)</td><td className="text-right tabular-nums">$550</td></tr>
+          <tr><td className="font-mono">Z2</td><td>La Leonera, Manquimávida, Pedro Medina, Chiguayante</td><td className="text-right tabular-nums">$510</td></tr>
+          <tr><td className="font-mono">Z3</td><td>Concepción, Lorenzo Arenas</td><td className="text-right tabular-nums">$420</td></tr>
+          <tr><td className="font-mono">Z4</td><td>UTFSM, Los Cóndores, Higueras</td><td className="text-right tabular-nums">$500</td></tr>
+          <tr><td className="font-mono">Z5</td><td>El Arenal, Mercado de Talcahuano</td><td className="text-right text-muted-foreground">por confirmar</td></tr>
+          <tr><td className="font-mono">Z6</td><td>Juan Pablo II, Diagonal Bío-Bío (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z7</td><td>Alborada, Costa Mar (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z8</td><td>El Parque, Lomas Coloradas (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z9</td><td>Cardenal Raúl Silva Henríquez (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z10</td><td>Coronel, Laguna Quiñenco, Cristo Redentor, Huinca, Los Canelos, Hito Galvarino (L2)</td><td className="text-right tabular-nums">$850</td></tr>
         </DataTable>
         <KeyValueList
           items={[
@@ -257,7 +257,7 @@ export default function Biotren() {
           <code className="font-mono">src/data/biotren.generated.ts</code>; los códigos
           EFE (<code>HQ</code>, <code>CC</code>, <code>TH</code>) vienen de efetrenes.cl.
         </p>
-        <DataTable columns={['Línea', 'Estación', 'Código EFE', 'Visor']} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-1.5">
+        <DataTable fitsPhone columns={['Línea', 'Estación', 'Código EFE', 'Visor']} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-1.5">
           <tr><td>L1</td><td>Hualqui (terminal sur)</td><td className="font-mono">HQ</td><td><MapLink stop="osm-4455930417">→</MapLink></td></tr>
           <tr><td>L1</td><td>La Leonera</td><td className="font-mono">ZW</td><td><MapLink stop="osm-4514615375">→</MapLink></td></tr>
           <tr><td>L1</td><td>Manquimávida</td><td className="font-mono">man</td><td><MapLink stop="osm-4514615376">→</MapLink></td></tr>

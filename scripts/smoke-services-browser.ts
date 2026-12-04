@@ -1120,22 +1120,16 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       }
     },
   );
-  // En dos columnas (escritorio, Biotrén a las 18:00) las filas de cada sentido
-  // no van parejas: se desplaza por la próxima más alta y la otra queda a la vista.
+  // En escritorio los sentidos también van apilados (Biotrén a las 18:00): se
+  // desplaza por la próxima del primero, entera bajo su encabezado pegado.
   await withSession({ url: '/?route=L2&tab=horarios', clock: WEDNESDAY_1800, playwrightClock: true }, async ({ page }) => {
     const board = departuresBoard(page);
     await visible(board.locator('table').nth(1), 'L2 board with both directions at 18:00');
     await settledScroll(board);
-    const hidden = await board.evaluate((el) => {
-      const view = el.closest('[data-radix-scroll-area-viewport]')!.getBoundingClientRect();
-      return [...el.querySelectorAll('[data-board-block]')].flatMap((block) => {
-        const next = block.querySelector('[aria-current="time"]')?.closest('tr')?.getBoundingClientRect();
-        const head = block.querySelector('[data-board-head]')!.getBoundingClientRect();
-        const seen = !!next && next.top >= head.bottom - 1 && next.bottom <= view.bottom;
-        return seen ? [] : [block.getAttribute('data-board-block')];
-      });
-    });
-    if (hidden.length > 0) fail(`L2 at 18:00: the next train of ${hidden.join(', ')} is out of view or under its header.`);
+    const layout = await boardLayout(board);
+    if (layout.scrollTop === 0 || !layout.nextInView || !layout.headInView) {
+      fail(`L2 at 18:00: the first next train or its direction is out of view (scrollTop ${layout.scrollTop}).`);
+    }
   });
   // A 390 px: los bloques apilados caben, cada hora mide 32 px o más, y al
   // expandir la hoja la próxima queda en el viewport sin mover nada más.
@@ -1341,6 +1335,172 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
         const box = await surface(page).first().getByRole('button', { name: '¿Por qué «según el programa»?' }).boundingBox();
         if (!box || box.height < 40) fail(`"¿Por qué…?" is ${box?.height ?? 0} px tall on a phone (expected ≥ 40).`);
       }
+    }
+  }),
+);
+
+// Nombres de la ficha: cada sentido de «Ambos» dice qué cuenta (sin cortar el
+// destino), ninguna región se llama como el grupo «Sentido», el tablero se
+// llama como su título y el día se dice una vez.
+step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
+  // En el teléfono (390 px), con la hoja expandida.
+  await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
+    await expandSheet(page);
+    const summaries = surface(page).locator('[data-stops-direction] > summary');
+    await visible(summaries.nth(1), '30QE directions with "Ambos"');
+    for (const text of await summaries.allInnerTexts()) {
+      if (!/\b\d+\s+paraderos\s+·\s+\d+(,\d)?\s+km\b/.test(text)) fail(`Recorrido summary "${text}" does not say what it counts.`);
+    }
+    // El conteo va bajo el sentido: al lado cortaba el destino («Penco C…»).
+    const cut = await summaries.evaluateAll((els) =>
+      els.flatMap((el) => [...el.querySelectorAll<HTMLElement>('span')].filter((span) => span.scrollWidth > span.clientWidth + 1).map((span) => span.innerText)),
+    );
+    if (cut.length > 0) fail(`Recorrido summaries cut "${cut.join('", "')}" at 390 px.`);
+  });
+  // 401Y: un solo sentido, sin selector; 201: el tablero del operador.
+  await withSession({ url: '/?route=401Y&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true }, async ({ page }) => {
+    for (const code of ['401Y', '201']) {
+      if (code !== '401Y') await goto(page, `/?route=${code}&tab=horarios`);
+      await surfaceWith(page, /hoy, miércoles/, `${code} schedule for today`);
+      if ((await page.getByRole('region', { name: 'Sentido', exact: true }).count()) > 0) {
+        fail(`${code} Horarios has a region named "Sentido", like the direction picker.`);
+      }
+      const days = (await surface(page).first().innerText()).match(/hoy, miércoles/g)?.length ?? 0;
+      if (days !== 1) fail(`${code} Horarios says "hoy, miércoles" ${days} times (expected 1).`);
+    }
+    const region = page.getByRole('region', { name: 'Salidas', exact: true });
+    await visible(region.locator('[data-departures-board]'), 'departures board inside the region "Salidas"');
+    const title = (await region.locator(':scope > *').first().innerText()).trim();
+    if (title !== 'Salidas') fail(`The board region "Salidas" is titled "${title}".`);
+  });
+});
+
+/** Viewport de la pestaña a la vista de la ficha (el de Horarios, con o sin tablero). */
+function tabViewport(page: Page): Locator {
+  return surface(page).first().getByRole('tabpanel').locator('[data-radix-scroll-area-viewport]');
+}
+
+/** Anota cada scrollTop del viewport de la pestaña desde ahora: un desplazamiento suave deja varios. */
+async function recordTabScroll(page: Page): Promise<() => Promise<number[]>> {
+  const viewport = tabViewport(page);
+  await viewport.evaluate((el: HTMLElement) => {
+    el.dataset.smokeScroll = '';
+    if (el.dataset.smokeListening) return;
+    el.dataset.smokeListening = '1';
+    el.addEventListener('scroll', () => {
+      el.dataset.smokeScroll = `${el.dataset.smokeScroll ?? ''} ${Math.round(el.scrollTop)}`;
+    });
+  });
+  return async () => {
+    const marks = await viewport.evaluate((el: HTMLElement) => el.dataset.smokeScroll ?? '');
+    return marks.trim().split(/\s+/).filter(Boolean).map(Number);
+  };
+}
+
+// iPhone 13: elegir un sentido con la hoja a media altura y después expandir
+// lleva su próxima a la vista (se busca al medir, no al montar). Suave la
+// primera vez por apertura de la ficha; después y con movimiento reducido, salta.
+step('D2 tablero en el teléfono: el sentido elegido a media altura se ve al expandir, suave solo la primera vez', () =>
+  withSession({ mobile: true, url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true }, async ({ page }) => {
+    const board = departuresBoard(page);
+    const pickSantaJuana = async () => {
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a phone'));
+      await page.getByRole('group', { name: 'Sentido' }).getByRole('button', { name: '201 → Santa Juana' }).click();
+      await waitForUrl(page, (u) => u.searchParams.has('dir'), 'Expected "201 → Santa Juana" to set dir');
+      await visible(board.locator('[aria-current="time"]'), 'next departure toward Santa Juana');
+      await wait(1_000);
+    };
+    await pickSantaJuana();
+    const firstMarks = await recordTabScroll(page);
+    await expandSheet(page);
+    await settledScroll(board);
+    const opened = await boardLayout(board);
+    if (opened.scrollTop === 0 || !opened.nextInView || !opened.headInView) {
+      fail(`After expanding, the next departure toward Santa Juana or its direction is out of view (scrollTop ${opened.scrollTop}).`);
+    }
+    const first = await firstMarks();
+    if (first.length < 2) fail(`The first scroll of the board jumped (${first.join(', ')}); expected a smooth scroll.`);
+
+    // Arriba otra vez y de vuelta desde el sábado (sin tablero): el tablero
+    // vuelve a llevar la próxima a la vista, ahora sin animar.
+    await tabViewport(page).evaluate((el) => el.scrollTo({ top: 0 }));
+    await wait(300);
+    const days = page.getByRole('group', { name: 'Día de la semana' });
+    await days.getByRole('button', { name: /^Sáb/ }).click();
+    await gone(board, '201 board on a Saturday');
+    const againMarks = await recordTabScroll(page);
+    await days.getByRole('button', { name: /^Lun/ }).click();
+    await visible(board.locator('[aria-current="time"]'), '201 board back on a weekday');
+    await settledScroll(board);
+    const again = await againMarks();
+    const back = await boardLayout(board);
+    if (!back.nextInView || back.scrollTop === 0) fail(`Back on a weekday the next departure is out of view (scrollTop ${back.scrollTop}).`);
+    if (again.length !== 1) fail(`The second scroll in the same sheet animated (${again.join(', ')}); expected one jump.`);
+
+    // Con movimiento reducido, ni la primera vez.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await goto(page, '/?route=201&tab=horarios');
+    await pickSantaJuana();
+    const reducedMarks = await recordTabScroll(page);
+    await expandSheet(page);
+    await settledScroll(board);
+    const reduced = await reducedMarks();
+    if (reduced.length !== 1) fail(`With reduced motion the board scrolled in ${reduced.length} steps (${reduced.join(', ')}).`);
+  }),
+);
+
+// El panel de escritorio mide 380–420 px: los sentidos van apilados (en dos
+// columnas se cortaban los destinos y se partían las horas), y un tramo de
+// horas sin salidas dice hasta qué minuto llega.
+step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tramos sin salidas que dicen hasta cuándo', () =>
+  withSession({ url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true }, async ({ page }) => {
+    for (const code of ['201', 'L1']) {
+      if (code !== '201') await goto(page, `/?route=${code}&tab=horarios`);
+      const board = departuresBoard(page);
+      await visible(board.locator('table').nth(1), `${code} board with both directions`);
+      const layout = await board.evaluate((el) => {
+        const blocks = [...el.querySelectorAll('[data-board-block]')].map((block) => block.getBoundingClientRect());
+        const rows = [...el.querySelectorAll<HTMLElement>('tbody tr')];
+        return {
+          blocks: blocks.length,
+          stacked: blocks.every(
+            (box, i) => i === 0 || (Math.abs(box.left - blocks[0].left) < 1 && Math.abs(box.width - blocks[0].width) < 1 && box.top >= blocks[i - 1].bottom - 1),
+          ),
+          cut: [...el.querySelectorAll<HTMLElement>('[data-board-head] span:not(.sr-only)')].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.innerText),
+          wrapped: rows.filter((tr) => tr.getBoundingClientRect().height > 40).map((tr) => tr.innerText.replace(/\s+/g, ' ')),
+          empty: rows.filter((tr) => /sin salidas/.test(tr.innerText)).map((tr) => tr.innerText.replace(/\s+/g, ' ').trim()),
+        };
+      });
+      if (layout.blocks !== 2 || !layout.stacked) fail(`${code}: the ${layout.blocks} direction blocks are not stacked in one column.`);
+      if (layout.cut.length > 0) fail(`${code}: cut board headers: ${layout.cut.join(', ')}`);
+      if (layout.wrapped.length > 0) fail(`${code}: hour rows wrap: ${layout.wrapped.join(' | ')}`);
+      const unclear = layout.empty.filter((text) => !/^\d{2} sin salidas( hasta las \d{2}:59)?$/.test(text));
+      if (unclear.length > 0) fail(`${code}: hours without departures read "${unclear.join('", "')}".`);
+      if (code === 'L1' && !layout.empty.some((text) => /hasta las/.test(text))) fail('L1 on a weekday was expected to merge hours without trains.');
+    }
+  }),
+);
+
+// Teléfono plegable de 280 px: «Centrar en el mapa» queda en su ícono (mismo
+// nombre accesible) y los botones de la cabecera se ven enteros.
+step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
+  withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    for (const name of ['Agregar al mapa', 'Centrar en el mapa', 'Más acciones']) {
+      const button = sheet.getByRole('button', { name, exact: true });
+      await visible(button, `"${name}" at 280 px`);
+      const fit = await button.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        let clip = el.parentElement;
+        while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
+        const edge = clip?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+        return {
+          width: Math.round(box.width),
+          inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5 && box.right <= window.innerWidth,
+        };
+      });
+      if (!fit.inside) fail(`"${name}" is cut at 280 px.`);
+      if (fit.width < 40) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ 40).`);
     }
   }),
 );
@@ -1773,7 +1933,7 @@ step('N12 la flecha del wiki vuelve a la misma entrada del visor', () =>
     const articleUrl = page.url();
     const nav = page.getByRole('navigation', { name: 'Índice del wiki' });
     if ((await nav.count()) > 0 && (await nav.isVisible())) {
-      await nav.locator('button:not([aria-current])').nth(1).click();
+      await nav.locator('a:not([aria-current])').nth(1).click();
       await page.waitForURL((u) => u.href !== articleUrl, { timeout: 10_000 });
     }
     await page.getByRole('link', { name: 'Volver al visor' }).click();
@@ -1809,6 +1969,137 @@ step('N12b un <MapLink> del wiki: Atrás vuelve al artículo en un paso', () =>
         .waitForURL((u) => u.pathname === '/wiki/biotren', { timeout: 10_000 })
         .catch(() => fail(`Back after the MapLink ${href} should return to the article, got ${page.url()}`));
     }
+  }),
+);
+
+// Bajo md el índice lateral del wiki no se ve: «Índice» en la cabecera lo abre
+// en una hoja. Las tablas se desplazan de lado en vez de aplastarse, los pares
+// clave-valor van apilados y cada <MapLink> mide 40 px para el dedo.
+const WIKI_TITLE = 'Wiki — conce.patagua.dev';
+
+step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la línea y título', () =>
+  withSession({ mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
+    await waitForTitle(page, (t) => t === WIKI_TITLE, 'Expected the wiki home title');
+    await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
+    await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
+    await waitForTitle(page, (t) => t === `Biotrén · ${WIKI_TITLE}`, 'Expected the article in the title');
+
+    // La marca entera junto a «Índice», también en un plegable de 280 px.
+    const brand = page.getByRole('banner').getByText('Wiki', { exact: true });
+    for (const width of [280, 360, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      await visible(brand, `wiki brand at ${width} px`);
+      const cut = await brand.evaluate((el) => {
+        const title = el.parentElement!;
+        return title.scrollWidth > title.clientWidth ? `${title.clientWidth}/${title.scrollWidth}` : null;
+      });
+      if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
+    }
+
+    const button = page.getByRole('banner').getByRole('button', { name: 'Índice', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Índice del wiki' });
+    const nav = sheet.getByRole('navigation', { name: 'Índice del wiki' });
+    const length = await page.evaluate(() => history.length);
+    await button.click();
+    await visible(nav, 'wiki index in a sheet');
+    const links = await nav.getByRole('link').count();
+    if (links < 19) fail(`The wiki index lists ${links} links (expected at least 19).`);
+    await page.keyboard.press('Escape');
+    await gone(sheet, 'index sheet after Escape');
+    if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to «Índice».');
+    if ((await page.evaluate(() => history.length)) !== length) fail('Opening and closing the index touched the history.');
+
+    const table = await page.evaluate(() => {
+      const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Horario oficial y trenes en el mapa');
+      const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
+      return wrapper ? { scroll: wrapper.scrollWidth, client: wrapper.clientWidth } : null;
+    });
+    if (!table || table.scroll <= table.client) fail(`The Biotrén schedule table does not scroll sideways: ${JSON.stringify(table)}.`);
+    // La que se desplaza se alcanza con el teclado y tiene nombre; la que cabe no es una parada más.
+    const region = page.getByRole('region', { name: 'Tabla: Horario oficial y trenes en el mapa' });
+    await visible(region, 'Biotrén schedule table as a named scroll region');
+    if ((await region.getAttribute('tabindex')) !== '0') fail('The Biotrén schedule table cannot be reached with the keyboard.');
+    const fitting = await page.evaluate(() => {
+      const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Tarifas vigentes 2026');
+      const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
+      return wrapper ? wrapper.getAttribute('tabindex') : 'no table';
+    });
+    if (fitting !== null) fail(`The fare table fits at 390 px but is still a tab stop (tabindex ${fitting}).`);
+    const narrow = await page
+      .locator('article dl > div > dd')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).filter((width) => width < 300));
+    if (narrow.length > 0) fail(`Key-value rows narrower than 300 px at 390 px: ${narrow.join(', ')}`);
+    // MapLink y fuentes (pie de sección y novedades): 40×40 px para el dedo.
+    const small = await page.evaluate(() => {
+      const sources = [...document.querySelectorAll('article span')]
+        .filter((el) => el.textContent === 'Fuentes')
+        .flatMap((el) => [...(el.nextElementSibling?.querySelectorAll(':scope > a') ?? [])]);
+      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a')];
+      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...sources, ...news];
+      return links.flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        return box.height < 40 || box.width < 40 ? [`${Math.round(box.width)}x${Math.round(box.height)} ${el.textContent?.trim().slice(0, 30)}`] : [];
+      });
+    });
+    if (small.length > 0) fail(`${small.length} wiki links are under 40×40 px: ${small.slice(0, 3).join(' | ')}`);
+    // ...sin agrandar lo que los rodea: los chips de «Hechos vigentes» miden lo
+    // mismo con o sin enlace y el texto del enlace va en la línea base de su
+    // etiqueta; las líneas de un párrafo con enlaces van al mismo paso.
+    const chips = await page.getByRole('group', { name: 'Hechos vigentes' }).evaluate((group) => {
+      const bottom = (node: Node | null) => {
+        if (!node) return NaN;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().bottom;
+      };
+      return [...group.querySelectorAll(':scope > div > div')].flatMap((chip) => {
+        const height = chip.getBoundingClientRect().height;
+        const link = chip.querySelector('a');
+        const offset = link ? Math.abs(bottom(chip.firstElementChild!.firstChild) - bottom(link.querySelector('span')?.lastChild ?? null)) : 0;
+        return height > 29 || offset > 1 ? [`${chip.textContent} (${Math.round(height)} px, ${offset.toFixed(1)} px off)`] : [];
+      });
+    });
+    if (chips.length > 0) fail(`Fact chips grew or lost their baseline: ${chips.join(' | ')}`);
+    const uneven = await page.evaluate(() =>
+      [...new Set([...document.querySelectorAll('article a[href^="/?focus="]')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
+        if (!block) return [];
+        const tops: number[] = [];
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="]')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) tops.push(rect.top);
+        }
+        const lines = [...new Set(tops.map(Math.round))].sort((a, b) => a - b).filter((top, i, all) => i === 0 || top - all[i - 1] > 6);
+        const steps = lines.slice(1).map((top, i) => top - lines[i]);
+        return steps.length > 0 && Math.max(...steps) - Math.min(...steps) > 2 ? [`${block.textContent?.trim().slice(0, 30)} (${steps.join(', ')})`] : [];
+      }),
+    );
+    if (uneven.length > 0) fail(`MapLinks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
+    const prices = await page
+      .locator('article td')
+      .evaluateAll((els) =>
+        els.filter((el) => /^\$\d/.test(el.textContent?.trim() ?? '')).map((el) => getComputedStyle(el).fontFamily),
+      );
+    if (prices.length === 0 || prices.some((font) => /mono/i.test(font))) {
+      fail(`Price cells should be in the sans font: ${[...new Set(prices)].join(' | ') || 'none found'}`);
+    }
+
+    // Elegir un artículo la cierra y cambia el título.
+    await button.click();
+    await nav.getByRole('link', { name: /^BusPay/ }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki/buspay', 'Expected /wiki/buspay after picking it in the index');
+    await gone(sheet, 'index sheet after picking an article');
+    await waitForTitle(page, (t) => /^BusPay/.test(t) && t.endsWith(` · ${WIKI_TITLE}`), 'Expected BusPay in the title');
+
+    // Atrás (el gesto de Android) con la hoja abierta: vuelve al artículo anterior y la hoja se cierra.
+    await button.click();
+    await visible(nav, 'wiki index in a sheet, again');
+    await page.goBack();
+    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren', 'Expected Back to return to /wiki/biotren');
+    await gone(sheet, 'index sheet after Back');
   }),
 );
 
