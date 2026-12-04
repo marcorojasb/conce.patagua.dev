@@ -399,7 +399,7 @@ export default function ConcepcionTome() {
           km; el mismo contrato sumaba 2,6 km del Tramo II de la Autopista
           Concepción-Talcahuano) recibió una oferta única el 10-dic-2025. Un
           oficio de Hacienda del 24-jul-2026, conocido el 4-ago, frenó el
-          decreto de adjudicación, y desde el 6-ago el MOP lo ejecuta como
+          decreto de adjudicación, y el 6-ago el MOP anunció que lo hará como
           obra pública; no hay licitación de obras. Aun así, solo
           aliviaría el tramo inicial: el bypass Penco-Lirquén-Tomé (~20 km)
           seguiría sin pista exclusiva. Estado, inversión y calendario en{' '}
@@ -588,9 +588,9 @@ export default function ConcepcionTome() {
               source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2022/03/11/rebajan-tarifa-de-buses-entre-tome-y-concepcion.shtml', label: 'BioBioChile' },
             },
             {
-              date: 'Nov-2022',
-              event: 'Se agrega la 421 (Av. Estadio) en hora punta.',
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html', label: 'Diario Concepción' },
+              date: '11-nov-2022',
+              event: 'La Seremi de Transportes incorpora la 421 (Av. Estadio y Nuevo Cocholgüe) en las puntas de mañana y tarde, desde el 14-nov.',
+              source: { href: 'https://dtpr.gob.cl/wp-content/uploads/2022/11/RESOLUCION_POT_2655_MODIF_14_11_2022_FIRMADO_CGL_1_.pdf', label: 'DTPR · Res. Ex. 2211/2022' },
             },
             {
               date: '7-may-2025',

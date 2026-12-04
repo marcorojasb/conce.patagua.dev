@@ -164,7 +164,7 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     backing: 'acto',
     act: {
       label:
-        'Aviso de licitación pública de la Dirección de Vialidad «Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel» (Mercado Público 5048-74-O126), Diario Oficial N° 44.612, CVE 2909031',
+        'Aviso de licitación pública de la Dirección de Vialidad «Estudio de ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío» (Mercado Público 5048-74-O126), Diario Oficial N° 44.612, CVE 2909031',
       date: '2026-11-30',
       href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf',
     },

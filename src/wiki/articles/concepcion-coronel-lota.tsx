@@ -109,7 +109,7 @@ export default function ConcepcionCoronelLota() {
             date: '4-ago-2026',
             title: 'Hacienda frena la adjudicación del corredor de buses de la Ruta 160',
             detail:
-              'Desde el 6-ago el MOP lo ejecuta como obra pública. Estado y fechas en la ficha de corredores MOP.',
+              'El 6-ago el MOP anunció que lo hará como obra pública. Estado y fechas en la ficha de corredores MOP.',
             source: {
               href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml',
               label: 'BioBioChile · 4-ago-2026',
@@ -258,10 +258,9 @@ export default function ConcepcionCoronelLota() {
           de la concesión, UF 4.414.000). La licitación de concesión tuvo una
           oferta única, de Electro-Cointer (5-nov-2025). Un oficio de
           Hacienda del 24-jul-2026, conocido el 4-ago, frenó el decreto de
-          adjudicación; desde el 6-ago el MOP lo ejecuta como obra pública
-          de Vialidad. El 30-nov-2026 Vialidad licitó el estudio de
-          ingeniería de detalle «Ampliación Ruta 160, sector San Pedro de la
-          Paz - Coronel»; el aviso no menciona buses, y que es el diseño del
+          adjudicación; el 6-ago el MOP anunció que lo hará como obra
+          pública de Vialidad. El 30-nov-2026 Vialidad licitó el «Estudio de
+          ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío»; el aviso no menciona buses, y que es el diseño del
           corredor lo dice el seremi MOP. No
           entra al centro de Coronel ni llega a Lota: desde Escuadrón las
           micros siguen en tráfico mixto. No hay fecha de obra verificada.
@@ -498,7 +497,7 @@ export default function ConcepcionCoronelLota() {
             },
             {
               date: '30-nov-2026',
-              event: 'Vialidad licita el estudio de ingeniería de detalle «Ampliación Ruta 160, San Pedro de la Paz - Coronel» (Mercado Público 5048-74-O126; ofertas hasta el 27-ene-2027).',
+              event: 'Vialidad licita el «Estudio de ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío» (Mercado Público 5048-74-O126; ofertas hasta el 27-ene-2027).',
               source: { href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf', label: 'Diario Oficial' },
             },
           ]}

@@ -5,7 +5,7 @@ Pasada sobre las licitaciones de los corredores de buses del MOP ("electrocorred
 ## Queries
 
 - MOP Concesiones: bases, llamados, circulares aclaratorias, actas de recepción y de apertura económica, fichas de dic-2025, actas del Consejo de Concesiones y cartera 2026–2030.
-- Diario Oficial: sumarios del 30-nov al 4-dic-2026 (ediciones 44.612 a 44.616).
+- Diario Oficial: sumarios del 30-nov al 3-dic-2026 (ediciones 44.612 a 44.615). La del 4-dic (44.616) no traía publicaciones al consultarla (07:05 UTC del 4-dic).
 - Mercado Público: unidad 5048 (Vialidad Nivel Central), fichas 5048-40 a 5048-150-O126.
 - Web: "corredor Ruta 160 RS", "Ruta 150 RS ingeniería de detalle", "Electro-Cointer", "Hacienda corredores Concepción oficio", "glosa corredores presupuesto 2027".
 
@@ -30,15 +30,15 @@ Pasada sobre las licitaciones de los corredores de buses del MOP ("electrocorred
 | 2026-10-06 | El MOP anuncia la RS del corredor de la Ruta 160 (fecha formal no encontrada); según la prensa, cubre el estudio de ingeniería de detalle | primaria + prensa | comunicado MOP; Diario Concepción |
 | 2026-11-05 | La cartera 2026–2030 de la DGC ya no incluye los corredores | primaria | concesiones.mop.gob.cl/cartera-de-proyectos/ |
 | 2026-11-25 | Radio UdeC informa la RS para la ingeniería de detalle de la Ruta 150 + Tramo II, $4.362 millones, sin la fecha del documento (De Grange había escrito el 29-oct "ya se obtuvieron ambas RS recientemente") | prensa | Radio UdeC; Diario Concepción 29-oct |
-| 2026-11-25 | El Congreso despacha la Ley de Presupuestos 2027; según la prensa, con una glosa que obliga al MOP a informar cada trimestre sobre los tres corredores, sin asignarles recursos adicionales | prensa | Diario Concepción 25-nov (despacho); 11, 16 y 27-nov (glosa) |
-| 2026-11-30 | Vialidad licita el "Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel": 600 días, ofertas hasta el 27-ene-2027, apertura económica el 10-feb-2027; el portal estima adjudicar el 11-ago-2027 | primaria | Diario Oficial N° 44.612, CVE 2909031; Mercado Público 5048-74-O126 |
+| 2026-11-25 | El Congreso despacha la Ley de Presupuestos 2027. Según la prensa, la glosa que agregó la Comisión Especial Mixta y aprobó la Cámara obliga al MOP a informar cada trimestre sobre los tres corredores y en 15 días los cambios de modalidad, cronograma o alcance; tras el despacho, la prensa habla de reportes de avance, costos y plazos sin decir cada cuánto, y sin recursos adicionales | prensa | Diario Concepción 25-nov (despacho); 11-nov (Mixta), 16-nov (Cámara) y 27-nov (ley despachada) |
+| 2026-11-30 | Vialidad licita el "Estudio de ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío": 600 días, ofertas hasta el 27-ene-2027, apertura económica el 10-feb-2027; el portal estima adjudicar el 11-ago-2027 | primaria | Diario Oficial N° 44.612, CVE 2909031; Mercado Público 5048-74-O126 |
 | 2026-12-01 | El seremi MOP espera iniciar la consultoría de la Ruta 160 en marzo de 2027 y publicar las bases de la Ruta 150 + Tramo II antes de fin de mes | prensa | Canal 9 |
 
 ## Revisiones negativas (al 4-dic-2026)
 
-- La licitación del diseño de la Ruta 150 + Tramo II no está en el Diario Oficial (ediciones 44.613 a 44.616) ni en la unidad 5048 de Mercado Público. Podría salir por otra unidad de compra (Vialidad regional), que no se revisó.
+- La licitación del diseño de la Ruta 150 + Tramo II no está en el Diario Oficial (ediciones 44.613 a 44.615; la 44.616 aún no traía publicaciones) ni estaba la noche del 3-dic en la unidad 5048 de Mercado Público. Podría salir por otra unidad de compra (Vialidad regional), que no se revisó.
 - La DGC no ha publicado actas de evaluación técnica, decretos ni resoluciones de cierre de estos corredores.
-- Ninguna de las dos bases exige buses eléctricos ni cargadores para buses; lo único eléctrico es un servicio complementario optativo de recarga para vehículos (búsqueda sobre texto OCR, sin los Antecedentes Referenciales).
+- Ninguna de las dos bases exige buses eléctricos ni cargadores para buses; lo único ligado a vehículos eléctricos es un servicio complementario que la concesionaria podía explotar: áreas para estaciones de servicio de combustibles y recarga eléctrica (art. 1.12.3.3; búsqueda sobre texto OCR, sin los Antecedentes Referenciales).
 - La Ley de Presupuestos 2027 no aparece en el Diario Oficial al 3-dic; no se vio el texto final de la glosa.
 - No se pudo consultar el buscador del SEIA (responde con un desafío anti-bots); ninguna fuente revisada menciona un ingreso de los corredores.
 
@@ -54,7 +54,7 @@ Pasada sobre las licitaciones de los corredores de buses del MOP ("electrocorred
 ## Aplicado
 
 - Capa «Tramos futuros»: `corredor-ruta-160` en `src/data/future-projects.ts`, con el aviso del Diario Oficial como acto oficial y etapa "diseño". El trazado (`src/data/future-projects-geometry.ts`) es el eje de la relación OSM 9239557 entre Daniel Belmar (Dm 1.200) y el acceso al Parque Industrial Escuadrón I (Dm 15.400), donde la Circular Aclaratoria N° 3 pone la pasarela «Bypass Coronel»: 38 puntos, 14,1 km (oficial 14,2), puntos de control de las bases a ±45 m salvo el extremo sur (63 m).
-- La Ruta 150 y el Tramo II **no** entran a la capa: su único acto vigente (la RS) solo lo reporta la prensa y la licitación del diseño no está publicada. Hay trazados OSM listos para cuando salga el aviso: Ruta 150 desde el extremo norte del puente del Andalién (Dm 0.000 de las bases) hasta el enlace Penco, 6,63 km (oficial 6,728); Tramo II, 2,56 km (oficial 2,6).
+- La Ruta 150 y el Tramo II **no** entran a la capa: su único acto vigente (la RS) solo lo informan la prensa y la Municipalidad de Penco, sin ficha BIP ni documento del MDSF o del MOP a la vista y la licitación del diseño no está publicada. Hay trazados OSM listos para cuando salga el aviso: Ruta 150 desde el extremo norte del puente del Andalién (Dm 0.000 de las bases) hasta el enlace Penco, 6,63 km (oficial 6,728); Tramo II, 2,56 km (oficial 2,6).
 - Artículo `corredores-transporte-publico-mop-biobio`: dos licitaciones (no tres), tabla de la concesión, licitación abierta del diseño de la Ruta 160 con figura del trazado, cronología completa, fuentes primarias en vez de las fichas `/project/` que daban 404, líneas que hoy comparten pista medidas contra el GTFS del visor, `updated` → 2026-12-04.
 - Otros artículos alineados con este: fecha de la toma de razón (11-nov-2024, timbre de la CGR en las bases, no el 13-nov de la nota de prensa), oficio de Hacienda del 24-jul (no "congelamiento el 4-ago"), largo de la Ruta 150 (6,7 km), presupuesto oficial (no "oferta") de UF 4.414.000 y glosario del wiki.
 

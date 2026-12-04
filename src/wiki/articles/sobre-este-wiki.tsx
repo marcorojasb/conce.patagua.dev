@@ -233,7 +233,7 @@ export default function SobreEsteWiki() {
             ['MTT', <><strong>Ministerio de Transportes y Telecomunicaciones</strong> (mtt.gob.cl). Firma decretos y resoluciones, y aprueba los programas de operación de los perímetros de exclusión.</>],
             ['OSM', <><strong>OpenStreetMap</strong> (openstreetmap.org). Base de estaciones, vía del Biotrén, terminales y otras capas del visor. Ver <a href="/wiki/openstreetmap-fuente-visor" className="underline underline-offset-2">OpenStreetMap como fuente</a>.</>],
             ['PE', <><strong>Perímetro de Exclusión</strong>. Art. 3° Ley 18.696: área donde el transporte público mayor lo prestan operadores adheridos al MTT. Fichas: PE Gran Concepción 2024, PE Tomé, PE Coronel-Lota (Res. Ex. 457).</>],
-            ['RCA', <><strong>Resolución de Calificación Ambiental</strong>: el acto con que el SEIA aprueba o rechaza un proyecto.</>],
+            ['RCA', <><strong>Resolución de Calificación Ambiental</strong>: la resolución que cierra la evaluación ambiental de un proyecto en el SEIA y lo califica favorable o desfavorablemente. La dicta la Comisión de Evaluación de la región o, si el proyecto abarca varias regiones, el director ejecutivo del SEA.</>],
             ['Res. Ex.', <><strong>Resolución Exenta</strong>. Acto administrativo que no requiere toma de razón de Contraloría.</>],
             ['RNTPP', <><strong>Registro Nacional de Servicios de Transporte Público de Pasajeros</strong>. Inscripción obligatoria para operar.</>],
             ['RS', <><strong>Recomendación satisfactoria</strong>: resultado favorable de la evaluación social del MDSF, que un proyecto de inversión pública necesita para gastar en esa etapa. No es un permiso ambiental.</>],

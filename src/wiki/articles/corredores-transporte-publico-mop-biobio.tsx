@@ -2,8 +2,8 @@
 // Autopista Concepción-Talcahuano Tramo II. Se licitaron en 2024 como dos
 // concesiones (oferente único en cada una: Electro-Cointer y Electro-Cointer
 // II, Grupo Azvi); un oficio de Hacienda del 24-jul-2026 frenó los decretos de
-// adjudicación y desde el 6-ago-2026 son obra pública de la Dirección de
-// Vialidad, que el 30-nov-2026 licitó el diseño de la Ruta 160. Estado al
+// adjudicación y el 6-ago-2026 el MOP anunció que pasan a obra pública de la
+// Dirección de Vialidad, que el 30-nov-2026 licitó el diseño de la Ruta 160. Estado al
 // 2026-12-04; bitácora en docs/research/.
 
 import { Info } from 'lucide-react';
@@ -121,8 +121,9 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             los decretos de adjudicación, que nunca se firmaron.
           </>,
           <>
-            Desde el 6-ago-2026 el MOP los ejecuta como obra pública, vía
-            Vialidad. El 30-nov-2026 Vialidad publicó la licitación de la
+            El 6-ago-2026 el MOP anunció que los ejecutará como obra pública,
+            vía Vialidad; según la prensa, la DGC cerró las licitaciones de
+            concesión entre septiembre y octubre. El 30-nov-2026 Vialidad publicó la licitación de la
             ingeniería de detalle de la Ruta 160: 600 días, ofertas hasta el
             27-ene-2027. La del diseño de la Ruta 150 y el Tramo II se anunció
             para diciembre. No hay licitación de obras.
@@ -149,7 +150,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             date: '30-nov-2026',
             title: 'Vialidad licita el diseño de la Ruta 160',
             detail:
-              'Estudio de ingeniería de detalle "Ampliación Ruta 160, sector San Pedro de la Paz - Coronel" (Mercado Público 5048-74-O126), de 600 días. Ofertas hasta el 27-ene-2027; el presupuesto oficial se conoce en la apertura económica del 10-feb-2027.',
+              'Estudio de ingeniería de detalle "Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío" (Mercado Público 5048-74-O126), de 600 días. Ofertas hasta el 27-ene-2027; el presupuesto oficial se conoce en la apertura económica del 10-feb-2027.',
             source: { href: DO_DISENO_R160, label: 'Diario Oficial · aviso de licitación' },
           },
           {
@@ -206,10 +207,10 @@ export default function CorredoresTransportePublicoMOPBiobio() {
               del documento.
             </td>
             <td className="px-3 py-2">
-              Licitación del diseño anunciada para diciembre de 2026; al 4-dic
-              no está en el Diario Oficial ni en la unidad de Vialidad Nivel
-              Central de Mercado Público (no se revisaron las unidades
-              regionales). El seremi
+              Licitación del diseño anunciada para diciembre de 2026; no está
+              en el Diario Oficial hasta la edición del 3-dic ni estaba esa
+              noche en la unidad de Vialidad Nivel Central de Mercado Público
+              (no se revisaron las unidades regionales). El seremi
               MOP espera tener la ingeniería en 2027-2028 e iniciar la
               construcción en 2029-2030. Tomé pide extender el corredor más
               allá de Penco; no está en el proyecto.
@@ -268,21 +269,27 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           sin efecto.
         </p>
         <p>
-          Según la prensa, la partida del MOP en la Ley de Presupuestos 2027
-          trae una glosa que lo obliga a informar cada trimestre sobre el
-          avance, los costos, el financiamiento y los cronogramas de los tres
-          corredores, y a informar en 15 días cualquier cambio de modalidad,
-          cronograma o alcance (
-          <SourceLink href={DC_MIXTA}>Diario Concepción · 11-nov-2026</SourceLink>,{' '}
-          <SourceLink href={DC_CAMARA}>16-nov-2026</SourceLink>
-          ). El Congreso despachó la ley el 25-nov-2026; esas obligaciones "no
-          representan por sí mismas una asignación adicional de recursos" (
+          Presupuesto 2027, según la prensa: la Comisión Especial Mixta de
+          Presupuestos agregó a la partida del MOP una glosa que obliga a
+          informar cada trimestre el avance de los tres corredores y en 15
+          días cualquier cambio de modalidad, cronograma o alcance (
+          <SourceLink href={DC_MIXTA}>Diario Concepción · 11-nov-2026</SourceLink>
+          ), y la Cámara aprobó la partida con informes trimestrales sobre
+          avance, costos, financiamiento y cronogramas (
+          <SourceLink href={DC_CAMARA}>Diario Concepción · 16-nov-2026</SourceLink>
+          ). El Congreso despachó la ley el 25-nov-2026 (
+          <SourceLink href={DC_DESPACHO}>Diario Concepción · 25-nov-2026</SourceLink>
+          ). Después, Diario Concepción resumió que la ley trae reportes de
+          avance físico y financiero, costos, plazos y cambios de modalidad,
+          sin decir cada cuánto, y que esas obligaciones "no representan por
+          sí mismas una asignación adicional de recursos" (
           <SourceLink href={DC_GLOSA}>Diario Concepción · 27-nov-2026</SourceLink>
           ).
         </p>
         <Sources>
           <SourceLink href={FICHA_R160}>MOP Concesiones · ficha Electrocorredores de Concepción R160 (dic-2025)</SourceLink>
           <SourceLink href={FICHA_R150}>MOP Concesiones · ficha R150 y Tramo II (dic-2025)</SourceLink>
+          <SourceLink href={UDEC_R150}>Radio UdeC · 25-nov-2026, RS de la Ruta 150 y el Tramo II y plazos del seremi MOP</SourceLink>
         </Sources>
         <PendingBanner>
           <strong>Sin verificar:</strong> las resoluciones exentas de la DGC
@@ -334,8 +341,9 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           El 6-oct-2026 el MOP anunció que el corredor "ya tiene RS para
           iniciar obras"; según el documento de RS que cita Diario Concepción,
           esa etapa "corresponde al desarrollo de un estudio de ingeniería en
-          detalle". Con 600 días, la ingeniería terminaría hacia octubre de
-          2028 si parte en marzo de 2027, como espera Piña (cálculo propio). La
+          detalle". Con 600 días corridos, si parte en marzo de 2027, como
+          espera Piña, la ingeniería terminaría entre el 20-oct y el 20-nov de
+          2028, según el día de inicio (cálculo propio). La
           licitación de las obras se estima hacia fines de 2028 (cálculo de la
           prensa, no fecha del MOP).
         </p>
@@ -490,12 +498,15 @@ export default function CorredoresTransportePublicoMOPBiobio() {
       <Section title="Buses, tren y pago">
         <p>
           <strong>Buses.</strong> La concesión no incluía buses ni cargadores
-          para buses; lo único eléctrico de las bases es un servicio
-          complementario optativo de recarga para vehículos eléctricos. En
+          para buses; lo único ligado a vehículos eléctricos es un servicio
+          complementario que la concesionaria podía explotar: áreas para
+          estaciones de servicio de combustibles y recarga eléctrica (art.
+          1.12.3.3 de las bases; búsqueda en el texto OCR, sin los
+          Antecedentes Referenciales). En
           obra construía el eje completo (calzadas de autos, ciclovías,
           veredas, desniveles y paraderos) y en explotación conservaba solo la
           calzada de buses y sus medianas. Los buses siguen en el régimen del
-          Ministerio de Transportes (MTT) del{' '}
+          Ministerio de Transportes y Telecomunicaciones (MTT) del{' '}
           <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>
             Perímetro de Exclusión 2024
           </a>
