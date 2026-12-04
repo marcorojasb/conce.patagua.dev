@@ -182,9 +182,11 @@ export default function BiotrenExtensionesProyectos() {
       <Section title="Tensión con el electrocorredor Ruta 150">
         <p>
           El alcalde de Penco Víctor Hugo Figueroa advirtió en nov-2022 que
-          el corredor de bus podía "frenar" el tren. Hoy el corredor está
-          congelado como concesión y pasó a obra pública directa del MOP,
-          sin calendario de obras; la extensión Penco-Lirquén avanza en
+          el corredor de bus podía "frenar" el tren. La licitación de
+          concesión del corredor no se adjudicó, y desde ago-2026 es obra
+          pública del MOP, vía Vialidad; según la prensa, su diseño tiene RS
+          y su licitación se anunció para diciembre de 2026. No hay
+          licitación de obras. La extensión Penco-Lirquén avanza en
           estudios. El detalle del corredor está en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">
             Corredores de Transporte Público MOP
@@ -232,9 +234,9 @@ export default function BiotrenExtensionesProyectos() {
               source: { href: 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html', label: 'Diario Concepción' },
             },
             {
-              date: '13-nov-2024',
-              event: 'La CGR visa las licitaciones de los corredores de bus de las Rutas 150 y 160 y Autopista Concepción-Talcahuano.',
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html', label: 'Diario Concepción' },
+              date: '11-nov-2024',
+              event: 'La CGR toma razón de las bases de las dos licitaciones de concesión de corredores de bus: la Ruta 160, y la Ruta 150 con el Tramo II de la Autopista Concepción-Talcahuano.',
+              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html', label: 'Diario Concepción · 13-nov-2024' },
             },
             {
               date: '12-jun-2025',

@@ -216,7 +216,7 @@ export default function SobreEsteWiki() {
             ['AFT', <><strong>Administrador Financiero del Transantiago</strong>. Modelo de recaudo que contrasta con el esquema de <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>.</>],
             ['BCN', <><strong>Biblioteca del Congreso Nacional</strong> (bcn.cl). Fuente primaria para textos legales.</>],
             ['BusPay', <><strong>Sistema de recaudo electrónico</strong> licitado por el MTT para el Gran Concepción. Adjudicado el 28-ene-2026 al Consorcio Buspay, con Busmatick como operador técnico. Ver <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>.</>],
-            ['CGR', <><strong>Contraloría General de la República</strong>. Tomó razón de las bases de los electrocorredores MOP (13-nov-2024) y de la Res. Afecta 29/2023 que crea el PE Gran Concepción.</>],
+            ['CGR', <><strong>Contraloría General de la República</strong>. Tomó razón de las bases de los corredores de transporte público MOP (11-nov-2024) y de la Res. Afecta 29/2023 que crea el PE Gran Concepción.</>],
             ['CTR', <><strong>Código de los subsidios rurales</strong> de la DTPR (p. ej. CTR0224, Decreto Exento 5863/2025). La sigla no está desarrollada en las fuentes citadas. Ver <a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>.</>],
             ['DTPM', <><strong>Directorio de Transporte Público Metropolitano</strong> (dtpm.cl). Coordina la Red Movilidad de Santiago. Contraste institucional en <a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>.</>],
             ['DTPR', <><strong>División de Transporte Público Regional</strong>, de la Subsecretaría de Transportes. Publica el GTFS oficial del Gran Concepción en dtpr.gob.cl. El sitio regional es dprbiobio.dpr.gob.cl.</>],
@@ -225,7 +225,7 @@ export default function SobreEsteWiki() {
             ['GTFS-RT', <><strong>GTFS Realtime</strong>: posiciones, predicciones y alertas en tiempo real. El wiki no registra un GTFS-RT oficial para el Gran Concepción (pendiente de verificar).</>],
             ['INE', <><strong>Instituto Nacional de Estadísticas</strong>. Fuente censal (Censo 2017) citada en varias fichas.</>],
             ['JUNAEB', <><strong>Junta Nacional de Auxilio Escolar y Becas</strong>. Administra la Tarjeta Nacional Estudiantil (TNE).</>],
-            ['MOP', <><strong>Ministerio de Obras Públicas</strong>. Concesiona autopistas y corredores (Rutas 150 y 160, Autopista Concepción-Talcahuano). Ver <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Electrocorredores MOP del Biobío</a>.</>],
+            ['MOP', <><strong>Ministerio de Obras Públicas</strong>. Concesiona autopistas a través de la Dirección General de Concesiones. Los corredores de buses de las Rutas 150 y 160 y del Tramo II de la Autopista Concepción-Talcahuano se licitaron como concesión en 2024 y no se adjudicaron; desde ago-2026 son obra pública de la Dirección de Vialidad. Ver <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>.</>],
             ['MTT', <><strong>Ministerio de Transportes y Telecomunicaciones</strong> (mtt.gob.cl). Firma decretos y resoluciones, y aprueba los programas de operación de los perímetros de exclusión.</>],
             ['OSM', <><strong>OpenStreetMap</strong> (openstreetmap.org). Base de estaciones, vía del Biotrén, terminales y otras capas del visor. Ver <a href="/wiki/openstreetmap-fuente-visor" className="underline underline-offset-2">OpenStreetMap como fuente</a>.</>],
             ['PE', <><strong>Perímetro de Exclusión</strong>. Art. 3° Ley 18.696: área donde el transporte público mayor lo prestan operadores adheridos al MTT. Fichas: PE Gran Concepción 2024, PE Tomé, PE Coronel-Lota (Res. Ex. 457).</>],
@@ -241,7 +241,7 @@ export default function SobreEsteWiki() {
             ['SPV', <><strong>Special Purpose Vehicle</strong>: sociedad de propósito especial. Forma del Consorcio Buspay.</>],
             ['Subtrans', <><strong>Subsecretaría de Transportes</strong> (subtrans.gob.cl). Cabeza institucional de la DTPR. Publica las resoluciones de adjudicación.</>],
             ['TNE', <><strong>Tarjeta Nacional Estudiantil</strong>, administrada por JUNAEB. Da derecho a pasaje estudiantil rebajado.</>],
-            ['UF', <><strong>Unidad de Fomento</strong>, reajustable por IPC. Las ofertas de los electrocorredores MOP se expresan en UF.</>],
+            ['UF', <><strong>Unidad de Fomento</strong>, reajustable por IPC. En las licitaciones de concesión de los corredores MOP, el presupuesto oficial, los subsidios máximos y las boletas de garantía se expresan en UF; la oferta no era un monto, sino los factores de subsidio S1 y S2.</>],
             ['UN', <><strong>Unidad de Negocio</strong>: subdivisión de un perímetro de exclusión. El PE Gran Concepción 2024 tiene 36 UN; el PE Tomé, una (operador único).</>],
           ]}
         />

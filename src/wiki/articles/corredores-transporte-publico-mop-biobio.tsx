@@ -43,6 +43,8 @@ const LEY_CONCESIONES = 'https://www.bcn.cl/leychile/navegar?idNorma=16121';
 const DGC_LLAMADOS = 'https://concesiones.mop.gob.cl/hoy-se-publicaron-en-el-diario-oficial-los-llamados-a-licitacion-de-dos-proyectos-de-corredores-de-transporte-publico-para-concepcion/';
 const COPSA_HACIENDA = 'https://copsa.cl/2026/08/04/hacienda-congela-corredores-de-transporte-de-transporte-publico-por-us-400-millones-en-biobio-por-estrechez-fiscal/';
 const MOP_6AGO = 'https://www.mop.gob.cl/biministro-louis-de-grange-entrega-certezas-sobre-corredores-de-transporte-publico-del-gran-concepcion-el-compromiso-del-gobierno-es-cumplir-con-los-plazos-y-los-estandares-de-la-obra/';
+const BBCL_5AGO = 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/05/gobernador-anuncia-que-corredores-del-gran-concepcion-si-se-realizaran-pero-no-como-concesiones.shtml';
+const BBCL_6AGO = 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/06/de-grange-dice-que-se-mantendra-diseno-y-plazos-de-corredores-de-transporte-publico-de-gran-concepcion.shtml';
 const BBCL_EXPLICA = 'https://www.biobiochile.cl/noticias/bbcl-explica/bbcl-explica-notas/2026/08/07/de-concesion-a-obra-publica-el-nuevo-escenario-de-los-corredores-de-transporte-para-gran-concepcion.shtml';
 const BBCL_20AGO = 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/20/corredores-de-ruta-160-y-camino-a-penco-siguen-en-incertidumbre-mop-aun-no-retira-concesion.shtml';
 const BBCL_21AGO = 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/21/de-grange-corredores-del-gran-concepcion-se-atrasaran-solo-de-2-a-11-meses-al-pasar-a-obra-publica.shtml';
@@ -52,9 +54,11 @@ const DF_6OCT = 'https://www.df.cl/regiones/biobio/rs-aprobada-para-corredor-de-
 const DC_28OCT = 'https://www.diarioconcepcion.cl/politica/2026/10/28/gobierno-revoca-concesiones-corredores-gran-concepcion.html';
 const DC_29OCT = 'https://www.diarioconcepcion.cl/politica/2026/10/29/de-grange-responde-munoz-corredores-transporte.html';
 const UDEC_R150 = 'https://www.radioudec.cl/obras-podrian-comenzar-en-2030-ruta-150-obtiene-rs-y-avanza-hacia-su-ingenieria-de-detalles/';
+const DC_DESPACHO = 'https://www.diarioconcepcion.cl/politica/2026/11/25/congreso-despacha-ley-de-presupuestos-2027.html';
 const DC_GLOSA = 'https://www.diarioconcepcion.cl/politica/2026/11/27/biobio-discusion-presupuesto-2027.html';
 const CANAL9_1DIC = 'https://www.canal9.cl/episodios/2026/12/01/bio-bio-publican-bases-de-licitacion-para-disenar-corredor-del-transporte-publico-en-la-ruta-160';
 const DC_7NOV2025 = 'https://www.diarioconcepcion.cl/ciudad/2025/11/07/gran-concepcion-contara-con-mas-de-30-km-de-electrocorredores-los-primeros-fuera-de-santiago.html';
+const DC_1NOV2022 = 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html';
 
 const LINK = 'underline underline-offset-2';
 
@@ -71,9 +75,12 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         Licitaciones y ofertas de 2024–2026, oficio de Hacienda (24-jul-2026),
         paso a obra pública (6-ago-2026) y licitación del diseño de la Ruta 160
         (30-nov-2026). <strong>Pendientes</strong>: las resoluciones de cierre
-        de la DGC (solo las reporta la prensa), la licitación del diseño de la
-        Ruta 150 y el Tramo II, la ficha BIP de las RS y el texto de la glosa
-        del Presupuesto 2027.
+        de la Dirección General de Concesiones (DGC), que solo reporta la
+        prensa; la licitación del diseño de la Ruta 150 y el Tramo II; la
+        ficha en el Banco Integrado de Proyectos (BIP) de sus
+        recomendaciones satisfactorias (RS), la evaluación social del
+        Ministerio de Desarrollo Social y Familia (MDSF); y el texto de la
+        glosa del Presupuesto 2027.
       </VerifiedBanner>
 
       <Notice icon={<Info />}>
@@ -119,15 +126,17 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             para diciembre. No hay licitación de obras.
           </>,
           <>
-            El MOP mantuvo "fines de 2031" para abrir los corredores
-            (6-ago-2026); después De Grange estimó atrasos de unos 2 meses en
-            la Ruta 160 y 11 en la Ruta 150, y el seremi MOP habla de
-            construcción en 2029-2030, sin fecha de operación.
+            El MOP mantuvo la apertura a fines de 2031 (6-ago-2026); después
+            el biministro de Obras Públicas y de Transportes, Louis de Grange,
+            estimó atrasos de unos 2 meses en la Ruta 160 y 11 en la Ruta 150.
+            El seremi MOP habla de construir la Ruta 150 y el Tramo II en
+            2029-2030 (25-nov-2026), sin fecha de operación.
           </>,
           <>
             La Ruta 160 se ve en la capa «Tramos futuros» del mapa. La Ruta
-            150 y el Tramo II entran cuando se publique la licitación de su
-            diseño.
+            150 y el Tramo II entran cuando haya un documento oficial a la
+            vista: el aviso de licitación de su diseño o la ficha BIP de su
+            RS.
           </>,
         ]}
       />
@@ -138,21 +147,21 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             date: '30-nov-2026',
             title: 'Vialidad licita el diseño de la Ruta 160',
             detail:
-              'Estudio de ingeniería de detalle "Ampliación Ruta 160, sector San Pedro de la Paz - Coronel" (Mercado Público 5048-74-O126), de 600 días. Ofertas hasta el 27-ene-2027; el presupuesto oficial se conoce en la apertura económica del 10-feb-2027. El seremi MOP José Piña espera iniciar la consultoría en marzo de 2027.',
+              'Estudio de ingeniería de detalle "Ampliación Ruta 160, sector San Pedro de la Paz - Coronel" (Mercado Público 5048-74-O126), de 600 días. Ofertas hasta el 27-ene-2027; el presupuesto oficial se conoce en la apertura económica del 10-feb-2027.',
             source: { href: DO_DISENO_R160, label: 'Diario Oficial · CVE 2909031' },
           },
           {
             date: '25-nov-2026',
-            title: 'RS para el diseño de la Ruta 150 y el Tramo II; Presupuesto 2027 con glosa de seguimiento',
+            title: 'Se informa la RS para el diseño de la Ruta 150 y el Tramo II',
             detail:
-              'Según la prensa, el MDSF dio la RS a la ingeniería de detalle "Mejoramiento Ruta 150 y Autopista Concepción-Talcahuano, Tramo II", con $4.362 millones aprobados, y el seremi MOP anunció la licitación para diciembre. El mismo día el Congreso despachó la Ley de Presupuestos 2027, que según la prensa obliga al MOP a informar cada trimestre sobre los tres corredores.',
+              'Según Radio UdeC, el MDSF dio la RS a la ingeniería de detalle "Mejoramiento Ruta 150 y Autopista Concepción-Talcahuano, Tramo II", con $4.362 millones aprobados; la nota no da la fecha del documento. El seremi MOP anunció la licitación del diseño para diciembre.',
             source: { href: UDEC_R150, label: 'Radio UdeC · 25-nov-2026' },
           },
           {
             date: '28-oct-2026',
             title: 'Se informa el cierre de las licitaciones de concesión',
             detail:
-              'Resoluciones exentas de la DGC, firmadas en septiembre y tramitadas a comienzos de octubre (número no publicado), desestimaron las ofertas de Electro-Cointer y Electro-Cointer II y ordenaron devolver las boletas de garantía. La nota cita el Oficio Ord. N.º 1673 de Hacienda, del 24-jul-2026.',
+              'Resoluciones exentas de la DGC, firmadas en septiembre y tramitadas a comienzos de octubre (número no publicado), desestimaron las ofertas de Electro-Cointer y Electro-Cointer II y ordenaron devolver las boletas de garantía. La nota cita el Oficio Ord. N° 1673 de Hacienda, del 24-jul-2026.',
             source: { href: DC_28OCT, label: 'Diario Concepción · 28-oct-2026' },
           },
         ]}
@@ -189,13 +198,16 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             <td className="px-3 py-2">
               Oferta única del Consorcio Electro-Cointer II: sobres el
               10-dic-2025 y oferta económica el 15-ene-2026, también con el
-              subsidio máximo. Misma suerte que la Ruta 160. Según la prensa,
-              el 25-nov-2026 obtuvo la RS para la ingeniería de detalle, con
-              $4.362 millones aprobados.
+              subsidio máximo. Misma suerte que la Ruta 160. Radio UdeC
+              informó el 25-nov-2026 que obtuvo la RS para la ingeniería de
+              detalle, con $4.362 millones aprobados; la nota no da la fecha
+              del documento.
             </td>
             <td className="px-3 py-2">
               Licitación del diseño anunciada para diciembre de 2026; al 4-dic
-              no está en el Diario Oficial ni en Mercado Público. El seremi
+              no está en el Diario Oficial ni en la unidad de Vialidad Nivel
+              Central de Mercado Público (no se revisaron las unidades
+              regionales). El seremi
               MOP habla de ingeniería en 2027-2028 y construcción en
               2029-2030. Tomé pide extender el corredor más allá de Penco; no
               está en el proyecto.
@@ -207,9 +219,8 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             </td>
             <td className="px-3 py-2">
               Licitado en el mismo contrato que la Ruta 150, con un
-              presupuesto oficial de UF 4.431.000 para los dos sectores (~US$
-              172 M según la DGC). Mismo estado; entra en la misma RS de
-              diseño.
+              presupuesto oficial de UF 4.431.000 para los dos sectores. Mismo
+              estado; entra en la misma RS de diseño.
             </td>
             <td className="px-3 py-2">
               El estudio anunciado actualiza la ingeniería existente. La
@@ -220,14 +231,19 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           </tr>
         </DataTable>
         <p>
-          Qué cambia con la obra pública, según De Grange (
+          Con la obra pública ejecuta y paga el MOP, por la Dirección de
+          Vialidad; según De Grange cambia el mecanismo de financiamiento, no
+          el diseño ni los plazos (
           <SourceLink href={MOP_6AGO}>MOP · 6-ago-2026</SourceLink>
-          ): paga el MOP desde la Dirección de Vialidad, no una concesionaria
-          que recibía del Fisco subsidios a la construcción (22 cuotas
-          anuales) y a la operación. Si las obras van en paralelo o por
-          etapas se define con la ingeniería. El 21-ago dijo que el cambio
-          ahorra más de 20 % en inversión y atrasa unos 2 meses la Ruta 160 y
-          unos 11 la Ruta 150 (
+          ). Si las obras van en paralelo o por etapas se definirá con la
+          ingeniería (
+          <SourceLink href={BBCL_6AGO}>BioBioChile · 6-ago-2026</SourceLink>
+          ). En la concesión, el Fisco iba a pagarle a la concesionaria un
+          subsidio a la construcción en 22 cuotas anuales y otro anual a la
+          operación (
+          <SourceLink href={BASES_R160_1}>bases Ruta 160, art. 1.13</SourceLink>
+          ). El 21-ago De Grange dijo que el cambio ahorra más de 20 % en
+          inversión y atrasa unos 2 meses la Ruta 160 y unos 11 la Ruta 150 (
           <SourceLink href={BBCL_21AGO}>BioBioChile · 21-ago-2026</SourceLink>
           ).
         </p>
@@ -238,9 +254,22 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           resolución de la Dirección General de Concesiones con visto bueno de
           diferentes ministerios" (
           <SourceLink href={BBCL_20AGO}>BioBioChile · 20-ago-2026</SourceLink>
-          ). Como el decreto de adjudicación no se firmó, no había
-          adjudicación ni toma de razón que retirar (
+          ). El Gobierno había sostenido que el decreto de adjudicación "nunca
+          llegó a firmarse" (
           <SourceLink href={BBCL_EXPLICA}>BioBioChile · 7-ago-2026</SourceLink>
+          ); la prensa, en cambio, habla de retirar la toma de razón de la
+          concesión (BioBioChile, 20-ago) y de revocar "las actas de
+          adjudicación" y "los oficios de adjudicación" (
+          <SourceLink href={DC_28OCT}>Diario Concepción · 28-oct-2026</SourceLink>
+          ). Sin las resoluciones de cierre no se sabe qué actos se dejaron
+          sin efecto.
+        </p>
+        <p>
+          Según la prensa, la Ley de Presupuestos 2027, que el Congreso
+          despachó el 25-nov-2026, obliga al MOP a informar cada trimestre
+          sobre el avance de los tres corredores, sin asignarles recursos
+          adicionales (
+          <SourceLink href={DC_GLOSA}>Diario Concepción · 27-nov-2026</SourceLink>
           ).
         </p>
         <Sources>
@@ -269,7 +298,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             [
               'Quién y dónde',
               <>
-                Dirección de Vialidad (MOP). Aviso en el Diario Oficial N.º
+                Dirección de Vialidad (MOP). Aviso en el Diario Oficial N°
                 44.612 del 30-nov-2026 (CVE 2909031) y Mercado Público{' '}
                 <span className="font-mono">5048-74-O126</span>.
               </>,
@@ -326,14 +355,14 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Bases</td>
-            <td className="px-3 py-2">Res. DGC N.º 98 (12-sep-2024)</td>
-            <td className="px-3 py-2">Res. DGC N.º 111 (10-oct-2024)</td>
+            <td className="px-3 py-2">Res. DGC N° 98 (12-sep-2024)</td>
+            <td className="px-3 py-2">Res. DGC N° 111 (10-oct-2024)</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Toma de razón y llamado</td>
             <td className="px-3 py-2" colSpan={2}>
               La CGR tomó razón con alcances de las dos bases el 11-nov-2024;
-              los llamados salieron en el Diario Oficial N.º 44.002 del
+              los llamados salieron en el Diario Oficial N° 44.002 del
               19-nov-2024 (CVE 2572652 y 2572705).
             </td>
           </tr>
@@ -351,7 +380,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             <td className="px-3 py-2 font-medium">Plazo</td>
             <td className="px-3 py-2" colSpan={2}>
               Las bases contaban 300 meses desde el decreto de adjudicación.
-              Las circulares aclaratorias N.º 3 (Res. DGC N.º 71 y N.º 78,
+              Las circulares aclaratorias N° 3 (Res. DGC N° 71 y N° 78,
               oct.–nov. 2025) lo cambiaron: la concesión terminaba 240 meses
               después de la puesta en servicio provisoria de todas las obras.
             </td>
@@ -399,8 +428,8 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           <SourceLink href={BASES_R160_1}>MOP Concesiones · bases Ruta 160, parte 1</SourceLink>
           <SourceLink href={BASES_R160_2}>MOP Concesiones · bases Ruta 160, parte 2</SourceLink>
           <SourceLink href={BASES_R150}>MOP Concesiones · bases Ruta 150 y Tramo II</SourceLink>
-          <SourceLink href={CA3_R160}>MOP Concesiones · Res. DGC N.º 71, circular aclaratoria N.º 3 (Ruta 160)</SourceLink>
-          <SourceLink href={CA3_R150}>MOP Concesiones · Res. DGC N.º 78, circular aclaratoria N.º 3 (Ruta 150)</SourceLink>
+          <SourceLink href={CA3_R160}>MOP Concesiones · Res. DGC N° 71, circular aclaratoria N° 3 (Ruta 160)</SourceLink>
+          <SourceLink href={CA3_R150}>MOP Concesiones · Res. DGC N° 78, circular aclaratoria N° 3 (Ruta 150)</SourceLink>
           <SourceLink href={APERTURA_R160}>MOP Concesiones · acta de apertura económica Ruta 160, 3-dic-2025</SourceLink>
           <SourceLink href={APERTURA_R150}>MOP Concesiones · acta de apertura económica Ruta 150, 15-ene-2026</SourceLink>
           <SourceLink href={CONSEJO_30JUN}>MOP Concesiones · acta del Consejo de Concesiones, 30-jun-2026</SourceLink>
@@ -432,13 +461,16 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           ), no calzan con las oficiales.
         </p>
         <p>
-          Hoy las líneas que circularían por ellos comparten pista con el
-          tráfico: Ruta 160 con la 302 y la 304; Ruta 150 con 17MC, 30MB,
-          30NC, 30QE, 31DF, 50YP, 62HM y los interurbanos 401/411/421 (ver{' '}
+          En el GTFS oficial que usa el visor, hoy comparten pista con el
+          tráfico en la Ruta 160 la 302 y la 304 en todo el tramo, y la 22RC
+          y la 23CH en parte, en San Pedro de la Paz; en la Ruta 150, la
+          17AW, 17MC, 30MB, 30NC, 30QE, 30RD, 31DF, 32EG, 32JK y 62HM y los
+          interurbanos 401/401Y/411/421 en todo el tramo, y la 50YP en parte
+          (ver{' '}
           <a href="/wiki/concepcion-tome" className={LINK}>
             Concepción ↔ Tomé
           </a>
-          ); el Tramo II con servicios a Hualpén y Talcahuano.
+          ); en el Tramo II, servicios a Hualpén y Talcahuano.
         </p>
       </Section>
 
@@ -462,13 +494,16 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           ); hoy no hay compromiso de flota eléctrica.
         </p>
         <p>
-          <strong>Biotrén.</strong> Compiten por el mismo presupuesto
-          regional con las extensiones a Penco y Lota. Para el estado de esas
-          extensiones y el debate bus-tren, ver{' '}
+          <strong>Biotrén.</strong> Las extensiones a Penco-Lirquén y a Lota
+          son proyectos de EFE, aparte de estos corredores. En 2022 el
+          alcalde de Penco advirtió que el corredor de la Ruta 150 podía
+          "frenar" la llegada del tren a Penco (
+          <SourceLink href={DC_1NOV2022}>Diario Concepción · 1-nov-2022</SourceLink>
+          ). Estado de cada extensión en{' '}
           <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>
             Biotrén · extensiones y proyectos
           </a>
-          . Penco-Lirquén y los corredores no son excluyentes en lo técnico.
+          .
         </p>
         <p>
           <strong>Pago.</strong> La integración tarifaria depende de{' '}
@@ -489,7 +524,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             ],
             [
               'Modelo',
-              'La concesionaria construía todo el eje y luego conservaba solo la calzada de buses y sus medianas. No cobraba al usuario: el Fisco le pagaba un subsidio fijo a la construcción (22 cuotas anuales) y uno a la operación (anual, descontado el saldo negativo del Fondo al Desempeño Operacional). El plazo terminaba 240 meses después de la puesta en servicio provisoria de todas las obras (circulares N.º 3), con un máximo posible de 25 años.',
+              'La concesionaria construía todo el eje y luego conservaba solo la calzada de buses y sus medianas. No cobraba al usuario: el Fisco le pagaba un subsidio fijo a la construcción (22 cuotas anuales) y uno a la operación (anual, descontado el saldo negativo del Fondo al Desempeño Operacional). El plazo terminaba 240 meses después de la puesta en servicio provisoria de todas las obras (circulares N° 3), con un máximo posible de 25 años.',
             ],
             [
               'Subsidio al bus',
@@ -541,7 +576,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             },
             {
               date: '5-nov-2025',
-              event: 'Se reciben los sobres de la Ruta 160. Único licitante: Consorcio Electro-Cointer. Desde la circular N.º 3 (toma de razón el 3-nov), la concesión termina 240 meses después de la puesta en servicio.',
+              event: 'Se reciben los sobres de la Ruta 160. Único licitante: Consorcio Electro-Cointer. Desde la circular N° 3 (toma de razón el 3-nov), la concesión termina 240 meses después de la puesta en servicio.',
               source: { href: `${DGC}/2025/11/ACTA-ROE-R160-ELECTRO.pdf`, label: 'MOP Concesiones · acta de recepción' },
             },
             {
@@ -571,12 +606,17 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             },
             {
               date: '24-jul-2026',
-              event: 'Un oficio de Hacienda (Ord. N.º 1673, según Diario Concepción) frena los decretos de adjudicación; se conoce el 4-ago.',
+              event: 'Un oficio del ministro de Hacienda, Jorge Quiroz (Ord. N° 1673, según Diario Concepción), frena los decretos de adjudicación: dice que "en las condiciones actuales, no es posible absorber" esos compromisos. Se conoce el 4-ago.',
               source: { href: COPSA_HACIENDA, label: 'COPSA (Diario Financiero) · 4-ago-2026' },
             },
             {
+              date: '5-ago-2026',
+              event: 'Tras reunirse con el Gobierno, el gobernador Sergio Giacaman anuncia que los corredores se harán, pero no como concesiones.',
+              source: { href: BBCL_5AGO, label: 'BioBioChile' },
+            },
+            {
               date: '6-ago-2026',
-              event: 'De Grange anuncia la obra pública con Vialidad: ingeniería en 2027-2028 y apertura a fines de 2031, "esos plazos se mantienen".',
+              event: 'De Grange anuncia la obra pública con Vialidad: ingeniería en 2027-2028 y apertura a fines de 2031; "esos plazos se mantienen".',
               source: { href: MOP_6AGO, label: 'MOP' },
             },
             {
@@ -591,8 +631,13 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             },
             {
               date: '6-oct-2026',
-              event: 'El MOP anuncia la RS del corredor de la Ruta 160, que cubre la ingeniería de detalle. De Grange dice a DF que el cierre de la concesión "aún está en revisión".',
-              source: { href: MOP_6OCT, label: 'MOP' },
+              event: 'El MOP anuncia que el corredor de la Ruta 160 "ya tiene RS"; según Diario Concepción, la RS cubre el estudio de ingeniería de detalle, no la obra.',
+              source: { href: DC_6OCT, label: 'Diario Concepción' },
+            },
+            {
+              date: '6-oct-2026',
+              event: 'De Grange dice a DF que el cierre de la concesión y la notificación a Electro-Cointer siguen en revisión.',
+              source: { href: DF_6OCT, label: 'Diario Financiero' },
             },
             {
               date: '28-oct-2026',
@@ -601,8 +646,13 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             },
             {
               date: '25-nov-2026',
-              event: 'RS de la Ruta 150 + Tramo II (prensa) y despacho del Presupuesto 2027 con glosa de seguimiento trimestral.',
+              event: 'Radio UdeC informa la RS para la ingeniería de detalle de la Ruta 150 + Tramo II, sin la fecha del documento.',
               source: { href: UDEC_R150, label: 'Radio UdeC' },
+            },
+            {
+              date: '25-nov-2026',
+              event: 'El Congreso despacha la Ley de Presupuestos 2027.',
+              source: { href: DC_DESPACHO, label: 'Diario Concepción' },
             },
             {
               date: '30-nov-2026',
@@ -616,19 +666,19 @@ export default function CorredoresTransportePublicoMOPBiobio() {
       <CollapsibleSection title="Riesgos y críticas">
         <div className="space-y-2">
           <IssueNotice title="Plazos">
-            El MOP mantuvo "fines de 2031" el 6-ago-2026, pero el estudio de
-            la Ruta 160 dura 600 días y aún no se adjudica, la Ruta 150 no
-            tiene su diseño licitado y no hay licitación de obras. Las fichas
-            de la concesión ya ponían la puesta en servicio en dic-2031 sin
-            RCA o en ene-2033 con RCA. El exministro Juan Carlos Muñoz
-            advierte que sin concesión el plazo se alarga (
-            <SourceLink href={DC_29OCT}>Diario Concepción · 29-oct-2026</SourceLink>
-            ).
+            El MOP mantuvo la apertura a fines de 2031 el 6-ago-2026, pero el
+            estudio de la Ruta 160 dura 600 días y aún no se adjudica, la Ruta
+            150 no tiene su diseño licitado y no hay licitación de obras. Las
+            fichas de la concesión ya ponían la puesta en servicio en dic-2031
+            sin RCA o en ene-2033 con RCA.
           </IssueNotice>
           <IssueNotice title="Litigio posible">
-            El MOP reconoció en agosto que podría haber litigios con
-            Electro-Cointer. Al 2-dic-2026 la prensa no informa ninguna acción
-            judicial de Azvi o Cointer.
+            Consultado el 6-ago-2026 por una posible demanda de la empresa
+            que iba en la licitación, De Grange dijo que los litigios
+            "podrían ocurrir a futuro" (
+            <SourceLink href={BBCL_6AGO}>BioBioChile · 6-ago-2026</SourceLink>
+            ). Al 2-dic-2026 la prensa no informa ninguna acción judicial de
+            Azvi o Cointer.
           </IssueNotice>
           <IssueNotice title="Oferta única y estudios de demanda">
             Los dos llamados tuvieron un solo oferente, y los dos pidieron el
@@ -639,11 +689,13 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         <p className="text-[12px] text-muted-foreground">
           La RS es la evaluación social del MDSF, no un permiso ambiental. Las
           concesiones tuvieron informes favorables del MDSF en 2024; las RS
-          de 2026 son de Vialidad y cubren solo la ingeniería de detalle. De
-          Grange escribió el 29-oct que "ya se obtuvieron ambas RS
-          recientemente" (
+          de 2026 son de Vialidad y cubren solo la ingeniería de detalle.
+          Cuando el exministro de Transportes Juan Carlos Muñoz lamentó en X
+          que "se descarta un trabajo de más de una década", De Grange le
+          respondió que "ya se obtuvieron ambas RS recientemente" (
           <SourceLink href={DC_29OCT}>Diario Concepción · 29-oct-2026</SourceLink>
-          ). Ninguno de los tres tramos tiene RCA ni ingreso al SEIA.
+          ). Ninguna fuente revisada menciona un ingreso de los corredores al
+          SEIA; el buscador del SEIA no se pudo consultar.
         </p>
       </CollapsibleSection>
 
@@ -652,8 +704,9 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           Ningún corredor está en el visor como servicio: las pistas no
           existen. La Ruta 160 se ve en la capa «Tramos futuros» con un
           trazado de referencia: el eje de la ruta en OpenStreetMap entre los
-          extremos de las bases. La Ruta 150 y el Tramo II entran cuando se
-          publique la licitación de su diseño o se vea la ficha BIP de su RS.
+          extremos de las bases. La Ruta 150 y el Tramo II entran cuando haya
+          un documento oficial a la vista: el aviso de licitación de su
+          diseño o la ficha BIP de su RS.
           Hoy se ven las líneas que comparten pista con el tráfico.
         </p>
         <p className="text-[12px]">
@@ -678,6 +731,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             <SourceLink href={DC_GLOSA}>Diario Concepción · 27-nov-2026</SourceLink>
             ) y nómina de iniciativas de Vialidad 2027 en el Biobío.
           </li>
+          <li>Ingreso de los corredores al SEIA o consultas de pertinencia.</li>
           <li>Política de flota eléctrica y modelo de compra de buses.</li>
           <li>Integración tarifaria BusPay ↔ Biotrén (Conecta).</li>
         </ul>
@@ -712,9 +766,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           </SourceLink>
           <SourceLink href={BBCL_EXPLICA}>BioBioChile · 7-ago-2026, de concesión a obra pública</SourceLink>
           <SourceLink href={DF_6OCT}>Diario Financiero · 6-oct-2026, RS de la Ruta 160</SourceLink>
-          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html">
-            Diario Concepción · 1-nov-2022, alcalde de Penco: la Ruta 150 puede frenar el Biotrén
-          </SourceLink>
+          <SourceLink href={BBCL_5AGO}>BioBioChile · 5-ago-2026, el gobernador: se harán, pero no como concesiones</SourceLink>
           <SourceLink href="https://www.openstreetmap.org/relation/9239557">
             OSM relation 9239557 · Ruta 160 (ref=160, decreto MOP 121/2009)
           </SourceLink>

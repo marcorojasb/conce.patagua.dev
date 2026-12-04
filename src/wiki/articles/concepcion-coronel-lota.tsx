@@ -6,7 +6,8 @@
 // diésel) tiene bases con toma de razón de Contraloría (dictamen
 // E147498, 1-sep-2025), llamado el 12-sep-2025 y sigue sin adjudicar al
 // 25-nov-2026 (quinta prórroga de admisibilidad, hasta el 3-dic-2026).
-// El electrocorredor MOP Ruta 160 es otro proyecto (Electro-Cointer).
+// El corredor de buses MOP de la Ruta 160 es otro proyecto: hoy obra pública
+// de Vialidad, con su ingeniería de detalle en licitación (30-nov-2026).
 // En el visor: 302 y 304 (Lota ↔ Concepción) desde el GTFS oficial DTPR
 // (versión 20250228, cotejado el 24-nov-2026); el resto de los troncales no.
 
@@ -106,9 +107,9 @@ export default function ConcepcionCoronelLota() {
           },
           {
             date: '4-ago-2026',
-            title: 'Hacienda congela la adjudicación del electrocorredor Ruta 160',
+            title: 'Hacienda frena la adjudicación del corredor de buses de la Ruta 160',
             detail:
-              'El MOP pasó el proyecto a obra pública directa. Estado y fechas en la ficha de corredores MOP.',
+              'Desde el 6-ago el MOP lo ejecuta como obra pública. Estado y fechas en la ficha de corredores MOP.',
             source: {
               href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml',
               label: 'BioBioChile · 4-ago-2026',
@@ -251,25 +252,37 @@ export default function ConcepcionCoronelLota() {
 
       <Section title="Electrocorredor MOP Ruta 160">
         <p>
-          Proyecto de pista exclusiva San Pedro ↔ Coronel (14 km, UF
-          4.414.000, oferta única de Electro-Cointer el 5-nov-2025). No llega
-          a Lota: los últimos 8-10 km seguirían en vialidad mixta. Hacienda
-          congeló la adjudicación el 4-ago-2026 y el MOP lo pasó a obra
-          pública directa; no hay fecha de obra verificada. Detalle en{' '}
+          Proyecto de calzada central para buses en la Ruta 160, de Daniel
+          Belmar (San Pedro de la Paz) al acceso al Parque Industrial
+          Escuadrón I, en el norte de Coronel (14,2 km; presupuesto oficial
+          de la concesión, UF 4.414.000). La licitación de concesión tuvo una
+          oferta única, de Electro-Cointer (5-nov-2025). Un oficio de
+          Hacienda del 24-jul-2026, conocido el 4-ago, frenó el decreto de
+          adjudicación; desde el 6-ago el MOP lo ejecuta como obra pública
+          de Vialidad, que el 30-nov-2026 licitó su ingeniería de detalle. No
+          entra al centro de Coronel ni llega a Lota: desde Escuadrón las
+          micros siguen en tráfico mixto. No hay fecha de obra verificada.
+          Detalle en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
-            Electrocorredores MOP del Biobío
+            Corredores de Transporte Público MOP del Biobío
           </a>
           .
         </p>
         <Sources>
-          <SourceLink href="https://concesiones.mop.gob.cl/project/corredor-de-transporte-publico-ruta-160/">
-            MOP Concesiones · Corredor Ruta 160
+          <SourceLink href="https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf">
+            MOP Concesiones · ficha Corredor Ruta 160 (dic-2025)
+          </SourceLink>
+          <SourceLink href="https://copsa.cl/2026/08/04/hacienda-congela-corredores-de-transporte-de-transporte-publico-por-us-400-millones-en-biobio-por-estrechez-fiscal/">
+            COPSA (Diario Financiero) · 4-ago-2026, oficio de Hacienda del 24-jul
+          </SourceLink>
+          <SourceLink href="https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf">
+            Diario Oficial · 30-nov-2026, licitación de la ingeniería de detalle
           </SourceLink>
           <SourceLink href="https://www.mop.gob.cl/consorcio-electro-cointer-presento-oferta-para-proyecto-concesion-corredor-de-transporte-publico-ruta-160/">
             MOP · 5-nov-2025, Oferta Electro-Cointer
           </SourceLink>
           <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html">
-            Diario Concepción · 13-nov-2024, CGR visa Ruta 160 / 150
+            Diario Concepción · 13-nov-2024, la CGR tomó razón de las bases
           </SourceLink>
         </Sources>
       </Section>
@@ -443,9 +456,9 @@ export default function ConcepcionCoronelLota() {
             },
             { date: '2012-2013', event: 'El MTT emite la Res. Ex. 457, regulación especial «aproximada a un PE».' },
             {
-              date: '13-nov-2024',
-              event: 'CGR visa las licitaciones MOP de corredores Ruta 150 / 160 / Autopista Concepción-Talcahuano.',
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html', label: 'Diario Concepción' },
+              date: '11-nov-2024',
+              event: 'La CGR toma razón de las bases de las dos licitaciones de concesión de corredores MOP: la Ruta 160, y la Ruta 150 con el Tramo II de la Autopista Concepción-Talcahuano.',
+              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html', label: 'Diario Concepción · 13-nov-2024' },
             },
             {
               date: '15-jul-2025',
@@ -459,7 +472,7 @@ export default function ConcepcionCoronelLota() {
             },
             {
               date: '5-nov-2025',
-              event: 'El MOP recibe la oferta única de Electro-Cointer para Ruta 160 (UF 4.414.000, 14 km, 25 años); apertura económica el 3-dic-2025.',
+              event: 'El MOP recibe la oferta única de Electro-Cointer para el corredor de la Ruta 160 (presupuesto oficial UF 4.414.000; 14,2 km); apertura económica el 3-dic-2025.',
               source: { href: 'https://www.mop.gob.cl/consorcio-electro-cointer-presento-oferta-para-proyecto-concesion-corredor-de-transporte-publico-ruta-160/', label: 'MOP · 5-nov-2025' },
             },
             {
@@ -468,14 +481,19 @@ export default function ConcepcionCoronelLota() {
               source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' },
             },
             {
-              date: '4-ago-2026',
-              event: 'Hacienda congela la adjudicación del electrocorredor Ruta 160.',
-              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml', label: 'BioBioChile · 4-ago-2026' },
+              date: '24-jul-2026',
+              event: 'Un oficio de Hacienda frena el decreto de adjudicación del corredor de la Ruta 160; se conoce el 4-ago.',
+              source: { href: 'https://copsa.cl/2026/08/04/hacienda-congela-corredores-de-transporte-de-transporte-publico-por-us-400-millones-en-biobio-por-estrechez-fiscal/', label: 'COPSA (Diario Financiero) · 4-ago-2026' },
             },
             {
               date: '18-nov-2026',
               event: 'Quinta prórroga de la admisibilidad de la licitación de buses, hasta el 3-dic-2026.',
               source: { href: 'https://www.canal9.cl/episodios/2026/11/18/emplazan-a-de-grange-por-quinta-prorroga-en-licitacion-de-transporte-coronel-lota-debera-responder', label: 'Canal 9' },
+            },
+            {
+              date: '30-nov-2026',
+              event: 'Vialidad licita la ingeniería de detalle del corredor de la Ruta 160 (Mercado Público 5048-74-O126; ofertas hasta el 27-ene-2027).',
+              source: { href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf', label: 'Diario Oficial' },
             },
           ]}
         />
@@ -517,9 +535,9 @@ export default function ConcepcionCoronelLota() {
           <li><SourceLink href="https://www.canal9.cl/episodios/2026/11/18/emplazan-a-de-grange-por-quinta-prorroga-en-licitacion-de-transporte-coronel-lota-debera-responder">Canal 9 · 18-nov-2026, Quinta prórroga</SourceLink></li>
           <li><SourceLink href="https://www.subtrans.gob.cl/mtt-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion/">Subtrans · 30-ene-2026, Adjudicación BusPay</SourceLink></li>
           <li><SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml">BioBioChile · 28-ene-2026, Consorcio Buspay</SourceLink></li>
-          <li><SourceLink href="https://concesiones.mop.gob.cl/project/corredor-de-transporte-publico-ruta-160/">MOP Concesiones · Corredor Ruta 160</SourceLink></li>
+          <li><SourceLink href="https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf">MOP Concesiones · ficha Corredor Ruta 160 (dic-2025)</SourceLink></li>
           <li><SourceLink href="https://www.mop.gob.cl/consorcio-electro-cointer-presento-oferta-para-proyecto-concesion-corredor-de-transporte-publico-ruta-160/">MOP · 5-nov-2025, Oferta Electro-Cointer</SourceLink></li>
-          <li><SourceLink href="https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html">Diario Concepción · 13-nov-2024, CGR visa Ruta 160 / 150</SourceLink></li>
+          <li><SourceLink href="https://www.diarioconcepcion.cl/ciudad/2024/11/13/visan-licitaciones-para-convertir-rutas-160-150-y-autopista-concepcion-talcahuano-en-corredores-de-transporte-publico.html">Diario Concepción · 13-nov-2024, la CGR tomó razón de las bases</SourceLink></li>
           <li><SourceLink href="https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n">Wikipedia · PE Gran Concepción (sección Coronel-Lota)</SourceLink></li>
           <li><SourceLink href="https://es.wikipedia.org/wiki/Buses_licitados_del_Gran_Concepci%C3%B3n">Wikipedia · Buses licitados del Gran Concepción</SourceLink></li>
           <li><SourceLink href="https://es.wikipedia.org/wiki/Biotr%C3%A9n">Wikipedia · Biotrén (L2)</SourceLink></li>

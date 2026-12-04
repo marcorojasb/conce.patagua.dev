@@ -97,12 +97,12 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     statusLabel: 'Ingeniería de detalle y estudio de impacto ambiental en curso',
     agency: 'EFE (EFE Sur)',
     // La ficha dice «Adjudicado» sin fecha ni acto; «abril de 2025» era la
-    // fecha estimada de la Circular Aclaratoria N.º 13 (19-mar-2025), no la
+    // fecha estimada de la Circular Aclaratoria N° 13 (19-mar-2025), no la
     // de una adjudicación publicada.
     backing: 'documento',
     act: {
       label:
-        'Ficha de la licitación pública de EFE «Ingeniería de detalle Construcción Servicio Ferroviario Coronel-Lota», en estado «Adjudicado»; EFE no publica el acto ni su fecha (la Circular Aclaratoria N.º 13 la estimaba para abril de 2025)',
+        'Ficha de la licitación pública de EFE «Ingeniería de detalle Construcción Servicio Ferroviario Coronel-Lota», en estado «Adjudicado»; EFE no publica el acto ni su fecha (la Circular Aclaratoria N° 13 la estimaba para abril de 2025)',
       date: '2026-12-03',
       href: 'https://www.efe.cl/licitacion/ingenieria-de-detalle-coronel-lota/',
       accessed: true,
@@ -164,20 +164,20 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     backing: 'acto',
     act: {
       label:
-        'Aviso de licitación pública de la Dirección de Vialidad «Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel» (Mercado Público 5048-74-O126), Diario Oficial N.º 44.612, CVE 2909031',
+        'Aviso de licitación pública de la Dirección de Vialidad «Estudio de ingeniería de detalle Ampliación Ruta 160, sector San Pedro de la Paz - Coronel» (Mercado Público 5048-74-O126), Diario Oficial N° 44.612, CVE 2909031',
       date: '2026-11-30',
       href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf',
     },
     next: 'Cierre de ofertas y apertura técnica el 27-ene-2027; apertura económica, con el presupuesto oficial del estudio, el 10-feb-2027 (aviso del Diario Oficial). Mercado Público estima adjudicar el 11-ago-2027; el seremi MOP José Piña espera que la consultoría parta en marzo de 2027 (Canal 9, 1-dic-2026).',
     years:
-      'Estudio de 600 días (aviso del Diario Oficial); obras sin licitar. El MOP mantuvo «fines de 2031» para abrir los corredores (comunicado del 6-ago-2026); el biministro Louis de Grange estimó después unos 2 meses de atraso en la Ruta 160 por el paso a obra pública (BioBioChile, 21-ago-2026).',
+      'Estudio de 600 días (aviso del Diario Oficial); obras sin licitar. El MOP mantuvo la apertura de los corredores a fines de 2031 (comunicado del 6-ago-2026); el biministro de Obras Públicas y de Transportes, Louis de Grange, estimó después unos 2 meses de atraso en la Ruta 160 por el paso a obra pública (BioBioChile, 21-ago-2026).',
     investment: {
       amount:
         'UF 4.414.000 sin IVA: presupuesto oficial de la concesión licitada en 2024 (obras, expropiaciones e ingeniería); la obra pública y el estudio no tienen monto publicado',
       source: {
-        label: 'MOP Concesiones · ficha Electrocorredores de Concepción R160',
-        href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf',
-        date: '2025-12',
+        label: 'MOP Concesiones · bases de la concesión R160, parte 1 (presupuesto oficial, art. 1.3.2)',
+        href: 'https://concesiones.mop.gob.cl/uploads/sites/4/2025/03/Bases-de-Licitacion-Parte-1-TPR160.pdf',
+        date: '2024-09-12',
       },
     },
     summary:
@@ -186,7 +186,7 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     wikiSlug: 'corredores-transporte-publico-mop-biobio',
     precision: 'osm',
     precisionNote:
-      'sigue el eje de la Ruta 160 en OpenStreetMap entre Daniel Belmar (Dm 1.200) y la pasarela del acceso a Escuadrón (Dm 15.400), extremos de las bases de la concesión de 2024; Vialidad no ha publicado el trazado del estudio.',
+      'sigue el eje de la Ruta 160 en OpenStreetMap entre Daniel Belmar (Dm 1.200) y el acceso al Parque Industrial Escuadrón I (Dm 15.400), extremos de las bases de la concesión de 2024; Vialidad no ha publicado el trazado del estudio.',
     bounds: [
       [-36.968, -73.162],
       [-36.839, -73.127],
@@ -203,7 +203,7 @@ export const FUTURE_PROJECTS: FutureProject[] = [
         date: '2026-11-30',
       },
       {
-        label: 'Canal 9 · seremi MOP José Piña: consultoría desde marzo de 2027',
+        label: 'Canal 9 · seremi MOP José Piña: es el diseño del corredor; consultoría desde marzo de 2027',
         href: 'https://www.canal9.cl/episodios/2026/12/01/bio-bio-publican-bases-de-licitacion-para-disenar-corredor-del-transporte-publico-en-la-ruta-160',
         date: '2026-12-01',
       },

@@ -121,9 +121,9 @@ export default function ConcepcionTome() {
           },
           {
             date: '4-ago-2026',
-            title: 'Hacienda congela la adjudicación del corredor MOP Ruta 150',
+            title: 'Hacienda frena la adjudicación del corredor MOP Ruta 150',
             detail:
-              'El MOP pasó el proyecto a obra pública directa. Estado actual en la ficha de corredores MOP.',
+              'Desde el 6-ago el MOP lo ejecuta como obra pública. Estado actual en la ficha de corredores MOP.',
             source: {
               href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml',
               label: 'BioBioChile · 4-ago-2026',
@@ -405,10 +405,12 @@ export default function ConcepcionTome() {
 
       <Section title="Corredor MOP Ruta 150">
         <p>
-          El corredor exclusivo de buses Rotonda Bonilla ↔ Enlace Penco (8-9
-          km) recibió una oferta única el 10-dic-2025, pero Hacienda congeló
-          la adjudicación el 4-ago-2026 y el MOP lo pasó a obra pública
-          directa; las fechas de obra no están verificadas. Aun así, solo
+          El corredor exclusivo de buses Rotonda Bonilla ↔ Enlace Penco (6,7
+          km; el mismo contrato sumaba 2,6 km del Tramo II de la Autopista
+          Concepción-Talcahuano) recibió una oferta única el 10-dic-2025. Un
+          oficio de Hacienda del 24-jul-2026, conocido el 4-ago, frenó el
+          decreto de adjudicación, y desde el 6-ago el MOP lo ejecuta como
+          obra pública; no hay licitación de obras. Aun así, solo
           aliviaría el tramo inicial: el bypass Penco-Lirquén-Tomé (~20 km)
           seguiría sin pista exclusiva. Estado, inversión y calendario en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
@@ -426,6 +428,9 @@ export default function ConcepcionTome() {
           </SourceLink>
           <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2025/11/07/gran-concepcion-contara-con-mas-de-30-km-de-electrocorredores-los-primeros-fuera-de-santiago.html">
             Diario Concepción · 7-nov-2025, Corredores MOP del Gran Concepción
+          </SourceLink>
+          <SourceLink href="https://copsa.cl/2026/08/04/hacienda-congela-corredores-de-transporte-de-transporte-publico-por-us-400-millones-en-biobio-por-estrechez-fiscal/">
+            COPSA (Diario Financiero) · 4-ago-2026, oficio de Hacienda del 24-jul
           </SourceLink>
         </Sources>
       </Section>

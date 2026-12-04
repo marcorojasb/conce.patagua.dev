@@ -85,9 +85,11 @@ export const FUTURE_PROJECT_GEOMETRY: Record<string, FutureProjectGeometry> = {
   // Eje de la Ruta 160 en OpenStreetMap (relación 9239557, ref=160), Overpass
   // consultado el 2026-12-04. © colaboradores de OpenStreetMap, ODbL. Recortado
   // entre los extremos de las bases de la concesión de 2024 (Parte 2, art.
-  // 2.2.2.2 a): calle Daniel Belmar, San Pedro de la Paz (Dm 1.200), y la
-  // pasarela «Bypass Coronel» del acceso al Parque Industrial Escuadrón I,
-  // Coronel (way 319612162, Dm 15.400). 38 puntos a 5 decimales: 14,1 km contra
+  // 2.2.2.2 a): calle Daniel Belmar, San Pedro de la Paz (Dm 1.200), y el
+  // acceso al Parque Industrial Escuadrón I, Coronel (Dm 15.400). En ese Dm la
+  // Circular Aclaratoria N° 3 (Res. DGC N° 71, pasarelas por retirar) pone la
+  // pasarela «Bypass Coronel»; por su posición se tomó como el way 319612162 de
+  // OSM («Pasarela Peatonal Parque Coronel»). 38 puntos a 5 decimales: 14,1 km contra
   // los 14,2 de las bases; los cruces que las bases ubican por Dm caen a ±45 m
   // del dibujo (el extremo sur, a 63 m). Vialidad no ha publicado el trazado
   // del estudio de ingeniería; las 29 paradas no tienen ubicación publicada.
