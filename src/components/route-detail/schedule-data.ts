@@ -1,6 +1,6 @@
 import type { KnownFleet } from '@/data/fleets';
 import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
-import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
+import { EFE_VALID_FROM, STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
 import { formatServiceClock } from '@/lib/stop-services';
 import { directionCode } from '@/lib/route-labels';
@@ -125,6 +125,51 @@ export function groupOfDay(day: number): DayGroup {
 export function representativeDay(group: DayGroup, today: number): number {
   if (groupOfDay(today) === group) return today;
   return group === 'weekday' ? 0 : group === 'saturday' ? 5 : 6;
+}
+
+/** Salidas de un sentido publicadas una a una: la lista del operador o el itinerario de EFE. */
+export interface DayDepartures {
+  source: 'operator' | 'efe';
+  /** De dónde salen ("Santa Juana", "Hualqui"). */
+  origin: string;
+  /** Minutos desde la medianoche, en orden. */
+  minutes: number[];
+  /** Pie del tablero: fuente, fecha y lo que no cubre. */
+  sourceLabel: string;
+}
+
+const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM} · solo corridas de cabecera a cabecera`;
+
+/**
+ * Salidas que la ficha puede listar hora por hora. Un sentido del GTFS da null
+ * aunque sus salidas no sean parejas: sigue siendo un programa, no un
+ * itinerario. La 201 tiene lista los días que la vende el operador (la misma
+ * regla que «Ahora» en Info) y el Biotrén, la de EFE.
+ */
+export function departuresForDay(route: Route, directionKey: string, day: number): DayDepartures | null {
+  const group = groupOfDay(day);
+  const timetable = operatorTimetablesOfRoute(route.id).find(
+    (t) => t.scheduleKey === directionKey && t.days.includes(group),
+  );
+  if (timetable) {
+    return {
+      source: 'operator',
+      origin: timetable.origin,
+      minutes: timetable.trips.map(([start]) => start),
+      sourceLabel: timetable.boardSourceLabel,
+    };
+  }
+  if (route.type !== 'biotren') return null;
+  const pattern = PATTERNS_BY_ROUTE.get(route.id)?.find(
+    (p) => p.direction === directionKey && p.days.includes(group) && p.confidence === 'official',
+  );
+  if (!pattern?.trips) return null;
+  return {
+    source: 'efe',
+    origin: pattern.directionLabel.split('→')[0].trim(),
+    minutes: pattern.trips.map(([start]) => start),
+    sourceLabel: EFE_BOARD_SOURCE_LABEL,
+  };
 }
 
 export function formatHeadway(minutes: number): string {

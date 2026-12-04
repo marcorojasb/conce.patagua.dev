@@ -6,11 +6,13 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { AboutData, programNote, ScheduleError } from '@/components/route-detail/data-notes';
+import { DeparturesBoard, type BoardBlock } from '@/components/route-detail/departures-board';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { HourlyChart } from '@/components/route-detail/hourly-chart';
 import {
   DAY_GROUPS,
   DAY_NAMES,
+  departuresForDay,
   formatHeadway,
   formatProgramHeadway,
   formatRange,
@@ -34,11 +36,14 @@ import type { Route } from '@/types/transport';
 export function ScheduleTab({
   route,
   directions,
+  activeKey,
   schedule,
   now,
 }: {
   route: Route;
   directions: DirectionView[];
+  /** Sentido elegido en la URL (micros de dos sentidos); null = ambos, y siempre en Biotrén. */
+  activeKey: string | null;
   schedule: ScheduleState;
   now: Date;
 }) {
@@ -85,9 +90,12 @@ export function ScheduleTab({
   const showTotals = !isToday || scheduledDirections.length === 0;
   // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
   const programNoticeShown = summary.departures > 0 && program !== null;
-  const operatorSources = [
-    ...new Set(data.operatorTimetables.filter((t) => t.days.includes(group)).map((t) => t.sourceLabel)),
-  ];
+  // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
+  const boardBlocks = directions.flatMap((direction): BoardBlock[] => {
+    if (activeKey !== null && direction.key !== activeKey) return [];
+    const departures = departuresForDay(route, direction.key, day);
+    return departures ? [{ direction, departures }] : [];
+  });
 
   return (
     <div className="space-y-4">
@@ -178,22 +186,25 @@ export function ScheduleTab({
               <Notice icon={<Info />}>{programNote(route)}</Notice>
             </div>
           ) : (
-            <section>
-              <SectionLabel aside={dayLabel}>
-                {scheduledDirections.length > 1 ? 'Salidas por hora · ambos sentidos' : 'Salidas por hora'}
-              </SectionLabel>
-              <HourlyChart
-                hourly={departuresByHour(data.all, day)}
-                currentHour={currentHour}
-                dayName={DAY_NAMES[day]}
-                evenlySpaced={data.estimated || isEvenlySpaced(data.all, day)}
-              />
-              {operatorSources.map((source) => (
-                <p key={source} className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
-                  Lista del operador, no el programa del GTFS: {source}.
-                </p>
-              ))}
-            </section>
+            <>
+              {boardBlocks.length > 0 && (
+                <section aria-label="Salidas del día">
+                  <SectionLabel aside={dayLabel}>Salidas</SectionLabel>
+                  <DeparturesBoard route={route} blocks={boardBlocks} nowMinutes={isToday ? clock.minutes : null} />
+                </section>
+              )}
+              <section>
+                <SectionLabel aside={dayLabel}>
+                  {scheduledDirections.length > 1 ? 'Salidas por hora · ambos sentidos' : 'Salidas por hora'}
+                </SectionLabel>
+                <HourlyChart
+                  hourly={departuresByHour(data.all, day)}
+                  currentHour={currentHour}
+                  dayName={DAY_NAMES[day]}
+                  evenlySpaced={data.estimated || isEvenlySpaced(data.all, day)}
+                />
+              </section>
+            </>
           )}
         </>
       )}

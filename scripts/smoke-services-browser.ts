@@ -942,13 +942,142 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
   }),
 );
 
-step('S15 micro urbana a intervalo fijo: frecuencia sin conteo ni gráfico', () =>
-  withSession({ url: '/?route=30QE&tab=horarios' }, async ({ page }) => {
+// El tablero lista solo salidas publicadas una a una: la 201 de lunes a viernes
+// (lista del operador) y el Biotrén (EFE). Las horas pasadas llevan data-past,
+// la próxima aria-current="time", y al abrir se lleva a la vista desplazando
+// solo el viewport de la pestaña.
+const WEDNESDAY_0830 = '2026-05-20T08:30:00-04:00';
+const SATURDAY_1000 = '2026-05-23T10:00:00-04:00';
+
+function departuresBoard(page: Page): Locator {
+  return surface(page).locator('[data-departures-board]');
+}
+
+/** Elementos fuera del viewport de la pestaña que quedaron desplazados (la hoja, el mapa, la página). */
+async function scrolledOutsideTab(board: Locator): Promise<string[]> {
+  return board.evaluate((el) => {
+    const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+    const scrolled: string[] = [];
+    for (let node = viewport?.parentElement ?? null; node; node = node.parentElement) {
+      if (node.scrollTop !== 0 || node.scrollLeft !== 0) {
+        scrolled.push(`${node.tagName.toLowerCase()}.${String(node.className).slice(0, 60)} (${node.scrollTop})`);
+      }
+    }
+    return scrolled;
+  });
+}
+
+/** Horas del tablero que no están atenuadas como pasadas (o al revés) a las 08:30. */
+async function wrongPast(board: Locator): Promise<string[]> {
+  return board.locator('time').evaluateAll((els) =>
+    els.flatMap((el) => {
+      const time = el.getAttribute('datetime') ?? '';
+      return time < '08:30' !== el.hasAttribute('data-past') ? [`${time}${el.hasAttribute('data-past') ? ' (past)' : ''}`] : [];
+    }),
+  );
+}
+
+step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxima marcada y a la vista', async () => {
+  await withSession(
+    { url: '/?route=201&tab=horarios&dir=0', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await visible(board, '201 departures board on a Wednesday');
+      await surfaceWith(page, /Sale de Santa Juana · 53\s+salidas · lista del operador/, '201 board header');
+      await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU/, '201 board cites its source');
+      const current = board.locator('[aria-current="time"]');
+      if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
+      if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
+      const wrong = await wrongPast(board);
+      if (wrong.length > 0) fail(`Departures with the wrong data-past at 08:30: ${wrong.join(', ')}`);
+
+      await page.getByRole('group', { name: 'Sentido' }).getByRole('button', { name: 'Ambos' }).click();
+      await waitForUrl(page, (u) => !u.searchParams.has('dir'), 'Expected "Ambos" to drop dir from the URL');
+      await visible(board.locator('table').nth(1), 'second direction block with "Ambos"');
+      const cells = await board.locator('time').count();
+      if (cells !== 113) fail(`201 board with "Ambos" lists ${cells} departures (expected 53 + 60 = 113).`);
+      for (const table of await board.locator('table').all()) {
+        const count = await table.locator('[aria-current="time"]').count();
+        if (count !== 1) fail(`Each direction block should mark one next departure, got ${count}.`);
+      }
+      const wrongBoth = await wrongPast(board);
+      if (wrongBoth.length > 0) fail(`Departures with the wrong data-past at 08:30 ("Ambos"): ${wrongBoth.join(', ')}`);
+      if ((await board.getByText(/kupos\.cl/).count()) !== 1) fail('Both directions share one source line.');
+
+      // Biotrén: los dos sentidos siempre, del itinerario de EFE.
+      await goto(page, '/?route=L2&tab=horarios');
+      await visible(board.locator('table').nth(1), 'L2 board with both directions');
+      const trains = await board.locator('time').count();
+      if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
+      await surfaceWith(page, /EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+    },
+  );
+  // A 390 px: los bloques apilados caben, cada hora mide 32 px o más, y al
+  // expandir la hoja la próxima queda en el viewport sin mover nada más.
+  await withSession(
+    { mobile: true, url: '/?route=201&tab=horarios', clock: WEDNESDAY_0830, playwrightClock: true },
+    async ({ page }) => {
+      const board = departuresBoard(page);
+      await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a phone'));
+      // A media altura la pestaña casi no tiene alto: nada se desplaza todavía
+      // (llevar la próxima a un viewport sin alto la dejaría arriba de todo al expandir).
+      await wait(1_000);
+      const early = await scrolledOutsideTab(board);
+      if (early.length > 0) fail(`The half-height sheet scrolled other elements: ${early.join(', ')}`);
+      const earlyTop = await board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
+      if (earlyTop !== 0) fail(`The tab scrolled (${earlyTop} px) while the half-height sheet hides it.`);
+      await page.getByRole('button', { name: 'Expandir panel' }).click();
+      await visible(page.getByRole('button', { name: 'Reducir panel' }), 'expanded mobile sheet');
+      await visible(board.locator('[aria-current="time"]'), 'next departure after expanding the sheet');
+      await wait(1_000);
+      const layout = await board.evaluate((el) => {
+        const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+        if (!viewport) return null;
+        const next = el.querySelector('[aria-current="time"]')!.getBoundingClientRect();
+        const view = viewport.getBoundingClientRect();
+        return {
+          overflow: viewport.scrollWidth - viewport.clientWidth,
+          boardOverflow: el.scrollWidth - el.clientWidth,
+          shortRows: [...el.querySelectorAll('tbody tr')].filter((tr) => tr.getBoundingClientRect().height < 32).length,
+          nextInView: next.top >= view.top && next.bottom <= view.bottom,
+          scrolledTop: viewport.scrollTop,
+        };
+      });
+      if (!layout) fail('201 board is not inside the tab ScrollArea.');
+      if (layout.overflow > 0 || layout.boardOverflow > 0) {
+        fail(`201 board overflows at 390 px by ${Math.max(layout.overflow, layout.boardOverflow)} px.`);
+      }
+      if (layout.shortRows > 0) fail(`${layout.shortRows} hour rows are shorter than 32 px.`);
+      if (!layout.nextInView || layout.scrolledTop === 0) fail(`Next departure was not brought into view (scrollTop ${layout.scrolledTop}).`);
+      const scrolled = await scrolledOutsideTab(board);
+      if (scrolled.length > 0) fail(`Bringing the next departure into view scrolled other elements: ${scrolled.join(', ')}`);
+    },
+  );
+});
+
+step('S14c la 201 un sábado: sin tablero, el programa sin conteo de salidas', () =>
+  withSession({ url: '/?route=201&tab=horarios', clock: SATURDAY_1000, playwrightClock: true }, async ({ page }) => {
+    await surfaceWith(page, /cada 10 min/, '201 on Saturday shows the program frequency');
+    if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Saturday.');
+    const saturday = await surface(page).first().innerText();
+    const count = /\b\d+ salidas\b/.exec(saturday);
+    if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
+  }),
+);
+
+// Anclada: el group que no debe aparecer en la 30QE existe donde sí corresponde
+// (la 201 de lunes a viernes), así un cambio de nombre no la deja pasando sola.
+step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tablero', () =>
+  withSession({ url: '/?route=201&tab=horarios' }, async ({ page }) => {
+    await visible(page.getByRole('group', { name: /^Salidas por hora/ }), '201 weekday chart "Salidas por hora"');
+    await goto(page, '/?route=30QE&tab=horarios');
     await surfaceWith(page, /cada 5 min/, '30QE schedule shows the program frequency');
     await surfaceWith(page, /es un programa, no un itinerario/, '30QE schedule explains the program');
     if ((await page.getByRole('group', { name: /^Salidas por hora/ }).count()) > 0) {
       fail('30QE schedule draws departures per hour for a fixed-interval program.');
     }
+    if ((await departuresBoard(page).count()) > 0) fail('30QE lists the departures of a fixed-interval program.');
   }),
 );
 

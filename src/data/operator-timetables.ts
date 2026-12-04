@@ -30,6 +30,8 @@ export interface OperatorTimetable {
   /** [salidaMin, duraciónMin] ordenadas por salida, tal como las publica el operador. */
   trips: readonly ScheduledTrip[];
   sourceLabel: string;
+  /** Pie del tablero de salidas de la ficha: fuente, fecha y lo que la lista no asegura, en una línea. */
+  boardSourceLabel: string;
   sourceUrl: string;
   note: string;
 }
@@ -48,6 +50,10 @@ function departures(list: string, durationMin: number, exceptions: Record<string
 }
 
 const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (25-11-2026)';
+// El 05:30 es de la página de la empresa y solo desde Santa Juana: el pie lo dice
+// así porque los dos sentidos comparten el mismo pie.
+const KUPOS_BOARD_SOURCE_LABEL =
+  'Transportes Santa Juana · kupos.cl (25-11-2026) · no separa la 201-AU · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles, festivos sin verificar';
 const KUPOS_NOTE =
   'Lista de venta del operador del miércoles 25-11-2026, igual el jueves 3-12-2026: el visor la usa de lunes a viernes. No separa la 201 de la 201-AU. La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
@@ -67,6 +73,7 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
       { '07:01': 143 },
     ),
     sourceLabel: KUPOS_SOURCE_LABEL,
+    boardSourceLabel: KUPOS_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
     note: KUPOS_NOTE,
   },
@@ -85,6 +92,7 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
       { '13:20': 120 },
     ),
     sourceLabel: KUPOS_SOURCE_LABEL,
+    boardSourceLabel: KUPOS_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
     note: KUPOS_NOTE,
   },

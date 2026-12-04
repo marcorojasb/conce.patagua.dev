@@ -152,7 +152,13 @@ export function RouteDetailSheet({
 
         <TabsContent value="horarios" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
-            <ScheduleTab route={route} directions={directions} schedule={schedule} now={now} />
+            <ScheduleTab
+              route={route}
+              directions={directions}
+              activeKey={twoWay ? activeKey : null}
+              schedule={schedule}
+              now={now}
+            />
           </ScrollArea>
         </TabsContent>
       </Tabs>

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import {
+  departuresForDay,
   fleetClause,
   fleetDetail,
   formatHeadway,
@@ -13,12 +14,15 @@ import {
 } from '@/components/route-detail/schedule-data';
 import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
 import { routePillCode } from '@/lib/route-labels';
-import { summarizeDay, summarizeProgramDay } from '@/lib/route-schedule-summary';
+import { directionProgram, summarizeDay, summarizeProgramDay } from '@/lib/route-schedule-summary';
 import { loadScheduleIndex } from '@/realtime/schedule-index';
 import type { Route, RouteSchedule } from '@/types/transport';
 
 const MONDAY = 0;
+const WEDNESDAY = 2;
 const SATURDAY = 5;
+const SUNDAY = 6;
+const WEEK = [0, 1, 2, 3, 4, 5, 6];
 
 let index: Record<string, RouteSchedule>;
 
@@ -94,6 +98,74 @@ describe('scheduleForRoute', () => {
     const route = routeOf('L1');
     expect(departuresByDirection(route, MONDAY).map(([, n]) => n)).toEqual([19, 18]);
     expect(summarizeDay(dataOf(route).all, MONDAY).departures).toBe(37);
+  });
+});
+
+describe('departuresForDay: salidas que se listan hora por hora', () => {
+  const countsOf = (route: Route, day: number) =>
+    routeDirections(route).map((direction) => departuresForDay(route, direction.key, day)?.minutes.length ?? null);
+
+  it('la 201 de lunes a viernes lista lo que vende el operador: 53 desde Santa Juana y 60 desde Concepción', () => {
+    const route = routeOf('201');
+    const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d.key, WEDNESDAY));
+    expect(toConcepcion).toMatchObject({ source: 'operator', origin: 'Santa Juana' });
+    expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
+    expect(toConcepcion?.minutes).toHaveLength(53);
+    expect(toSantaJuana?.minutes).toHaveLength(60);
+    expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 400, 410]);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU · /);
+    // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
+    const data = dataOf(route);
+    for (const direction of routeDirections(route)) {
+      expect(departuresForDay(route, direction.key, WEDNESDAY)?.minutes.length).toBe(
+        summarizeDay(data.byDirection.get(direction.key) ?? [], WEDNESDAY).departures,
+      );
+    }
+  });
+
+  it('la 201 sábado y domingo no tiene lista: el programa del GTFS no se lista', () => {
+    const route = routeOf('201');
+    expect(countsOf(route, SATURDAY)).toEqual([null, null]);
+    expect(countsOf(route, SUNDAY)).toEqual([null, null]);
+  });
+
+  it('la 30QE y la 401 no listan salidas ningún día', () => {
+    for (const code of ['30QE', '401']) {
+      const route = routeOf(code);
+      for (const day of WEEK) expect(countsOf(route, day).every((count) => count === null)).toBe(true);
+    }
+  });
+
+  it('un sentido del GTFS que no sale a intervalo fijo sigue siendo un programa: no se lista', () => {
+    // La 11C (sentido 0) en día hábil no es de intervalo fijo, y aun así es el programa del GTFS.
+    const route = routeOf('11C');
+    const key = `${route.id}#0`;
+    expect(directionProgram(dataOf(route).byDirection.get(key) ?? [], MONDAY)).toBeNull();
+    expect(departuresForDay(route, key, MONDAY)).toBeNull();
+    // Y ningún otro sentido del GTFS, salvo la 201 de lunes a viernes.
+    for (const match of routes.ROUTES_BY_ID.values()) {
+      if (match.type === 'biotren') continue;
+      for (const direction of routeDirections(match)) {
+        for (const day of WEEK) {
+          const listed = departuresForDay(match, direction.key, day) !== null;
+          expect(listed, `${match.code} ${direction.code} día ${day}`).toBe(match.code === '201' && day < SATURDAY);
+        }
+      }
+    }
+  });
+
+  it('Biotrén: el itinerario de EFE en sus dos sentidos', () => {
+    const l2 = routeOf('L2');
+    expect(countsOf(l2, WEDNESDAY)).toEqual([52, 52]);
+    const [fromCoronel] = routeDirections(l2).map((d) => departuresForDay(l2, d.key, WEDNESDAY));
+    expect(fromCoronel).toMatchObject({
+      source: 'efe',
+      origin: 'Coronel',
+      sourceLabel: 'EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera',
+    });
+    const l1 = routeOf('L1');
+    expect(countsOf(l1, WEDNESDAY)).toEqual([19, 18]);
+    expect(countsOf(l1, SUNDAY)).toEqual([4, 4]);
   });
 });
 
