@@ -2167,32 +2167,69 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
   }),
 );
 
-step('G17 Mis líneas con Cerca de ti: la cifra no suma las micros que el mapa no dibuja (móvil)', () =>
+step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Toda la red» no esconde ninguna (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
     const control = page.locator('[data-micros-control]');
     const meta = control.locator('[data-micros-meta]');
     await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
-    // Reloj detenido: las dos cifras son del mismo instante del programa.
+    // Reloj detenido y un tic a mano: las dos cifras son del mismo instante del programa.
     await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
+    await page.clock.runFor(1000);
     await wait(500);
     const before = (await meta.textContent())?.trim() ?? '';
     await control.getByRole('button', { name: 'Estado de las micros' }).click();
     await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await visible(page.locator('[data-nearby-card]'), '"Cerca de ti" card');
-    await visible(
-      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (resaltadas)' }),
-      'status line names the nearby micros without a figure',
-    );
     await wait(500);
     const after = (await meta.textContent())?.trim() ?? '';
     if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
+    await visible(
+      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (destacadas)' }),
+      'status line names the nearby micros without a figure',
+    );
     const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ');
     if (!status.startsWith(before)) fail(`The status line "${status}" does not lead with "${before}".`);
     // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
-    // simulan (el canvas publica su total al terminar de centrar el mapa, con el reloj andando).
+    // simulan y, si no vienen, no se dibujan (el canvas publica al dibujar, con el reloj andando).
     const shown = Number(before.replace(/\D/g, ''));
     await page.clock.resume();
-    await waitForCanvas(page, (d) => Number(d.vehicles) >= 2 * shown, `nearby routes simulated beyond the ${shown} of "Mis líneas"`);
+    await waitForCanvas(
+      page,
+      (d) => Number(d.vehicles) >= 2 * shown && Number(d.hidden) > 0,
+      `nearby routes simulated beyond the ${shown} of "Mis líneas", the ones not coming hidden`,
+    );
+    // En «Toda la red» todos los recorridos están en el mapa: ninguna se esconde por no venir.
+    await control.getByRole('radio', { name: 'Toda la red' }).click();
+    await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
+    await waitForCanvas(page, (d) => d.coming != null && d.hidden === '0', 'no micro hidden with "Toda la red" and "Cerca de ti"');
+    if ((await control.locator('[data-micros-nearby]').count()) > 0) fail('"Toda la red" still adds the nearby line.');
+  }),
+);
+
+step('G18 con un sentido elegido, la cifra no cuenta las del otro sentido, que el mapa no dibuja', () =>
+  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true }, async ({ page }) => {
+    const status = page.locator('[data-micros-control] [data-micros-status][data-state="schedule"]');
+    await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'schedule status');
+    await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
+    await page.clock.runFor(1000);
+    const count = async (label: string) => {
+      await wait(500);
+      const text = (await status.innerText()).replace(/\s+/g, ' ');
+      const match = /^(\d+) estimadas?/.exec(text);
+      if (!match) fail(`No count in the status line (${label}): "${text}"`);
+      return Number(match[1]);
+    };
+    const both = await count('Ambos');
+    const sentido = page.getByRole('group', { name: 'Sentido' });
+    await sentido.getByRole('button', { name: /^30Q → / }).click();
+    await waitForUrl(page, (u) => param(u, 'dir') === '0', 'Expected dir=0 for 30Q');
+    const outbound = await count('30Q');
+    await sentido.getByRole('button', { name: /^30E → / }).click();
+    await waitForUrl(page, (u) => param(u, 'dir') === '1', 'Expected dir=1 for 30E');
+    const inbound = await count('30E');
+    if (outbound === 0 || inbound === 0 || outbound + inbound !== both) {
+      fail(`With a direction picked the count should drop the other one: 30Q ${outbound} + 30E ${inbound} vs Ambos ${both}.`);
+    }
   }),
 );
 

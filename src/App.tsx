@@ -33,6 +33,7 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { getMapViewport } from '@/lib/map-viewport';
+import type { SimulationCounting } from '@/lib/micros-meta';
 import {
   getMyLocation,
   inGranConcepcion,
@@ -217,17 +218,32 @@ export default function App() {
   const approach = useMemo(() => {
     void routesVersion;
     if (!nearbyStopsKey || prefs.micros === 'off') return null;
-    return buildApproach(nearbyStopsKey.split(','), ROUTES, networkIds);
-  }, [nearbyStopsKey, prefs.micros, networkIds, routesVersion]);
+    // En "Toda la red" todos los recorridos están en el mapa: ninguna micro se esconde por no venir.
+    const onMap = prefs.micros === 'schedule' && prefs.scope === 'all' ? ROUTES.map((r) => r.id) : networkIds;
+    return buildApproach(nearbyStopsKey.split(','), ROUTES, onMap);
+  }, [nearbyStopsKey, prefs.micros, prefs.scope, networkIds, routesVersion]);
 
   // ── Micros: una sola fuente a la vez ──────────────────────────────────────
   const vehicleFeed = prefs.micros === 'gps' ? gpsVehicleFeed : prefs.micros === 'schedule' ? scheduleVehicleFeed : null;
-  // "Mis líneas" cuenta las de la red y del foco. Las de los recorridos que
-  // pasan por "Cerca de ti" también se simulan, pero el mapa dibuja solo las
-  // que vienen: no entran en la cifra.
-  const ownRouteIds = useMemo(() => new Set([...networkIds, ...(focus?.routeIds ?? [])]), [networkIds, focus]);
+  // La cifra es de lo que el mapa dibuja. "Mis líneas" cuenta las de la red y
+  // del foco: las de los recorridos que pasan por "Cerca de ti" también se
+  // simulan, pero el mapa dibuja solo las que vienen. Con un sentido elegido,
+  // el mapa no dibuja las del otro. Por clave, así el reloj de "Operando
+  // ahora" o elegir otro paradero de las mismas líneas no reinicia el tic.
+  const ownKey = [...new Set([...networkIds, ...(focus?.routeIds ?? [])])].sort().join(',');
+  const hiddenScheduleId =
+    focus?.routeIds.length === 1 && focus.directionId != null ? `${focus.routeIds[0]}#${1 - focus.directionId}` : null;
+  const counting = useMemo<SimulationCounting>(
+    () => ({
+      routeIds: prefs.scope === 'all' ? null : new Set(ownKey.split(',').filter(Boolean)),
+      hiddenScheduleId,
+    }),
+    [prefs.scope, ownKey, hiddenScheduleId],
+  );
   const simulationKey =
-    prefs.scope === 'all' ? 'all' : [...new Set([...ownRouteIds, ...(approach?.routeIds ?? [])])].sort().join(',');
+    prefs.scope === 'all'
+      ? 'all'
+      : [...new Set([...ownKey.split(',').filter(Boolean), ...(approach?.routeIds ?? [])])].sort().join(',');
   const simulationRoutes = useMemo(() => {
     void routesVersion;
     if (simulationKey === 'all') return buildSimulationRoutes(ROUTES);
@@ -239,7 +255,7 @@ export default function App() {
   useSimulationControl({
     enabled: prefs.micros === 'schedule',
     routes: simulationRoutes,
-    ownRouteIds,
+    counting,
     retryKey: scheduleRetryKey,
   });
   // GPS: primero el foco, luego las líneas agregadas más recientemente (el
@@ -583,7 +599,7 @@ export default function App() {
                   stopLive={liveSource ? live : null}
                   onOpenLines={onOpenLines}
                   compact={surfaceOpen && !isDesktop}
-                  nearby={!!approach}
+                  nearby={!!approach && approach.onlyNearby.size > 0}
                   detailCollapsed={gpsDetailCollapsed}
                   onRetrySchedule={onRetrySchedule}
                 />

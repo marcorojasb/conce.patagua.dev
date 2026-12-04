@@ -1,10 +1,11 @@
 // Cuentas y textos del control "Micros en el mapa" (micros-control.tsx), sin
 // React: lo que cuenta cada alcance y lo que se dice del programa y del GPS.
 //
-// "Mis líneas" cuenta solo las micros de las líneas en el mapa y del foco. Con
-// "Cerca de ti" se simulan además los recorridos que pasan por sus paraderos,
-// pero el mapa dibuja solo las que vienen: contarlas inflaba la cifra con
-// micros que no se ven.
+// La cifra y el aviso del programa cuentan solo micros que el mapa dibuja. En
+// "Mis líneas", las de las líneas en el mapa y del foco: con "Cerca de ti" se
+// simulan además los recorridos que pasan por sus paraderos, pero de esos el
+// mapa dibuja solo las que vienen, y contarlas inflaba la cifra. Con un
+// recorrido y un sentido elegidos, el mapa no dibuja las del otro sentido.
 
 import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
 import { ROUTES_BY_ID } from '@/data/routes';
@@ -12,38 +13,44 @@ import { formatAge } from '@/realtime/live-arrivals';
 import { gpsHeadline } from '@/realtime/gps-mode-summary';
 import type { SimulationStatus } from '@/realtime/use-simulated-vehicles';
 import type { SimulatedVehicle } from '@/types/transport';
-import type { GpsModeView, SimulationScope } from '@/types/ui-contracts';
+import type { GpsModeView } from '@/types/ui-contracts';
 
 export function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString('es-CL')} ${n === 1 ? one : many}`;
 }
 
-export type SimulationCounts = Pick<SimulationStatus, 'count' | 'ownCount' | 'nonGtfsCount' | 'urbanCount'>;
+/** Qué micros de la simulación entran en la cifra: las que el mapa dibuja en el alcance elegido. */
+export interface SimulationCounting {
+  /** "Mis líneas": las de la red y del foco. null en "Toda la red". */
+  routeIds: ReadonlySet<string> | null;
+  /** Recorrido y sentido elegidos: la clave de horario del otro sentido (`<routeId>#<sentido>`). */
+  hiddenScheduleId: string | null;
+}
 
-/** Las cuentas de un tic de la simulación; `ownCount`, solo las de `ownRouteIds` (mis líneas y el foco). */
-export function simulationCounts(vehicles: readonly SimulatedVehicle[], ownRouteIds: ReadonlySet<string>): SimulationCounts {
-  let ownCount = 0;
+/** Las cuentas de un tic de la simulación, solo con las micros que el mapa dibuja. */
+export function simulationCounts(
+  vehicles: readonly SimulatedVehicle[],
+  counting: SimulationCounting,
+): Pick<SimulationStatus, 'count' | 'nonGtfsCount' | 'urbanCount'> {
+  let count = 0;
   let nonGtfsCount = 0;
   let urbanCount = 0;
   for (const v of vehicles) {
-    if (ownRouteIds.has(v.routeId)) ownCount += 1;
+    if (counting.routeIds && !counting.routeIds.has(v.routeId)) continue;
+    if (v.scheduleId === counting.hiddenScheduleId) continue;
+    count += 1;
     if (v.sourceKind !== 'gtfs') nonGtfsCount += 1;
     else if (ROUTES_BY_ID.get(v.routeId)?.network === URBAN_PERIMETER_FLEET.network) urbanCount += 1;
   }
-  return { count: vehicles.length, ownCount, nonGtfsCount, urbanCount };
-}
-
-/** Las estimadas del alcance elegido: toda la red, o mis líneas sin las que solo pasan cerca de ti. */
-export function scheduleCount(simulation: Pick<SimulationStatus, 'count' | 'ownCount'>, scope: SimulationScope): number {
-  return scope === 'all' ? simulation.count : simulation.ownCount;
+  return { count, nonGtfsCount, urbanCount };
 }
 
 /** Cuenta corta de la opción elegida ("171 estimadas"): lo que se ve con el estado plegado. */
-export function scheduleMeta(simulation: SimulationStatus, scope: SimulationScope, noLines: boolean): string {
+export function scheduleMeta(simulation: SimulationStatus, noLines: boolean): string {
   if (noLines) return 'sin líneas';
   if (simulation.error) return 'sin horario';
   if (simulation.loading) return 'cargando…';
-  return plural(scheduleCount(simulation, scope), 'estimada', 'estimadas');
+  return plural(simulation.count, 'estimada', 'estimadas');
 }
 
 /**
@@ -52,9 +59,8 @@ export function scheduleMeta(simulation: SimulationStatus, scope: SimulationScop
  * flota inscrita del perímetro, lo dice entero y con la cifra: en la calle hay
  * menos. Si no, una línea corta (el control abierto en escritorio entra en el
  * tope de mapa tapado) y la explicación en `detail`, que «¿Por qué?» despliega
- * debajo; no asegura una sola
- * dirección: en Tomé la prensa cuenta en la punta de la tarde un poco más de
- * salidas que el programa.
+ * debajo. No asegura una sola dirección: en Tomé la prensa cuenta en la punta
+ * de la tarde un poco más de salidas que el programa.
  */
 export function scheduleProgramNote(simulation: SimulationStatus): { text: string; detail: string } | null {
   if (simulation.count <= simulation.nonGtfsCount) return null;

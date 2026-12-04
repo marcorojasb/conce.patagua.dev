@@ -19,7 +19,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
-import { gpsMeta, plural, scheduleCount, scheduleMeta, scheduleProgramNote } from '@/lib/micros-meta';
+import { gpsMeta, plural, scheduleMeta, scheduleProgramNote } from '@/lib/micros-meta';
 import { routePillCode } from '@/lib/route-labels';
 import { formatAge } from '@/realtime/live-arrivals';
 import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
@@ -165,11 +165,11 @@ function ScheduleStatus({
 }) {
   const simulation = useSimulationStatus();
   const programNote = scheduleProgramNote(simulation);
-  const count = scheduleCount(simulation, scope);
-  // Sin cifra: son las que el mapa resalta porque vienen, no todas las de esos recorridos.
+  const { count } = simulation;
+  // Sin cifra: son las que el mapa destaca porque vienen, no todas las de esos recorridos.
   const nearbyLine = scope === 'visible' && nearby && (
     <span data-micros-nearby className="block">
-      Además, las que vienen a los paraderos cerca de ti (resaltadas)
+      Además, las que vienen a los paraderos cerca de ti (destacadas)
     </span>
   );
   let line: ReactNode;
@@ -499,7 +499,7 @@ export function MicrosControl({
     if (value === 'schedule') {
       return (
         <span data-micros-meta className="block truncate">
-          {scheduleMeta(simulation, scope, scope === 'visible' && linesOnMap === 0)}
+          {scheduleMeta(simulation, scope === 'visible' && linesOnMap === 0)}
         </span>
       );
     }

@@ -21,7 +21,7 @@ interface MicrosSlotProps {
   onOpenLines: () => void;
   /** Teléfono con una ficha abierta: el selector y, si algo falla, una línea. */
   compact: boolean;
-  /** "Cerca de ti" en el mapa: resalta las micros que vienen a sus paraderos. */
+  /** "Cerca de ti" con recorridos que no son de mis líneas: el mapa destaca los que vienen, fuera de la cifra. */
   nearby: boolean;
   /** Detalle GPS por línea plegado: ficha abierta en escritorio o avisos debajo. */
   detailCollapsed: boolean;
