@@ -1030,17 +1030,27 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       await page.getByRole('button', { name: 'Expandir panel' }).click();
       await visible(page.getByRole('button', { name: 'Reducir panel' }), 'expanded mobile sheet');
       await visible(board.locator('[aria-current="time"]'), 'next departure after expanding the sheet');
-      await wait(1_000);
+      // El desplazamiento espera a que la hoja termine de crecer y es suave: se
+      // lee cuando scrollTop deja de cambiar.
+      const tabTop = () => board.evaluate((el) => el.closest('[data-radix-scroll-area-viewport]')?.scrollTop ?? -1);
+      for (let previous = -1, deadline = Date.now() + 5_000; Date.now() < deadline; ) {
+        await wait(250);
+        const top = await tabTop();
+        if (top > 0 && top === previous) break;
+        previous = top;
+      }
       const layout = await board.evaluate((el) => {
         const viewport = el.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
         if (!viewport) return null;
         const next = el.querySelector('[aria-current="time"]')!.getBoundingClientRect();
+        const head = el.querySelector('caption')!.getBoundingClientRect();
         const view = viewport.getBoundingClientRect();
         return {
           overflow: viewport.scrollWidth - viewport.clientWidth,
           boardOverflow: el.scrollWidth - el.clientWidth,
           shortRows: [...el.querySelectorAll('tbody tr')].filter((tr) => tr.getBoundingClientRect().height < 32).length,
           nextInView: next.top >= view.top && next.bottom <= view.bottom,
+          headInView: head.top >= view.top - 1 && head.bottom <= view.bottom,
           scrolledTop: viewport.scrollTop,
         };
       });
@@ -1050,6 +1060,8 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       }
       if (layout.shortRows > 0) fail(`${layout.shortRows} hour rows are shorter than 32 px.`);
       if (!layout.nextInView || layout.scrolledTop === 0) fail(`Next departure was not brought into view (scrollTop ${layout.scrolledTop}).`);
+      // Medido a mitad de la transición quedaría la próxima arriba y el sentido y «Próxima…» fuera.
+      if (!layout.headInView) fail('After expanding the sheet the first block header ("Próxima 08:35") is out of view.');
       const scrolled = await scrolledOutsideTab(board);
       if (scrolled.length > 0) fail(`Bringing the next departure into view scrolled other elements: ${scrolled.join(', ')}`);
     },

@@ -17,6 +17,8 @@ const SOURCE_NOUN: Record<DayDepartures['source'], string> = {
 
 /** Con menos alto que esto la pestaña no se ve (hoja móvil a media altura). */
 const MIN_VIEW_PX = 96;
+/** Quietud del alto antes de medir: la hoja móvil crece con una transición de 300 ms. */
+const SETTLE_MS = 150;
 
 const hh = (hour: number) => String(hour % 24).padStart(2, '0');
 const mm = (minutes: number) => String(Math.floor(minutes) % 60).padStart(2, '0');
@@ -71,30 +73,31 @@ export function DeparturesBoard({
     const row = nextRef.current?.closest('tr');
     const viewport = row?.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
     if (!row || !viewport) return undefined;
-    let frame = 0;
-    // La hoja móvil a media altura deja la pestaña casi sin alto: se espera a
-    // que crezca (al expandirla) y se hace una sola vez; después manda quien desplaza.
+    let timer = 0;
+    // La hoja móvil a media altura deja la pestaña casi sin alto y al
+    // expandirse crece con una transición: se mide cuando el alto se queda
+    // quieto, una sola vez; después manda quien desplaza.
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
         const view = viewport.getBoundingClientRect();
         if (view.height < MIN_VIEW_PX) return;
         observer.disconnect();
         const box = row.getBoundingClientRect();
-        const reach = view.top + (view.height * 2) / 3;
-        if (box.top >= view.top && box.bottom <= reach) return;
-        // Con el encabezado del bloque (sentido y «Próxima…») si cabe junto a la
-        // próxima en los dos tercios de arriba; si no, la próxima a un tercio.
+        if (box.top >= view.top && box.bottom <= view.top + (view.height * 2) / 3) return;
+        // Con el encabezado del bloque (sentido y «Próxima…») si debajo caben la
+        // próxima y una fila más; si no, la próxima a un tercio.
         const head = (row.closest('table') ?? row).getBoundingClientRect().top - 8;
-        const delta = box.bottom - head <= reach - view.top ? head - view.top : box.top - view.top - view.height / 3;
+        const delta =
+          box.bottom + box.height - head <= view.height ? head - view.top : box.top - view.top - view.height / 3;
         const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
         viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: reduce ? 'auto' : 'smooth' });
-      });
+      }, SETTLE_MS);
     });
     observer.observe(viewport);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
   }, []);
 
