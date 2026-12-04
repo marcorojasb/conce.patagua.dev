@@ -84,6 +84,23 @@ export function BasemapLayer({ theme }: { theme: Theme }) {
     };
   }, [map, kind]);
 
+  // La hoja móvil y Capas se apoyan sobre la atribución (--sheet-bottom en
+  // index.css). Cabe en una línea desde unos 320 px, pero en un teléfono
+  // plegado o con otra letra se parte en dos: se mide en vez de suponerla.
+  useEffect(() => {
+    const container = map.attributionControl?.getContainer();
+    if (!container) return undefined;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--map-attribution-block', `${container.offsetHeight}px`);
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--map-attribution-block');
+    };
+  }, [map]);
+
   if (kind === 'vector') return null;
   return (
     <>

@@ -58,9 +58,10 @@ const setFlag = (el: HTMLElement, key: 'scrolled' | 'atEnd', value: boolean) => 
 /**
  * Bordes del desplazamiento en todos los navegadores (`scroll-fade-y` solo
  * existe con animation-timeline, en Chromium): en la raíz del área visible,
- * `data-scrolled` (ya se bajó) y `data-at-end` (no queda nada abajo); en la
- * zona fija de la ficha (`[data-scroll-edge]`), `data-scrolled`, que le da su
- * borde. Una sola área montada a la vez: las pestañas inactivas no montan la suya.
+ * `data-at-end` (no queda nada abajo), que apaga el degradado de respaldo; en
+ * la zona fija de la ficha (`[data-scroll-edge]`), `data-scrolled` (ya se
+ * bajó), que le da su borde. Una sola área montada a la vez: las pestañas
+ * inactivas no montan la suya.
  */
 function markScrollEdges(panel: HTMLElement): void {
   const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
@@ -68,10 +69,7 @@ function markScrollEdges(panel: HTMLElement): void {
   // 1 px de holgura: con DPR fraccional scrollTop no llega justo al final.
   const atEnd = viewport == null || viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1;
   const root = viewport?.parentElement;
-  if (root) {
-    setFlag(root, 'scrolled', scrolled);
-    setFlag(root, 'atEnd', atEnd);
-  }
+  if (root) setFlag(root, 'atEnd', atEnd);
   for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) setFlag(zone, 'scrolled', scrolled);
 }
 

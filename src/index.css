@@ -322,8 +322,10 @@
 :root {
   /* Una línea de 10 px (en el teléfono la parte larga se oculta, abajo). */
   --map-attribution-h: 14px;
-  /* La hoja móvil y Capas se apoyan sobre la atribución en vez de taparla a medias. */
-  --sheet-bottom: calc(var(--map-attribution-h) + env(safe-area-inset-bottom));
+  /* La hoja móvil y Capas se apoyan sobre la atribución en vez de taparla a
+     medias. BasemapLayer mide su alto (--map-attribution-block): en una
+     pantalla de menos de ~320 px ocupa dos líneas. */
+  --sheet-bottom: calc(var(--map-attribution-block, var(--map-attribution-h)) + env(safe-area-inset-bottom));
 }
 .leaflet-control-attribution {
   background: hsl(var(--background) / 0.85) !important;
@@ -343,9 +345,6 @@
 /* Long-form license disclaimer is hidden in narrow viewports — full credit
    lives in the Data Sources sheet so license requirements are still met. */
 @media (max-width: 640px) {
-  .leaflet-control-attribution {
-    white-space: nowrap;
-  }
   .leaflet-control-attribution .attr-long {
     display: none;
   }

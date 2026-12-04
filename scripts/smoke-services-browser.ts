@@ -2616,6 +2616,29 @@ step('H2 Capas en el teléfono: sin manija que no se arrastra y sobre la atribuc
   }),
 );
 
+step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos líneas, y la hoja y Capas sobre ella', () =>
+  withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
+    await visible(page.getByRole('group', { name: 'Sentido' }), 'route sheet at 280 px');
+    const box = await page.locator('.leaflet-control-attribution').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, height: r.height, overflow: el.scrollWidth - el.clientWidth };
+    });
+    if (box.left < 0 || box.right > 280 || box.overflow > 0) fail(`The map attribution is cut at 280 px: ${JSON.stringify(box)}.`);
+    await wait(450);
+    let covered = await attributionCovered(page);
+    if (covered) fail(`Half-height sheet covers the map attribution at 280 px: ${covered}.`);
+    await page.getByRole('button', { name: 'Expandir panel' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    await wait(450);
+    covered = await attributionCovered(page);
+    if (covered) fail(`Full sheet covers the map attribution at 280 px: ${covered}.`);
+    await goto(page, '/');
+    await capas(page);
+    covered = await attributionCovered(page, '[role="dialog"][aria-label="Capas del mapa"]');
+    if (covered) fail(`Mobile Capas covers the map attribution at 280 px: ${covered}.`);
+  }),
+);
+
 const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
 /** Textos a la vista bajo 11 px, sin la atribución del mapa (Leaflet la deja en 10 px). */
