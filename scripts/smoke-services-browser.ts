@@ -636,7 +636,7 @@ async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; tex
   );
 }
 
-step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fuente, a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
+step('S17 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 21:00');
@@ -649,9 +649,19 @@ step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fue
     );
     if (!(order[0] >= 0 && order[0] < order[1] && order[1] < order[2])) fail(`Section order (live, next, last): ${order.join(', ')}`);
     if ((await section.locator('[data-live-state], [data-realtime]').count()) > 0) fail('"Últimas de hoy" mixes in live arrivals.');
-    if ((await section.getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
+    if ((await section.locator('li').getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
+    // Se ven las 8 más próximas; el resto con «Mostrar las N».
+    const shown = await lastServiceRows(page);
+    if (shown.length !== 8) fail(`Expected the 8 nearest last services before expanding, got ${shown.length}.`);
+    const more = section.getByRole('button', { name: /^Mostrar las \d+$/ });
+    await visible(more, '"Mostrar las N" below the last services');
+    await more.click();
+    if ((await section.getByRole('button', { name: 'Mostrar menos' }).getAttribute('aria-expanded')) !== 'true') {
+      fail('"Mostrar las N" does not expand the last services.');
+    }
     const rows = await lastServiceRows(page);
     if (rows.length < 10) fail(`Expected many last services at 37477 at 21:00, got ${rows.length}.`);
+    if (rows.slice(0, 8).map((r) => r.text).join() !== shown.map((r) => r.text).join()) fail('Expanding changed the first rows.');
     if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
     const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
     if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);

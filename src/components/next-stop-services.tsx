@@ -1,4 +1,4 @@
-import { useEffect, useReducer, type ReactNode } from 'react';
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { List, ListRow, ListRowText } from '@/components/ui/list';
@@ -231,6 +231,10 @@ function PassClock({ service }: { service: NextStopService }) {
   );
 }
 
+// De noche un paradero grande tiene más de 40 últimas: se ven las más
+// próximas y el resto con «Mostrar», para no empujar «Recorridos que pasan».
+const LAST_ROWS = 8;
+
 // Una fila por recorrido y sentido con su última pasada de hoy, sin acción y
 // aparte de las llegadas en vivo: horas del programa, de la lista del operador
 // o del itinerario EFE, cada una con su fuente.
@@ -243,6 +247,8 @@ function LastServicesSection({
   next: NextStopService | null;
   routeById: ReadonlyMap<string, Route>;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const rows = showAll ? lasts.pending : lasts.pending.slice(0, LAST_ROWS);
   return (
     <section aria-label="Últimas de hoy">
       <SectionLabel>Últimas de hoy</SectionLabel>
@@ -252,7 +258,7 @@ function LastServicesSection({
         </p>
       ) : (
         <List className="-mt-1">
-          {lasts.pending.map((service) => {
+          {rows.map((service) => {
             const route = routeById.get(service.routeId);
             return (
               <ListRow key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}>
@@ -276,6 +282,16 @@ function LastServicesSection({
             );
           })}
         </List>
+      )}
+      {lasts.pending.length > LAST_ROWS && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={showAll}
+          className="inline-flex min-h-10 items-center rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+        >
+          {showAll ? 'Mostrar menos' : `Mostrar las ${lasts.pending.length}`}
+        </button>
       )}
     </section>
   );
