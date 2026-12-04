@@ -190,6 +190,15 @@ export function compareRouteCodes(a: string, b: string): number {
 }
 
 /**
+ * Cuántos recorridos hay, dicho igual en la bienvenida, Calidad de datos y
+ * Exportar: "102 de micro y 2 del Biotrén". Con espacios duros: en una
+ * casilla angosta se parte solo en " y ", no en "2 del / Biotrén".
+ */
+export function routeCountsText(counts: { micro: number; biotren: number }): string {
+  return `${counts.micro.toLocaleString('es-CL')}\u00a0de\u00a0micro y ${counts.biotren.toLocaleString('es-CL')}\u00a0del\u00a0Biotrén`;
+}
+
+/**
  * Servicios interurbanos que DTPR publica en el mismo GTFS que la red urbana:
  * "Interurbano Santa Juana" (201, 201-AU), "Interurbano Tomé" (401, 401Y,
  * 411, 421) e "Interurbano Lota" (302, 304).

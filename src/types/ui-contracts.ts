@@ -334,7 +334,8 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  routesCount: number;
+  /** Recorridos cargados por tipo (las micros llegan en un chunk aparte). */
+  routeCounts: { micro: number; biotren: number };
   stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;

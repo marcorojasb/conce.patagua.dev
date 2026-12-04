@@ -3,6 +3,7 @@ import { Radio, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
+import { routeCountsText } from '@/lib/route-labels';
 import { StatTile } from '@/components/ui/stat-tile';
 import type { WelcomeCardProps } from '@/types/ui-contracts';
 
@@ -61,7 +62,7 @@ export function useWelcomeCard(): { visible: boolean; requested: boolean; hide: 
  * para no tapar más de un tercio del mapa; el resto y las cifras (en mono,
  * como en el diseño original) desde `sm`.
  */
-export function WelcomeCard({ routesCount, stopsCount, onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
+export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
   const dismiss = () => {
     // La tarjeta se desmonta con el botón pulsado: el foco pasa al mapa.
     document.querySelector<HTMLElement>('.leaflet-container')?.focus();
@@ -118,7 +119,12 @@ export function WelcomeCard({ routesCount, stopsCount, onSearch, onShowStops, on
       </ul>
 
       <div className="mt-2.5 hidden grid-cols-2 gap-1.5 sm:grid">
-        <StatTile compact label="Recorridos" value={routesCount.toLocaleString('es-CL')} />
+        <StatTile
+          compact
+          label="Recorridos"
+          value={(routeCounts.micro + routeCounts.biotren).toLocaleString('es-CL')}
+          detail={routeCountsText(routeCounts)}
+        />
         <StatTile compact label="Paraderos" value={stopsCount.toLocaleString('es-CL')} />
       </div>
     </section>

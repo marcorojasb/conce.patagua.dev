@@ -9,6 +9,7 @@ import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useStickyState } from '@/hooks/use-sticky-state';
 import { buildExport, downloadGeoJSON, type ExportLayer } from '@/lib/geojson-export';
+import { routeCountsText } from '@/lib/route-labels';
 import type { CoverageCell } from '@/types/transport';
 
 interface ExportRow {
@@ -32,9 +33,11 @@ const EXPORT_ROWS: ExportRow[] = [
     key: 'routes-all',
     label: 'Todos los recorridos',
     detail: () => {
-      const micros = ROUTES.filter((r) => r.type === 'micro').length;
-      const biotren = ROUTES.filter((r) => r.type === 'biotren').length;
-      return `${micros + biotren} recorridos (${micros} de micro y ${biotren} del Biotrén), aunque no estén en el mapa`;
+      const counts = {
+        micro: ROUTES.filter((r) => r.type === 'micro').length,
+        biotren: ROUTES.filter((r) => r.type === 'biotren').length,
+      };
+      return `${counts.micro + counts.biotren} recorridos (${routeCountsText(counts)}), aunque no estén en el mapa`;
     },
     defaultChecked: false,
   },

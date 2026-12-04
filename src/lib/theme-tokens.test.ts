@@ -64,3 +64,15 @@ describe('texto destructivo', () => {
     expect(contrast(theme, '--destructive-text', '--background')).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// El campo de Tarjeta BusApp va sobre el fondo del panel (bg-transparent): su
+// borde rojo de error tiene que distinguirse de él, no solo el texto de ayuda.
+describe('borde del campo inválido (Tarjeta BusApp)', () => {
+  const tool = readFileSync(new URL('../components/busapp-card-tool.tsx', import.meta.url), 'utf8');
+  const token = /invalid && 'border-\[color:hsl\(var\((--[a-z-]+)\)\)\]'/.exec(tool)?.[1];
+
+  it.each(['light', 'dark'] as const)('en %s se distingue del fondo (≥ 3:1, WCAG 1.4.11)', (theme) => {
+    expect(token, 'clase del borde inválido en busapp-card-tool.tsx').toBeDefined();
+    expect(contrast(theme, token!, '--background')).toBeGreaterThanOrEqual(3);
+  });
+});

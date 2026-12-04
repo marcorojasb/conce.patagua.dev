@@ -50,27 +50,16 @@ const DRAG_TOP_PX = 56;
 
 const VIEWPORT = '[data-radix-scroll-area-viewport]';
 
-const setFlag = (el: HTMLElement, key: 'scrolled' | 'atEnd', value: boolean) => {
-  const next = String(value);
-  if (el.dataset[key] !== next) el.dataset[key] = next;
-};
-
 /**
- * Bordes del desplazamiento en todos los navegadores (`scroll-fade-y` solo
- * existe con animation-timeline, en Chromium): en la raíz del área visible,
- * `data-at-end` (no queda nada abajo), que apaga el degradado de respaldo; en
- * la zona fija de la ficha (`[data-scroll-edge]`), `data-scrolled` (ya se
- * bajó), que le da su borde. Una sola área montada a la vez: las pestañas
- * inactivas no montan la suya.
+ * Borde de la zona fija de la ficha (`[data-scroll-edge]`): `data-scrolled`
+ * cuando su área ya se bajó. El final del área (`data-at-end`) lo marca el
+ * propio ScrollArea.
  */
-function markScrollEdges(panel: HTMLElement): void {
-  const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
-  const scrolled = viewport != null && viewport.scrollTop > 0;
-  // 1 px de holgura: con DPR fraccional scrollTop no llega justo al final.
-  const atEnd = viewport == null || viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1;
-  const root = viewport?.parentElement;
-  if (root) setFlag(root, 'atEnd', atEnd);
-  for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) setFlag(zone, 'scrolled', scrolled);
+function markScrolled(panel: HTMLElement, viewport: Element | null): void {
+  const scrolled = String(viewport != null && viewport.scrollTop > 0);
+  for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) {
+    if (zone.dataset.scrolled !== scrolled) zone.dataset.scrolled = scrolled;
+  }
 }
 
 interface SheetDrag {
@@ -101,7 +90,6 @@ export function FloatingInfoPanel({
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<SheetDrag | null>(null);
   const suppressClickRef = useRef(false);
-  const syncScrollEdgesRef = useRef<(() => void) | null>(null);
 
   const dialogLabel = typeof title === 'string' ? title : 'Detalle';
   const [snap, setSnap] = useState<SheetSnap>('half');
@@ -122,33 +110,16 @@ export function FloatingInfoPanel({
     const panel = panelRef.current;
     if (!panel) return undefined;
     // Un solo listener en captura (el scroll no burbujea) para las áreas del
-    // panel, y el alto del área y de su contenido (la hoja cambia de altura,
-    // se abre un desplegable) por si cambia el final sin desplazarse.
-    let watched: HTMLElement | null = null;
-    const resize = new ResizeObserver(() => markScrollEdges(panel));
-    syncScrollEdgesRef.current = () => {
-      const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
-      if (viewport !== watched) {
-        resize.disconnect();
-        watched = viewport;
-        if (viewport) resize.observe(viewport);
-        if (viewport?.firstElementChild) resize.observe(viewport.firstElementChild);
-      }
-      markScrollEdges(panel);
-    };
+    // panel. Se marca el área que avisa y no la primera del panel: al cambiar
+    // de pestaña la nueva avisa al montarse (ScrollArea) mientras la anterior
+    // todavía puede estar en el DOM.
     const onScroll = (event: Event) => {
-      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrollEdges(panel);
+      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrolled(panel, event.target);
     };
     panel.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => {
-      panel.removeEventListener('scroll', onScroll, { capture: true });
-      resize.disconnect();
-      syncScrollEdgesRef.current = null;
-    };
+    markScrolled(panel, panel.querySelector(VIEWPORT));
+    return () => panel.removeEventListener('scroll', onScroll, { capture: true });
   }, []);
-
-  // Tras cada render: al cambiar de pestaña se monta otra área, que parte arriba.
-  useEffect(() => syncScrollEdgesRef.current?.());
 
   const applySnap = (next: SheetSnap | 'dismiss') => {
     if (next === 'dismiss') {

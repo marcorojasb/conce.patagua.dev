@@ -6,16 +6,42 @@
 // aviso del momento ("Deshacer", enlaces que no existen). Ninguno se pierde
 // en silencio y todo lo que queda puesto se puede quitar desde aquí.
 //
-// Los lectores de pantalla oyen el aviso del momento por una región viva que
-// está siempre montada y solo cambia lo de adentro: una que aparece ya con el
-// texto puesto (o con otra key) muchas veces no se anuncia. Adentro, un nodo
-// por aviso: dos seguidos con el mismo texto también se anuncian.
+// Los lectores de pantalla oyen el aviso del momento y el de elegir un punto
+// por una región viva que está siempre montada y solo cambia lo de adentro:
+// una que aparece ya con el texto puesto (como un chip con role=status) muchas
+// veces no se anuncia.
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { Clock, Crosshair, MapPin, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
 import { getMapZoom, subscribeMapViewport } from '@/lib/map-viewport';
 import { cn } from '@/lib/utils';
 import type { MapHintsProps } from '@/types/ui-contracts';
+
+/** Lo que la región viva queda vacía antes de recibir el texto nuevo. */
+const ANNOUNCE_GAP_MS = 100;
+
+/**
+ * Cada vez que cambia `key`, vacía la región y al rato le pone `text` en un
+ * nodo nuevo: así se vuelve a anunciar aunque el texto sea el mismo de antes
+ * (otro intento de ubicación sin permiso), que en algunos lectores no basta
+ * con cambiar el nodo. Al irse, la vacía si lo que quedó es suyo.
+ */
+function useAnnounce(regionRef: RefObject<HTMLDivElement | null>, key: string | null, text: string | null) {
+  useEffect(() => {
+    const region = regionRef.current;
+    if (!region || key == null || text == null) return undefined;
+    region.replaceChildren();
+    const timer = window.setTimeout(() => {
+      const node = document.createElement('span');
+      node.textContent = text;
+      region.replaceChildren(node);
+    }, ANNOUNCE_GAP_MS);
+    return () => {
+      window.clearTimeout(timer);
+      if (region.textContent === text) region.replaceChildren();
+    };
+  }, [regionRef, key, text]);
+}
 
 /** Desde este zoom la capa de paraderos se dibuja. */
 const PARADEROS_MIN_ZOOM = 14;
@@ -57,26 +83,21 @@ export function MapHints({
   notice,
   onDismissNotice,
 }: MapHintsProps) {
-  const live = (
-    <div role="status" aria-live="polite" aria-atomic="true" data-map-live className="sr-only">
-      {notice && <span key={notice.id}>{notice.text}</span>}
-    </div>
-  );
+  const regionRef = useRef<HTMLDivElement>(null);
+  const pickText = pick && `Toca el mapa para elegir ${pick.target === 'a' ? 'el origen' : 'el destino'}`;
+  useAnnounce(regionRef, pick?.target ?? null, pickText);
+  useAnnounce(regionRef, notice ? String(notice.id) : null, notice?.text ?? null);
+  // Sin hijos de React: lo de adentro lo escribe useAnnounce.
+  const live = <div ref={regionRef} role="status" aria-live="polite" aria-atomic="true" data-map-live className="sr-only" />;
   if (!operatingFilter && !paraderosZoom && !pick && !plannerPoints && !notice) return live;
   return (
     <>
       {live}
       <div className="flex max-w-full flex-col items-start gap-1.5">
         {pick && (
-          <div
-            role="status"
-            data-map-hint="pick"
-            className={cn(CHIP, 'border-foreground bg-foreground text-background')}
-          >
+          <div data-map-hint="pick" className={cn(CHIP, 'border-foreground bg-foreground text-background')}>
             <Crosshair className="size-4 shrink-0" />
-            <span className="min-w-0 font-medium">
-              Toca el mapa para elegir {pick.target === 'a' ? 'el origen' : 'el destino'}
-            </span>
+            <span className="min-w-0 font-medium">{pickText}</span>
             <button
               type="button"
               onClick={pick.onCancel}

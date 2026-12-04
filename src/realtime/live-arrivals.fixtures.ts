@@ -6,7 +6,9 @@
 // `withBuses` trae 3 micros con GPS y posición (las que van al mapa), una
 // estimada sin GPS (`realtime: false`), una con GPS sin señal (0,0) y una que
 // espera en la cabecera: su viaje sale en 12 min, pero la fuente le da 8 min
-// de llegada (lo que pasó en el paradero P20318 con la 201).
+// de llegada (lo que pasó en el paradero P20318 con la 201). `onlyGps` son
+// las mismas sin la estimada: una leyenda que explique «sin GPS» ahí está de
+// más.
 //
 // El tripId lleva la hora de salida del viaje en hora de Chile, relativa a
 // `nowSeconds` (ver tripDeparture en live-arrivals.ts). Import relativo: el
@@ -56,81 +58,83 @@ function prediction(
 }
 
 export function stopInfoFixtures(nowSeconds: number) {
+  const withBuses = {
+    events: [],
+    alerts: [],
+    routeInfo: [{ servicio: '11R', msg: 'Bus pasa cada 10 minutos aprox.' }],
+    predictions: [
+      prediction(nowSeconds, {
+        route: '30Q',
+        direction: 'I',
+        inSeconds: 4 * 60 + 10,
+        timeLabel: '3 a 5 min',
+        distance: 1450.4,
+        lat: -36.8205,
+        lng: -73.0402,
+        plate: 'PRUE10',
+        departsInMin: -25,
+      }),
+      prediction(nowSeconds, {
+        route: '62H',
+        direction: 'I',
+        inSeconds: 40,
+        timeLabel: 'Llegando',
+        distance: 210.7,
+        lat: -36.8262,
+        lng: -73.0497,
+        plate: 'PRUE20',
+        departsInMin: -38,
+      }),
+      prediction(nowSeconds, {
+        route: '30Q',
+        direction: 'I',
+        inSeconds: 19 * 60,
+        timeLabel: '17 a 21 min',
+        distance: 6890,
+        lat: -36.7951,
+        lng: -73.0611,
+        plate: 'PRUE30',
+        departsInMin: -10,
+      }),
+      prediction(nowSeconds, {
+        route: '62H',
+        direction: 'I',
+        inSeconds: 6 * 60,
+        timeLabel: '5 a 7 min',
+        distance: 2300,
+        lat: -36.8301,
+        lng: -73.0602,
+        plate: 'PRUE21',
+        departsInMin: -30,
+        realtime: false,
+      }),
+      prediction(nowSeconds, {
+        route: '30Q',
+        direction: 'I',
+        inSeconds: 25 * 60,
+        timeLabel: '+ de 21 min',
+        distance: 9100,
+        lat: 0,
+        lng: 0,
+        plate: 'PRUE40',
+        departsInMin: -5,
+      }),
+      prediction(nowSeconds, {
+        route: '30Q',
+        direction: 'I',
+        inSeconds: 8 * 60,
+        timeLabel: '7 a 9 min',
+        distance: 5200,
+        lat: -36.7712,
+        lng: -73.0838,
+        plate: 'PRUE50',
+        departsInMin: 12,
+      }),
+    ],
+  };
   return {
-    withBuses: {
-      events: [],
-      alerts: [],
-      routeInfo: [{ servicio: '11R', msg: 'Bus pasa cada 10 minutos aprox.' }],
-      predictions: [
-        prediction(nowSeconds, {
-          route: '30Q',
-          direction: 'I',
-          inSeconds: 4 * 60 + 10,
-          timeLabel: '3 a 5 min',
-          distance: 1450.4,
-          lat: -36.8205,
-          lng: -73.0402,
-          plate: 'PRUE10',
-          departsInMin: -25,
-        }),
-        prediction(nowSeconds, {
-          route: '62H',
-          direction: 'I',
-          inSeconds: 40,
-          timeLabel: 'Llegando',
-          distance: 210.7,
-          lat: -36.8262,
-          lng: -73.0497,
-          plate: 'PRUE20',
-          departsInMin: -38,
-        }),
-        prediction(nowSeconds, {
-          route: '30Q',
-          direction: 'I',
-          inSeconds: 19 * 60,
-          timeLabel: '17 a 21 min',
-          distance: 6890,
-          lat: -36.7951,
-          lng: -73.0611,
-          plate: 'PRUE30',
-          departsInMin: -10,
-        }),
-        prediction(nowSeconds, {
-          route: '62H',
-          direction: 'I',
-          inSeconds: 6 * 60,
-          timeLabel: '5 a 7 min',
-          distance: 2300,
-          lat: -36.8301,
-          lng: -73.0602,
-          plate: 'PRUE21',
-          departsInMin: -30,
-          realtime: false,
-        }),
-        prediction(nowSeconds, {
-          route: '30Q',
-          direction: 'I',
-          inSeconds: 25 * 60,
-          timeLabel: '+ de 21 min',
-          distance: 9100,
-          lat: 0,
-          lng: 0,
-          plate: 'PRUE40',
-          departsInMin: -5,
-        }),
-        prediction(nowSeconds, {
-          route: '30Q',
-          direction: 'I',
-          inSeconds: 8 * 60,
-          timeLabel: '7 a 9 min',
-          distance: 5200,
-          lat: -36.7712,
-          lng: -73.0838,
-          plate: 'PRUE50',
-          departsInMin: 12,
-        }),
-      ],
-    },
+    withBuses,
+    onlyGps: { ...withBuses, predictions: withBuses.predictions.filter((p) => p.realtime) },
     empty: { events: [], alerts: [], predictions: [], routeInfo: [] },
     noLiveData: {
       events: [],

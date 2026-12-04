@@ -333,7 +333,7 @@ function CardForm({
         maxLength={32}
         aria-invalid={invalid || undefined}
         aria-describedby={hintId}
-        className={cn('font-mono uppercase', invalid && 'border-destructive')}
+        className={cn('font-mono uppercase', invalid && 'border-[color:hsl(var(--destructive-text))]')}
       />
       <p id={hintId} className={cn('text-[11px] leading-snug', invalid ? 'text-destructive' : 'text-muted-foreground')}>
         {invalid

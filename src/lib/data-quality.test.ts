@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDataQualityReport, summarizeIssues } from './data-quality';
 
@@ -18,6 +19,17 @@ describe('data quality report', () => {
     expect(report.stopCount).toBeGreaterThan(1000);
     expect(report.summary.error).toBe(0);
     expect(report.summary.warning).toBeGreaterThan(0);
+    expect(report.routeCounts.micro + report.routeCounts.biotren).toBe(report.routeCount);
+    expect(report.routeCounts.biotren).toBe(2);
+  });
+
+  // Los hallazgos se leen en la herramienta: sin constantes ni rutas del código,
+  // tampoco en los que solo salen con datos rotos (por eso se revisa el fuente).
+  it('dice sus hallazgos en español llano, sin nombres del código', () => {
+    const source = readFileSync(new URL('./data-quality.ts', import.meta.url), 'utf8');
+    const literals = [...source.matchAll(/'[^'\n]*'|`[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]*\}/g, ''));
+    const jargon = literals.filter((text) => /\b[A-Z]+_[A-Z_]+\b|src\/|serviceSpans|densificar|usable|referenciado/.test(text));
+    expect(jargon).toEqual([]);
   });
 
   it('dice que el GTFS es un programa a intervalo fijo y coteja la flota real', () => {
