@@ -113,7 +113,7 @@ function scheduleKeyOf(routeId: string, direction: RouteDirection): string {
 function operatorRunsDay(routeId: string, direction: RouteDirection, day: number): boolean {
   const key = scheduleKeyOf(routeId, direction);
   return operatorTimetablesOfRoute(routeId).some(
-    (timetable) => timetable.scheduleKey === key && timetable.days.includes(dayKind(day)),
+    (timetable) => timetable.scheduleKey === key && runsOn(timetable.days, day),
   );
 }
 
@@ -177,7 +177,7 @@ function operatorServices(
 ): void {
   for (const { timetable, direction, fraction } of operatorLegs(route, stopId)) {
     for (const dayOffset of [-1, 0, 1]) {
-      if (!timetable.days.includes(dayKind((day + dayOffset + 7) % 7))) continue;
+      if (!runsOn(timetable.days, (day + dayOffset + 7) % 7)) continue;
       for (const [start, duration] of timetable.trips) {
         const departure = start + dayOffset * DAY_MIN;
         const pass = departure + Math.round(fraction * duration);
@@ -198,6 +198,11 @@ function operatorServices(
 
 function dayKind(day: number): StaticServiceDay {
   return day < 5 ? 'weekday' : day === 5 ? 'saturday' : 'sunday';
+}
+
+/** La lista o el itinerario corre ese día de la semana (0 = lunes). */
+function runsOn(days: readonly StaticServiceDay[], day: number): boolean {
+  return days.includes(dayKind(day));
 }
 
 /**
@@ -253,9 +258,8 @@ function staticServices(
   for (const route of routes) {
     const legs = patternLegs(route, stopId);
     for (const dayOffset of [0, 1]) {
-      const kind = dayKind((day + dayOffset) % 7);
       for (const { pattern, fraction, origin, destination } of legs) {
-        if (!pattern.days.includes(kind)) continue;
+        if (!runsOn(pattern.days, (day + dayOffset) % 7)) continue;
         for (const [start, duration] of expandFrequencyWindow(pattern)) {
           const departure = start + dayOffset * DAY_MIN;
           const pass = departure + Math.round(fraction * duration);
@@ -362,7 +366,7 @@ export function getLastStopServices(input: {
 
   for (const route of input.routes) {
     for (const { timetable, direction, fraction } of operatorLegs(route, input.stopId)) {
-      if (!timetable.days.includes(dayKind(day))) continue;
+      if (!runsOn(timetable.days, day)) continue;
       const last = latestPass(timetable.trips, fraction);
       if (!last) continue;
       keepLatest(
@@ -382,7 +386,7 @@ export function getLastStopServices(input: {
     }
 
     for (const { pattern, fraction, origin, destination } of patternLegs(route, input.stopId)) {
-      if (!pattern.days.includes(dayKind(day))) continue;
+      if (!runsOn(pattern.days, day)) continue;
       const last = latestPass(expandFrequencyWindow(pattern), fraction);
       if (!last) continue;
       keepLatest(
