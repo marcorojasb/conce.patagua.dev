@@ -48,14 +48,14 @@ export function ScheduleError({ retry }: { retry: () => void }) {
   );
 }
 
-const linkClass =
-  'inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground';
+// En línea y no inline-flex: un rótulo largo se corta como el texto y el ícono sigue a la última palabra.
+const linkClass = 'underline underline-offset-2 hover:text-foreground';
 
 function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
       {children}
-      <ExternalLink className="size-3" aria-hidden />
+      <ExternalLink className="ml-0.5 inline size-3 -translate-y-px" aria-hidden />
       <span className="sr-only"> (abre en otra pestaña)</span>
     </a>
   );
