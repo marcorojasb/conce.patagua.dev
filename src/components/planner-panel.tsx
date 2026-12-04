@@ -11,6 +11,7 @@ import { ROUTE_TYPES } from '@/data/routes';
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
 import { nearestStop } from '@/lib/nearest-stop';
+import { plannerPoolLabel } from '@/lib/planner';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { cn } from '@/lib/utils';
@@ -244,7 +245,7 @@ function MatchesHeader({
   linesOnMap: number;
   onSearchAllChange: (value: boolean) => void;
 }) {
-  const pool = searchAll ? 'todas las líneas' : `las ${linesOnMap} ${linesOnMap === 1 ? 'línea' : 'líneas'} del mapa`;
+  const pool = searchAll ? 'todas las líneas' : plannerPoolLabel(linesOnMap);
   const toggle = (
     <button
       type="button"
@@ -262,7 +263,7 @@ function MatchesHeader({
             ? 'Ningún recorrido pasa a 400 m o menos de A y B.'
             : linesOnMap === 0
               ? 'No tienes líneas en el mapa'
-              : `Sin coincidencias entre ${pool}`}
+              : `Sin coincidencias en ${pool}`}
         </span>{' '}
         {!searchAll && <>· {toggle}</>}
       </Notice>
@@ -271,7 +272,7 @@ function MatchesHeader({
   return (
     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
       <span>
-        {count} {count === 1 ? 'recorrido pasa' : 'recorridos pasan'} cerca de A y B · entre {pool}
+        {count} {count === 1 ? 'recorrido pasa' : 'recorridos pasan'} cerca de A y B · en {pool}
       </span>
       {toggle}
     </div>

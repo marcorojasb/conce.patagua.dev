@@ -132,7 +132,7 @@ export default function WallpaperTool({
   };
 
   const buildBlob = async (preview: boolean) => {
-    setProgress(preview ? 'Preparando preview…' : 'Calculando composición…');
+    setProgress(preview ? 'Preparando la vista previa…' : 'Calculando composición…');
     const bbox = resolveBbox();
     const selectedRouteSources = layers.recorridos
       ? selectWallpaperRoutes(
@@ -219,7 +219,7 @@ export default function WallpaperTool({
       pois: !!poisLayer?.length,
     }, wallpaperRenderTheme(theme, styleId));
 
-    setProgress(preview ? 'Renderizando preview…' : 'Renderizando PNG…');
+    setProgress(preview ? 'Dibujando la vista previa…' : 'Dibujando el PNG…');
     return buildWallpaper({
       bbox,
       width: outWidth,
@@ -255,7 +255,7 @@ export default function WallpaperTool({
       setPreviewUrl(URL.createObjectURL(blob));
     } catch (err) {
       console.error(err);
-      setProgress(err instanceof Error ? err.message : 'Error al generar preview.');
+      setProgress(err instanceof Error ? err.message : 'No se pudo generar la vista previa.');
     } finally {
       setPreviewBusy(false);
       setTimeout(() => setProgress(null), 2500);
@@ -324,10 +324,10 @@ export default function WallpaperTool({
       <div className="space-y-2 rounded-md border bg-card p-2.5">
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-[11px] tabular-nums text-muted-foreground">
-            Padding {framePadding}%
+            Margen {framePadding}%
             <input
               type="range"
-              aria-label="Padding del encuadre"
+              aria-label="Margen del encuadre"
               min="0"
               max="24"
               value={framePadding}
@@ -443,7 +443,7 @@ export default function WallpaperTool({
           />
           <LayerToggle
             label="Cobertura territorial"
-            detail="Heatmap por distancia al paradero más cercano"
+            detail="Mapa de calor por distancia al paradero más cercano"
             checked={layers.cobertura}
             onChange={setLayer('cobertura')}
           />
@@ -491,12 +491,12 @@ export default function WallpaperTool({
           />
         ) : (
           <div className="grid h-40 place-items-center rounded border border-dashed text-[11px] text-muted-foreground">
-            Preview pendiente
+            Sin vista previa todavía
           </div>
         )}
         <Button type="button" variant="outline" onClick={generatePreview} disabled={previewBusy || busy} className="w-full">
           <Eye className="size-4" />
-          {previewBusy ? progress ?? 'Generando preview…' : 'Generar preview'}
+          {previewBusy ? progress ?? 'Generando vista previa…' : 'Generar vista previa'}
         </Button>
       </div>
 

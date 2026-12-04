@@ -744,6 +744,35 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
   });
 });
 
+// «Programa, no itinerario»: la suma por hora del programa no es cuántas micros pasan.
+step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin contar pasadas', async () => {
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section, '"Programa por hora" at 37477');
+    await gone(section.locator('[role="status"]'), '"Programa por hora" loaded at 37477');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
+    // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio.
+    if (!text.includes('Servicio programado de 06 h hasta pasada la medianoche')) {
+      fail(`Expected the service window from 06 h past midnight: ${text}`);
+    }
+    const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.getAttribute('aria-label') ?? ''));
+    if (names.length !== 24) fail(`Expected 24 hours in the strip, got ${names.length}`);
+    const odd = names.filter((name) => !/^\d{2} h(, ahora)?: (hay|sin) servicio$/.test(name));
+    if (odd.length > 0) fail(`Hour names with counts or without a state: ${odd.join(' | ')}`);
+    if (names[0] !== '04 h: sin servicio' || names.at(-4) !== '00 h: hay servicio') {
+      fail(`Expected the service day from 04 h to 03 h: ${names.join(' | ')}`);
+    }
+    if (!names.includes('08 h, ahora: hay servicio')) fail(`The current hour is not marked: ${names.join(' | ')}`);
+  });
+  // A las 02:30 del martes sigue el lunes, con la hora actual entre las de después de medianoche.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T02:30:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Programa por hora"]');
+    await visible(section.locator('ol li[aria-label="02 h, ahora: sin servicio"]'), 'current hour after midnight at 37477');
+    await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
+  });
+});
+
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
     await visible(page.locator('[data-live-state="untracked"]'), `${lotaOnlyStop} (302/304 only) says the source does not follow its lines`);
@@ -821,7 +850,7 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
     await page.getByRole('button', { name: /Editorial/ }).click();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
-    await page.getByRole('button', { name: 'Generar preview' }).click();
+    await page.getByRole('button', { name: 'Generar vista previa' }).click();
     await visible(page.getByAltText('Vista previa del fondo de pantalla'), 'wallpaper preview', 30_000);
     const downloadPromise = page.waitForEvent('download', { timeout: 45_000 });
     await page.getByRole('button', { name: 'Descargar PNG' }).click();
@@ -2084,7 +2113,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P3, services S1–S19, wiki, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13 and G15, location L1–L2, card C1–C3, recharge R1, future F1, touch T1, type T2, stop P1–P4, services S1–S19, wiki, mobile).`);
 } catch (err) {
   console.error(serverOutput.trim());
   console.error(err);

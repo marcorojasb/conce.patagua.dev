@@ -7,6 +7,7 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useOperatorStats } from '@/lib/operator-stats';
 import { routeColorVars } from '@/lib/route-colors';
+import { isInterurban } from '@/lib/route-labels';
 import type { FloatingToolsPanelProps, ToolId } from '@/types/ui-contracts';
 
 const ExportTool = lazy(() => import('@/components/export-tool'));
@@ -38,7 +39,7 @@ const TOOL_META: Record<ToolId, { label: string; description: string; Icon: type
   },
   export: {
     label: 'Exportar GeoJSON',
-    description: 'Descarga capas como FeatureCollection para QGIS, Python o R.',
+    description: 'Descarga capas en un archivo GeoJSON para QGIS, Python o R.',
     Icon: Download,
   },
   wallpaper: {
@@ -134,9 +135,11 @@ function OperatorsTool({
 }) {
   const operatorStats = useOperatorStats();
   const routesVersion = useRoutesVersion();
-  const microCount = useMemo(() => {
+  const microCounts = useMemo(() => {
     void routesVersion;
-    return ROUTES.filter((r) => r.type === 'micro').length;
+    const micros = ROUTES.filter((r) => r.type === 'micro');
+    const interurban = micros.filter(isInterurban).length;
+    return { all: micros.length, urban: micros.length - interurban, interurban };
   }, [routesVersion]);
   const visible = useMemo(() => new Set(visibleRouteIds), [visibleRouteIds]);
 
@@ -177,9 +180,12 @@ function OperatorsTool({
         })}
       </ul>
       <Notice>
-        Los km suman la distancia entre vértices del trazado GTFS simplificado (Douglas–Peucker
-        ~16 m): una aproximación al largo operacional, sin recorridos en vacío. Total flota:{' '}
-        <span className="tabular-nums">{microCount}</span> servicios urbanos.
+        Los km suman el trazado del GTFS, simplificado (~9 m): una aproximación a lo que recorren
+        con pasajeros, sin los viajes en vacío.{' '}
+        <span className="tabular-nums">
+          {microCounts.all} recorridos de micro en el GTFS ({microCounts.urban} urbanos y{' '}
+          {microCounts.interurban} interurbanos).
+        </span>
       </Notice>
     </div>
   );

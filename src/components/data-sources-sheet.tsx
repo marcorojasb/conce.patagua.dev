@@ -41,7 +41,7 @@ function buildSources(): Source[] {
           ? ': ya venció, pero es la última publicación oficial y el visor la usa como el programa más reciente.'
           : '.') +
         ' El programa reparte las salidas a intervalo fijo de la primera a la última (en día hábil, cada 5 min en la mayoría de los sentidos): no es un itinerario, así que el visor muestra su frecuencia y su ventana y no cuenta salidas.' +
-        ' Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla. Las shapes se simplifican (~9 m), se usa la secuencia de paraderos más común de cada sentido y se corrigen los letreros cruzados de 02AD, 02KP y 23BS; el resto se usa tal cual.',
+        ' Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla. Los trazados se simplifican (~9 m), se usa la secuencia de paraderos más común de cada sentido y se corrigen los letreros cruzados de 02AD, 02KP y 23BS; el resto se usa tal cual.',
       count: `${microCount.toLocaleString('es-CL')} recorridos · ${GTFS_STOPS.length.toLocaleString('es-CL')} paraderos · ${gtfs.source}`,
       link: { href: gtfs.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
       license: 'La DTPR no declara licencia de datos · información pública del Estado',
@@ -157,14 +157,14 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       chrome={chrome}
       title="Fuentes de datos"
       eyebrow={SOURCES_EYEBROW}
-      description="De dónde sale cada capa del visor y cuánto confiar en ella. conce.patagua.dev es open source."
+      description="De dónde sale cada capa del visor y cuánto confiar en ella. conce.patagua.dev es de código abierto."
     >
       <SourceList title="En uso ahora" sources={sources} />
       <SourceList title="Pendientes (esperando publicación oficial)" sources={PENDING} />
 
       <Notice>
         Si encuentras un error en un paradero o recorrido de micro, repórtalo a la
-        DTPR, que publica el GTFS (tt@mtt.gob.cl). Para terminales, POIs o
+        DTPR, que publica el GTFS (tt@mtt.gob.cl). Para terminales, lugares o
         estaciones del Biotrén, sigue siendo útil{' '}
         <a
           className="underline underline-offset-2 hover:text-foreground"

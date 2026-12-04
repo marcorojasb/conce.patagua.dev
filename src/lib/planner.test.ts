@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRoutes } from '@/lib/planner';
+import { findRoutes, plannerPoolLabel } from '@/lib/planner';
 import type { Route } from '@/types/transport';
 
 function route(id: string, path: Array<[number, number]>): Route {
@@ -37,5 +37,14 @@ describe('planner', () => {
     );
 
     expect(matches.map((m) => m.route.id)).toEqual(['close', 'far']);
+  });
+});
+
+describe('plannerPoolLabel', () => {
+  it('concuerda en número y nunca dice «las 1»', () => {
+    expect(plannerPoolLabel(0)).toBe('ninguna línea del mapa');
+    expect(plannerPoolLabel(1)).toBe('la única línea del mapa');
+    expect(plannerPoolLabel(2)).toBe('las 2 líneas del mapa');
+    for (const n of [0, 1, 2]) expect(plannerPoolLabel(n)).not.toMatch(/las 1\b|\b0 líneas/);
   });
 });

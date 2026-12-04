@@ -1,8 +1,18 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from './stop-service-labels';
+import {
+  afterLastSentence,
+  hourPresenceLabel,
+  isApproxPass,
+  lastServiceDetail,
+  nextServiceDetail,
+  scheduledHoursSentence,
+  SERVICE_DAY_HOURS,
+  serviceDayHour,
+} from './stop-service-labels';
 import { getLastStopServices, getNextStopServices, type NextStopService } from './stop-services';
 import * as routesModule from '@/data/routes';
 import { STOP_SERVICE_WINDOWS } from '@/data/gtfs-stop-services.generated';
+import { STOP_FREQUENCY } from '@/data/gtfs-stop-frequency.generated';
 import type { Route, Stop } from '@/types/transport';
 
 const PASSED = 'Por aquí ya pasó la última programada de todas las líneas';
@@ -107,5 +117,41 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
         `${PASSED}; la próxima pasa mañana aprox. a las 06:33 (sale de Santa Juana 06:30 · lista del operador).`,
       );
     });
+  });
+});
+
+describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas', () => {
+  const day = (stopId: string, index: number) => {
+    const hourly = STOP_FREQUENCY[stopId];
+    return Array.from({ length: 24 }, (_, hour) => hourly[index * 24 + hour] ?? 0);
+  };
+
+  it('el día de servicio va de las 04 a las 03', () => {
+    expect(SERVICE_DAY_HOURS[0]).toBe(4);
+    expect(SERVICE_DAY_HOURS.slice(-4)).toEqual([0, 1, 2, 3]);
+    // 02:30 del martes sigue siendo el lunes; 04:00 ya es martes.
+    expect(serviceDayHour(new Date('2026-05-19T02:30:00-04:00'))).toEqual({ day: 0, hour: 2 });
+    expect(serviceDayHour(new Date('2026-05-19T04:00:00-04:00'))).toEqual({ day: 1, hour: 4 });
+  });
+
+  it('las pasadas de 00 h son el final del día que cruza la medianoche, no su comienzo', () => {
+    const monday = day('gtfs-stop-37477', 0);
+    // El programa trae pasadas a las 00 h y desde las 06 h.
+    expect(monday[0]).toBeGreaterThan(0);
+    expect(monday.slice(1, 6).every((n) => n === 0)).toBe(true);
+    expect(scheduledHoursSentence(monday)).toBe('Servicio programado de 06 h hasta pasada la medianoche');
+    expect(scheduledHoursSentence(day('gtfs-stop-10217', 0))).toBe('Servicio programado de 05 a 23 h');
+    expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
+  });
+
+  it('ninguna frase de la sección lleva una cifra de pasadas', () => {
+    for (const [stopId, hourly] of Object.entries(STOP_FREQUENCY).slice(0, 200)) {
+      for (let d = 0; d < 7; d++) {
+        const slice = Array.from({ length: 24 }, (_, hour) => hourly[d * 24 + hour] ?? 0);
+        expect(scheduledHoursSentence(slice), stopId).not.toMatch(/\d+ (pasadas?|micros)/);
+      }
+    }
+    expect(hourPresenceLabel(8, true, true)).toBe('08 h, ahora: hay servicio');
+    expect(hourPresenceLabel(3, false, false)).toBe('03 h: sin servicio');
   });
 });

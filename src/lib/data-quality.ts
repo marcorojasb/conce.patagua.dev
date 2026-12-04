@@ -159,7 +159,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'error',
         'schedules',
         'Horario referencia sentido inexistente',
-        `${scheduleId} existe en ROUTE_DIRECTION_SCHEDULES pero no como sentido de una ruta cargable.`,
+        `${scheduleId} existe en ROUTE_DIRECTION_SCHEDULES pero no como sentido de un recorrido cargable.`,
         { routeId },
       );
     }
@@ -193,7 +193,7 @@ export function buildDataQualityReport(): DataQualityReport {
 
   for (const route of routeQualityInputs) {
     if (route.path.length < 2) {
-      issue(issues, 'error', 'geometry', 'Ruta sin trazado usable', `${route.label} no tiene path usable.`, {
+      issue(issues, 'error', 'geometry', 'Ruta sin trazado usable', `${route.label} no tiene trazado usable.`, {
         routeId: route.id,
       });
       continue;
@@ -205,7 +205,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'warning',
         'geometry',
         'Segmento largo en trazado fuente',
-        `${route.label} tiene un segmento fuente de ${Math.round(rawMax)} m; runtime lo densifica.`,
+        `${route.label} tiene un segmento fuente de ${Math.round(rawMax)} m; el visor le agrega puntos al cargar.`,
         { routeId: route.id },
       );
     }
@@ -254,7 +254,7 @@ export function buildDataQualityReport(): DataQualityReport {
     'info',
     'simulation',
     'Cobertura de simulación',
-    `${simulatedRouteCount} rutas tienen horarios GTFS o patrones estáticos para servicios en curso.`,
+    `${simulatedRouteCount} recorridos tienen horarios GTFS o patrones estáticos para servicios en curso.`,
   );
 
   const programs = checkFixedIntervalPrograms(issues, gtfsRouteIds, directionScheduleIds);

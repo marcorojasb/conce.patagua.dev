@@ -1,8 +1,8 @@
 // Textos de las micros en el mapa, con el mismo formato en los dos modos de
-// "Micros en el mapa": el letrero del sentido y su destino, y luego de dónde
-// sale la posición:
+// "Micros en el mapa": el letrero del sentido y su destino, y en la segunda
+// línea del tooltip de dónde sale la posición (VEHICLE_SECONDARY):
 //   "24F hacia Hualpén · GPS hace 20 s · patente PRUE51"
-//   "24F hacia Hualpén · estimado según el programa"
+//   "24F hacia Hualpén" / "Estimada según el programa · no es GPS"
 // Las formas (estimada redonda y punteada; con GPS cuadrada con anillo verde,
 // ámbar si el dato es viejo) las dibuja el canvas de micros con VEHICLE_STYLE
 // de src/types/ui-contracts.ts, el mismo que usa la leyenda.
@@ -62,7 +62,33 @@ export function gpsTooltipLine(vehicle: {
   return parts.join(' · ');
 }
 
-/** "24F hacia Hualpén · estimado según el programa". */
+/** "24F hacia Hualpén": que es estimada lo dice la segunda línea (VEHICLE_SECONDARY.estimate). */
 export function estimateTooltipLine(code: string, destination: string | null): string {
-  return `${headline(code, destination)} · estimado según el programa`;
+  return headline(code, destination);
+}
+
+/** Segunda línea del tooltip de una micro: de dónde sale su posición. */
+export const VEHICLE_SECONDARY = {
+  estimate: 'Estimada según el programa · no es GPS',
+  gps: 'GPS en vivo · Transapp/DTPR, no oficial',
+} as const;
+
+/** Una pasada de «Cerca de ti» según la fuente en vivo. */
+export interface NearbyPass {
+  minutes: number;
+  /** Con GPS; sin él la fuente da una estimación y va con «~». */
+  realtime: boolean;
+  /** «sale 08:42» o «saliendo» si espera en la cabecera (departureLabel). */
+  departure: string | null;
+}
+
+/**
+ * Texto de una pasada junto a la insignia de su línea, cada una completa y
+ * por separado: [62H] «1 min», [62H] «~6 min», [30Q] «en cabecera, sale
+ * 08:42». Cada cifra lleva su unidad.
+ */
+export function nearbyPassLabel(pass: NearbyPass): string {
+  if (pass.departure) return `en cabecera, ${pass.departure}`;
+  const time = pass.minutes === 0 ? 'ahora' : `${pass.minutes} min`;
+  return pass.realtime ? time : `~${time}`;
 }

@@ -252,7 +252,7 @@ export class RouteNetworkLayer {
       });
       bindMapTooltip(marker, this.map, () => ({
         primary: stop.name,
-        secondary: 'Paradero · toca para ver llegadas',
+        secondary: 'Paradero · ver llegadas',
         at: [stop.lat, stop.lng],
       }));
       entry = { stop, marker, refs: [], station: false, shown: false, focus: false, styleKey: '' };

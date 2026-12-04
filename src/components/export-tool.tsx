@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Switch } from '@/components/ui/switch';
-import { ROUTES } from '@/data/routes';
+import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -15,7 +15,7 @@ interface ExportRow {
   key: ExportLayer;
   label: string;
   // Lazy cuando el texto depende de `ROUTES`, que se muta in-place al llegar
-  // el chunk de micros: evaluado al importar el módulo quedaría en 6 líneas.
+  // el chunk de micros: evaluado al importar el módulo quedaría sin micros.
   detail: string | (() => string);
   defaultChecked: boolean;
   size?: () => number;
@@ -31,7 +31,11 @@ const EXPORT_ROWS: ExportRow[] = [
   {
     key: 'routes-all',
     label: 'Todos los recorridos',
-    detail: () => `${ROUTES.length} líneas, ignora filtros del visor`,
+    detail: () => {
+      const micros = ROUTES.filter((r) => r.type === 'micro').length;
+      const biotren = ROUTES.filter((r) => r.type === 'biotren').length;
+      return `${micros} recorridos de micro + ${biotren} líneas del Biotrén, aunque no estén en el mapa`;
+    },
     defaultChecked: false,
   },
   {
@@ -49,7 +53,7 @@ const EXPORT_ROWS: ExportRow[] = [
   {
     key: 'centros',
     label: 'Centros de atracción',
-    detail: `${POIS.length} POIs urbanos`,
+    detail: `${POIS.length} lugares: hospitales, universidades, malls y similares`,
     defaultChecked: false,
   },
   {
@@ -57,12 +61,14 @@ const EXPORT_ROWS: ExportRow[] = [
     label: 'Cobertura territorial',
     // Sin conteo fijo: la grilla se regenera con los paraderos del GTFS
     // (8.943 celdas con el feed 2025, ~2,4 MB exportadas).
-    detail: 'Celdas de ~330 m a menos de 3 km de un paradero · ~2,4 MB sin gzip',
+    detail: 'Celdas de ~330 m a menos de 3 km de un paradero · ~2,4 MB sin comprimir',
     defaultChecked: false,
   },
 ];
 
 export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: readonly string[] }) {
+  // Los textos de las filas cuentan ROUTES: se rehacen cuando llegan las micros.
+  useRoutesVersion();
   const [selected, setSelected] = useStickyState<ReadonlySet<ExportLayer>>(
     'export.selected',
     () => new Set(EXPORT_ROWS.filter((row) => row.defaultChecked).map((row) => row.key)),
@@ -107,14 +113,13 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
   return (
     <div className="space-y-3">
       <p className="text-[12px] leading-snug text-muted-foreground">
-        Exporta la selección actual como un FeatureCollection{' '}
+        Descarga lo elegido en un solo archivo{' '}
         <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
           .geojson
         </code>{' '}
-        para abrirlo en QGIS, Python (geopandas), R (sf), o cualquier herramienta
-        de análisis SIG. Cada feature lleva sus propias{' '}
-        <code className="font-mono text-[11px]">properties</code> incluyendo un
-        campo <code className="font-mono text-[11px]">layer</code> para filtrar.
+        para abrirlo en QGIS, Python (geopandas), R (sf) u otra herramienta de mapas. Cada
+        elemento dice de qué capa es en el campo{' '}
+        <code className="font-mono text-[11px]">layer</code>, para filtrar.
       </p>
 
       <div className="overflow-hidden rounded-md border">
@@ -154,7 +159,7 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
 
       <Notice>
         Cita las fuentes en cualquier publicación: los recorridos y paraderos de micros
-        vienen del GTFS oficial de DTPR (no declara licencia); terminales, POIs y
+        vienen del GTFS oficial de DTPR (no declara licencia); terminales, lugares y
         trazado del Biotrén, de OpenStreetMap bajo ODbL.
       </Notice>
     </div>

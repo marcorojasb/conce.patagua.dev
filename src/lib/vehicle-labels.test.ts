@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { estimateTooltipLine, gpsTooltipLine, simulationVehicleLabels } from '@/lib/vehicle-labels';
+import {
+  estimateTooltipLine,
+  gpsTooltipLine,
+  nearbyPassLabel,
+  simulationVehicleLabels,
+  VEHICLE_SECONDARY,
+} from '@/lib/vehicle-labels';
 import type { Route, RouteDirection } from '@/types/transport';
 
 function direction(directionId: 0 | 1, variant: string | undefined, destination: string | undefined): RouteDirection {
@@ -37,9 +43,12 @@ describe('textos del tooltip de una micro', () => {
     ).toBe('201 hacia Concepción · en cabecera, sale 19:00 · GPS hace 10 s');
   });
 
-  it('estimada: siempre dice que es según el programa, nunca GPS', () => {
-    expect(estimateTooltipLine('24F', 'Hualpén')).toBe('24F hacia Hualpén · estimado según el programa');
-    expect(estimateTooltipLine('L1', null)).toBe('L1 · estimado según el programa');
+  it('estimada: la primera línea es el letrero y la segunda dice una vez que es según el programa, no GPS', () => {
+    expect(estimateTooltipLine('201', 'Concepción')).toBe('201 hacia Concepción');
+    expect(estimateTooltipLine('L1', null)).toBe('L1');
+    expect(VEHICLE_SECONDARY.estimate).toBe('Estimada según el programa · no es GPS');
+    const tooltip = `${estimateTooltipLine('201', 'Concepción')}\n${VEHICLE_SECONDARY.estimate}`;
+    expect(tooltip.match(/según el programa/g)).toHaveLength(1);
     expect(estimateTooltipLine('24F', 'Hualpén')).not.toMatch(/GPS/);
   });
 });
@@ -59,5 +68,30 @@ describe('simulationVehicleLabels', () => {
     expect(labels.get('bt-l1-hualqui-mercado-weekday')).toEqual({ code: 'L1', destination: 'Mercado Talcahuano' });
     // Patrones de líneas que no se pasan no tienen letrero.
     expect([...labels.keys()].every((key) => key.startsWith('bt-l1'))).toBe(true);
+  });
+});
+
+describe('pasadas de «Cerca de ti»', () => {
+  it('cada pasada con su unidad; sin GPS con «~»; en la cabecera, su salida', () => {
+    expect(nearbyPassLabel({ minutes: 1, realtime: true, departure: null })).toBe('1 min');
+    expect(nearbyPassLabel({ minutes: 6, realtime: false, departure: null })).toBe('~6 min');
+    expect(nearbyPassLabel({ minutes: 0, realtime: true, departure: null })).toBe('ahora');
+    expect(nearbyPassLabel({ minutes: 4, realtime: true, departure: 'sale 08:42' })).toBe('en cabecera, sale 08:42');
+    expect(nearbyPassLabel({ minutes: 0, realtime: true, departure: 'saliendo' })).toBe('en cabecera, saliendo');
+  });
+
+  it('una línea con dos pasadas se lee como dos micros, sin cifras sueltas', () => {
+    const passes = [
+      { code: '62H', pass: { minutes: 1, realtime: true, departure: null } },
+      { code: '62H', pass: { minutes: 6, realtime: false, departure: null } },
+      { code: '30Q', pass: { minutes: 4, realtime: true, departure: null } },
+      { code: '30Q', pass: { minutes: 12, realtime: true, departure: 'sale 08:42' } },
+    ];
+    const read = passes.map(({ code, pass }) => `${code} · ${nearbyPassLabel(pass)}`);
+    expect(read).toEqual(['62H · 1 min', '62H · ~6 min', '30Q · 4 min', '30Q · en cabecera, sale 08:42']);
+    for (const text of read) {
+      expect(text).not.toMatch(/\d,\s/);
+      expect(text).toMatch(/(\d+ min|ahora|sale \d{2}:\d{2}|saliendo)$/);
+    }
   });
 });

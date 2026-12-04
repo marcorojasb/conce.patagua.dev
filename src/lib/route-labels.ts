@@ -10,9 +10,11 @@ function directionsInOrder(route: Pick<Route, 'directions'>) {
 /**
  * Nombre corto para listas. Con dos sentidos, los destinos de los letreros
  * oficiales en el orden de la píldora: 10A/N → "Centinela ↔ Los Bloques"
- * (10A va a Centinela, 10N a Los Bloques); con uno, "hacia <destino>". Sin
- * sentidos se quita el código del nombre: "02A: Centinela I" → "Centinela I",
- * "Biotrén L1 · Hualqui ↔ …" → "Hualqui ↔ …".
+ * (10A va a Centinela, 10N a Los Bloques); con uno, "Hacia <destino>", con
+ * mayúscula porque abre la fila (las frases con el código delante, como "10A
+ * hacia Centinela", van en minúscula). Sin sentidos se quita el código del
+ * nombre: "02A: Centinela I" → "Centinela I", "Biotrén L1 · Hualqui ↔ …" →
+ * "Hualqui ↔ …".
  */
 export function routeShortName(route: Pick<Route, 'code' | 'name' | 'directions'>): string {
   const destinations = directionsInOrder(route)
@@ -21,7 +23,7 @@ export function routeShortName(route: Pick<Route, 'code' | 'name' | 'directions'
   if (destinations.length === 2 && destinations[0] !== destinations[1]) {
     return `${destinations[0]} ↔ ${destinations[1]}`;
   }
-  if (destinations.length >= 1) return `hacia ${destinations[0]}`;
+  if (destinations.length >= 1) return `Hacia ${destinations[0]}`;
   const code = route.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const stripped = route.name.replace(new RegExp(`^(Biotrén\\s+)?${code}\\s*[:·]\\s*`), '');
   return stripped || route.name;

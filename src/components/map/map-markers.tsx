@@ -368,7 +368,7 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
           lng={t.lng}
           icon={terminalIcon(t.id === selectedTerminal)}
           title={t.name}
-          subtitle="Terminal · toca para ver detalles"
+          subtitle="Terminal · ver detalles"
           kind="terminal"
           id={t.id}
           actions={actions}
@@ -381,7 +381,7 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
           lng={p.lng}
           icon={poiIcon(p.category, p.id === selectedPoi)}
           title={p.name}
-          subtitle={`${POI_LABEL[p.category]} · toca para ver cómo llegar`}
+          subtitle={`${POI_LABEL[p.category]} · ver cómo llegar`}
           kind="poi"
           id={p.id}
           actions={actions}

@@ -43,7 +43,7 @@ describe('routeShortName', () => {
       routeShortName({ code: '10AN', name, directions: [direction(1, 'Los Bloques'), direction(0, 'Centinela')] }),
     ).toBe('Centinela ↔ Los Bloques');
     expect(routeShortName({ code: '70F', name: 'Las Bahías 70F - Nonguén', directions: [direction(1, 'Nonguén')] })).toBe(
-      'hacia Nonguén',
+      'Hacia Nonguén',
     );
   });
 
@@ -244,6 +244,12 @@ describe('routeShortName y routeDirectionsLabel con el GTFS', () => {
     expect(routePillCode(byRef('14HT'))).toBe('14H/T');
     expect(routeShortName(byRef('14HT'))).toBe('San Vicente ↔ Coquimbo');
     expect(routeShortName(byRef('401'))).toBe('Concepción ↔ Tomé');
+  });
+
+  it('con un solo sentido la fila empieza con mayúscula; la frase con el código, no', () => {
+    expect(byRef('401Y').directions).toHaveLength(1);
+    expect(routeShortName(byRef('401Y'))).toMatch(/^Hacia /);
+    expect(routeDirectionsLabel(byRef('401Y'))).toMatch(/^401Y hacia /);
   });
 
   it('dice lo que muestra cada letrero', () => {
