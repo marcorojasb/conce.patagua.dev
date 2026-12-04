@@ -25,7 +25,9 @@
 // día de servicio, de 04:00 a 04:00: entre las 00:00 y las 04:00 siguen
 // pendientes las últimas del día anterior, que en el programa llegan hasta
 // las 02:xx; ninguna ventana empieza antes de las 04:00 (las pruebas lo
-// comprueban con los datos).
+// comprueban con los datos). La pregunta es «¿alcanzo la última?»: desde las
+// 20:00 se listan todas las que faltan; antes, solo las que pasan dentro de
+// 90 min, para no listar de mañana las de la noche.
 
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, type StaticServiceDay } from '@/data/static-service-patterns';
@@ -115,6 +117,21 @@ function operatorRunsDay(routeId: string, direction: RouteDirection, day: number
   );
 }
 
+/** Las ventanas de ese sentido no cuentan ese día: termina en el paradero o va por la lista del operador. */
+function windowSkipped(routeId: string, direction: RouteDirection | undefined, stopId: string, day: number): boolean {
+  return !!direction && (endsAt(direction.stops, stopId) || operatorRunsDay(routeId, direction, day));
+}
+
+/** Sentidos con lista del operador que salen del paradero, y a qué fracción del recorrido queda. */
+function operatorLegs(route: Route, stopId: string) {
+  return operatorTimetablesOfRoute(route.id).flatMap((timetable) => {
+    const direction = route.directions?.find((d) => scheduleKeyOf(route.id, d) === timetable.scheduleKey);
+    if (!direction || endsAt(direction.stops, stopId)) return [];
+    const fraction = stopPositionAlong(direction.stops, stopId);
+    return fraction === null ? [] : [{ timetable, direction, fraction }];
+  });
+}
+
 function windowServices(
   windows: readonly StopServiceWindow[],
   routes: ReadonlyMap<string, Route>,
@@ -128,10 +145,9 @@ function windowServices(
     const dayOffset = [-1, 0, 1].find((offset) => (day + offset + 7) % 7 === windowDay);
     if (dayOffset === undefined) continue;
     const direction = routes.get(routeId)?.directions?.find((d) => d.headsign === headsign);
-    if (direction && operatorRunsDay(routeId, direction, windowDay)) continue;
+    if (windowSkipped(routeId, direction, stopId, windowDay)) continue;
     const next = nextFromWindow(first, last, headway, nowMin, dayOffset);
     if (next === null) continue;
-    if (direction && endsAt(direction.stops, stopId)) continue;
     const shift = dayOffset * DAY_MIN;
     keepEarliest(best, `${routeId}|${headsign}`, {
       routeId,
@@ -159,11 +175,7 @@ function operatorServices(
   day: number,
   nowMin: number,
 ): void {
-  for (const timetable of operatorTimetablesOfRoute(route.id)) {
-    const direction = route.directions?.find((d) => scheduleKeyOf(route.id, d) === timetable.scheduleKey);
-    if (!direction || endsAt(direction.stops, stopId)) continue;
-    const fraction = stopPositionAlong(direction.stops, stopId);
-    if (fraction === null) continue;
+  for (const { timetable, direction, fraction } of operatorLegs(route, stopId)) {
     for (const dayOffset of [-1, 0, 1]) {
       if (!timetable.days.includes(dayKind((day + dayOffset + 7) % 7))) continue;
       for (const [start, duration] of timetable.trips) {
@@ -219,6 +231,18 @@ function splitDirectionLabel(label: string): [origin: string, destination: strin
 
 // Los patrones `forward` recorren `route.stops` en orden y los `reverse` al
 // revés (así los arma static-service-patterns.ts y así los simula el mapa).
+// En su estación terminal el tren llega, no sale hacia ningún lado.
+function patternLegs(route: Route, stopId: string) {
+  const position = stopPositionAlong(route.stops, stopId);
+  if (position === null) return [];
+  return (PATTERNS_BY_ROUTE.get(route.id) ?? []).flatMap((pattern) => {
+    const fraction = pattern.direction === 'forward' ? position : 1 - position;
+    if (fraction >= 1) return [];
+    const [origin, destination] = splitDirectionLabel(pattern.directionLabel);
+    return [{ pattern, fraction, origin, destination }];
+  });
+}
+
 function staticServices(
   routes: readonly Route[],
   stopId: string,
@@ -227,18 +251,11 @@ function staticServices(
 ): NextStopService[] {
   const best = new Map<string, NextStopService>();
   for (const route of routes) {
-    const patterns = PATTERNS_BY_ROUTE.get(route.id);
-    if (!patterns) continue;
-    const position = stopPositionAlong(route.stops, stopId);
-    if (position === null) continue;
+    const legs = patternLegs(route, stopId);
     for (const dayOffset of [0, 1]) {
       const kind = dayKind((day + dayOffset) % 7);
-      for (const pattern of patterns) {
+      for (const { pattern, fraction, origin, destination } of legs) {
         if (!pattern.days.includes(kind)) continue;
-        const fraction = pattern.direction === 'forward' ? position : 1 - position;
-        // En su estación terminal el tren llega, no sale hacia ningún lado.
-        if (fraction >= 1) continue;
-        const [origin, destination] = splitDirectionLabel(pattern.directionLabel);
         for (const [start, duration] of expandFrequencyWindow(pattern)) {
           const departure = start + dayOffset * DAY_MIN;
           const pass = departure + Math.round(fraction * duration);
@@ -266,11 +283,15 @@ const LAST_SERVICES_FROM_MIN = 20 * 60;
 const LAST_SERVICES_SOON_MIN = 90;
 
 export interface LastStopServices {
-  /** La última de hoy de cada recorrido y sentido que todavía no pasa, por hora. */
+  /**
+   * Las últimas de hoy que se listan, por hora: desde las 20:00 del día de
+   * servicio, todas las que todavía no pasan; antes, solo las que pasan
+   * dentro de 90 min.
+   */
   pending: NextStopService[];
   /** Recorridos y sentidos cuya última de hoy ya pasó. */
   passed: number;
-  /** Desde las 20:00 del día de servicio, o con una última a 90 min o menos. */
+  /** Desde las 20:00 del día de servicio, o antes si queda alguna en `pending`. */
   show: boolean;
 }
 
@@ -320,7 +341,7 @@ export function getLastStopServices(input: {
     const route = routesById.get(routeId);
     if (!route) continue;
     const direction = route.directions?.find((d) => d.headsign === headsign);
-    if (direction && (endsAt(direction.stops, input.stopId) || operatorRunsDay(routeId, direction, day))) continue;
+    if (windowSkipped(routeId, direction, input.stopId, day)) continue;
     keepLatest(
       latest,
       `${routeId}|${headsign}`,
@@ -340,13 +361,10 @@ export function getLastStopServices(input: {
   }
 
   for (const route of input.routes) {
-    for (const timetable of operatorTimetablesOfRoute(route.id)) {
+    for (const { timetable, direction, fraction } of operatorLegs(route, input.stopId)) {
       if (!timetable.days.includes(dayKind(day))) continue;
-      const direction = route.directions?.find((d) => scheduleKeyOf(route.id, d) === timetable.scheduleKey);
-      if (!direction || endsAt(direction.stops, input.stopId)) continue;
-      const fraction = stopPositionAlong(direction.stops, input.stopId);
-      const last = fraction === null ? null : latestPass(timetable.trips, fraction);
-      if (fraction === null || !last) continue;
+      const last = latestPass(timetable.trips, fraction);
+      if (!last) continue;
       keepLatest(
         latest,
         `${route.id}|${direction.headsign}`,
@@ -363,14 +381,10 @@ export function getLastStopServices(input: {
       );
     }
 
-    const position = stopPositionAlong(route.stops, input.stopId);
-    if (position === null) continue;
-    for (const pattern of PATTERNS_BY_ROUTE.get(route.id) ?? []) {
+    for (const { pattern, fraction, origin, destination } of patternLegs(route, input.stopId)) {
       if (!pattern.days.includes(dayKind(day))) continue;
-      const fraction = pattern.direction === 'forward' ? position : 1 - position;
-      const last = fraction < 1 ? latestPass(expandFrequencyWindow(pattern), fraction) : null;
+      const last = latestPass(expandFrequencyWindow(pattern), fraction);
       if (!last) continue;
-      const [origin, destination] = splitDirectionLabel(pattern.directionLabel);
       keepLatest(
         latest,
         `${route.id}|${pattern.direction}`,
@@ -392,11 +406,9 @@ export function getLastStopServices(input: {
   const pending = all
     .filter((s) => s.scheduledMin + shift >= nowMin)
     .sort((a, b) => a.scheduledMin - b.scheduledMin || a.routeId.localeCompare(b.routeId));
-  return {
-    pending,
-    passed: all.length - pending.length,
-    show: nowMin >= LAST_SERVICES_FROM_MIN || pending.some((s) => s.minutesUntil <= LAST_SERVICES_SOON_MIN),
-  };
+  const evening = nowMin >= LAST_SERVICES_FROM_MIN;
+  const listed = evening ? pending : pending.filter((s) => s.minutesUntil <= LAST_SERVICES_SOON_MIN);
+  return { pending: listed, passed: all.length - pending.length, show: evening || listed.length > 0 };
 }
 
 export function getNextStopServices(input: {

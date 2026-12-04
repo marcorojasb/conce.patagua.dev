@@ -636,7 +636,7 @@ async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; tex
   );
 }
 
-step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fuente, a las 10:00 no, de madrugada la próxima', async () => {
+step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fuente, a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 21:00');
@@ -661,6 +661,13 @@ step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fue
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
     if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
+  });
+  // 07:10: antes de las 20:00 solo las que pasan dentro de 90 min (la 11M a las 08:35), no las de la noche.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T07:10:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 07:10');
+    const rows = await lastServiceRows(page);
+    const far = rows.filter((row) => row.minutes > 7 * 60 + 10 + 90);
+    if (rows.length > 2 || far.length > 0) fail(`At 07:10 "Últimas de hoy" lists ${rows.length} rows: ${rows.map((r) => r.text).join(' | ')}`);
   });
   // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {

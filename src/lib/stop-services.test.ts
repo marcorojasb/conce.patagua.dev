@@ -355,9 +355,22 @@ describe('últimas de hoy', () => {
         windows: [['gtfs-route-835', HEADSIGN_10A, 0, 360, last, 15, 9]],
         now: new Date('2026-05-18T10:00:00-04:00'),
       });
-    expect(at10(690).show).toBe(true); // 11:30
-    expect(at10(691).show).toBe(false);
-    expect(at10(691).pending).toHaveLength(1);
+    expect(at10(690)).toMatchObject({ pending: [{ scheduledMin: 690 }], show: true }); // 11:30
+    expect(at10(691)).toEqual({ pending: [], passed: 0, show: false });
+  });
+
+  it('antes de las 20:00 lista solo las que pasan dentro de 90 min, no las de la noche', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [
+        ['gtfs-route-835', HEADSIGN_10A, 0, 360, 690, 15, 23], // termina 11:30
+        ['gtfs-route-835', HEADSIGN_10N, 0, 380, 1320, 20, 48], // termina 22:00
+      ],
+      now: new Date('2026-05-18T10:00:00-04:00'),
+    });
+    expect(lasts.pending.map((s) => s.scheduledMin)).toEqual([690]);
+    expect(lasts.show).toBe(true);
   });
 
   it('de madrugada «hoy» sigue siendo el día anterior hasta las 04:00', () => {
@@ -375,8 +388,10 @@ describe('últimas de hoy', () => {
     });
     // Martes 03:00: ya pasó; sigue la sección para decirlo.
     expect(at('2026-05-19T03:00:00-04:00')).toEqual({ pending: [], passed: 1, show: true });
-    // Martes 05:00: ya es el martes, cuya última es a las 22:00.
-    expect(at('2026-05-19T05:00:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320 }], passed: 0, show: false });
+    // Martes 05:00: ya es el martes, cuya última (22:00) queda lejos.
+    expect(at('2026-05-19T05:00:00-04:00')).toEqual({ pending: [], passed: 0, show: false });
+    // Martes 20:10: desde las 20:00 se lista aunque falte más de 90 min.
+    expect(at('2026-05-19T20:10:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320, minutesUntil: 110 }], show: true });
   });
 
   it('una ventana de un solo viaje después de las 04:00 del día siguiente no es una última de hoy', () => {
