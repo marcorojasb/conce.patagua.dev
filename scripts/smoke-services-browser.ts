@@ -346,6 +346,9 @@ async function waitForUrl(page: Page, test: (url: URL) => boolean, label: string
 
 const param = (url: URL, key: string) => url.searchParams.get(key);
 
+/** Texto tal cual dentro de una RegExp. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function vehicleCanvas(page: Page): Locator {
   return page.locator('canvas.vehicle-canvas');
 }
@@ -825,6 +828,66 @@ step('S16 paradero de enfrente: 20318 (hacia Concepción) lleva al 20317 (hacia 
     await visible(page.getByRole('button', { name: /Al frente: Camino el Patagual hacia concepción/ }), '20317 points back to 20318');
     await page.goBack();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20318', 'Back returns to 20318 in one step');
+  }),
+);
+
+// Con «Ambos», Recorrido muestra cada sentido plegable (el primero abierto) sin
+// tocar la URL ni el historial; la flota real de la DTPR va en su propio tile.
+const stopNameOf = (directionId: 0 | 1, index: number) => {
+  const id = ROUTE_30QE.directions?.[directionId]?.stopIds?.[index];
+  const name = GTFS_STOPS.find((stop) => stop.id === id)?.name;
+  if (!name) throw new Error(`30QE has no named stop ${index} in direction ${directionId}`);
+  return name;
+};
+
+step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 muestra su flota', () =>
+  withSession({ url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
+    const sheet = surface(page);
+    await visible(page.getByRole('group', { name: 'Sentido' }).getByRole('button', { name: 'Ambos', pressed: true }), '"Ambos" pressed');
+    const outbound = sheet.locator('[data-stops-direction="30Q"]');
+    const inbound = sheet.locator('[data-stops-direction="30E"]');
+    await visible(outbound.getByRole('button', { name: new RegExp(literal(stopNameOf(0, 2))) }), '30Q stops listed with "Ambos"');
+    if (await inbound.getByRole('button', { name: new RegExp(literal(stopNameOf(1, 2))) }).first().isVisible()) {
+      fail('The second direction should start folded.');
+    }
+    if ((await sheet.getByText(/El mapa muestra los dos sentidos/).count()) > 0) fail('"Ambos" still asks to pick a direction.');
+    const before = { length: await page.evaluate(() => history.length), url: page.url() };
+    await inbound.locator(':scope > summary').click();
+    await visible(inbound.getByRole('button', { name: new RegExp(literal(stopNameOf(1, 2))) }), '30E stops after unfolding');
+    await outbound.locator(':scope > summary').click();
+    await gone(outbound.getByRole('button', { name: new RegExp(literal(stopNameOf(0, 2))) }), '30Q stops folded');
+    const after = { length: await page.evaluate(() => history.length), url: page.url() };
+    if (after.length !== before.length || after.url !== before.url) {
+      fail(`Folding directions touched the history: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    }
+    if (new URL(after.url).searchParams.has('dir')) fail(`"Ambos" should keep the URL without dir, got ${after.url}`);
+
+    await goto(page, '/?route=401');
+    await surfaceWith(page, /Flota\s+65 buses\s+compartida con 401Y, 411 y 421/, '401 fleet tile with the DTPR figure');
+  }),
+);
+
+// El programa se nombra una vez por pestaña: en Info, en el tile Frecuencia
+// con «¿Por qué?»; en Horarios, en un solo aviso. «Ahora» no proyecta una
+// salida del intervalo fijo, y el calendario vencido queda a la vista.
+step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /Ahora\s+En servicio\s+última \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
+    const info = await sheet.innerText();
+    if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
+    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué?".');
+    await visible(sheet.locator('[data-about-data] > summary').filter({ hasText: /calendario vencido/ }), 'expired calendar in the summary');
+    const why = sheet.getByRole('button', { name: '¿Por qué?' });
+    await why.click();
+    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué?" does not report aria-expanded="true".');
+    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué?"');
+
+    await page.getByRole('tab', { name: 'Horarios' }).click();
+    await surfaceWith(page, /programa cada 5 min/, '30QE schedule by direction');
+    if ((await sheet.locator('[data-schedule-program]').count()) !== 1) fail('Expected exactly one [data-schedule-program].');
+    const mentions = (await sheet.innerText()).match(/es un programa, no un itinerario/g)?.length ?? 0;
+    if (mentions !== 1) fail(`30QE Horarios names the program ${mentions} times (expected 1).`);
   }),
 );
 
@@ -1573,7 +1636,6 @@ const FUTURE_PROJECT = FUTURE_PROJECTS[0];
 // El smoke corre en claro: el color del trazado en el canvas es el del tema claro.
 const FUTURE_COLOR = FUTURE_PROJECT_COLOR.light[FUTURE_PROJECT.mode];
 // La ficha muestra el tipo de respaldo y el comienzo de la etiqueta del acto.
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FUTURE_ACT = new RegExp(
   `${literal(FUTURE_BACKING_LABEL[FUTURE_PROJECT.backing])}[\\s\\S]*${literal(FUTURE_PROJECT.act.label.slice(0, 40))}`,
 );

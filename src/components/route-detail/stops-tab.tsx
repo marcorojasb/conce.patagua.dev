@@ -1,12 +1,13 @@
 import { AlertTriangle, ChevronRight, Info } from 'lucide-react';
+import { useState } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DirectionSign } from '@/components/route-detail/direction-group';
-import { formatKm, stopsNoun, type DirectionView } from '@/components/route-detail/schedule-data';
+import { formatKm, type DirectionView } from '@/components/route-detail/schedule-data';
 import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
-import type { Route } from '@/types/transport';
+import type { Route, Stop } from '@/types/transport';
 
 export function StopsTab({
   route,
@@ -18,7 +19,7 @@ export function StopsTab({
 }: {
   route: Route;
   directions: DirectionView[];
-  /** null con "Ambos" en una micro de dos sentidos: se pide elegir uno. */
+  /** null con "Ambos" en una micro de dos sentidos: un desplegable por sentido. */
   activeKey: string | null;
   onPickDirection: (key: string) => void;
   routeKm: number;
@@ -29,7 +30,6 @@ export function StopsTab({
   const patterns = directions.filter((d) => d.directionId === null);
   const stops = direction?.stops ?? (directions.length === 0 ? route.stops : []);
   const km = direction?.km ?? routeKm;
-  const last = stops.length - 1;
   const place = route.type === 'biotren' ? 'una estación' : 'un paradero';
 
   return (
@@ -55,30 +55,14 @@ export function StopsTab({
       )}
 
       {!direction && directions.length > 1 ? (
-        <section aria-label="Elegir sentido">
-          <p className="mb-2 text-[12px] leading-snug text-muted-foreground">
-            El mapa muestra los dos sentidos. Elige uno para ver sus paraderos en orden (el mapa
-            dibuja solo ese).
-          </p>
-          <ul className="divide-y">
-            {directions.map((d) => (
-              <li key={d.key}>
-                <button
-                  type="button"
-                  onClick={() => onPickDirection(d.key)}
-                  className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
-                >
-                  <div className="min-w-0 flex-1">
-                    <DirectionSign route={route} direction={d} className="text-sm font-medium" />
-                    <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                      {d.stops.length} {stopsNoun(route, d.stops.length)} · {formatKm(d.km)}
-                    </div>
-                  </div>
-                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                </button>
-              </li>
+        // "Ambos": el mapa sigue con los dos sentidos y la URL sin `dir`.
+        <section aria-label={route.type === 'biotren' ? 'Estaciones por sentido' : 'Paraderos por sentido'}>
+          <p className="mb-1 text-[11px] text-muted-foreground">Toca {place} para ver su ficha.</p>
+          <div className="divide-y">
+            {directions.map((d, i) => (
+              <DirectionStops key={d.key} route={route} direction={d} defaultOpen={i === 0} onSelectStop={onSelectStop} />
             ))}
-          </ul>
+          </div>
         </section>
       ) : stops.length === 0 ? (
         <Notice icon={<Info />}>
@@ -99,57 +83,91 @@ export function StopsTab({
             {route.directions?.length === 1 && 'El GTFS oficial publica un solo sentido. '}
             Toca {place} para ver su ficha.
           </p>
-          <ol style={routeColorVars(route.color)}>
-            {stops.map((stop, i) => {
-              const endpoint = i === 0 ? 'Origen' : i === last ? 'Destino' : null;
-              return (
-                <li key={`${stop.id}-${i}`} className="relative">
-                  {i < last && (
-                    <span
-                      aria-hidden
-                      className="absolute left-[13px] top-4 h-full w-0.5 bg-[var(--route)] opacity-45 dark:bg-[var(--route-dark)]"
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onSelectStop(stop.id)}
-                    className="relative flex min-h-10 w-full items-start gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-ring md:min-h-0"
-                  >
-                    <span className="flex w-4 shrink-0 justify-center pt-1" aria-hidden>
-                      <span
-                        className={cn(
-                          'rounded-full border-2 border-[color:var(--route)] dark:border-[color:var(--route-dark)]',
-                          endpoint
-                            ? 'size-3.5 -mt-px bg-[var(--route)] dark:bg-[var(--route-dark)]'
-                            : 'size-3 bg-background',
-                        )}
-                      />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      {endpoint && (
-                        <span className="block text-[11px] text-muted-foreground">
-                          {endpoint}
-                        </span>
-                      )}
-                      <span
-                        className={cn(
-                          'block text-sm leading-tight',
-                          endpoint ? 'font-semibold' : 'font-medium',
-                        )}
-                      >
-                        {stop.name}
-                      </span>
-                    </span>
-                    <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                      {i + 1}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <StopList route={route} stops={stops} onSelectStop={onSelectStop} />
         </section>
       )}
     </div>
+  );
+}
+
+/** Un sentido plegable con sus paraderos (Recorrido con "Ambos"); plegarlo no toca la URL ni el mapa. */
+function DirectionStops({
+  route,
+  direction,
+  defaultOpen,
+  onSelectStop,
+}: {
+  route: Route;
+  direction: DirectionView;
+  defaultOpen: boolean;
+  onSelectStop: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="py-1"
+      data-stops-direction={direction.code}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-2 focus-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden
+          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+        />
+        <DirectionSign route={route} direction={direction} className="min-w-0 flex-1 text-sm font-semibold" />
+        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
+          {direction.stops.length} · {formatKm(direction.km)}
+        </span>
+      </summary>
+      <StopList route={route} stops={direction.stops} onSelectStop={onSelectStop} />
+    </details>
+  );
+}
+
+/** Paraderos en orden, unidos por la línea del recorrido. */
+function StopList({ route, stops, onSelectStop }: { route: Route; stops: Stop[]; onSelectStop: (id: string) => void }) {
+  const last = stops.length - 1;
+  return (
+    <ol style={routeColorVars(route.color)}>
+      {stops.map((stop, i) => {
+        const endpoint = i === 0 ? 'Origen' : i === last ? 'Destino' : null;
+        return (
+          <li key={`${stop.id}-${i}`} className="relative">
+            {i < last && (
+              <span
+                aria-hidden
+                className="absolute left-[13px] top-4 h-full w-0.5 bg-[var(--route)] opacity-45 dark:bg-[var(--route-dark)]"
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => onSelectStop(stop.id)}
+              className="relative flex min-h-10 w-full items-start gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-ring md:min-h-0"
+            >
+              <span className="flex w-4 shrink-0 justify-center pt-1" aria-hidden>
+                <span
+                  className={cn(
+                    'rounded-full border-2 border-[color:var(--route)] dark:border-[color:var(--route-dark)]',
+                    endpoint
+                      ? 'size-3.5 -mt-px bg-[var(--route)] dark:bg-[var(--route-dark)]'
+                      : 'size-3 bg-background',
+                  )}
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                {endpoint && <span className="block text-[11px] text-muted-foreground">{endpoint}</span>}
+                <span className={cn('block text-sm leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
+                  {stop.name}
+                </span>
+              </span>
+              <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                {i + 1}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

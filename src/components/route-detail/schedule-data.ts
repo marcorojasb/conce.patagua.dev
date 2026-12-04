@@ -1,3 +1,4 @@
+import type { KnownFleet } from '@/data/fleets';
 import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
@@ -175,4 +176,60 @@ export function pathKilometers(path: LatLngTuple[]): number {
 export function stopsNoun(route: Route, count: number): string {
   if (route.type === 'biotren') return count === 1 ? 'estación' : 'estaciones';
   return count === 1 ? 'paradero' : 'paraderos';
+}
+
+/** Tile «Ahora» de Info: valor y detalle, cada uno en una línea. */
+export interface NowStatus {
+  value: string;
+  detail: string;
+}
+
+/**
+ * Qué dice «Ahora». Solo una lista de salidas una a una (la del operador o el
+ * itinerario de EFE) permite nombrar la próxima; con el programa del GTFS se
+ * dice hasta qué hora sale, nunca una salida proyectada de un intervalo fijo.
+ */
+export function nowStatus({
+  operatingNow,
+  listed,
+  last,
+  next,
+  today,
+}: {
+  operatingNow: boolean;
+  /** Hoy rige una lista de salidas: la del operador o el itinerario de EFE. */
+  listed: boolean;
+  /** Última salida del día de servicio de hoy (puede pasar de 1440). */
+  last: number | null;
+  next: NextDeparture | null;
+  today: number;
+}): NowStatus {
+  const nextLabel = next ? formatNext(next, today) : null;
+  if (!operatingNow) {
+    return { value: 'Sin servicio', detail: nextLabel ? `vuelve ${nextLabel}` : 'sin salidas programadas' };
+  }
+  const value = !next || next.dayOffset > 0 ? 'Últimos viajes' : 'En servicio';
+  if (listed) return { value, detail: next && next.dayOffset === 0 ? `próxima ${nextLabel}` : 'sin más salidas hoy' };
+  return { value, detail: last !== null ? `última ${formatServiceClock(last)}` : 'según el programa' };
+}
+
+const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
+
+/**
+ * Detalle del tile Flota: qué cuenta la cifra, si la ficha lo dice, y con qué
+ * otros servicios se comparte, para que no se lea como la flota propia.
+ */
+export function fleetDetail(
+  fleet: KnownFleet,
+  routeId: string,
+  codeOf: (routeId: string) => string | undefined,
+): string {
+  const measure =
+    fleet.measure === 'total' ? 'total con reserva' : fleet.measure === 'minimum' ? 'mínima, sin reserva' : null;
+  const others = [
+    ...fleet.routeIds.filter((id) => id !== routeId).flatMap((id) => codeOf(id) ?? []),
+    ...(fleet.sharedOutsideGtfs ?? []).map((code) => `${code} (fuera del GTFS)`),
+  ];
+  const shared = others.length > 0 ? `compartida con ${LIST.format(others)}` : null;
+  return [measure, shared].filter(Boolean).join(' · ');
 }

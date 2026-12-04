@@ -1,13 +1,17 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import {
+  fleetDetail,
   formatHeadway,
   formatProgramHeadway,
   formatRange,
+  nowStatus,
   routeDirections,
   scheduleForRoute,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
+import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
+import { routePillCode } from '@/lib/route-labels';
 import { summarizeDay, summarizeProgramDay } from '@/lib/route-schedule-summary';
 import { loadScheduleIndex } from '@/realtime/schedule-index';
 import type { Route, RouteSchedule } from '@/types/transport';
@@ -100,5 +104,82 @@ describe('formateadores de la ficha', () => {
     expect(formatProgramHeadway({ headwayMin: 15, headwayMax: 30, first: 0, last: 0 })).toBe('cada 15–30 min');
     expect(formatRange(390, 1385)).toBe('06:30–23:05');
     expect(formatRange(null, 1385)).toBeNull();
+  });
+});
+
+describe('tile «Ahora»', () => {
+  const at = (minutes: number, dayOffset = 0) => ({ minutes, dayOffset });
+
+  it('con el programa del GTFS dice hasta qué hora sale, nunca una «próxima»', () => {
+    const base = { listed: false, last: 1308, today: MONDAY };
+    expect(nowStatus({ ...base, operatingNow: true, next: at(515) })).toEqual({
+      value: 'En servicio',
+      detail: 'última 21:48',
+    });
+    expect(nowStatus({ ...base, operatingNow: true, next: at(348, 1) })).toEqual({
+      value: 'Últimos viajes',
+      detail: 'última 21:48',
+    });
+    expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('según el programa');
+    for (const next of [at(515), at(348, 1), null]) {
+      for (const operatingNow of [true, false]) {
+        expect(nowStatus({ ...base, operatingNow, next }).detail).not.toMatch(/próxima/);
+      }
+    }
+  });
+
+  it('con la lista del operador o el itinerario de EFE nombra la próxima', () => {
+    const base = { listed: true, last: 1385, today: MONDAY };
+    expect(nowStatus({ ...base, operatingNow: true, next: at(515) })).toEqual({
+      value: 'En servicio',
+      detail: 'próxima 08:35',
+    });
+    expect(nowStatus({ ...base, operatingNow: true, next: at(375, 1) })).toEqual({
+      value: 'Últimos viajes',
+      detail: 'sin más salidas hoy',
+    });
+  });
+
+  it('fuera de horario dice cuándo vuelve', () => {
+    expect(nowStatus({ operatingNow: false, listed: false, last: 1308, next: at(348), today: MONDAY })).toEqual({
+      value: 'Sin servicio',
+      detail: 'vuelve 05:48',
+    });
+    expect(nowStatus({ operatingNow: false, listed: true, last: null, next: at(375, 1), today: MONDAY }).detail).toBe(
+      'vuelve mañana 06:15',
+    );
+    expect(nowStatus({ operatingNow: false, listed: false, last: null, next: null, today: MONDAY }).detail).toBe(
+      'sin salidas programadas',
+    );
+  });
+});
+
+describe('tile Flota', () => {
+  const codeOf = (id: string) => {
+    const route = routes.ROUTES_BY_ID.get(id);
+    return route ? routePillCode(route) : undefined;
+  };
+  const fleetOf = (code: string): KnownFleet => {
+    const fleet = knownFleetOfRoute(routeOf(code).id);
+    if (!fleet) throw new Error(`${code} sin flota conocida`);
+    return fleet;
+  };
+
+  it('la 401 comparte sus 65 buses con las otras tres de Tomé', () => {
+    const fleet = fleetOf('401');
+    expect(fleet.buses).toBe(65);
+    expect(fleetDetail(fleet, routeOf('401').id, codeOf)).toBe('compartida con 401Y, 411 y 421');
+  });
+
+  it('la 201 la comparte con la 201-AU', () => {
+    expect(fleetDetail(fleetOf('201'), routeOf('201').id, codeOf)).toBe('compartida con 201-AU');
+  });
+
+  it('dice si la cifra es la total con reserva o la mínima, y lo que comparte fuera del GTFS', () => {
+    expect(fleetDetail(fleetOf('11C'), routeOf('11C').id, codeOf)).toMatch(/^total con reserva · compartida con /);
+    const un80 = fleetDetail(fleetOf('80H'), routeOf('80H').id, codeOf);
+    expect(un80).toMatch(/^mínima, sin reserva · compartida con /);
+    expect(un80).toMatch(/ y 80BV \(fuera del GTFS\)$/);
+    expect(un80).not.toMatch(/80H/);
   });
 });

@@ -22,6 +22,13 @@ export interface KnownFleet {
   /** Recorridos del GTFS que comparten la flota (código en comentario). */
   routeIds: readonly string[];
   buses: number;
+  /**
+   * Qué cuenta la cifra cuando la ficha lo dice: la flota total, con la
+   * sobreflota (reserva), o la mínima del programa normal. Sin dato, no se dice.
+   */
+  measure?: 'total' | 'minimum';
+  /** Servicios que comparten la flota y no están en el GTFS ("80BV"). */
+  sharedOutsideGtfs?: readonly string[];
   sourceLabel: string;
   sourceUrl: string;
 }
@@ -67,6 +74,7 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
     // Flota total con la reserva: la ficha imprime mínima 59, sobreflota 7 y
     // total 68 (no suman; se usa el total impreso).
     buses: 68,
+    measure: 'total',
     sourceLabel: 'DTPR · ficha de modificación del programa UN11 (sep-2026)',
     sourceUrl: 'https://dtpr.gob.cl/wp-content/uploads/2026/09/UN11-FICHA-MODIFICACION-2026-09.pdf',
   },
@@ -81,6 +89,7 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
     ],
     // Flota total con la reserva: 52 de flota mínima + 11 de sobreflota.
     buses: 63,
+    measure: 'total',
     sourceLabel: 'DTPR · ficha de recepción UN63 (jun-2026)',
     sourceUrl: 'https://dtpr.gob.cl/wp-content/uploads/2026/06/FICHA-DE-RECEPCION-UN63-JUNIO-2026.pdf',
   },
@@ -100,6 +109,8 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
     // y la 80BV, que no está en el GTFS. La 80TC (tampoco en el GTFS) suma 9:
     // 106 en total.
     buses: 97,
+    measure: 'minimum',
+    sharedOutsideGtfs: ['80BV'],
     sourceLabel: 'DTPR · ficha de modificación del programa UN80 (sep-2026)',
     sourceUrl: 'https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf',
   },

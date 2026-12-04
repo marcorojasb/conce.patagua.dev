@@ -1,30 +1,33 @@
 import { ChevronRight, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusDot } from '@/components/ui/status-dot';
-import { programNote, ScheduleError, SourceNote } from '@/components/route-detail/data-notes';
+import { AboutData, PROGRAM_SENTENCE, ScheduleError } from '@/components/route-detail/data-notes';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { FareCard } from '@/components/route-detail/fare-card';
 import {
   DAY_NAMES,
-  formatHeadway,
+  fleetDetail,
   formatKm,
-  formatNext,
   formatProgramHeadway,
   formatRange,
   groupOfDay,
+  nowStatus,
+  PATTERNS_BY_ROUTE,
   stopsNoun,
   type DirectionView,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
+import { knownFleetOfRoute } from '@/data/fleets';
+import { ROUTES_BY_ID } from '@/data/routes';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
+import { routePillCode } from '@/lib/route-labels';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
-import { formatServiceClock } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 
@@ -54,11 +57,7 @@ export function InfoTab({
       <StatTile
         label="Recorrido"
         value={`${route.stops.length} ${stopsNoun(route, route.stops.length)}`}
-        detail={
-          (route.directions?.length ?? 0) > 1
-            ? 'distintos, en ambos sentidos'
-            : formatKm(directions[0]?.km ?? routeKm)
-        }
+        detail={(route.directions?.length ?? 0) > 1 ? 'ambos sentidos' : formatKm(directions[0]?.km ?? routeKm)}
       />
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
@@ -148,7 +147,7 @@ export function InfoTab({
 
       <FareCard route={route} now={now} onShowRecharge={onShowRecharge} />
 
-      <SourceNote route={route} schedule={schedule} />
+      <AboutData route={route} schedule={schedule} now={now} />
     </div>
   );
 }
@@ -164,6 +163,8 @@ function TodayCards({
   now: Date;
   routeCard: ReactNode;
 }) {
+  const [whyOpen, setWhyOpen] = useState(false);
+  const whyId = useId();
   const summary = summarizeToday(data.all, now);
   const operatorToday = data.operatorTimetables.some((t) => t.days.includes(groupOfDay(summary.day)));
   // Misma regla que el punto "operando ahora" de la barra lateral y la ficha
@@ -173,24 +174,13 @@ function TodayCards({
   const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
   const range = program ? formatRange(program.first, program.last) : formatRange(summary.first, summary.last);
   const bothWays = data.byDirection.size > 1;
-  const next = summary.nextDeparture ? formatNext(summary.nextDeparture, summary.day) : null;
-
-  let nowValue: string;
-  let nowDetail: string;
-  if (operatingNow && summary.nextDeparture && summary.nextDeparture.dayOffset > 0) {
-    nowValue = 'Últimos viajes';
-    nowDetail = next ? `próxima salida ${next}` : 'sin más salidas';
-  } else if (operatingNow && program) {
-    nowValue = 'En servicio';
-    nowDetail = `última salida ${formatServiceClock(program.last)}`;
-  } else if (operatingNow) {
-    nowValue = summary.headwayNow ? `cada ~${formatHeadway(summary.headwayNow)}` : 'En servicio';
-    nowDetail = next ? `próxima ${next}` : 'sin más salidas';
-    if (summary.headwayNow && bothWays) nowDetail = `por sentido · ${nowDetail}`;
-  } else {
-    nowValue = 'Sin servicio';
-    nowDetail = next ? `próxima ${next}` : 'sin salidas programadas';
-  }
+  const status = nowStatus({
+    operatingNow,
+    listed: !program && (operatorToday || (PATTERNS_BY_ROUTE.has(route.id) && !data.estimated)),
+    last: program ? program.last : summary.last,
+    next: summary.nextDeparture,
+    today: summary.day,
+  });
 
   const nowTile = (
     <StatTile
@@ -200,8 +190,20 @@ function TodayCards({
           Ahora
         </span>
       }
-      value={nowValue}
-      detail={nowDetail}
+      value={status.value}
+      detail={status.detail}
+    />
+  );
+  const fleet = knownFleetOfRoute(route.id);
+  const fleetTile = fleet && (
+    <StatTile
+      className="col-span-2"
+      label="Flota"
+      value={`${fleet.buses} buses`}
+      detail={fleetDetail(fleet, route.id, (id) => {
+        const other = ROUTES_BY_ID.get(id);
+        return other ? routePillCode(other) : undefined;
+      })}
     />
   );
 
@@ -212,22 +214,41 @@ function TodayCards({
         <div className="grid grid-cols-2 gap-2">
           <StatTile label="Horario" value={range} detail="ventana del programa" />
           <StatTile
-            label="Frecuencia"
+            label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
             value={formatProgramHeadway(program)}
-            detail={bothWays ? 'programa oficial, por sentido' : 'programa oficial DTPR'}
+            detail={
+              <>
+                según el programa{' '}
+                <button
+                  type="button"
+                  aria-expanded={whyOpen}
+                  aria-controls={whyOpen ? whyId : undefined}
+                  onClick={() => setWhyOpen((open) => !open)}
+                  className="whitespace-nowrap rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground focus-ring"
+                >
+                  ¿Por qué?
+                </button>
+              </>
+            }
           />
           {nowTile}
           {routeCard}
+          {fleetTile}
         </div>
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">{programNote(route)}</p>
+        {whyOpen && (
+          <p id={whyId} className="mt-2 text-[12px] leading-snug text-muted-foreground">
+            {PROGRAM_SENTENCE}
+          </p>
+        )}
       </div>
     );
   }
 
   let departuresDetail: string;
-  if (operatorToday) departuresDetail = bothWays ? 'según el operador, 2 sentidos' : 'según el operador';
-  else if (data.estimated) departuresDetail = bothWays ? 'estimadas, 2 sentidos' : 'estimadas hoy';
-  else departuresDetail = bothWays ? 'en ambos sentidos' : 'programadas hoy';
+  if (operatorToday) departuresDetail = 'según el operador';
+  else if (data.estimated) departuresDetail = 'estimadas hoy';
+  else if (route.type === 'biotren') departuresDetail = 'itinerario de EFE';
+  else departuresDetail = 'programadas hoy';
 
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -236,9 +257,10 @@ function TodayCards({
         value={range ?? 'Sin servicio'}
         detail={range ? 'primera y última salida' : 'no hay salidas hoy'}
       />
-      <StatTile label="Salidas" value={summary.departures} detail={departuresDetail} />
+      <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
       {nowTile}
       {routeCard}
+      {fleetTile}
     </div>
   );
 }

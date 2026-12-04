@@ -5,7 +5,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
-import { programNote, ScheduleError, SourceNote } from '@/components/route-detail/data-notes';
+import { AboutData, programNote, ScheduleError } from '@/components/route-detail/data-notes';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { HourlyChart } from '@/components/route-detail/hourly-chart';
 import {
@@ -68,7 +68,7 @@ export function ScheduleTab({
           No hay horario abierto para este recorrido: los datos que usa el visor no
           incluyen sus viajes programados ni una frecuencia publicada.
         </Notice>
-        <SourceNote route={route} schedule={schedule} />
+        <AboutData route={route} schedule={schedule} now={now} />
       </div>
     );
   }
@@ -81,6 +81,11 @@ export function ScheduleTab({
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
   const dayLabel = isToday ? `hoy, ${DAY_NAMES[day]}` : DAY_NAMES[day];
   const scheduledDirections = directions.filter((d) => data.byDirection.has(d.key));
+  // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por sentido.
+  const showTotals = !isToday || scheduledDirections.length === 0;
+  const operatorSources = [
+    ...new Set(data.operatorTimetables.filter((t) => t.days.includes(group)).map((t) => t.sourceLabel)),
+  ];
 
   return (
     <div className="space-y-4">
@@ -106,39 +111,38 @@ export function ScheduleTab({
         <Notice icon={<Info />}>Sin salidas el {DAY_NAMES[day]}.</Notice>
       ) : (
         <>
-          {program ? (
-            // Programa a intervalo fijo: ventana y frecuencia, sin conteo ni gráfico por hora.
-            <div className="grid grid-cols-3 gap-2">
-              <StatTile compact label="Primera" value={formatServiceClock(program.first)} />
-              <StatTile compact label="Última" value={formatServiceClock(program.last)} />
-              <StatTile compact label="Frecuencia" value={formatProgramHeadway(program)} />
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <StatTile compact label="Primera" value={formatServiceClock(summary.first ?? 0)} />
-              <StatTile compact label="Última" value={formatServiceClock(summary.last ?? 0)} />
-              <StatTile compact label="Salidas" value={summary.departures} />
-              <StatTile
-                compact
-                label="Intervalo"
-                value={summary.medianHeadway ? `~${formatHeadway(summary.medianHeadway)}` : '—'}
-              />
-            </div>
-          )}
+          {showTotals &&
+            (program ? (
+              // Programa a intervalo fijo: ventana y frecuencia, sin conteo ni gráfico por hora.
+              <div className="grid grid-cols-3 gap-2">
+                <StatTile compact label="Primera" value={formatServiceClock(program.first)} />
+                <StatTile compact label="Última" value={formatServiceClock(program.last)} />
+                <StatTile compact label="Frecuencia" value={formatProgramHeadway(program)} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <StatTile compact label="Primera" value={formatServiceClock(summary.first ?? 0)} />
+                <StatTile compact label="Última" value={formatServiceClock(summary.last ?? 0)} />
+                <StatTile compact label="Salidas" value={summary.departures} />
+                <StatTile
+                  compact
+                  label="Intervalo"
+                  value={summary.medianHeadway ? `~${formatHeadway(summary.medianHeadway)}` : '—'}
+                />
+              </div>
+            ))}
 
-          {scheduledDirections.length > 1 && (
-            <section aria-label="Por sentido">
-              <SectionLabel aside={dayLabel}>
-                Por sentido
-              </SectionLabel>
-              <ul className="divide-y rounded-md border bg-card">
+          {scheduledDirections.length > 0 && (
+            <section aria-label={scheduledDirections.length > 1 ? 'Por sentido' : 'Sentido'}>
+              <SectionLabel aside={dayLabel}>{scheduledDirections.length > 1 ? 'Por sentido' : 'Sentido'}</SectionLabel>
+              <ul className="-mt-1 divide-y">
                 {scheduledDirections.map((direction) => {
                   const schedules = data.byDirection.get(direction.key) ?? [];
                   const s = summarizeDay(schedules, day);
                   const range = formatRange(s.first, s.last);
                   const directionHeadway = directionProgram(schedules, day)?.headwayMin;
                   return (
-                    <li key={direction.key} className="px-3 py-2">
+                    <li key={direction.key} className="py-2">
                       <DirectionSign
                         route={route}
                         direction={direction}
@@ -182,12 +186,17 @@ export function ScheduleTab({
                 dayName={DAY_NAMES[day]}
                 evenlySpaced={data.estimated || isEvenlySpaced(data.all, day)}
               />
+              {operatorSources.map((source) => (
+                <p key={source} className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
+                  Lista del operador, no el programa del GTFS: {source}.
+                </p>
+              ))}
             </section>
           )}
         </>
       )}
 
-      <SourceNote route={route} schedule={schedule} />
+      <AboutData route={route} schedule={schedule} now={now} />
     </div>
   );
 }
