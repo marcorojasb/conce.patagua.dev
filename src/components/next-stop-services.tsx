@@ -25,33 +25,54 @@ interface Props {
   enabled: boolean;
 }
 
+/** Lo que hace falta para rehacer la foto: el paradero, sus recorridos y sus ventanas. */
+interface Loaded {
+  stopId: string;
+  routes: Route[];
+  windows: StopServiceWindow[] | undefined;
+}
+
 interface State {
   loading: boolean;
   error: string | null;
+  loaded: Loaded | null;
   snapshot: StopServiceSnapshot | null;
   lasts: LastStopServices | null;
 }
 
 type Action =
   | { type: 'loading' }
-  | { type: 'success'; snapshot: StopServiceSnapshot; lasts: LastStopServices }
+  | { type: 'success'; loaded: Loaded; now: Date }
+  | { type: 'tick'; now: Date }
   | { type: 'error'; error: string };
 
 const initialState: State = {
   loading: false,
   error: null,
+  loaded: null,
   snapshot: null,
   lasts: null,
 };
+
+// Con la ficha abierta la foto se rehace cada 30 s: «en 10 min» no se queda
+// atrás de la hora y la regla de las 20:00 de «Últimas de hoy» se vuelve a mirar.
+const REFRESH_MS = 30_000;
+
+function snapshotAt(loaded: Loaded, now: Date): Pick<State, 'snapshot' | 'lasts'> {
+  return { snapshot: getNextStopServices({ ...loaded, now }), lasts: getLastStopServices({ ...loaded, now }) };
+}
 
 function reducer(state: State, action: Action): State {
   if (action.type === 'loading') {
     return { ...state, loading: true, error: null };
   }
   if (action.type === 'success') {
-    return { loading: false, error: null, snapshot: action.snapshot, lasts: action.lasts };
+    return { loading: false, error: null, loaded: action.loaded, ...snapshotAt(action.loaded, action.now) };
   }
-  return { loading: false, error: action.error, snapshot: null, lasts: null };
+  if (action.type === 'tick') {
+    return state.loaded && !state.loading ? { ...state, ...snapshotAt(state.loaded, action.now) } : state;
+  }
+  return { loading: false, error: action.error, loaded: null, snapshot: null, lasts: null };
 }
 
 /** "ahora", "en 12 min", "en 1 h 05 min". */
@@ -70,12 +91,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
     let cancelled = false;
     dispatch({ type: 'loading' });
     const success = (windows: StopServiceWindow[] | undefined) => {
-      const now = new Date();
-      dispatch({
-        type: 'success',
-        snapshot: getNextStopServices({ stopId, routes, windows, now }),
-        lasts: getLastStopServices({ stopId, routes, windows, now }),
-      });
+      dispatch({ type: 'success', loaded: { stopId, routes, windows }, now: new Date() });
     };
     // Solo los paraderos GTFS con micros necesitan el chunk de ventanas.
     if (!stopId.startsWith('gtfs-stop-') || !routes.some((r) => r.id.startsWith('gtfs-route-'))) {
@@ -98,6 +114,12 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
       cancelled = true;
     };
   }, [enabled, stopId, routes]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const id = window.setInterval(() => dispatch({ type: 'tick', now: new Date() }), REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [enabled]);
 
   const services = state.snapshot?.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));

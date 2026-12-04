@@ -680,6 +680,22 @@ step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fue
   });
 });
 
+step('S19 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
+  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
+    const [first] = await lastServiceRows(page);
+    if (!first || first.minutes > 21 * 60 + 10) fail(`Expected a last service by 21:10 at 37477: ${first?.text}`);
+    await page.clock.fastForward('11:00');
+    const deadline = Date.now() + 10_000;
+    let rows = await lastServiceRows(page);
+    while (rows[0] && rows[0].minutes < 21 * 60 + 11 && Date.now() < deadline) {
+      await wait(250);
+      rows = await lastServiceRows(page);
+    }
+    if (rows[0] && rows[0].minutes < 21 * 60 + 11) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
+  }),
+);
+
 /** Horas de la ficha que salen de otra parte (interpoladas desde la cabecera) sin «aprox.» delante. */
 async function unlabelledInterpolated(page: Page): Promise<string[]> {
   return page
