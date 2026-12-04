@@ -14,6 +14,7 @@ import {
   type StopServiceSnapshot,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
+import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
 import type { Route } from '@/types/transport';
 
@@ -59,26 +60,6 @@ function formatWait(minutesUntil: number): string {
   if (minutesUntil < 60) return `en ${minutesUntil} min`;
   const minutes = minutesUntil % 60;
   return `en ${Math.floor(minutesUntil / 60)} h${minutes ? ` ${String(minutes).padStart(2, '0')} min` : ''}`;
-}
-
-/** De dónde sale la hora: dicho tal cual, sin presentar una estimación como dato publicado. */
-function serviceDetail(service: NextStopService, route: Route | undefined): string {
-  if (service.source === 'gtfs-window') {
-    const passes = service.passesInDay ?? 0;
-    if (service.windowEdge === 'first') {
-      return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
-    }
-    if (service.windowEdge === 'last') return 'última pasada del día';
-    return service.headwayMin ? 'en servicio · intervalo según el programa' : 'aprox.';
-  }
-  const published = service.source === 'static-trips';
-  if (service.origin) {
-    const departure = `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)}`;
-    return `${departure} · paso ${published ? 'aprox.' : 'estimado'}`;
-  }
-  if (!published) return 'estimada según frecuencia publicada';
-  // Fuera del Biotrén, la única lista salida por salida es la del operador de la 201.
-  return route?.type === 'biotren' ? 'sale de aquí · itinerario EFE' : 'sale de aquí · lista del operador';
 }
 
 export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
@@ -163,8 +144,9 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
                     <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
                     <span className="truncate">{service.destination}</span>
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    {serviceDetail(service, route)}
+                  {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
+                  <div className="text-[11px] leading-snug text-muted-foreground">
+                    {nextServiceDetail(service, route?.type)}
                   </div>
                 </div>
                 <div className="text-right">
@@ -175,9 +157,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
                     </>
                   ) : (
                     <>
-                      <div className="text-sm font-semibold tabular-nums">
-                        {formatServiceClock(service.scheduledMin)}
-                      </div>
+                      <PassClock service={service} />
                       <div className="text-[11px] tabular-nums text-muted-foreground">
                         {/* Pasada la medianoche y a más de una hora, la primera de mañana. */}
                         {service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil)}
@@ -192,7 +172,7 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
         <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
           Según el programa publicado (GTFS de la DTPR, itinerario de EFE y, de lunes a viernes, la
           lista del operador en la 201), no el GPS. Con la línea en servicio va cada cuánto pasa, no
-          una hora exacta; las marcadas aprox. o estimado se calculan desde la cabecera.
+          una hora exacta; las marcadas aprox. se calculan desde la salida de la cabecera.
         </p>
       </>
     );
@@ -219,18 +199,14 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
   );
 }
 
-/** La fuente de la última, con «aprox.» y la salida desde la cabecera cuando se interpola. */
-function lastDetail(service: NextStopService, route: Route | undefined): string {
-  if (service.source === 'gtfs-window') return 'según el programa';
-  const source =
-    service.source === 'static-frequency'
-      ? 'estimada según frecuencia publicada'
-      : route?.type === 'biotren'
-        ? 'itinerario EFE'
-        : 'lista del operador';
-  return service.origin
-    ? `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)} · ${source}`
-    : source;
+/** La hora de la fila; la que calcula el visor, con «aprox.» en gris delante. */
+function PassClock({ service }: { service: NextStopService }) {
+  return (
+    <div className="text-sm font-semibold tabular-nums">
+      {isApproxPass(service) && <span className="text-[12px] font-normal text-muted-foreground">aprox. </span>}
+      {formatServiceClock(service.scheduledMin)}
+    </div>
+  );
 }
 
 // Una fila por recorrido y sentido con su última pasada de hoy, sin acción y
@@ -249,21 +225,13 @@ function LastServicesSection({
     <section aria-label="Últimas de hoy">
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
-        <p className="text-[12px] leading-snug text-muted-foreground">
-          Ya pasó la última programada de todas las líneas
-          {next ? (
-            <>
-              ; la próxima es <span className="tabular-nums">{formatServiceClock(next.scheduledMin)}</span>.
-            </>
-          ) : (
-            '.'
-          )}
+        <p className="text-[12px] leading-snug tabular-nums text-muted-foreground">
+          {afterLastSentence(next, next ? routeById.get(next.routeId)?.type : undefined)}
         </p>
       ) : (
         <List className="-mt-1">
           {lasts.pending.map((service) => {
             const route = routeById.get(service.routeId);
-            const approx = service.origin != null || service.source === 'static-frequency';
             return (
               <ListRow
                 key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
@@ -277,13 +245,10 @@ function LastServicesSection({
                   </span>
                 }
                 // Sin cortar: la fuente va al final y no puede quedar oculta.
-                meta={<span>{lastDetail(service, route)}</span>}
+                meta={<span>{lastServiceDetail(service, route?.type)}</span>}
                 trailing={
                   <div className="shrink-0 text-right">
-                    <div className="text-sm font-semibold tabular-nums">
-                      {approx && <span className="mr-1 text-[12px] font-normal text-muted-foreground">aprox.</span>}
-                      {formatServiceClock(service.scheduledMin)}
-                    </div>
+                    <PassClock service={service} />
                     <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
                   </div>
                 }

@@ -674,7 +674,44 @@ step('S17 «Últimas de hoy» en el paradero: a las 21:00 ordenadas y con su fue
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 01:00');
     const text = await section.innerText();
-    if (!/Ya pasó la última programada de todas las líneas; la próxima es \d{2}:\d{2}\./.test(text)) fail(`Unexpected text after the last service: ${text}`);
+    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2} \(según el programa\)\./.test(text)) {
+      fail(`Unexpected text after the last service: ${text}`);
+    }
+  });
+});
+
+/** Horas de la ficha que salen de otra parte (interpoladas desde la cabecera) sin «aprox.» delante. */
+async function unlabelledInterpolated(page: Page): Promise<string[]> {
+  return page
+    .locator('section[aria-label="Próximas pasadas según el horario"] li, section[aria-label="Últimas de hoy"] li')
+    .evaluateAll((items) =>
+      items
+        .map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
+        .filter((text) => /sale de (?!aquí)/.test(text) && !/aprox\. \d{2}:\d{2}/.test(text)),
+    );
+}
+
+step('S18 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tras el último tren, la próxima con su cabecera', async () => {
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const rows = page.locator('section[aria-label="Últimas de hoy"] li');
+    await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
+    const texts = await rows.evaluateAll((items) => items.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
+    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2} · itinerario EFE/.test(text))) {
+      fail(`Expected interpolated last trains with their departure and source: ${texts.join(' | ')}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
+  });
+  // Martes 01:00: el último tren del lunes ya pasó y el primero del martes viene de Coronel.
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at Lomas Coloradas at 01:00');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2} · itinerario EFE\)\./.test(text)) {
+      fail(`The next train after the last one lacks "aprox.", its departure or its source: ${text}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
   });
 });
 
