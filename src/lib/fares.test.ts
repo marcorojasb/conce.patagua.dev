@@ -28,6 +28,20 @@ describe('routeFare', () => {
     });
   });
 
+  it('las fechas de las notas no se cortan en el guion', () => {
+    const networks = [
+      { type: 'micro', network: 'Urbano' },
+      { type: 'biotren', network: 'Biotrén' },
+      { type: 'micro', network: 'Interurbano Santa Juana' },
+      { type: 'micro', network: 'Interurbano Tomé' },
+      { type: 'micro', network: 'Interurbano Lota' },
+    ] as const;
+    for (const route of networks) expect(routeFare(route, 'mixed').note).not.toMatch(/\d-[a-z]{3}-\d/);
+    // Guiones no separables (U+2011): se ve igual, la fecha no cambia.
+    expect(routeFare(networks[0], 'mixed').note).toContain('vigente desde el 23\u2011feb\u20112025');
+    expect(routeFare(networks[1], 'mixed').note).toContain('desde el 2\u2011ene\u20112026');
+  });
+
   it('formatea pesos chilenos', () => {
     expect(formatClp(URBAN_FARES.adult.amount)).toBe('$580');
     expect(formatClp(25_000)).toBe('$25.000');
