@@ -1,0 +1,111 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from './stop-service-labels';
+import { getLastStopServices, getNextStopServices, type NextStopService } from './stop-services';
+import * as routesModule from '@/data/routes';
+import { STOP_SERVICE_WINDOWS } from '@/data/gtfs-stop-services.generated';
+import type { Route, Stop } from '@/types/transport';
+
+const PASSED = 'Por aquí ya pasó la última programada de todas las líneas';
+
+function service(fields: Partial<NextStopService>): NextStopService {
+  return { routeId: 'r', destination: 'Centinela', scheduledMin: 1320, minutesUntil: 30, source: 'gtfs-window', ...fields };
+}
+
+describe('rótulos de las horas del paradero', () => {
+  it('«aprox.» solo en las que calcula el visor', () => {
+    expect(isApproxPass(service({ windowEdge: 'last' }))).toBe(false);
+    expect(isApproxPass(service({ source: 'static-trips' }))).toBe(false);
+    expect(isApproxPass(service({ source: 'static-trips', origin: { name: 'Coronel', departureMin: 355 } }))).toBe(true);
+    expect(isApproxPass(service({ source: 'static-frequency' }))).toBe(true);
+  });
+
+  it('las de la lista o del itinerario llevan la fuente, y fuera de la cabecera la salida desde ella', () => {
+    const fromCoronel = service({ source: 'static-trips', origin: { name: 'Coronel', departureMin: 355 } });
+    expect(nextServiceDetail(fromCoronel, 'biotren')).toBe('sale de Coronel 05:55 · itinerario EFE');
+    expect(lastServiceDetail(fromCoronel, 'biotren')).toBe('sale de Coronel 05:55 · itinerario EFE');
+    const atSantaJuana = service({ source: 'static-trips' });
+    expect(nextServiceDetail(atSantaJuana, 'micro')).toBe('sale de aquí · lista del operador');
+    expect(lastServiceDetail(atSantaJuana, 'micro')).toBe('lista del operador');
+    const estimated = service({ source: 'static-frequency', origin: { name: 'Coronel', departureMin: 355 } });
+    expect(lastServiceDetail(estimated, 'biotren')).toBe('sale de Coronel 05:55 · estimada según frecuencia publicada');
+    expect(nextServiceDetail(service({ source: 'static-frequency' }), 'biotren')).toBe(
+      'sale de aquí · estimada según frecuencia publicada',
+    );
+  });
+
+  it('las del programa dicen de qué parte de la ventana son', () => {
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40 }), 'micro')).toBe('primera pasada del día');
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 1 }), 'micro')).toBe('única pasada del día');
+    expect(nextServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('última pasada del día');
+    expect(nextServiceDetail(service({ headwayMin: 10 }), 'micro')).toBe('en servicio · intervalo según el programa');
+    expect(lastServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('según el programa');
+  });
+});
+
+describe('frase cuando ya pasó la última de todas las líneas', () => {
+  it('con la próxima del programa, su hora y la fuente; pasada la medianoche y a más de una hora, «mañana»', () => {
+    expect(afterLastSentence(service({ scheduledMin: 348, minutesUntil: 288, windowEdge: 'first' }), 'micro')).toBe(
+      `${PASSED}; la próxima pasa a las 05:48 (según el programa).`,
+    );
+    expect(afterLastSentence(service({ scheduledMin: 1440 + 348, minutesUntil: 408, windowEdge: 'first' }), 'micro')).toBe(
+      `${PASSED}; la próxima pasa mañana a las 05:48 (según el programa).`,
+    );
+  });
+
+  it('sin hora si la próxima es una proyección dentro de una ventana, o si no hay', () => {
+    expect(afterLastSentence(service({ headwayMin: 10 }), 'micro')).toBe(`${PASSED}.`);
+    expect(afterLastSentence(null, undefined)).toBe(`${PASSED}.`);
+  });
+
+  it('en una estación del Biotrén a la 01:00: «aprox.», la salida desde Coronel y el itinerario EFE', () => {
+    const L2_STOPS: Stop[] = [
+      { id: 'coronel', name: 'Coronel', lat: -37.0246351, lng: -73.1508068 },
+      { id: 'lomas', name: 'Lomas Coloradas', lat: -36.8825028, lng: -73.1395361 },
+      { id: 'concepcion', name: 'Concepción', lat: -36.8301581, lng: -73.0610353 },
+    ];
+    const L2: Route = {
+      id: 'bt-l2',
+      code: 'L2',
+      name: 'Biotrén L2',
+      type: 'biotren',
+      color: '#000',
+      operator: 'EFE',
+      headway: '',
+      hours: '',
+      frequencyByDay: {},
+      stops: L2_STOPS,
+      path: [],
+    };
+    // Martes 01:00: el día de servicio sigue siendo el lunes y su último tren ya pasó.
+    const now = new Date('2026-05-19T01:00:00-04:00');
+    expect(getLastStopServices({ stopId: 'lomas', routes: [L2], windows: undefined, now })).toMatchObject({
+      pending: [],
+      show: true,
+    });
+    // Con solo estas tres estaciones la interpolación da 06:24 (con todas, en la ficha, 06:22).
+    const [next] = getNextStopServices({ stopId: 'lomas', routes: [L2], windows: undefined, now }).services;
+    expect(afterLastSentence(next, 'biotren')).toBe(
+      `${PASSED}; la próxima pasa aprox. a las 06:24 (sale de Coronel 05:55 · itinerario EFE).`,
+    );
+  });
+
+  describe('en la 201 un día hábil', () => {
+    const STOP = 'gtfs-stop-20101';
+    let routes201: Route[];
+
+    beforeAll(async () => {
+      await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
+      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+    });
+
+    // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).
+    it('el martes a las 23:30 la próxima es de mañana, con la salida desde Santa Juana y la lista del operador', () => {
+      const input = { stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP], now: new Date('2026-11-24T23:30:00-03:00') };
+      expect(getLastStopServices(input)).toMatchObject({ pending: [], show: true });
+      const [next] = getNextStopServices(input).services;
+      expect(afterLastSentence(next, 'micro')).toBe(
+        `${PASSED}; la próxima pasa mañana aprox. a las 06:33 (sale de Santa Juana 06:30 · lista del operador).`,
+      );
+    });
+  });
+});

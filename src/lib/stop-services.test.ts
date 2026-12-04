@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  SERVICE_DAY_START_MIN,
   formatServiceClock,
+  getLastStopServices,
   getNextStopServices,
   stopPositionAlong,
 } from './stop-services';
@@ -310,6 +312,176 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
     expect(snapshot.services.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({
       source: 'gtfs-window',
       windowEdge: 'first',
+    });
+  });
+});
+
+describe('últimas de hoy', () => {
+  it('en un paradero urbano es el «last» de la ventana del programa, y desde las 20:00 se muestra', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [
+        ['gtfs-route-835', HEADSIGN_10A, 0, 360, 1320, 20, 49],
+        ['gtfs-route-835', HEADSIGN_10N, 0, 380, 1250, 20, 44],
+        // Otro día: no cuenta.
+        ['gtfs-route-835', HEADSIGN_10A, 1, 360, 1400, 20, 53],
+      ],
+      now: new Date('2026-05-18T21:30:00-04:00'),
+    });
+    expect(lasts.pending).toEqual([
+      {
+        routeId: 'gtfs-route-835',
+        variant: '10A',
+        destination: 'Centinela',
+        scheduledMin: 1320,
+        minutesUntil: 30,
+        source: 'gtfs-window',
+        headwayMin: 20,
+        passesInDay: 49,
+        windowEdge: 'last',
+      },
+    ]);
+    // La 10N terminó a las 20:50: ya pasó y no se lista.
+    expect(lasts.passed).toBe(1);
+    expect(lasts.show).toBe(true);
+  });
+
+  it('antes de las 20:00 solo se muestra si alguna última pasa dentro de 90 min', () => {
+    const at10 = (last: number) =>
+      getLastStopServices({
+        stopId: 'gtfs-stop-1',
+        routes: [ROUTE],
+        windows: [['gtfs-route-835', HEADSIGN_10A, 0, 360, last, 15, 9]],
+        now: new Date('2026-05-18T10:00:00-04:00'),
+      });
+    expect(at10(690)).toMatchObject({ pending: [{ scheduledMin: 690 }], show: true }); // 11:30
+    expect(at10(691)).toEqual({ pending: [], passed: 0, show: false });
+  });
+
+  it('antes de las 20:00 lista solo las que pasan dentro de 90 min, no las de la noche', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [
+        ['gtfs-route-835', HEADSIGN_10A, 0, 360, 690, 15, 23], // termina 11:30
+        ['gtfs-route-835', HEADSIGN_10N, 0, 380, 1320, 20, 48], // termina 22:00
+      ],
+      now: new Date('2026-05-18T10:00:00-04:00'),
+    });
+    expect(lasts.pending.map((s) => s.scheduledMin)).toEqual([690]);
+    expect(lasts.show).toBe(true);
+  });
+
+  it('de madrugada «hoy» sigue siendo el día anterior hasta las 04:00', () => {
+    // Lunes 06:00–24:30; martes 06:10–22:00.
+    const windows: StopServiceWindow[] = [
+      ['gtfs-route-835', HEADSIGN_10A, 0, 360, 1470, 15, 75],
+      ['gtfs-route-835', HEADSIGN_10A, 1, 370, 1320, 15, 64],
+    ];
+    const at = (iso: string) => getLastStopServices({ stopId: 'gtfs-stop-1', routes: [ROUTE], windows, now: new Date(iso) });
+    // Martes 00:10: la última del lunes (00:30) todavía no pasa.
+    expect(at('2026-05-19T00:10:00-04:00')).toMatchObject({
+      pending: [{ scheduledMin: 30, minutesUntil: 20, windowEdge: 'last' }],
+      passed: 0,
+      show: true,
+    });
+    // Martes 03:00: ya pasó; sigue la sección para decirlo.
+    expect(at('2026-05-19T03:00:00-04:00')).toEqual({ pending: [], passed: 1, show: true });
+    // Martes 05:00: ya es el martes, cuya última (22:00) queda lejos.
+    expect(at('2026-05-19T05:00:00-04:00')).toEqual({ pending: [], passed: 0, show: false });
+    // Martes 20:10: desde las 20:00 se lista aunque falte más de 90 min.
+    expect(at('2026-05-19T20:10:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320, minutesUntil: 110 }], show: true });
+  });
+
+  it('una ventana de un solo viaje después de las 04:00 del día siguiente no es una última de hoy', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [['gtfs-route-835', HEADSIGN_10A, 5, 2033, 2033, 0, 1]],
+      now: new Date('2026-05-23T21:00:00-04:00'),
+    });
+    expect(lasts).toEqual({ pending: [], passed: 0, show: true });
+  });
+
+  it('el día de servicio calza con los datos: nada empieza antes de las 04:00 ni cruza las 04:00 del día siguiente', () => {
+    for (const windows of Object.values(STOP_SERVICE_WINDOWS)) {
+      for (const [, , , first, last] of windows) {
+        expect(first).toBeGreaterThanOrEqual(SERVICE_DAY_START_MIN);
+        expect(first < 1440 + SERVICE_DAY_START_MIN && last >= 1440 + SERVICE_DAY_START_MIN).toBe(false);
+      }
+    }
+  });
+
+  it('en el Biotrén es el último tren del itinerario EFE; fuera de la cabecera, interpolado desde ella', () => {
+    const L2_STOPS: Stop[] = [
+      { id: 'coronel', name: 'Coronel', lat: -37.0246351, lng: -73.1508068 },
+      { id: 'lomas', name: 'Lomas Coloradas', lat: -36.8825028, lng: -73.1395361 },
+      { id: 'concepcion', name: 'Concepción', lat: -36.8301581, lng: -73.0610353 },
+    ];
+    const L2: Route = { ...busRoute('bt-l2'), code: 'L2', type: 'biotren', stops: L2_STOPS, directions: undefined };
+    const monday21 = new Date('2026-05-18T21:00:00-04:00');
+    // En Coronel, el último hacia Concepción sale 21:55 (hacia Coronel termina ahí).
+    expect(getLastStopServices({ stopId: 'coronel', routes: [L2], windows: undefined, now: monday21 }).pending).toEqual([
+      { routeId: 'bt-l2', destination: 'Concepción', scheduledMin: 1315, minutesUntil: 55, source: 'static-trips', origin: undefined },
+    ]);
+    const position = stopPositionAlong(L2_STOPS, 'lomas')!;
+    const atLomas = getLastStopServices({ stopId: 'lomas', routes: [L2], windows: undefined, now: monday21 }).pending;
+    expect(atLomas.find((s) => s.destination === 'Concepción')).toMatchObject({
+      scheduledMin: 1315 + Math.round(position * 42),
+      origin: { name: 'Coronel', departureMin: 1315 },
+    });
+    expect(atLomas.find((s) => s.destination === 'Coronel')).toMatchObject({
+      scheduledMin: 1370 + Math.round((1 - position) * 42),
+      origin: { name: 'Concepción', departureMin: 1370 },
+    });
+  });
+
+  describe('la 201 un día hábil', () => {
+    const STOP = 'gtfs-stop-20101';
+    let routes201: Route[];
+
+    beforeAll(async () => {
+      await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
+      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+    });
+
+    // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).
+    it('el martes a las 21:30 la última es el último viaje de la lista del operador, no el del programa', () => {
+      const lasts = getLastStopServices({
+        stopId: STOP,
+        routes: routes201,
+        windows: STOP_SERVICE_WINDOWS[STOP],
+        now: new Date('2026-11-24T21:30:00-03:00'),
+      });
+      const position = stopPositionAlong(routes201[0].directions![0].stops, STOP)!;
+      expect(position).toBeGreaterThan(0);
+      // La última de la lista hacia Concepción sale de Santa Juana a las 22:01 (114 min).
+      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toEqual({
+        routeId: 'gtfs-route-949',
+        variant: '201',
+        destination: 'Concepción',
+        scheduledMin: 1321 + Math.round(position * 114),
+        minutesUntil: 31 + Math.round(position * 114),
+        source: 'static-trips',
+        origin: { name: 'Santa Juana', departureMin: 1321 },
+      });
+      // El programa de la 201 hacia Concepción llega hasta las 23:58: no se usa en día hábil.
+      expect(lasts.pending.some((s) => s.source === 'gtfs-window' && s.routeId === 'gtfs-route-949')).toBe(false);
+    });
+
+    it('la 201-AU no tiene lista: su última es la del programa', () => {
+      const lasts = getLastStopServices({
+        stopId: STOP,
+        routes: routes201,
+        windows: STOP_SERVICE_WINDOWS[STOP],
+        now: new Date('2026-11-24T19:00:00-03:00'),
+      });
+      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-950')).toMatchObject({
+        source: 'gtfs-window',
+        windowEdge: 'last',
+        scheduledMin: 1220,
+      });
     });
   });
 });

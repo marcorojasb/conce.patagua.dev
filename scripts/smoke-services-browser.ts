@@ -590,6 +590,24 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
     await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
+    // Recorridos que pasan: filas <li> de una lista dividida por líneas, sin una tarjeta con borde por fila.
+    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
+    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" rows');
+    const rowProblems = await routeRows.evaluate((section) => {
+      const list = section.querySelector('ul');
+      if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
+      if (list.children.length === 0) return ['empty list'];
+      return [...list.children].flatMap((li, i) => {
+        if (li.tagName !== 'LI') return [`child ${i} is a ${li.tagName}`];
+        // El <li> solo lleva la línea de arriba (divide-y); el botón de la fila, ningún borde.
+        return [li, ...li.children].flatMap((el) => {
+          const s = getComputedStyle(el);
+          const sides = [el === li ? '0px' : s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
+          return sides.some((w) => w !== '0px') ? [`row ${i} ${el.tagName.toLowerCase()} border ${sides.join(' ')}`] : [];
+        });
+      });
+    });
+    if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
     // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
     if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
       fail('Expected the open stop to be drawn as exactly one active stop marker.');
@@ -609,6 +627,122 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     if (gps.estimated !== '0') fail(`GPS mode drew estimated vehicles: ${JSON.stringify(gps)}`);
   }),
 );
+
+/** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
+async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
+  return page.locator('section[aria-label="Últimas de hoy"] li').evaluateAll((items) =>
+    items.map((li) => {
+      const text = (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim();
+      const [h, m] = (/(\d{2}):(\d{2})(?!.*\d{2}:\d{2})/.exec(text) ?? ['', 'NaN', 'NaN']).slice(1).map(Number);
+      return { minutes: (h < 4 ? h + 24 : h) * 60 + m, text };
+    }),
+  );
+}
+
+step('S17 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 21:00');
+    // Debajo de «Próximas pasadas» y sin mezclarse con las llegadas en vivo.
+    const order = await page.evaluate(() =>
+      ['Llegadas en vivo', 'Próximas pasadas según el horario', 'Últimas de hoy'].map((name) => {
+        const all = [...document.querySelectorAll('[data-surface] *')];
+        return all.findIndex((el) => el.matches(`section[aria-label="${name}"]`) || (name === 'Llegadas en vivo' && el.matches('[data-live-state]')));
+      }),
+    );
+    if (!(order[0] >= 0 && order[0] < order[1] && order[1] < order[2])) fail(`Section order (live, next, last): ${order.join(', ')}`);
+    if ((await section.locator('[data-live-state], [data-realtime]').count()) > 0) fail('"Últimas de hoy" mixes in live arrivals.');
+    if ((await section.locator('li').getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
+    // Se ven las 8 más próximas; el resto con «Mostrar las N».
+    const shown = await lastServiceRows(page);
+    if (shown.length !== 8) fail(`Expected the 8 nearest last services before expanding, got ${shown.length}.`);
+    const more = section.getByRole('button', { name: /^Mostrar las \d+$/ });
+    await visible(more, '"Mostrar las N" below the last services');
+    await more.click();
+    if ((await section.getByRole('button', { name: 'Mostrar menos' }).getAttribute('aria-expanded')) !== 'true') {
+      fail('"Mostrar las N" does not expand the last services.');
+    }
+    const rows = await lastServiceRows(page);
+    if (rows.length < 10) fail(`Expected many last services at 37477 at 21:00, got ${rows.length}.`);
+    if (rows.slice(0, 8).map((r) => r.text).join() !== shown.map((r) => r.text).join()) fail('Expanding changed the first rows.');
+    if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
+    const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
+    if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);
+    const unlabelled = rows.filter((row) => Number.isNaN(row.minutes) || !/según el programa|lista del operador|itinerario EFE/.test(row.text));
+    if (unlabelled.length > 0) fail(`Rows without a source: ${unlabelled.map((r) => r.text).join(' | ')}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
+    if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
+  });
+  // 07:10: antes de las 20:00 solo las que pasan dentro de 90 min (la 11M a las 08:35), no las de la noche.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T07:10:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 07:10');
+    const rows = await lastServiceRows(page);
+    const far = rows.filter((row) => row.minutes > 7 * 60 + 10 + 90);
+    if (rows.length > 2 || far.length > 0) fail(`At 07:10 "Últimas de hoy" lists ${rows.length} rows: ${rows.map((r) => r.text).join(' | ')}`);
+  });
+  // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at 01:00');
+    const text = await section.innerText();
+    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2} \(según el programa\)\./.test(text)) {
+      fail(`Unexpected text after the last service: ${text}`);
+    }
+  });
+});
+
+step('S19 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
+  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
+    const [first] = await lastServiceRows(page);
+    if (!first || first.minutes > 21 * 60 + 10) fail(`Expected a last service by 21:10 at 37477: ${first?.text}`);
+    await page.clock.fastForward('11:00');
+    const deadline = Date.now() + 10_000;
+    let rows = await lastServiceRows(page);
+    while (rows[0] && rows[0].minutes < 21 * 60 + 11 && Date.now() < deadline) {
+      await wait(250);
+      rows = await lastServiceRows(page);
+    }
+    if (rows[0] && rows[0].minutes < 21 * 60 + 11) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
+  }),
+);
+
+/** Horas de la ficha que salen de otra parte (interpoladas desde la cabecera) sin «aprox.» delante. */
+async function unlabelledInterpolated(page: Page): Promise<string[]> {
+  return page
+    .locator('section[aria-label="Próximas pasadas según el horario"] li, section[aria-label="Últimas de hoy"] li')
+    .evaluateAll((items) =>
+      items
+        .map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
+        .filter((text) => /sale de (?!aquí)/.test(text) && !/aprox\. \d{2}:\d{2}/.test(text)),
+    );
+}
+
+step('S18 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tras el último tren, la próxima con su cabecera', async () => {
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    const rows = page.locator('section[aria-label="Últimas de hoy"] li');
+    await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
+    const texts = await rows.evaluateAll((items) => items.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
+    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2} · itinerario EFE/.test(text))) {
+      fail(`Expected interpolated last trains with their departure and source: ${texts.join(' | ')}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
+  });
+  // Martes 01:00: el último tren del lunes ya pasó y el primero del martes viene de Coronel.
+  await withSession({ url: '/?stop=osm-4593412639', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Últimas de hoy"]');
+    await visible(section, '"Últimas de hoy" at Lomas Coloradas at 01:00');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2} · itinerario EFE\)\./.test(text)) {
+      fail(`The next train after the last one lacks "aprox.", its departure or its source: ${text}`);
+    }
+    const missing = await unlabelledInterpolated(page);
+    if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
+  });
+});
 
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
@@ -1016,12 +1150,19 @@ step('N3 Escape: cierra solo ⌘K; en un campo de texto no cierra la ficha', () 
   }),
 );
 
-step('N4 elegir origen/destino: cancelar, cerrar, captura y paso a B', () =>
+step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await tool(page, 'Planificador').click();
     await page.getByRole('button', { name: 'Elegir origen' }).click();
     await visible(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir el origen' }), 'origin pick banner');
     if (!(await page.locator('.leaflet-container.is-picking').count())) fail('Expected the crosshair (is-picking) while picking.');
+    // El punto que se elige se marca con una barra, no solo con el fondo (1,1:1 sobre blanco).
+    const marks = await page
+      .locator('[data-planner-point]')
+      .evaluateAll((rows) => rows.map((row) => `${row.getAttribute('data-planner-point')}:${getComputedStyle(row).boxShadow}`));
+    if (!marks.some((m) => m.startsWith('a:') && /inset/.test(m)) || marks.some((m) => m.startsWith('b:') && /inset/.test(m))) {
+      fail(`Expected only the origin row to carry the active bar: ${marks.join(' | ')}`);
+    }
     await page.locator('.leaflet-container').focus();
     await page.keyboard.press('Escape');
     await gone(page.getByRole('status').filter({ hasText: 'Toca el mapa para elegir' }), 'Escape cancels the pick');
@@ -1775,6 +1916,29 @@ function shortControls(page: Page): Promise<string[]> {
   );
 }
 
+/**
+ * Con el foco de teclado, la sombra de un control debe ser solo el anillo de
+ * .focus-ring (index.css): 2 px del fondo y 2 px de --ring. Devuelve lo que
+ * sobra o falta, o '' si está.
+ */
+async function keyboardFocusRing(page: Page, locator: Locator): Promise<string> {
+  // Tras una tecla, focus() cuenta como foco de teclado (:focus-visible).
+  await page.keyboard.press('Shift');
+  await locator.focus();
+  await wait(250); // la transición de 150 ms de la sombra
+  return locator.evaluate((el) => {
+    if (!el.matches(':focus-visible')) return 'no :focus-visible';
+    const probe = document.createElement('div');
+    probe.style.color = 'hsl(var(--background))';
+    probe.style.backgroundColor = 'hsl(var(--ring))';
+    document.body.append(probe);
+    const { color: background, backgroundColor: ring } = getComputedStyle(probe);
+    probe.remove();
+    const shadow = getComputedStyle(el).boxShadow;
+    return shadow === `${background} 0px 0px 0px 2px, ${ring} 0px 0px 0px 4px` ? '' : shadow;
+  });
+}
+
 step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
   withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
     // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
@@ -1807,16 +1971,27 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     }
     const lightSelected = await computed(both);
     if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
+    // El anillo de foco se ve sobre la elegida: la sombra de la pestaña activa no lo tapa.
+    const activeTab = page.getByRole('tab', { name: 'Info' });
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.reload({ waitUntil: 'load' });
+        await visible(both, '401 direction group in dark');
+      }
+      for (const [name, control] of [['active tab "Info"', activeTab], ['chosen segment "Ambos"', both]] as const) {
+        const wrong = await keyboardFocusRing(page, control);
+        if (wrong) fail(`Keyboard focus ring missing on the ${name} in ${theme}: ${wrong}`);
+      }
+    }
 
     // En oscuro la elegida (segmento y pestaña, la misma receta) se ve más clara que el riel.
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.reload({ waitUntil: 'load' });
-    await visible(both, '401 direction group in dark');
     if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) fail('Dark scheme did not apply.');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await wait(300);
     const selected = await computed(both);
     const rail = await computed(sentido);
-    const tab = await computed(page.getByRole('tab', { name: 'Info' }));
+    const tab = await computed(activeTab);
     if (contrast(selected.background, rail.background) < 1.8) {
       fail(`Dark chosen segment ${selected.background} vs rail ${rail.background}: ${contrast(selected.background, rail.background).toFixed(2)}:1 (min 1.8).`);
     }

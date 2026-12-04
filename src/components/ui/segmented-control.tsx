@@ -94,9 +94,11 @@ export function SegmentedControl<T extends string>({
               size === 'md' ? 'min-h-10 text-[13px] md:min-h-7' : 'min-h-10 text-xs md:min-h-6',
               showMeta ? 'justify-start py-1 text-left' : 'justify-center',
               fit === 'equal' ? 'min-w-0 flex-1' : checked ? 'min-w-0 flex-[1_1_auto]' : 'flex-none',
+              // Las no elegidas en foreground/70, como la pestaña inactiva:
+              // muted-foreground sobre el riel queda en 4,4:1 (bajo AA) en claro.
               checked
                 ? 'bg-control-selected font-semibold text-foreground shadow-sm ring-1 ring-black/5 dark:ring-white/15'
-                : 'font-medium text-muted-foreground hover:text-foreground',
+                : 'font-medium text-foreground/70 hover:text-foreground',
             )}
           >
             {option.icon != null && (
