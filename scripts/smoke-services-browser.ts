@@ -1672,6 +1672,29 @@ function shortControls(page: Page): Promise<string[]> {
   );
 }
 
+/**
+ * Con el foco de teclado, la sombra de un control debe ser solo el anillo de
+ * .focus-ring (index.css): 2 px del fondo y 2 px de --ring. Devuelve lo que
+ * sobra o falta, o '' si está.
+ */
+async function keyboardFocusRing(page: Page, locator: Locator): Promise<string> {
+  // Tras una tecla, focus() cuenta como foco de teclado (:focus-visible).
+  await page.keyboard.press('Shift');
+  await locator.focus();
+  await wait(250); // la transición de 150 ms de la sombra
+  return locator.evaluate((el) => {
+    if (!el.matches(':focus-visible')) return 'no :focus-visible';
+    const probe = document.createElement('div');
+    probe.style.color = 'hsl(var(--background))';
+    probe.style.backgroundColor = 'hsl(var(--ring))';
+    document.body.append(probe);
+    const { color: background, backgroundColor: ring } = getComputedStyle(probe);
+    probe.remove();
+    const shadow = getComputedStyle(el).boxShadow;
+    return shadow === `${background} 0px 0px 0px 2px, ${ring} 0px 0px 0px 4px` ? '' : shadow;
+  });
+}
+
 step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
   withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
     // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
@@ -1704,16 +1727,27 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     }
     const lightSelected = await computed(both);
     if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
+    // El anillo de foco se ve sobre la elegida: la sombra de la pestaña activa no lo tapa.
+    const activeTab = page.getByRole('tab', { name: 'Info' });
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.reload({ waitUntil: 'load' });
+        await visible(both, '401 direction group in dark');
+      }
+      for (const [name, control] of [['active tab "Info"', activeTab], ['chosen segment "Ambos"', both]] as const) {
+        const wrong = await keyboardFocusRing(page, control);
+        if (wrong) fail(`Keyboard focus ring missing on the ${name} in ${theme}: ${wrong}`);
+      }
+    }
 
     // En oscuro la elegida (segmento y pestaña, la misma receta) se ve más clara que el riel.
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.reload({ waitUntil: 'load' });
-    await visible(both, '401 direction group in dark');
     if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) fail('Dark scheme did not apply.');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await wait(300);
     const selected = await computed(both);
     const rail = await computed(sentido);
-    const tab = await computed(page.getByRole('tab', { name: 'Info' }));
+    const tab = await computed(activeTab);
     if (contrast(selected.background, rail.background) < 1.8) {
       fail(`Dark chosen segment ${selected.background} vs rail ${rail.background}: ${contrast(selected.background, rail.background).toFixed(2)}:1 (min 1.8).`);
     }
