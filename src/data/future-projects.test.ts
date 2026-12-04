@@ -33,11 +33,15 @@ describe('FUTURE_PROJECTS', () => {
     expect(project.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const dated = project.sources.filter((s) => isHttps(s.href) && DATE.test(s.date));
     expect(dated.length).toBeGreaterThan(0);
-    for (const source of project.sources) {
+    const all = project.investment ? [...project.sources, project.investment.source] : project.sources;
+    for (const source of all) {
       expect(isHttps(source.href), source.href).toBe(true);
       expect(source.date, source.href).toMatch(DATE);
+      // Nada fechado después de la verificación; una fecha de consulta es la de la verificación.
+      expect(source.date <= project.checkedAt, `${source.href} después de checkedAt`).toBe(true);
+      if (source.accessed) expect(source.date, source.href).toBe(project.checkedAt);
     }
-    if (project.investment) expect(isHttps(project.investment.source.href)).toBe(true);
+    expect(project.act.date <= project.checkedAt).toBe(true);
     expect(project.summary.length).toBeLessThanOrEqual(200);
     expect(project.statusLabel.trim()).not.toBe('');
     expect(project.precisionNote.trim()).not.toBe('');

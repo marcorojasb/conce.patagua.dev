@@ -17,6 +17,7 @@ import {
   Timeline,
   VerifiedBanner,
 } from './_components';
+import { MapLink } from '@/wiki/map-link';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function BiotrenExtensionesProyectos() {
@@ -38,6 +39,7 @@ export default function BiotrenExtensionesProyectos() {
           { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
           { label: 'Tomé', value: 'sin proyecto' },
           { label: 'Carriel Sur', value: 'sin proyecto' },
+          { label: 'Mapa', value: <MapLink project="biotren-extension-coronel-lota">Tramo a Lota (proyecto)</MapLink> },
         ]}
       />
 
@@ -198,13 +200,22 @@ export default function BiotrenExtensionesProyectos() {
           La extensión a Lota se ve en la capa «Tramos futuros» del mapa, con
           un trazado de referencia: la vía del ramal de carga en
           OpenStreetMap, porque EFE no ha publicado el trazado ni la ubicación
-          de las estaciones. Penco-Lirquén y las demás ideas no se dibujan:
-          no tienen acto oficial ni trazado. Las líneas operativas son L1 y
-          L2 (ver{' '}
+          de las estaciones. Penco-Lirquén no se dibuja todavía: EFE la
+          describe como 19,5 km por la vía de carga actual hasta Lirquén, con
+          7 estaciones nuevas, pero aún no tiene un acto adjudicado (anuncia
+          la licitación de factibilidad para el segundo semestre de 2026).{' '}
+          <SourceLink href="https://www.efe.cl/proyectos/otros-desarrollos/">
+            EFE · Otros desarrollos, consultado 3-dic-2026
+          </SourceLink>{' '}
+          Tomé y Carriel Sur son ideas sin proyecto. Las líneas operativas son
+          L1 y L2 (ver{' '}
           <a href="/wiki/biotren" className="underline underline-offset-2">
             Biotrén
           </a>
           ).
+        </p>
+        <p className="text-[12px]">
+          <MapLink project="biotren-extension-coronel-lota">Ver el tramo a Lota en el mapa →</MapLink>
         </p>
       </Section>
 

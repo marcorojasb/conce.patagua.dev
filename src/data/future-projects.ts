@@ -23,8 +23,10 @@ export type FutureProjectPrecision = 'oficial' | 'osm' | 'aproximado';
 export interface FutureProjectSource {
   label: string;
   href: string;
-  /** AAAA-MM o AAAA-MM-DD: publicación o, si no la dice, la consulta. */
+  /** AAAA-MM o AAAA-MM-DD: publicación o, si la fuente no la dice, la consulta (con `accessed`). */
   date: string;
+  /** La fuente no tiene fecha: `date` es el día en que se consultó, y la ficha lo dice. */
+  accessed?: true;
 }
 
 export interface FutureProject {
@@ -89,12 +91,13 @@ export const FUTURE_PROJECTS: FutureProject[] = [
       href: 'https://www.efe.cl/licitacion/ingenieria-de-detalle-coronel-lota/',
     },
     next: 'Fin de la ingeniería y del EIA en 2028, según Jorge Sabag, presidente del directorio de EFE Sur (Sabes.cl, 14-oct-2026); obras sin financiamiento comprometido.',
-    // EFE Sur no dio año de obras ni de servicio para Lota (el 2032/2034 de
-    // octubre es de Penco-Lirquén, ver el artículo del wiki).
-    years: 'Ingeniería y EIA hasta 2028, según Jorge Sabag (EFE Sur, oct-2026); sin año anunciado de obras ni de servicio.',
+    // Sabag da 2028 como posible inicio de obras, sujeto al EIA y a recursos
+    // en el presupuesto; Sabes.cl aclara que no es una fecha confirmada.
+    years:
+      'Ingeniería y EIA hasta 2028; según Jorge Sabag (EFE Sur, oct-2026), las obras podrían partir al terminar si se aprueba el EIA y hay recursos en la Ley de Presupuestos. Fecha no confirmada; sin año de servicio.',
     investment: {
       amount: 'US$ 155 millones',
-      source: { label: 'EFE · Otros desarrollos', href: EFE_OTROS_DESARROLLOS, date: '2026-12-03' },
+      source: { label: 'EFE · Otros desarrollos', href: EFE_OTROS_DESARROLLOS, date: '2026-12-03', accessed: true },
     },
     summary:
       'Prolongación de la Línea 2 del Biotrén desde Coronel hasta Lota, unos 9 km por la vía del ramal de carga existente, con 5 estaciones. Hoy está en ingeniería de detalle y EIA.',
@@ -114,9 +117,9 @@ export const FUTURE_PROJECTS: FutureProject[] = [
         date: '2024-09',
       },
       { label: 'EFE · Bases administrativas especiales', href: 'https://efe.cl/wp-content/uploads/2024/12/BAE-44.pdf', date: '2024-08' },
-      { label: 'EFE · Otros desarrollos', href: EFE_OTROS_DESARROLLOS, date: '2026-12-03' },
+      { label: 'EFE · Otros desarrollos', href: EFE_OTROS_DESARROLLOS, date: '2026-12-03', accessed: true },
       {
-        label: 'BioBioChile · inicio del diseño',
+        label: 'BioBioChile · EFE presenta el avance: 9 km, 5 estaciones, diseño listo en 2028',
         href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2025/06/12/efe-anuncia-avances-en-proyecto-de-extension-del-biotren-que-conectara-lota-con-coronel-y-concepcion.shtml',
         date: '2025-06-12',
       },

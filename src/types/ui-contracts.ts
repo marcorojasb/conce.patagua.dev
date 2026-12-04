@@ -423,6 +423,9 @@ export interface FutureProjectSheetProps {
   chrome: SurfaceChrome;
   projectId: string;
   onFocus: () => void;
+  /** No cargó la geometría de la capa: la ficha lo dice aunque Capas tenga la capa apagada. */
+  traceError: boolean;
+  onRetryTrace: () => void;
 }
 
 export interface DataSourcesSheetProps {

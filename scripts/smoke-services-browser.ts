@@ -1620,10 +1620,26 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
     await surfaceWith(page, /Todavía no existe/, 'clicking the dashed line opens the project sheet');
     await waitForUrl(page, (u) => param(u, 'proyecto') === FUTURE_PROJECT.id, 'Expected ?proyecto= after the click');
 
-    // Un <MapLink project> del wiki: ?focus=project:<id> abre la ficha y sale de la URL.
-    await goto(page, `/?focus=project:${FUTURE_PROJECT.id}`);
+    // Un <MapLink project> del wiki: ?focus=project:<id> abre la ficha y sale de
+    // la URL. Con la capa apagada el proyecto abierto se dibuja solo y se borra
+    // al cerrar la ficha.
+    await goto(page, `/?lineas=&micros=off&focus=project:${FUTURE_PROJECT.id}`);
     await surfaceWith(page, /Todavía no existe/, 'project sheet from ?focus=project:');
-    await waitForUrl(page, (u) => param(u, 'proyecto') === FUTURE_PROJECT.id && !u.searchParams.has('focus'), 'Expected ?proyecto= instead of focus=');
+    await waitForUrl(
+      page,
+      (u) => param(u, 'proyecto') === FUTURE_PROJECT.id && !u.searchParams.has('focus') && !u.searchParams.has('futuros'),
+      'Expected ?proyecto= instead of focus=, with the layer off',
+    );
+    await wait(1_000);
+    await linePoint(page, FUTURE_COLOR);
+    await page.keyboard.press('Escape');
+    await noSurface(page, 'Escape closes the project sheet');
+    await wait(500);
+    const stillDrawn = await linePoint(page, FUTURE_COLOR).then(
+      () => true,
+      () => false,
+    );
+    if (stillDrawn) fail('The project line stayed on the map after closing its sheet with the layer off.');
   }),
 );
 

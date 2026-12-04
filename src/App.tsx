@@ -296,6 +296,7 @@ export default function App() {
     if (layer === 'airQuality') setAirRetryKey((k) => k + 1);
     else setRetryKeys((keys) => ({ ...keys, [layer]: keys[layer] + 1 }));
   }, []);
+  const onRetryFutureTrace = useCallback(() => onRetryLayer('future'), [onRetryLayer]);
   const onLayersChange = useCallback(
     (patch: Partial<MapLayersState>) => setPrefs((p) => ({ layers: { ...p.layers, ...patch } })),
     [setPrefs],
@@ -659,6 +660,8 @@ export default function App() {
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
         onError={closeSurface}
+        futureTraceError={future.status.error != null}
+        onRetryFutureTrace={onRetryFutureTrace}
       />
     </div>
   );

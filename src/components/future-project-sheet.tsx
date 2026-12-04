@@ -4,7 +4,7 @@
 // con su fecha, para que cada dato se pueda revisar.
 
 import type { ReactNode } from 'react';
-import { Crosshair, ExternalLink, Milestone } from 'lucide-react';
+import { AlertTriangle, Crosshair, ExternalLink, Milestone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -50,7 +50,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function FutureProjectSheet({ chrome, projectId, onFocus }: FutureProjectSheetProps) {
+export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onRetryTrace }: FutureProjectSheetProps) {
   const project = FUTURE_PROJECT_BY_ID.get(projectId);
   if (!project) return null;
 
@@ -77,6 +77,17 @@ export function FutureProjectSheet({ chrome, projectId, onFocus }: FutureProject
             {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionNote}
           </p>
         </Notice>
+
+        {traceError && (
+          <Notice tone="danger" icon={<AlertTriangle />}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>No se pudo cargar el trazado en el mapa.</span>
+              <Button size="sm" variant="outline" onClick={onRetryTrace}>
+                Reintentar
+              </Button>
+            </div>
+          </Notice>
+        )}
 
         <p className="text-[13px] leading-snug">{project.summary}</p>
 
@@ -106,7 +117,9 @@ export function FutureProjectSheet({ chrome, projectId, onFocus }: FutureProject
             {project.sources.map((source) => (
               <li key={source.href} className="flex items-baseline justify-between gap-3 py-1.5">
                 <ExternalAnchor href={source.href}>{source.label}</ExternalAnchor>
-                <span className="shrink-0 text-muted-foreground tabular-nums">{shortDate(source.date)}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {source.accessed ? `consultada el ${shortDate(source.date)}` : shortDate(source.date)}
+                </span>
               </li>
             ))}
           </ul>

@@ -58,10 +58,27 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
     if (!active) return;
     let cancelled = false;
     const group = L.featureGroup();
+    // El tooltip es compartido: si el puntero estaba sobre el trazado cuando
+    // la capa sale (cerrar la ficha con Escape o Atrás), el mouseout llega a
+    // una capa ya sin listeners y el tooltip quedaría pegado.
+    let hovering = false;
+    group.on('mouseover', () => {
+      hovering = true;
+    });
+    group.on('mouseout', () => {
+      hovering = false;
+    });
 
     const draw = (geometry: Geometry) => {
       if (cancelled) return;
-      for (const project of FUTURE_PROJECTS) {
+      const lines: L.Path[] = [];
+      const stations: L.Path[] = [];
+      // El elegido al final de las líneas (encima de los otros proyectos) y las
+      // estaciones sobre todas las líneas.
+      const projects = FUTURE_PROJECTS.filter((p) => p.id !== selectedId).concat(
+        FUTURE_PROJECTS.filter((p) => p.id === selectedId),
+      );
+      for (const project of projects) {
         const shape = geometry[project.id];
         if (!shape || (!enabled && project.id !== selectedId)) continue;
         const selected = project.id === selectedId;
@@ -84,7 +101,7 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
           });
           line.on('click', open);
           bindMapTooltip(line, map, () => ({ primary: project.title, secondary }), { sticky: true });
-          group.addLayer(line);
+          lines.push(line);
         }
         for (const station of shape.stations) {
           const marker = L.circleMarker(station.at, {
@@ -100,13 +117,17 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
             secondary: `Proyecto · ${project.title} · toca para ver`,
             at: station.at,
           }));
-          group.addLayer(marker);
+          stations.push(marker);
         }
       }
+      const ordered = [...lines, ...stations];
+      for (const layer of ordered) group.addLayer(layer);
       group.addTo(map);
-      // Debajo de la red real: el trazado parte en la estación Coronel y no
-      // debe quitarle el clic ni el tooltip, llegue antes o después el GTFS.
-      group.bringToBack();
+      // Debajo de la red real (el trazado parte en la estación Coronel y no
+      // debe quitarle el clic ni el tooltip, llegue antes o después el GTFS).
+      // group.bringToBack() invertiría el orden interno: se manda cada capa
+      // al fondo de la última a la primera.
+      for (let i = ordered.length - 1; i >= 0; i--) ordered[i].bringToBack();
       loadStatus.succeed();
     };
 
@@ -124,9 +145,11 @@ export function FutureProjectsLayer({ enabled, selectedId, retryKey, loadStatus,
 
     return () => {
       cancelled = true;
+      if (hovering) hideMapTooltip(map, 'feature');
       group.eachLayer((layer) => {
         layer.off();
       });
+      group.off();
       group.remove();
     };
   }, [active, enabled, selectedId, theme, map, loadStatus, retryKey, actions]);

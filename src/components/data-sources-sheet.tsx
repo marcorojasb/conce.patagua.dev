@@ -84,9 +84,9 @@ function buildSources(): Source[] {
     {
       title: 'Tramos futuros · proyectos con acto oficial',
       detail:
-        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un acto oficial verificable (licitación adjudicada, contrato, decreto, RS o RCA), leído en la fuente primaria. La prensa solo aporta plazos que dice un vocero con nombre, citada como tal; X y las redes no son fuente. Cada ficha trae el acto, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
+        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un acto oficial verificable (licitación adjudicada, contrato, decreto, RS o RCA), leído en la fuente primaria. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
       count: `${FUTURE_PROJECTS.length.toLocaleString('es-CL')} ${FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos'}`,
-      license: 'Fuentes oficiales citadas en cada ficha · trazados de OSM bajo ODbL',
+      license: 'Organismos y prensa citados en cada ficha · trazados de OSM bajo ODbL',
     },
     {
       title: 'OpenStreetMap · Overpass API',
