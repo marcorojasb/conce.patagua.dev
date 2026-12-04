@@ -271,7 +271,7 @@ export default function BusPay() {
           Hualqui, Hualpén, San Pedro de la Paz, Talcahuano, Tomé y
           Santa Juana. Coronel y Lota no aparecen en esas notas.
         </p>
-        <DataTable columns={['Régimen', 'Comunas', 'Detalle']}>
+        <DataTable fitsPhone columns={['Régimen', 'Comunas', 'Detalle']}>
           <tr>
             <td className="px-3 py-2 font-medium">
               <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>PE Gran Concepción</a>

@@ -196,7 +196,7 @@ export default function PerimetroExclusionTome() {
       </Section>
 
       <Section title="Tarifa y polinomio">
-        <DataTable columns={['Categoría', { label: 'Partida (10-mar-2022)', numeric: true }, { label: 'Desde 23-feb-2025', numeric: true }, 'Nota']} bodyClassName="divide-y">
+        <DataTable fitsPhone columns={['Categoría', { label: 'Partida (10-mar-2022)', numeric: true }, { label: 'Desde 23-feb-2025', numeric: true }, 'Nota']} bodyClassName="divide-y">
           <tr>
             <td className="px-3 py-2 font-medium">Concepción ↔ Tomé</td>
             <td className="px-3 py-2 text-right tabular-nums">$750</td>
@@ -242,7 +242,7 @@ export default function PerimetroExclusionTome() {
       </Section>
 
       <Section title="Comparación con el PE Gran Concepción">
-        <DataTable columns={['', 'PE Tomé', 'PE Gran Concepción 2024']}>
+        <DataTable fitsPhone columns={['', 'PE Tomé', 'PE Gran Concepción 2024']}>
           <tr>
             <td className="px-3 py-2 font-medium">Inicio</td>
             <td className="px-3 py-2">10-mar-2022</td>

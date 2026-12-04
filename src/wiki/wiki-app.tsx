@@ -106,9 +106,11 @@ export default function WikiApp() {
         }
         icon={BookOpen}
         title="conce.patagua.dev/wiki"
+        phoneTitle="Wiki"
         subtitle="Conocimiento contribuido sobre el transporte y la planificación del Gran Concepción"
         repoUrl={`${REPO_BASE}/tree/main/src/wiki/articles`}
         repoLabel="Repositorio del wiki"
+        repoHiddenOnPhone
         theme={theme}
         onToggleTheme={toggleTheme}
       >
@@ -222,10 +224,14 @@ function NavLink({
  * hoja de Radix, Escape devuelve el foco al botón.
  */
 function IndexSheet({ slug }: { slug: string | null }) {
-  const [open, setOpen] = useState(false);
+  // La hoja vale para el artículo sobre el que se abrió: Atrás (el gesto de
+  // Android) cambia el de abajo y la cierra, en vez de dejarla sobre otro.
+  const here = wikiPath(slug);
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  if (openOn !== null && openOn !== here) setOpenOn(null);
   const listRef = useRef<HTMLDivElement>(null);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={openOn === here} onOpenChange={(next) => setOpenOn(next ? here : null)}>
       <DialogPrimitive.Trigger asChild>
         <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 px-2.5 text-[13px] md:hidden">
           <List className="size-4" aria-hidden />
@@ -256,7 +262,7 @@ function IndexSheet({ slug }: { slug: string | null }) {
           <WikiNav
             slug={slug}
             onSelect={(next) => {
-              setOpen(false);
+              setOpenOn(null);
               navigateTo(next);
             }}
           />

@@ -1977,13 +1977,25 @@ step('N12b un <MapLink> del wiki: Atrás vuelve al artículo en un paso', () =>
 // clave-valor van apilados y cada <MapLink> mide 40 px para el dedo.
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
 
-step('W1 wiki en el teléfono: índice en una hoja, tabla que se desplaza, pares apilados, MapLink de 40 px y título', () =>
+step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la línea y título', () =>
   withSession({ mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
     await waitForTitle(page, (t) => t === WIKI_TITLE, 'Expected the wiki home title');
     await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
     await waitForTitle(page, (t) => t === `Biotrén · ${WIKI_TITLE}`, 'Expected the article in the title');
+
+    // La marca entera junto a «Índice», también en un plegable de 280 px.
+    const brand = page.getByRole('banner').getByText('Wiki', { exact: true });
+    for (const width of [280, 360, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      await visible(brand, `wiki brand at ${width} px`);
+      const cut = await brand.evaluate((el) => {
+        const title = el.parentElement!;
+        return title.scrollWidth > title.clientWidth ? `${title.clientWidth}/${title.scrollWidth}` : null;
+      });
+      if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
+    }
 
     const button = page.getByRole('banner').getByRole('button', { name: 'Índice', exact: true });
     const sheet = page.getByRole('dialog', { name: 'Índice del wiki' });
@@ -2004,14 +2016,68 @@ step('W1 wiki en el teléfono: índice en una hoja, tabla que se desplaza, pares
       return wrapper ? { scroll: wrapper.scrollWidth, client: wrapper.clientWidth } : null;
     });
     if (!table || table.scroll <= table.client) fail(`The Biotrén schedule table does not scroll sideways: ${JSON.stringify(table)}.`);
+    // La que se desplaza se alcanza con el teclado y tiene nombre; la que cabe no es una parada más.
+    const region = page.getByRole('region', { name: 'Tabla: Horario oficial y trenes en el mapa' });
+    await visible(region, 'Biotrén schedule table as a named scroll region');
+    if ((await region.getAttribute('tabindex')) !== '0') fail('The Biotrén schedule table cannot be reached with the keyboard.');
+    const fitting = await page.evaluate(() => {
+      const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Tarifas vigentes 2026');
+      const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
+      return wrapper ? wrapper.getAttribute('tabindex') : 'no table';
+    });
+    if (fitting !== null) fail(`The fare table fits at 390 px but is still a tab stop (tabindex ${fitting}).`);
     const narrow = await page
       .locator('article dl > div > dd')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).filter((width) => width < 300));
     if (narrow.length > 0) fail(`Key-value rows narrower than 300 px at 390 px: ${narrow.join(', ')}`);
-    const short = await page
-      .locator('article a[href^="/?focus="]')
-      .evaluateAll((els) => els.flatMap((el) => (el.getBoundingClientRect().height < 40 ? [el.textContent ?? ''] : [])));
-    if (short.length > 0) fail(`${short.length} MapLinks are shorter than 40 px: ${short.slice(0, 3).join(', ')}`);
+    // MapLink y fuentes (pie de sección y novedades): 40×40 px para el dedo.
+    const small = await page.evaluate(() => {
+      const sources = [...document.querySelectorAll('article span')]
+        .filter((el) => el.textContent === 'Fuentes')
+        .flatMap((el) => [...(el.nextElementSibling?.querySelectorAll(':scope > a') ?? [])]);
+      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a')];
+      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...sources, ...news];
+      return links.flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        return box.height < 40 || box.width < 40 ? [`${Math.round(box.width)}x${Math.round(box.height)} ${el.textContent?.trim().slice(0, 30)}`] : [];
+      });
+    });
+    if (small.length > 0) fail(`${small.length} wiki links are under 40×40 px: ${small.slice(0, 3).join(' | ')}`);
+    // ...sin agrandar lo que los rodea: los chips de «Hechos vigentes» miden lo
+    // mismo con o sin enlace y el texto del enlace va en la línea base de su
+    // etiqueta; las líneas de un párrafo con enlaces van al mismo paso.
+    const chips = await page.getByRole('group', { name: 'Hechos vigentes' }).evaluate((group) => {
+      const bottom = (node: Node | null) => {
+        if (!node) return NaN;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().bottom;
+      };
+      return [...group.querySelectorAll(':scope > div > div')].flatMap((chip) => {
+        const height = chip.getBoundingClientRect().height;
+        const link = chip.querySelector('a');
+        const offset = link ? Math.abs(bottom(chip.firstElementChild!.firstChild) - bottom(link.querySelector('span')?.lastChild ?? null)) : 0;
+        return height > 29 || offset > 1 ? [`${chip.textContent} (${Math.round(height)} px, ${offset.toFixed(1)} px off)`] : [];
+      });
+    });
+    if (chips.length > 0) fail(`Fact chips grew or lost their baseline: ${chips.join(' | ')}`);
+    const uneven = await page.evaluate(() =>
+      [...new Set([...document.querySelectorAll('article a[href^="/?focus="]')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
+        if (!block) return [];
+        const tops: number[] = [];
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="]')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) tops.push(rect.top);
+        }
+        const lines = [...new Set(tops.map(Math.round))].sort((a, b) => a - b).filter((top, i, all) => i === 0 || top - all[i - 1] > 6);
+        const steps = lines.slice(1).map((top, i) => top - lines[i]);
+        return steps.length > 0 && Math.max(...steps) - Math.min(...steps) > 2 ? [`${block.textContent?.trim().slice(0, 30)} (${steps.join(', ')})`] : [];
+      }),
+    );
+    if (uneven.length > 0) fail(`MapLinks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
     const prices = await page
       .locator('article td')
       .evaluateAll((els) =>
@@ -2027,6 +2093,13 @@ step('W1 wiki en el teléfono: índice en una hoja, tabla que se desplaza, pares
     await waitForUrl(page, (u) => u.pathname === '/wiki/buspay', 'Expected /wiki/buspay after picking it in the index');
     await gone(sheet, 'index sheet after picking an article');
     await waitForTitle(page, (t) => /^BusPay/.test(t) && t.endsWith(` · ${WIKI_TITLE}`), 'Expected BusPay in the title');
+
+    // Atrás (el gesto de Android) con la hoja abierta: vuelve al artículo anterior y la hoja se cierra.
+    await button.click();
+    await visible(nav, 'wiki index in a sheet, again');
+    await page.goBack();
+    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren', 'Expected Back to return to /wiki/biotren');
+    await gone(sheet, 'index sheet after Back');
   }),
 );
 
