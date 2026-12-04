@@ -22,6 +22,12 @@ const DESKTOP_QUERY = '(min-width: 640px)';
 const SETTLE_MS = 150;
 /** Degradado de los bordes de la pestaña (`scroll-fade-y`): lo que queda ahí se ve a medias. */
 const FADE_PX = 20;
+/**
+ * Fichas (su `[data-surface]`, nuevo en cada apertura) que ya desplazaron el
+ * tablero: el desplazamiento es suave solo la primera vez; al cambiar de
+ * sentido o de día, salta.
+ */
+const smoothlyScrolled = new WeakSet<Element>();
 
 const hh = (hour: number) => String(hour % 24).padStart(2, '0');
 const mm = (minutes: number) => String(Math.floor(minutes) % 60).padStart(2, '0');
@@ -29,14 +35,15 @@ const mm = (minutes: number) => String(Math.floor(minutes) % 60).padStart(2, '0'
 interface HourRow {
   /** Hora, o la primera de un tramo sin salidas. */
   from: number;
-  /** Última hora del tramo sin salidas (igual a `from` en una hora con salidas). */
+  /** Última hora del tramo sin salidas (igual a `from` en una hora con salidas o una sola sin). */
   to: number;
   minutes: number[];
 }
 
 /**
  * Horas de la primera a la última salida. Las horas seguidas sin ninguna van
- * en una sola fila («13–16 │ sin salidas»): el hueco se ve sin alargar la tabla.
+ * en una sola fila («13 │ sin salidas hasta las 16:59»): el hueco se ve sin
+ * alargar la tabla.
  */
 function byHour(minutes: number[]): HourRow[] {
   const rows: HourRow[] = [];
@@ -74,8 +81,9 @@ export function DeparturesBoard({
   // Bloques con próxima hoy: al cambiar (sentido, día) se vuelve a llevar a la vista.
   const scrollKey =
     blocks
-      .filter(({ departures }) => today !== null && departures.minutes.some((m) => m >= today))
-      .map(({ direction }) => direction.key)
+      .flatMap(({ direction, departures }) =>
+        today !== null && departures.minutes.some((m) => m >= today) ? [direction.key] : [],
+      )
       .join(' ') || null;
   const sources = [...new Set(blocks.map(({ departures }) => departures.sourceLabel))];
 
@@ -98,23 +106,18 @@ export function DeparturesBoard({
     const measure = () => {
       if (sheet && !desktop.matches && sheet.dataset.snap !== 'full') return;
       stop();
-      // Se busca ahora y no al montar: el minuto pudo pasar o el sentido cambiar mientras tanto.
+      // Se busca ahora y no al montar: el minuto pudo pasar o el sentido cambiar
+      // mientras tanto. Manda el primer sentido con próxima (van apilados).
+      const current = board.querySelector('[aria-current="time"]');
+      const row = current?.closest('tr');
+      const block = current?.closest('[data-board-block]');
+      const head = block?.querySelector('[data-board-head]')?.getBoundingClientRect();
+      if (!row || !block || !head) return;
       const view = viewport.getBoundingClientRect();
-      const all = [...board.querySelectorAll<HTMLElement>('[data-board-block]')].flatMap((block) => {
-        const row = block.querySelector('[aria-current="time"]')?.closest('tr');
-        const head = block.querySelector('[data-board-head]')?.getBoundingClientRect();
-        const blockTop = block.getBoundingClientRect().top;
-        return row && head ? [{ row, box: row.getBoundingClientRect(), head, blockTop }] : [];
-      });
-      // Apilados cuenta el primer bloque con próxima; en dos columnas, los dos.
-      const firstTop = Math.min(...all.map((t) => t.blockTop));
-      const targets = all.filter((t) => t.blockTop - firstTop < 1);
-      // Si se ven enteras (bajo su encabezado, si está pegado), no se mueve nada.
-      const seen = ({ box, head }: (typeof all)[number]) =>
-        box.top >= Math.max(view.top, head.bottom) && box.bottom <= view.bottom;
-      if (targets.length === 0 || targets.every(seen)) return;
-      // Manda la más alta: en dos columnas la otra queda más abajo, a la vista.
-      const { row, box, head, blockTop } = targets.reduce((a, b) => (b.box.top < a.box.top ? b : a));
+      const box = row.getBoundingClientRect();
+      // Si se ve entera (bajo su encabezado, si está pegado), no se mueve nada.
+      if (box.top >= Math.max(view.top, head.bottom) && box.bottom <= view.bottom) return;
+      const blockTop = block.getBoundingClientRect().top;
       // El bloque desde su encabezado si caben la próxima y una fila más sobre
       // el degradado de abajo; si no, la próxima bajo el encabezado pegado,
       // con la fila anterior.
@@ -123,10 +126,13 @@ export function DeparturesBoard({
         box.bottom + box.height - blockTop <= view.height - FADE_PX
           ? blockTop - view.top
           : box.top - view.top - head.height - before;
+      const panel = board.closest('[data-surface]') ?? board;
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const smooth = !reduce && !smoothlyScrolled.has(panel);
+      smoothlyScrolled.add(panel);
       // Solo el viewport de la pestaña: scrollIntoView movería también los
       // ancestros con overflow oculto (la hoja móvil, el mapa).
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-      viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: reduce ? 'auto' : 'smooth' });
+      viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: smooth ? 'smooth' : 'auto' });
     };
     const settle = () => {
       window.clearTimeout(timer);
@@ -141,15 +147,15 @@ export function DeparturesBoard({
 
   return (
     <div ref={boardRef} data-departures-board>
-      {/* items-start: en dos columnas el bloque más corto no se estira (sus filas crecerían). */}
-      <div className={cn('grid items-start gap-x-4 gap-y-2', blocks.length > 1 && 'lg:grid-cols-2')}>
+      {/* Los sentidos apilados también en escritorio: el panel mide 380–420 px y
+          en dos columnas cortaba los destinos y partía las horas con 5 salidas. */}
+      <div className="space-y-2">
         {blocks.map(({ direction, departures }, index) => {
           const next = today === null ? undefined : departures.minutes.find((m) => m >= today);
           const headId = `${idPrefix}-${index}-head`;
           const noteId = `${idPrefix}-${index}-note`;
           return (
-            // min-w-0 y destino en varias líneas: «Mercado Talcahuano» se lee entero en dos columnas sin ensanchar la suya.
-            <div key={direction.key} data-board-block={direction.key} className="min-w-0">
+            <div key={direction.key} data-board-block={direction.key}>
               {/* Pegado arriba mientras su tabla está a la vista: las horas nunca
                   quedan sin su sentido. pt-4 lo deja bajo el degradado de arriba. */}
               <div
@@ -194,11 +200,14 @@ export function DeparturesBoard({
                         scope="row"
                         className="w-9 whitespace-nowrap border-r py-1.5 pr-2 text-left align-top font-normal text-muted-foreground"
                       >
-                        {from === to ? hh(from) : `${hh(from)}–${hh(to)}`}
+                        {hh(from)}
                       </th>
                       <td className="py-1.5 pl-2.5 align-top">
                         {minutes.length === 0 ? (
-                          <span className="text-[12px] text-muted-foreground">sin salidas</span>
+                          // «10–11» se leía como 10:00 a 11:00: el tramo dice hasta qué minuto llega.
+                          <span className="text-[12px] text-muted-foreground">
+                            {to > from ? `sin salidas hasta las ${hh(to)}:59` : 'sin salidas'}
+                          </span>
                         ) : (
                           minutes.map((minute, i) => {
                             const past = today !== null && minute < today;
