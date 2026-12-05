@@ -57,7 +57,7 @@ describe('scheduleForRoute', () => {
   it('la 201 de lunes a viernes cuenta las salidas que vende el operador, no el programa', () => {
     const route = routeOf('201');
     const data = dataOf(route);
-    expect(data.operatorTimetables.map((t) => t.days)).toEqual([['weekday'], ['weekday']]);
+    expect(data.operatorTimetables.map((t) => t.days)).toEqual([['weekday'], ['weekday'], ['saturday'], ['saturday']]);
     expect(summarizeProgramDay([...data.byDirection.values()], MONDAY)).toBeNull();
     expect(departuresByDirection(route, MONDAY)).toEqual([
       ['Concepción', 53],
@@ -66,9 +66,19 @@ describe('scheduleForRoute', () => {
     expect(summarizeDay(data.all, MONDAY).departures).toBe(113);
   });
 
-  it('la 201 en sábado vuelve al programa del GTFS, cada 10 min', () => {
+  it('la 201 el sábado cuenta las salidas que vende el operador: 33 + 34', () => {
+    const route = routeOf('201');
+    const data = dataOf(route);
+    expect(summarizeProgramDay([...data.byDirection.values()], SATURDAY)).toBeNull();
+    expect(departuresByDirection(route, SATURDAY)).toEqual([
+      ['Concepción', 33],
+      ['Santa Juana', 34],
+    ]);
+  });
+
+  it('la 201 el domingo vuelve al programa del GTFS, cada 10 min', () => {
     const data = dataOf(routeOf('201'));
-    const program = summarizeProgramDay([...data.byDirection.values()], SATURDAY);
+    const program = summarizeProgramDay([...data.byDirection.values()], SUNDAY);
     expect(program).not.toBeNull();
     expect(formatProgramHeadway(program!)).toBe('cada 10 min');
   });
@@ -128,9 +138,17 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true))).toEqual([null, null]);
   });
 
-  it('la 201 sábado y domingo no tiene lista: el programa del GTFS no se lista', () => {
+  it('la 201 el sábado lista la del sábado; el domingo no tiene lista y el programa no se lista', () => {
     const route = routeOf('201');
-    expect(countsOf(route, SATURDAY)).toEqual([null, null]);
+    const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY));
+    expect(toConcepcion).toMatchObject({ source: 'operator', origin: 'Santa Juana' });
+    expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
+    expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 421, 450]);
+    expect(toSantaJuana?.minutes.slice(0, 3)).toEqual([450, 481, 510]);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(05-12-2026\) · .*sábados/);
+    expect(countsOf(route, SATURDAY)).toEqual([33, 34]);
+    // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) vale el programa.
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual([null, null]);
     expect(countsOf(route, SUNDAY)).toEqual([null, null]);
   });
 
@@ -148,13 +166,13 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(outbound.key).toBe(`${route.id}#0`);
     expect(directionProgram(dataOf(route).byDirection.get(outbound.key) ?? [], MONDAY)).toBeNull();
     expect(departuresForDay(route, outbound, MONDAY)).toBeNull();
-    // Y ningún otro sentido del GTFS, salvo la 201 de lunes a viernes.
+    // Y ningún otro sentido del GTFS, salvo la 201 de lunes a sábado.
     for (const match of routes.ROUTES_BY_ID.values()) {
       if (match.type === 'biotren') continue;
       for (const direction of routeDirections(match)) {
         for (const day of WEEK) {
           const listed = departuresForDay(match, direction, day) !== null;
-          expect(listed, `${match.code} ${direction.code} día ${day}`).toBe(match.code === '201' && day < SATURDAY);
+          expect(listed, `${match.code} ${direction.code} día ${day}`).toBe(match.code === '201' && day < SUNDAY);
         }
       }
     }

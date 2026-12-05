@@ -21,13 +21,14 @@ function keysOfRoutes(index: Record<string, unknown>, routeIds: readonly string[
 }
 
 describe('withOperatorTimetables', () => {
-  it('reemplaza solo los días hábiles de la 201 y no muta el GTFS', () => {
+  it('reemplaza de lunes a sábado la 201, cada día con su lista, y no muta el GTFS', () => {
     const before = ROUTE_DIRECTION_SCHEDULES[SJ_CON][0].length;
     const index = withOperatorTimetables(ROUTE_DIRECTION_SCHEDULES);
     for (const key of [SJ_CON, CON_SJ]) {
-      const timetable = OPERATOR_TIMETABLES.find((t) => t.scheduleKey === key)!;
-      for (let day = 0; day < 5; day++) expect(index[key][day]).toEqual(timetable.trips);
-      expect(index[key][5]).toBe(ROUTE_DIRECTION_SCHEDULES[key][5]);
+      const listOf = (day: 'weekday' | 'saturday') =>
+        OPERATOR_TIMETABLES.find((t) => t.scheduleKey === key && t.days.includes(day))!;
+      for (let day = 0; day < 5; day++) expect(index[key][day]).toEqual(listOf('weekday').trips);
+      expect(index[key][5]).toEqual(listOf('saturday').trips);
       expect(index[key][6]).toBe(ROUTE_DIRECTION_SCHEDULES[key][6]);
     }
     expect(index['gtfs-route-540#0']).toBe(ROUTE_DIRECTION_SCHEDULES['gtfs-route-540#0']);
@@ -86,7 +87,8 @@ describe('loadScheduleIndex', () => {
   it('junta el GTFS con las listas del operador y los itinerarios de EFE', async () => {
     const index = await loadScheduleIndex();
     expect(index[SJ_CON][0]).toHaveLength(53);
-    expect(index[SJ_CON][5]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][5]);
+    expect(index[SJ_CON][5]).toHaveLength(33);
+    expect(index[SJ_CON][6]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][6]);
     expect(index['bt-l2-coronel-concepcion-weekday'][0].length).toBeGreaterThan(0);
     expect(await loadScheduleIndex()).toBe(index);
   });
@@ -116,6 +118,14 @@ describe('feriados', () => {
     expect(dated['gtfs-route-540#0']).toBe(index['gtfs-route-540#0']);
     // No muta el índice: el martes sigue con la lista del operador.
     expect(index[SJ_CON][TUESDAY]).toHaveLength(53);
+  });
+
+  it('un sábado festivo (Sábado Santo) también vuelve al programa', () => {
+    const SATURDAY = 5;
+    const dated = scheduleIndexWithHolidays(index, programs, [4, SATURDAY]);
+    expect(index[SJ_CON][SATURDAY]).toHaveLength(33);
+    expect(dated[SJ_CON][SATURDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][SATURDAY]);
+    expect(dated[CON_SJ][SATURDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[CON_SJ][SATURDAY]);
   });
 
   it('loadHolidayPrograms sale del mismo chunk', async () => {

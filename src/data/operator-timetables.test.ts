@@ -4,11 +4,14 @@ import { knownFleetOfRoute } from '@/data/fleets';
 import { OPERATOR_TIMETABLES, operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { fixedIntervalProgram, peakInTransit } from '@/lib/schedule-program';
 
-const byKey = new Map(OPERATOR_TIMETABLES.map((timetable) => [timetable.scheduleKey, timetable]));
-const toConcepcion = byKey.get('gtfs-route-949#0')!;
-const toSantaJuana = byKey.get('gtfs-route-949#1')!;
+const find = (scheduleKey: string, day: 'weekday' | 'saturday') =>
+  OPERATOR_TIMETABLES.find((t) => t.scheduleKey === scheduleKey && t.days.includes(day))!;
+const toConcepcion = find('gtfs-route-949#0', 'weekday');
+const toSantaJuana = find('gtfs-route-949#1', 'weekday');
+const saturdayToConcepcion = find('gtfs-route-949#0', 'saturday');
+const saturdayToSantaJuana = find('gtfs-route-949#1', 'saturday');
 
-describe('salidas del operador de la 201 (kupos.cl, 25-11-2026)', () => {
+describe('salidas del operador de la 201 (kupos.cl, 25-11-2026 y 5-12-2026)', () => {
   it('trae 53 salidas desde Santa Juana y 60 desde Concepción, ordenadas', () => {
     expect(toConcepcion.trips).toHaveLength(53);
     expect(toSantaJuana.trips).toHaveLength(60);
@@ -43,10 +46,26 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026)', () => {
       const [routeId, directionId] = timetable.scheduleKey.split('#');
       const directions = GTFS_BUS_ROUTES.find((r) => r.id === routeId)?.directions ?? [];
       expect(directions.map((d) => d.directionId)).toContain(Number(directionId));
-      expect(timetable.days).toEqual(['weekday']);
     }
-    expect(operatorTimetablesOfRoute('gtfs-route-949')).toHaveLength(2);
+    // Una lista por sentido y tipo de día, sin dos para el mismo día.
+    expect(OPERATOR_TIMETABLES.map((t) => `${t.scheduleKey} ${t.days.join(',')}`)).toEqual([
+      'gtfs-route-949#0 weekday',
+      'gtfs-route-949#1 weekday',
+      'gtfs-route-949#0 saturday',
+      'gtfs-route-949#1 saturday',
+    ]);
+    expect(operatorTimetablesOfRoute('gtfs-route-949')).toHaveLength(4);
     expect(operatorTimetablesOfRoute('gtfs-route-94')).toHaveLength(0);
+  });
+
+  it('el sábado trae 33 salidas desde Santa Juana y 34 desde Concepción (kupos.cl, 5-12-2026)', () => {
+    expect(saturdayToConcepcion.trips).toHaveLength(33);
+    expect(saturdayToSantaJuana.trips).toHaveLength(34);
+    expect([saturdayToConcepcion.trips[0][0], saturdayToConcepcion.trips.at(-1)![0]]).toEqual([390, 1262]);
+    expect([saturdayToSantaJuana.trips[0][0], saturdayToSantaJuana.trips.at(-1)![0]]).toEqual([450, 1382]);
+    expect(new Set(saturdayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
+    expect(new Set(saturdayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
+    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(05-12-2026\).*sábados/);
   });
 
   it('no es un programa a intervalo fijo y cabe en la flota de la 201', () => {
@@ -55,5 +74,10 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026)', () => {
     const fleet = knownFleetOfRoute('gtfs-route-949');
     expect(fleet?.buses).toBe(23);
     expect(peakInTransit([...toConcepcion.trips, ...toSantaJuana.trips]).peak).toBeLessThanOrEqual(fleet!.buses);
+    expect(fixedIntervalProgram(saturdayToConcepcion.trips)).toBeNull();
+    expect(fixedIntervalProgram(saturdayToSantaJuana.trips)).toBeNull();
+    expect(
+      peakInTransit([...saturdayToConcepcion.trips, ...saturdayToSantaJuana.trips]).peak,
+    ).toBeLessThanOrEqual(fleet!.buses);
   });
 });

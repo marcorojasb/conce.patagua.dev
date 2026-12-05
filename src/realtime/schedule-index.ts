@@ -1,10 +1,10 @@
 // Índice de horarios por clave de simulación (`<routeId>#<directionId>` o id
 // de patrón) que comparten la ficha de recorrido, el modo Horario del mapa y
 // el fondo de pantalla. El GTFS se carga en un chunk aparte (cientos de KB) y
-// recibe encima las listas del operador (la 201 de lunes a viernes); la ficha
+// recibe encima las listas del operador (la 201 de lunes a sábado); la ficha
 // lo muestra tal cual y la simulación además lo ralea por flota. En un feriado
-// de lunes a viernes esas claves vuelven al programa del GTFS
-// (`scheduleIndexWithHolidays`), como en la ficha de paradero.
+// esas claves vuelven al programa del GTFS (`scheduleIndexWithHolidays`),
+// como en la ficha de paradero.
 
 import { KNOWN_FLEETS, type KnownFleet } from '@/data/fleets';
 import { OPERATOR_TIMETABLES, type OperatorTimetable } from '@/data/operator-timetables';
@@ -65,7 +65,7 @@ export function capToKnownFleets(
 
 /**
  * El programa del GTFS de cada sentido con lista del operador: lo que vale en
- * un feriado de lunes a viernes, porque la lista es de días hábiles (AGENTS.md).
+ * un feriado, porque ninguna lista se leyó en festivo (AGENTS.md).
  */
 export function holidayProgramsOf(
   gtfs: Readonly<Record<string, RouteSchedule>>,

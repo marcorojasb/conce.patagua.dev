@@ -58,25 +58,27 @@ export function chileDate(date: Date): string {
 }
 
 /**
- * Feriados legales de Chile que caen de lunes a viernes, hasta julio de 2027
- * (Ley 2.977 y sus modificaciones; Viernes Santo según la Pascua; la Ley
- * 19.668 corre San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día de
- * los Pueblos Indígenas en el solsticio de invierno). Solo sirven para no
- * aplicar en un festivo la lista del operador de días hábiles: AGENTS.md
- * manda los festivos al programa del GTFS. data:validate avisa antes de que
- * se acabe la lista.
+ * Feriados legales de Chile que caen de lunes a sábado, hasta julio de 2027
+ * (Ley 2.977 y sus modificaciones; Viernes y Sábado Santo según la Pascua; la
+ * Ley 19.668 corre San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día
+ * de los Pueblos Indígenas en el solsticio de invierno). Solo sirven para no
+ * aplicar en un festivo la lista del operador, que se leyó en días hábiles y
+ * un sábado: AGENTS.md manda los festivos al programa del GTFS. Ninguno cae en
+ * domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
  */
-export const CHILE_WEEKDAY_HOLIDAYS: readonly string[] = [
+export const CHILE_HOLIDAYS: readonly string[] = [
   '2026-12-08', // Inmaculada Concepción
   '2026-12-25', // Navidad
   '2027-01-01', // Año Nuevo
   '2027-03-26', // Viernes Santo
+  '2027-03-27', // Sábado Santo
+  '2027-05-01', // Día del Trabajo (sábado)
   '2027-05-21', // Glorias Navales
   '2027-06-21', // Pueblos Indígenas (solsticio)
   '2027-06-28', // San Pedro y San Pablo (29-jun, martes, corrido al lunes)
   '2027-07-16', // Virgen del Carmen
 ];
-const HOLIDAY_SET = new Set(CHILE_WEEKDAY_HOLIDAYS);
+const HOLIDAY_SET = new Set(CHILE_HOLIDAYS);
 
 /** El día de pared en Chile de `date`, corrido `offsetDays` días, es feriado de la lista. */
 export function isChileHoliday(date: Date, offsetDays = 0): boolean {
