@@ -11,6 +11,7 @@
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
 
+import { sourceId } from '../api/_transapp.js';
 import type { HandlerModule } from './index.js';
 
 export interface ServiceBinding {
@@ -60,6 +61,11 @@ export interface StatusBody {
   cycleRunning: boolean;
   /** Centro de datos de Cloudflare donde corre el recolector (código IATA). */
   colo: string | null;
+  /**
+   * Si el recolector usa el mismo TRANSAPP_PHONE_ID que el visor: se comparan
+   * las huellas (SHA-256), nunca sale ninguna. null si falta alguno.
+   */
+  sourceIdMatches: boolean | null;
 }
 
 export interface SegmentsBody {
@@ -121,6 +127,23 @@ function isoOrNull(value: unknown): string | null {
   return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
 }
 
+/** Primeros 16 hex del SHA-256 del identificador, como los calcula el recolector. */
+export async function sourceIdFingerprint(id: string | null): Promise<string | null> {
+  const value = id?.trim();
+  if (!value) return null;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  return [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** El estado más la comparación de huellas; la huella del recolector no se reenvía. */
+export async function readStatusWithSource(raw: unknown): Promise<StatusBody | null> {
+  const status = readStatus(raw);
+  if (!status || !isRecord(raw)) return status;
+  const theirs = typeof raw.sourceIdHash === 'string' && /^[0-9a-f]{16}$/.test(raw.sourceIdHash) ? raw.sourceIdHash : null;
+  const ours = await sourceIdFingerprint(sourceId());
+  return { ...status, sourceIdMatches: theirs && ours ? theirs === ours : null };
+}
+
 export function readStatus(raw: unknown): StatusBody | null {
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
   const s = raw.lastSummary;
@@ -143,6 +166,7 @@ export function readStatus(raw: unknown): StatusBody | null {
     windowCycles: count(raw.windowCycles),
     cycleRunning: raw.cycleRunning === true,
     colo: typeof raw.colo === 'string' && /^[A-Z]{3}$/.test(raw.colo) ? raw.colo : null,
+    sourceIdMatches: null,
   };
 }
 
@@ -158,7 +182,7 @@ export function readSegments(raw: unknown): SegmentsBody | null {
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
-  read: (raw: unknown) => T | null,
+  read: (raw: unknown) => T | null | Promise<T | null>,
   seconds: number,
 ): Promise<Response> {
   if (!binding) return fail('unconfigured', 503);
@@ -170,7 +194,7 @@ async function fromCollector<T>(
   } catch {
     return fail('upstream', 502);
   }
-  const body = read(raw);
+  const body = await read(raw);
   return body ? json(body, 200, `public, max-age=0, s-maxage=${seconds}`) : fail('upstream', 502);
 }
 
@@ -179,6 +203,6 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
   return {
     '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
-    '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatus, SPEEDS_SECONDS) },
+    '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
   };
 }
