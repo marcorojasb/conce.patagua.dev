@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
+import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
 
 export const MORNING = '2026-05-18T08:30:00-04:00';
@@ -106,6 +107,8 @@ export interface OpenOptions {
   cardBalance?: 'on' | 'off';
   /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera), solo con GPS o sin micros. */
   live?: 'withBuses' | 'onlyGps' | 'empty';
+  /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
+  speeds?: 'fixtures' | 'unconfigured';
 }
 
 export interface Session {
@@ -116,6 +119,8 @@ export interface Session {
   cardBalanceBodies: string[];
   /** Query de cada /api/traffic-tile (responde una tesela vacía). */
   trafficTiles: string[];
+  /** Ruta de cada consulta a /api/speeds o /api/speed-segments. */
+  speedQueries: string[];
   unexpected: string[];
   errors: string[];
   setLiveUp(up: boolean): void;
@@ -167,6 +172,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     vehicleQueries: [],
     cardBalanceBodies: [],
     trafficTiles: [],
+    speedQueries: [],
     unexpected: [],
     errors: [],
     setLiveUp: (up) => {
@@ -223,6 +229,14 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     if (url.pathname === '/api/traffic-tile') {
       session.trafficTiles.push(url.search);
       return route.fulfill({ status: 200, contentType: 'application/vnd.mapbox-vector-tile', body: Buffer.alloc(0) });
+    }
+    if (url.pathname === '/api/speeds' || url.pathname === '/api/speed-segments') {
+      session.speedQueries.push(url.pathname);
+      if (options.speeds === 'unconfigured') {
+        return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unconfigured' }) });
+      }
+      const body = url.pathname === '/api/speeds' ? speedsFixture(nowMs) : SPEED_SEGMENTS_FIXTURE;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     session.unexpected.push(url.pathname + url.search);
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });

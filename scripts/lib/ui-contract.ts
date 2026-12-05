@@ -26,6 +26,7 @@ export const UI = {
   layerCoverage: 'Cobertura territorial',
   layerGreen: 'Áreas verdes',
   layerTraffic: 'Tráfico',
+  layerSpeeds: 'Velocidad de las micros',
 
   // Micros en el mapa
   microsMode: 'Micros en el mapa',

@@ -6,6 +6,7 @@
 //   npm run bench:map -- --port 5285 --shots .cache/bench-map/capturas
 //   npm run bench:map -- --base http://127.0.0.1:5285   (servidor ya levantado)
 //   npm run bench:map -- --scenario layers --throttle 1,4 --assert   (toda la red + capas temáticas)
+//   npm run bench:map -- --scenario speeds --throttle 1,4 --assert   (toda la red + velocidad de las micros)
 //
 // Corre en Chromium headless, que compone por software: los valores absolutos
 // salen más altos que en un equipo con GPU. Sirve para comparar ramas en la
@@ -14,7 +15,8 @@
 //
 // Nunca consulta la fuente en vivo: preview arranca sin TRANSAPP_PHONE_ID en el
 // entorno, /api/** se responde con datos de ejemplo (micros GPS sintéticas sobre
-// los trazados GTFS; cualquier otra ruta de /api responde 404 y hace fallar la
+// los trazados GTFS; velocidades sintéticas, un tramo por par de paraderos
+// seguidos de cada sentido; cualquier otra ruta de /api responde 404 y hace fallar la
 // corrida), el mapa base con teselas vectoriales vacías (scripts/lib/basemap-fixture.ts:
 // mide lo que cuesta el mapa GL, no el dibujo de las calles) y la calidad del
 // aire (SINCA, externa) no se enciende. El reloj del navegador queda
@@ -33,6 +35,7 @@ import { dirname } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
+import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { routeBasemap } from './lib/basemap-fixture.ts';
 
 const DEFAULT_PORT = 5176;
@@ -52,7 +55,7 @@ const SELECTORS = {
 // que consulta SINCA fuera de /api).
 const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1';
 
-type ScenarioId = 'default' | 'f20' | 'all' | 'gps-f20' | 'layers';
+type ScenarioId = 'default' | 'f20' | 'all' | 'gps-f20' | 'layers' | 'speeds';
 const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string; query?: string }> = {
   default: { lines: 0, gps: false, label: 'vista inicial (Biotrén + interurbanos)' },
   // Las 20 primeras líneas por número (02…42). Desde que la barra agrupa por
@@ -67,6 +70,12 @@ const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string
     gps: false,
     label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores y tramos futuros',
     query: ALL_LAYERS_QUERY,
+  },
+  speeds: {
+    lines: Infinity,
+    gps: false,
+    label: 'toda la red + velocidad de las micros (un tramo por par de paraderos de cada sentido)',
+    query: '?velocidad=1',
   },
 };
 
@@ -152,6 +161,9 @@ const THRESHOLDS: Record<string, Threshold> = {
   // paraderos, educación, ciclovías y áreas verdes (~1,25 s en 8 pasos).
   'layers@1': { ...ALL_1X, maxLayers: 200 },
   'layers@4': { ...ALL_4X, maxLayers: 200, zoomBlockedMs: 1500 },
+  // Toda la red con la capa de velocidad (~3.000 tramos en el canvas, como el recolector).
+  'speeds@1': ALL_1X,
+  'speeds@4': ALL_4X,
 };
 
 function parseArgs(argv: string[]) {
@@ -309,6 +321,60 @@ async function compositingLayers(cdp: CDPSession): Promise<number | null> {
 // Rutas de /api que pidió la app y que el benchmark no conoce: la corrida falla.
 const unexpectedApi: string[] = [];
 
+// Velocidades de toda la red para /api/speed-segments y /api/speeds: un tramo
+// por par de paraderos seguidos de cada sentido del GTFS (recta entre los dos),
+// con km/h repartidos en los cinco colores. El recolector real mide del orden
+// de 3.000 tramos con trazado por la calle.
+function encodePolyline(points: Array<[number, number]>): string {
+  let out = '';
+  let prev = [0, 0];
+  for (const point of points) {
+    for (let i = 0; i < 2; i++) {
+      const e5 = Math.round(point[i] * 1e5);
+      let v = e5 - prev[i];
+      prev[i] = e5;
+      v = v < 0 ? ~(v << 1) : v << 1;
+      while (v >= 0x20) {
+        out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+        v >>= 5;
+      }
+      out += String.fromCharCode(v + 63);
+    }
+  }
+  return out;
+}
+
+function speedFixtures(): { segments: string; speeds: string } {
+  const stops = new Map(GTFS_STOPS.map((s) => [s.id, s]));
+  const geometry: Record<string, string> = {};
+  const speeds: Record<string, [number, number]> = {};
+  for (const route of GTFS_BUS_ROUTES) {
+    for (const direction of route.directions ?? []) {
+      for (let i = 1; i < direction.stopIds.length; i++) {
+        const a = stops.get(direction.stopIds[i - 1]);
+        const b = stops.get(direction.stopIds[i]);
+        if (!a?.sourceId || !b?.sourceId) continue;
+        const key = `${a.sourceId}>${b.sourceId}`;
+        if (geometry[key]) continue;
+        geometry[key] = encodePolyline([[a.lat, a.lng], [b.lat, b.lng]]);
+        const n = Object.keys(speeds).length;
+        speeds[key] = [5 + ((n * 7) % 35), 1 + (n % 9)];
+      }
+    }
+  }
+  return {
+    segments: JSON.stringify({ version: '0123456789ab', segments: geometry }),
+    speeds: JSON.stringify({
+      network: '0123456789ab',
+      generatedAt: new Date().toISOString(),
+      windowMinutes: 60,
+      cycles: 4,
+      segments: speeds,
+    }),
+  };
+}
+let speedBodies: { segments: string; speeds: string } | null = null;
+
 async function vehicleCounts(page: Page): Promise<VehicleCounts | null> {
   return page.evaluate((selector) => {
     const canvas = document.querySelector<HTMLCanvasElement>(selector);
@@ -344,6 +410,11 @@ async function runScenario(
       }
       if (pathname === '/api/stop-arrivals') {
         return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unconfigured"}' });
+      }
+      if (pathname === '/api/speed-segments' || pathname === '/api/speeds') {
+        speedBodies ??= speedFixtures();
+        const body = pathname === '/api/speeds' ? speedBodies.speeds : speedBodies.segments;
+        return r.fulfill({ status: 200, contentType: 'application/json', body });
       }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });

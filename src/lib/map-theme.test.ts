@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FUTURE_PROJECT_COLOR, MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR, TRAFFIC_COLOR } from '@/lib/map-theme';
+import { FUTURE_PROJECT_COLOR, MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR, SPEED_COLOR, TRAFFIC_COLOR } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { parseColor, readableTextOn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
@@ -74,5 +74,11 @@ describe('colores de los tramos futuros y de Tráfico', () => {
     const colors = Object.values(TRAFFIC_COLOR[theme]);
     expect(new Set(colors).size).toBe(colors.length);
     for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(['light', 'dark'] as const)('la velocidad de las micros va de menos a más contraste sobre la tierra del tema %s', (theme) => {
+    const steps = SPEED_COLOR[theme].map((color) => contrast(color, MAP_THEME[theme].land));
+    expect(steps[0]).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < steps.length; i++) expect(steps[i], SPEED_COLOR[theme][i]).toBeGreaterThan(steps[i - 1]);
   });
 });

@@ -105,6 +105,7 @@ const LOADING_TEXT: Record<LoadableLayer | 'airQuality', string> = {
   schools: 'Cargando establecimientos…',
   recharge: 'Cargando puntos de recarga…',
   future: 'Cargando trazados…',
+  speeds: 'Cargando velocidades…',
   airQuality: 'Cargando estaciones…',
 };
 
@@ -126,6 +127,12 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       key: 'traffic',
       label: 'Tráfico',
       detail: `Calles más lentas que lo normal, según TomTom · desde zoom ${TRAFFIC_MIN_MAP_ZOOM}`,
+    },
+    {
+      key: 'speeds',
+      label: 'Velocidad de las micros',
+      detail: 'Km/h entre paraderos en la última hora, medidos con su GPS',
+      load: 'speeds',
     },
     {
       key: 'coverage',
@@ -195,20 +202,6 @@ function LayersPopover({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium leading-tight">{row.label}</span>
                 <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
-                {error && row.load && (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onRetry(row.load!);
-                    }}
-                    className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
-                  >
-                    <RotateCcw className="size-3" />
-                    Reintentar
-                  </button>
-                )}
               </span>
               {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
               {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
@@ -222,6 +215,17 @@ function LayersPopover({
                 aria-label={row.label}
               />
             </label>
+            {/* Fuera del <label>: dentro, el rótulo de la fila era su nombre y tocar la fila reintentaba en vez de apagar. */}
+            {error && row.load && (
+              <button
+                type="button"
+                onClick={() => onRetry(row.load!)}
+                className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
+              >
+                <RotateCcw aria-hidden className="size-3" />
+                Reintentar
+              </button>
+            )}
             {row.key === 'coverage' && checked && (
               <SegmentedControl
                 variant="radio"
@@ -389,6 +393,7 @@ export function MapLayerControl({
       'pois',
       'airQuality',
       'traffic',
+      'speeds',
       'coverage',
       'cycleways',
       'greenspace',

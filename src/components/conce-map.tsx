@@ -29,6 +29,7 @@ import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-laye
 import { ParaderosLayer } from '@/components/paraderos-layer';
 import { RechargeLayer } from '@/components/recharge-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
+import { SpeedsLayer } from '@/components/speeds-layer';
 import { MapMarkers, NearbyStopPins, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
@@ -308,6 +309,7 @@ function MapContent(props: ConceMapProps) {
       />
       <GreenspaceLayer enabled={layers.greenspace} retryKey={layerRetryKeys.greenspace} loadStatus={layerLoad.greenspace} />
       <CyclewaysLayer enabled={layers.cycleways} retryKey={layerRetryKeys.cycleways} loadStatus={layerLoad.cycleways} />
+      <SpeedsLayer enabled={layers.speeds} retryKey={layerRetryKeys.speeds} loadStatus={layerLoad.speeds} />
       <SchoolsLayer enabled={layers.schools} retryKey={layerRetryKeys.schools} loadStatus={layerLoad.schools} />
       <FutureProjectsLayer
         enabled={layers.future}
