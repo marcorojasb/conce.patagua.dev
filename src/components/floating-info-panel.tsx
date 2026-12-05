@@ -8,6 +8,7 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
@@ -21,9 +22,6 @@ interface Props extends FloatingInfoPanelProps {
 // inferior con tres alturas en móvil. "←" vuelve a la superficie anterior y
 // "×" al mapa; Escape lo maneja la navegación (use-view-state), no el panel.
 
-// La hoja inferior solo existe bajo `sm`; desde ahí el panel flota a la
-// derecha y el gesto no aplica.
-const DESKTOP_QUERY = '(min-width: 640px)';
 // Umbral de toque de iOS/Android (~10 px): un dedo que se corre un poco al
 // tocar la "×" sigue siendo un toque, no un arrastre.
 const DRAG_START_PX = 12;
@@ -50,27 +48,16 @@ const DRAG_TOP_PX = 56;
 
 const VIEWPORT = '[data-radix-scroll-area-viewport]';
 
-const setFlag = (el: HTMLElement, key: 'scrolled' | 'atEnd', value: boolean) => {
-  const next = String(value);
-  if (el.dataset[key] !== next) el.dataset[key] = next;
-};
-
 /**
- * Bordes del desplazamiento en todos los navegadores (`scroll-fade-y` solo
- * existe con animation-timeline, en Chromium): en la raíz del área visible,
- * `data-at-end` (no queda nada abajo), que apaga el degradado de respaldo; en
- * la zona fija de la ficha (`[data-scroll-edge]`), `data-scrolled` (ya se
- * bajó), que le da su borde. Una sola área montada a la vez: las pestañas
- * inactivas no montan la suya.
+ * Borde de la zona fija de la ficha (`[data-scroll-edge]`): `data-scrolled`
+ * cuando su área ya se bajó. El final del área (`data-at-end`) lo marca el
+ * propio ScrollArea.
  */
-function markScrollEdges(panel: HTMLElement): void {
-  const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
-  const scrolled = viewport != null && viewport.scrollTop > 0;
-  // 1 px de holgura: con DPR fraccional scrollTop no llega justo al final.
-  const atEnd = viewport == null || viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1;
-  const root = viewport?.parentElement;
-  if (root) setFlag(root, 'atEnd', atEnd);
-  for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) setFlag(zone, 'scrolled', scrolled);
+function markScrolled(panel: HTMLElement, viewport: Element | null): void {
+  const scrolled = String(viewport != null && viewport.scrollTop > 0);
+  for (const zone of panel.querySelectorAll<HTMLElement>('[data-scroll-edge]')) {
+    if (zone.dataset.scrolled !== scrolled) zone.dataset.scrolled = scrolled;
+  }
 }
 
 interface SheetDrag {
@@ -87,6 +74,7 @@ export function FloatingInfoPanel({
   description,
   eyebrow,
   actions,
+  headerTools,
   children,
   className,
   contentClassName,
@@ -101,7 +89,6 @@ export function FloatingInfoPanel({
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<SheetDrag | null>(null);
   const suppressClickRef = useRef(false);
-  const syncScrollEdgesRef = useRef<(() => void) | null>(null);
 
   const dialogLabel = typeof title === 'string' ? title : 'Detalle';
   const [snap, setSnap] = useState<SheetSnap>('half');
@@ -122,33 +109,16 @@ export function FloatingInfoPanel({
     const panel = panelRef.current;
     if (!panel) return undefined;
     // Un solo listener en captura (el scroll no burbujea) para las áreas del
-    // panel, y el alto del área y de su contenido (la hoja cambia de altura,
-    // se abre un desplegable) por si cambia el final sin desplazarse.
-    let watched: HTMLElement | null = null;
-    const resize = new ResizeObserver(() => markScrollEdges(panel));
-    syncScrollEdgesRef.current = () => {
-      const viewport = panel.querySelector<HTMLElement>(VIEWPORT);
-      if (viewport !== watched) {
-        resize.disconnect();
-        watched = viewport;
-        if (viewport) resize.observe(viewport);
-        if (viewport?.firstElementChild) resize.observe(viewport.firstElementChild);
-      }
-      markScrollEdges(panel);
-    };
+    // panel. Se marca el área que avisa y no la primera del panel: al cambiar
+    // de pestaña la nueva avisa al montarse (ScrollArea) mientras la anterior
+    // todavía puede estar en el DOM.
     const onScroll = (event: Event) => {
-      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrollEdges(panel);
+      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrolled(panel, event.target);
     };
     panel.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => {
-      panel.removeEventListener('scroll', onScroll, { capture: true });
-      resize.disconnect();
-      syncScrollEdgesRef.current = null;
-    };
+    markScrolled(panel, panel.querySelector(VIEWPORT));
+    return () => panel.removeEventListener('scroll', onScroll, { capture: true });
   }, []);
-
-  // Tras cada render: al cambiar de pestaña se monta otra área, que parte arriba.
-  useEffect(() => syncScrollEdgesRef.current?.());
 
   const applySnap = (next: SheetSnap | 'dismiss') => {
     if (next === 'dismiss') {
@@ -201,7 +171,9 @@ export function FloatingInfoPanel({
   const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     suppressClickRef.current = false;
     if (!event.isPrimary || event.button !== 0 || !sheetRef.current) return;
-    if (window.matchMedia(DESKTOP_QUERY).matches) return;
+    // La hoja inferior solo existe bajo `sm`; desde ahí el panel flota a la
+    // derecha y el gesto no aplica.
+    if (matchesMedia(SM_QUERY)) return;
     if ((event.target as Element).closest('input, textarea, select')) return;
     dragRef.current = {
       pointerId: event.pointerId,
@@ -311,53 +283,58 @@ export function FloatingInfoPanel({
           </button>
 
           <div className={cn('px-5 pb-3 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {back && (
-                  <button
-                    type="button"
-                    onClick={back.onBack}
-                    aria-label={`Volver a ${back.label}`}
-                    className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
-                  >
-                    <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
-                    <span className="truncate">{back.label}</span>
-                  </button>
-                )}
-                {eyebrow && (
-                  <div
-                    className={cn(
-                      'mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
-                      peekHidden,
-                    )}
-                  >
-                    {eyebrow}
-                  </div>
-                )}
-                <h2
+            {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
+                el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
+                el ancho. Su margen inferior negativo deja que el título empiece
+                justo bajo el eyebrow. */}
+            <div className="flow-root">
+              <div className="float-right -mb-1 -mr-2.5 -mt-2 ml-3 flex items-center">
+                {headerTools && <div className={cn('flex', peekHidden)}>{headerTools}</div>}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={chrome.onClose}
+                  aria-label={closeLabel}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-5" />
+                </Button>
+              </div>
+              {back && (
+                <button
+                  type="button"
+                  onClick={back.onBack}
+                  aria-label={`Volver a ${back.label}`}
+                  className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
+                >
+                  <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">{back.label}</span>
+                </button>
+              )}
+              {eyebrow && (
+                <div
                   className={cn(
-                    'text-lg font-semibold leading-tight tracking-tight text-foreground',
-                    peek && 'max-sm:truncate',
+                    'mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                    peekHidden,
                   )}
                 >
-                  {title}
-                </h2>
-                {description && (
-                  <div className={cn('mt-1 text-[13px] leading-snug text-muted-foreground', peekHidden)}>
-                    {description}
-                  </div>
+                  {eyebrow}
+                </div>
+              )}
+              <h2
+                className={cn(
+                  'text-lg font-semibold leading-tight tracking-tight text-foreground',
+                  peek && 'max-sm:truncate',
                 )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={chrome.onClose}
-                aria-label={closeLabel}
-                className="-mr-2.5 -mt-2 shrink-0 text-muted-foreground hover:text-foreground"
               >
-                <X className="size-5" />
-              </Button>
+                {title}
+              </h2>
+              {description && (
+                <div className={cn('mt-1 text-[13px] leading-snug text-muted-foreground', peekHidden)}>
+                  {description}
+                </div>
+              )}
             </div>
             {actions && <div className="mt-3">{actions}</div>}
           </div>

@@ -48,6 +48,8 @@ import {
   formatGtfsDate,
   mostCommonKey,
   correctTripHeadsign,
+  MERGED_ROUTE_REFS,
+  mergedTripHeadsign,
   parseHeadsign,
   routeNetwork,
   routeOperator,
@@ -226,15 +228,28 @@ function internRouteHeadsign(routeId: string, headsign: string): number {
   return index;
 }
 
+// Rutas del feed que el visor junta con otra (MERGED_ROUTE_REFS): sus viajes
+// pasan a la ruta destino. Si el destino ya no viene, quedan aparte.
+const routeByRef = new Map([...routeById.values()].map((route) => [route.ref, route]));
+const mergedInto = new Map<string, RouteInfo>();
+for (const route of routeById.values()) {
+  const target = MERGED_ROUTE_REFS[route.ref] ? routeByRef.get(MERGED_ROUTE_REFS[route.ref]) : undefined;
+  if (target) mergedInto.set(route.routeId, target);
+  else if (MERGED_ROUTE_REFS[route.ref]) console.warn(`  ! ${route.ref}: no viene ${MERGED_ROUTE_REFS[route.ref]}, queda aparte`);
+}
+
 const tripById = new Map<string, TripInfo>();
 let tripsOutsideBusRoutes = 0;
 let tripsWithoutCalendar = 0;
+let mergedTrips = 0;
 for (const row of await readGtfsRows(zip.path, entries, 'trips.txt')) {
-  const route = routeById.get(row.route_id.trim());
-  if (!route) {
+  const sourceRoute = routeById.get(row.route_id.trim());
+  if (!sourceRoute) {
     tripsOutsideBusRoutes += 1;
     continue;
   }
+  const route = mergedInto.get(sourceRoute.routeId) ?? sourceRoute;
+  if (route !== sourceRoute) mergedTrips += 1;
   const direction = (row.direction_id ?? '').trim();
   if (direction !== '' && direction !== '0' && direction !== '1') {
     throw new Error(`trips.txt: direction_id="${row.direction_id}" en ${row.trip_id}`);
@@ -242,7 +257,9 @@ for (const row of await readGtfsRows(zip.path, entries, 'trips.txt')) {
   const serviceIdx = serviceIndex.get(row.service_id.trim()) ?? -1;
   if (serviceIdx === -1) tripsWithoutCalendar += 1;
   const directionId = direction === '1' ? 1 : 0;
-  const headsign = correctTripHeadsign(route.ref, directionId, cleanText(row.trip_headsign));
+  const sourceHeadsign = correctTripHeadsign(sourceRoute.ref, directionId, cleanText(row.trip_headsign));
+  const headsign =
+    route === sourceRoute ? sourceHeadsign : mergedTripHeadsign(sourceRoute.ref, route.ref, sourceHeadsign);
   tripById.set(row.trip_id.trim(), {
     route,
     serviceIdx,
@@ -390,6 +407,7 @@ const sortedRoutes = Array.from(routeById.values()).sort(
   (a, b) => byText(a.ref.toLowerCase(), b.ref.toLowerCase()) || byText(a.routeId, b.routeId),
 );
 for (const route of sortedRoutes) {
+  if (mergedInto.has(route.routeId)) continue;
   const trips = tripsByRoute.get(route.routeId) ?? [];
   const directions = ([0, 1] as const)
     .map((directionId) => buildDirection(route, directionId, trips.filter((t) => t.directionId === directionId)))
@@ -670,6 +688,9 @@ console.log(
     routes.filter((r) => r.directions.length === 1).map((r) => r.ref).join(', ') || '—'
   }`,
 );
+for (const [routeId, target] of mergedInto) {
+  console.log(`  ${routeById.get(routeId)!.ref} junta con ${target.ref}: ${mergedTrips} viajes`);
+}
 console.log(`  paraderos: ${paraderos.length} (${skippedStops} omitidos)`);
 console.log(
   `  viajes por servicio: ${serviceIds

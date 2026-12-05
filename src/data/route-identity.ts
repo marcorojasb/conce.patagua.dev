@@ -15,7 +15,6 @@ export const BIOTREN_IDENTITY = { L1: '#0284c7', L2: '#075985' } as const;
 
 export const INTERURBAN_IDENTITY: Record<string, string> = {
   '201': '#0f766e',
-  '201-AU': '#115e59',
   '302': '#258343',
   '304': '#126635',
   '401': '#0e7490',
@@ -28,7 +27,7 @@ const BY_KEY = new Map(
   Object.entries({ ...BIOTREN_IDENTITY, ...INTERURBAN_IDENTITY }).map(([code, color]) => [routeCodeKey(code), color]),
 );
 
-/** Color curado de un código de Biotrén o interurbano ("L1", "201 AU", "401Y"); null en las urbanas. */
+/** Color curado de un código de Biotrén o interurbano ("L1", "201", "401Y"); null en las urbanas. */
 export function curatedRouteColor(code: string): string | null {
   return BY_KEY.get(routeCodeKey(code)) ?? null;
 }

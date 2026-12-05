@@ -27,6 +27,7 @@ import {
   type MyLocationState,
 } from '@/lib/my-location';
 import { getNearby } from '@/lib/nearby';
+import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 
 const FIRST_FIX_ZOOM = 16;
@@ -56,7 +57,7 @@ function useMyLocationState(): MyLocationState {
 }
 
 function reduceMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  return matchesMedia(REDUCED_MOTION_QUERY);
 }
 
 const DOT_ICON = L.divIcon({

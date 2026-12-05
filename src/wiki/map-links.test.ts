@@ -32,8 +32,8 @@ describe('MAP_WIKI_LINKS reverse index', () => {
   });
 
   it('uses the official GTFS route codes as keys', () => {
-    expect(Object.keys(MAP_WIKI_LINK_INDEX.byRouteCode)).toContain('201-AU');
-    expect(Object.keys(MAP_WIKI_LINK_INDEX.byRouteCode)).not.toContain('201 AU');
+    expect(Object.keys(MAP_WIKI_LINK_INDEX.byRouteCode)).toContain('201');
+    expect(Object.keys(MAP_WIKI_LINK_INDEX.byRouteCode)).not.toContain('201-AU');
   });
 
   it('returns null for unknown route codes', () => {

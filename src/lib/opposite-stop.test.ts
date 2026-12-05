@@ -91,7 +91,7 @@ describe('findOppositeStop con el GTFS oficial', () => {
     const found = findOppositeStop('gtfs-stop-20318', routes);
     expect(found?.stop.id).toBe('gtfs-stop-20317');
     expect(found?.distanceM).toBeLessThan(30);
-    expect(found?.lines.map((l) => l.route.code).sort()).toEqual(['201', '201-AU']);
+    expect(found?.lines.map((l) => l.route.code).sort()).toEqual(['201']);
     expect(found?.lines.every((l) => /santa juana/i.test(l.destination ?? ''))).toBe(true);
     // Y de vuelta.
     expect(findOppositeStop('gtfs-stop-20317', routes)?.stop.id).toBe('gtfs-stop-20318');

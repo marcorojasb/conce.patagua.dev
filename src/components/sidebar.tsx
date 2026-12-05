@@ -546,7 +546,7 @@ const RouteRow = memo(function RouteRow({
           offSchedule && 'opacity-60',
         )}
       >
-        {/* El ancho mínimo de RouteBadge cabe "201-AU": la columna de nombres queda alineada. */}
+        {/* El ancho mínimo de RouteBadge cabe "02C-Y": la columna de nombres queda alineada. */}
         <RouteBadge code={routePillCode(route)} color={route.color} />
         <span className="min-w-0 flex-1">
           {/* 13 px y hasta dos líneas parejas, con la flecha pegada al primer destino:
@@ -558,7 +558,7 @@ const RouteRow = memo(function RouteRow({
             <span className="block truncate text-[11px] text-stale">Fuera de horario · no se dibuja</span>
           ) : (
             detail && (
-              <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+              <span className={cn('flex items-center gap-1 truncate text-[11px]', selected ? 'text-foreground/70' : 'text-muted-foreground')}>
                 <TypeIcon className="size-3 shrink-0" />
                 <span className="truncate">{detail}</span>
               </span>

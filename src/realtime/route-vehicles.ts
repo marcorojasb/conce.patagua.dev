@@ -13,7 +13,7 @@
 // - Si una consulta falla, lo último bueno de cada servicio sigue valiendo
 //   hasta 5 min.
 
-import { visorServiceName, type LiveDirection, type LiveFailure } from '@/realtime/live-arrivals';
+import { visorServiceName, visorServiceNames, type LiveDirection, type LiveFailure } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
 export const GPS_STALE_AFTER_MS = 2 * 60_000;
@@ -260,12 +260,13 @@ export function gpsServicesFor(
     seenRoutes.add(route.id);
     const routePairs: Array<[string, 0 | 1]> = [];
     for (const direction of route.directions ?? []) {
-      const name = visorServiceName(route.code, direction);
-      if (!name) continue;
-      const pair = `${name}:${direction.directionId === 0 ? 'I' : 'R'}`;
-      if (seenPairs.has(pair)) continue;
-      seenPairs.add(pair);
-      routePairs.push([pair, direction.directionId]);
+      // La 201 suma el servicio de sus buses con acceso universal ("201AUI").
+      for (const name of visorServiceNames(route.code, direction)) {
+        const pair = `${name}:${direction.directionId === 0 ? 'I' : 'R'}`;
+        if (seenPairs.has(pair)) continue;
+        seenPairs.add(pair);
+        routePairs.push([pair, direction.directionId]);
+      }
     }
     if (routePairs.length === 0) {
       if (!(route.directions ?? []).some((d) => visorServiceName(route.code, d))) untracked.push(route);

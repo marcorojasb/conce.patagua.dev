@@ -36,6 +36,7 @@ import { BasemapLayer, MAP_MAX_ZOOM } from '@/components/map/basemap-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
 import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
+import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { setMapViewport } from '@/lib/map-viewport';
 import type { Approach } from '@/lib/nearby-approach';
 import type { ConceMapProps, MapFocus, VehicleFeed } from '@/types/ui-contracts';
@@ -62,7 +63,7 @@ function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfac
     let cancelled = false;
     let waitedForSurface = 0;
     // Respeta a quien pidió al sistema reducir el movimiento: sin animación.
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    const reduceMotion = matchesMedia(REDUCED_MOTION_QUERY);
     // flyTo anima desproyectando contra el tamaño del mapa: con el contenedor
     // todavía en 0×0 sale NaN y se cae todo. Se espera a que tenga tamaño y,
     // unos cuadros, a que la superficie diferida aparezca para medirla.

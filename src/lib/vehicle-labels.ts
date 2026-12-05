@@ -58,8 +58,11 @@ export function gpsTooltipLine(vehicle: {
   plate: string | null;
   /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera (ver departureLabel). */
   departure?: string | null;
+  /** Bus con acceso universal (la fuente lo da como "201AU"). */
+  universalAccess?: boolean;
 }): string {
   const parts = [vehicleHeadline(vehicle.code, vehicle.destination)];
+  if (vehicle.universalAccess) parts.push('acceso universal');
   if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
   parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
   if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);

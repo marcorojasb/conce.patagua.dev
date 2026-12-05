@@ -1,5 +1,5 @@
 // Corredores interurbanos del Gran Concepción que NO están en el GTFS
-// oficial de la DTPR. Los interurbanos que sí publica (201/201-AU a Santa
+// oficial de la DTPR. Los interurbanos que sí publica (201 a Santa
 // Juana, 401/401Y/411/421 a Tomé y Dichato, 302/304 a Lota) son recorridos
 // normales del visor, con trazado y horarios oficiales.
 //

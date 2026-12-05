@@ -8,7 +8,7 @@
 // programa, sin contarlas: el GTFS reparte cada recorrido a intervalo fijo y
 // la suma por hora no es cuántas micros pasan («Programa, no itinerario»).
 
-import { chileClock } from '@/lib/chile-time';
+import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { formatServiceClock, SERVICE_DAY_START_MIN, type NextStopService } from '@/lib/stop-services';
 import type { RouteTypeId } from '@/types/transport';
 
@@ -23,16 +23,20 @@ function publishedSource(service: NextStopService, routeType: RouteTypeId | unde
   return routeType === 'biotren' ? 'itinerario EFE' : 'lista del operador';
 }
 
-/** «sale de Coronel 05:55 · itinerario EFE», o la fuente sola en la cabecera. */
-function staticDetail(service: NextStopService, routeType: RouteTypeId | undefined, atOrigin: string): string {
+/**
+ * «sale de Coronel 05:55 · itinerario EFE», o en la cabecera «sale de aquí ·
+ * itinerario EFE»: igual en «Próximas pasadas», «Últimas de hoy» y la frase
+ * tras la última, con la hora (y su «aprox.») siempre aparte.
+ */
+function staticDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
   const source = publishedSource(service, routeType);
-  if (!service.origin) return atOrigin + source;
+  if (!service.origin) return `sale de aquí · ${source}`;
   return `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)} · ${source}`;
 }
 
 /** Segunda línea de «Próximas pasadas». */
 export function nextServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  if (service.source !== 'gtfs-window') return staticDetail(service, routeType, 'sale de aquí · ');
+  if (service.source !== 'gtfs-window') return staticDetail(service, routeType);
   const passes = service.passesInDay ?? 0;
   if (service.windowEdge === 'first') return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
   if (service.windowEdge === 'last') return 'última pasada del día';
@@ -41,7 +45,7 @@ export function nextServiceDetail(service: NextStopService, routeType: RouteType
 
 /** Segunda línea de «Últimas de hoy». */
 export function lastServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType, '');
+  return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType);
 }
 
 /**
@@ -56,7 +60,7 @@ export function afterLastSentence(next: NextStopService | null, routeType: Route
   const day = next.scheduledMin >= 1440 && next.minutesUntil >= 60 ? 'mañana ' : '';
   const clock = formatServiceClock(next.scheduledMin);
   const at = isApproxPass(next) ? `aprox. a las ${clock}` : `a las ${clock}`;
-  const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType, '');
+  const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType);
   return `${passed}; la próxima pasa ${day}${at} (${detail}).`;
 }
 
@@ -68,26 +72,32 @@ export const SERVICE_DAY_HOURS: readonly number[] = Array.from({ length: 24 }, (
 const hh = (hour: number) => String(hour).padStart(2, '0');
 
 /**
- * Día de servicio (0 = lunes) y hora de ahora: entre las 00:00 y las 04:00
- * sigue el día anterior, como en «Últimas de hoy».
+ * Día de servicio (0 = lunes), si es festivo y hora de ahora: entre las 00:00
+ * y las 04:00 sigue el día anterior, como en «Últimas de hoy».
  */
-export function serviceDayHour(now: Date): { day: number; hour: number } {
+export function serviceDayHour(now: Date): { day: number; holiday: boolean; hour: number } {
   const clock = chileClock(now);
   const hour = Math.floor(clock.minutes / 60);
-  return { day: hour < FIRST_SERVICE_HOUR ? (clock.day + 6) % 7 : clock.day, hour };
+  const previous = hour < FIRST_SERVICE_HOUR;
+  return {
+    day: previous ? (clock.day + 6) % 7 : clock.day,
+    holiday: isChileHoliday(now, previous ? -1 : 0),
+    hour,
+  };
 }
 
 /**
  * Frase de «Programa por hora» con las pasadas por hora de un día de servicio
  * (`hourly[hora]`): la primera y la última hora con pasadas, como las celdas
- * de la tira. Las de 00 a 03 h son las de ese día que pasan después de
+ * de la tira, con la última hasta su minuto 59 (una celda «00 h» son pasadas
+ * hasta las 00:59). Las de 00 a 03 h son las de ese día que pasan después de
  * medianoche (en el GTFS, 24:xx, que STOP_FREQUENCY dobla a la hora 0…3): no
- * abren el servicio, lo cierran («de 06 a 00 h»).
+ * abren el servicio, lo cierran («entre las 06:00 y las 00:59»).
  */
 export function scheduledHoursSentence(hourly: readonly number[]): string {
   const on = SERVICE_DAY_HOURS.filter((hour) => (hourly[hour] ?? 0) > 0);
   if (on.length === 0) return 'Sin servicio programado hoy';
-  return `Servicio programado de ${hh(on[0])} a ${hh(on[on.length - 1])} h`;
+  return `Servicio programado entre las ${hh(on[0])}:00 y las ${hh(on[on.length - 1])}:59`;
 }
 
 /** Nombre de una hora de la tira, sin cifras de pasadas: «08 h, ahora: hay servicio». */

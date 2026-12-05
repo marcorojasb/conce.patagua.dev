@@ -13,6 +13,7 @@ import {
   type DataQualitySeverity,
   type FixedIntervalRouteRow,
 } from '@/lib/data-quality';
+import { routeCountsText } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -59,7 +60,12 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
       </p>
 
       <div className="grid grid-cols-3 gap-2">
-        <StatTile compact label="Recorridos" value={report.routeCount.toLocaleString('es-CL')} />
+        <StatTile
+          compact
+          label="Recorridos"
+          value={report.routeCount.toLocaleString('es-CL')}
+          detail={routeCountsText(report.routeCounts)}
+        />
         <StatTile compact label="Paraderos" value={report.stopCount.toLocaleString('es-CL')} />
         <StatTile compact label="Simulables" value={report.simulatedRouteCount.toLocaleString('es-CL')} />
       </div>

@@ -31,6 +31,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useWelcomeCard } from '@/components/welcome-card';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
+import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 import type { LayerLoadStatus } from '@/hooks/use-layer-status';
 import type { LoadableLayer, MapLayerControlProps, MapLayersState, ToolId } from '@/types/ui-contracts';
@@ -385,7 +386,7 @@ export function MapLayerControl({
       const popover = popoverRef.current;
       const parent = popover?.offsetParent?.getBoundingClientRect();
       const surface = document.querySelector('[data-surface]')?.getBoundingClientRect();
-      if (!popover || !parent || !surface || surface.width === 0 || !window.matchMedia('(min-width: 640px)').matches) {
+      if (!popover || !parent || !surface || surface.width === 0 || !matchesMedia(SM_QUERY)) {
         setAnchorRight(null);
         return;
       }

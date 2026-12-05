@@ -24,7 +24,6 @@ const CURATED_DARK: Record<string, string> = {
   '#0284c7': '#38bdf8', // Biotrén L1
   '#075985': '#0ea5e9', // Biotrén L2
   '#0f766e': '#5cc1b7', // 201
-  '#115e59': '#53a59e', // 201-AU
   '#258343': '#6fd187', // 302
   '#126635': '#59ae74', // 304
   '#0e7490': '#5dbfe1', // 401 y 401Y

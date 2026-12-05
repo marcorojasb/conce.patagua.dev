@@ -114,6 +114,8 @@ export interface FloatingInfoPanelProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
+  /** Íconos secundarios (wiki, reportar) arriba a la derecha, antes de la "×"; se ocultan con la hoja asomada. */
+  headerTools?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -334,7 +336,11 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  routesCount: number;
+  /**
+   * Recorridos cargados por tipo. Las micros llegan en un chunk aparte: hasta
+   * entonces (o si falla) `microsLoaded` es false y solo están las del Biotrén.
+   */
+  routeCounts: { micro: number; biotren: number; microsLoaded: boolean };
   stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;

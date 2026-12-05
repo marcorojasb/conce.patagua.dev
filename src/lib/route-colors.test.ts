@@ -214,13 +214,13 @@ describe('identidad curada', () => {
         }
       }
     }
-    // 201/201-AU, 302/304, Tomé, Lota con L2…
+    // 302/304, Tomé, Lota con L2…
     expect(pairs).toBeGreaterThanOrEqual(8);
   });
 
   it('ningún color curado ni pin de corredor se confunde con GPS en vivo o dato viejo', () => {
     const curated = curatedColors();
-    expect(curated.length).toBe(10);
+    expect(curated.length).toBe(9);
     for (const theme of THEMES) {
       const { live, stale } = MAP_THEME[theme];
       const colors = [...curated.map((c) => displayRouteColor(c, theme)), ...INTERURBAN_CORRIDORS.map((c) => c.color)];

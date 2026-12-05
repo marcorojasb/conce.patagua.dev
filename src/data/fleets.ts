@@ -17,7 +17,7 @@
 
 export interface KnownFleet {
   id: string;
-  /** Cómo se nombra en un texto: "la 201 y la 201-AU". */
+  /** Cómo se nombra en un texto: "la 401, 401Y, 411 y 421 (Tomé)". */
   label: string;
   /** Recorridos del GTFS que comparten la flota (código en comentario). */
   routeIds: readonly string[];
@@ -41,11 +41,9 @@ const FICHA_BIOBIO_2026 = {
 export const KNOWN_FLEETS: readonly KnownFleet[] = [
   {
     id: 'santa-juana',
-    label: 'la 201 y la 201-AU',
-    routeIds: [
-      'gtfs-route-949', // 201
-      'gtfs-route-950', // 201-AU
-    ],
+    // Incluye los buses con acceso universal (201 AU): el visor los junta con la 201.
+    label: 'la 201',
+    routeIds: ['gtfs-route-949'],
     buses: 23,
     ...FICHA_BIOBIO_2026,
   },

@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ReactNode;
-  /** Nombre accesible; sin él, el nombre sale del contenido visible. */
+  /** Nombre accesible; sin él, el nombre sale del rótulo visible (sin el meta). */
   name?: string;
   /** Segunda línea corta (11 px), solo en la opción elegida (en --control-selected-muted). */
   meta?: ReactNode;
@@ -82,8 +82,9 @@ export function SegmentedControl<T extends string>({
             role={radio ? 'radio' : undefined}
             aria-checked={radio ? checked : undefined}
             aria-pressed={radio ? undefined : checked}
-            aria-label={option.name}
-            // `name` pisa el contenido: el meta ("171 estimadas") se enlaza aparte.
+            // El nombre no incluye el meta ("171 estimadas"): va enlazado aparte, y
+            // sin esto el lector lo diría dos veces.
+            aria-label={option.name ?? (showMeta && typeof option.label === 'string' ? option.label : undefined)}
             aria-describedby={showMeta ? metaId : undefined}
             title={option.title}
             tabIndex={radio ? (option.value === focusable ? 0 : -1) : undefined}

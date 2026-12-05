@@ -19,6 +19,7 @@ import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   formatAge,
   indexLiveServices,
+  isUniversalAccessService,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
   liveStopCode,
@@ -217,9 +218,12 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
     }
     // Las que esperan en la cabecera van con su hora de salida, no con los
     // minutos que les da la fuente (ver tripDeparture).
-    const passes = lines.flatMap((line) =>
-      line.arrivals.map((arrival, i) => ({ line, arrival, i, departure: departureLabel(arrival, now) })),
-    );
+    // Cada pasada va suelta con su insignia: en orden de llegada, no agrupadas por línea.
+    const passes = lines
+      .flatMap((line) =>
+        line.arrivals.map((arrival, i) => ({ line, arrival, i, departure: departureLabel(arrival, now) })),
+      )
+      .sort((a, b) => minutesUntil(a.arrival, now) - minutesUntil(b.arrival, now));
     // La leyenda solo explica las marcas que se ven.
     const showsGps = !stale && passes.some((p) => !p.departure && p.arrival.realtime);
     const showsEstimate = passes.some((p) => !p.departure && !p.arrival.realtime);
@@ -249,6 +253,11 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                   >
                     {label}
                   </span>
+                  {isUniversalAccessService(arrival.route) && (
+                    <abbr title="Acceso universal" className="text-[11px] text-muted-foreground no-underline">
+                      AU
+                    </abbr>
+                  )}
                   {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
                 </li>
               );

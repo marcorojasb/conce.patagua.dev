@@ -1,5 +1,5 @@
-import { Clock, Crosshair, Ellipsis, EyeOff, Github, Plus } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { Clock, Crosshair, EyeOff, Github, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { RouteBadge } from '@/components/route-badge';
@@ -15,7 +15,6 @@ import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
 import { ROUTE_TYPES } from '@/data/routes';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels';
-import type { Route } from '@/types/transport';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
@@ -98,7 +97,8 @@ export function RouteDetailSheet({
           {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
         </div>
       }
-      actions={<RouteActions route={route} membership={membership} onFocusRoute={onFocusRoute} />}
+      headerTools={<RouteHeaderTools code={route.code} />}
+      actions={<RouteActions membership={membership} onFocusRoute={onFocusRoute} />}
     >
       <Tabs
         value={tab}
@@ -192,83 +192,60 @@ function MembershipChips({ onMap, hiddenByFilter }: { onMap: boolean; hiddenByFi
   );
 }
 
+/** Wiki y reportar: secundarios, como íconos junto a la "×". */
+function RouteHeaderTools({ code }: { code: string }) {
+  return (
+    <>
+      <WikiLinkButton kind="route" code={code} iconOnly />
+      <Button
+        asChild
+        size="icon"
+        variant="ghost"
+        className="text-muted-foreground hover:text-foreground"
+        title="Reportar un problema con este recorrido"
+      >
+        <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
+          <Github className="size-[18px]" aria-hidden />
+          <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
+        </a>
+      </Button>
+    </>
+  );
+}
+
 /**
- * Acciones de la ficha. En móvil van en una sola fila que se desliza de lado
- * y lo secundario (wiki, reportar) queda tras "⋯"; en escritorio, a la vista.
+ * Acciones de la ficha en una sola fila. Bajo 390 px «Centrar en el mapa»
+ * queda en su ícono, con el mismo nombre.
  */
 function RouteActions({
-  route,
   membership,
   onFocusRoute,
 }: {
-  route: Route;
   membership: RouteDetailSheetProps['membership'];
   onFocusRoute: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreId = useId();
-
   return (
-    <div>
-      <div className="flex items-center gap-1.5">
-        <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-          {/* En el teléfono, padding más corto: con "Más acciones" (40 px) al
-              lado, "Centrar en el mapa" cabe entero en 390 px. */}
-          {membership.onMap ? (
-            <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
-              <EyeOff className="size-3.5" />
-              Quitar del mapa
-            </Button>
-          ) : (
-            <Button size="sm" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onAdd}>
-              <Plus className="size-3.5" />
-              Agregar al mapa
-            </Button>
-          )}
-          <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={onFocusRoute}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-          <span className="hidden sm:contents">
-            <WikiLinkButton kind="route" code={route.code} />
-            <Button
-              asChild
-              size="iconSm"
-              variant="ghost"
-              className="text-muted-foreground hover:text-foreground"
-              title="Reportar un problema con este recorrido"
-            >
-              <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
-                <Github className="size-4" aria-hidden />
-                <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
-              </a>
-            </Button>
-          </span>
-        </div>
-        <Button
-          size="iconSm"
-          variant="outline"
-          className="shrink-0 sm:hidden"
-          aria-label="Más acciones"
-          aria-expanded={moreOpen}
-          aria-controls={moreOpen ? moreId : undefined}
-          onClick={() => setMoreOpen((open) => !open)}
-        >
-          <Ellipsis className="size-4" />
+    <div className="flex gap-1.5">
+      {membership.onMap ? (
+        <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
+          <EyeOff className="size-3.5" />
+          Quitar del mapa
         </Button>
-      </div>
-      {moreOpen && (
-        <div id={moreId} className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
-          <WikiLinkButton kind="route" code={route.code} />
-          <Button asChild size="sm" variant="outline">
-            <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
-              <Github className="size-3.5" aria-hidden />
-              Reportar un problema
-              <span className="sr-only"> (abre en otra pestaña)</span>
-            </a>
-          </Button>
-        </div>
+      ) : (
+        <Button size="sm" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onAdd}>
+          <Plus className="size-3.5" />
+          Agregar al mapa
+        </Button>
       )}
+      <Button
+        size="sm"
+        variant="outline"
+        className="shrink-0 max-sm:gap-1.5 max-sm:px-2 max-[389px]:min-w-10"
+        onClick={onFocusRoute}
+      >
+        <Crosshair className="size-3.5" />
+        <span className="max-[389px]:sr-only">Centrar en el mapa</span>
+      </Button>
     </div>
   );
 }

@@ -113,7 +113,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toConcepcion?.minutes).toHaveLength(53);
     expect(toSantaJuana?.minutes).toHaveLength(60);
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 400, 410]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU · /);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no distingue los buses con acceso universal · /);
     // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
     const data = dataOf(route);
     for (const direction of routeDirections(route)) {
@@ -250,8 +250,8 @@ describe('tile Flota', () => {
     expect(fleetDetail(fleet, routeOf('401').id, codeOf)).toBe('compartida con 401Y, 411 y 421');
   });
 
-  it('la 201 la comparte con la 201-AU', () => {
-    expect(fleetDetail(fleetOf('201'), routeOf('201').id, codeOf)).toBe('compartida con 201-AU');
+  it('la 201 no la comparte: sus buses con acceso universal son parte de ella', () => {
+    expect(fleetDetail(fleetOf('201'), routeOf('201').id, codeOf)).toBe('');
   });
 
   it('dice si la cifra es la total con reserva o la mínima, y lo que comparte fuera del GTFS', () => {
@@ -261,7 +261,7 @@ describe('tile Flota', () => {
   });
 
   it('las notas dicen la cifra entera y, si el tile solo los cuenta, quiénes la comparten', () => {
-    expect(fleetClause(fleetOf('201'), codeOf)).toBe('Flota real de la 201 y la 201-AU: 23 buses');
+    expect(fleetClause(fleetOf('201'), codeOf)).toBe('Flota real de la 201: 23 buses');
     expect(fleetClause(fleetOf('11C'), codeOf)).toBe('Flota real de la línea 11 (Vía Futuro): 68 buses (total, con reserva)');
     expect(fleetClause(fleetOf('80H'), codeOf)).toBe(
       'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80H, 80J, 80J-Y, 80K, 80L, 80Q, 80Z y la 80BV (fuera del GTFS)',

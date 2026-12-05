@@ -36,24 +36,31 @@ export interface DirectionView {
 
 export function routeDirections(route: Route): DirectionView[] {
   if (route.directions && route.directions.length > 0) {
-    return [...route.directions]
-      .sort((a, b) => a.directionId - b.directionId)
-      .map((d) => ({
-        key: `${route.id}#${d.directionId}`,
-        directionId: d.directionId,
-        code: directionCode(route, d.directionId),
-        destination: d.destination ?? d.headsign,
-        stops: d.stops,
-        km: pathKilometers(d.path),
-      }));
+    // map ya copia: sort ordena esa copia, no route.directions.
+    return route.directions
+      .map(
+        (d): DirectionView => ({
+          key: `${route.id}#${d.directionId}`,
+          directionId: d.directionId,
+          code: directionCode(route, d.directionId),
+          destination: d.destination ?? d.headsign,
+          stops: d.stops,
+          km: pathKilometers(d.path),
+        }),
+      )
+      .sort((a, b) => (a.directionId ?? 0) - (b.directionId ?? 0));
   }
   // Biotrén no tiene sentidos en el modelo: salen de sus patrones EFE, que
-  // recorren `route.stops` en orden (forward) o al revés (reverse).
-  const patterns = PATTERNS_BY_ROUTE.get(route.id) ?? [];
+  // recorren `route.stops` en orden (forward) o al revés (reverse). Manda el
+  // primer patrón de cada sentido.
+  const firstPattern = new Map<StaticServicePattern['direction'], StaticServicePattern>();
+  for (const pattern of PATTERNS_BY_ROUTE.get(route.id) ?? []) {
+    if (!firstPattern.has(pattern.direction)) firstPattern.set(pattern.direction, pattern);
+  }
   const km = pathKilometers(route.path);
   const views: DirectionView[] = [];
   for (const direction of ['forward', 'reverse'] as const) {
-    const pattern = patterns.find((p) => p.direction === direction);
+    const pattern = firstPattern.get(direction);
     if (!pattern) continue;
     const [origin, destination] = pattern.directionLabel.split('→').map((part) => part.trim());
     views.push({
@@ -281,7 +288,7 @@ export function fleetDetail(
   codeOf: (routeId: string) => string | undefined,
 ): string {
   const measure = fleet.measure ? FLEET_MEASURE[fleet.measure].tile : null;
-  const partners = fleet.routeIds.filter((id) => id !== routeId).flatMap((id) => codeOf(id) ?? []);
+  const partners = fleet.routeIds.flatMap((id) => (id === routeId ? [] : (codeOf(id) ?? [])));
   const others = [
     ...(partners.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
     ...(fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`),
@@ -291,7 +298,7 @@ export function fleetDetail(
 }
 
 /**
- * "Flota real de la 201 y la 201-AU: 23 buses", con lo que cuenta la cifra y,
+ * "Flota real de la 401, 401Y, 411 y 421 (Tomé): 65 buses", con lo que cuenta la cifra y,
  * cuando el tile solo los cuenta, todos los servicios que la comparten.
  */
 export function fleetClause(fleet: KnownFleet, codeOf: (routeId: string) => string | undefined): string {

@@ -632,6 +632,30 @@ export function visorServiceName(
 }
 
 /**
+ * La 201-AU es la 201: son sus buses con acceso universal (MERGED_ROUTE_REFS
+ * en scripts/lib/gtfs-transform.ts). La fuente los sigue como servicio aparte
+ * ("201AUI", "201AUR"), y eso es lo único que dice si una micro tiene acceso
+ * universal: el GTFS no trae `wheelchair_accessible` y ninguna otra línea se
+ * separa así.
+ */
+const UNIVERSAL_ACCESS_SERVICE: Readonly<Record<string, string>> = { '201': '201AU' };
+
+export const UNIVERSAL_ACCESS_LABEL = 'acceso universal';
+
+/** El servicio de la fuente es el de los buses con acceso universal ("201AUI", "201AU"). */
+export function isUniversalAccessService(service: string): boolean {
+  return /^\d{3}AU[IR]?$/.test(service);
+}
+
+/** Nombres en la fuente para un sentido: el de la línea y, en la 201, el de sus buses con acceso universal. */
+export function visorServiceNames(code: string, direction: Pick<RouteDirection, 'directionId'>): string[] {
+  const name = visorServiceName(code, direction);
+  if (!name) return [];
+  const universal = UNIVERSAL_ACCESS_SERVICE[code.toUpperCase().replace(/[\s-]+/g, '')];
+  return universal ? [name, universal + (direction.directionId === 0 ? 'I' : 'R')] : [name];
+}
+
+/**
  * Paradero cuyas líneas (todas las que tienen sentidos) la fuente en vivo no
  * sigue, como los de la 302/304: no se consulta la fuente y la ficha lo dice.
  */
@@ -653,14 +677,15 @@ export function indexLiveServices(routes: readonly Route[]): Map<string, LiveSer
   const index = new Map<string, LiveServiceMatch>();
   for (const route of routes) {
     for (const direction of route.directions ?? []) {
-      const name = visorServiceName(route.code, direction);
-      if (name && !index.has(name)) index.set(name, { route, direction });
+      for (const name of visorServiceNames(route.code, direction)) {
+        if (!index.has(name)) index.set(name, { route, direction });
+      }
     }
   }
   return index;
 }
 
-/** Código para mostrar: el nombre de la fuente ("20A", "23B") o el de la línea ("401", "201-AU", "02C-Y"). */
+/** Código para mostrar: el nombre de la fuente ("20A", "23B") o el de la línea ("401", "201" también para "201AUI", "02C-Y"). */
 export function liveServiceLabel(service: string, match: LiveServiceMatch | undefined): string {
   const lineCode = SUFFIXED_SERVICE.test(service.slice(0, -1)) || (/Y$/.test(service) && /-Y$/i.test(match?.route.code ?? ''));
   if (match && lineCode) {

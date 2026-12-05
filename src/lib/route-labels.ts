@@ -47,8 +47,14 @@ export function routeDirectionsLabel(route: Pick<Route, 'code' | 'directions'>):
  * píldora de la línea).
  */
 export function routeCodeKey(code: string): string {
-  return code.toUpperCase().replace(/[\s/-]+/g, '').replace(/^0+(?=\d)/, '');
+  const key = code.toUpperCase().replace(/[\s/-]+/g, '').replace(/^0+(?=\d)/, '');
+  return MERGED_CODE_KEYS[key] ?? key;
 }
+
+// Códigos que ya no son un recorrido aparte: la 201-AU es la 201 con sus buses
+// de acceso universal (MERGED_ROUTE_REFS en scripts/lib/gtfs-transform.ts).
+// Enlaces, búsquedas y listas guardadas con el código viejo llegan a la 201.
+const MERGED_CODE_KEYS: Readonly<Record<string, string>> = { '201AU': '201' };
 
 /** Texto para comparar sin tildes ni mayúsculas: "Lirquén" → "lirquen". */
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -187,6 +193,16 @@ const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
 /** Orden natural de códigos: 2A < 10A < 10B < 30Q < 201. */
 export function compareRouteCodes(a: string, b: string): number {
   return collator.compare(a, b);
+}
+
+/**
+ * Cuántos recorridos hay, dicho igual en la bienvenida, Calidad de datos y
+ * Exportar: "102 de micro y 2 del Biotrén". Solo la cifra va pegada a la
+ * palabra que sigue (espacio duro): a 280 px la casilla de Calidad mide unos
+ * 53 px y un "102 de micro" sin cortes se sale de ella.
+ */
+export function routeCountsText(counts: { micro: number; biotren: number }): string {
+  return `${counts.micro.toLocaleString('es-CL')}\u00a0de micro y ${counts.biotren.toLocaleString('es-CL')}\u00a0del Biotrén`;
 }
 
 /**

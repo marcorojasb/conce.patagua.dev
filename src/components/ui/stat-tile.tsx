@@ -23,7 +23,7 @@ export function StatTile({ label, value, detail, compact = false, className }: P
         {value}
       </div>
       {detail != null && (
-        <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground" data-stat-detail>
+        <div className="mt-0.5 text-balance text-[11px] tabular-nums leading-snug text-muted-foreground" data-stat-detail>
           {detail}
         </div>
       )}

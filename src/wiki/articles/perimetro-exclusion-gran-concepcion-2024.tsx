@@ -244,23 +244,23 @@ export default function PerimetroExclusionGranConcepcion2024() {
       </Section>
 
       <Section title="Tarifa y polinomio">
-        <DataTable columns={['Categoría', 'Desde 9-dic-2024', 'Desde 23-feb-2025', 'Nota']} bodyClassName="divide-y">
+        <DataTable fitsPhone columns={['Categoría', { label: 'Desde 9-dic-2024', numeric: true }, { label: 'Desde 23-feb-2025', numeric: true }, 'Nota']} bodyClassName="divide-y">
           <tr>
             <td className="px-3 py-2 font-medium">Adulto</td>
-            <td className="px-3 py-2 font-mono">$560</td>
-            <td className="px-3 py-2 font-mono">$580</td>
+            <td className="px-3 py-2 text-right tabular-nums">$560</td>
+            <td className="px-3 py-2 text-right tabular-nums">$580</td>
             <td className="px-3 py-2 text-muted-foreground">Única en las 7 comunas</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Estudiante (TNE)</td>
-            <td className="px-3 py-2 font-mono">$180</td>
-            <td className="px-3 py-2 font-mono">$190</td>
+            <td className="px-3 py-2 text-right tabular-nums">$180</td>
+            <td className="px-3 py-2 text-right tabular-nums">$190</td>
             <td className="px-3 py-2 text-muted-foreground">~33% del adulto</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Adulto mayor</td>
-            <td className="px-3 py-2 font-mono">$280</td>
-            <td className="px-3 py-2 font-mono">$290</td>
+            <td className="px-3 py-2 text-right tabular-nums">$280</td>
+            <td className="px-3 py-2 text-right tabular-nums">$290</td>
             <td className="px-3 py-2 text-muted-foreground">50% del adulto</td>
           </tr>
         </DataTable>

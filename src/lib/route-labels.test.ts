@@ -58,6 +58,8 @@ describe('routeShortName', () => {
 describe('routeCodeKey', () => {
   it('iguala códigos escritos de distintas formas', () => {
     expect(routeCodeKey('201 AU')).toBe(routeCodeKey('201-AU'));
+    // La 201-AU es la 201: enlaces y listas viejas llegan a ella.
+    expect(routeCodeKey('201-AU')).toBe(routeCodeKey('201'));
     expect(routeCodeKey('02a')).toBe('2A');
     expect(routeCodeKey('10 J')).toBe('10J');
     expect(routeCodeKey('B02')).toBe('B02');
@@ -175,7 +177,6 @@ describe('routePillCode y directionCode', () => {
 
   it('deja el código cuando los dos sentidos dicen lo mismo, hay uno solo o no hay letrero', () => {
     expect(routePillCode(byCode('201'))).toBe('201');
-    expect(routePillCode(byCode('201-AU'))).toBe('201-AU');
     expect(routePillCode(byCode('02C-Y'))).toBe('02C-Y');
     expect(routePillCode(byCode('80J-Y'))).toBe('80J-Y');
     expect(routePillCode(byCode('401'))).toBe('401');
@@ -194,7 +195,7 @@ describe('routePillCode y directionCode', () => {
     expect(directionCode(byCode('30QE'), 0)).toBe('30Q');
     expect(directionCode(byCode('30QE'), 1)).toBe('30E');
     expect(directionCode(byCode('23BS'), 1)).toBe('23S');
-    expect(directionCode(byCode('201-AU'), 0)).toBe('201-AU');
+    expect(directionCode(byCode('201'), 0)).toBe('201');
     expect(directionCode(byCode('02C-Y'), 1)).toBe('02C');
     expect(directionCode(byCode('80J-Y'), 0)).toBe('80J');
     expect(directionCode(byCode('401'), 1)).toBe('401');
@@ -339,7 +340,7 @@ describe('groupByCorridor', () => {
   it('agrupa los interurbanos por corredor, en orden de código, con su operador confirmado', () => {
     const corridors = groupByCorridor(INTERURBAN);
     expect(corridors.map((g) => [g.name, groupDetail(g), codes(g).join(' ')])).toEqual([
-      ['Santa Juana', 'Transportes Santa Juana', '201 201-AU'],
+      ['Santa Juana', 'Transportes Santa Juana', '201'],
       ['Lota', 'Operador sin confirmar', '302 304'],
       ['Tomé', 'Transportes Tomé', '401 401Y 411 421'],
     ]);
@@ -431,7 +432,7 @@ describe('matchGroupQuery y searchGroups', () => {
       ['Santa Juana', 'open'],
     ]);
     expect(searchGroups(corridors, '201 au').map((g) => [g.name, g.match, codes(g).join()])).toEqual([
-      ['Santa Juana', null, '201-AU'],
+      ['Santa Juana', null, '201'],
     ]);
   });
 });

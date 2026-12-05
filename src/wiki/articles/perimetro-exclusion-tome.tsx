@@ -196,22 +196,22 @@ export default function PerimetroExclusionTome() {
       </Section>
 
       <Section title="Tarifa y polinomio">
-        <DataTable columns={['Categoría', 'Partida (10-mar-2022)', 'Desde 23-feb-2025', 'Nota']} bodyClassName="divide-y">
+        <DataTable fitsPhone columns={['Categoría', { label: 'Partida (10-mar-2022)', numeric: true }, { label: 'Desde 23-feb-2025', numeric: true }, 'Nota']} bodyClassName="divide-y">
           <tr>
             <td className="px-3 py-2 font-medium">Concepción ↔ Tomé</td>
-            <td className="px-3 py-2 font-mono">$750</td>
-            <td className="px-3 py-2 font-mono">$780</td>
+            <td className="px-3 py-2 text-right tabular-nums">$750</td>
+            <td className="px-3 py-2 text-right tabular-nums">$780</td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">La partida bajó $150 respecto de $900.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Concepción ↔ Dichato</td>
-            <td className="px-3 py-2 font-mono">No publicada</td>
-            <td className="px-3 py-2 font-mono">$830</td>
+            <td className="px-3 py-2 text-right text-muted-foreground">No publicada</td>
+            <td className="px-3 py-2 text-right tabular-nums">$830</td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">Bajó $200 en 2022.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">TNE · adulto mayor</td>
-            <td className="px-3 py-2 font-mono" colSpan={2}>No publicadas</td>
+            <td className="px-3 py-2 text-right text-muted-foreground" colSpan={2}>No publicadas</td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">Rebajas estándar (~33% y ~50%), sin cifra.</td>
           </tr>
         </DataTable>
@@ -242,7 +242,7 @@ export default function PerimetroExclusionTome() {
       </Section>
 
       <Section title="Comparación con el PE Gran Concepción">
-        <DataTable columns={['', 'PE Tomé', 'PE Gran Concepción 2024']}>
+        <DataTable fitsPhone columns={['', 'PE Tomé', 'PE Gran Concepción 2024']}>
           <tr>
             <td className="px-3 py-2 font-medium">Inicio</td>
             <td className="px-3 py-2">10-mar-2022</td>

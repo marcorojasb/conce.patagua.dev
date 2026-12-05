@@ -236,13 +236,24 @@ export default function CommandPalette({
       </CommandList>
       <div className="hidden items-center justify-between border-t px-3 py-2 text-[11px] text-muted-foreground [@media(hover:hover)]:flex">
         <div className="flex items-center gap-2">
-          <Kbd>↑↓</Kbd> navegar
-          <Kbd>↵</Kbd> abrir
+          <KeyHint keys="↑↓" action="navegar" spoken="Flechas arriba y abajo para navegar" />
+          <KeyHint keys="↵" action="abrir" spoken="Enter para abrir" />
         </div>
-        <div className="flex items-center gap-2">
-          <Kbd>esc</Kbd> cerrar
-        </div>
+        <KeyHint keys="esc" action="cerrar" spoken="Escape para cerrar" />
       </div>
     </CommandDialog>
+  );
+}
+
+/** La tecla y la acción a la vista; el lector de pantalla oye la frase (↑↓ y ↵ no se leen bien). */
+function KeyHint({ keys, action, spoken }: { keys: string; action: string; spoken: string }) {
+  return (
+    <span className="flex items-center gap-2" data-key-hint>
+      <span aria-hidden className="contents">
+        <Kbd>{keys}</Kbd>
+        {action}
+      </span>
+      <span className="sr-only">{spoken}</span>
+    </span>
   );
 }

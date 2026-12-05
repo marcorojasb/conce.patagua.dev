@@ -142,20 +142,20 @@ export default function SubsidioLey20378() {
       </Section>
 
       <Section title="Cifras 2024-2026">
-        <DataTable columns={['Concepto', 'Cifra', 'Nota']} bodyClassName="divide-y align-top text-[13px]">
+        <DataTable columns={['Concepto', { label: 'Cifra', numeric: true }, 'Nota']} bodyClassName="divide-y align-top text-[13px]">
           <tr>
             <td className="px-3 py-2 font-medium">Presupuesto regional 2026</td>
-            <td className="px-3 py-2 font-mono tabular-nums">&gt; $93.000 millones</td>
+            <td className="px-3 py-2 text-right tabular-nums">&gt; $93.000 millones</td>
             <td className="px-3 py-2 text-muted-foreground">Ley 20.378 más otros subtítulos. DTPR, jun-2026.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Fondo de Apoyo al Transporte Público y Conectividad Regional</td>
-            <td className="px-3 py-2 font-mono tabular-nums">$25.391 → $14.868 millones</td>
+            <td className="px-3 py-2 text-right tabular-nums">$25.391 → $14.868 millones</td>
             <td className="px-3 py-2 text-muted-foreground">2026 vs proyecto 2027 (−41,4%). No aprobado.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">BusPay (contrato)</td>
-            <td className="px-3 py-2 font-mono tabular-nums">~$750 millones/año</td>
+            <td className="px-3 py-2 text-right tabular-nums">~$750 millones/año</td>
             <td className="px-3 py-2 text-muted-foreground">Fuente de pago sin confirmar.</td>
           </tr>
         </DataTable>

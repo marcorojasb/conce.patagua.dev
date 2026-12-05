@@ -33,12 +33,14 @@ export function DirectionGroup({
           label: (
             <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
               <RouteBadge code={d.code} color={route.color} />
+              {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
               <span data-destination className="max-w-full truncate text-[11px] font-normal leading-tight">
                 {d.destination}
               </span>
             </span>
           ),
-          name: `${d.code} → ${d.destination}`,
+          // Sin `name`: el nombre sale del texto visible («30E Penco Chico»), que
+          // es como lo nombra quien maneja por voz (WCAG 2.5.3). El «hacia» va en el title.
           title: `${d.code} hacia ${d.destination}`,
         })),
       ]}

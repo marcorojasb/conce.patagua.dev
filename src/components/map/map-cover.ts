@@ -3,14 +3,21 @@
 // los vuelos pedidos por la navegación (conce-map.tsx) y "Mi ubicación".
 
 import L from 'leaflet';
+import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 
 // Lo que tapa la superficie abierta ([data-surface]: panel derecho en
 // escritorio, hoja inferior en móvil), en px del contenedor del mapa. Al
 // centrar se descuenta para que lo pedido quede en la parte visible. Si la
 // superficie todavía no está en el DOM (se carga diferida), se usan las
-// medidas de diseño. Nunca más del 70% del mapa.
+// medidas de diseño, las mismas de FloatingInfoPanel (380 px de ancho, 420
+// desde 1360): con otro ancho el encuadre cambiaba según cuánto tardara la
+// ficha en cargar. Nunca más del 70% del mapa.
 const COVER_GAP_PX = 12;
-const FALLBACK_PANEL = { media: '(min-width: 640px)', width: 420, right: 64, sheetRatio: 0.58, sheetBottom: 8 };
+const FALLBACK_PANEL = { right: 64, sheetRatio: 0.58, sheetBottom: 8 };
+
+function fallbackPanelWidth(): number {
+  return window.innerWidth >= 1360 ? 420 : 380;
+}
 
 export interface Covered {
   top: number;
@@ -55,8 +62,8 @@ export function coveredBySurface(map: L.Map, surfaceOpen: boolean, maxTop = 0.35
     }
     return { top, right: 0, bottom: clampBottom(rect.bottom - surface.top + COVER_GAP_PX), left };
   }
-  if (window.matchMedia(FALLBACK_PANEL.media).matches) {
-    const panelLeft = window.innerWidth - FALLBACK_PANEL.right - FALLBACK_PANEL.width - COVER_GAP_PX;
+  if (matchesMedia(SM_QUERY)) {
+    const panelLeft = window.innerWidth - FALLBACK_PANEL.right - fallbackPanelWidth() - COVER_GAP_PX;
     return { top, right: clampRight(rect.right - panelLeft), bottom: 0, left };
   }
   const sheetTop = window.innerHeight * (1 - FALLBACK_PANEL.sheetRatio) - FALLBACK_PANEL.sheetBottom;

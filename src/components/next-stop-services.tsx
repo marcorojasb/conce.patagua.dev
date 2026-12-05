@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { List, ListRow, ListRowText } from '@/components/ui/list';
@@ -11,68 +11,24 @@ import {
   getNextStopServices,
   type LastStopServices,
   type NextStopService,
-  type StopServiceSnapshot,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
-import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
+import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
 import type { Route } from '@/types/transport';
 
 interface Props {
   stopId: string;
   /** Recorridos que pasan por el paradero (con sus sentidos). */
   routes: Route[];
-  enabled: boolean;
-}
-
-/** Lo que hace falta para rehacer la foto: el paradero, sus recorridos y sus ventanas. */
-interface Loaded {
-  stopId: string;
-  routes: Route[];
-  windows: StopServiceWindow[] | undefined;
-}
-
-interface State {
-  loading: boolean;
-  error: string | null;
-  loaded: Loaded | null;
-  snapshot: StopServiceSnapshot | null;
-  lasts: LastStopServices | null;
-}
-
-type Action =
-  | { type: 'loading' }
-  | { type: 'success'; loaded: Loaded; now: Date }
-  | { type: 'tick'; now: Date }
-  | { type: 'error'; error: string };
-
-const initialState: State = {
-  loading: false,
-  error: null,
-  loaded: null,
-  snapshot: null,
-  lasts: null,
-};
-
-// Con la ficha abierta la foto se rehace cada 30 s: «en 10 min» no se queda
-// atrás de la hora y la regla de las 20:00 de «Últimas de hoy» se vuelve a mirar.
-const REFRESH_MS = 30_000;
-
-function snapshotAt(loaded: Loaded, now: Date): Pick<State, 'snapshot' | 'lasts'> {
-  return { snapshot: getNextStopServices({ ...loaded, now }), lasts: getLastStopServices({ ...loaded, now }) };
-}
-
-function reducer(state: State, action: Action): State {
-  if (action.type === 'loading') {
-    return { ...state, loading: true, error: null };
-  }
-  if (action.type === 'success') {
-    return { loading: false, error: null, loaded: action.loaded, ...snapshotAt(action.loaded, action.now) };
-  }
-  if (action.type === 'tick') {
-    return state.loaded && !state.loading ? { ...state, ...snapshotAt(state.loaded, action.now) } : state;
-  }
-  return { loading: false, error: action.error, loaded: null, snapshot: null, lasts: null };
+  /** Ventanas del programa del paradero (useStopServiceWindows). */
+  windows: StopWindowsState;
+  /**
+   * Reloj de la ficha (useClock): con la ficha abierta las pasadas se vuelven
+   * a calcular a cada tic, así «en 10 min» no se queda atrás de la hora y la
+   * regla de las 20:00 de «Últimas de hoy» se vuelve a mirar.
+   */
+  now: number;
 }
 
 /** "ahora", "en 12 min", "en 1 h 05 min". */
@@ -83,49 +39,20 @@ function formatWait(minutesUntil: number): string {
   return `en ${Math.floor(minutesUntil / 60)} h${minutes ? ` ${String(minutes).padStart(2, '0')} min` : ''}`;
 }
 
-export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
+  const ready = !windows.loading && !windows.error;
+  const stopWindows = windows.windows;
+  const state = useMemo(() => {
+    if (!ready) return null;
+    const input = { stopId, routes, windows: stopWindows, now: new Date(now) };
+    return { snapshot: getNextStopServices(input), lasts: getLastStopServices(input) };
+  }, [ready, stopId, routes, stopWindows, now]);
 
-  useEffect(() => {
-    if (!enabled || !stopId) return;
-    let cancelled = false;
-    dispatch({ type: 'loading' });
-    const success = (windows: StopServiceWindow[] | undefined) => {
-      dispatch({ type: 'success', loaded: { stopId, routes, windows }, now: new Date() });
-    };
-    // Solo los paraderos GTFS con micros necesitan el chunk de ventanas.
-    if (!stopId.startsWith('gtfs-stop-') || !routes.some((r) => r.id.startsWith('gtfs-route-'))) {
-      success(undefined);
-      return;
-    }
-    void import('@/data/gtfs-stop-services.generated')
-      .then((mod) => {
-        if (cancelled) return;
-        success(mod.STOP_SERVICE_WINDOWS[stopId]);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        dispatch({
-          type: 'error',
-          error: err instanceof Error ? err.message : 'No se pudo cargar el horario',
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, stopId, routes]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const id = window.setInterval(() => dispatch({ type: 'tick', now: new Date() }), REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [enabled]);
-
-  const services = state.snapshot?.services ?? [];
+  const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));
 
   let content: ReactNode;
-  if (state.loading) {
+  if (windows.loading) {
     content = (
       <div className="space-y-1.5" aria-label="Cargando próximas pasadas programadas" role="status">
         {[0, 1, 2].map((i) => (
@@ -133,8 +60,8 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
         ))}
       </div>
     );
-  } else if (state.error) {
-    content = <Notice tone="danger">No se pudo cargar el horario: {state.error}</Notice>;
+  } else if (windows.error) {
+    content = <Notice tone="danger">No se pudo cargar el horario: {windows.error}</Notice>;
   } else if (services.length === 0) {
     content = (
       <Notice>
@@ -200,14 +127,14 @@ export function NextStopServicesBlock({ stopId, routes, enabled }: Props) {
     );
   }
 
-  const clock = state.snapshot ? formatServiceClock(chileClock(state.snapshot.generatedAt).minutes) : null;
-  const lasts = state.loading ? null : state.lasts;
+  const clock = state ? formatServiceClock(chileClock(state.snapshot.generatedAt).minutes) : null;
+  const lasts = state?.lasts;
 
   return (
     <>
       <section aria-label="Próximas pasadas según el horario">
         <SectionLabel
-          aside={clock && !state.loading ? <span title="Hora de Chile">{clock}</span> : undefined}
+          aside={clock ? <span title="Hora de Chile">{clock}</span> : undefined}
         >
           Próximas pasadas · horario
         </SectionLabel>

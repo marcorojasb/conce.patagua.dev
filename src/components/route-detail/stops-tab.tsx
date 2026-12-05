@@ -110,14 +110,17 @@ function DirectionStops({
       className="py-1"
       data-stops-direction={direction.code}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-2 focus-ring [&::-webkit-details-marker]:hidden">
+      {/* El conteo bajo el sentido: al lado, en 390 px cortaba el destino («Penco C…»). */}
+      <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md py-2 focus-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight
           aria-hidden
-          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+          className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
         />
-        <DirectionSign route={route} direction={direction} className="min-w-0 flex-1 text-sm font-semibold" />
-        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
-          {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
+        <span className="min-w-0 flex-1">
+          <DirectionSign route={route} direction={direction} className="text-sm font-semibold" />
+          <span className="mt-0.5 block text-[12px] tabular-nums text-muted-foreground">
+            {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
+          </span>
         </span>
       </summary>
       <StopList route={route} stops={direction.stops} onSelectStop={onSelectStop} />

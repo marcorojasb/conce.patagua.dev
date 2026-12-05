@@ -5,10 +5,12 @@ import {
   getLastStopServices,
   getNextStopServices,
   operatorListRoutesAt,
+  serviceHoursOfDay,
   stopPositionAlong,
 } from './stop-services';
 import * as routesModule from '@/data/routes';
 import { STOP_SERVICE_WINDOWS, type StopServiceWindow } from '@/data/gtfs-stop-services.generated';
+import { STOP_FREQUENCY } from '@/data/gtfs-stop-frequency.generated';
 import type { Route, Stop } from '@/types/transport';
 
 const HEADSIGN_10A = 'Vía Láctea 10A - Centinela';
@@ -258,16 +260,18 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
 
   beforeAll(async () => {
     await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-    routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+    routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     windows = STOP_SERVICE_WINDOWS[STOP];
   });
 
-  it('de lunes a viernes la 201 va por la lista; la 201-AU y el fin de semana, por el programa', () => {
+  it('de lunes a viernes la 201 va por la lista; el fin de semana, por el programa', () => {
     const ids = (day: number) => operatorListRoutesAt(routes201, STOP, day).map((route) => route.id);
     expect(ids(0)).toEqual(['gtfs-route-949']);
     expect(ids(4)).toEqual(['gtfs-route-949']);
     expect(ids(5)).toEqual([]);
     expect(ids(6)).toEqual([]);
+    // En festivo, ningún día va por la lista.
+    expect(operatorListRoutesAt(routes201, STOP, 1, true)).toEqual([]);
   });
 
   // 2026-11-25 es miércoles; en noviembre Chile está en CLST (-03).
@@ -294,8 +298,6 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 640 },
     });
-    // La 201-AU no tiene lista: sigue con la ventana del programa.
-    expect(snapshot.services.find((s) => s.routeId === 'gtfs-route-950')).toMatchObject({ source: 'gtfs-window' });
   });
 
   it('el sábado sigue con la ventana del programa', () => {
@@ -309,6 +311,24 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
       source: 'gtfs-window',
       headwayMin: 10,
     });
+  });
+
+  // 2026-12-08 (martes) es festivo: la lista es de días hábiles y AGENTS.md manda los festivos al programa.
+  it('un festivo de semana sigue con la ventana del programa, y el día hábil siguiente vuelve a la lista', () => {
+    const at = (iso: string) =>
+      getNextStopServices({ stopId: STOP, routes: routes201, windows, now: new Date(iso) }).services.find(
+        (s) => s.routeId === 'gtfs-route-949',
+      );
+    expect(at('2026-12-08T10:30:00-03:00')).toMatchObject({ source: 'gtfs-window' });
+    expect(at('2026-12-09T10:30:00-03:00')).toMatchObject({ source: 'static-trips' });
+    // «Últimas de hoy» del festivo también sale del programa.
+    const lasts = getLastStopServices({
+      stopId: STOP,
+      routes: routes201,
+      windows,
+      now: new Date('2026-12-08T21:30:00-03:00'),
+    });
+    expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({ source: 'gtfs-window' });
   });
 
   it('el viernes después de la última salida de la lista pasa al programa del sábado', () => {
@@ -403,6 +423,16 @@ describe('últimas de hoy', () => {
     expect(at('2026-05-19T20:10:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320, minutesUntil: 110 }], show: true });
   });
 
+  it('una ventana de una sola pasada es la última del día, no la primera', () => {
+    const lasts = getLastStopServices({
+      stopId: 'gtfs-stop-1',
+      routes: [ROUTE],
+      windows: [['gtfs-route-835', HEADSIGN_10A, 0, 1290, 1290, 0, 1]],
+      now: new Date('2026-05-18T21:00:00-04:00'),
+    });
+    expect(lasts.pending).toMatchObject([{ scheduledMin: 1290, windowEdge: 'last' }]);
+  });
+
   it('una ventana de un solo viaje después de las 04:00 del día siguiente no es una última de hoy', () => {
     const lasts = getLastStopServices({
       stopId: 'gtfs-stop-1',
@@ -452,7 +482,7 @@ describe('últimas de hoy', () => {
 
     beforeAll(async () => {
       await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+      routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     });
 
     // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).
@@ -479,18 +509,83 @@ describe('últimas de hoy', () => {
       expect(lasts.pending.some((s) => s.source === 'gtfs-window' && s.routeId === 'gtfs-route-949')).toBe(false);
     });
 
-    it('la 201-AU no tiene lista: su última es la del programa', () => {
+    // 2026-11-28 es sábado: sin lista, la última sale del programa (con los viajes de la 201-AU).
+    it('el sábado la última es la del programa', () => {
       const lasts = getLastStopServices({
         stopId: STOP,
         routes: routes201,
         windows: STOP_SERVICE_WINDOWS[STOP],
-        now: new Date('2026-11-24T19:00:00-03:00'),
+        now: new Date('2026-11-28T21:00:00-03:00'),
       });
-      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-950')).toMatchObject({
+      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({
         source: 'gtfs-window',
         windowEdge: 'last',
-        scheduledMin: 1220,
       });
+    });
+  });
+});
+
+describe('horas con servicio del día de servicio (tira de «Programa por hora»)', () => {
+  const on = (hourly: number[]) => hourly.flatMap((n, hour) => (n > 0 ? [hour] : []));
+
+  it('de la primera a la última de cada ventana, con las de después de medianoche en las horas 0…3', () => {
+    const hourly = serviceHoursOfDay(
+      {
+        stopId: 'gtfs-stop-1',
+        routes: [ROUTE],
+        windows: [
+          ['gtfs-route-835', HEADSIGN_10A, 0, 400, 1330, 20, 47], // 06:40–22:10
+          ['gtfs-route-835', HEADSIGN_10N, 0, 1400, 1480, 40, 3], // 23:20–24:40
+          ['gtfs-route-835', HEADSIGN_10A, 1, 300, 1320, 20, 52], // otro día
+        ],
+      },
+      0,
+    );
+    expect(on(hourly)).toEqual([0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+    expect(hourly.every((n) => n === 0 || n === 1)).toBe(true);
+  });
+
+  it('sin el sentido que termina en el paradero, como «Próximas pasadas»', () => {
+    const stops: Stop[] = [
+      { id: 'gtfs-stop-a', name: 'A', lat: -36.8, lng: -73.0 },
+      { id: 'gtfs-stop-1', name: 'B', lat: -36.81, lng: -73.01 },
+    ];
+    const route = busRoute('gtfs-route-835');
+    route.directions![0].stops = stops;
+    const hourly = serviceHoursOfDay(
+      { stopId: 'gtfs-stop-1', routes: [route], windows: [['gtfs-route-835', HEADSIGN_10A, 0, 400, 1330, 20, 47]] },
+      0,
+    );
+    expect(on(hourly)).toEqual([]);
+  });
+
+  describe('la 201', () => {
+    // Hacia Concepción, después de Santa Juana.
+    const STOP = 'gtfs-stop-20150';
+    let routes201: Route[];
+
+    beforeAll(async () => {
+      await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
+      routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+    });
+
+    it('un día hábil, por la lista del operador (06:30–22:01 desde Santa Juana), sin la ventana del programa', () => {
+      const input = { stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] };
+      const hourly = on(serviceHoursOfDay(input, 0));
+      // El programa trae la 201 de 05:54 a 24:09; la lista, de 06 a 22 h.
+      expect(hourly[0]).toBe(6);
+      expect(hourly.at(-1)).toBe(22);
+      // La última de la 201 en «Últimas de hoy» cae en la última hora de la tira.
+      const lasts = getLastStopServices({ ...input, now: new Date('2026-05-18T21:30:00-04:00') });
+      const last201 = lasts.pending.find((s) => s.routeId === 'gtfs-route-949')!;
+      expect(last201.source).toBe('static-trips');
+      expect(Math.floor(last201.scheduledMin / 60)).toBe(22);
+    });
+
+    it('el sábado, sin lista, las mismas horas que el programa por hora del GTFS', () => {
+      const hourly = serviceHoursOfDay({ stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] }, 5);
+      const frequency = Array.from({ length: 24 }, (_, hour) => ((STOP_FREQUENCY[STOP][5 * 24 + hour] ?? 0) > 0 ? 1 : 0));
+      expect(hourly).toEqual(frequency);
     });
   });
 });
