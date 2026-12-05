@@ -66,9 +66,12 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   else if (view.kind === 'down' || view.kind === 'unconfigured') state = 'down';
   else state = 'empty';
 
+  // En el orden del dato: una micro que espera en la cabecera va según su
+  // salida, no según sus minutos de llegada, que no valen hasta que sale.
   const passes: Pass[] =
     view && (state === 'live' || state === 'stale')
       ? view.arrivals
+          .slice(0, PASSES_SHOWN)
           .map((arrival) => {
             const match = services.get(arrival.route);
             return {
@@ -79,8 +82,6 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
               departure: departureLabel(arrival, now),
             };
           })
-          .sort((a, b) => a.minutes - b.minutes)
-          .slice(0, PASSES_SHOWN)
       : [];
 
   // Lo que se anuncia: la línea de la primera micro, y sus minutos solo
