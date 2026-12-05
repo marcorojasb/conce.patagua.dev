@@ -58,6 +58,8 @@ export interface StatusBody {
   lastSummary: CycleSummary | null;
   windowCycles: number;
   cycleRunning: boolean;
+  /** Centro de datos de Cloudflare donde corre el recolector (código IATA). */
+  colo: string | null;
 }
 
 export interface SegmentsBody {
@@ -140,6 +142,7 @@ export function readStatus(raw: unknown): StatusBody | null {
         : null,
     windowCycles: count(raw.windowCycles),
     cycleRunning: raw.cycleRunning === true,
+    colo: typeof raw.colo === 'string' && /^[A-Z]{3}$/.test(raw.colo) ? raw.colo : null,
   };
 }
 
