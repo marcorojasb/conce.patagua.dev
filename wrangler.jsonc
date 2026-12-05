@@ -7,6 +7,9 @@
   // Llena process.env con las variables y secretos del Worker, que es como los
   // leen los handlers de api/ (TRANSAPP_PHONE_ID, BUSAPP_BALANCE_LOOKUP).
   "compatibility_flags": ["nodejs_compat"],
+  // Las variables y secrets se cargan en el panel, no aquí: sin esto, cada
+  // deploy borraría las variables de texto (p. ej. BUSAPP_BALANCE_LOOKUP).
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
