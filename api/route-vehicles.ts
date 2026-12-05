@@ -14,10 +14,10 @@
 //   del de los paraderos. Pasado el tope, o si la fuente falla, se sirve lo
 //   último del par si tiene menos de 2 min (con su propio `fetchedAt`); si no,
 //   "rate_limited" o "unavailable". Lo guardado se descarta a los 10 min.
-// - De cada micro salen solo patente, posición, rumbo, hora del reporte y el
+// - De cada micro salen solo patente, posición, rumbo, hora del reporte, el
 //   número de ícono (`resourceId`: 31 es bus con acceso universal, ver
-//   src/realtime/live-arrivals.ts): ni el identificador del equipo GPS ni el
-//   resto de los campos. Una posición fuera del Gran Concepción o en 0,0 es
+//   src/realtime/live-arrivals.ts) y si es eléctrica (`isElectric`): ni el
+//   identificador del equipo GPS ni el resto de los campos. Una posición fuera del Gran Concepción o en 0,0 es
 //   un GPS sin señal y no sale.
 // - Una lista vacía es una respuesta válida ("sin GPS ahora"), no una falla:
 //   hay líneas que a ratos no transmiten (401/411/421 en Tomé).
@@ -52,6 +52,7 @@ interface RawMachine {
   bearing?: unknown;
   timestamp?: unknown;
   resourceId?: unknown;
+  isElectric?: unknown;
 }
 
 interface Vehicle {
@@ -62,6 +63,8 @@ interface Vehicle {
   reportedAt: number | null;
   /** Número de ícono de la micro según la fuente (entero), o null. */
   resourceId: number | null;
+  /** Bus eléctrico según la fuente; null si no lo dice. */
+  isElectric: boolean | null;
 }
 
 interface CachedEntry {
@@ -134,6 +137,7 @@ function readVehicle(raw: unknown, fetchedAt: number): Vehicle | null {
     bearing: readBearing(machine.bearing),
     reportedAt: readReportedAt(machine.timestamp, fetchedAt),
     resourceId: Number.isInteger(machine.resourceId) ? (machine.resourceId as number) : null,
+    isElectric: typeof machine.isElectric === 'boolean' ? machine.isElectric : null,
   };
 }
 

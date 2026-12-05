@@ -51,6 +51,8 @@ export interface LiveArrival {
   realtime: boolean;
   /** Bus con acceso universal según la fuente: ver `isUniversalAccessVehicle`. */
   universalAccess: boolean;
+  /** Bus eléctrico según la fuente (`isElectric: true`). */
+  electric: boolean;
 }
 
 export interface LiveRouteInfo {
@@ -86,6 +88,7 @@ interface RawPrediction {
   licensePlate?: unknown;
   tripId?: unknown;
   resourceId?: unknown;
+  isElectric?: unknown;
 }
 
 interface RawRouteInfo {
@@ -185,6 +188,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     position: readPosition(p),
     realtime: p.realtime === true,
     universalAccess: isUniversalAccessVehicle(route, p.resourceId),
+    electric: p.isElectric === true,
   };
 }
 

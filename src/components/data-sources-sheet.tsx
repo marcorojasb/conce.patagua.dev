@@ -128,6 +128,11 @@ const PENDING: Source[] = [
       'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). El visor los marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
   },
   {
+    title: 'Qué micros son eléctricas',
+    detail:
+      'El GTFS oficial no lo dice; la fuente en vivo sí lo marca por bus. El visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa. Las estimaciones de Horario no lo saben.',
+  },
+  {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',
     detail:
       'El GTFS oficial ya trae los interurbanos 201, 401/401Y/411/421 y 302/304. Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',

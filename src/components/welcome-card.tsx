@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { Radio, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { routeCountsText } from '@/lib/route-labels';
 import { StatTile } from '@/components/ui/stat-tile';
 import type { WelcomeCardProps } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 // Si la tarjeta de inicio está a la vista. Se guarda en localStorage
 // ('conce.welcome' = 'hidden') para no volver a mostrarla tras el primer uso;
@@ -104,7 +105,7 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
           </span>
         </Button>
         <Button type="button" variant="outline" size="sm" className="justify-start gap-2" onClick={onShowStops}>
-          <Radio className="size-3.5 text-live" />
+          <Pictogram kind="en-vivo" className="size-3.5 text-live" />
           Ver paraderos y llegadas en vivo
         </Button>
       </div>

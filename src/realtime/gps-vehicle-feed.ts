@@ -80,10 +80,12 @@ function toMapVehicle(
     departure?: string | null;
     /** Bus con acceso universal según la fuente (isUniversalAccessVehicle). */
     universalAccess: boolean;
+    /** Bus eléctrico según la fuente. */
+    electric: boolean;
   },
 ): MapVehicle {
   const code = directionCode(route, directionId);
-  const { universalAccess } = v;
+  const { universalAccess, electric } = v;
   return {
     id: v.id,
     kind: 'gps',
@@ -96,6 +98,7 @@ function toMapVehicle(
     code,
     stale: v.ageMs > GPS_STALE_AFTER_MS,
     universalAccess,
+    electric,
     tooltip: gpsTooltipLine({
       code,
       destination: destinationOf(route, directionId),
@@ -103,6 +106,7 @@ function toMapVehicle(
       plate: v.plate,
       departure: v.departure,
       universalAccess,
+      electric,
     }),
   };
 }
@@ -173,6 +177,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
       ageMs: stopAgeMs,
       departure,
       universalAccess: arrival.universalAccess,
+      electric: arrival.electric,
     });
     add(vehicle, arrival.plate, stopAgeMs);
   }

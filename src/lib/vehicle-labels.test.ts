@@ -37,6 +37,9 @@ describe('textos del tooltip de una micro', () => {
     expect(
       gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 20_000, plate: null, universalAccess: true }),
     ).toBe('201 hacia Concepción · acceso universal · GPS hace 20 s');
+    expect(
+      gpsTooltipLine({ code: '30Z', destination: null, ageMs: 20_000, plate: null, universalAccess: true, electric: true }),
+    ).toBe('30Z · acceso universal · eléctrica · GPS hace 20 s');
     // Sin hora del GPS no se inventa una edad.
     expect(gpsTooltipLine({ code: '401', destination: 'Tomé', ageMs: null, plate: 'PRUE58' })).toBe(
       '401 hacia Tomé · GPS · patente PRUE58',

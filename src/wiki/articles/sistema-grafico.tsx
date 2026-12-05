@@ -8,7 +8,7 @@ import { BRAND_COLORS, ISOTIPO_BOUNDS, ISOTIPO_GEOMETRY, ISOTIPO_PATH, ISOTIPO_S
 import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from '@/brand/pictograms';
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
-import { Pictogram } from '@/components/brand/pictogram';
+import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   nearbyStopPinHtml,
@@ -661,12 +661,9 @@ export default function SistemaGrafico() {
           >
             Del color del texto: tinta en el tema claro, papel en el oscuro.
           </SampleRow>
-          <SampleRow
-            title="Atributos de la micro: tinta"
-            sample={<Plate kind="electrica" className="bg-foreground text-background" />}
-          >
-            Lo que tiene un bus en particular. Hoy el visor muestra el acceso universal; la micro eléctrica es
-            la siguiente.
+          <SampleRow title="Atributos de la micro: tinta" sample={<ElectricSymbol className="size-10" />}>
+            Lo que tiene un bus en particular según la fuente en vivo, como la micro eléctrica. Nunca en una
+            estimación de horario.
           </SampleRow>
           <SampleRow title="Acceso universal: azul 294C" sample={<AccessSymbol className="size-10 rounded-[22%]" />}>
             El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea.
@@ -749,8 +746,10 @@ export default function SistemaGrafico() {
           </SampleRow>
         </ul>
         <p>
-          Los atributos de una micro con GPS van en una esquina de su insignia, a todo zoom. Hoy es el
-          símbolo de acceso universal; cuando el visor muestre las micros eléctricas, irá ahí también el rayo.
+          Los atributos de una micro con GPS van en las esquinas de arriba de su insignia: el acceso
+          universal a la derecha (a todo zoom) y el rayo de micro eléctrica a la izquierda (cuando la micro se
+          dibuja como insignia). En la ficha del paradero van junto al destino, y el tooltip los dice en
+          palabras.
         </p>
       </Section>
 

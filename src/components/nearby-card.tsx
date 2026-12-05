@@ -11,7 +11,7 @@
 // muestra una estimación en su lugar.
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Radio, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
@@ -35,6 +35,7 @@ import { loadRechargeData, rechargeDataNow, tidyAddress, type RechargeData } fro
 import { cn } from '@/lib/utils';
 import { nearbyPassLabel } from '@/lib/vehicle-labels';
 import type { LatLng } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 const RECHARGE_RADIUS_M = 3_000;
 /** Líneas y pasadas por línea que caben bajo el paradero más cercano. */
@@ -233,7 +234,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
         data-nearby-live={view.kind}
         aria-label="Próximas micros en este paradero"
       >
-        <Radio className={cn('mt-1.5 size-3 shrink-0', stale ? 'text-stale' : 'text-live')} aria-hidden />
+        <Pictogram kind={stale ? 'dato-viejo' : 'en-vivo'} className={cn('mt-1.5 size-3 shrink-0', stale ? 'text-stale' : 'text-live')} />
         <div className="min-w-0">
           <ul className="flex flex-wrap gap-x-3">
             {passes.map(({ line, arrival, i, departure }) => {

@@ -38,6 +38,8 @@ function prediction(
     realtime?: boolean;
     /** Recurso del bus: 31 = acceso universal (silla de ruedas en Red Regional); -1 = sin dato. */
     resourceId?: number;
+    /** Bus eléctrico según la fuente. */
+    isElectric?: boolean;
   },
 ) {
   return {
@@ -49,6 +51,7 @@ function prediction(
     timeLabel: fields.timeLabel,
     realtime: fields.realtime ?? true,
     resourceId: fields.resourceId ?? -1,
+    isElectric: fields.isElectric ?? false,
     distanceLabel: `${(fields.distance / 1000).toFixed(2)}Km`,
     distance: fields.distance,
     latitude: fields.lat,
@@ -87,6 +90,7 @@ export function stopInfoFixtures(nowSeconds: number) {
         lng: -73.0497,
         plate: 'PRUE20',
         departsInMin: -38,
+        isElectric: true,
       }),
       prediction(nowSeconds, {
         route: '30Q',

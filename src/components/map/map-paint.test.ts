@@ -14,7 +14,9 @@ import {
   stopMarkerStyle,
   vehicleArrowPoints,
   vehicleDiameterForZoom,
+  accessBadgeOrigin,
   accessBadgeSize,
+  electricBadgeOrigin,
   vehicleDotStyle,
   vehicleRingWidth,
   vehicleSpriteHalf,
@@ -182,6 +184,17 @@ describe('tamaños', () => {
       for (const kind of ['estimate', 'gps'] as const) {
         expect(vehicleSpriteHalf(kind, d, true)).toBeGreaterThanOrEqual(d / 2 - 1 + accessBadgeSize(d) / 2);
       }
+    }
+  });
+
+  it('el rayo de eléctrica va en la esquina de enfrente del de accesibilidad, a la misma altura y del mismo tamaño', () => {
+    for (const d of [16, 20, 22, 26]) {
+      const access = accessBadgeOrigin(0, 0, d);
+      const electric = electricBadgeOrigin(0, 0, d);
+      expect(electric.size).toBe(access.size);
+      expect(electric.y).toBe(access.y);
+      // Centros a cada lado del eje vertical de la insignia (±1 px por redondeo).
+      expect(Math.abs(electric.x + electric.size / 2 + (access.x + access.size / 2))).toBeLessThanOrEqual(1);
     }
   });
 });

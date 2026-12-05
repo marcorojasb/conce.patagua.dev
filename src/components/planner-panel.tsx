@@ -1,5 +1,5 @@
 import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, Footprints, Locate, LocateFixed, MapPin, Radio, X } from 'lucide-react';
+import { ChevronDown, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { List, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -22,6 +22,7 @@ import { nextPassOf } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 /** Hasta dónde un paradero sirve para nombrar el punto ("Cerca de …"). */
 const NAME_RADIUS_M = 300;
@@ -239,7 +240,7 @@ function TripPass({
       <div className="flex flex-wrap gap-2">
         {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
         <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
-          {live ? <Radio className="size-3.5 shrink-0" /> : <MapPin className="size-3.5 shrink-0" />}
+          <Pictogram kind={live ? 'en-vivo' : route.type === 'biotren' ? 'biotren' : 'paradero'} className="size-3.5 shrink-0" />
           <span className="truncate">
             {live ? `Llegadas en vivo en ${board.name}` : `Ver ${route.type === 'biotren' ? 'la estación' : 'el paradero'} ${board.name}`}
           </span>
@@ -482,7 +483,7 @@ function MidpointSection({
 
       {!midpoint && !loading && (
         <Button type="button" size="sm" variant="outline" className="w-full justify-center" onClick={onCompute}>
-          <Footprints className="size-3.5" />
+          <Pictogram kind="peaton" className="size-3.5" />
           Calcular trazado por calles
         </Button>
       )}

@@ -60,9 +60,12 @@ export function gpsTooltipLine(vehicle: {
   departure?: string | null;
   /** Bus con acceso universal (la fuente lo da como "201AU"). */
   universalAccess?: boolean;
+  /** Bus eléctrico según la fuente. */
+  electric?: boolean;
 }): string {
   const parts = [vehicleHeadline(vehicle.code, vehicle.destination)];
   if (vehicle.universalAccess) parts.push('acceso universal');
+  if (vehicle.electric) parts.push('eléctrica');
   if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
   parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
   if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);

@@ -14,6 +14,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { ElectricSymbol } from '@/components/brand/pictogram';
 import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
@@ -235,8 +236,14 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             <>
               <VehicleRow kind="gps">
                 {VEHICLE_STYLE.gps.label}
-                <span className="flex items-center gap-1 text-muted-foreground" data-legend-symbol="access">
-                  <AccessSymbol className="size-3" /> con acceso universal
+                {/* Los dos atributos en una línea: una línea más pasa el tope de área de los controles. */}
+                <span className="flex flex-wrap items-center gap-x-1 text-muted-foreground" data-legend-attributes>
+                  <span className="flex items-center gap-0.5" data-legend-symbol="access">
+                    <AccessSymbol className="size-3" /> acceso universal
+                  </span>
+                  <span className="flex items-center gap-0.5" data-legend-symbol="electric">
+                    <ElectricSymbol className="size-3" /> eléctrica
+                  </span>
                 </span>
               </VehicleRow>
               <VehicleRow kind="gpsStale">{VEHICLE_STYLE.gpsStale.label}</VehicleRow>

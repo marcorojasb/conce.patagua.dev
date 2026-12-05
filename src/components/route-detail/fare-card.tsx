@@ -1,4 +1,3 @@
-import { CreditCard, MapPin } from 'lucide-react';
 import { PaymentTimeline } from '@/components/payment-timeline';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -16,6 +15,7 @@ import {
 import { formatIsoDate } from '@/lib/chile-time';
 import { routeFare, type Fare } from '@/lib/fares';
 import type { Route } from '@/types/transport';
+import { Pictogram } from '@/components/brand/pictogram';
 
 const START = formatIsoDate(BUS_PAYMENT_START);
 const CASH_LAST_DAY = formatIsoDate(BUS_CASH_LAST_DAY);
@@ -75,11 +75,11 @@ function BusappHowToPay({
       {fare.validation && <p className="mt-1">{fare.validation}</p>}
       <div className="flex flex-wrap items-center gap-x-4">
         <button type="button" onClick={() => onShowRecharge()} className={linkClass}>
-          <MapPin className="size-3" aria-hidden />
+          <Pictogram kind="recarga" className="size-3" />
           Dónde recargar
         </button>
         <button type="button" onClick={() => openPanel('card')} data-fare-card-link className={linkClass}>
-          <CreditCard className="size-3" aria-hidden />
+          <Pictogram kind="tarjeta" className="size-3" />
           Tu tarjeta: saldo y recarga
         </button>
       </div>
@@ -127,7 +127,7 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
           <span className="text-[12px] text-muted-foreground">{fare.unit}</span>
         </div>
         {fare.payment && (
-          <StatusChip tone="muted" icon={<CreditCard aria-hidden />}>
+          <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
             {fare.payment}
           </StatusChip>
         )}

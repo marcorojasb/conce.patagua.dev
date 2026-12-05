@@ -96,6 +96,7 @@ describe('api/stop-arrivals', () => {
       licensePlate: 'PRUE10',
       tripId: null,
       resourceId: 31,
+      isElectric: true,
     };
     fetchMock.mockResolvedValueOnce(
       upstreamReply({

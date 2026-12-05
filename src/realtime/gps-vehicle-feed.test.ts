@@ -112,6 +112,10 @@ describe('buildGpsMapVehicles', () => {
     expect(byId.get('24M:I#PRUE56')).toMatchObject({ code: '24M', universalAccess: true });
     expect(byId.get('24M:I#PRUE56')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · /);
     expect(byId.get('24M:I#PRUE55')!.universalAccess).toBe(false);
+    // Eléctrica según la fuente: lo lleva la micro y lo dice el tooltip.
+    expect(byId.get('24M:I#PRUE55')).toMatchObject({ electric: true });
+    expect(byId.get('24M:I#PRUE55')!.tooltip).toMatch(/^24M hacia .+ · eléctrica · GPS /);
+    expect(byId.get('24M:I#PRUE56')!.electric).toBe(false);
   });
 
   it('vieja pasados 2 min y fuera pasados 5 min', () => {
