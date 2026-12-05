@@ -9,9 +9,9 @@
 // BUSAPP_BALANCE_LOOKUP de `process.env`, que Cloudflare llena con las
 // variables y secretos del Worker gracias a `nodejs_compat`.
 //
-// Cloudflare no guarda en su CDN lo que responde un Worker, como sí hacía
-// Vercel con `s-maxage`. Para que la fuente en vivo reciba las mismas pocas
-// consultas, las respuestas GET 200 con `s-maxage` se guardan en la caché del
+// Cloudflare no guarda en su CDN lo que responde un Worker aunque traiga
+// `s-maxage`. Para que la fuente en vivo reciba pocas consultas, las
+// respuestas GET 200 con `s-maxage` se guardan en la caché del
 // centro de datos (Cache API) por esos segundos, con la URL completa como
 // llave. Al visitante le sigue llegando `max-age=0`.
 

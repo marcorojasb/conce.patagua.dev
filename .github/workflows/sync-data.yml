@@ -3,7 +3,7 @@ name: Sync OSM + GTFS + BusApp data
 on:
   schedule:
     # 06:30 UTC daily ≈ 03:30 Chile (CLT/CLST). Off-peak for both Overpass
-    # mirrors and Vercel build queues.
+    # mirrors and Cloudflare build queues.
     - cron: '30 6 * * *'
   workflow_dispatch:
     inputs:
@@ -112,7 +112,7 @@ jobs:
             ${{ steps.gtfs.outcome == 'failure' && '**Atención:** en esta corrida falló el sync del GTFS oficial (ver el log de Actions); los archivos GTFS quedaron como estaban.' || '' }}
             ${{ steps.busapp.outcome == 'failure' && '**Atención:** falló el sync de puntos de recarga BusApp; el archivo quedó como estaba.' || '' }}
 
-            Review the diff: if it looks reasonable, merge and Vercel will redeploy.
+            Review the diff: if it looks reasonable, merge and Cloudflare will redeploy.
           labels: |
             data
             automated
