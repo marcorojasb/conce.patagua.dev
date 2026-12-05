@@ -70,6 +70,8 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Las pruebas de worker/ corren en Node, donde el runtime de Workers no existe.
+      ...(mode === 'test' ? { 'cloudflare:workers': path.resolve(__dirname, './worker/cloudflare-workers.stub.ts') } : {}),
     },
   },
 }));
