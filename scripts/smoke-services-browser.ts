@@ -2210,6 +2210,49 @@ step('TR1 tráfico: apagado no pide teselas; prendido las pide al Worker (nunca 
   }),
 );
 
+step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramos con leyenda; sin recolector dice que no cargó', async () => {
+  await withSession({}, async (session) => {
+    const { page } = session;
+    await goto(page, '/?lineas=&micros=off');
+    await wait(1_000);
+    if (session.speedQueries.length > 0) fail(`Speeds were requested with the layer off: ${session.speedQueries.join(', ')}`);
+
+    let dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerSpeeds }).click();
+    await waitForUrl(page, (u) => param(u, 'velocidad') === '1', 'Expected velocidad=1 after the switch');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
+    for (const level of [0, 1, 2, 3, 4]) {
+      await visible(page.locator(`[data-legend-symbol="speed-${level}"]`), `legend row speed-${level}`);
+    }
+    // Los cinco tramos del fixture se decodificaron y dibujaron; la hora es la del cierre del ciclo, en Chile.
+    await visible(
+      page.locator('[data-legend-speeds-note]').filter({ hasText: /^5 tramos en la última hora · medición de las 08:27$/ }),
+      'speeds note with five segments and the cycle time',
+    );
+    for (const path of ['/api/speed-segments', '/api/speeds']) {
+      if (!session.speedQueries.includes(path)) fail(`Expected a request to ${path}`);
+    }
+
+    dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerSpeeds }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('velocidad'), 'Expected no velocidad after turning it off');
+    await page.keyboard.press('Escape');
+    await gone(page.locator('[data-legend-symbol="speed-0"]'), 'legend rows gone with the layer off');
+  });
+
+  await withSession({ speeds: 'unconfigured', url: '/?lineas=&micros=off&velocidad=1' }, async ({ page }) => {
+    const dialog = await capas(page);
+    const row = dialog.locator('label').filter({ has: page.getByRole('switch', { name: UI.layerSpeeds }) });
+    await visible(row.getByText('No se pudo cargar'), 'speeds row says it could not load');
+    await visible(dialog.getByRole('button', { name: 'Reintentar', exact: true }), 'retry button on the speeds row');
+    await gone(page.locator('[data-legend-speeds-note]'), 'no speeds note without data');
+    // Tocar la fila con error apaga la capa (antes el rótulo era del botón Reintentar).
+    await row.getByText(UI.layerSpeeds, { exact: true }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('velocidad'), 'Expected the row to turn the failing layer off');
+  });
+});
+
 step('N14 clic en una línea tras prender y apagar cada capa vectorial', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await zoomOutForLines(page);
@@ -3548,7 +3591,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

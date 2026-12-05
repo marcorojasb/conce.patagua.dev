@@ -68,6 +68,8 @@ export interface MapLayersState {
   future: boolean;
   /** Calles más lentas que lo normal (TomTom), dentro del mapa base vectorial. */
   traffic: boolean;
+  /** Velocidad de las micros por tramo en la última hora (recolector propio, GPS). */
+  speeds: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -180,7 +182,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future' | 'speeds';
 
 export type MapTarget =
   | { kind: 'route'; id: string }

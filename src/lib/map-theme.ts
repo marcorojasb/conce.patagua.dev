@@ -133,5 +133,18 @@ export const TRAFFIC_COLOR: Record<Theme, Record<TrafficLevel, string>> = {
   dark: { slower: '#f5b83d', slow: '#ff8a50', jammed: '#ff5a5a', closed: '#e4e4e7' },
 };
 
+/**
+ * Velocidad de las micros por tramo (src/lib/bus-speeds.ts), de más rápido a
+ * más lento: un solo tono violeta, fuera de las familias de los recorridos y
+ * de los rojos y ámbar de Tráfico, que va del tono cercano a la tierra (rápido,
+ * pasa a segundo plano) al de más contraste (lento, salta a la vista). Pasa el
+ * validador de la escala ordenada en los dos temas (paso de claridad, ≥ 2:1
+ * del extremo claro sobre la tierra).
+ */
+export const SPEED_COLOR: Record<Theme, readonly [string, string, string, string, string]> = {
+  light: ['#af95df', '#9773d0', '#7e53bc', '#6635a3', '#4b1f7e'],
+  dark: ['#9372c8', '#aa8dde', '#c1a9ee', '#d8c7f9', '#eee6ff'],
+};
+
 /** Velocidad relativa bajo la que empieza cada nivel (de más lento a menos). */
 export const TRAFFIC_BELOW: Record<Exclude<TrafficLevel, 'closed'>, number> = { jammed: 0.3, slow: 0.6, slower: 0.8 };

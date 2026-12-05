@@ -96,6 +96,7 @@ describe('parseView y serializeView', () => {
           recharge: true,
           future: true,
           traffic: true,
+          speeds: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
@@ -103,7 +104,7 @@ describe('parseView y serializeView', () => {
     const search = serializeView(state, serializeCtx);
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
-        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1&recarga=1&futuros=1&trafico=1' +
+        '&paraderos=1&terminales=1&pois=1&aire=1&cobertura=mal&ciclovias=1&verdes=1&educacion=1&corredores=1&recarga=1&futuros=1&trafico=1&velocidad=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);

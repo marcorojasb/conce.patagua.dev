@@ -31,16 +31,20 @@ import {
 } from '@/components/map/map-swatches';
 import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
+import { useSpeedsSnapshot, type SpeedsSnapshot } from '@/components/speeds-layer';
 import { FUTURE_MODE_LABEL, FUTURE_PROJECTS, type FutureProjectMode } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import type { SchoolKind } from '@/data/schools.generated';
 import { categorize } from '@/hooks/use-air-quality';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { FUTURE_LINE, futureLineColor, MAP_THEME, TRAFFIC_COLOR, type TrafficLevel } from '@/lib/map-theme';
+import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
+import { chileClock } from '@/lib/chile-time';
+import { FUTURE_LINE, futureLineColor, MAP_THEME, SPEED_COLOR, TRAFFIC_COLOR, type TrafficLevel } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
+import { formatServiceClock } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
 import { VEHICLE_STYLE, type MapLegendProps } from '@/types/ui-contracts';
 import type { PoiCategory, Route, Theme } from '@/types/transport';
@@ -101,6 +105,39 @@ function Row({
 
 function GroupTitle({ children }: { children: ReactNode }) {
   return <li className="pb-1 pt-2 text-[11px] font-semibold text-foreground">{children}</li>;
+}
+
+/** Cuándo cerró la medición que está en el mapa, o que no hay tramos medidos. */
+function speedsNote(snapshot: SpeedsSnapshot | null): string | null {
+  if (!snapshot) return null;
+  const window = snapshot.windowMinutes === 60 ? 'la última hora' : `los últimos ${snapshot.windowMinutes} min`;
+  if (snapshot.segments === 0) return `Sin tramos medidos en ${window}`;
+  const count = `${snapshot.segments.toLocaleString('es-CL')} ${snapshot.segments === 1 ? 'tramo' : 'tramos'} en ${window}`;
+  if (snapshot.generatedAt == null) return count;
+  return `${count} · medición de las ${formatServiceClock(chileClock(new Date(snapshot.generatedAt)).minutes)}`;
+}
+
+function SpeedsLegend({ theme }: { theme: Theme }) {
+  const note = speedsNote(useSpeedsSnapshot());
+  return (
+    <>
+      <GroupTitle>Velocidad de las micros</GroupTitle>
+      {SPEED_LEVELS.map((level) => (
+        <Row
+          key={level}
+          swatch={<LineSwatch color={SPEED_COLOR[theme][level]} weight={6} height={10} cap="butt" casing={false} />}
+          data-legend-symbol={`speed-${level}`}
+        >
+          {SPEED_LEVEL_LABEL[level]}
+        </Row>
+      ))}
+      {note && (
+        <li className="py-0.5 text-[11px] leading-tight text-muted-foreground" data-legend-speeds-note="">
+          {note}
+        </li>
+      )}
+    </>
+  );
 }
 
 /** Abierta de entrada solo con lugar de sobra: entre 768 y 1024 px tapaba un cuarto del mapa. */
@@ -415,6 +452,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               ))}
             </>
           )}
+          {layers.speeds && <SpeedsLegend theme={theme} />}
           {layers.cycleways && (
             <>
               <GroupTitle>Ciclovías</GroupTitle>

@@ -107,6 +107,11 @@ function buildSources(): Source[] {
       license: { name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' },
     },
     {
+      title: 'Velocidad de las micros (medición propia)',
+      detail:
+        'La capa Velocidad de las micros, apagada de entrada: cada 15 minutos un servicio propio del visor sigue el GPS de todas las líneas (la misma fuente de las micros en vivo) y mide cuánto tardan entre paraderos. El mapa muestra el promedio de la última hora por tramo. Solo se publican km/h y cuántas micros midieron cada tramo: nunca patentes ni posiciones.',
+    },
+    {
       title: 'Esri · Gray Canvas (respaldo)',
       detail:
         'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',
