@@ -1,0 +1,187 @@
+// Isla «próxima micro» del paradero seguido, primera en la columna sobre el
+// mapa: el nombre y hasta dos pasadas según la fuente en vivo (en verde con
+// GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera).
+// Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
+// de otro paradero abierta queda «En pausa» (App consulta solo ese, así el
+// tope de consultas no cambia); con la ficha del mismo, App no la muestra.
+
+import { useMemo } from 'react';
+import { Radio, X } from 'lucide-react';
+import { RouteBadge } from '@/components/route-badge';
+import { ROUTES, useRoutesVersion } from '@/data/routes';
+import { useClock } from '@/hooks/use-clock';
+import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
+import { touchFollowedStop, unfollowStop } from '@/lib/followed-stop';
+import { cn } from '@/lib/utils';
+import {
+  departureLabel,
+  indexLiveServices,
+  LIVE_CLOCK_TICK_MS,
+  liveServiceLabel,
+  liveStopCode,
+  liveView,
+  minutesUntil,
+  type LiveArrival,
+} from '@/realtime/live-arrivals';
+import type { StopWithRoutes } from '@/types/transport';
+
+const PASSES_SHOWN = 2;
+const NEUTRAL_COLOR = '#71717a';
+/** La primera micro a esta distancia o menos se anuncia a cada minuto. */
+const ANNOUNCE_WITHIN_MIN = 3;
+
+interface Props {
+  stop: StopWithRoutes;
+  /** La ficha de otro paradero está abierta: no se consulta este. */
+  paused: boolean;
+  live: LiveArrivalsSnapshot;
+  onOpen: (stopId: string) => void;
+}
+
+interface Pass {
+  code: string;
+  color: string;
+  arrival: LiveArrival;
+  minutes: number;
+  departure: string | null;
+}
+
+export type StopIslandState = 'paused' | 'loading' | 'live' | 'stale' | 'empty' | 'down';
+
+export function StopIsland({ stop, paused, live, onOpen }: Props) {
+  const now = useClock(LIVE_CLOCK_TICK_MS);
+  const routesVersion = useRoutesVersion();
+  const services = useMemo(() => {
+    void routesVersion;
+    return indexLiveServices(ROUTES);
+  }, [routesVersion]);
+
+  // El dato en vivo es de este paradero solo si App lo está consultando.
+  const ours = !paused && live.stopCode != null && live.stopCode === liveStopCode(stop.id);
+  const view = ours ? liveView(live.state, now, live.loading) : null;
+  let state: StopIslandState;
+  if (paused) state = 'paused';
+  else if (!view || view.kind === 'loading') state = 'loading';
+  else if (view.kind === 'live' || view.kind === 'stale') state = view.kind;
+  else if (view.kind === 'down' || view.kind === 'unconfigured') state = 'down';
+  else state = 'empty';
+
+  const passes: Pass[] =
+    view && (state === 'live' || state === 'stale')
+      ? view.arrivals
+          .map((arrival) => {
+            const match = services.get(arrival.route);
+            return {
+              code: liveServiceLabel(arrival.route, match),
+              color: match?.route.color ?? NEUTRAL_COLOR,
+              arrival,
+              minutes: minutesUntil(arrival, now),
+              departure: departureLabel(arrival, now),
+            };
+          })
+          .sort((a, b) => a.minutes - b.minutes)
+          .slice(0, PASSES_SHOWN)
+      : [];
+
+  // Lo que se anuncia: la línea de la primera micro, y sus minutos solo
+  // cuando está a 3 o menos. Así el lector de pantalla no repite cada tic.
+  const first = passes[0];
+  const announcement = first
+    ? first.departure
+      ? `${stop.name}: próxima ${first.code}, ${first.departure}`
+      : first.minutes <= ANNOUNCE_WITHIN_MIN
+        ? `${stop.name}: ${first.code} ${first.minutes === 0 ? 'llegando' : `en ${first.minutes} min`}`
+        : `${stop.name}: próxima ${first.code}`
+    : STATE_TEXT[state]
+      ? `${stop.name}: ${STATE_TEXT[state]}`
+      : '';
+
+  return (
+    <section
+      aria-label={`Paradero seguido: ${stop.name}`}
+      data-stop-island={state}
+      className="surface-control flex w-[min(20rem,calc(100vw-4.5rem))] items-stretch text-[13px] animate-fade-in"
+    >
+      <button
+        type="button"
+        onClick={() => {
+          touchFollowedStop();
+          onOpen(stop.id);
+        }}
+        className="min-w-0 flex-1 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-accent focus-ring"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Radio
+            aria-hidden
+            className={cn('size-3 shrink-0', state === 'live' ? 'text-live' : state === 'stale' ? 'text-stale' : 'text-muted-foreground')}
+          />
+          <span className="truncate font-medium" title={stop.name}>
+            {stop.name}
+          </span>
+        </span>
+        <IslandLine state={state} passes={passes} />
+      </button>
+      <button
+        type="button"
+        onClick={unfollowStop}
+        aria-label={`Dejar de seguir ${stop.name}`}
+        title="Dejar de seguir"
+        className="grid w-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:w-8"
+      >
+        <X className="size-4" />
+      </button>
+      <span role="status" className="sr-only">
+        {announcement}
+      </span>
+    </section>
+  );
+}
+
+const STATE_TEXT: Partial<Record<StopIslandState, string>> = {
+  paused: 'En pausa',
+  empty: 'Sin micros con GPS ahora',
+  down: 'Llegadas en vivo no disponibles',
+};
+
+// Todo en <span>: va dentro del botón de la isla, que solo admite texto en línea.
+function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] }) {
+  if (state === 'loading') {
+    return (
+      <span className="mt-1 block h-4 w-36 animate-shimmer rounded-md bg-[linear-gradient(110deg,hsl(var(--muted))_8%,hsl(var(--muted-foreground)/0.15)_18%,hsl(var(--muted))_33%)] bg-[length:200%_100%] motion-reduce:animate-none">
+        <span className="sr-only">Consultando micros en camino</span>
+      </span>
+    );
+  }
+  if (passes.length === 0) {
+    return <span className="mt-0.5 block text-[12px] text-muted-foreground">{STATE_TEXT[state] ?? STATE_TEXT.empty}</span>;
+  }
+  const stale = state === 'stale';
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-5" data-island-passes>
+      {passes.map(({ code, color, arrival, minutes, departure }, i) => {
+        const gps = !departure && arrival.realtime;
+        const label = departure ?? `${gps ? '' : '~'}${minutes === 0 ? 'ahora' : `${minutes} min`}`;
+        return (
+          <span
+            key={`${code}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}
+            className="inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            {i > 0 && (
+              <span aria-hidden className="mr-0.5 text-muted-foreground">
+                ·
+              </span>
+            )}
+            <RouteBadge size="sm" code={code} color={color} />
+            <span
+              data-realtime={departure ? 'waiting' : gps ? 'gps' : 'estimate'}
+              className={cn('font-semibold tabular-nums', gps && !stale ? 'text-live' : 'text-foreground')}
+            >
+              {label}
+            </span>
+            {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}

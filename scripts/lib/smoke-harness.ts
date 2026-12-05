@@ -104,8 +104,8 @@ export interface OpenOptions {
   geolocation?: { latitude: number; longitude: number } | 'denied';
   /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
   cardBalance?: 'on' | 'off';
-  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera) o solo con GPS. */
-  live?: 'withBuses' | 'onlyGps';
+  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera), solo con GPS o sin micros. */
+  live?: 'withBuses' | 'onlyGps' | 'empty';
 }
 
 export interface Session {

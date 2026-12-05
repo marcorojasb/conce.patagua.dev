@@ -27,10 +27,22 @@ interface Options {
   /** Ficha a la vista (null mientras la del recorrido espera sus datos). */
   selection: Selection | null;
   panelOpen: boolean;
+  /** Paradero seguido (la isla sobre el mapa): va después de la ficha abierta. */
+  followedStopId: string | null;
   routesVersion: number;
 }
 
-export function useVehicleSources({ micros, scope, networkIds, focus, nearbyOnMap, selection, panelOpen, routesVersion }: Options) {
+export function useVehicleSources({
+  micros,
+  scope,
+  networkIds,
+  focus,
+  nearbyOnMap,
+  selection,
+  panelOpen,
+  followedStopId,
+  routesVersion,
+}: Options) {
   // Micros que vienen a los paraderos de «Cerca de ti», destacadas en el mapa.
   const nearbyStopsKey = nearbyOnMap?.stops.map((s) => s.stop.id).join(',') ?? '';
   const approach = useMemo(() => {
@@ -77,13 +89,14 @@ export function useVehicleSources({ micros, scope, networkIds, focus, nearbyOnMa
     return [...new Set(ids)].flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   }, [focus, networkIds, routesVersion]);
 
-  // Llegadas en vivo de un solo paradero: el de la ficha a la vista o, sin
-  // ficha, el más cercano de "Cerca de ti" (sus llegadas van en la tarjeta y,
-  // en GPS, sus micros al mapa). Nunca de los que solo tocan líneas que la
-  // fuente no sigue (302/304).
+  // Llegadas en vivo de un solo paradero: el de la ficha a la vista; sin
+  // ficha, el seguido (la isla), y si no, el más cercano de "Cerca de ti"
+  // (sus llegadas van en la tarjeta y, en GPS, sus micros al mapa). Nunca de
+  // los que solo tocan líneas que la fuente no sigue (302/304).
   const openStop = selection?.kind === 'stop' && !panelOpen ? findStop(selection.id) : null;
+  const followedStop = followedStopId ? findStop(followedStopId) : null;
   const nearestStopId = nearbyOnMap?.stops[0]?.stop.id ?? null;
-  const liveSource = openStop ?? (nearestStopId ? findStop(nearestStopId) : null);
+  const liveSource = openStop ?? followedStop ?? (nearestStopId ? findStop(nearestStopId) : null);
   const liveStopTracked = useMemo(() => {
     if (!liveSource || routesVersion === 0) return false;
     return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));

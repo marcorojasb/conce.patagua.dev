@@ -78,6 +78,15 @@ describe('planTrips', () => {
     expect(oppositeOnly.map((r) => r.id)).toEqual(['solo-al-este']);
   });
 
+  it('con A y B junto al mismo paradero no hay pareja: ni sirve ni se cuenta «en el otro sentido»', () => {
+    // Un solo paradero a menos de 400 m de A y de B, en los dos sentidos.
+    const sole = route('un-paradero', {
+      directions: [direction(0, 'Este', stopsAlong('U', LAT, [2])), direction(1, 'Oeste', stopsAlong('V', LAT, [2]))],
+    });
+    const plan = planTrips([LAT, lngAt(2) - 0.002], [LAT, lngAt(2) + 0.002], [sole]);
+    expect(plan).toEqual({ trips: [], oppositeOnly: [] });
+  });
+
   it('en el Biotrén el sentido sigue route.stops, hacia adelante o hacia atrás', () => {
     const stations = stopsAlong('E', LAT, [0, 1, 2, 3]);
     const train = route('bt-test', {

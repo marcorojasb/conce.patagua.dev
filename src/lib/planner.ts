@@ -98,8 +98,9 @@ function kmAlong(path: readonly LatLngTuple[], from: Stop, to: Stop): number {
 
 /**
  * La mejor subida y bajada de un sentido: la pareja en orden (subida antes que
- * bajada) que menos hace caminar. `reversed` dice si hay paraderos cerca de A y
- * de B pero solo en el orden contrario.
+ * bajada) que menos hace caminar. `reversed` dice si hay una pareja en el orden
+ * contrario: un paradero cerca de B antes que uno cerca de A (el mismo paradero
+ * cerca de los dos no cuenta).
  */
 function bestInLeg(
   leg: Leg,
@@ -111,8 +112,8 @@ function bestInLeg(
   const toB = leg.stops.map((stop) => distanceMeters(toLatLng(stop), destination));
   let bestBoard = -1;
   let best: { board: number; alight: number; boardMeters: number; alightMeters: number } | null = null;
-  let nearA = false;
-  let nearB = false;
+  let seenNearB = false;
+  let reversed = false;
   for (let j = 0; j < leg.stops.length; j++) {
     // La subida tiene que quedar antes que la bajada: se mira la mejor hasta j - 1.
     if (bestBoard >= 0 && toB[j] <= radius) {
@@ -122,10 +123,10 @@ function bestInLeg(
       }
     }
     if (toA[j] <= radius && (bestBoard < 0 || toA[j] < toA[bestBoard])) bestBoard = j;
-    nearA ||= toA[j] <= radius;
-    nearB ||= toB[j] <= radius;
+    reversed ||= seenNearB && toA[j] <= radius;
+    seenNearB ||= toB[j] <= radius;
   }
-  return best ?? { reversed: nearA && nearB };
+  return best ?? { reversed };
 }
 
 /** Recorridos que llevan de A a B sin transbordo, en el sentido que sirve. */
