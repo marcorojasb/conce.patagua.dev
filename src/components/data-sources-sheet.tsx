@@ -100,6 +100,13 @@ function buildSources(): Source[] {
       license: 'OpenFreeMap © OpenMapTiles · datos © OpenStreetMap (ODbL)',
     },
     {
+      title: 'TomTom · tráfico',
+      detail:
+        'La capa Tráfico, apagada de entrada: teselas de flujo de TomTom con la velocidad de cada calle comparada con la de cuando está libre. El visor pinta solo las calles más lentas que lo normal y las cortadas, desde el zoom 11 y en el Gran Concepción, y las vuelve a pedir cada 5 minutos. Las pide el servidor del visor con su clave; no se guardan ni se reparten entre visitantes.',
+      link: { href: 'https://www.tomtom.com/', label: 'tomtom.com' },
+      license: { name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' },
+    },
+    {
       title: 'Esri · Gray Canvas (respaldo)',
       detail:
         'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',

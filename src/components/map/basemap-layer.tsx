@@ -6,6 +6,10 @@
 // Sin WebGL2 (navegadores viejos o con la aceleración apagada) o si el chunk
 // de MapLibre no carga, queda el Gray Canvas de Esri en teselas: sin clave y
 // con la misma estética, pero real solo hasta z16 (más cerca se sobreescala).
+//
+// La capa Tráfico (TomTom) se dibuja dentro del mapa vectorial: sin él no hay
+// tráfico. Mientras se ve, la atribución lleva el aviso de TomTom, que sus
+// términos piden no quitar.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TileLayer, useMap } from 'react-leaflet';
@@ -35,6 +39,8 @@ const ATTRIBUTION = {
   vector: `<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>${DATA_CREDIT}`,
   raster: `&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.esri.com/">Esri</a>, HERE, Garmin${DATA_CREDIT}`,
 };
+// El texto del aviso que da la Copyright API de TomTom ("© 1992 - <año> TomTom.").
+const TRAFFIC_ATTRIBUTION = `Tráfico &copy; 1992-${new Date().getFullYear()} <a href="https://www.tomtom.com/">TomTom</a>`;
 
 function supportsWebGL2(): boolean {
   try {
@@ -44,16 +50,21 @@ function supportsWebGL2(): boolean {
   }
 }
 
-export function BasemapLayer({ theme }: { theme: Theme }) {
+export function BasemapLayer({ theme, traffic }: { theme: Theme; traffic: boolean }) {
   const map = useMap();
   const [kind, setKind] = useState<'vector' | 'raster'>(() => (supportsWebGL2() ? 'vector' : 'raster'));
   const basemapRef = useRef<Basemap | null>(null);
-  // Se lee al crear la capa (asíncrono); cambiar de tema después va por setTheme.
+  // Se leen al crear la capa (asíncrono); los cambios después van por setTheme y setTraffic.
   const themeRef = useRef(theme);
+  const trafficRef = useRef(traffic);
   useLayoutEffect(() => {
     themeRef.current = theme;
     basemapRef.current?.setTheme(theme);
   }, [theme]);
+  useLayoutEffect(() => {
+    trafficRef.current = traffic;
+    basemapRef.current?.setTraffic(traffic);
+  }, [traffic]);
 
   useEffect(() => {
     if (kind !== 'vector') return undefined;
@@ -61,7 +72,7 @@ export function BasemapLayer({ theme }: { theme: Theme }) {
     import('@/components/map/basemap-gl')
       .then(({ addBasemap }) => {
         if (cancelled) return;
-        const basemap = addBasemap(map, themeRef.current);
+        const basemap = addBasemap(map, themeRef.current, trafficRef.current);
         if (basemap) basemapRef.current = basemap;
         else setKind('raster');
       })
@@ -83,6 +94,16 @@ export function BasemapLayer({ theme }: { theme: Theme }) {
       control.removeAttribution(ATTRIBUTION[kind]);
     };
   }, [map, kind]);
+
+  const showTraffic = traffic && kind === 'vector';
+  useEffect(() => {
+    const control = map.attributionControl;
+    if (!control || !showTraffic) return undefined;
+    control.addAttribution(TRAFFIC_ATTRIBUTION);
+    return () => {
+      control.removeAttribution(TRAFFIC_ATTRIBUTION);
+    };
+  }, [map, showTraffic]);
 
   // La hoja móvil y Capas se apoyan sobre la atribución (--sheet-bottom en
   // index.css). Cabe en una línea desde unos 320 px, pero en un teléfono

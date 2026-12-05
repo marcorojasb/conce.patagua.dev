@@ -37,7 +37,7 @@ import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import type { SchoolKind } from '@/data/schools.generated';
 import { categorize } from '@/hooks/use-air-quality';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { FUTURE_LINE, futureLineColor, MAP_THEME } from '@/lib/map-theme';
+import { FUTURE_LINE, futureLineColor, MAP_THEME, TRAFFIC_COLOR, type TrafficLevel } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
@@ -55,6 +55,13 @@ const POI_CATEGORIES: PoiCategory[] = ['hospital', 'university', 'college', 'mal
 const SCHOOL_KINDS: SchoolKind[] = ['kindergarten', 'school', 'college', 'university'];
 /** Un valor de PM2,5 por tramo de la escala (categorize): buena, regular, alerta, preemergencia, emergencia. */
 const AIR_SAMPLES = [25, 60, 90, 130, 200];
+/** Niveles de la capa Tráfico, de más lento a menos (a flujo normal no se pinta). */
+const TRAFFIC_ROWS: Array<[TrafficLevel, string]> = [
+  ['jammed', 'Muy lento o detenido'],
+  ['slow', 'Lento'],
+  ['slower', 'Algo más lento que lo normal'],
+  ['closed', 'Calle cortada'],
+];
 /** Muestra de micro de 24 px: la estimada queda de Ø18 (en el mapa, Ø20 a zoom 13). */
 const VEHICLE_SWATCH_PX = 24;
 
@@ -386,6 +393,27 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             >
               Calidad del aire (PM2,5): de buena a emergencia
             </Row>
+          )}
+          {layers.traffic && (
+            <>
+              <GroupTitle>Tráfico (TomTom)</GroupTitle>
+              {TRAFFIC_ROWS.map(([level, text]) => (
+                <Row
+                  key={level}
+                  swatch={
+                    <LineSwatch
+                      color={TRAFFIC_COLOR[theme][level]}
+                      dash={level === 'closed' ? '3 2' : undefined}
+                      weight={3}
+                      casing={false}
+                    />
+                  }
+                  data-legend-symbol={`traffic-${level}`}
+                >
+                  {text}
+                </Row>
+              ))}
+            </>
           )}
           {layers.cycleways && (
             <>

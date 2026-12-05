@@ -21,11 +21,17 @@
 //
 // El worker de MapLibre se sirve como archivo aparte (?url): por defecto lo
 // busca junto a su propio módulo, que tras el empaquetado ya no existe.
+//
+// La capa Tráfico (TomTom) es parte del estilo: prenderla, apagarla o cambiar
+// de tema es un setStyle que MapLibre aplica por diferencia, sin volver a
+// pedir el mapa base. Sus teselas se vuelven a pedir cada TRAFFIC_REFRESH_MS
+// solo si la pestaña se ve; MapLibre deja las viejas hasta que llegan.
 
 import L from 'leaflet';
-import { Map as GlMap, setWorkerUrl } from 'maplibre-gl';
+import { Map as GlMap, setWorkerUrl, type VectorTileSource } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { basemapStyle } from '@/lib/basemap-style';
+import { basemapStyle, TRAFFIC_SOURCE } from '@/lib/basemap-style';
+import { trafficTilesUrl } from '@/lib/traffic-tiles';
 import type { Theme } from '@/types/transport';
 
 setWorkerUrl(workerUrl);
@@ -40,6 +46,8 @@ const GESTURE_RENDER_MS = 200;
 const PADDING = 0.1;
 /** Con 3x el canvas pesa el doble que con 2x y en pantalla no se nota. */
 const MAX_PIXEL_RATIO = 2;
+/** Cada cuánto se revisa si toca renovar las teselas de tráfico (cambian cada TRAFFIC_REFRESH_MS). */
+const TRAFFIC_CHECK_MS = 60_000;
 
 /** Lo que usa esta capa de las tripas de L.Map (no está en los tipos públicos). */
 interface MapInternals {
@@ -49,11 +57,19 @@ interface MapInternals {
 
 export interface Basemap {
   setTheme: (theme: Theme) => void;
+  setTraffic: (on: boolean) => void;
   remove: () => void;
 }
 
+function trafficTilesNow(): string {
+  return trafficTilesUrl(window.location.origin, Date.now());
+}
+
 class BasemapGlLayer extends L.Layer {
-  private readonly theme: Theme;
+  private theme: Theme;
+  /** Plantilla de URL de las teselas de tráfico; null con la capa apagada. */
+  private trafficTiles: string | null;
+  private trafficTimer = 0;
   private container: HTMLDivElement | null = null;
   private gl: GlMap | null = null;
   /** Esquina superior izquierda del contenedor, en píxeles de mundo al zoom del último dibujo. */
@@ -63,9 +79,10 @@ class BasemapGlLayer extends L.Layer {
   private lastDraw = 0;
   private timer = 0;
 
-  constructor(theme: Theme) {
+  constructor(theme: Theme, traffic: boolean) {
     super();
     this.theme = theme;
+    this.trafficTiles = traffic ? trafficTilesNow() : null;
   }
 
   get glMap(): GlMap | null {
@@ -82,7 +99,7 @@ class BasemapGlLayer extends L.Layer {
     try {
       this.gl = new GlMap({
         container,
-        style: basemapStyle(this.theme),
+        style: this.style(),
         center: [center.lng, center.lat],
         zoom: map.getZoom() - 1,
         pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
@@ -102,6 +119,8 @@ class BasemapGlLayer extends L.Layer {
     // Sin red o con una tesela rota queda la tierra de fondo: no hay nada que
     // avisar ni que ensuciar en la consola.
     this.gl.on('error', () => undefined);
+    this.trafficTimer = window.setInterval(this.refreshTraffic, TRAFFIC_CHECK_MS);
+    document.addEventListener('visibilitychange', this.refreshTraffic);
     this.draw();
     return this;
   }
@@ -109,6 +128,9 @@ class BasemapGlLayer extends L.Layer {
   onRemove(): this {
     window.clearTimeout(this.timer);
     this.timer = 0;
+    window.clearInterval(this.trafficTimer);
+    this.trafficTimer = 0;
+    document.removeEventListener('visibilitychange', this.refreshTraffic);
     this.gl?.remove();
     this.gl = null;
     this.container?.remove();
@@ -129,8 +151,28 @@ class BasemapGlLayer extends L.Layer {
 
   setTheme(theme: Theme): void {
     // Mismo origen de teselas en ambos temas: MapLibre solo cambia colores.
-    this.gl?.setStyle(basemapStyle(theme));
+    this.theme = theme;
+    this.gl?.setStyle(this.style());
   }
+
+  setTraffic(on: boolean): void {
+    if (on === (this.trafficTiles !== null)) return;
+    this.trafficTiles = on ? trafficTilesNow() : null;
+    this.gl?.setStyle(this.style());
+  }
+
+  private style() {
+    return basemapStyle(this.theme, this.trafficTiles);
+  }
+
+  /** Renueva las teselas de tráfico si cambió el período y la pestaña se ve. */
+  private readonly refreshTraffic = () => {
+    if (!this.trafficTiles || document.visibilityState !== 'visible') return;
+    const next = trafficTilesNow();
+    if (next === this.trafficTiles) return;
+    this.trafficTiles = next;
+    this.gl?.getSource<VectorTileSource>(TRAFFIC_SOURCE)?.setTiles([next]);
+  };
 
   /** Pellizco, arrastre o cuadro de flyTo: el canvas sigue por CSS y se redibuja cada tanto. */
   private readonly onViewChange = () => {
@@ -202,8 +244,8 @@ class BasemapGlLayer extends L.Layer {
 }
 
 /** Agrega el mapa base al mapa de Leaflet; null si el navegador no pudo crear el contexto WebGL. */
-export function addBasemap(map: L.Map, theme: Theme): Basemap | null {
-  const layer = new BasemapGlLayer(theme);
+export function addBasemap(map: L.Map, theme: Theme, traffic: boolean): Basemap | null {
+  const layer = new BasemapGlLayer(theme, traffic);
   try {
     layer.addTo(map);
   } catch {
@@ -215,6 +257,9 @@ export function addBasemap(map: L.Map, theme: Theme): Basemap | null {
       if (next === current) return;
       current = next;
       layer.setTheme(next);
+    },
+    setTraffic(on) {
+      layer.setTraffic(on);
     },
     remove() {
       map.removeLayer(layer);

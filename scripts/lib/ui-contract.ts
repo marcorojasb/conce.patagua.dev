@@ -25,6 +25,7 @@ export const UI = {
   layerFuture: 'Tramos futuros',
   layerCoverage: 'Cobertura territorial',
   layerGreen: 'Áreas verdes',
+  layerTraffic: 'Tráfico',
 
   // Micros en el mapa
   microsMode: 'Micros en el mapa',

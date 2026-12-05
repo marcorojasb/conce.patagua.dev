@@ -66,6 +66,8 @@ export interface MapLayersState {
   recharge: boolean;
   /** Tramos futuros: proyectos con respaldo oficial que todavía no existen. */
   future: boolean;
+  /** Calles más lentas que lo normal (TomTom), dentro del mapa base vectorial. */
+  traffic: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */

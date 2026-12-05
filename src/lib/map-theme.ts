@@ -119,3 +119,19 @@ export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as con
 export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
   return FUTURE_PROJECT_COLOR[theme][mode];
 }
+
+/**
+ * Capa Tráfico (TomTom, src/lib/basemap-style.ts): calles más lentas que con
+ * flujo libre, por velocidad relativa (`relative_speed`): algo lenta bajo 0,8,
+ * lenta bajo 0,6 y muy lenta bajo 0,3; la cortada va a trazos. A 0,8 o más no
+ * se pinta. Todos ≥ 3:1 contra la tierra (map-theme.test.ts).
+ */
+export type TrafficLevel = 'slower' | 'slow' | 'jammed' | 'closed';
+
+export const TRAFFIC_COLOR: Record<Theme, Record<TrafficLevel, string>> = {
+  light: { slower: '#bf7200', slow: '#d93025', jammed: '#8c1d18', closed: '#52525b' },
+  dark: { slower: '#f5b83d', slow: '#ff8a50', jammed: '#ff5a5a', closed: '#e4e4e7' },
+};
+
+/** Velocidad relativa bajo la que empieza cada nivel (de más lento a menos). */
+export const TRAFFIC_BELOW: Record<Exclude<TrafficLevel, 'closed'>, number> = { jammed: 0.3, slow: 0.6, slower: 0.8 };
