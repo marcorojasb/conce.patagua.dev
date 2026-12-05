@@ -6,6 +6,11 @@ on:
     # mirrors and Vercel build queues.
     - cron: '30 6 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Solo probar el sync: no abre el PR con los datos'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -75,7 +80,7 @@ jobs:
           fi
 
       - name: Open pull request with refreshed data
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.diff.outputs.changed == 'true' && inputs.dry_run != true
         uses: peter-evans/create-pull-request@v6
         with:
           commit-message: |
