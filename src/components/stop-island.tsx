@@ -1,6 +1,7 @@
 // Isla «próxima micro» del paradero seguido, primera en la columna sobre el
 // mapa: el nombre y hasta dos pasadas según la fuente en vivo (en verde con
-// GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera).
+// GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera, «AU»
+// si la fuente la da como bus con acceso universal).
 // Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
 // de otro paradero abierta queda «En pausa» (App consulta solo ese, así el
 // tope de consultas no cambia); con la ficha del mismo, App no la muestra.
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utils';
 import {
   departureLabel,
   indexLiveServices,
+  isUniversalAccessService,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
   liveStopCode,
@@ -44,6 +46,8 @@ interface Pass {
   arrival: LiveArrival;
   minutes: number;
   departure: string | null;
+  /** La fuente la da como bus con acceso universal ("201AUI"). */
+  universal: boolean;
 }
 
 export type StopIslandState = 'paused' | 'loading' | 'live' | 'stale' | 'empty' | 'down';
@@ -80,6 +84,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
               arrival,
               minutes: minutesUntil(arrival, now),
               departure: departureLabel(arrival, now),
+              universal: isUniversalAccessService(arrival.route),
             };
           })
       : [];
@@ -87,12 +92,13 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   // Lo que se anuncia: la línea de la primera micro, y sus minutos solo
   // cuando está a 3 o menos. Así el lector de pantalla no repite cada tic.
   const first = passes[0];
+  const firstLine = first ? `${first.code}${first.universal ? ' con acceso universal' : ''}` : '';
   const announcement = first
     ? first.departure
-      ? `${stop.name}: próxima ${first.code}, ${first.departure}`
+      ? `${stop.name}: próxima ${firstLine}, ${first.departure}`
       : first.minutes <= ANNOUNCE_WITHIN_MIN
-        ? `${stop.name}: ${first.code} ${first.minutes === 0 ? 'llegando' : `en ${first.minutes} min`}`
-        : `${stop.name}: próxima ${first.code}`
+        ? `${stop.name}: ${firstLine} ${first.minutes === 0 ? 'llegando' : `en ${first.minutes} min`}`
+        : `${stop.name}: próxima ${firstLine}`
     : STATE_TEXT[state]
       ? `${stop.name}: ${STATE_TEXT[state]}`
       : '';
@@ -159,7 +165,7 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
   const stale = state === 'stale';
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-5" data-island-passes>
-      {passes.map(({ code, color, arrival, minutes, departure }, i) => {
+      {passes.map(({ code, color, arrival, minutes, departure, universal }, i) => {
         const gps = !departure && arrival.realtime;
         const label = departure ?? `${gps ? '' : '~'}${minutes === 0 ? 'ahora' : `${minutes} min`}`;
         return (
@@ -179,6 +185,14 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
             >
               {label}
             </span>
+            {universal && (
+              <>
+                <span aria-hidden title="Acceso universal" className="text-[11px] text-muted-foreground" data-universal-access>
+                  AU
+                </span>
+                <span className="sr-only"> (acceso universal)</span>
+              </>
+            )}
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
           </span>
         );
