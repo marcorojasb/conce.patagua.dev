@@ -125,7 +125,7 @@ function SpeedsLegend({ theme }: { theme: Theme }) {
       {SPEED_LEVELS.map((level) => (
         <Row
           key={level}
-          swatch={<LineSwatch color={SPEED_COLOR[theme][level]} weight={6} height={10} cap="butt" casing={false} />}
+          swatch={<LineSwatch color={SPEED_COLOR[theme][level]} weight={4} height={10} cap="round" casing={false} />}
           data-legend-symbol={`speed-${level}`}
         >
           {SPEED_LEVEL_LABEL[level]}
