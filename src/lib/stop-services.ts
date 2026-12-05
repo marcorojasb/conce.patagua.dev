@@ -358,7 +358,8 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
   return { pending: listed, passed: all.length - pending.length, show: evening || listed.length > 0 };
 }
 
-export function getNextStopServices(input: StopServicesInput & { now: Date; limit?: number }): StopServiceSnapshot {
+/** La próxima pasada de cada recorrido y sentido, por la clave de `eachStopPass`. */
+function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, NextStopService> {
   const { day, minutes: nowMin } = chileClock(input.now);
   const earliest = new Map<string, NextStopService>();
   eachStopPass(
@@ -377,9 +378,30 @@ export function getNextStopServices(input: StopServicesInput & { now: Date; limi
       earliest.set(key, { ...fields, scheduledMin: pass, minutesUntil: Math.max(0, Math.round(pass - nowMin)) });
     },
   );
-  const services = [...earliest.values()];
+  return earliest;
+}
+
+export function getNextStopServices(input: StopServicesInput & { now: Date; limit?: number }): StopServiceSnapshot {
+  const services = [...nextPassesByKey(input).values()];
   services.sort((a, b) => a.scheduledMin - b.scheduledMin || a.routeId.localeCompare(b.routeId));
   return { services: services.slice(0, input.limit ?? 8), generatedAt: input.now };
+}
+
+/**
+ * La próxima pasada por el paradero de un recorrido en un sentido (el del
+ * GTFS, o «forward»/«reverse» en el Biotrén), con las mismas fuentes y reglas
+ * que «Próximas pasadas». null si no queda ninguna de hoy a mañana.
+ */
+export function nextPassOf(
+  input: StopServicesInput & { now: Date },
+  route: Route,
+  direction: { directionId: 0 | 1 } | 'forward' | 'reverse',
+): NextStopService | null {
+  const key =
+    typeof direction === 'string'
+      ? `${route.id}|${direction}`
+      : `${route.id}|${route.directions?.find((d) => d.directionId === direction.directionId)?.headsign}`;
+  return nextPassesByKey({ ...input, routes: [route] }).get(key) ?? null;
 }
 
 /**

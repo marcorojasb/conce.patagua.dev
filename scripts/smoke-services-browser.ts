@@ -1722,16 +1722,32 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga 
   }),
 );
 
+/**
+ * A y B sobre dos paraderos de un sentido del GTFS (índices; negativos desde
+ * el final), y la URL del planificador con solo esa línea en el mapa.
+ */
+function plannerTrip(route: ReturnType<typeof byRef>, directionId: 0 | 1, from: number, to: number) {
+  const ids = route.directions?.find((d) => d.directionId === directionId)?.stopIds ?? [];
+  const stopAt = (index: number) => {
+    const stop = GTFS_STOPS.find((s) => s.id === ids.at(index));
+    if (!stop?.name) throw new Error(`${route.ref} has no named stop ${index} in direction ${directionId}`);
+    return stop;
+  };
+  const [board, alight] = [stopAt(from), stopAt(to)];
+  const point = (stop: typeof board) => `${stop.lat.toFixed(5)},${stop.lng.toFixed(5)}`;
+  return { board, alight, url: `/?panel=planificador&lineas=${route.ref}&a=${point(board)}&b=${point(alight)}` };
+}
+
 step('N10 resultado de una herramienta: ficha con "←" y vuelta con el estado intacto', () =>
   withSession({}, async ({ page }) => {
-    const [a, b] = [ROUTE_30QE.path[5], ROUTE_30QE.path[ROUTE_30QE.path.length - 40]];
-    await goto(page, `/?panel=planificador&lineas=30QE&a=${a[0].toFixed(5)},${a[1].toFixed(5)}&b=${b[0].toFixed(5)},${b[1].toFixed(5)}`);
+    await goto(page, plannerTrip(ROUTE_30QE, 0, 3, -4).url);
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner, 'planner from the URL');
-    await planner.getByRole('button', { name: /30Q\/E/ }).first().click();
+    await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await planner.getByRole('button', { name: UI.plannerRouteSheet }).click();
     await visible(page.getByRole('button', { name: UI.backToPlanner }), 'route sheet with "← Planificador"');
     await page.getByRole('button', { name: UI.backToPlanner }).click();
-    await visible(planner.getByRole('button', { name: /30Q\/E/ }), 'planner results intact after Back');
+    await visible(planner.locator(DATA.plannerTrip).first(), 'planner results intact after Back');
     if (!new URL(page.url()).searchParams.has('a')) fail('Planner points lost after Back.');
 
     await tool(page, 'Calidad de datos').click();
@@ -1751,6 +1767,64 @@ step('N10 resultado de una herramienta: ficha con "←" y vuelta con el estado i
     await visible(page.getByRole('button', { name: /Editorial/, pressed: true }), 'wallpaper form kept after reopening');
   }),
 );
+
+step('N15 planificador: sentido y destino, pase sin minutos de viaje, Llegadas en vivo con Atrás; la 201 un martes', async () => {
+  const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
+  const outbound = ROUTE_30QE.directions?.find((d) => d.directionId === 0);
+  await withSession({ url: trip.url }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await visible(planner, 'planner from the URL');
+    const row = planner.locator(DATA.plannerTrip).first();
+    await visible(row, 'a trip for 30Q/E');
+    // El sentido 0 de la 30QE: su letrero, hacia su destino; nada de «A 0 m · B 0 m».
+    const direction = await row.getAttribute('data-planner-direction');
+    if (!direction?.endsWith('#0')) fail(`Expected the trip on direction 0, got ${direction}`);
+    const rowText = (await row.innerText()).replace(/\s+/g, ' ');
+    if (outbound?.variant && !rowText.includes(outbound.variant)) fail(`Trip row lacks the direction badge ${outbound.variant}: ${rowText}`);
+    if (!rowText.includes(`hacia ${outbound?.destination}`)) fail(`Trip row lacks «hacia ${outbound?.destination}»: ${rowText}`);
+    if (!/sube a \d+ m de A · baja a \d+ m de B · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
+    if (/A \d+ m · B \d+ m/.test(rowText)) fail(`Trip row still reads like the old match: ${rowText}`);
+
+    const toggle = row.getByRole('button').first();
+    if ((await toggle.getAttribute('aria-expanded')) !== 'false') fail('The pass should start closed.');
+    await toggle.click();
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') fail('Expected aria-expanded=true on the open pass.');
+    const pass = planner.locator(DATA.plannerPass);
+    await visible(pass, 'trip pass');
+    for (const label of ['Sube en', 'Baja en', 'Trayecto', 'Próxima', 'Tarifa']) {
+      await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    }
+    await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
+    const passText = (await pass.innerText()).replace(/\s+/g, ' ');
+    if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
+    // Urbano: ni cifras de salidas ni minutos de viaje en micro.
+    if (/salidas|de viaje|en micro|\d+ min(?! a pie)/.test(passText.replace(/cada ~\d+ min/, ''))) {
+      fail(`The urban pass shows departure counts or travel minutes: ${passText}`);
+    }
+
+    // «Llegadas en vivo en …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
+    await pass.getByRole('button', { name: `Llegadas en vivo en ${trip.board.name}` }).click();
+    await waitForUrl(page, (u) => param(u, 'stop') === trip.board.id, `Expected ?stop=${trip.board.id}`);
+    await visible(page.locator('[data-live-state]'), 'stop sheet from the pass');
+    await page.goBack();
+    await visible(planner, 'planner after Back');
+    await visible(planner.locator(DATA.plannerPass), 'the pass is still open after Back');
+    if ((await planner.locator(DATA.plannerTrip).first().getAttribute('data-planner-direction')) !== direction) {
+      fail('Back did not return to the same results.');
+    }
+  });
+
+  // Martes 19-05-2026, día hábil: la 201 va por la lista del operador.
+  const santaJuana = plannerTrip(byRef('201'), 0, 1, -3);
+  await withSession({ url: santaJuana.url, clock: '2026-05-19T08:00:00-04:00', playwrightClock: true }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await visible(
+      planner.locator(DATA.plannerNext).filter({ hasText: /\d\d:\d\d · lista del operador/ }),
+      '201 next pass from the operator list',
+    );
+  });
+});
 
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {
@@ -3351,7 +3425,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

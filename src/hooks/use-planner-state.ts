@@ -14,11 +14,11 @@ import {
   setPrefs,
 } from '@/hooks/use-view-state';
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
-import { findRoutes } from '@/lib/planner';
+import { planTrips, type TripPlan } from '@/lib/planner';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { pickStep } from '@/lib/view-state';
 import type { Route } from '@/types/transport';
-import type { LatLng, Overlay, PlannerPanelProps } from '@/types/ui-contracts';
+import type { DirectionId, LatLng, Overlay, PlannerPanelProps } from '@/types/ui-contracts';
 
 interface Options {
   a: LatLng | null;
@@ -27,7 +27,8 @@ interface Options {
   /** Líneas en el mapa (ya con el filtro de horario): donde se buscan coincidencias. */
   networkIds: readonly string[];
   routesVersion: number;
-  onSelectRoute: (id: string) => void;
+  onSelectRoute: (id: string, dir?: DirectionId) => void;
+  onSelectStop: (id: string) => void;
   /** Avisos sobre el mapa (ubicación fuera del Gran Concepción). */
   onNotice: (text: string) => void;
 }
@@ -55,16 +56,32 @@ export interface PlannerState {
   onPlanTo: (point: LatLng) => void;
 }
 
-export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSelectRoute, onNotice }: Options): PlannerState {
+export function usePlannerState({
+  a,
+  b,
+  overlay,
+  networkIds,
+  routesVersion,
+  onSelectRoute,
+  onSelectStop,
+  onNotice,
+}: Options): PlannerState {
   const [searchAll, setSearchAll] = useState(false);
+  // El pase abierto es de estos A y B: con otros puntos se cierra solo.
+  const [openTripState, setOpenTripState] = useState<{ key: string | null; routeId: string } | null>(null);
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
   const midpointAbortRef = useRef<AbortController | null>(null);
   const key = pointsKey(a, b);
   const midpoint = midpointState && midpointState.key === key ? midpointState : null;
   const pick = overlay === 'pick-a' ? 'a' : overlay === 'pick-b' ? 'b' : null;
+  const openTrip = openTripState && openTripState.key === key ? openTripState.routeId : null;
+  const onOpenTripChange = useCallback(
+    (routeId: string | null) => setOpenTripState(routeId ? { key, routeId } : null),
+    [key],
+  );
 
-  const matches = useMemo(() => {
-    if (!a || !b) return [];
+  const plan = useMemo<TripPlan>(() => {
+    if (!a || !b) return { trips: [], oppositeOnly: [] };
     // ROUTES crece al llegar el chunk GTFS: routesVersion invalida el cálculo.
     void routesVersion;
     const pool: Route[] = [];
@@ -75,7 +92,7 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
         if (route) pool.push(route);
       }
     }
-    return findRoutes([a.lat, a.lng], [b.lat, b.lng], pool);
+    return planTrips([a.lat, a.lng], [b.lat, b.lng], pool);
   }, [a, b, searchAll, networkIds, routesVersion]);
 
   const abortMidpoint = useCallback(() => {
@@ -174,7 +191,7 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
       a,
       b,
       pick,
-      matches,
+      plan,
       searchAll,
       onSearchAllChange: setSearchAll,
       linesOnMap: networkIds.length,
@@ -183,13 +200,34 @@ export function usePlannerState({ a, b, overlay, networkIds, routesVersion, onSe
       onCancelPick,
       onClear,
       onSelectRoute,
+      onSelectStop,
+      openTrip,
+      onOpenTripChange,
       midpoint: midpoint?.result ?? null,
       midpointLoading: midpoint?.loading ?? false,
       midpointError: midpoint?.error ?? null,
       onComputeMidpoint: () => void onComputeMidpoint(),
       onClearMidpoint,
     }),
-    [a, b, pick, matches, searchAll, networkIds.length, onPick, onUseMyLocation, onCancelPick, onClear, onSelectRoute, midpoint, onComputeMidpoint, onClearMidpoint],
+    [
+      a,
+      b,
+      pick,
+      plan,
+      searchAll,
+      networkIds.length,
+      onPick,
+      onUseMyLocation,
+      onCancelPick,
+      onClear,
+      onSelectRoute,
+      onSelectStop,
+      openTrip,
+      onOpenTripChange,
+      midpoint,
+      onComputeMidpoint,
+      onClearMidpoint,
+    ],
   );
 
   return { panel, pick, midpoint: midpoint?.result ?? null, onMapPick, onPlanFrom, onPlanTo };

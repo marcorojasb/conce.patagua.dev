@@ -52,6 +52,7 @@ export const UI = {
   pickOrigin: 'Elegir origen',
   startHere: 'Salir desde aquí',
   backToPlanner: 'Volver a Planificador',
+  plannerRouteSheet: 'Ver el recorrido',
   cancel: 'Cancelar',
 
   // Tarjeta BusApp
@@ -77,5 +78,9 @@ export const DATA = {
   gpsStatus: '[data-gps-status]',
   gpsLine: '[data-gps-line]',
   nearbyCard: '[data-nearby-card]',
+  plannerTrip: '[data-planner-match]',
+  plannerPass: '[data-planner-pass]',
+  plannerNext: '[data-planner-next]',
+  plannerOpposite: '[data-planner-opposite]',
   vehicleCanvas: 'canvas.vehicle-canvas',
 } as const;

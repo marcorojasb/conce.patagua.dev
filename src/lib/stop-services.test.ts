@@ -4,6 +4,7 @@ import {
   formatServiceClock,
   getLastStopServices,
   getNextStopServices,
+  nextPassOf,
   operatorListRoutesAt,
   serviceHoursOfDay,
   stopPositionAlong,
@@ -239,6 +240,14 @@ describe('próximas pasadas de Biotrén (itinerario EFE)', () => {
     expect(toConcepcion.origin?.departureMin).toBe(355);
   });
 
+  it('nextPassOf da la del sentido pedido: «forward» sigue route.stops y «reverse» va al revés', () => {
+    const input = { stopId: 'lomas', routes: [L2], windows: undefined, now: MONDAY_0550 };
+    expect(nextPassOf(input, L2, 'forward')).toMatchObject({ destination: 'Concepción', origin: { name: 'Coronel' } });
+    expect(nextPassOf(input, L2, 'reverse')).toMatchObject({ destination: 'Coronel', origin: { name: 'Concepción' } });
+    // Hacia Coronel termina en Coronel: ahí no hay próxima en ese sentido.
+    expect(nextPassOf({ ...input, stopId: 'coronel' }, L2, 'reverse')).toBeNull();
+  });
+
   it('después del último tren pasa al primero del día siguiente', () => {
     // Domingo 23:00 → lunes: primer tren desde Coronel 05:55.
     const snapshot = getNextStopServices({
@@ -298,6 +307,15 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 640 },
     });
+  });
+
+  it('nextPassOf da la del sentido del GTFS pedido, con la misma fuente que «Próximas pasadas»', () => {
+    const input = { stopId: STOP, routes: routes201, windows, now: new Date('2026-11-24T08:00:00-03:00') };
+    const listed = getNextStopServices(input).services.find((s) => s.routeId === 'gtfs-route-949');
+    expect(nextPassOf(input, routes201[0], { directionId: 0 })).toEqual(listed);
+    expect(listed).toMatchObject({ source: 'static-trips', destination: 'Concepción' });
+    // Hacia Santa Juana termina aquí.
+    expect(nextPassOf(input, routes201[0], { directionId: 1 })).toBeNull();
   });
 
   it('el sábado sigue con la ventana del programa', () => {
