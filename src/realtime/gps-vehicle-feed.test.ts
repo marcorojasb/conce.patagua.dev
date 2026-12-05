@@ -99,7 +99,7 @@ describe('buildGpsMapVehicles', () => {
     expect(vehicles.find((v) => v.id === '24M:I#PRUE55')).toMatchObject({ directionId: 0, code: '24M' });
   });
 
-  it('marca los buses con acceso universal: el de la 201 AU y el de otra línea con el ícono 31', () => {
+  it('marca los buses con acceso universal: el de la 201 AU, el de otra línea con el ícono 31 y la eléctrica', () => {
     const r201 = [byCode('201')];
     const { state } = polled(r201, NOW);
     const vehicles = buildGpsMapVehicles(input(r201, state, NOW));
@@ -111,10 +111,10 @@ describe('buildGpsMapVehicles', () => {
     const byId = new Map(buildGpsMapVehicles(input(lines, s24, NOW)).map((v) => [v.id, v]));
     expect(byId.get('24M:I#PRUE56')).toMatchObject({ code: '24M', universalAccess: true });
     expect(byId.get('24M:I#PRUE56')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · /);
-    expect(byId.get('24M:I#PRUE55')!.universalAccess).toBe(false);
-    // Eléctrica según la fuente: lo lleva la micro y lo dice el tooltip.
-    expect(byId.get('24M:I#PRUE55')).toMatchObject({ electric: true });
-    expect(byId.get('24M:I#PRUE55')!.tooltip).toMatch(/^24M hacia .+ · eléctrica · GPS /);
+    // Eléctrica según la fuente: lo lleva la micro, lo dice el tooltip y, como las eléctricas del
+    // Gran Concepción son de alto estándar, también va con acceso universal.
+    expect(byId.get('24M:I#PRUE55')).toMatchObject({ electric: true, universalAccess: true });
+    expect(byId.get('24M:I#PRUE55')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · eléctrica · GPS /);
     expect(byId.get('24M:I#PRUE56')!.electric).toBe(false);
   });
 

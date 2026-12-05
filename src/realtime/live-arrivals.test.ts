@@ -67,13 +67,16 @@ describe('parseStopInfo', () => {
   it('marca con acceso universal el bus que la fuente da con el recurso 31, de cualquier línea', () => {
     const snap = snapshotOf(fixtures.withBuses);
     // PRUE10 (30Q) trae resourceId 31; el resto, -1.
-    expect(snap.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE10']);
-    // PRUE20 (62H) trae isElectric: true; el resto, false.
+    // PRUE20 (62H) trae isElectric: true; el resto, false. Las eléctricas del Gran Concepción son de acceso universal.
     expect(snap.arrivals.filter((a) => a.electric).map((a) => a.plate)).toEqual(['PRUE20']);
+    expect(snap.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE20', 'PRUE10']);
     expect(isUniversalAccessVehicle('30Q', 31)).toBe(true);
     expect(isUniversalAccessVehicle('201AUI', -1)).toBe(true);
     expect(isUniversalAccessVehicle('30Q', -1)).toBe(false);
     expect(isUniversalAccessVehicle('30Q', undefined)).toBe(false);
+    expect(isUniversalAccessVehicle('10J', -1, true)).toBe(true);
+    expect(isUniversalAccessVehicle('10J', -1, false)).toBe(false);
+    expect(isUniversalAccessVehicle('10J', -1, 'true')).toBe(false);
     // Solo el número: el texto "31" no cuenta.
     expect(isUniversalAccessVehicle('30Q', '31')).toBe(false);
   });

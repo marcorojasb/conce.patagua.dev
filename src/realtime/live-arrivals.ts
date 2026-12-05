@@ -187,7 +187,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
-    universalAccess: isUniversalAccessVehicle(route, p.resourceId),
+    universalAccess: isUniversalAccessVehicle(route, p.resourceId, p.isElectric),
     electric: p.isElectric === true,
   };
 }
@@ -663,9 +663,15 @@ export function isUniversalAccessService(service: string): boolean {
   return /^\d{3}AU[IR]?$/.test(service);
 }
 
-/** Bus con acceso universal: del servicio 201 AU o con el ícono de bus accesible de la fuente. */
-export function isUniversalAccessVehicle(service: string, resourceId: unknown): boolean {
-  return isUniversalAccessService(service) || resourceId === UNIVERSAL_ACCESS_RESOURCE_ID;
+/**
+ * Bus con acceso universal: del servicio 201 AU, con el ícono de bus accesible
+ * de la fuente o eléctrico (`isElectric: true`). En el Gran Concepción las
+ * eléctricas son de alto estándar: piso bajo, acceso universal y espacio para
+ * silla de ruedas (Seremi de Transportes del Biobío, CNN Chile, 27-11-2025: con
+ * la 17.ª eléctrica, 79 micros de alto estándar en el Perímetro).
+ */
+export function isUniversalAccessVehicle(service: string, resourceId: unknown, isElectric?: unknown): boolean {
+  return isUniversalAccessService(service) || resourceId === UNIVERSAL_ACCESS_RESOURCE_ID || isElectric === true;
 }
 
 /** Nombres en la fuente para un sentido: el de la línea y, en la 201, el de sus buses con acceso universal. */

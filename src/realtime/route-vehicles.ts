@@ -158,7 +158,7 @@ function parseVehicle(
     lng,
     bearing: readBearing(v.bearing),
     reportedAt: reportedAt != null && reportedAt <= fetchedAt + FUTURE_TOLERANCE_MS ? reportedAt : null,
-    universalAccess: isUniversalAccessVehicle(service, v.resourceId),
+    universalAccess: isUniversalAccessVehicle(service, v.resourceId, v.isElectric),
     electric: v.isElectric === true,
   };
 }
