@@ -10,17 +10,23 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export type BrandTone = 'positivo' | 'negativo' | 'color';
 
-/** `dark`: sobre tinta (la placa del ícono o un fondo oscuro); cambia la versión a color. */
-function isoPaths(tone: BrandTone, dark = false): string {
+/** Partes del isotipo con su color (`dark`: sobre tinta, cambia la versión a color). Las usan el SVG y el lienzo de las piezas para compartir. */
+export function isotipoParts(tone: BrandTone, dark = false): Array<{ fill: string; d: string }> {
   const fg = tone === 'positivo' ? BRAND_COLORS.tinta : BRAND_COLORS.papel;
-  if (tone !== 'color') return `<path fill="${fg}" d="${ISOTIPO_PATH}"/>`;
+  if (tone !== 'color') return [{ fill: fg, d: ISOTIPO_PATH }];
   const ring = dark ? BRAND_COLORS.turquesa : BRAND_COLORS.turquesaPapel;
   const ink = dark ? BRAND_COLORS.papel : BRAND_COLORS.tinta;
-  return (
-    `<path fill="${ink}" d="${ISOTIPO_COLOR_PARTS.band}"/>` +
-    `<path fill="${ring}" d="${ISOTIPO_COLOR_PARTS.ring}"/>` +
-    `<path fill="${ink}" d="${ISOTIPO_COLOR_PARTS.center}"/>`
-  );
+  return [
+    { fill: ink, d: ISOTIPO_COLOR_PARTS.band },
+    { fill: ring, d: ISOTIPO_COLOR_PARTS.ring },
+    { fill: ink, d: ISOTIPO_COLOR_PARTS.center },
+  ];
+}
+
+function isoPaths(tone: BrandTone, dark = false): string {
+  return isotipoParts(tone, dark)
+    .map((p) => `<path fill="${p.fill}" d="${p.d}"/>`)
+    .join('');
 }
 
 const svgOpen = (viewBox: string, w: number, h: number, label: string) =>
@@ -49,33 +55,54 @@ export function appIconSvg(o: { size: number; scale?: number; radius?: number })
 /** Proporciones del logotipo: el isotipo mide 1,5 alturas de x y se separa media altura de x de la palabra. */
 const LOCKUP = { isoHeight: 1.5, gap: 0.5 } as const;
 
+/** Medidas del logotipo en las coordenadas de la palabra (100 de cuerpo): caja, isotipo y dónde empieza la palabra. */
+export interface LogotipoLayout {
+  top: number;
+  width: number;
+  height: number;
+  iso: { x: number; y: number; scale: number };
+  textX: number;
+  negative: boolean;
+  ink: string;
+  muted: string;
+}
+
+export function logotipoLayout(o: { tone: BrandTone; domain: boolean; dark?: boolean }): LogotipoLayout {
+  const xh = WORDMARK_X_HEIGHT;
+  const b = ISOTIPO_BOUNDS;
+  const scale = (LOCKUP.isoHeight * xh) / (b.y1 - b.y0);
+  const isoTop = -xh / 2 - ((b.y1 - b.y0) * scale) / 2;
+  const textX = (b.x1 - b.x0) * scale + LOCKUP.gap * xh;
+  // El dominio sube con la «d» y baja con la «p» y la «g» más que el isotipo.
+  const top = Math.min(isoTop, o.domain ? WORDMARK_DOMAIN.ink.y0 : 0);
+  const bottom = Math.max(isoTop + (b.y1 - b.y0) * scale, o.domain ? WORDMARK_DOMAIN.ink.y1 : 0);
+  const negative = o.tone === 'negativo' || (o.tone === 'color' && o.dark === true);
+  return {
+    top,
+    width: textX + WORDMARK_CONCE.width + (o.domain ? WORDMARK_DOMAIN.width : 0),
+    height: bottom - top,
+    iso: { x: -b.x0 * scale, y: isoTop - b.y0 * scale, scale },
+    textX,
+    negative,
+    ink: negative ? BRAND_COLORS.papel : BRAND_COLORS.tinta,
+    muted: negative ? BRAND_COLORS.dominioNegativo : BRAND_COLORS.dominio,
+  };
+}
+
 /**
  * Logotipo horizontal: isotipo + «conce» (+ «.patagua.dev» en la versión
  * completa). Coordenadas de la palabra a 100 de cuerpo; el SVG mide `height`
  * de alto.
  */
 export function logotipoSvg(o: { tone: BrandTone; domain: boolean; height?: number; dark?: boolean }): string {
-  const xh = WORDMARK_X_HEIGHT;
-  const b = ISOTIPO_BOUNDS;
-  const scale = (LOCKUP.isoHeight * xh) / (b.y1 - b.y0);
-  const isoTop = -xh / 2 - ((b.y1 - b.y0) * scale) / 2;
-  const isoX = -b.x0 * scale;
-  const isoY = isoTop - b.y0 * scale;
-  const textX = (b.x1 - b.x0) * scale + LOCKUP.gap * xh;
-  const width = textX + WORDMARK_CONCE.width + (o.domain ? WORDMARK_DOMAIN.width : 0);
-  // El dominio sube con la «d» y baja con la «p» y la «g» más que el isotipo.
-  const top = Math.min(isoTop, o.domain ? WORDMARK_DOMAIN.ink.y0 : 0);
-  const bottom = Math.max(isoTop + (b.y1 - b.y0) * scale, o.domain ? WORDMARK_DOMAIN.ink.y1 : 0);
-  const negative = o.tone === 'negativo' || (o.tone === 'color' && o.dark === true);
-  const ink = negative ? BRAND_COLORS.papel : BRAND_COLORS.tinta;
-  const muted = negative ? BRAND_COLORS.dominioNegativo : BRAND_COLORS.dominio;
+  const l = logotipoLayout(o);
   const h = o.height ?? 48;
-  const w = (h * width) / (bottom - top);
+  const w = (h * l.width) / l.height;
   return (
-    `${svgOpen(`0 ${fmt(top)} ${fmt(width)} ${fmt(bottom - top)}`, w, h, o.domain ? 'conce.patagua.dev' : 'conce')}` +
-    `<g transform="translate(${fmt(isoX)} ${fmt(isoY)}) scale(${fmt(scale)})">${isoPaths(o.tone, negative)}</g>` +
-    `<path fill="${ink}" transform="translate(${fmt(textX)} 0)" d="${WORDMARK_CONCE.d}"/>` +
-    (o.domain ? `<path fill="${muted}" transform="translate(${fmt(textX + WORDMARK_CONCE.width)} 0)" d="${WORDMARK_DOMAIN.d}"/>` : '') +
+    `${svgOpen(`0 ${fmt(l.top)} ${fmt(l.width)} ${fmt(l.height)}`, w, h, o.domain ? 'conce.patagua.dev' : 'conce')}` +
+    `<g transform="translate(${fmt(l.iso.x)} ${fmt(l.iso.y)}) scale(${fmt(l.iso.scale)})">${isoPaths(o.tone, l.negative)}</g>` +
+    `<path fill="${l.ink}" transform="translate(${fmt(l.textX)} 0)" d="${WORDMARK_CONCE.d}"/>` +
+    (o.domain ? `<path fill="${l.muted}" transform="translate(${fmt(l.textX + WORDMARK_CONCE.width)} 0)" d="${WORDMARK_DOMAIN.d}"/>` : '') +
     '</svg>'
   );
 }

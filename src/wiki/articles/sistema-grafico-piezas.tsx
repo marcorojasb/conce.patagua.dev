@@ -1,0 +1,281 @@
+// Tercera parte del manual de normas gráficas: las piezas para compartir en
+// redes (una por línea y el aviso). Las muestras se dibujan con el mismo
+// código que las arma (src/brand/share-card.ts), con datos de ejemplo: sin
+// datos GTFS.
+
+import { useEffect, useRef } from 'react';
+import {
+  loadShareFonts,
+  paintShareCard,
+  SHARE_DISCLAIMER,
+  SHARE_FORMATS,
+  SHARE_MIN_TEXT,
+  SHARE_WIDTH,
+  shareCardAlt,
+  type LineShareCard,
+  type NoticeShareCard,
+  type ShareCard,
+  type ShareFormat,
+} from '@/brand/share-card';
+import { cn } from '@/lib/utils';
+import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+
+const LINK = 'underline underline-offset-2';
+const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
+/** Tinta al 14 %: la pieza es siempre blanca, en los dos temas. */
+const SAFE_ZONE = 'rgb(9 9 11 / 0.14)';
+
+// Línea inventada («EJ») con un trazado esquemático: nada de esto es un recorrido real.
+const EXAMPLE_PATH = Array.from({ length: 48 }, (_, i) => {
+  const t = i / 47;
+  return [-36.84 + 0.07 * t, -73.07 + 0.05 * t + 0.012 * Math.sin(t * 9)] as const;
+});
+
+const EXAMPLE_LINE: LineShareCard = {
+  kind: 'linea',
+  line: { code: 'EJ', color: '#6d28d9' },
+  name: 'Recorrido de ejemplo',
+  directions: [
+    { code: 'EJ1', headsign: 'Terminal de ejemplo' },
+    { code: 'EJ2', headsign: 'Plaza de ejemplo' },
+  ],
+  path: EXAMPLE_PATH,
+  ends: ['Plaza de ejemplo', 'Terminal de ejemplo'],
+  facts: [
+    { label: 'Frecuencia', value: 'cada 8 min' },
+    { label: 'Horario', value: '06:00 a 23:00' },
+    { label: 'Tarifa adulto', value: '$580' },
+  ],
+  link: 'conce.patagua.dev/?ruta=EJ',
+  source: 'datos de ejemplo para el manual. En una pieza real: GTFS oficial de la DTPR y su fecha.',
+};
+
+const EXAMPLE_NOTICE: NoticeShareCard = {
+  kind: 'aviso',
+  date: '5 dic 2026',
+  lines: [
+    { code: 'EJ1', color: '#6d28d9' },
+    { code: 'EJ2', color: '#6d28d9' },
+    { code: 'EJ3', color: '#0f766e' },
+  ],
+  title: 'Desvío de ejemplo por obras en el centro',
+  body: 'Este es un aviso de ejemplo. Dice en una o dos frases qué cambia para quien viaja: por qué calles pasa la micro y qué paraderos no atiende.\nSi hay más detalle, va en el enlace.',
+  when: 'Desde el lunes 7 hasta el viernes 11 de diciembre',
+  link: 'conce.patagua.dev/wiki',
+  source: 'datos de ejemplo. En una pieza real: quién lo anunció (DTPR, Seremitt, operador o EFE) y cuándo.',
+};
+
+/** La pieza dibujada a tamaño real en un lienzo, mostrada al ancho de la columna. */
+function SharePreview({ card, format = 'feed', className }: { card: ShareCard; format?: ShareFormat; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { height } = SHARE_FORMATS[format];
+  useEffect(() => {
+    let cancelled = false;
+    void loadShareFonts().then(() => {
+      const ctx = ref.current?.getContext('2d');
+      if (!cancelled && ctx) paintShareCard(ctx, card, format);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [card, format]);
+  return (
+    <canvas
+      ref={ref}
+      width={SHARE_WIDTH}
+      height={height}
+      role="img"
+      aria-label={shareCardAlt(card)}
+      className={cn('h-auto w-full rounded-md border bg-white', className)}
+    />
+  );
+}
+
+/** Historia con las franjas que tapa la app (nombre de la cuenta arriba, responder abajo). */
+function StoryPreview({ card }: { card: ShareCard }) {
+  const { height, top, bottom } = SHARE_FORMATS.historia;
+  return (
+    <div className="relative w-full max-w-[15rem]">
+      <SharePreview card={card} format="historia" />
+      <div
+        aria-hidden
+        className="absolute inset-x-px top-px rounded-t-md"
+        style={{ height: `${(top / height) * 100}%`, background: SAFE_ZONE }}
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-px bottom-px rounded-b-md"
+        style={{ height: `${(bottom / height) * 100}%`, background: SAFE_ZONE }}
+      />
+    </div>
+  );
+}
+
+// react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the manual's order and copy review coherent.
+export default function SistemaGraficoPiezas() {
+  return (
+    <div className="space-y-5 text-[14px] leading-relaxed">
+      <FactStrip
+        items={[
+          { label: 'Formatos', value: '4:5 y 9:16' },
+          { label: 'Ancho', value: `${SHARE_WIDTH} px` },
+          { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
+          { label: 'Siempre', value: 'marca, «no oficial» y fuente' },
+        ]}
+        snapshot="5 dic 2026"
+      />
+
+      <ArticleSummary
+        bullets={[
+          <>
+            Tercera parte del manual de normas gráficas (la primera es{' '}
+            <a href="/wiki/sistema-grafico" className={LINK}>
+              Sistema gráfico del visor
+            </a>{' '}
+            y la segunda{' '}
+            <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
+              Sistema gráfico · interfaz
+            </a>
+            ): las piezas para publicar en redes, una por línea y otra para avisos.
+          </>,
+          <>
+            Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen «no
+            oficial» y citan la fuente.
+          </>,
+          <>
+            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code>), así la letra, los
+            colores y los márgenes salen siempre iguales. Las de esta página llevan datos inventados.
+          </>,
+        ]}
+      />
+
+      <Section title="Reglas">
+        <p>Toda pieza:</p>
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Lleva arriba el logotipo corto y «{SHARE_DISCLAIMER}», y abajo la fuente. El código no dibuja una pieza
+            sin fuente.
+          </li>
+          <li>
+            Va sobre papel blanco, con tinta y el color de la línea como en el visor (la insignia, con texto blanco o
+            negro según el fondo). El turquesa queda solo en el isotipo.
+          </li>
+          <li>
+            Usa Inter y, para los códigos, JetBrains Mono. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
+            {SHARE_WIDTH}: unos 11 px cuando un teléfono la muestra a 360 px de ancho.
+          </li>
+          <li>Corta con «…» el texto que no cabe; nunca lo achica. Un aviso largo se resume y lleva el enlace.</li>
+          <li>Se publica con su texto alternativo (abajo, cómo se arma).</li>
+        </ul>
+        <p>Ninguna pieza:</p>
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Usa logos, colores ni letra del Gobierno, del MTT, de la DTPR, de Red, de EFE ni de los operadores, ni la
+            franja azul y roja de las piezas de gobierno.
+          </li>
+          <li>
+            Imita un letrero de paradero, una señal vial o el triángulo de advertencia. Un aviso del visor informa; no
+            ordena.
+          </li>
+          <li>
+            Anuncia algo que no publicó antes una fuente primaria. Si el dato es del visor (programa del GTFS,
+            estimación, GPS), la fuente lo dice con esas palabras.
+          </li>
+          <li>Marca como accesible o eléctrica una micro estimada: como en el visor, eso solo sale de la fuente en vivo.</li>
+        </ul>
+      </Section>
+
+      <Section title="Pieza de una línea">
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <SharePreview card={EXAMPLE_LINE} />
+            <figcaption className={CAPTION}>Publicación 4:5 con datos de ejemplo.</figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Arriba, el logotipo corto a color y «{SHARE_DISCLAIMER}».</li>
+            <li>
+              El bloque de la línea: el código en mono a 120 px y, a su lado, el nombre del recorrido, sobre el
+              color de la insignia del visor.
+            </li>
+            <li>Un renglón por sentido, con su insignia y el destino.</li>
+            <li>
+              El trazado de un sentido, esquemático y sin mapa debajo (no es un plano para orientarse), con el primer y
+              el último paradero.
+            </li>
+            <li>
+              Hasta tres cifras: frecuencia, horario y tarifa. Si la frecuencia sale del programa del GTFS, la fuente
+              lo dice.
+            </li>
+            <li>Al pie, el enlace al recorrido en el visor y la fuente.</li>
+          </ol>
+        </div>
+      </Section>
+
+      <Section title="Aviso">
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <SharePreview card={EXAMPLE_NOTICE} />
+            <figcaption className={CAPTION}>Publicación 4:5 con datos de ejemplo.</figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Logotipo y «no oficial», como en toda pieza.</li>
+            <li>«Aviso» y la fecha en que se publica.</li>
+            <li>Las líneas afectadas, con sus insignias.</li>
+            <li>El título: qué pasa, en una frase. Hasta cuatro renglones a 76 px.</li>
+            <li>El cuerpo, en párrafos cortos. Lo que no cabe se corta con «…».</li>
+            <li>La vigencia, con el pictograma «horario».</li>
+            <li>Al pie, el enlace con el detalle y la fuente: quién lo anunció y cuándo.</li>
+          </ol>
+        </div>
+      </Section>
+
+      <Section title="Formatos">
+        <KeyValueList
+          items={[
+            [SHARE_FORMATS.feed.label, `${SHARE_WIDTH} × ${SHARE_FORMATS.feed.height} px, margen de 72 px por lado.`],
+            [
+              SHARE_FORMATS.historia.label,
+              `${SHARE_WIDTH} × ${SHARE_FORMATS.historia.height} px. Margen seguro de ${SHARE_FORMATS.historia.top} px arriba y ${SHARE_FORMATS.historia.bottom} px abajo, donde la app pone el nombre de la cuenta y la caja para responder.`,
+            ],
+          ]}
+        />
+        <div className="flex flex-wrap items-end gap-4">
+          <StoryPreview card={EXAMPLE_NOTICE} />
+          <StoryPreview card={EXAMPLE_LINE} />
+        </div>
+        <p className={CAPTION}>Historias 9:16. Las franjas grises marcan lo que tapa la app.</p>
+      </Section>
+
+      <Section title="Texto alternativo">
+        <p>
+          Al publicar, la imagen va con su descripción para lectores de pantalla.{' '}
+          <code className="font-mono">shareCardAlt</code> la arma con los mismos datos de la pieza. La del aviso de
+          ejemplo:
+        </p>
+        <blockquote className="rounded-md border bg-muted/40 px-3 py-2 text-[13px] leading-relaxed">
+          {shareCardAlt(EXAMPLE_NOTICE)}
+        </blockquote>
+      </Section>
+
+      <CollapsibleSection title="Cómo se arma una pieza en el código">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            <code className="font-mono">paintShareCard(ctx, pieza, formato)</code> dibuja en un lienzo de{' '}
+            <code className="font-mono">shareCardSize(formato)</code>;{' '}
+            <code className="font-mono">renderShareCard</code> espera las letras y devuelve el lienzo listo para
+            guardar como PNG.
+          </li>
+          <li>
+            La pieza recibe el código, el color de la insignia (<code className="font-mono">pillRouteColor</code> en
+            claro) y el trazado ya calculados: el módulo no lee datos GTFS, así esta página no los carga.
+          </li>
+          <li>
+            <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,
+            «no oficial» y la fuente, que ningún texto baje de {SHARE_MIN_TEXT} px y que todo quede dentro del margen
+            seguro.
+          </li>
+        </ul>
+      </CollapsibleSection>
+    </div>
+  );
+}

@@ -27,7 +27,7 @@ Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y des
 - `src/lib/` — lógica de dominio (planner, routing, horarios de operación, exportación GeoJSON, calidad de datos).
 - `src/hooks/` — hooks de datos en vivo (calidad del aire vía SINCA, llegadas en vivo al paradero abierto).
 - `api/` — intermediarias de la fuente en vivo, montadas en `/api/*` por el Worker de Cloudflare (`worker/index.ts`): `stop-arrivals.ts` (llegadas al paradero abierto) y `route-vehicles.ts` (micros con GPS por línea y sentido). `_transapp.ts` es lo común a ambas (con `_`, Vercel no lo publicaba como función). Además `card-balance.ts`, el saldo de la tarjeta BusApp, **apagado por defecto** (ver "Tarjeta BusApp").
-- `src/brand/` — sistema gráfico: geometría del isotipo, logotipo contorneado, ícono de la app y los pictogramas propios de transporte. `npm run brand:build` escribe desde ahí los SVG y PNG de `public/` (íconos de la app, `public/brand/`, tarjeta para redes); una prueba falla si quedaron desactualizados. El manual está en el wiki: `/wiki/sistema-grafico`.
+- `src/brand/` — sistema gráfico: geometría del isotipo, logotipo contorneado, ícono de la app, los pictogramas propios de transporte y las piezas para compartir en redes (`share-card.ts`). `npm run brand:build` escribe desde ahí los SVG y PNG de `public/` (íconos de la app, `public/brand/`, tarjeta para redes); una prueba falla si quedaron desactualizados. El manual está en el wiki, en tres partes: `/wiki/sistema-grafico` (marca, color, letra, pictogramas), `/wiki/sistema-grafico-interfaz` (fundamentos y componentes) y `/wiki/sistema-grafico-piezas` (piezas para redes).
 - `scripts/` — scripts de sync/generación de datos y de verificación (`check`).
 
 ## De dónde salen los datos

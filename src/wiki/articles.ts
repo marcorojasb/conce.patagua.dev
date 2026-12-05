@@ -197,6 +197,15 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
+    slug: 'sistema-grafico-piezas',
+    title: 'Sistema gráfico · piezas para compartir',
+    summary:
+      'Tercera parte del manual: la pieza de una línea y el aviso para redes, cómo se arman, qué llevan siempre para no parecer oficiales, sus formatos y su texto alternativo.',
+    section: 'metodologia',
+    updated: '2026-12-05',
+    Component: lazy(() => import('./articles/sistema-grafico-piezas')),
+  },
+  {
     slug: 'sobre-este-wiki',
     title: 'Sobre este wiki',
     summary:

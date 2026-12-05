@@ -180,7 +180,14 @@ export default function SistemaGraficoInterfaz() {
             Cada componente aparece como en el visor, con la regla de cuándo usarlo. Las muestras son los mismos
             componentes de <code className="font-mono">src/components/ui</code>.
           </>,
-          <>Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto.</>,
+          <>
+            Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto. Las piezas para
+            redes están en la tercera parte,{' '}
+            <a href="/wiki/sistema-grafico-piezas" className={LINK}>
+              Sistema gráfico · piezas para compartir
+            </a>
+            .
+          </>,
         ]}
       />
 
