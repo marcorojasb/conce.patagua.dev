@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readSegments, readSpeeds, readStatus, speedRoutes, type ServiceBinding } from './velocidad';
+import { readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -122,6 +122,7 @@ describe('worker/velocidad', () => {
       windowCycles: 1,
       cycleRunning: false,
       colo: 'IAD',
+      sourceIdMatches: null,
     });
     expect(readStatus({ network: NETWORK, lastCycle: null, lastSummary: null })).toEqual({
       network: NETWORK,
@@ -130,7 +131,42 @@ describe('worker/velocidad', () => {
       windowCycles: 0,
       cycleRunning: false,
       colo: null,
+      sourceIdMatches: null,
     });
+  });
+
+  it('dice si el identificador del recolector es el mismo del visor, sin publicar la huella', async () => {
+    vi.stubEnv('TRANSAPP_PHONE_ID', ' id-de-prueba ');
+    try {
+      const same = await sourceIdFingerprint('id-de-prueba');
+      expect(same).toMatch(/^[0-9a-f]{16}$/);
+      const other = await sourceIdFingerprint('otro-id');
+      const status = (sourceIdHash: unknown) =>
+        collector({ '/status': { network: NETWORK, lastCycle: null, lastSummary: null, sourceIdHash } });
+      const read = async (sourceIdHash: unknown) => {
+        const res = await speedRoutes(status(sourceIdHash))['/api/speed-status'].GET!(
+          new Request('https://x.test/api/speed-status'),
+        );
+        return res.text();
+      };
+
+      const match = await read(same);
+      expect(JSON.parse(match).sourceIdMatches).toBe(true);
+      expect(match).not.toContain(same!);
+      expect(match).not.toContain('id-de-prueba');
+
+      const differ = await read(other);
+      expect(JSON.parse(differ).sourceIdMatches).toBe(false);
+      expect(differ).not.toContain(other!);
+
+      expect(JSON.parse(await read('no-es-huella')).sourceIdMatches).toBeNull();
+      expect(JSON.parse(await read(undefined)).sourceIdMatches).toBeNull();
+
+      vi.stubEnv('TRANSAPP_PHONE_ID', '');
+      expect(JSON.parse(await read(same)).sourceIdMatches).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('sin el binding responde 503 y si el recolector falla, 502 sin guardar', async () => {
