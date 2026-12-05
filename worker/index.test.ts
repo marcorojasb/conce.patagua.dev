@@ -27,8 +27,13 @@ function json(body: unknown, cacheControl: string, status = 200): Response {
 }
 
 describe('worker', () => {
-  it('monta los tres handlers de api/', () => {
-    expect(Object.keys(API_ROUTES).sort()).toEqual(['/api/card-balance', '/api/route-vehicles', '/api/stop-arrivals']);
+  it('monta los cuatro handlers de api/', () => {
+    expect(Object.keys(API_ROUTES).sort()).toEqual([
+      '/api/card-balance',
+      '/api/route-vehicles',
+      '/api/stop-arrivals',
+      '/api/traffic-tile',
+    ]);
   });
 
   it('entrega al build estático lo que no es /api/', async () => {
@@ -93,7 +98,34 @@ describe('worker', () => {
     expect(cache.stored.size).toBe(0);
   });
 
-  it('una falla inesperada del handler es un 500 sin detalles', async () => {
+  it('nunca guarda una tesela de tráfico en la caché compartida (términos de TomTom)', async () => {
+    vi.stubEnv('TOMTOM_API_KEY', 'clave-de-prueba');
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'content-type': 'application/vnd.mapbox-vector-tile', 'cache-control': 'public, max-age=60, s-maxage=60' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const cache = memoryCache();
+      const ctx = context();
+      const request = () =>
+        new Request('https://x.test/api/traffic-tile?z=12&x=1216&y=2499', { headers: { 'sec-fetch-site': 'same-origin' } });
+      const first = await handleApi(request(), ctx, API_ROUTES, cache);
+      expect(first.status).toBe(200);
+      expect(first.headers.get('cache-control')).toBe('private, max-age=60');
+      await handleApi(request(), ctx, API_ROUTES, cache);
+      await Promise.all(ctx.pending);
+      expect(cache.stored.size).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+    it('una falla inesperada del handler es un 500 sin detalles', async () => {
     const original = API_ROUTES['/api/stop-arrivals'];
     API_ROUTES['/api/stop-arrivals'] = {
       GET: async () => {

@@ -1,7 +1,8 @@
 // Lo común a las dos intermediarias de la fuente en vivo de la app de Transapp
 // (phone.dtpr.transapp.cl/v7/phone/<id>/…): api/stop-arrivals.ts y
-// api/route-vehicles.ts (api/card-balance.ts usa solo `isRecord` y
-// `minuteBudget`). El Worker (worker/index.ts) no lo monta como ruta.
+// api/route-vehicles.ts (api/card-balance.ts y api/traffic-tile.ts usan solo
+// `isRecord`, `minuteBudget` y `fromOwnSite`). El Worker (worker/index.ts) no
+// lo monta como ruta.
 //
 // El <id> sale de TRANSAPP_PHONE_ID y nunca se escribe en respuestas, errores
 // ni registros: una falla de la fuente se reduce a un mensaje sin la URL.
@@ -58,4 +59,12 @@ export function minuteBudget(max: number): { take(now: number): boolean } {
       return true;
     },
   };
+}
+
+/** El pedido viene del propio visor: el navegador lo dice en sec-fetch-site (u origin, si es viejo). */
+export function fromOwnSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin';
+  const origin = request.headers.get('origin');
+  return origin === null || origin === new URL(request.url).origin;
 }

@@ -6,18 +6,21 @@
 //
 // Los handlers de api/ son los mismos que corren en `npm run dev`
 // (vite.config.ts): reciben un Request web estándar y leen TRANSAPP_PHONE_ID y
-// BUSAPP_BALANCE_LOOKUP de `process.env`, que Cloudflare llena con las
-// variables y secretos del Worker gracias a `nodejs_compat`.
+// BUSAPP_BALANCE_LOOKUP (y TOMTOM_API_KEY, api/traffic-tile.ts) de
+// `process.env`, que Cloudflare llena con las variables y secretos del Worker
+// gracias a `nodejs_compat`.
 //
 // Cloudflare no guarda en su CDN lo que responde un Worker aunque traiga
 // `s-maxage`. Para que la fuente en vivo reciba pocas consultas, las
 // respuestas GET 200 con `s-maxage` se guardan en la caché del
 // centro de datos (Cache API) por esos segundos, con la URL completa como
-// llave. Al visitante le sigue llegando `max-age=0`.
+// llave. Al visitante le sigue llegando `max-age=0`. Las teselas de tráfico
+// responden `private`, sin `s-maxage`: no se guardan (términos de TomTom).
 
 import * as cardBalance from '../api/card-balance.js';
 import * as routeVehicles from '../api/route-vehicles.js';
 import * as stopArrivals from '../api/stop-arrivals.js';
+import * as trafficTile from '../api/traffic-tile.js';
 
 type Handler = (request: Request) => Promise<Response>;
 type HandlerModule = { GET?: Handler; POST?: Handler };
@@ -28,6 +31,7 @@ export const API_ROUTES: Record<string, HandlerModule> = {
   '/api/stop-arrivals': stopArrivals,
   '/api/route-vehicles': routeVehicles,
   '/api/card-balance': cardBalance,
+  '/api/traffic-tile': trafficTile,
 };
 
 export interface Env {

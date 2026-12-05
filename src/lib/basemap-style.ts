@@ -12,6 +12,10 @@
 // que de cerca el mapa queda nítido sin pedir nada más. Ojo con el zoom: el
 // puente con Leaflet usa teselas de 512 px, así que zoom MapLibre = zoom
 // Leaflet − 1 (el zoom 13 de inicio del visor es el 12 de aquí).
+//
+// Con la capa Tráfico encendida se suma la fuente `traffic` (teselas de flujo
+// de TomTom por el Worker, src/lib/traffic-tiles.ts): calles más lentas que
+// lo normal, sobre las calles y bajo los rótulos (y bajo todo lo del visor).
 
 import type {
   ExpressionSpecification,
@@ -20,7 +24,8 @@ import type {
   StyleSpecification,
   SymbolLayerSpecification,
 } from 'maplibre-gl';
-import { MAP_THEME } from '@/lib/map-theme';
+import { MAP_THEME, TRAFFIC_BELOW, TRAFFIC_COLOR } from '@/lib/map-theme';
+import { TRAFFIC_BOUNDS, TRAFFIC_ZOOM } from '@/lib/traffic-tiles';
 import type { Theme } from '@/types/transport';
 
 export const BASEMAP_HOST = 'tiles.openfreemap.org';
@@ -194,6 +199,70 @@ function roadLayers(p: BasemapPalette, brunnel: 'tunnel' | 'surface' | 'bridge')
   return [...casings, ...layers];
 }
 
+export const TRAFFIC_SOURCE = 'traffic';
+/** Capa de las teselas de flujo de TomTom. */
+const TRAFFIC_SOURCE_LAYER = 'Traffic flow';
+/** Velocidad respecto del flujo libre (0 a 1); sin dato, como libre. */
+const RELATIVE_SPEED: ExpressionSpecification = ['coalesce', ['get', 'relative_speed'], 1];
+const TRAFFIC_WIDTH: Array<[number, number]> = [[10, 1.2], [12, 1.8], [14, 3], [16, 5], [18, 9]];
+
+/**
+ * Cada sentido de una calle de doble sentido viene aparte sobre el mismo eje:
+ * se corre a su derecha (en Chile se maneja por la derecha) para que se vean
+ * los dos. Las de un sentido van al centro.
+ */
+function trafficOffset(): ExpressionSpecification {
+  return [
+    'interpolate',
+    ['exponential', 1.5],
+    ['zoom'],
+    ...TRAFFIC_WIDTH.flatMap(([z, w]): [number, ExpressionSpecification] => [
+      z,
+      ['case', ['has', 'part_of_two_way_road'], w * 0.6, 0],
+    ]),
+  ] as ExpressionSpecification;
+}
+
+function trafficLayers(theme: Theme): LayerSpecification[] {
+  const c = TRAFFIC_COLOR[theme];
+  const base = {
+    type: 'line',
+    source: TRAFFIC_SOURCE,
+    'source-layer': TRAFFIC_SOURCE_LAYER,
+  } as const;
+  return [
+    {
+      ...base,
+      id: 'traffic-flow',
+      filter: [
+        'all',
+        isLine,
+        ['!', ['has', 'road_closure']],
+        ['<', RELATIVE_SPEED, TRAFFIC_BELOW.slower],
+        ['!', ['match', ['get', 'road_category'], ['service', 'track'], true, false]],
+      ],
+      // Lo más lento encima.
+      layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['-', 1, RELATIVE_SPEED] },
+      paint: {
+        'line-color': ['step', RELATIVE_SPEED, c.jammed, TRAFFIC_BELOW.jammed, c.slow, TRAFFIC_BELOW.slow, c.slower],
+        'line-width': grow(TRAFFIC_WIDTH),
+        'line-offset': trafficOffset(),
+      },
+    },
+    {
+      ...base,
+      id: 'traffic-closed',
+      filter: ['all', isLine, ['has', 'road_closure']],
+      layout: { 'line-join': 'round' },
+      paint: {
+        'line-color': c.closed,
+        'line-width': grow(TRAFFIC_WIDTH),
+        'line-dasharray': [1.5, 1],
+      },
+    },
+  ];
+}
+
 function label(
   id: string,
   sourceLayer: string,
@@ -217,14 +286,30 @@ function label(
   };
 }
 
-export function basemapStyle(theme: Theme): StyleSpecification {
+/**
+ * Estilo del mapa base. Con `trafficTiles` (la plantilla de URL de
+ * trafficTilesUrl) suma la capa Tráfico; sin ella no se pide nada a TomTom.
+ */
+export function basemapStyle(theme: Theme, trafficTiles: string | null = null): StyleSpecification {
   const p = BASEMAP_PALETTE[theme];
+  const b = TRAFFIC_BOUNDS;
   return {
     version: 8,
     name: `conce-${theme}`,
     glyphs: GLYPHS_URL,
     sources: {
       openmaptiles: { type: 'vector', url: TILEJSON_URL },
+      ...(trafficTiles
+        ? {
+            [TRAFFIC_SOURCE]: {
+              type: 'vector',
+              tiles: [trafficTiles],
+              minzoom: TRAFFIC_ZOOM.min,
+              maxzoom: TRAFFIC_ZOOM.max,
+              bounds: [b.west, b.south, b.east, b.north],
+            },
+          }
+        : {}),
     },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': p.land } },
@@ -324,6 +409,7 @@ export function basemapStyle(theme: Theme): StyleSpecification {
         paint: { 'line-color': p.rail, 'line-width': grow([[10, 0.6], [14, 1.2], [18, 2.4]], 1.3) },
       },
       ...roadLayers(p, 'bridge'),
+      ...(trafficTiles ? trafficLayers(theme) : []),
       {
         id: 'boundary-comuna',
         type: 'line',

@@ -114,6 +114,8 @@ export interface Session {
   vehicleQueries: string[][];
   /** Cuerpos de los POST a /api/card-balance. */
   cardBalanceBodies: string[];
+  /** Query de cada /api/traffic-tile (responde una tesela vacía). */
+  trafficTiles: string[];
   unexpected: string[];
   errors: string[];
   setLiveUp(up: boolean): void;
@@ -164,6 +166,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     liveStops: [],
     vehicleQueries: [],
     cardBalanceBodies: [],
+    trafficTiles: [],
     unexpected: [],
     errors: [],
     setLiveUp: (up) => {
@@ -216,6 +219,10 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
           ? { status: 200, contentType: 'application/json', body: JSON.stringify({ balance: 3_420 }) }
           : { status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'disabled' }) },
       );
+    }
+    if (url.pathname === '/api/traffic-tile') {
+      session.trafficTiles.push(url.search);
+      return route.fulfill({ status: 200, contentType: 'application/vnd.mapbox-vector-tile', body: Buffer.alloc(0) });
     }
     session.unexpected.push(url.pathname + url.search);
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });

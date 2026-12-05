@@ -2172,6 +2172,44 @@ step('N13 enlaces inválidos avisan y se limpian; aviso de zoom de paraderos', a
   });
 });
 
+step('TR1 tráfico: apagado no pide teselas; prendido las pide al Worker (nunca a TomTom), con leyenda y aviso de TomTom', () =>
+  withSession({}, async (session) => {
+    const { page } = session;
+    const tomtom: string[] = [];
+    page.on('request', (request) => {
+      if (/(^|\.)tomtom\.com$/.test(new URL(request.url()).hostname)) tomtom.push(request.url());
+    });
+    await goto(page, '/?lineas=&micros=off');
+    await wait(1_000);
+    if (session.trafficTiles.length > 0) fail('Traffic tiles were requested with the layer off.');
+    const attribution = page.locator('.leaflet-control-attribution');
+    if ((await attribution.filter({ hasText: 'TomTom' }).count()) > 0) fail('TomTom notice with the layer off.');
+
+    let dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerTraffic }).click();
+    await waitForUrl(page, (u) => param(u, 'trafico') === '1', 'Expected trafico=1 after the switch');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
+    await visible(page.locator('[data-legend-symbol="traffic-jammed"]'), 'legend row for the traffic layer');
+    await visible(attribution.filter({ hasText: 'TomTom' }), 'TomTom notice in the attribution');
+    for (let i = 0; i < 50 && session.trafficTiles.length === 0; i++) await wait(200);
+    if (session.trafficTiles.length === 0) fail('No traffic tile was requested with the layer on.');
+    for (const query of session.trafficTiles) {
+      const p = new URLSearchParams(query);
+      const z = Number(p.get('z'));
+      if (!(z >= 10 && z <= 14) || !p.has('x') || !p.has('y') || !p.has('v')) fail(`Unexpected traffic tile query ${query}`);
+    }
+
+    dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerTraffic }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('trafico'), 'Expected no trafico after turning it off');
+    await page.keyboard.press('Escape');
+    await gone(page.locator('[data-legend-symbol="traffic-jammed"]'), 'legend row gone with the layer off');
+    await gone(attribution.filter({ hasText: 'TomTom' }), 'TomTom notice gone with the layer off');
+    if (tomtom.length > 0) fail(`The browser called TomTom directly: ${tomtom[0]}`);
+  }),
+);
+
 step('N14 clic en una línea tras prender y apagar cada capa vectorial', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await zoomOutForLines(page);
@@ -3510,7 +3548,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

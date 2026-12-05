@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FUTURE_PROJECT_COLOR, MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
+import { FUTURE_PROJECT_COLOR, MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR, TRAFFIC_COLOR } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { parseColor, readableTextOn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
@@ -53,7 +53,7 @@ describe('colores de lugares y educación', () => {
   });
 });
 
-describe('colores de los tramos futuros', () => {
+describe('colores de los tramos futuros y de Tráfico', () => {
   const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const luminance = (hex: string) => {
     const [r, g, b] = hexChannels(hex).map((c) => linear(c / 255));
@@ -68,5 +68,11 @@ describe('colores de los tramos futuros', () => {
     const colors = Object.values(FUTURE_PROJECT_COLOR[theme]);
     expect(new Set(colors).size).toBe(colors.length);
     for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('los niveles de Tráfico se leen sobre la tierra del tema %s (≥ 3:1) y son distintos', (theme) => {
+    const colors = Object.values(TRAFFIC_COLOR[theme]);
+    expect(new Set(colors).size).toBe(colors.length);
+    for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(3);
   });
 });

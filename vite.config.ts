@@ -2,11 +2,12 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-// En Cloudflare, api/stop-arrivals.ts, api/route-vehicles.ts y api/card-balance.ts
-// los monta el Worker (worker/index.ts). En `npm run dev` se montan los mismos handlers como
-// middleware, así el visor local funciona igual; leen TRANSAPP_PHONE_ID y
-// BUSAPP_BALANCE_LOOKUP del entorno o de un .env.local (nunca commiteado).
-const API_HANDLERS = ['stop-arrivals', 'route-vehicles', 'card-balance'];
+// En Cloudflare, los handlers de api/ (stop-arrivals, route-vehicles,
+// card-balance y traffic-tile) los monta el Worker (worker/index.ts). En
+// `npm run dev` se montan los mismos handlers como middleware, así el visor
+// local funciona igual; leen TRANSAPP_PHONE_ID, BUSAPP_BALANCE_LOOKUP y
+// TOMTOM_API_KEY del entorno o de un .env.local (nunca commiteado).
+const API_HANDLERS = ['stop-arrivals', 'route-vehicles', 'card-balance', 'traffic-tile'];
 const API_METHODS = ['GET', 'POST'] as const;
 const MAX_DEV_BODY_BYTES = 4_096;
 
@@ -15,7 +16,7 @@ function liveApi(env: Record<string, string>): Plugin {
     name: 'live-api',
     configureServer(server) {
       // Asignar `undefined` a process.env lo convierte en el texto "undefined".
-      for (const name of ['TRANSAPP_PHONE_ID', 'BUSAPP_BALANCE_LOOKUP']) {
+      for (const name of ['TRANSAPP_PHONE_ID', 'BUSAPP_BALANCE_LOOKUP', 'TOMTOM_API_KEY']) {
         if (!process.env[name] && env[name]) process.env[name] = env[name];
       }
       for (const name of API_HANDLERS) {
@@ -52,7 +53,8 @@ function liveApi(env: Record<string, string>): Plugin {
             );
             res.statusCode = response.status;
             response.headers.forEach((value, key) => res.setHeader(key, value));
-            res.end(await response.text());
+            // Bytes, no texto: las teselas de tráfico son binarias.
+            res.end(Buffer.from(await response.arrayBuffer()));
           } catch (err) {
             res.statusCode = 500;
             res.end(String(err));

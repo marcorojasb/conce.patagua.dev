@@ -32,6 +32,7 @@ import { useWelcomeCard } from '@/components/welcome-card';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
+import { TRAFFIC_MIN_MAP_ZOOM } from '@/lib/traffic-tiles';
 import { cn } from '@/lib/utils';
 import type { LayerLoadStatus } from '@/hooks/use-layer-status';
 import type { LoadableLayer, MapLayerControlProps, MapLayersState, ToolId } from '@/types/ui-contracts';
@@ -121,6 +122,11 @@ function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
       detail: `${counts.pois.toLocaleString('es-CL')} lugares (universidades, hospitales…)`,
     },
     { key: 'airQuality', label: 'Calidad del aire', detail: 'Estaciones SINCA', load: 'airQuality' },
+    {
+      key: 'traffic',
+      label: 'Tráfico',
+      detail: `Calles más lentas que lo normal, según TomTom · desde zoom ${TRAFFIC_MIN_MAP_ZOOM}`,
+    },
     {
       key: 'coverage',
       label: 'Cobertura territorial',
@@ -377,7 +383,20 @@ export function MapLayerControl({
   const [anchorRight, setAnchorRight] = useState<number | null>(null);
 
   const enabledCount = (
-    ['paraderos', 'terminals', 'pois', 'airQuality', 'coverage', 'cycleways', 'greenspace', 'schools', 'corridors', 'recharge', 'future'] as const
+    [
+      'paraderos',
+      'terminals',
+      'pois',
+      'airQuality',
+      'traffic',
+      'coverage',
+      'cycleways',
+      'greenspace',
+      'schools',
+      'corridors',
+      'recharge',
+      'future',
+    ] as const
   ).filter((key) => layers[key]).length;
 
   useLayoutEffect(() => {

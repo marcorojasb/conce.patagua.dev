@@ -20,7 +20,7 @@
 //   seguridad, solo evita que otros sitios la usen desde el navegador.
 // - Tope de MAX_UPSTREAM_PER_MINUTE consultas por instancia.
 
-import { isRecord, minuteBudget } from './_transapp.js';
+import { fromOwnSite, isRecord, minuteBudget } from './_transapp.js';
 
 const UPSTREAM = 'https://mibusapp.cl/api/public/balance/';
 const USER_AGENT = 'visor-transporte/1.0';
@@ -57,13 +57,6 @@ function json(body: unknown, status: number): Response {
 
 function fail(error: CardBalanceError, status: number): Response {
   return json({ error }, status);
-}
-
-function fromOwnSite(request: Request): boolean {
-  const site = request.headers.get('sec-fetch-site');
-  if (site) return site === 'same-origin';
-  const origin = request.headers.get('origin');
-  return origin === null || origin === new URL(request.url).origin;
 }
 
 async function cardFrom(request: Request): Promise<string | null> {
