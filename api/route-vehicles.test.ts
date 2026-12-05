@@ -108,11 +108,11 @@ describe('api/route-vehicles', () => {
     }
   });
 
-  it('consulta cada par en paralelo y entrega solo patente, posición, rumbo y hora', async () => {
+  it('consulta cada par en paralelo y entrega solo patente, posición, rumbo, hora e ícono', async () => {
     fetchMock.mockImplementation(async (input) => {
       const pair = upstreamPair([input]);
       if (pair === '24F:R') {
-        return upstreamReply({ machines: [machine(), machine({ licensePlate: 'PRUE11', bearing: 12.6 })], stops: [] });
+        return upstreamReply({ machines: [machine(), machine({ licensePlate: 'PRUE11', bearing: 12.6, resourceId: 31 })], stops: [] });
       }
       return upstreamReply({ machines: [], stops: [] });
     });
@@ -121,7 +121,7 @@ describe('api/route-vehicles', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=15');
     const text = await res.text();
-    for (const leaked of ['machineId', 'resourceId', 'eventNumber', '00000000-0000']) {
+    for (const leaked of ['machineId', 'eventNumber', '00000000-0000']) {
       expect(text).not.toContain(leaked);
     }
     const body = JSON.parse(text) as Body;
@@ -131,8 +131,9 @@ describe('api/route-vehicles', () => {
       status: 'ok',
       fetchedAt: expect.any(Number),
       vehicles: [
-        { plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: Date.UTC(2026, 10, 24, 15, 55, 22) },
-        { plate: 'PRUE11', lat: -36.8298, lng: -73.055, bearing: 13, reportedAt: Date.UTC(2026, 10, 24, 15, 55, 22) },
+        { plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: Date.UTC(2026, 10, 24, 15, 55, 22), resourceId: -1 },
+        // 31: bus con acceso universal según la fuente.
+        { plate: 'PRUE11', lat: -36.8298, lng: -73.055, bearing: 13, reportedAt: Date.UTC(2026, 10, 24, 15, 55, 22), resourceId: 31 },
       ],
     });
     // Línea que no transmite: lista vacía, no falla.
@@ -164,18 +165,19 @@ describe('api/route-vehicles', () => {
           machine({ latitude: '-36.71', longitude: '-72.97', licensePlate: 'ab-cd 12', bearing: 360, timestamp: '2026-11-24T12:59:00-03:00' }),
           machine({ licensePlate: 'NO-SE', bearing: -1, timestamp: 'ayer' }),
           machine({ licensePlate: 12345, bearing: '90', timestamp: '2026-11-24T16:30:00Z' }),
-          machine({ licensePlate: null, bearing: null, timestamp: 1764000000 }),
+          machine({ licensePlate: null, bearing: null, timestamp: 1764000000, resourceId: '31' }),
         ],
       }),
     );
     const GET = await loadHandler();
     const body = (await (await GET(request('62H:I'))).json()) as Body;
     expect(body.services['62H:I'].vehicles).toEqual([
-      { plate: 'ABCD12', lat: -36.71, lng: -72.97, bearing: 0, reportedAt: Date.UTC(2026, 10, 24, 15, 59, 0) },
+      { plate: 'ABCD12', lat: -36.71, lng: -72.97, bearing: 0, reportedAt: Date.UTC(2026, 10, 24, 15, 59, 0), resourceId: -1 },
       // Hora inválida o 30 min en el futuro (reloj del GPS desajustado): desconocida.
-      { plate: null, lat: -36.8298, lng: -73.055, bearing: null, reportedAt: null },
-      { plate: null, lat: -36.8298, lng: -73.055, bearing: 90, reportedAt: null },
-      { plate: null, lat: -36.8298, lng: -73.055, bearing: null, reportedAt: null },
+      { plate: null, lat: -36.8298, lng: -73.055, bearing: null, reportedAt: null, resourceId: -1 },
+      { plate: null, lat: -36.8298, lng: -73.055, bearing: 90, reportedAt: null, resourceId: -1 },
+      // Un ícono que no es entero no se reenvía.
+      { plate: null, lat: -36.8298, lng: -73.055, bearing: null, reportedAt: null, resourceId: null },
     ]);
   });
 

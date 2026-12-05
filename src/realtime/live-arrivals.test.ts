@@ -17,6 +17,7 @@ import {
   parseStopInfo,
   indexLiveServices,
   isUniversalAccessService,
+  isUniversalAccessVehicle,
   liveServiceLabel,
   liveServiceName,
   liveStopCode,
@@ -61,6 +62,18 @@ describe('parseStopInfo', () => {
     });
     // "11R" es una variante urbana: la R no es el sentido.
     expect(snap.routeInfo[0]).toEqual({ route: '11R', direction: null, msg: 'Bus pasa cada 10 minutos aprox.' });
+  });
+
+  it('marca con acceso universal el bus que la fuente da con el recurso 31, de cualquier línea', () => {
+    const snap = snapshotOf(fixtures.withBuses);
+    // PRUE10 (30Q) trae resourceId 31; el resto, -1.
+    expect(snap.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE10']);
+    expect(isUniversalAccessVehicle('30Q', 31)).toBe(true);
+    expect(isUniversalAccessVehicle('201AUI', -1)).toBe(true);
+    expect(isUniversalAccessVehicle('30Q', -1)).toBe(false);
+    expect(isUniversalAccessVehicle('30Q', undefined)).toBe(false);
+    // Solo el número: el texto "31" no cuenta.
+    expect(isUniversalAccessVehicle('30Q', '31')).toBe(false);
   });
 
   it('no inventa posición ni patente con datos fuera de rango', () => {

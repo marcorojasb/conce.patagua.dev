@@ -96,7 +96,7 @@ export class VehicleCanvasLayer extends L.Canvas {
   /** "Cerca de ti": destaca las micros que vienen a sus paraderos (sin foco de selección). */
   private approach: Approach | null = null;
   private theme: Theme = 'light';
-  /** Estimadas de toda la red: puntos también a zoom 13 (lodForZoom). */
+  /** Estimadas de toda la red: puntos lejos y también a zoom 13 (lodForZoom). */
   private dense = false;
   private interactingSince = 0;
   private drawFrame = 0;
@@ -411,7 +411,7 @@ export class VehicleCanvasLayer extends L.Canvas {
     }
     this.drawnAt = drawnAt;
     const sorted = sortForDraw(items);
-    this.drawnLod = lodForZoom(zoom, this.dense);
+    this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
     drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter: vehicleDiameterForZoom(zoom), theme: this.theme }, this.grid);
 
     const mode = this.feed ? (this.feed.kind === 'gps' ? 'gps' : 'schedule') : 'off';

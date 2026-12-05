@@ -14,9 +14,11 @@
 //   del de los paraderos. Pasado el tope, o si la fuente falla, se sirve lo
 //   último del par si tiene menos de 2 min (con su propio `fetchedAt`); si no,
 //   "rate_limited" o "unavailable". Lo guardado se descarta a los 10 min.
-// - De cada micro salen solo patente, posición, rumbo y hora del reporte: ni
-//   el identificador del equipo GPS ni el resto de los campos. Una posición
-//   fuera del Gran Concepción o en 0,0 es un GPS sin señal y no sale.
+// - De cada micro salen solo patente, posición, rumbo, hora del reporte y el
+//   número de ícono (`resourceId`: 31 es bus con acceso universal, ver
+//   src/realtime/live-arrivals.ts): ni el identificador del equipo GPS ni el
+//   resto de los campos. Una posición fuera del Gran Concepción o en 0,0 es
+//   un GPS sin señal y no sale.
 // - Una lista vacía es una respuesta válida ("sin GPS ahora"), no una falla:
 //   hay líneas que a ratos no transmiten (401/411/421 en Tomé).
 
@@ -49,6 +51,7 @@ interface RawMachine {
   longitude?: unknown;
   bearing?: unknown;
   timestamp?: unknown;
+  resourceId?: unknown;
 }
 
 interface Vehicle {
@@ -57,6 +60,8 @@ interface Vehicle {
   lng: number;
   bearing: number | null;
   reportedAt: number | null;
+  /** Número de ícono de la micro según la fuente (entero), o null. */
+  resourceId: number | null;
 }
 
 interface CachedEntry {
@@ -128,6 +133,7 @@ function readVehicle(raw: unknown, fetchedAt: number): Vehicle | null {
     lng,
     bearing: readBearing(machine.bearing),
     reportedAt: readReportedAt(machine.timestamp, fetchedAt),
+    resourceId: Number.isInteger(machine.resourceId) ? (machine.resourceId as number) : null,
   };
 }
 

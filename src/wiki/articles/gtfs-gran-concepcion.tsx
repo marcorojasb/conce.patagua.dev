@@ -342,7 +342,7 @@ export default function GtfsGranConcepcion() {
           <li>
             <strong>Sin accesibilidad.</strong> <code className="font-mono">wheelchair_accessible</code> (viajes) y{' '}
             <code className="font-mono">wheelchair_boarding</code> (paraderos) vienen vacíos: el GTFS no dice qué buses tienen
-            acceso universal. Solo la 201 los separa, como 201-AU.
+            acceso universal. Solo la 201 los separa, como 201-AU. La fuente en vivo sí marca cada bus con acceso universal, de cualquier línea.
           </li>
           <li>
             <strong>Sin tiempo real oficial.</strong> Las llegadas en vivo vienen de una fuente no oficial (abajo).

@@ -99,13 +99,19 @@ describe('buildGpsMapVehicles', () => {
     expect(vehicles.find((v) => v.id === '24M:I#PRUE55')).toMatchObject({ directionId: 0, code: '24M' });
   });
 
-  it('el bus de la 201 con acceso universal (201AUI) lo dice en la lengüeta y en el tooltip', () => {
+  it('marca los buses con acceso universal: el de la 201 AU y el de otra línea con el ícono 31', () => {
     const r201 = [byCode('201')];
     const { state } = polled(r201, NOW);
     const vehicles = buildGpsMapVehicles(input(r201, state, NOW));
     expect(vehicles).toHaveLength(1);
-    expect(vehicles[0]).toMatchObject({ id: '201AUI:I#PRUE57', routeId: byCode('201').id, directionId: 0, code: '201 AU' });
+    expect(vehicles[0]).toMatchObject({ id: '201AUI:I#PRUE57', routeId: byCode('201').id, directionId: 0, code: '201', universalAccess: true });
     expect(vehicles[0].tooltip).toMatch(/^201 hacia .+ · acceso universal · GPS hace 30 s · patente PRUE57$/);
+
+    const { state: s24 } = polled(lines, NOW);
+    const byId = new Map(buildGpsMapVehicles(input(lines, s24, NOW)).map((v) => [v.id, v]));
+    expect(byId.get('24M:I#PRUE56')).toMatchObject({ code: '24M', universalAccess: true });
+    expect(byId.get('24M:I#PRUE56')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · /);
+    expect(byId.get('24M:I#PRUE55')!.universalAccess).toBe(false);
   });
 
   it('vieja pasados 2 min y fuera pasados 5 min', () => {

@@ -20,6 +20,7 @@
 // estimada se leía como engranaje y no hacía falta: la forma ya la separa.)
 
 import { routeStyleFor, stopStyleForZoom } from '@/components/map/route-network-diff';
+import { paintAccessSymbol } from '@/lib/access-symbol';
 import { MAP_THEME } from '@/lib/map-theme';
 import { mixHex } from '@/lib/route-colors';
 import type { Theme } from '@/types/transport';
@@ -42,10 +43,27 @@ const GPS_CORNER = 0.28;
 // Cuánto se sale la sombra del cuadrado (desenfoque 4 + desplazamiento 1, con holgura).
 const SHADOW_MARGIN = 7;
 
-/** Diámetro de la insignia según el zoom (13, 14 y 15 o más; la del original medía 26). */
-export function vehicleDiameterForZoom(zoom: number): 20 | 22 | 26 {
+/**
+ * Diámetro de la insignia según el zoom (12 o menos, 13, 14 y 15 o más; la del
+ * original medía 26). Lejos va chica: se dibuja solo con pocas micros (ver
+ * lodForZoom), para que no se lean como paradas.
+ */
+export function vehicleDiameterForZoom(zoom: number): 16 | 20 | 22 | 26 {
   if (zoom >= 15) return 26;
-  return zoom >= 14 ? 22 : 20;
+  if (zoom >= 14) return 22;
+  return zoom >= 13 ? 20 : 16;
+}
+
+/** Lado del símbolo de accesibilidad en la esquina de la insignia: 10 a Ø16, 11 a Ø20 y 12 desde Ø22. */
+export function accessBadgeSize(diameter: number): number {
+  if (diameter >= 22) return 12;
+  return diameter >= 18 ? 11 : 10;
+}
+
+/** Esquina superior izquierda del símbolo de accesibilidad: montado en la esquina superior derecha de la insignia. */
+export function accessBadgeOrigin(cx: number, cy: number, diameter: number): { x: number; y: number; size: number } {
+  const size = accessBadgeSize(diameter);
+  return { x: Math.round(cx + diameter / 2 - 1 - size / 2), y: Math.round(cy - diameter / 2 + 1 - size / 2), size };
 }
 
 /** Ancho del aro blanco: 2 a Ø18–20, 2,5 a Ø22 y 3 a Ø26; más fino en las muestras chicas. */
@@ -69,9 +87,13 @@ export function vehicleSymbolRadius(kind: VehicleSymbolKind, diameter: number): 
   return diameter / 2 + gap + width;
 }
 
-/** Medio lado del sprite de una insignia: ajustado en la estimada, con lugar para la sombra en el GPS. */
-export function vehicleSpriteHalf(kind: VehicleSymbolKind, diameter: number): number {
-  return Math.ceil(kind === 'estimate' ? vehicleSymbolRadius(kind, diameter) : diameter / 2 + SHADOW_MARGIN);
+/**
+ * Medio lado del sprite de una insignia: ajustado en la estimada, con lugar
+ * para la sombra en el GPS y para el símbolo de accesibilidad si lo lleva.
+ */
+export function vehicleSpriteHalf(kind: VehicleSymbolKind, diameter: number, access = false): number {
+  const half = Math.ceil(kind === 'estimate' ? vehicleSymbolRadius(kind, diameter) : diameter / 2 + SHADOW_MARGIN);
+  return access ? Math.max(half, Math.ceil(diameter / 2 + accessBadgeSize(diameter) / 2 + 1)) : half;
 }
 
 /** Corte del anillo ámbar del GPS viejo: trazos de ~1,6× el ancho del anillo con huecos de ~1× (4 y 2,5 px a Ø18). */
@@ -168,6 +190,8 @@ export interface VehicleSymbolOptions {
   theme: Theme;
   /** Con lengüeta: el código del sentido. */
   code?: string;
+  /** Bus con acceso universal: símbolo de accesibilidad en la esquina. */
+  access?: boolean;
 }
 
 function paintEstimateBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number, ink: string): void {
@@ -271,6 +295,10 @@ export function paintVehicleSymbol(ctx: CanvasRenderingContext2D, cx: number, cy
   if (o.kind === 'estimate') paintEstimateBadge(ctx, cx, cy, o.diameter, o.ink);
   else paintGpsBadge(ctx, cx, cy, o.diameter, o.ink, stale, o.theme);
   paintHeading(ctx, cx, cy, o.diameter, o.bucket, stale);
+  if (o.access) {
+    const badge = accessBadgeOrigin(cx, cy, o.diameter);
+    paintAccessSymbol(ctx, badge.x, badge.y, badge.size);
+  }
   ctx.restore();
 }
 

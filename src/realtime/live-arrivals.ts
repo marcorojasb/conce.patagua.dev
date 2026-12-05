@@ -49,6 +49,8 @@ export interface LiveArrival {
   position: { lat: number; lng: number } | null;
   /** `true` solo si la fuente marca la predicción con `realtime: true` (GPS). */
   realtime: boolean;
+  /** Bus con acceso universal según la fuente: ver `isUniversalAccessVehicle`. */
+  universalAccess: boolean;
 }
 
 export interface LiveRouteInfo {
@@ -83,6 +85,7 @@ interface RawPrediction {
   longitude?: unknown;
   licensePlate?: unknown;
   tripId?: unknown;
+  resourceId?: unknown;
 }
 
 interface RawRouteInfo {
@@ -181,6 +184,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
+    universalAccess: isUniversalAccessVehicle(route, p.resourceId),
   };
 }
 
@@ -634,17 +638,30 @@ export function visorServiceName(
 /**
  * La 201-AU es la 201: son sus buses con acceso universal (MERGED_ROUTE_REFS
  * en scripts/lib/gtfs-transform.ts). La fuente los sigue como servicio aparte
- * ("201AUI", "201AUR"), y eso es lo único que dice si una micro tiene acceso
- * universal: el GTFS no trae `wheelchair_accessible` y ninguna otra línea se
- * separa así.
+ * ("201AUI", "201AUR").
  */
 const UNIVERSAL_ACCESS_SERVICE: Readonly<Record<string, string>> = { '201': '201AU' };
+
+/**
+ * Ícono de micro que la fuente manda por bus (`resourceId`, en llegadas y en
+ * micros con GPS) y que la app Red Regional, de la misma fuente, dibuja como
+ * bus con acceso universal. Lo traen todos los buses de la 201 AU y algunos
+ * de otras líneas (30Z, 30H, 62O, 23A, 17C, 02D, 22X y 42U el 5-dic-2026); el
+ * resto trae -1. El GTFS no trae `wheelchair_accessible`: es la única señal
+ * por bus que hay.
+ */
+export const UNIVERSAL_ACCESS_RESOURCE_ID = 31;
 
 export const UNIVERSAL_ACCESS_LABEL = 'acceso universal';
 
 /** El servicio de la fuente es el de los buses con acceso universal ("201AUI", "201AU"). */
 export function isUniversalAccessService(service: string): boolean {
   return /^\d{3}AU[IR]?$/.test(service);
+}
+
+/** Bus con acceso universal: del servicio 201 AU o con el ícono de bus accesible de la fuente. */
+export function isUniversalAccessVehicle(service: string, resourceId: unknown): boolean {
+  return isUniversalAccessService(service) || resourceId === UNIVERSAL_ACCESS_RESOURCE_ID;
 }
 
 /** Nombres en la fuente para un sentido: el de la línea y, en la 201, el de sus buses con acceso universal. */

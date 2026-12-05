@@ -7,6 +7,7 @@
 // llamadas al canvas.
 
 import {
+  accessBadgeOrigin,
   BEARING_STEPS,
   paintVehicleSymbol,
   paintVehicleTab,
@@ -21,40 +22,49 @@ import {
   VEHICLE_TAB_HEIGHT,
 } from '@/components/map/map-paint';
 import type { HitShape, VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
+import { paintAccessSymbol } from '@/lib/access-symbol';
 import { inkRouteColor } from '@/lib/route-colors';
 import { VEHICLE_STYLE, type DirectionId, type MapFocus, type MapVehicle } from '@/types/ui-contracts';
 import type { Theme } from '@/types/transport';
 
 /**
- * dot: puntos (zoom ≤ 12), salvo las micros del recorrido o paradero elegido,
- * que van como insignia de Ø20: son pocas y son las que se buscan (como
- * puntos se confundían con las paradas de su propia línea, justo al abrir un
- * recorrido largo, que se encuadra a zoom 11). icon: insignia con rumbo
- * (13–14). pill: insignia con lengüeta del código (≥ 15).
+ * icon: insignia con rumbo (≤ 14; Ø16 lejos, a zoom 12 o menos). pill:
+ * insignia con lengüeta del código (≥ 15). dot: puntos, solo lejos y con
+ * muchas micros, salvo las del recorrido o paradero elegido y las con acceso
+ * universal, que siguen como insignia de Ø20.
  *
- * `dense` (estimadas de toda la red, ~3.000): puntos también a zoom 13. Ahí
- * miles de insignias de Ø20 eran una alfombra que tapaba líneas y calles.
+ * Lejos los puntos se leían como paradas sobre la línea; una insignia con su
+ * flecha no. Con más de FAR_BADGES_MAX micros en el mapa, o con `dense`
+ * (estimadas de toda la red, ~3.000; puntos también a zoom 13), las
+ * insignias serían una alfombra que tapa líneas y calles: ahí van puntos.
  */
 export type VehicleLod = 'dot' | 'icon' | 'pill';
 
-export function lodForZoom(zoom: number, dense = false): VehicleLod {
-  if (zoom <= (dense ? 13 : 12)) return 'dot';
-  return zoom <= 14 ? 'icon' : 'pill';
+/** Lejos, con hasta tantas micros en el mapa se dibujan insignias chicas; con más, puntos. */
+export const FAR_BADGES_MAX = 200;
+
+export function lodForZoom(zoom: number, dense = false, vehicles = 0): VehicleLod {
+  if (zoom >= 15) return 'pill';
+  if (zoom >= 14) return 'icon';
+  if (dense) return 'dot';
+  if (zoom >= 13) return 'icon';
+  return vehicles > FAR_BADGES_MAX ? 'dot' : 'icon';
 }
 
 /**
  * Qué se pinta como punto y qué como sprite (insignia, con o sin lengüeta) en
- * un nivel de detalle. Lejos, las del foco van como insignia; las atenuadas
- * nunca llevan lengüeta.
+ * un nivel de detalle. Con puntos, las del foco y las con acceso universal
+ * van como insignia (el símbolo se ve a todo zoom); las atenuadas nunca
+ * llevan lengüeta.
  */
-export function splitForLod<T extends Pick<DrawItem, 'emphasis'>>(
+export function splitForLod<T extends Pick<DrawItem, 'emphasis'> & { vehicle: Pick<MapVehicle, 'universalAccess'> }>(
   items: readonly T[],
   lod: VehicleLod,
 ): { dots: T[]; sprites: T[] } {
   if (lod !== 'dot') return { dots: [], sprites: [...items] };
   const dots: T[] = [];
   const sprites: T[] = [];
-  for (const item of items) (item.emphasis === 'focus' ? sprites : dots).push(item);
+  for (const item of items) (item.emphasis === 'focus' || item.vehicle.universalAccess ? sprites : dots).push(item);
   return { dots, sprites };
 }
 
@@ -143,13 +153,14 @@ export function sortForDraw<T extends Pick<DrawItem, 'emphasis'> & { vehicle: Pi
 // un navegador sin GPU, rasterizar 2.000 aros costaba ~30 ms por dibujo;
 // copiar sprites, ~5 ms. Claves: `e|tinta|rumbo|D` (estimada),
 // `g|tema|tinta|viejo|rumbo|D` (GPS), `l|tema|viejo|en vivo|código`
-// (lengüeta) y `d|forma|relleno|borde|ancho` (punto); con ~26 tintas, 17
+// (lengüeta), `x|D` (símbolo de accesibilidad, encima de la insignia) y
+// `d|forma|relleno|borde|ancho` (punto); con ~26 tintas, 17
 // rumbos y 3 tamaños quedan bajo MAX_SPRITES. Insignia y lengüeta van en
 // sprites aparte a propósito: juntas serían uno por código y rumbo, y crearlos
 // al hacer zoom costaba más que la segunda copia (medido con bench:map a 4x).
 
 export const MAX_SPRITES = 4000;
-/** Lejos, las del foco van como insignia del tamaño de zoom 13. */
+/** Con puntos, las del foco y las con acceso universal van como insignia del tamaño de zoom 13. */
 const FOCUS_DOT_DIAMETER = vehicleDiameterForZoom(13);
 
 /** Rumbo en grados → una de 16 direcciones; null sin rumbo. */
@@ -241,6 +252,19 @@ function badgeSprite(item: DrawItem, diameter: number, theme: Theme): Sprite {
   );
 }
 
+/**
+ * Símbolo de accesibilidad, un sprite por diámetro (clave `x|D`), que se copia
+ * sobre la esquina de la insignia: aparte, así no multiplica los sprites de
+ * insignia por tinta, rumbo y tamaño. Anclado en el centro de la micro.
+ */
+function accessSprite(diameter: number): Sprite {
+  const { x, y, size } = accessBadgeOrigin(0, 0, diameter);
+  const pad = 1;
+  return sprite(`x|${diameter}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
+    paintAccessSymbol(ctx, pad, pad, size),
+  );
+}
+
 /** Lengüeta: anclada en el borde derecho de la insignia (la estimada no lleva punto en vivo). */
 function tabSprite(vehicle: MapVehicle, theme: Theme): Sprite {
   const gps = vehicle.kind === 'gps';
@@ -316,7 +340,8 @@ export interface VehicleDrawOptions {
 
 /**
  * Pinta los ítems ya recortados, proyectados y ordenados con sortForDraw. Las
- * atenuadas nunca llevan lengüeta; lejos, las del foco van como insignia Ø20.
+ * atenuadas nunca llevan lengüeta; con puntos, las del foco y las con acceso
+ * universal van como insignia Ø20.
  * Cada micro queda en `hits` (vaciada antes por quien llama) en el orden en
  * que se pinta, con lo que ocupa lo dibujado: así el toque sigue al dibujo.
  */
@@ -363,6 +388,10 @@ function drawBadges(
     }
     const s = badgeSprite(item, diameter, theme);
     ctx.drawImage(s.image, Math.round(item.x - s.ax), Math.round(item.y - s.ay), s.w, s.h);
+    if (item.vehicle.universalAccess) {
+      const a = accessSprite(diameter);
+      ctx.drawImage(a.image, Math.round(item.x) - a.ax, Math.round(item.y) - a.ay, a.w, a.h);
+    }
     hits.insert(item.x, item.y, item.vehicle, shapes[item.vehicle.kind], tabEnd);
   }
 }

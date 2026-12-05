@@ -95,11 +95,12 @@ describe('api/stop-arrivals', () => {
       longitude: -73.055,
       licensePlate: 'PRUE10',
       tripId: null,
+      resourceId: 31,
     };
     fetchMock.mockResolvedValueOnce(
       upstreamReply({
         predictions: [
-          { ...prediction, machineId: '00000000-0000-0000-0000-000000000000', resourceId: -1, eventNumber: 0 },
+          { ...prediction, machineId: '00000000-0000-0000-0000-000000000000', eventNumber: 0 },
           { route: { machineId: '00000000-0000-0000-0000-000000000000' }, timeLabel: ['x'], realtime: true },
           { machineId: '00000000-0000-0000-0000-000000000000' },
           'texto suelto',
@@ -112,7 +113,7 @@ describe('api/stop-arrivals', () => {
     const GET = await loadHandler();
     const res = await GET(request('P37520'));
     const text = await res.text();
-    for (const leaked of ['machineId', 'resourceId', 'eventNumber', '00000000-0000', 'icono', 'example.test', 'events']) {
+    for (const leaked of ['machineId', 'eventNumber', '00000000-0000', 'icono', 'example.test', 'events']) {
       expect(text).not.toContain(leaked);
     }
     expect((JSON.parse(text) as { data: unknown }).data).toEqual({

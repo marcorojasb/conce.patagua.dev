@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 const STOP = { id: 'gtfs-stop-20150', name: 'Paradero de prueba' } as unknown as StopWithRoutes;
 
-function liveWith(predictions: Array<{ route: string; inSeconds: number; plate: string }>, now: number) {
+function liveWith(predictions: Array<{ route: string; inSeconds: number; plate: string; resourceId?: number }>, now: number) {
   const parsed = parseStopInfo(
     {
       events: [],
@@ -31,6 +31,7 @@ function liveWith(predictions: Array<{ route: string; inSeconds: number; plate: 
         latitude: -36.9,
         longitude: -73.0,
         licensePlate: p.plate,
+        resourceId: p.resourceId ?? -1,
       })),
     },
     now,
@@ -40,7 +41,7 @@ function liveWith(predictions: Array<{ route: string; inSeconds: number; plate: 
 }
 
 describe('StopIsland', () => {
-  it('marca «AU» la pasada de un bus con acceso universal (201AUR) y lo anuncia', () => {
+  it('pone el símbolo de accesibilidad en la pasada de un bus con acceso universal (201AUR) y lo anuncia', () => {
     const now = Date.now();
     const live = liveWith(
       [
@@ -51,16 +52,23 @@ describe('StopIsland', () => {
     );
     const { container } = render(<StopIsland stop={STOP} paused={false} live={live} onOpen={() => {}} />);
     const passes = container.querySelector('[data-island-passes]')!;
-    expect(passes.querySelectorAll('[data-universal-access]')).toHaveLength(1);
+    expect(passes.querySelectorAll('[data-access-symbol]')).toHaveLength(1);
     // Solo la primera, que es la del servicio 201AUR; la 201 común no lo lleva.
-    expect(passes.textContent).toBe('2012 minAU (acceso universal)·20110 min');
+    expect(passes.textContent).toBe('2012 minAcceso universal·20110 min');
     expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: 201 con acceso universal en 2 min');
   });
 
-  it('sin buses con acceso universal no aparece «AU»', () => {
+  it('también lo pone en un bus de otro servicio que la fuente marca con el recurso 31', () => {
+    const live = liveWith([{ route: '201R', inSeconds: 120, plate: 'PRUE58', resourceId: 31 }], Date.now());
+    const { container } = render(<StopIsland stop={STOP} paused={false} live={live} onOpen={() => {}} />);
+    expect(container.querySelectorAll('[data-access-symbol]')).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: 201 con acceso universal en 2 min');
+  });
+
+  it('sin buses con acceso universal no aparece el símbolo', () => {
     const live = liveWith([{ route: '201R', inSeconds: 120, plate: 'PRUE58' }], Date.now());
     const { container } = render(<StopIsland stop={STOP} paused={false} live={live} onOpen={() => {}} />);
-    expect(container.querySelector('[data-universal-access]')).toBeNull();
+    expect(container.querySelector('[data-access-symbol]')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: 201 en 2 min');
   });
 });

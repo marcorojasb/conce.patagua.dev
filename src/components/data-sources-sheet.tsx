@@ -125,7 +125,7 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes) y la fuente en vivo solo separa los buses de la 201 con acceso universal (201 AU): esos el visor los marca en las llegadas y en el mapa con GPS. Para las demás líneas haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
+      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). El visor los marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
   },
   {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',

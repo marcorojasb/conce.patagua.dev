@@ -15,7 +15,6 @@ import { gpsTooltipLine } from '@/lib/vehicle-labels';
 import {
   departureLabel,
   gpsArrivals,
-  isUniversalAccessService,
   type LiveArrival,
   type LiveServiceMatch,
   type LiveView,
@@ -79,12 +78,12 @@ function toMapVehicle(
     ageMs: number;
     /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera. */
     departure?: string | null;
-    /** Servicio de la fuente: "201AUI" es un bus de la 201 con acceso universal. */
-    service: string;
+    /** Bus con acceso universal según la fuente (isUniversalAccessVehicle). */
+    universalAccess: boolean;
   },
 ): MapVehicle {
   const code = directionCode(route, directionId);
-  const universalAccess = isUniversalAccessService(v.service);
+  const { universalAccess } = v;
   return {
     id: v.id,
     kind: 'gps',
@@ -94,9 +93,9 @@ function toMapVehicle(
     lng: v.lng,
     bearing: v.bearing,
     color: route.color,
-    // La lengüeta lo dice sin abrir el tooltip, como «AU» en Cerca de ti.
-    code: universalAccess ? `${code} AU` : code,
+    code,
     stale: v.ageMs > GPS_STALE_AFTER_MS,
+    universalAccess,
     tooltip: gpsTooltipLine({
       code,
       destination: destinationOf(route, directionId),
@@ -173,7 +172,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
       plate: arrival.plate,
       ageMs: stopAgeMs,
       departure,
-      service: arrival.route,
+      universalAccess: arrival.universalAccess,
     });
     add(vehicle, arrival.plate, stopAgeMs);
   }
