@@ -1,5 +1,12 @@
 name: Sync OSM + GTFS + BusApp data
 
+# Sync diario sin PR: regenera los datasets, corre el mismo chequeo del CI y,
+# si pasa, sube el commit directo a main. Cloudflare (Workers Builds) despliega
+# cada push a main. No usa "Allow GitHub Actions to create and approve pull
+# requests" (está apagado a propósito) ni secretos: solo el GITHUB_TOKEN con
+# contents: write. Si el chequeo falla, los datos nuevos quedan en la rama
+# data/auto-sync para revisarlos y la corrida queda en rojo.
+
 on:
   schedule:
     # 06:30 UTC daily ≈ 03:30 Chile (CLT/CLST). Off-peak for both Overpass
@@ -8,18 +15,21 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Solo probar el sync: no abre el PR con los datos'
+        description: 'Solo probar el sync: no sube los datos a main'
         type: boolean
         default: false
 
 permissions:
   contents: write
-  pull-requests: write
+
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,14 +43,27 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Sync all OSM-backed datasets
-        run: npm run sync:osm
+      - name: Sync OSM-backed datasets
+        id: osm
+        # Los mismos scripts de `sync:osm`, pero cada uno por separado: si un
+        # espejo de Overpass falla para un dataset, los demás siguen. Cada
+        # script aborta sin tocar su archivo si la respuesta viene vacía.
+        continue-on-error: true
+        run: |
+          failed=""
+          for s in $(node -p "require('./package.json').scripts['sync:osm'].match(/sync:[\w-]+/g).join(' ')"); do
+            npm run "$s" || failed="$failed $s"
+          done
+          if [ -n "$failed" ]; then
+            echo "::warning title=OSM::Fallaron:$failed. Esos archivos quedaron como estaban."
+            exit 1
+          fi
 
       - name: Sync BusApp service centers and recharge points
         id: busapp
         # API pública del buscador "Dónde recargar" de mibusapp.cl. Si falla
         # (sitio caído, respuesta degradada), el script no toca el dataset y el
-        # PR sigue con lo demás.
+        # sync sigue con lo demás.
         continue-on-error: true
         run: npm run sync:busapp
 
@@ -58,61 +81,95 @@ jobs:
         # Descarga el GTFS oficial de Gran Concepción y regenera gtfs-*.generated.ts
         # y la grilla de cobertura. Si el feed no cambió, ninguno de esos
         # archivos cambia. Un problema de dtpr.gob.cl (404, 5xx, zip inválido)
-        # deja este paso en rojo pero no bloquea el PR con los datos OSM.
+        # deja este paso en rojo pero no frena los datos OSM.
         continue-on-error: true
         run: npm run sync:gtfs
 
       - name: Discard GTFS output after a failed sync
         if: steps.gtfs.outcome == 'failure'
         run: |
-          echo "::warning title=GTFS DTPR::Falló el sync del GTFS oficial; el PR solo trae los datos OSM."
+          echo "::warning title=GTFS DTPR::Falló el sync del GTFS oficial; solo se suben los demás datos."
           git checkout -- 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts
 
       - name: Detect changes
         id: diff
+        # Los scripts de OSM reescriben la fecha de la cabecera en cada corrida.
+        # Un archivo donde solo cambió esa marca de tiempo se descarta (como hace
+        # scripts/lib/write-generated.ts con el GTFS): así no hay un commit ni
+        # un deploy diario sin datos nuevos.
         run: |
-          if git diff --quiet -- src/data; then
+          ts='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z'
+          for f in $(git diff --name-only -- src/data); do
+            if cmp -s <(git show "HEAD:$f" | sed -E "s/$ts//g") <(sed -E "s/$ts//g" "$f"); then
+              git checkout -- "$f"
+            fi
+          done
+          if [ -z "$(git status --porcelain -- src/data)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No data changes to commit."
+            echo "Sin cambios en los datos." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git diff --stat -- src/data
+            git add -A -- src/data
+            {
+              echo '```'
+              git diff --cached --stat
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Open pull request with refreshed data
-        if: steps.diff.outputs.changed == 'true' && inputs.dry_run != true
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: |
-            data: refresh OSM and GTFS datasets (automated sync)
-          branch: data/auto-sync
-          delete-branch: true
-          title: 'data: refresh OSM and GTFS datasets'
-          body: |
-            Automated nightly sync from OpenStreetMap (Overpass API), Wikidata and
-            the official GTFS of Gran Concepción published by DTPR.
+      - name: Commit refreshed data
+        id: commit
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          OSM_OUTCOME: ${{ steps.osm.outcome }}
+          BUSAPP_OUTCOME: ${{ steps.busapp.outcome }}
+          GTFS_OUTCOME: ${{ steps.gtfs.outcome }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          body="Sync diario automático (.github/workflows/sync-data.yml)."
+          [ "$OSM_OUTCOME" = failure ] && body="$body
+          Falló algún dataset de OSM (ver el log); esos archivos quedaron como estaban."
+          [ "$BUSAPP_OUTCOME" = failure ] && body="$body
+          Falló el sync de puntos de recarga BusApp; el archivo quedó como estaba."
+          [ "$GTFS_OUTCOME" = failure ] && body="$body
+          Falló el sync del GTFS oficial; los archivos GTFS quedaron como estaban."
+          git commit -q -m 'data: refresh OSM and GTFS datasets (automated sync)' -m "$body" -m "$(git diff --cached --stat)"
+          git log -1 --stat
 
-            Refreshed:
-            - `src/data/biotren.generated.ts` (railway=station, operator=EFE)
-            - `src/data/biotren-track.generated.ts` (railway=rail, Dijkstra)
-            - `src/data/terminals.generated.ts` (amenity=bus_station)
-            - `src/data/pois.generated.ts` (hospital, university, college, mall)
-            - `src/data/wikidata.generated.ts` (SPARQL: Q-ids e imágenes)
-            - `src/data/cycleways.generated.ts` (infra ciclista)
-            - `src/data/greenspace.generated.ts` (parques, plazas, reservas)
-            - `src/data/schools.generated.ts` (establecimientos educacionales)
-            - `src/data/busapp-points.generated.ts` (centros de atención y puntos de
-              recarga del pago electrónico, API pública de mibusapp.cl)
-            - `src/data/gtfs-*.generated.ts` (GTFS oficial DTPR: paraderos, recorridos,
-              horarios y pasadas por paradero; solo cambian si cambió el feed)
-            - `src/data/coverage.generated.ts` (grilla de cobertura de paraderos)
+      - name: Check (lo mismo que el CI)
+        id: check
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run check
 
-            Si cambió el GTFS, revisar `GTFS_CONCEPCION_SOURCE` en
-            `gtfs-stops.generated.ts` (versión, vigencia y sha256 del zip).
-            ${{ steps.gtfs.outcome == 'failure' && '**Atención:** en esta corrida falló el sync del GTFS oficial (ver el log de Actions); los archivos GTFS quedaron como estaban.' || '' }}
-            ${{ steps.busapp.outcome == 'failure' && '**Atención:** falló el sync de puntos de recarga BusApp; el archivo quedó como estaba.' || '' }}
+      - name: Push to main
+        # Cloudflare despliega al recibir el push. Si main avanzó mientras
+        # corría el sync, se rebasa el commit de datos encima y se reintenta.
+        if: steps.diff.outputs.changed == 'true' && inputs.dry_run != true && github.ref == 'refs/heads/main'
+        run: |
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Datos subidos a main: $(git rev-parse --short HEAD)." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          exit 1
 
-            Review the diff: if it looks reasonable, merge and Cloudflare will redeploy.
-          labels: |
-            data
-            automated
+      - name: Keep the data on a branch for review
+        # El chequeo falló o no se pudo subir a main: los datos nuevos quedan
+        # en data/auto-sync (se reemplaza en cada corrida que falla) y la
+        # corrida queda en rojo, con lo que GitHub avisa por correo.
+        if: failure() && steps.commit.outcome == 'success' && inputs.dry_run != true && github.ref == 'refs/heads/main'
+        run: |
+          git push --force origin HEAD:refs/heads/data/auto-sync
+          echo "::error title=Sync de datos::Los datos nuevos no llegaron a main (ver el paso que falló). Quedaron en la rama data/auto-sync."
+
+      - name: Report failed OSM datasets
+        # Lo que sí se sincronizó ya está en main; esto deja la corrida en
+        # rojo para que se note un dataset que lleva días fallando.
+        if: steps.osm.outcome == 'failure'
+        run: |
+          echo "::error title=OSM::Falló al menos un dataset de OSM (ver el paso 'Sync OSM-backed datasets')."
+          exit 1
