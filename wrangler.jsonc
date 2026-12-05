@@ -1,0 +1,19 @@
+// Despliegue en Cloudflare Workers (plan gratis). Ver "Despliegue" en README.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "conce-patagua",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Llena process.env con las variables y secretos del Worker, que es como los
+  // leen los handlers de api/ (TRANSAPP_PHONE_ID, BUSAPP_BALANCE_LOOKUP).
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // /wiki/... y cualquier otra ruta del visor reciben index.html (SPA).
+    "not_found_handling": "single-page-application",
+    // Solo /api/* pasa por el Worker; los archivos del build se sirven directo.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

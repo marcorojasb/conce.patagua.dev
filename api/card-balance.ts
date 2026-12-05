@@ -3,7 +3,7 @@
 // "Consultar saldo", sin login). Hace falta pasar por aquí porque ese sitio no
 // manda cabecera CORS.
 //
-// APAGADA por defecto: solo consulta con BUSAPP_BALANCE_LOOKUP=1 en Vercel. No
+// APAGADA por defecto: solo consulta con BUSAPP_BALANCE_LOOKUP=1 en el Worker. No
 // es una API publicada para terceros (los términos de BusApp autorizan el uso
 // personal) y el número de tarjeta es un dato personal (Ley 21.719): activarla
 // es decisión de quien administra el sitio, idealmente con permiso de
