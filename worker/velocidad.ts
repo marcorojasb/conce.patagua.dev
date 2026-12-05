@@ -27,6 +27,8 @@ const TIMEOUT_MS = 5_000;
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
 const VERSION = /^[0-9a-f]{6,40}$/;
 const MAX_KMH = 120;
+// Motivo de una consulta fallida a la fuente, como lo cuenta el recolector.
+const FAILURE_REASON = /^(?:timeout|network|unreadable|other|http_\d{3})$/;
 
 export interface SpeedsBody {
   network: string;
@@ -45,6 +47,8 @@ export interface CycleSummary {
   vehicles: number;
   traversals: number;
   segments: number;
+  /** Consultas fallidas por motivo ("http_403", "timeout"…). */
+  errors: Record<string, number>;
 }
 
 export interface StatusBody {
@@ -102,6 +106,15 @@ function count(value: unknown): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
+function failures(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(value)) return out;
+  for (const [reason, n] of Object.entries(value)) {
+    if (FAILURE_REASON.test(reason) && count(n) > 0) out[reason] = count(n);
+  }
+  return out;
+}
+
 function isoOrNull(value: unknown): string | null {
   return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
 }
@@ -122,6 +135,7 @@ export function readStatus(raw: unknown): StatusBody | null {
             vehicles: count(s.vehicles),
             traversals: count(s.traversals),
             segments: count(s.segments),
+            errors: failures(s.errors),
           }
         : null,
     windowCycles: count(raw.windowCycles),
