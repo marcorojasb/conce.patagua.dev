@@ -1,20 +1,25 @@
-import { useMemo } from 'react';
-import { Footprints, Locate, LocateFixed, MapPin, X } from 'lucide-react';
+import { useId, useMemo, type ReactNode } from 'react';
+import { ChevronDown, Footprints, Locate, LocateFixed, MapPin, Radio, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { List, ListRow, ListRowText } from '@/components/ui/list';
+import { List, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
-import { ROUTE_TYPES } from '@/data/routes';
-import { busPaymentPhase } from '@/lib/bus-payment';
-import { routeFare } from '@/lib/fares';
+import { useClock } from '@/hooks/use-clock';
+import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
+import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
+import { routeFare, type Fare } from '@/lib/fares';
+import { walkingMinutes } from '@/lib/nearby';
 import { nearestStop } from '@/lib/nearest-stop';
-import { plannerPoolLabel } from '@/lib/planner';
-import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
+import { directionCode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
+import { plannerNextLabel } from '@/lib/stop-service-labels';
+import { nextPassOf } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
+import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
 
 /** Hasta dónde un paradero sirve para nombrar el punto ("Cerca de …"). */
@@ -25,7 +30,7 @@ export function PlannerPanel({
   a,
   b,
   pick,
-  matches,
+  plan,
   searchAll,
   onSearchAllChange,
   linesOnMap,
@@ -34,6 +39,9 @@ export function PlannerPanel({
   onCancelPick,
   onClear,
   onSelectRoute,
+  onSelectStop,
+  openTrip,
+  onOpenTripChange,
   midpoint,
   midpointLoading,
   midpointError,
@@ -41,6 +49,7 @@ export function PlannerPanel({
   onClearMidpoint,
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
+  const { trips, oppositeOnly } = plan;
   return (
     <div className="min-w-0 space-y-3">
       <div className="space-y-1">
@@ -72,43 +81,35 @@ export function PlannerPanel({
       {!a || !b ? (
         <p className="text-[12px] leading-snug text-muted-foreground">
           Elige el origen (A) y el destino (B) tocando el mapa: aquí aparecen los recorridos que
-          pasan a 400 m o menos de los dos.
+          van de A a B, en el sentido que sirve, subiendo y bajando a 400 m o menos.
         </p>
       ) : (
         <>
           <section aria-label="Recorridos que sirven">
-            <MatchesHeader
-              count={matches.length}
+            <TripsHeader
+              count={trips.length}
+              opposite={oppositeOnly.length}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
               onSearchAllChange={onSearchAllChange}
             />
-            {matches.length > 0 && (
+            {trips.length > 0 && (
               <>
                 <List className="-mt-1">
-                  {matches.slice(0, MAX_LISTED).map((m) => {
-                    // Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha.
-                    const fare = routeFare(m.route, phase).value;
-                    return (
-                      <ListRow key={m.route.id} onClick={() => onSelectRoute(m.route.id)} data-planner-match={m.route.id}>
-                        <RouteBadge code={routePillCode(m.route)} color={m.route.color} />
-                        <ListRowText title={routeShortName(m.route)}>
-                          <span className="truncate">
-                            {ROUTE_TYPES[m.route.type].short} · A {Math.round(m.originDistance)} m · B{' '}
-                            {Math.round(m.destinationDistance)} m
-                          </span>
-                        </ListRowText>
-                        {fare.startsWith('$') && (
-                          <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
-                            {fare}
-                          </span>
-                        )}
-                      </ListRow>
-                    );
-                  })}
+                  {trips.slice(0, MAX_LISTED).map((trip) => (
+                    <TripRow
+                      key={trip.route.id}
+                      trip={trip}
+                      phase={phase}
+                      open={openTrip === trip.route.id}
+                      onToggle={() => onOpenTripChange(openTrip === trip.route.id ? null : trip.route.id)}
+                      onSelectRoute={onSelectRoute}
+                      onSelectStop={onSelectStop}
+                    />
+                  ))}
                 </List>
-                {matches.length > MAX_LISTED && (
-                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {matches.length - MAX_LISTED} más</p>
+                {trips.length > MAX_LISTED && (
+                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
                 )}
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
                   Pasaje adulto de una micro, sin transbordo: si combinas, pagas cada una.
@@ -128,6 +129,151 @@ export function PlannerPanel({
       )}
     </div>
   );
+}
+
+/** «sube a 40 m de A · baja a 0 m de B · 12 paradas». */
+function tripSummary(trip: PlannedTrip): string {
+  const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
+  return `sube a ${Math.round(trip.boardMeters)} m de A · baja a ${Math.round(trip.alightMeters)} m de B · ${stops}`;
+}
+
+/** Kilómetros con coma decimal: «4,3 km». */
+function formatKm(km: number): string {
+  return `${km.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
+}
+
+function TripRow({
+  trip,
+  phase,
+  open,
+  onToggle,
+  onSelectRoute,
+  onSelectStop,
+}: {
+  trip: PlannedTrip;
+  phase: BusPaymentPhase;
+  open: boolean;
+  onToggle: () => void;
+  onSelectRoute: PlannerPanelProps['onSelectRoute'];
+  onSelectStop: PlannerPanelProps['onSelectStop'];
+}) {
+  const passId = useId();
+  const { route } = trip;
+  const fare = routeFare(route, phase);
+  return (
+    <li data-planner-match={route.id} data-planner-direction={trip.directionKey}>
+      {/* Toda la fila abre el pase; ir a la ficha del recorrido es una acción del pase. */}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={open ? passId : undefined}
+        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-0"
+      >
+        <RouteBadge code={directionCode(route, trip.directionId)} color={route.color} />
+        {/* El resumen puede ir en dos líneas: las paradas no se cortan detrás de la tarifa. */}
+        <ListRowText title={`hacia ${trip.destination}`}>
+          <span className="min-w-0">{tripSummary(trip)}</span>
+        </ListRowText>
+        {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
+        {fare.value.startsWith('$') && (
+          <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
+            {fare.value}
+          </span>
+        )}
+        <ChevronDown
+          aria-hidden
+          className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
+        />
+      </button>
+      {open && (
+        <TripPass id={passId} trip={trip} fare={fare} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+      )}
+    </li>
+  );
+}
+
+/**
+ * Pase de un viaje: dónde subir y bajar, cuánto recorre, la próxima pasada
+ * por la subida con su fuente y la tarifa. Sin minutos de viaje en micro (el
+ * programa no los trae fiables) ni transbordos.
+ */
+function TripPass({
+  id,
+  trip,
+  fare,
+  onSelectRoute,
+  onSelectStop,
+}: {
+  id: string;
+  trip: PlannedTrip;
+  fare: Fare;
+  onSelectRoute: PlannerPanelProps['onSelectRoute'];
+  onSelectStop: PlannerPanelProps['onSelectStop'];
+}) {
+  const { route, board, alight } = trip;
+  const next = useNextPass(trip);
+  const live = liveStopCode(board.id) != null && !onlyUntrackedLines([route]);
+  const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
+  return (
+    <div id={id} className="space-y-2 pb-3" data-planner-pass={route.id}>
+      <dl className="divide-y text-sm">
+        <PassRow label="Sube en">
+          {board.name}
+          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
+        </PassRow>
+        <PassRow label="Baja en">{alight.name}</PassRow>
+        <PassRow label="Trayecto">
+          {stops} · {formatKm(trip.km)}
+        </PassRow>
+        <PassRow label="Próxima">
+          <span data-planner-next>{next}</span>
+        </PassRow>
+        <PassRow label="Tarifa">
+          {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
+        </PassRow>
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
+        <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
+          {live ? <Radio className="size-3.5 shrink-0" /> : <MapPin className="size-3.5 shrink-0" />}
+          <span className="truncate">
+            {live ? `Llegadas en vivo en ${board.name}` : `Ver ${route.type === 'biotren' ? 'la estación' : 'el paradero'} ${board.name}`}
+          </span>
+        </Button>
+        <Button type="button" size="sm" variant="ghost" className="px-2" onClick={() => onSelectRoute(route.id, trip.directionId ?? undefined)}>
+          Ver el recorrido
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PassRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1.5">
+      <dt className="shrink-0 text-[12px] text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right text-[13px] tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+/** Reloj del pase: la próxima pasada sigue a la hora mientras está abierto. */
+const PASS_CLOCK_MS = 30_000;
+
+/** «cada ~6 min según el programa», «08:35 · lista del operador», …, con las fuentes de la ficha de paradero. */
+function useNextPass(trip: PlannedTrip): string {
+  const { route, board } = trip;
+  // Las ventanas del programa solo existen para paraderos del GTFS con micros del GTFS.
+  const windows = useStopServiceWindows(board.id.startsWith('gtfs-stop-') && route.id.startsWith('gtfs-route-') ? board.id : null);
+  const now = useClock(PASS_CLOCK_MS);
+  return useMemo(() => {
+    if (windows.loading) return 'Cargando…';
+    if (windows.error) return 'No se pudo cargar el horario';
+    const direction = trip.directionId == null ? (trip.directionKey as 'forward' | 'reverse') : { directionId: trip.directionId };
+    const service = nextPassOf({ stopId: board.id, routes: [route], windows: windows.windows, now: new Date(now) }, route, direction);
+    return service ? plannerNextLabel(service, route.type) : 'Sin horario publicado para hoy ni mañana';
+  }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
 /** "Cerca de {paradero} · 120 m"; sin paradero a 300 m, las coordenadas (detail null). */
@@ -234,13 +380,16 @@ function PointRow({
   );
 }
 
-function MatchesHeader({
+function TripsHeader({
   count,
+  opposite,
   searchAll,
   linesOnMap,
   onSearchAllChange,
 }: {
   count: number;
+  /** Pasan cerca de A y de B, pero solo en el otro sentido. */
+  opposite: number;
   searchAll: boolean;
   linesOnMap: number;
   onSearchAllChange: (value: boolean) => void;
@@ -255,26 +404,31 @@ function MatchesHeader({
       {searchAll ? 'Solo las del mapa' : 'Buscar en todas'}
     </button>
   );
+  const oppositeLine = opposite > 0 && <span data-planner-opposite>{oppositeOnlySentence(opposite)}</span>;
   if (count === 0) {
     return (
       <Notice className="mb-2">
         <span>
           {searchAll
-            ? 'Ningún recorrido pasa a 400 m o menos de A y B.'
+            ? 'Ningún recorrido va de A a B subiendo y bajando a 400 m o menos.'
             : linesOnMap === 0
               ? 'No tienes líneas en el mapa'
-              : `Sin coincidencias en ${pool}`}
+              : `Ninguno va de A a B en ${pool}`}
         </span>{' '}
         {!searchAll && <>· {toggle}</>}
+        {oppositeLine && <span className="block">{oppositeLine}</span>}
       </Notice>
     );
   }
   return (
-    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-      <span>
-        {count} {count === 1 ? 'recorrido pasa' : 'recorridos pasan'} cerca de A y B · en {pool}
-      </span>
-      {toggle}
+    <div className="mb-1.5 space-y-0.5 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span>
+          {count} {count === 1 ? 'recorrido va' : 'recorridos van'} de A a B · en {pool}
+        </span>
+        {toggle}
+      </div>
+      {oppositeLine && <p>{oppositeLine}</p>}
     </div>
   );
 }

@@ -175,6 +175,7 @@ export default function App() {
     networkIds,
     routesVersion,
     onSelectRoute: onSelectRouteFromList,
+    onSelectStop: onSelectStopFromList,
     onNotice: pushNotice,
   });
   const plannerOnMap = useMemo(

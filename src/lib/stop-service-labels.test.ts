@@ -5,6 +5,7 @@ import {
   isApproxPass,
   lastServiceDetail,
   nextServiceDetail,
+  plannerNextLabel,
   scheduledHoursSentence,
   SERVICE_DAY_HOURS,
   serviceDayHour,
@@ -49,6 +50,36 @@ describe('rótulos de las horas del paradero', () => {
     expect(nextServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('última pasada del día');
     expect(nextServiceDetail(service({ headwayMin: 10 }), 'micro')).toBe('en servicio · intervalo según el programa');
     expect(lastServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('según el programa');
+  });
+});
+
+describe('«Próxima» del pase del planificador', () => {
+  it('del programa: el intervalo dentro de la ventana, y hora solo en la primera y la última', () => {
+    expect(plannerNextLabel(service({ headwayMin: 6, passesInDay: 140 }), 'micro')).toBe('cada ~6 min según el programa');
+    expect(plannerNextLabel(service({ scheduledMin: 348, windowEdge: 'first' }), 'micro')).toBe(
+      '05:48 · primera pasada del día, según el programa',
+    );
+    expect(plannerNextLabel(service({ scheduledMin: 1428, windowEdge: 'last' }), 'micro')).toBe(
+      '23:48 · última pasada del día, según el programa',
+    );
+    expect(plannerNextLabel(service({ scheduledMin: 1440 + 348, minutesUntil: 408, windowEdge: 'first' }), 'micro')).toBe(
+      'mañana 05:48 · primera pasada del día, según el programa',
+    );
+  });
+
+  it('sin cifras de salidas ni minutos de viaje', () => {
+    const label = plannerNextLabel(service({ headwayMin: 6, passesInDay: 140 }), 'micro');
+    expect(label).not.toMatch(/140|salidas|viaje/);
+  });
+
+  it('la lista del operador y el itinerario EFE, con «paso aprox.» fuera de la cabecera', () => {
+    expect(plannerNextLabel(service({ scheduledMin: 515, source: 'static-trips' }), 'micro')).toBe('08:35 · lista del operador');
+    expect(
+      plannerNextLabel(service({ scheduledMin: 521, source: 'static-trips', origin: { name: 'Coronel', departureMin: 475 } }), 'biotren'),
+    ).toBe('08:41 · itinerario EFE, paso aprox.');
+    expect(plannerNextLabel(service({ scheduledMin: 521, source: 'static-frequency' }), 'biotren')).toBe(
+      '08:41 · estimada según frecuencia publicada, paso aprox.',
+    );
   });
 });
 

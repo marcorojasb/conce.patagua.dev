@@ -43,6 +43,23 @@ export function nextServiceDetail(service: NextStopService, routeType: RouteType
   return service.headwayMin ? 'en servicio · intervalo según el programa' : 'aprox.';
 }
 
+/**
+ * «Próxima» del pase del planificador, en una línea y con su fuente: «cada ~6
+ * min según el programa», «08:35 · lista del operador», «08:41 · itinerario
+ * EFE, paso aprox.». Del programa solo se da hora en la primera y la última
+ * pasada del día, que vienen tal cual del GTFS.
+ */
+export function plannerNextLabel(service: NextStopService, routeType: RouteTypeId | undefined): string {
+  const tomorrow = service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana ' : '';
+  const clock = `${tomorrow}${formatServiceClock(service.scheduledMin)}`;
+  if (service.source === 'gtfs-window') {
+    if (service.windowEdge === 'first') return `${clock} · primera pasada del día, según el programa`;
+    if (service.windowEdge === 'last') return `${clock} · última pasada del día, según el programa`;
+    return service.headwayMin ? `cada ~${service.headwayMin} min según el programa` : 'según el programa';
+  }
+  return `${clock} · ${publishedSource(service, routeType)}${isApproxPass(service) ? ', paso aprox.' : ''}`;
+}
+
 /** Segunda línea de «Últimas de hoy». */
 export function lastServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
   return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType);
