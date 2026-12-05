@@ -8,7 +8,7 @@ Visor open source del transporte público del Gran Concepción, Chile: Biotrén,
 - Tailwind CSS + shadcn/ui (Radix primitives) — configuración en `components.json`
 - react-leaflet / Leaflet para el mapa, sobre un mapa base vectorial (MapLibre GL + teselas de OpenFreeMap)
 - Vitest para tests
-- Desplegado en Cloudflare Workers, plan gratis (ver `wrangler.jsonc` y "Despliegue"); `vercel.json` queda solo hasta pasar el dominio
+- Desplegado en Cloudflare Workers, plan gratis (ver `wrangler.jsonc` y "Despliegue")
 
 ## Qué se ve al entrar
 
@@ -26,7 +26,7 @@ Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y des
 - `src/data/*.ts` (sin `.generated`) — datos curados a mano (`routes.ts`, `bus-lines.ts`, `interurban-corridors.ts`, `static-service-patterns.ts`, `operator-timetables.ts` con las salidas que vende el operador de la 201 y `fleets.ts` con las flotas oficiales conocidas).
 - `src/lib/` — lógica de dominio (planner, routing, horarios de operación, exportación GeoJSON, calidad de datos).
 - `src/hooks/` — hooks de datos en vivo (calidad del aire vía SINCA, llegadas en vivo al paradero abierto).
-- `api/` — intermediarias de la fuente en vivo, montadas en `/api/*` por el Worker de Cloudflare (`worker/index.ts`): `stop-arrivals.ts` (llegadas al paradero abierto) y `route-vehicles.ts` (micros con GPS por línea y sentido). `_transapp.ts` es lo común a ambas (con `_`, Vercel no lo publicaba como función). Además `card-balance.ts`, el saldo de la tarjeta BusApp, **apagado por defecto** (ver "Tarjeta BusApp").
+- `api/` — intermediarias de la fuente en vivo, montadas en `/api/*` por el Worker de Cloudflare (`worker/index.ts`): `stop-arrivals.ts` (llegadas al paradero abierto) y `route-vehicles.ts` (micros con GPS por línea y sentido). `_transapp.ts` es lo común a ambas. Además `card-balance.ts`, el saldo de la tarjeta BusApp, **apagado por defecto** (ver "Tarjeta BusApp").
 - `src/brand/` — sistema gráfico: geometría del isotipo, logotipo contorneado, ícono de la app, los pictogramas propios de transporte y las piezas para compartir en redes (`share-card.ts`). `npm run brand:build` escribe desde ahí los SVG y PNG de `public/` (íconos de la app, `public/brand/`, tarjeta para redes); una prueba falla si quedaron desactualizados. El manual está en el wiki, en tres partes: `/wiki/sistema-grafico` (marca, color, letra, pictogramas), `/wiki/sistema-grafico-interfaz` (fundamentos y componentes) y `/wiki/sistema-grafico-piezas` (piezas para redes).
 - `scripts/` — scripts de sync/generación de datos y de verificación (`check`).
 
@@ -196,10 +196,10 @@ Al abrir un paradero GTFS, la ficha muestra las micros que vienen a ese paradero
 
 ## Despliegue
 
-Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patagua-dev` (el nombre de `wrangler.jsonc` tiene que ser el mismo del panel):
+Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patagua-dev` (el nombre de `wrangler.jsonc` tiene que ser el mismo del panel), con `conce.patagua.dev` como dominio propio (`routes`, `custom_domain`: Cloudflare maneja el registro DNS y el certificado; no hay un CNAME a mano en la zona `patagua.dev`). La URL `conce-patagua-dev.pteron-landing.workers.dev` sigue activa para probar (`workers_dev: true`).
 
 - **Sitio**: el build de Vite (`dist/`) va como archivos estáticos del Worker. Cloudflare los sirve sin ejecutar código ni contar consultas. Las rutas que no son archivos (`/wiki`, `/wiki/<slug>`) reciben `index.html` (`not_found_handling: single-page-application`) y el router de `src/main.tsx` monta la wiki en el cliente.
-- **API**: solo `/api/*` pasa por `worker/index.ts` (`run_worker_first`), que llama a los mismos handlers de `api/` que usa `npm run dev`. Un método que el handler no exporta es 405 y una ruta desconocida, 404. Cloudflare no guarda en su CDN lo que responde un Worker, así que los GET 200 con `s-maxage` (llegadas, micros por línea) se guardan en la caché del centro de datos (Cache API) por esos segundos: la fuente en vivo recibe las mismas pocas consultas que con la CDN de Vercel.
+- **API**: solo `/api/*` pasa por `worker/index.ts` (`run_worker_first`), que llama a los mismos handlers de `api/` que usa `npm run dev`. Un método que el handler no exporta es 405 y una ruta desconocida, 404. Cloudflare no guarda en su CDN lo que responde un Worker, así que los GET 200 con `s-maxage` (llegadas, micros por línea) se guardan en la caché del centro de datos (Cache API) por esos segundos: la fuente en vivo recibe pocas consultas aunque haya muchos visitantes.
 - **Variables** (Workers & Pages → `conce-patagua-dev` → Settings → Variables and Secrets): `TRANSAPP_PHONE_ID` como secret (sin ella, `/api/stop-arrivals` y `/api/route-vehicles` responden 503) y `BUSAPP_BALANCE_LOOKUP=1` solo si se decide encender el saldo (ver "Tarjeta BusApp"). Los handlers las leen de `process.env`, que Cloudflare llena gracias a `nodejs_compat`. Van en las variables del Worker, no en las de Build (esas solo existen al compilar); `keep_vars` en `wrangler.jsonc` evita que un deploy borre las de texto.
 - **Despliegue continuo**: el Worker está conectado al repo con Workers Builds (build `npm run build`, deploy `npx wrangler deploy`). Cada push a `main` despliega; las otras ramas suben una versión de prueba con su propia URL (`npx wrangler preview`, que exige el bloque `previews` de `wrangler.jsonc`; la prueba no tiene variables ni secrets, así que sus llegadas en vivo responden 503). No hay secretos de Cloudflare en GitHub.
 - **Límites del plan gratis** que importan: 100.000 llamadas al Worker al día (solo `/api/*`; los archivos no cuentan), 10 ms de CPU y 50 consultas salientes por llamada (`route-vehicles` hace hasta 16) y 6 conexiones salientes abiertas a la vez (las demás esperan turno).
@@ -207,4 +207,4 @@ Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patag
 
 El sync diario de datos sigue en GitHub Actions (`.github/workflows/sync-data.yml`): abre un PR, y al juntarlo Cloudflare despliega.
 
-**Cambio desde Vercel** (una vez, en el panel de Cloudflare): 1) Workers & Pages → Create → Import a repository → este repo, rama `main`; 2) cargar `TRANSAPP_PHONE_ID`; 3) probar en `conce-patagua-dev.<cuenta>.workers.dev`; 4) en DNS de `patagua.dev`, borrar el CNAME `conce` que apunta a Vercel y, en el Worker, Settings → Domains & Routes → Add → Custom domain `conce.patagua.dev`; 5) borrar el proyecto de Vercel. Después se borran `vercel.json` y `.vercelignore` (rewrites de `/wiki` y exclusión de las pruebas de `api/`, que en Cloudflare no hacen falta).
+Hasta el 5-12-2026 el sitio estuvo en Vercel; ese día `conce.patagua.dev` pasó al Worker y se borraron `vercel.json` y `.vercelignore`.

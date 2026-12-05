@@ -18,6 +18,11 @@
     // Solo /api/* pasa por el Worker; los archivos del build se sirven directo.
     "run_worker_first": ["/api/*"]
   },
+  // conce.patagua.dev es un dominio propio del Worker (Cloudflare crea el
+  // registro DNS y el certificado). workers_dev va explícito porque, con
+  // `routes`, wrangler lo apagaría solo: la URL workers.dev sirve para probar.
+  "routes": [{ "pattern": "conce.patagua.dev", "custom_domain": true }],
+  "workers_dev": true,
   "observability": { "enabled": true },
   // Las ramas que no son main suben una versión de prueba con `wrangler
   // preview`, que exige este bloque. Vacío: la prueba usa lo de arriba, sin
