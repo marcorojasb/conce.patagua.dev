@@ -11,6 +11,9 @@ import { compareRouteCodes } from './route-labels.ts';
 import { fixedIntervalProgram, peakInTransit } from './schedule-program.ts';
 import type { LatLngTuple, ScheduledTrip, Stop } from '../types/transport.ts';
 
+/** Título del aviso de un sentido sin horario; scripts/validate-generated-data.ts los agrupa por él. */
+export const MISSING_SCHEDULE_TITLE = 'Sentido sin horario';
+
 export type DataQualitySeverity = 'error' | 'warning' | 'info';
 export type DataQualityCategory = 'routes' | 'stops' | 'schedules' | 'geometry' | 'simulation';
 
@@ -141,7 +144,7 @@ export function buildDataQualityReport(): DataQualityReport {
           issues,
           'warning',
           'schedules',
-          'Sentido sin horario',
+          MISSING_SCHEDULE_TITLE,
           `${label} es un sentido del recorrido, pero no tiene horario cargado.`,
           { routeId: route.id },
         );

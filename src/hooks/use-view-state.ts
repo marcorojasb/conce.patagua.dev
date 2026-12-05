@@ -30,6 +30,7 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
 import { distanceMeters } from '@/lib/geo';
 import { getMapViewport, subscribeMapViewport } from '@/lib/map-viewport';
+import { getMyLocation } from '@/lib/my-location';
 import { routePillCode } from '@/lib/route-labels';
 import {
   documentTitle,
@@ -238,6 +239,10 @@ function currentEntryView(): StoredMapView | null {
 }
 
 function viewportNow(): StoredMapView | null {
+  // Mientras el mapa sigue a «Mi ubicación» el encuadre sale de la posición,
+  // que no va al historial (AGENTS.md); arrastrar el mapa apaga el seguimiento.
+  const location = getMyLocation();
+  if (location.status === 'on' && location.follow) return null;
   const viewport = getMapViewport();
   return viewport ? { lat: viewport.center.lat, lng: viewport.center.lng, zoom: viewport.zoom } : null;
 }

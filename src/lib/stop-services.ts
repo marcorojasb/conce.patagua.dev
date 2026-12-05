@@ -23,8 +23,9 @@
 // «Últimas de hoy» (getLastStopServices) da, por recorrido y sentido, la
 // última pasada del día de servicio, con las mismas tres fuentes. «Hoy» es el
 // día de servicio, de 04:00 a 04:00: entre las 00:00 y las 04:00 siguen
-// pendientes las últimas del día anterior, que en el programa llegan hasta
-// las 02:xx; ninguna ventana empieza antes de las 04:00 (las pruebas lo
+// pendientes las últimas del día anterior (24:xx a 27:xx; el programa trae
+// además pasadas sueltas de 28:00 a 34:59 los fines de semana, que aquí se
+// descartan); ninguna ventana empieza antes de las 04:00 (las pruebas lo
 // comprueban con los datos). La pregunta es «¿alcanzo la última?»: desde las
 // 20:00 se listan todas las que faltan; antes, solo las que pasan dentro de
 // 90 min, para no listar de mañana las de la noche.
@@ -37,7 +38,7 @@ import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, type StaticServiceDay } from '@/data/static-service-patterns';
 import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
 import { expandFrequencyWindow } from '@/realtime/static-service-schedules';
-import { chileClock } from '@/lib/chile-time';
+import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { distanceMeters } from '@/lib/geo';
 import type { Route, RouteDirection, ScheduledTrip, Stop } from '@/types/transport';
 
@@ -125,9 +126,18 @@ function operatorRunsDay(routeId: string, direction: RouteDirection, day: number
   );
 }
 
-/** Las ventanas de ese sentido no cuentan ese día: termina en el paradero o va por la lista del operador. */
-function windowSkipped(routeId: string, direction: RouteDirection | undefined, stopId: string, day: number): boolean {
-  return !!direction && (endsAt(direction.stops, stopId) || operatorRunsDay(routeId, direction, day));
+/**
+ * Las ventanas de ese sentido no cuentan ese día: termina en el paradero o va
+ * por la lista del operador (que no corre en festivo: ese día vale el programa).
+ */
+function windowSkipped(
+  routeId: string,
+  direction: RouteDirection | undefined,
+  stopId: string,
+  day: number,
+  holiday: boolean,
+): boolean {
+  return !!direction && (endsAt(direction.stops, stopId) || (!holiday && operatorRunsDay(routeId, direction, day)));
 }
 
 /** Sentidos con lista del operador que salen del paradero, y a qué fracción del recorrido queda. */
@@ -142,9 +152,11 @@ function operatorLegs(route: Route, stopId: string) {
 
 /**
  * Recorridos del paradero que ese día de servicio salen de la lista del
- * operador (la 201 de lunes a viernes): sus pasadas no son las del programa.
+ * operador (la 201 de lunes a viernes, salvo festivo): sus pasadas no son las
+ * del programa.
  */
-export function operatorListRoutesAt(routes: readonly Route[], stopId: string, day: number): Route[] {
+export function operatorListRoutesAt(routes: readonly Route[], stopId: string, day: number, holiday = false): Route[] {
+  if (holiday) return [];
   return routes.filter((route) => operatorLegs(route, stopId).some(({ timetable }) => runsOn(timetable.days, day)));
 }
 
@@ -204,8 +216,9 @@ function patternLegs(route: Route, stopId: string) {
  * Ofrece a `offer` las pasadas por el paradero de las tres fuentes, por
  * recorrido y sentido (`key`: la ventana y la lista que la reemplaza comparten
  * la clave), en minutos desde la medianoche de `day`, de los días `offsets`
- * (-1: lo de ayer que pasa de las 24:00; 1: mañana). Las ventanas no cuentan
- * donde el sentido termina ni el día que va por la lista del operador; de cada
+ * (-1: lo de ayer que pasa de las 24:00; 1: mañana); `holidays`, cuáles de
+ * esos días son festivo. Las ventanas no cuentan donde el sentido termina ni
+ * el día que va por la lista del operador (nunca en festivo); de cada
  * una se ofrece lo que da `windowPasses`, sin enumerar el programa entero si
  * no hace falta. Las salidas de la lista y del itinerario EFE se interpolan
  * hasta el paradero y, fuera de la cabecera, llevan la salida desde ella.
@@ -214,6 +227,7 @@ function eachStopPass(
   { stopId, routes, windows }: StopServicesInput,
   day: number,
   offsets: readonly number[],
+  holidays: ReadonlySet<number>,
   windowPasses: (first: number, last: number, headwayMin: number) => readonly number[],
   offer: (key: string, pass: number, fields: ServiceFields) => void,
 ): void {
@@ -224,7 +238,7 @@ function eachStopPass(
     const offset = offsets.find((o) => dayAt(o) === windowDay);
     if (!route || count <= 0 || offset === undefined) continue;
     const direction = route.directions?.find((d) => d.headsign === headsign);
-    if (windowSkipped(routeId, direction, stopId, windowDay)) continue;
+    if (windowSkipped(routeId, direction, stopId, windowDay, holidays.has(offset))) continue;
     const base = offset * DAY_MIN;
     for (const pass of windowPasses(first + base, last + base, headway)) {
       offer(`${routeId}|${headsign}`, pass, {
@@ -246,9 +260,10 @@ function eachStopPass(
     trips: readonly ScheduledTrip[],
     fraction: number,
     originName: string,
+    operatorList: boolean,
   ) => {
     for (const offset of offsets) {
-      if (!runsOn(days, dayAt(offset))) continue;
+      if (!runsOn(days, dayAt(offset)) || (operatorList && holidays.has(offset))) continue;
       for (const [start, duration] of trips) {
         const departure = start + offset * DAY_MIN;
         offer(key, departure + Math.round(fraction * duration), {
@@ -267,6 +282,7 @@ function eachStopPass(
         timetable.trips,
         fraction,
         timetable.origin,
+        true,
       );
     }
     for (const { pattern, fraction, origin, destination } of patternLegs(route, stopId)) {
@@ -277,6 +293,7 @@ function eachStopPass(
         expandFrequencyWindow(pattern),
         fraction,
         origin,
+        false,
       );
     }
   }
@@ -319,6 +336,7 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
     input,
     day,
     [0],
+    new Set(isChileHoliday(input.now, shift ? -1 : 0) ? [0] : []),
     // Las de después de las 04:00 del día siguiente ya son de mañana.
     (_first, last) => (last < DAY_MIN + SERVICE_DAY_START_MIN ? [last] : []),
     (key, pass, fields) => {
@@ -347,6 +365,7 @@ export function getNextStopServices(input: StopServicesInput & { now: Date; limi
     input,
     day,
     [-1, 0, 1],
+    new Set([-1, 0, 1].filter((offset) => isChileHoliday(input.now, offset))),
     (first, last, headway) => {
       const next = nextFromWindow(first, last, headway, nowMin);
       return next === null ? [] : [next];
@@ -366,12 +385,13 @@ export function getNextStopServices(input: StopServicesInput & { now: Date; limi
 /**
  * Horas del día de servicio `day` con alguna pasada por el paradero, con las
  * fuentes de «Próximas pasadas»: la ventana del programa de la primera a la
- * última y, donde corre ese día, la lista del operador. `hourly[hora]` vale 1
- * o 0, sin contar pasadas; las de después de medianoche caen en las horas 0…3.
+ * última y, donde corre ese día, la lista del operador (en festivo la tira
+ * usa el programa por hora del GTFS, sin pasar por aquí). `hourly[hora]` vale
+ * 1 o 0, sin contar pasadas; las de después de medianoche caen en las horas 0…3.
  */
 export function serviceHoursOfDay(input: StopServicesInput, day: number): number[] {
   const hourly = new Array<number>(24).fill(0);
-  eachStopPass(input, day, [0], windowGrid, (_key, pass) => {
+  eachStopPass(input, day, [0], new Set(), windowGrid, (_key, pass) => {
     if (pass >= SERVICE_DAY_START_MIN && pass < DAY_MIN + SERVICE_DAY_START_MIN) hourly[Math.floor(pass / 60) % 24] = 1;
   });
   return hourly;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chileClock, formatIsoDate } from '@/lib/chile-time';
+import { chileClock, CHILE_WEEKDAY_HOLIDAYS, formatIsoDate, isChileHoliday } from '@/lib/chile-time';
 
 describe('chileClock', () => {
   it('reads Chile wall time when the UTC instant is already the next day (CLST, -03)', () => {
@@ -24,5 +24,23 @@ describe('formatIsoDate', () => {
   it('escribe día-mes-año, con el día sin cero adelante', () => {
     expect(formatIsoDate('2026-12-01')).toBe('1-12-2026');
     expect(formatIsoDate('2025-12-31')).toBe('31-12-2025');
+  });
+});
+
+describe('isChileHoliday', () => {
+  it('usa la fecha de Chile y acepta días de diferencia', () => {
+    // 21:30 del 7-12 en Chile ya es 8-12 en UTC: no es festivo todavía.
+    expect(isChileHoliday(new Date('2026-12-07T21:30:00-03:00'))).toBe(false);
+    expect(isChileHoliday(new Date('2026-12-07T21:30:00-03:00'), 1)).toBe(true);
+    expect(isChileHoliday(new Date('2026-12-09T02:00:00-03:00'), -1)).toBe(true);
+    expect(isChileHoliday(new Date('2026-12-31T12:00:00-03:00'), 1)).toBe(true);
+  });
+
+  it('la lista solo trae días de lunes a viernes, en orden', () => {
+    for (const iso of CHILE_WEEKDAY_HOLIDAYS) {
+      const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();
+      expect(weekday >= 1 && weekday <= 5, iso).toBe(true);
+    }
+    expect([...CHILE_WEEKDAY_HOLIDAYS].sort()).toEqual(CHILE_WEEKDAY_HOLIDAYS);
   });
 });

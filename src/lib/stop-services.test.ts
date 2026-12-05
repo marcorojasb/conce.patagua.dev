@@ -270,6 +270,8 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
     expect(ids(4)).toEqual(['gtfs-route-949']);
     expect(ids(5)).toEqual([]);
     expect(ids(6)).toEqual([]);
+    // En festivo, ningún día va por la lista.
+    expect(operatorListRoutesAt(routes201, STOP, 1, true)).toEqual([]);
   });
 
   // 2026-11-25 es miércoles; en noviembre Chile está en CLST (-03).
@@ -311,6 +313,24 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
       source: 'gtfs-window',
       headwayMin: 10,
     });
+  });
+
+  // 2026-12-08 (martes) es festivo: la lista es de días hábiles y AGENTS.md manda los festivos al programa.
+  it('un festivo de semana sigue con la ventana del programa, y el día hábil siguiente vuelve a la lista', () => {
+    const at = (iso: string) =>
+      getNextStopServices({ stopId: STOP, routes: routes201, windows, now: new Date(iso) }).services.find(
+        (s) => s.routeId === 'gtfs-route-949',
+      );
+    expect(at('2026-12-08T10:30:00-03:00')).toMatchObject({ source: 'gtfs-window' });
+    expect(at('2026-12-09T10:30:00-03:00')).toMatchObject({ source: 'static-trips' });
+    // «Últimas de hoy» del festivo también sale del programa.
+    const lasts = getLastStopServices({
+      stopId: STOP,
+      routes: routes201,
+      windows,
+      now: new Date('2026-12-08T21:30:00-03:00'),
+    });
+    expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({ source: 'gtfs-window' });
   });
 
   it('el viernes después de la última salida de la lista pasa al programa del sábado', () => {

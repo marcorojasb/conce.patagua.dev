@@ -130,8 +130,11 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
     expect(SERVICE_DAY_HOURS[0]).toBe(4);
     expect(SERVICE_DAY_HOURS.slice(-4)).toEqual([0, 1, 2, 3]);
     // 02:30 del martes sigue siendo el lunes; 04:00 ya es martes.
-    expect(serviceDayHour(new Date('2026-05-19T02:30:00-04:00'))).toEqual({ day: 0, hour: 2 });
-    expect(serviceDayHour(new Date('2026-05-19T04:00:00-04:00'))).toEqual({ day: 1, hour: 4 });
+    expect(serviceDayHour(new Date('2026-05-19T02:30:00-04:00'))).toEqual({ day: 0, holiday: false, hour: 2 });
+    expect(serviceDayHour(new Date('2026-05-19T04:00:00-04:00'))).toEqual({ day: 1, holiday: false, hour: 4 });
+    // La madrugada del 9-12 sigue el 8-12, festivo.
+    expect(serviceDayHour(new Date('2026-12-09T02:30:00-03:00'))).toEqual({ day: 1, holiday: true, hour: 2 });
+    expect(serviceDayHour(new Date('2026-12-09T04:00:00-03:00'))).toEqual({ day: 2, holiday: false, hour: 4 });
   });
 
   it('las pasadas de 00 h son el final del día que cruza la medianoche, no su comienzo', () => {
@@ -139,9 +142,9 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
     // El programa trae pasadas a las 00 h y desde las 06 h.
     expect(monday[0]).toBeGreaterThan(0);
     expect(monday.slice(1, 6).every((n) => n === 0)).toBe(true);
-    expect(scheduledHoursSentence(monday)).toBe('Servicio programado de 06 a 00 h');
-    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado de 05 a 02 h');
-    expect(scheduledHoursSentence(day('gtfs-stop-10217', 0))).toBe('Servicio programado de 05 a 23 h');
+    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 06:00 y las 00:59');
+    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 02:59');
+    expect(scheduledHoursSentence(day('gtfs-stop-10217', 0))).toBe('Servicio programado entre las 05:00 y las 23:59');
     expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
   });
 

@@ -756,7 +756,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
     // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
-    if (!text.includes('Servicio programado de 06 a 00 h')) fail(`Expected the service window from 06 to 00 h: ${text}`);
+    if (!text.includes('Servicio programado entre las 06:00 y las 00:59')) fail(`Expected the service window from 06:00 to 00:59: ${text}`);
     if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
     // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
     const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
@@ -799,7 +799,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
     // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
-    if (!text.includes('Servicio programado de 06 a 22 h')) fail(`Expected the weekday window of the operator list and the 201-AU: ${text}`);
+    if (!text.includes('Servicio programado entre las 06:00 y las 22:59')) fail(`Expected the weekday window of the operator list and the 201-AU: ${text}`);
     const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
     const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
     const last = await row201(page, 'Últimas de hoy');
@@ -2443,11 +2443,27 @@ const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
 
 step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que vienen, paradero y Salir desde aquí (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA }, async ({ page, liveStops }) => {
+    const storedView = () =>
+      page.evaluate(() => JSON.stringify((window.history.state as { view?: unknown } | null)?.view ?? null));
+    await page.waitForTimeout(600);
+    const viewBefore = await storedView();
     await page.getByRole('button', { name: 'Mostrar mi ubicación' }).click();
     await visible(page.locator('[data-my-location="on"]'), 'locate button on');
     await visible(page.locator('.my-location-dot'), 'location dot');
     const card = page.locator('[data-nearby-card]');
     await visible(card, '"Cerca de ti" card');
+    // El encuadre que sigue a la ubicación no se guarda en el historial (el vuelo dura cerca de un segundo).
+    const leaked = await page
+      .waitForFunction(
+        (before) => JSON.stringify((window.history.state as { view?: unknown } | null)?.view ?? null) !== before,
+        viewBefore,
+        { timeout: 3_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    if (leaked) fail(`The view framed on the location reached history.state: ${viewBefore} → ${await storedView()}`);
     await visible(card.locator('[data-nearby-recharge]'), 'nearest recharge point');
     if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
     const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');

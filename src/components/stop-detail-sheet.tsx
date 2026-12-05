@@ -399,12 +399,12 @@ function FrequencyBlock({
   windows: StopWindowsState;
   now: number;
 }) {
-  const { day, hour: hourNow } = serviceDayHour(new Date(now));
-  // La 201 de lunes a viernes va por la lista del operador, no por el programa
-  // (que la trae cada 5 min, desde antes y hasta después que la lista): ese
-  // día la tira sale de las mismas fuentes que «Próximas pasadas» y «Últimas
-  // de hoy», para no contradecirlas.
-  const listed = operatorListRoutesAt(routes, stopId, day).map(routePillCode);
+  const { day, holiday, hour: hourNow } = serviceDayHour(new Date(now));
+  // La 201 de lunes a viernes (no festivo) va por la lista del operador, no
+  // por el programa (que la trae cada 5 min, desde antes y hasta después que
+  // la lista): ese día la tira sale de las mismas fuentes que «Próximas
+  // pasadas» y «Últimas de hoy», para no contradecirlas.
+  const listed = operatorListRoutesAt(routes, stopId, day, holiday).map(routePillCode);
   const fromSources = listed.length > 0 && !windows.loading && !windows.error;
   const stopWindows = windows.windows;
   const daySlice = useMemo(
