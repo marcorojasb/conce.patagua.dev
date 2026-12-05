@@ -1,7 +1,7 @@
 // Despliegue en Cloudflare Workers (plan gratis). Ver "Despliegue" en README.md.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "conce-patagua",
+  "name": "conce-patagua-dev",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   // Llena process.env con las variables y secretos del Worker, que es como los
