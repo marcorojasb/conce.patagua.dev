@@ -1,8 +1,10 @@
 // Pieza para compartir de un recorrido (src/brand/share-card.ts) con datos de
 // su ficha que no cambian con el día: código y color de la insignia, los
-// sentidos, el trazado del primer sentido con sus extremos, tarifa adulto,
-// paraderos y largo, y la fuente de cada uno. Nada del horario: depende del
-// día y del programa del GTFS, y una imagen en redes dura más que eso.
+// sentidos, el trazado del primer sentido con sus extremos (rotulados como
+// los letreros, no con el nombre del paradero), tarifa adulto, paraderos y
+// largo, y la fuente de cada uno. Nada del horario: depende del día y del
+// programa del GTFS, y una imagen en redes dura más que eso. La geografía del
+// mapa la suma el diálogo, que se carga aparte.
 
 import type { LineShareCard } from '@/brand/share-card';
 import { FEED_PROGRAM_DATE } from '@/components/route-detail/data-notes';
@@ -18,17 +20,21 @@ export const SHARE_SITE = 'conce.patagua.dev';
 function traceSource(route: Route): string {
   if (route.type === 'biotren') return 'itinerario de EFE y OpenStreetMap';
   if (route.id.startsWith('gtfs-route-')) {
-    return FEED_PROGRAM_DATE ? `GTFS oficial de la DTPR, programa del ${FEED_PROGRAM_DATE}` : 'GTFS oficial de la DTPR';
+    return FEED_PROGRAM_DATE ? `GTFS de la DTPR del ${FEED_PROGRAM_DATE}` : 'GTFS de la DTPR';
   }
   return 'OpenStreetMap y descripción oficial del servicio';
 }
 
-/** De dónde sale la tarifa de routeFare, red por red (las mismas notas de fares.ts). */
+/**
+ * De dónde sale la tarifa de routeFare, red por red (las mismas notas de
+ * fares.ts). Cortas: con el mapa, la fuente entera tiene que caber en dos
+ * renglones del pie (lo prueba route-share-card.test.ts).
+ */
 function fareSource(route: Route): string {
   if (route.type === 'biotren') return 'tarifa de EFE por zona';
-  if (route.network === 'Interurbano Santa Juana') return 'tarifa del servicio licitado (DTPR ELC0007)';
-  if (route.network === 'Interurbano Tomé') return 'tarifa vigente desde el reajuste del 23-02-2025';
-  return 'tarifa urbana vigente desde el 23-02-2025';
+  if (route.network === 'Interurbano Santa Juana') return 'tarifa licitada (DTPR ELC0007)';
+  if (route.network === 'Interurbano Tomé') return 'tarifa del reajuste del 23-02-2025';
+  return 'tarifa urbana del 23-02-2025';
 }
 
 export function routeShareCard(route: Route, now: Date): LineShareCard {
@@ -48,7 +54,7 @@ export function routeShareCard(route: Route, now: Date): LineShareCard {
     name: routeShortName(route),
     directions: directions.slice(0, 2).map((d) => ({ code: d.code, headsign: d.destination })),
     path: path.length > 1 ? path : undefined,
-    ends: stops.length > 1 ? [stops[0].name, stops[stops.length - 1].name] : undefined,
+    ends: drawn ? [drawn.origin ?? directions[1]?.destination ?? '', drawn.destination] : undefined,
     facts,
     link: `${SHARE_SITE}/?route=${encodeURIComponent(route.code)}`,
     source: `${traceSource(route)}${hasFare ? `; ${fareSource(route)}` : ''}.`,

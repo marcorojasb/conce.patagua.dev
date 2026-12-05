@@ -1,14 +1,16 @@
 // Tercera parte del manual de normas gráficas: las piezas para compartir en
 // redes (una por línea y el aviso). Las muestras se dibujan con el mismo
 // código que las arma (src/brand/share-card.ts), con datos de ejemplo: sin
-// datos GTFS.
+// datos GTFS. El mapa de la pieza de línea usa la geografía de OpenStreetMap
+// de las piezas reales (src/data/share-geography.generated.ts).
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   loadShareFonts,
   paintShareCard,
   SHARE_TAGLINE,
   SHARE_FORMATS,
+  SHARE_MAP_COLORS,
   SHARE_MIN_TEXT,
   SHARE_WIDTH,
   shareCardAlt,
@@ -17,6 +19,7 @@ import {
   type ShareCard,
   type ShareFormat,
 } from '@/brand/share-card';
+import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
 
@@ -25,7 +28,7 @@ const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 /** Tinta al 14 %: la pieza es siempre blanca, en los dos temas. */
 const SAFE_ZONE = 'rgb(9 9 11 / 0.14)';
 
-// Línea inventada («EJ») con un trazado esquemático: nada de esto es un recorrido real.
+// Línea inventada («EJ») con un trazado esquemático sobre el mapa de verdad: el recorrido no existe.
 const EXAMPLE_PATH = Array.from({ length: 48 }, (_, i) => {
   const t = i / 47;
   return [-36.84 + 0.07 * t, -73.07 + 0.05 * t + 0.012 * Math.sin(t * 9)] as const;
@@ -41,13 +44,14 @@ const EXAMPLE_LINE: LineShareCard = {
   ],
   path: EXAMPLE_PATH,
   ends: ['Plaza de ejemplo', 'Terminal de ejemplo'],
+  geography: SHARE_GEOGRAPHY,
   facts: [
     { label: 'Tarifa adulto', value: '$580' },
     { label: 'Paraderos', value: '64' },
     { label: 'Largo', value: '21,3 km' },
   ],
   link: 'conce.patagua.dev/?ruta=EJ',
-  source: 'datos de ejemplo para el manual. En una pieza real: GTFS oficial de la DTPR y su fecha.',
+  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
 };
 
 const EXAMPLE_NOTICE: NoticeShareCard = {
@@ -64,6 +68,54 @@ const EXAMPLE_NOTICE: NoticeShareCard = {
   link: 'conce.patagua.dev/wiki',
   source: 'datos de ejemplo. En una pieza real: quién lo anunció (DTPR, Seremitt, operador o EFE) y cuándo.',
 };
+
+/** Muestras de los colores y trazos del mapa de la pieza. */
+function MapRules() {
+  const rows: Array<[string, ReactNode, string]> = [
+    ['Tierra', <span className="block h-4 w-8 rounded-sm border" style={{ background: SHARE_MAP_COLORS.land }} />, 'El fondo del recuadro.'],
+    [
+      'Agua',
+      <span className="block h-4 w-8 rounded-sm" style={{ background: SHARE_MAP_COLORS.water }} />,
+      'Mar, lagunas y ríos: los anchos con su orilla, los demás como una línea.',
+    ],
+    [
+      'Límite comunal',
+      <span className="block h-0 w-8 border-t-2 border-dashed" style={{ borderColor: SHARE_MAP_COLORS.boundary }} />,
+      'Punteado y gris; el agua lo tapa donde sigue un río.',
+    ],
+    [
+      'Lugares',
+      <span className="text-[13px] font-semibold" style={{ color: SHARE_MAP_COLORS.place }}>
+        Penco
+      </span>,
+      'Ciudades y localidades; los barrios, solo si el recuadro muestra menos de 16 km.',
+    ],
+    [
+      'Aguas',
+      <span className="text-[13px] italic" style={{ color: SHARE_MAP_COLORS.waterLabel }}>
+        Río Biobío
+      </span>,
+      'Bahías y el río que más se ve, si queda lugar.',
+    ],
+  ];
+  return (
+    <div className="space-y-2">
+      <p>
+        Los nombres no tapan la línea ni a otro nombre: cada uno prueba varios lugares alrededor de su punto y, si no
+        cabe en ninguno, no va. Un lugar que ya nombra un extremo no se repite.
+      </p>
+      <ul className="divide-y border-y">
+        {rows.map(([name, swatch, rule]) => (
+          <li key={name} className="grid grid-cols-[7rem_4rem_minmax(0,1fr)] items-center gap-3 py-2 text-[13px]">
+            <span className="font-medium">{name}</span>
+            <span aria-hidden>{swatch}</span>
+            <span className="text-muted-foreground">{rule}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** La pieza dibujada a tamaño real en un lienzo, mostrada al ancho de la columna. */
 function SharePreview({ card, format = 'feed', className }: { card: ShareCard; format?: ShareFormat; className?: string }) {
@@ -199,16 +251,19 @@ export default function SistemaGraficoPiezas() {
             </li>
             <li>Un renglón por sentido, con su insignia y el destino.</li>
             <li>
-              El trazado de un sentido, esquemático y sin mapa debajo (no es un plano para orientarse), con el primer y
-              el último paradero.
+              El trazado de un sentido sobre un mapa mínimo para ubicarlo, no para orientarse calle a calle: tierra,
+              mar, lagunas y ríos con los colores del mapa base claro, límites comunales punteados y algunos nombres
+              de lugares. Los extremos llevan el nombre de los letreros, en tinta; los lugares, en gris, y las aguas,
+              en cursiva.
             </li>
             <li>
               Hasta tres cifras que no cambian con el día: tarifa adulto, paraderos y largo. El horario y la
               frecuencia no van, porque dependen del día y del programa del GTFS, y una imagen en redes dura más.
             </li>
-            <li>Al pie, el enlace al recorrido en el visor y la fuente de cada dato.</li>
+            <li>Al pie, el enlace al recorrido en el visor y la fuente de cada dato, con «mapa © OpenStreetMap».</li>
           </ol>
         </div>
+        <MapRules />
         <p>
           En el visor, el botón «Imagen para compartir» de la ficha de cada recorrido arma esta pieza con sus datos
           reales, en publicación o historia, con el texto alternativo listo para copiar.
@@ -272,6 +327,11 @@ export default function SistemaGraficoPiezas() {
           <li>
             La pieza recibe el código, el color de la insignia (<code className="font-mono">pillRouteColor</code> en
             claro) y el trazado ya calculados: el módulo no lee datos GTFS, así esta página no los carga.
+          </li>
+          <li>
+            La geografía del mapa sale de OpenStreetMap con <code className="font-mono">npm run sync:share-geography</code>{' '}
+            (<code className="font-mono">scripts/fetch-share-geography.ts</code>): el mar se arma con la línea de costa,
+            y todo va simplificado a unos 25 a 80 m. La carga el diálogo «Imagen para compartir», aparte del visor.
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,

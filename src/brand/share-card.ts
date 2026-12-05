@@ -7,7 +7,11 @@
 // se corta con «…»; nunca se achica.
 //
 // Sin datos GTFS: quien llama pasa el código, el color de la insignia
-// (pillRouteColor en claro) y el trazado.
+// (pillRouteColor en claro) y el trazado. El mapa debajo del trazado (mar,
+// lagunas, ríos, límites comunales y nombres de lugares) llega aparte en
+// `geography` (src/data/share-geography.generated.ts, de OpenStreetMap), con
+// los colores del mapa base claro; cuando va, la fuente suma
+// «mapa © OpenStreetMap».
 
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
@@ -45,9 +49,11 @@ export interface LineShareCard {
   /** Un renglón por sentido: código de la variante y destino. */
   directions: Array<{ code: string; headsign: string }>;
   /** Trazado de un sentido, [lat, lng]. */
-  path?: ReadonlyArray<readonly [number, number]>;
-  /** Nombres del primer y del último paradero de ese trazado. */
+  path?: ReadonlyArray<SharePoint>;
+  /** De dónde sale y adónde llega ese trazado, como en los letreros. Un nombre vacío no se pone. */
   ends?: readonly [string, string];
+  /** Mapa debajo del trazado. Sin él, el trazado va sobre gris. */
+  geography?: ShareGeography;
   /** Hasta tres cifras. */
   facts: Array<{ label: string; value: string }>;
   link: string;
@@ -71,6 +77,31 @@ export interface NoticeShareCard {
 
 export type ShareCard = LineShareCard | NoticeShareCard;
 
+/** [lat, lng] */
+export type SharePoint = readonly [number, number];
+export type SharePlaceKind = 'city' | 'town' | 'village' | 'neighbourhood' | 'bay';
+
+/** Geografía para el mapa de la pieza de una línea (src/data/share-geography.generated.ts). */
+export interface ShareGeography {
+  /** Lo que cubren los datos: [sur, oeste, norte, este]. */
+  bbox: readonly [number, number, number, number];
+  /** El mar, armado con la costa; las islas van encima. */
+  sea: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  islands: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  /** Lagunas y ríos anchos, cada uno con sus anillos (los de adentro son islotes). */
+  water: ReadonlyArray<ReadonlyArray<ReadonlyArray<SharePoint>>>;
+  rivers: ReadonlyArray<{ name: string; line: ReadonlyArray<SharePoint> }>;
+  /** Límites comunales. */
+  borders: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  /** Ciudades, localidades, barrios y bahías. */
+  places: ReadonlyArray<{ name: string; kind: SharePlaceKind; at: SharePoint }>;
+}
+
+/** Lo que cubrió el mapa de la pieza, [sur, oeste, norte, este], y si llevó geografía. */
+export interface ShareCardLayout {
+  map?: { bounds: readonly [number, number, number, number]; geography: boolean };
+}
+
 const W = SHARE_WIDTH;
 const PAD = 72;
 const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
@@ -78,9 +109,25 @@ const MONO = '"JetBrains Mono", ui-monospace, monospace';
 const INK = BRAND_COLORS.tinta;
 const PAPER = BRAND_COLORS.papel;
 const MUTED = BRAND_COLORS.dominio;
-/** zinc 100 y 200: fondo de cifras y trazado, y la raya sobre la fuente. */
+/** zinc 100 y 200: fondo de la insignia «+N» y la raya sobre la fuente. */
 const PANEL = '#f4f4f5';
 const RULE = '#e4e4e7';
+
+/**
+ * Colores del mapa base claro (BASEMAP_PALETTE.light de src/lib/basemap-style.ts,
+ * que este módulo no importa para no arrastrar MapLibre; lo prueba
+ * route-share-card.test.ts): la pieza y el visor dibujan la misma tierra y la
+ * misma agua.
+ */
+export const SHARE_MAP_COLORS = {
+  land: '#efefef',
+  water: '#d3dbe0',
+  waterLabel: '#5f7686',
+  boundary: '#b4b4b8',
+  place: '#3f3f46',
+  suburb: '#6b6b72',
+} as const;
+const MAP = SHARE_MAP_COLORS;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -213,7 +260,7 @@ function paintHeader(ctx: Ctx, top: number): number {
 function paintFooter(ctx: Ctx, bottom: number, link: string | undefined, source: string): number {
   const measure = (s: string) => ctx.measureText(s).width;
   setFont(ctx, SHARE_MIN_TEXT, 400);
-  const sourceLines = wrapLines(measure, `Fuente: ${source.trim()}`, W - PAD * 2, 2);
+  const sourceLines = wrapLines(measure, `Fuente: ${source}.`, W - PAD * 2, 2);
   const sourceLh = 46;
   let y = bottom - sourceLines.length * sourceLh;
   ctx.fillStyle = MUTED;
@@ -246,52 +293,113 @@ function paintFacts(ctx: Ctx, facts: LineShareCard['facts'], x: number, y: numbe
   }
 }
 
-/** Trazado esquemático dentro de la caja, con los nombres de los extremos. */
-function paintTrace(
-  ctx: Ctx,
-  path: ReadonlyArray<readonly [number, number]>,
-  ends: readonly [string, string] | undefined,
-  color: string,
-  box: { x: number; y: number; w: number; h: number },
-): void {
-  ctx.fillStyle = PANEL;
-  roundRect(ctx, box.x, box.y, box.w, box.h, 24);
+type Box = { x: number; y: number; w: number; h: number };
+type Rect = { x: number; y: number; w: number; h: number };
+
+const overlaps = (a: Rect, b: Rect, gap: number) =>
+  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** Para comparar un lugar con el nombre de un extremo: sin tildes ni mayúsculas. */
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+
+function tracePath(ctx: Ctx, pts: ReadonlyArray<SharePoint>, at: (p: SharePoint) => readonly [number, number], close: boolean): void {
+  pts.forEach((p, i) => (i === 0 ? ctx.moveTo(...at(p)) : ctx.lineTo(...at(p))));
+  if (close) ctx.closePath();
+}
+
+/** Mar, lagunas, ríos y límites comunales, con los colores del mapa base claro. */
+function paintGeography(ctx: Ctx, geo: ShareGeography, at: (p: SharePoint) => readonly [number, number]): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Los límites van primero: el agua tapa los que siguen un río o la costa.
+  ctx.beginPath();
+  for (const line of geo.borders) tracePath(ctx, line, at, false);
+  ctx.setLineDash([12, 10]);
+  ctx.strokeStyle = MAP.boundary;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = MAP.water;
+  ctx.beginPath();
+  for (const ring of geo.sea) tracePath(ctx, ring, at, true);
   ctx.fill();
-  const lat0 = (path.reduce((s, p) => s + p[0], 0) / path.length) * (Math.PI / 180);
-  const pts = path.map(([lat, lng]) => [lng * Math.cos(lat0), -lat] as const);
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
+  ctx.fillStyle = MAP.land;
+  ctx.beginPath();
+  for (const ring of geo.islands) tracePath(ctx, ring, at, true);
+  ctx.fill();
+  ctx.fillStyle = MAP.water;
+  for (const rings of geo.water) {
+    ctx.beginPath();
+    for (const ring of rings) tracePath(ctx, ring, at, true);
+    ctx.fill('evenodd');
+  }
+  ctx.beginPath();
+  for (const river of geo.rivers) tracePath(ctx, river.line, at, false);
+  ctx.strokeStyle = MAP.water;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+}
+
+/**
+ * El mapa de la pieza: el trazado entero dentro del recuadro y, si hay
+ * geografía que cubra el recuadro, el mar, las aguas, los límites y algunos
+ * nombres de lugares alrededor. Los nombres (los extremos primero) buscan
+ * dónde no tapan la línea ni a otro nombre; el que no cabe no va.
+ */
+function paintMap(ctx: Ctx, card: LineShareCard, path: ReadonlyArray<SharePoint>, box: Box): NonNullable<ShareCardLayout['map']> {
+  ctx.save();
+  roundRect(ctx, box.x, box.y, box.w, box.h, 24);
+  ctx.fillStyle = MAP.land;
+  ctx.fill();
+  ctx.clip();
+
+  const cos0 = Math.cos((path.reduce((s, p) => s + p[0], 0) / path.length) * (Math.PI / 180));
+  const xs = path.map((p) => p[1] * cos0);
+  const ys = path.map((p) => -p[0]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const inner = { x: box.x + 48, y: box.y + 64, w: box.w - 96, h: box.h - 128 };
-  const k = Math.min(inner.w / (maxX - minX || 1), inner.h / (maxY - minY || 1));
+  const inner = { x: box.x + 56, y: box.y + 64, w: box.w - 112, h: box.h - 128 };
+  // Una línea muy corta no se agranda más que unos 4 km de ancho de recuadro.
+  const k = Math.min(inner.w / (maxX - minX || 1e-9), inner.h / (maxY - minY || 1e-9), (box.w / 4) * 111.32);
   const ox = inner.x + (inner.w - (maxX - minX) * k) / 2;
   const oy = inner.y + (inner.h - (maxY - minY) * k) / 2;
-  const at = ([x, y]: readonly [number, number]) => [ox + (x - minX) * k, oy + (y - minY) * k] as const;
+  const at = (p: SharePoint) => [ox + (p[1] * cos0 - minX) * k, oy + (-p[0] - minY) * k] as const;
+  const latAt = (py: number) => -((py - oy) / k + minY);
+  const lngAt = (px: number) => ((px - ox) / k + minX) / cos0;
+  const bounds = [latAt(box.y + box.h), lngAt(box.x), latAt(box.y), lngAt(box.x + box.w)] as const;
+  const geo = card.geography;
+  const covered =
+    geo !== undefined && bounds[0] >= geo.bbox[0] && bounds[1] >= geo.bbox[1] && bounds[2] <= geo.bbox[2] && bounds[3] <= geo.bbox[3];
+  if (covered) paintGeography(ctx, geo, at);
+
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const [stroke, width] of [
     [PAPER, 22],
-    [color, 12],
+    [card.line.color, 12],
   ] as const) {
     ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(...at(p)) : ctx.lineTo(...at(p))));
+    tracePath(ctx, path, at, false);
     ctx.strokeStyle = stroke;
     ctx.lineWidth = width;
     ctx.stroke();
   }
-  const measure = (s: string) => ctx.measureText(s).width;
   // Puntos del trazado en pantalla cada ~8 px: los nombres buscan dónde no lo tapan.
   const screen: Array<readonly [number, number]> = [];
-  for (let i = 0; i < pts.length; i++) {
-    const [x1, y1] = at(pts[i]);
+  for (let i = 0; i < path.length; i++) {
+    const [x1, y1] = at(path[i]);
     if (i > 0) {
-      const [x0, y0] = at(pts[i - 1]);
+      const [x0, y0] = at(path[i - 1]);
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 8);
-      for (let k = 1; k < steps; k++) screen.push([x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps]);
+      for (let s = 1; s < steps; s++) screen.push([x0 + ((x1 - x0) * s) / steps, y0 + ((y1 - y0) * s) / steps]);
     }
     screen.push([x1, y1]);
   }
-  const endPoints = [at(pts[0]), at(pts[pts.length - 1])] as const;
+  const endPoints = [at(path[0]), at(path[path.length - 1])] as const;
   for (const [x, y] of endPoints) {
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, Math.PI * 2);
@@ -301,21 +409,37 @@ function paintTrace(
     ctx.strokeStyle = INK;
     ctx.stroke();
   }
-  if (!ends) return;
+
+  const h = SHARE_MIN_TEXT;
+  const measure = (s: string) => ctx.measureText(s).width;
+  const covers = (r: Rect, px: number, py: number, pad: number) => px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
+  const lineCost = (r: Rect) =>
+    screen.filter(([px, py]) => covers(r, px, py, 10)).length + endPoints.filter(([px, py]) => covers(r, px, py, 16)).length * 50;
+  const placed: Rect[] = [];
+  const write = (label: string, r: Rect, color: string, halo: string) => {
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = halo;
+    ctx.strokeText(label, r.x, r.y);
+    ctx.fillStyle = color;
+    ctx.fillText(label, r.x, r.y);
+    placed.push(r);
+  };
+
   // Nombres de los extremos: se prueban ocho lugares para cada uno, entero o
   // cortado, y gana la pareja que menos tapa el trazado, los puntos y el otro
   // nombre. Si un nombre igual taparía la línea, no se pone (el punto queda).
   setFont(ctx, SHARE_MIN_TEXT, 600);
-  const h = SHARE_MIN_TEXT;
-  type Spot = { x: number; y: number; w: number; label: string; cost: number; cut: boolean };
+  const ends = card.ends ?? ['', ''];
+  type Spot = Rect & { label: string; cost: number; cut: boolean };
   const options = endPoints.map(([x, y], i): Spot[] => {
     const name = ends[i];
-    if (!name) return [];
+    if (!name || (i === 0 && plain(name) === plain(ends[1]))) return [];
     // El nombre entero (hasta el ancho de la caja) o cortado a 60 %, si así tapa menos.
     const labels = [...new Set([ellipsize(measure, name, box.w - 40), ellipsize(measure, name, box.w * 0.6)])];
     const above = y - 26 - h;
     const below = y + 26;
-    const spots = labels.flatMap((label) => {
+    return labels.flatMap((label) => {
       const w = measure(label);
       const clampX = (lx: number) => Math.min(Math.max(lx, box.x + 16), box.x + box.w - 16 - w);
       const clampY = (ly: number) => Math.min(Math.max(ly, box.y + 12), box.y + box.h - 12 - h);
@@ -328,41 +452,116 @@ function paintTrace(
         [x + 20 - w, below],
         [x + 26, y - h / 2],
         [x - 26 - w, y - h / 2],
-      ].map(([lx, ly]) => ({ x: clampX(lx), y: clampY(ly), w, label, cost: 0, cut: label !== labels[0] }));
+      ].map(([lx, ly]): Spot => {
+        const spot = { x: clampX(lx), y: clampY(ly), w, h, label, cost: 0, cut: label !== labels[0] };
+        spot.cost = lineCost(spot);
+        return spot;
+      });
     });
-    for (const spot of spots) {
-      const covers = (px: number, py: number, pad: number) =>
-        px >= spot.x - pad && px <= spot.x + spot.w + pad && py >= spot.y - pad && py <= spot.y + h + pad;
-      spot.cost =
-        screen.filter(([px, py]) => covers(px, py, 10)).length + endPoints.filter(([px, py]) => covers(px, py, 16)).length * 50;
-    }
-    return spots;
   });
-  const clash = (a: Spot, b: Spot) => a.x < b.x + b.w + 12 && b.x < a.x + a.w + 12 && a.y < b.y + h + 6 && b.y < a.y + h + 6;
   let best: Array<Spot | null> = [null, null];
   let bestCost = Infinity;
   for (const a of options[0].length ? options[0] : [null]) {
     for (const b of options[1].length ? options[1] : [null]) {
       const cut = (a?.cut ? 2 : 0) + (b?.cut ? 2 : 0);
-      const cost = (a?.cost ?? 0) + (b?.cost ?? 0) + cut + (a && b && clash(a, b) ? 1000 : 0);
+      const cost = (a?.cost ?? 0) + (b?.cost ?? 0) + cut + (a && b && overlaps(a, b, 6) ? 1000 : 0);
       if (cost < bestCost) {
         bestCost = cost;
         best = [a, b];
       }
     }
   }
-  for (const spot of best) {
-    if (!spot || spot.cost > 3) continue;
-    ctx.lineWidth = 10;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = PANEL;
-    ctx.strokeText(spot.label, spot.x, spot.y);
-    ctx.fillStyle = INK;
-    ctx.fillText(spot.label, spot.x, spot.y);
+  for (const spot of best) if (spot && spot.cost <= 3) write(spot.label, spot, INK, MAP.land);
+
+  if (covered) {
+    // Lugares alrededor: primero ciudades y localidades, los barrios solo de
+    // cerca, y las bahías y un río al final. Cada uno prueba varios lugares
+    // alrededor de su punto y va en el primero que no tapa nada.
+    const kmWide = (box.w / k) * 111.32;
+    const room = Math.round((box.w * box.h) / 60_000);
+    const fits = (r: Rect) =>
+      r.x >= box.x + 14 && r.y >= box.y + 12 && r.x + r.w <= box.x + box.w - 14 && r.y + r.h <= box.y + box.h - 12 &&
+      lineCost(r) === 0 && !placed.some((p) => overlaps(p, r, 12));
+    const taken = new Set(ends.filter(Boolean).map(plain));
+    const near = (px: number, py: number) => Math.min(...screen.map(([sx, sy]) => Math.hypot(sx - px, sy - py)));
+    const style: Record<SharePlaceKind, { weight: number; color: string; italic?: boolean }> = {
+      city: { weight: 600, color: MAP.place },
+      town: { weight: 600, color: MAP.place },
+      village: { weight: 500, color: MAP.place },
+      neighbourhood: { weight: 500, color: MAP.suburb },
+      bay: { weight: 500, color: MAP.waterLabel, italic: true },
+    };
+    const rank: Record<SharePlaceKind, number> = { city: 0, town: 1, village: 2, neighbourhood: 3, bay: 4 };
+    const candidates = geo.places
+      .filter((p) => (p.kind === 'neighbourhood' ? kmWide <= 16 : p.kind === 'village' ? kmWide <= 50 : true))
+      .filter((p) => !taken.has(plain(p.name)))
+      .map((p) => ({ ...p, xy: at(p.at) }))
+      .filter(({ xy: [x, y] }) => x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h)
+      .map((p) => ({ ...p, d: near(...p.xy) }))
+      .sort((a, b) => rank[a.kind] - rank[b.kind] || a.d - b.d);
+    let count = 0;
+    for (const p of candidates) {
+      if (count >= room) break;
+      const s = style[p.kind];
+      ctx.font = `${s.italic ? 'italic ' : ''}${s.weight} ${h}px ${SANS}`;
+      const w = measure(p.name);
+      const [x, y] = p.xy;
+      const spots: Array<[number, number]> = [
+        [x - w / 2, y - h / 2],
+        [x - w / 2, y - h - 10],
+        [x - w / 2, y + 10],
+        [x + 12, y - h / 2],
+        [x - 12 - w, y - h / 2],
+        [x + 8, y - h - 6],
+        [x - 8 - w, y - h - 6],
+        [x + 8, y + 6],
+        [x - 8 - w, y + 6],
+      ];
+      const spot = spots.map(([lx, ly]) => ({ x: lx, y: ly, w, h })).find(fits);
+      if (!spot) continue;
+      write(p.name, spot, s.color, p.kind === 'bay' ? MAP.water : MAP.land);
+      count++;
+    }
+    // Un río, el que más se ve, si queda lugar: su nombre sobre algún punto del cauce.
+    if (count < room) {
+      ctx.font = `italic 500 ${h}px ${SANS}`;
+      const visible = new Map<string, Array<readonly [number, number]>>();
+      for (const river of geo.rivers) {
+        const pts = river.line.map(at).filter(([x, y]) => x > box.x + 40 && x < box.x + box.w - 40 && y > box.y + 30 && y < box.y + box.h - 30);
+        visible.set(river.name, [...(visible.get(river.name) ?? []), ...pts]);
+      }
+      const [name, pts] = [...visible].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []];
+      if (name && pts.length >= 4 && !taken.has(plain(name))) {
+        const w = measure(name);
+        const spot = pts.map(([x, y]) => ({ x: x - w / 2, y: y - h / 2, w, h })).find(fits);
+        if (spot) write(name, spot, MAP.waterLabel, MAP.land);
+      }
+    }
   }
+  ctx.restore();
+  return { bounds, geography: covered };
 }
 
-function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: number): void {
+/** Hasta tres cifras en una fila, para el mapa a todo el ancho de la historia. Devuelve el alto. */
+function paintFactsRow(ctx: Ctx, facts: LineShareCard['facts'], x: number, y: number, width: number): number {
+  const measure = (s: string) => ctx.measureText(s).width;
+  const shown = facts.slice(0, 3);
+  if (shown.length === 0) return 0;
+  const gap = 32;
+  const colW = (width - gap * 2) / 3;
+  shown.forEach((fact, i) => {
+    const cx = x + i * (colW + gap);
+    setFont(ctx, SHARE_MIN_TEXT, 400);
+    ctx.fillStyle = MUTED;
+    ctx.fillText(ellipsize(measure, fact.label, colW), cx, y);
+    setFont(ctx, 42, 600);
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(measure, fact.value, colW), cx, y + 46);
+  });
+  return 46 + 54;
+}
+
+function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: number): ShareCardLayout {
   const measure = (s: string) => ctx.measureText(s).width;
   const inner = W - PAD * 2 - 88;
   // Bloque de la línea: el código grande y, a su derecha, el nombre del recorrido.
@@ -392,15 +591,28 @@ function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: numbe
     y += 64 + 16;
   }
 
-  // Trazado a la izquierda y cifras a la derecha; sin trazado, las cifras usan todo el ancho.
+  // Mapa a la izquierda y cifras a la derecha. En la historia, si el trazado
+  // no es alto y angosto, cifras en una fila y el mapa a todo el ancho. Sin
+  // trazado, las cifras usan todo el ancho.
   const areaTop = y + 24;
-  const areaH = bottom - 40 - areaTop;
-  const traceW = 520;
-  const hasTrace = card.path !== undefined && card.path.length > 1 && areaH >= 240;
-  const factsX = hasTrace ? PAD + traceW + 40 : PAD;
-  const factsTop = areaTop + (hasTrace ? 20 : 0);
-  paintFacts(ctx, card.facts, factsX, factsTop, W - PAD - factsX, bottom - 40 - factsTop);
-  if (hasTrace && card.path) paintTrace(ctx, card.path, card.ends, card.line.color, { x: PAD, y: areaTop, w: traceW, h: areaH });
+  const areaBottom = bottom - 40;
+  const path = card.path && card.path.length > 1 ? card.path : null;
+  if (!path || areaBottom - areaTop < 240) {
+    paintFacts(ctx, card.facts, PAD, areaTop, W - PAD * 2, areaBottom - areaTop);
+    return {};
+  }
+  const cos0 = Math.cos((path.reduce((sum, p) => sum + p[0], 0) / path.length) * (Math.PI / 180));
+  const span = (i: 0 | 1, f: number) => (Math.max(...path.map((p) => p[i])) - Math.min(...path.map((p) => p[i]))) * f;
+  const tall = span(0, 1) > span(1, cos0) * 1.2;
+  if (areaBottom - areaTop >= 560 && !tall) {
+    const rowH = paintFactsRow(ctx, card.facts, PAD, areaTop, W - PAD * 2);
+    const mapTop = areaTop + (rowH ? rowH + 36 : 0);
+    return { map: paintMap(ctx, card, path, { x: PAD, y: mapTop, w: W - PAD * 2, h: areaBottom - mapTop }) };
+  }
+  const mapW = 600;
+  const factsX = PAD + mapW + 40;
+  paintFacts(ctx, card.facts, factsX, areaTop + 20, W - PAD - factsX, areaBottom - areaTop - 20);
+  return { map: paintMap(ctx, card, path, { x: PAD, y: areaTop, w: mapW, h: areaBottom - areaTop }) };
 }
 
 function paintNoticeBody(ctx: Ctx, card: NoticeShareCard, top: number, bottom: number): void {
@@ -482,8 +694,18 @@ export function shareCardSize(format: ShareFormat): { width: number; height: num
   return { width: W, height: SHARE_FORMATS[format].height };
 }
 
-/** Dibuja la pieza en un lienzo de shareCardSize(format). Sin fuente no hay pieza. */
-export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 'feed'): void {
+/** La fuente de la pieza, sin punto final; con mapa suma «mapa © OpenStreetMap». */
+function cardSource(card: ShareCard): string {
+  const source = card.source.trim().replace(/\.$/, '');
+  const hasMap = card.kind === 'linea' && card.geography !== undefined && (card.path?.length ?? 0) > 1;
+  return hasMap ? `${source}; mapa © OpenStreetMap` : source;
+}
+
+/**
+ * Dibuja la pieza en un lienzo de shareCardSize(format). Sin fuente no hay
+ * pieza. Devuelve lo que cubrió el mapa, para las pruebas.
+ */
+export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 'feed'): ShareCardLayout {
   if (!card.source.trim()) throw new Error('Una pieza para compartir siempre lleva su fuente.');
   const { height, top, bottom } = SHARE_FORMATS[format];
   ctx.save();
@@ -492,10 +714,11 @@ export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   const contentTop = paintHeader(ctx, top) + 56;
-  const footerTop = paintFooter(ctx, height - bottom, card.link, card.source);
-  if (card.kind === 'linea') paintLineBody(ctx, card, contentTop, footerTop);
-  else paintNoticeBody(ctx, card, contentTop, footerTop);
+  const footerTop = paintFooter(ctx, height - bottom, card.link, cardSource(card));
+  const layout = card.kind === 'linea' ? paintLineBody(ctx, card, contentTop, footerTop) : {};
+  if (card.kind === 'aviso') paintNoticeBody(ctx, card, contentTop, footerTop);
   ctx.restore();
+  return layout;
 }
 
 /** Texto alternativo para pegar al publicar la imagen. */
@@ -511,7 +734,7 @@ export function shareCardAlt(card: ShareCard): string {
     if (card.body.trim()) parts.push(card.body.trim().replace(/\s*\n\s*/g, ' '));
     if (card.when?.trim()) parts.push(`${card.when.trim()}.`);
   }
-  parts.push(`Fuente: ${card.source.trim()}.`, `conce.patagua.dev, ${SHARE_TAGLINE.toLowerCase()}.`);
+  parts.push(`Fuente: ${cardSource(card)}.`, `conce.patagua.dev, ${SHARE_TAGLINE.toLowerCase()}.`);
   return parts.join(' ').replace(/\.\./g, '.');
 }
 
