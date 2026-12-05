@@ -68,9 +68,10 @@ describe('parseRouteVehiclesResponse', () => {
       universalAccess: false,
       electric: false,
     });
-    // resourceId 31: ícono de bus con acceso universal, en la 201 AU y en otra línea.
+    // resourceId 31: ícono de bus con acceso universal, en la 201 AU y en otra línea. PRUE55 es
+    // eléctrica, y las eléctricas del Gran Concepción son de acceso universal.
     expect(vehiclesOf(fixtures.ok, '24M:I').map((v) => [v.plate, v.universalAccess])).toEqual([
-      ['PRUE55', false],
+      ['PRUE55', true],
       ['PRUE56', true],
     ]);
     expect(vehiclesOf(fixtures.ok, '201AUI:I')[0].universalAccess).toBe(true);

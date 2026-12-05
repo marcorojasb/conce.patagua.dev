@@ -132,12 +132,12 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). El visor los marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
+      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
   },
   {
     title: 'Qué micros son eléctricas',
     detail:
-      'El GTFS oficial no lo dice; la fuente en vivo sí lo marca por bus. El visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa. Las estimaciones de Horario no lo saben.',
+      'El GTFS oficial no lo dice; la fuente en vivo tiene un campo por bus, aunque en diciembre de 2026 no venía marcado en ningún bus del Gran Concepción. Cuando venga, el visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa, y también el símbolo de accesibilidad, porque las eléctricas de la zona son de acceso universal. Las estimaciones de Horario no lo saben.',
   },
   {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',

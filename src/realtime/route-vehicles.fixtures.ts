@@ -5,7 +5,7 @@
 // /api/route-vehicles): ningún test consulta la fuente real.
 //
 // - 24F:R (24MF, sentido 1): 2 micros al día, una vieja (4 min) y una vencida (7 min).
-// - 24M:I (24MF, sentido 0): 2 micros al día; PRUE55 eléctrica (isElectric) y PRUE56 con el ícono de bus con acceso universal (resourceId 31).
+// - 24M:I (24MF, sentido 0): 2 micros al día; PRUE55 eléctrica (isElectric, y por eso con acceso universal) y PRUE56 con el ícono de bus con acceso universal (resourceId 31).
 // - 201AUI:I: 1 micro (también con resourceId 31, como en la fuente). 201AUR:R no está: falta en `ok` y `responseFor` lo da sin micros.
 // - 401I:I y 401R:R: la fuente responde sin micros ("sin GPS ahora", como pasa en Tomé).
 // - 411I:I: solo una posición vencida; 411R:R sin micros.
