@@ -38,6 +38,7 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 import { FUTURE_LINE, futureLineColor, MAP_THEME } from '@/lib/map-theme';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 import { VEHICLE_STYLE, type MapLegendProps } from '@/types/ui-contracts';
 import type { PoiCategory, Route, Theme } from '@/types/transport';
@@ -95,7 +96,7 @@ function GroupTitle({ children }: { children: ReactNode }) {
 
 /** Abierta de entrada solo con lugar de sobra: entre 768 y 1024 px tapaba un cuarto del mapa. */
 function isWideDesktop(): boolean {
-  return typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches;
+  return matchesMedia(LG_QUERY, true);
 }
 
 // Las líneas se abren a pedido (abiertas, en el teléfono la leyenda tapaba

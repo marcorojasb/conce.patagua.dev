@@ -3,12 +3,13 @@
 // herramientas. El estado de pantalla vive en el store de navegación; aquí
 // solo se derivan las líneas del mapa, el foco y la fuente de micros.
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { ConceMap } from '@/components/conce-map';
 import { Header } from '@/components/header';
 import { MapHints } from '@/components/map-hints';
 import { MapLayerControl } from '@/components/map-layer-control';
 import { MapLegend } from '@/components/map-legend';
+import { MapOverlayColumn, OverlayItem } from '@/components/map-overlay-column';
 import { MicrosSlot } from '@/components/micros-slot';
 import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
@@ -18,12 +19,13 @@ import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion 
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
-import { useAirQuality } from '@/hooks/use-air-quality';
+import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
-import { useLayerStatus } from '@/hooks/use-layer-status';
-import { useLiveArrivals } from '@/hooks/use-live-arrivals';
+import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
+import { useIsDesktop } from '@/hooks/use-media-query';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
+import { useVehicleSources } from '@/hooks/use-vehicle-sources';
 import {
   LINES_CATALOG,
   findStop,
@@ -33,32 +35,14 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { getMapViewport } from '@/lib/map-viewport';
-import type { SimulationCounting } from '@/lib/micros-meta';
-import {
-  getMyLocation,
-  inGranConcepcion,
-  MY_LOCATION_ERROR_TEXT,
-  subscribeMyLocation,
-  type MyLocationState,
-} from '@/lib/my-location';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
-import { buildApproach } from '@/lib/nearby-approach';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
-import { cn } from '@/lib/utils';
-import type { InvalidRef } from '@/lib/view-state';
 import { hiddenByFilter, linesEqualDefault, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
-import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
-import { gpsVehicleFeed } from '@/realtime/gps-vehicle-feed';
-import { scheduleVehicleFeed } from '@/realtime/schedule-vehicle-feed';
-import { buildSimulationRoutes } from '@/realtime/simulated-vehicles';
-import { useSimulationControl } from '@/realtime/use-simulated-vehicles';
 import type {
   DirectionId,
   LatLng,
-  LoadableLayer,
   MapFocus,
   MapLayersState,
-  MapNotice,
   MapTarget,
   MicrosMode,
   Selection,
@@ -68,100 +52,8 @@ import type {
   ToolId,
 } from '@/types/ui-contracts';
 
-const DESKTOP_QUERY = '(min-width: 768px)';
-const NOTICE_MS = 8_000;
 const EMPTY_IDS = new Set<string>();
 const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
-const NO_RETRIES: Record<LoadableLayer, number> = { coverage: 0, cycleways: 0, greenspace: 0, schools: 0, recharge: 0, future: 0 };
-
-function subscribeDesktop(listener: () => void): () => void {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-
-/** Escritorio (barra lateral acoplada) o móvil (barra lateral como capa sobre el mapa). */
-function useIsDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
-
-const INVALID_NOUN: Record<InvalidRef['kind'], string> = {
-  route: 'el recorrido',
-  stop: 'el paradero',
-  terminal: 'el terminal',
-  poi: 'el lugar',
-  corridor: 'el corredor',
-  project: 'el proyecto',
-  lines: '',
-};
-
-function invalidNoticeText(ref: InvalidRef): string {
-  if (ref.kind !== 'lines') return `No encontramos ${INVALID_NOUN[ref.kind]} «${ref.ref}»`;
-  const count = ref.ref.split(',').length;
-  return count === 1 ? `1 línea del enlace no existe («${ref.ref}»)` : `${count} líneas del enlace no existen`;
-}
-
-/**
- * Avisos sobre el mapa, uno a la vez y por 8 s. Un aviso con "Deshacer"
- * reemplaza a los otros con acción, así nunca queda a la vista un deshacer
- * de un estado que ya cambió. Uno con el mismo texto que el que está a la
- * vista (otro intento de ubicación sin permiso) lo reemplaza: vuelve a contar
- * los 8 s y a anunciarse ahora, no cuando se cierre el primero. Si el mismo
- * texto espera en la cola, se queda solo el nuevo, al final.
- */
-function useNotices() {
-  const [queue, setQueue] = useState<MapNotice[]>([]);
-  const nextId = useRef(0);
-  const push = useCallback((text: string, action?: MapNotice['action']) => {
-    nextId.current += 1;
-    const notice: MapNotice = { id: nextId.current, text, action };
-    setQueue((q) => {
-      const kept = action ? q.filter((n) => !n.action) : q;
-      const rest = kept.filter((n) => n.text !== text);
-      return kept[0]?.text === text ? [notice, ...rest] : [...rest, notice];
-    });
-  }, []);
-  const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);
-  const current = queue[0] ?? null;
-  useEffect(() => {
-    if (!current) return undefined;
-    const id = window.setTimeout(() => setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q)), NOTICE_MS);
-    return () => window.clearTimeout(id);
-  }, [current]);
-  return { notice: current, push, dismiss };
-}
-
-function myLocationOn(): boolean {
-  return getMyLocation().status === 'on';
-}
-
-/**
- * Lo que "Mi ubicación" le dice a la persona fuera del botón: el error (sin
- * permiso, sin señal) como aviso sobre el mapa, y que está fuera del Gran
- * Concepción cuando el mapa no la sigue por eso. Al encenderla se esconde la
- * tarjeta de inicio. Devuelve si está encendida (no cambia con cada posición).
- */
-function useMyLocationNotices(pushNotice: (text: string) => void, hideWelcome: () => void): boolean {
-  useEffect(() => {
-    let prev: MyLocationState = getMyLocation();
-    let warnedSession = 0;
-    return subscribeMyLocation(() => {
-      const next = getMyLocation();
-      if (next.status === 'error' && prev.status !== 'error' && next.error) pushNotice(MY_LOCATION_ERROR_TEXT[next.error]);
-      if (next.status === 'locating' && prev.status !== 'locating') hideWelcome();
-      if (next.fix && next.follow && warnedSession !== next.session && !inGranConcepcion(next.fix.lat, next.fix.lng)) {
-        warnedSession = next.session;
-        pushNotice('Estás fuera del Gran Concepción: el mapa no te sigue');
-      }
-      prev = next;
-    });
-  }, [pushNotice, hideWelcome]);
-  return useSyncExternalStore(subscribeMyLocation, myLocationOn, myLocationOn);
-}
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -174,9 +66,9 @@ export default function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const welcome = useWelcomeCard();
   const hideWelcome = welcome.hide;
-  const notices = useNotices();
+  const notices = useAppNotices(nav.invalid, hideWelcome);
   const pushNotice = notices.push;
-  const locationOn = useMyLocationNotices(pushNotice, hideWelcome);
+  const { locationOn } = notices;
 
   // ── Líneas en el mapa ─────────────────────────────────────────────────────
   const visibleIds = useMemo(() => {
@@ -221,111 +113,21 @@ export default function App() {
   // la URL: saldría la ubicación.
   const nearby = useSyncExternalStore(subscribeNearby, getNearby, getNearby);
   const nearbyOnMap = surfaceOpen ? null : nearby;
-  const nearbyStopsKey = nearbyOnMap?.stops.map((s) => s.stop.id).join(',') ?? '';
-  const approach = useMemo(() => {
-    void routesVersion;
-    if (!nearbyStopsKey || prefs.micros === 'off') return null;
-    // En "Toda la red" todos los recorridos están en el mapa: ninguna micro se esconde por no venir.
-    const onMap = prefs.micros === 'schedule' && prefs.scope === 'all' ? ROUTES.map((r) => r.id) : networkIds;
-    return buildApproach(nearbyStopsKey.split(','), ROUTES, onMap);
-  }, [nearbyStopsKey, prefs.micros, prefs.scope, networkIds, routesVersion]);
 
-  // ── Micros: una sola fuente a la vez ──────────────────────────────────────
-  const vehicleFeed = prefs.micros === 'gps' ? gpsVehicleFeed : prefs.micros === 'schedule' ? scheduleVehicleFeed : null;
-  // La cifra es de lo que el mapa dibuja. "Mis líneas" cuenta las de la red y
-  // del foco: las de los recorridos que pasan por "Cerca de ti" también se
-  // simulan, pero el mapa dibuja solo las que vienen. Con un sentido elegido,
-  // el mapa no dibuja las del otro. Por clave, así el reloj de "Operando
-  // ahora" o elegir otro paradero de las mismas líneas no reinicia el tic.
-  const ownKey = [...new Set([...networkIds, ...(focus?.routeIds ?? [])])].sort().join(',');
-  const hiddenScheduleId =
-    focus?.routeIds.length === 1 && focus.directionId != null ? `${focus.routeIds[0]}#${1 - focus.directionId}` : null;
-  const counting = useMemo<SimulationCounting>(
-    () => ({
-      routeIds: prefs.scope === 'all' ? null : new Set(ownKey.split(',').filter(Boolean)),
-      hiddenScheduleId,
-    }),
-    [prefs.scope, ownKey, hiddenScheduleId],
-  );
-  const simulationKey =
-    prefs.scope === 'all'
-      ? 'all'
-      : [...new Set([...ownKey.split(',').filter(Boolean), ...(approach?.routeIds ?? [])])].sort().join(',');
-  const simulationRoutes = useMemo(() => {
-    void routesVersion;
-    if (simulationKey === 'all') return buildSimulationRoutes(ROUTES);
-    const ids = new Set(simulationKey.split(','));
-    return buildSimulationRoutes(ROUTES.filter((r) => ids.has(r.id)));
-  }, [simulationKey, routesVersion]);
-  const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
-  const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
-  useSimulationControl({
-    enabled: prefs.micros === 'schedule',
-    routes: simulationRoutes,
-    counting,
-    retryKey: scheduleRetryKey,
+  // ── Micros y llegadas en vivo ─────────────────────────────────────────────
+  const { approach, vehicleFeed, gpsRoutes, liveSource, live, onRetrySchedule } = useVehicleSources({
+    micros: prefs.micros,
+    scope: prefs.scope,
+    networkIds,
+    focus,
+    nearbyOnMap,
+    selection: shownSelection,
+    panelOpen: !!panel,
+    routesVersion,
   });
-  // GPS: primero el foco, luego las líneas agregadas más recientemente (el
-  // tope de 16 sentidos deja fuera las más antiguas).
-  const gpsRoutes = useMemo(() => {
-    void routesVersion;
-    const ids = [...(focus?.routeIds ?? []), ...[...networkIds].reverse()];
-    return [...new Set(ids)].flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
-  }, [focus, networkIds, routesVersion]);
-
-  // Llegadas en vivo de un solo paradero: el de la ficha a la vista o, en GPS
-  // con "Cerca de ti" en el mapa, el más cercano (sus llegadas traen las micros
-  // que vienen, de cualquier línea). Nunca de los que solo tocan líneas que la
-  // fuente no sigue (302/304).
-  const liveStop = shownSelection?.kind === 'stop' && !panel ? findStop(shownSelection.id) : null;
-  // Sin ficha abierta, el paradero más cercano de "Cerca de ti": sus llegadas
-  // van en la tarjeta y, en modo GPS, sus micros al mapa.
-  const nearestStopId = nearbyOnMap?.stops[0]?.stop.id ?? null;
-  const liveSource = liveStop ?? (nearestStopId ? findStop(nearestStopId) : null);
-  const liveStopTracked = useMemo(() => {
-    if (!liveSource || routesVersion === 0) return false;
-    return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));
-  }, [liveSource, routesVersion]);
-  const live = useLiveArrivals(liveSource && liveStopTracked ? liveStopCode(liveSource.id) : null);
 
   // ── Capas ─────────────────────────────────────────────────────────────────
-  const coverage = useLayerStatus();
-  const cycleways = useLayerStatus();
-  const greenspace = useLayerStatus();
-  const schools = useLayerStatus();
-  const recharge = useLayerStatus();
-  const future = useLayerStatus();
-  const [retryKeys, setRetryKeys] = useState(NO_RETRIES);
-  const [airRetryKey, setAirRetryKey] = useState(0);
-  const airQuality = useAirQuality(prefs.layers.airQuality, airRetryKey);
-  const layerLoad = useMemo(
-    () => ({
-      coverage: coverage.controls,
-      cycleways: cycleways.controls,
-      greenspace: greenspace.controls,
-      schools: schools.controls,
-      recharge: recharge.controls,
-      future: future.controls,
-    }),
-    [coverage.controls, cycleways.controls, greenspace.controls, schools.controls, recharge.controls, future.controls],
-  );
-  const layerStatus = useMemo(
-    () => ({
-      coverage: coverage.status,
-      cycleways: cycleways.status,
-      greenspace: greenspace.status,
-      schools: schools.status,
-      recharge: recharge.status,
-      future: future.status,
-      airQuality: { stations: airQuality.stations.length, loading: airQuality.loading, error: airQuality.error },
-    }),
-    [coverage.status, cycleways.status, greenspace.status, schools.status, recharge.status, future.status, airQuality],
-  );
-  const onRetryLayer = useCallback((layer: LoadableLayer | 'airQuality') => {
-    if (layer === 'airQuality') setAirRetryKey((k) => k + 1);
-    else setRetryKeys((keys) => ({ ...keys, [layer]: keys[layer] + 1 }));
-  }, []);
-  const onRetryFutureTrace = useCallback(() => onRetryLayer('future'), [onRetryLayer]);
+  const layers = useMapLayerStatuses(prefs.layers.airQuality);
   const onLayersChange = useCallback(
     (patch: Partial<MapLayersState>) => setPrefs((p) => ({ layers: { ...p.layers, ...patch } })),
     [setPrefs],
@@ -483,14 +285,6 @@ export default function App() {
     else openOverlay('sidebar');
   }, [isDesktop, openOverlay]);
 
-  // Avisos de enlaces con referencias que no existen (cada una una vez).
-  const shownInvalid = useRef(0);
-  useEffect(() => {
-    const fresh = nav.invalid.slice(shownInvalid.current);
-    shownInvalid.current = nav.invalid.length;
-    for (const ref of fresh) pushNotice(invalidNoticeText(ref));
-  }, [nav.invalid, pushNotice]);
-
   const chrome = useMemo<SurfaceChrome>(
     () => ({
       onClose: closeSurface,
@@ -581,9 +375,9 @@ export default function App() {
             focus={focus}
             selection={shownSelection}
             layers={prefs.layers}
-            layerLoad={layerLoad}
-            layerRetryKeys={retryKeys}
-            airQuality={airQuality.stations}
+            layerLoad={layers.load}
+            layerRetryKeys={layers.retryKeys}
+            airQuality={layers.airStations}
             vehicleFeed={vehicleFeed}
             vehiclesDense={prefs.micros === 'schedule' && prefs.scope === 'all'}
             planner={plannerOnMap}
@@ -596,67 +390,9 @@ export default function App() {
             onSelect={onMapSelect}
           />
 
-          {/* Columna izquierda sobre el mapa: arriba el control de micros, los
-              avisos y la tarjeta de inicio; abajo la leyenda. Lo de arriba
-              nunca pasa por debajo de la leyenda: si no cabe, se desplaza. La
-              leyenda se apoya sobre la atribución (--sheet-bottom), que en
-              una pantalla angosta ocupa dos líneas y todo el ancho. */}
-          <div className="pointer-events-none absolute bottom-[calc(var(--sheet-bottom)+0.625rem)] left-2 top-2 z-10 flex max-w-[calc(100%-4rem)] flex-col justify-between gap-1.5 md:left-3 md:top-3">
-            <div
-              data-map-overlay="top-left"
-              className="thin-scroll pointer-events-none -m-1 flex min-h-0 shrink flex-col items-start gap-1.5 overflow-y-auto p-1"
-            >
-              <div className="pointer-events-auto max-w-full">
-                <MicrosSlot
-                  mode={prefs.micros}
-                  onModeChange={onModeChange}
-                  scope={prefs.scope}
-                  onScopeChange={onScopeChange}
-                  routes={gpsRoutes}
-                  selectedRouteId={selectedRouteId}
-                  stopLive={liveSource ? live : null}
-                  onOpenLines={onOpenLines}
-                  compact={surfaceOpen && !isDesktop}
-                  nearby={!!approach && approach.onlyNearby.size > 0}
-                  detailCollapsed={gpsDetailCollapsed}
-                  onRetrySchedule={onRetrySchedule}
-                />
-              </div>
-              <div className="pointer-events-auto max-w-full">
-                <MapHints
-                  operatingFilter={operatingHint}
-                  paraderosZoom={paraderosHint}
-                  pick={pickHint}
-                  plannerPoints={plannerPointsHint}
-                  notice={notices.notice}
-                  onDismissNotice={notices.dismiss}
-                />
-              </div>
-              {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
-              {!(surfaceOpen && !isDesktop) && (
-                <div className="pointer-events-auto max-w-full">
-                  <NearbyCard
-                    live={live}
-                    onSelectStop={onSelectStopFromList}
-                    onShowRecharge={onShowRechargePoint}
-                    onPlanFrom={planner.onPlanFrom}
-                  />
-                </div>
-              )}
-              {showWelcome && (
-                <div className="pointer-events-auto max-w-full animate-fade-in">
-                  <WelcomeCard
-                    routeCounts={routeCounts}
-                    stopsCount={GTFS_STOPS.length}
-                    onSearch={onSearch}
-                    onShowStops={onShowStops}
-                    onDismiss={hideWelcome}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className={cn('pointer-events-auto shrink-0 self-start', surfaceOpen && 'hidden sm:block')}>
+          <MapOverlayColumn
+            hideLegendOnPhone={surfaceOpen}
+            legend={
               <MapLegend
                 micros={prefs.micros}
                 layers={prefs.layers}
@@ -665,15 +401,64 @@ export default function App() {
                 nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
               />
-            </div>
-          </div>
+            }
+          >
+            <OverlayItem>
+              <MicrosSlot
+                mode={prefs.micros}
+                onModeChange={onModeChange}
+                scope={prefs.scope}
+                onScopeChange={onScopeChange}
+                routes={gpsRoutes}
+                selectedRouteId={selectedRouteId}
+                stopLive={liveSource ? live : null}
+                onOpenLines={onOpenLines}
+                compact={surfaceOpen && !isDesktop}
+                nearby={!!approach && approach.onlyNearby.size > 0}
+                detailCollapsed={gpsDetailCollapsed}
+                onRetrySchedule={onRetrySchedule}
+              />
+            </OverlayItem>
+            <OverlayItem>
+              <MapHints
+                operatingFilter={operatingHint}
+                paraderosZoom={paraderosHint}
+                pick={pickHint}
+                plannerPoints={plannerPointsHint}
+                notice={notices.notice}
+                onDismissNotice={notices.dismiss}
+              />
+            </OverlayItem>
+            {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
+            {!(surfaceOpen && !isDesktop) && (
+              <OverlayItem>
+                <NearbyCard
+                  live={live}
+                  onSelectStop={onSelectStopFromList}
+                  onShowRecharge={onShowRechargePoint}
+                  onPlanFrom={planner.onPlanFrom}
+                />
+              </OverlayItem>
+            )}
+            {showWelcome && (
+              <OverlayItem className="animate-fade-in">
+                <WelcomeCard
+                  routeCounts={routeCounts}
+                  stopsCount={GTFS_STOPS.length}
+                  onSearch={onSearch}
+                  onShowStops={onShowStops}
+                  onDismiss={hideWelcome}
+                />
+              </OverlayItem>
+            )}
+          </MapOverlayColumn>
 
           <MapLayerControl
             counts={LAYER_COUNTS}
             layers={prefs.layers}
             onLayersChange={onLayersChange}
-            status={layerStatus}
-            onRetry={onRetryLayer}
+            status={layers.status}
+            onRetry={layers.onRetry}
             layersOpen={overlay === 'layers'}
             onLayersOpenChange={onLayersOpenChange}
             onRecenter={onRecenter}
@@ -701,8 +486,8 @@ export default function App() {
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
         onError={closeSurface}
-        futureTraceError={future.status.error != null}
-        onRetryFutureTrace={onRetryFutureTrace}
+        futureTraceError={layers.futureTraceError}
+        onRetryFutureTrace={layers.onRetryFutureTrace}
       />
     </div>
   );

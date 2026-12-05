@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef } from 'react';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { formatHeadway, type DayDepartures, type DirectionView } from '@/components/route-detail/schedule-data';
 import { formatServiceClock } from '@/lib/stop-services';
+import { matchesMedia, REDUCED_MOTION_QUERY, SM_QUERY } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 
@@ -15,9 +16,6 @@ const SOURCE_NOUN: Record<DayDepartures['source'], string> = {
   efe: 'itinerario de\u00a0EFE',
 };
 
-// Desde `sm` la ficha es un panel a la derecha (FloatingInfoPanel): su alto no
-// depende de `data-snap`, que solo mueve la hoja del teléfono.
-const DESKTOP_QUERY = '(min-width: 640px)';
 /** Quietud del alto antes de medir: la hoja móvil crece con una transición de 300 ms. */
 const SETTLE_MS = 150;
 /** Degradado de los bordes de la pestaña (`scroll-fade-y`): lo que queda ahí se ve a medias. */
@@ -96,7 +94,9 @@ export function DeparturesBoard({
     // se espera a que la expandan y a que termine de crecer (su alto real,
     // `data-snap`, no un umbral de píxeles que depende del equipo).
     const sheet = board.closest<HTMLElement>('[data-snap]');
-    const desktop = window.matchMedia(DESKTOP_QUERY);
+    // Desde `sm` la ficha es un panel a la derecha (FloatingInfoPanel): su alto no
+    // depende de `data-snap`, que solo mueve la hoja del teléfono.
+    const desktop = window.matchMedia(SM_QUERY);
     let timer = 0;
     const stop = () => {
       resize.disconnect();
@@ -127,7 +127,7 @@ export function DeparturesBoard({
           ? blockTop - view.top
           : box.top - view.top - head.height - before;
       const panel = board.closest('[data-surface]') ?? board;
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const reduce = matchesMedia(REDUCED_MOTION_QUERY);
       const smooth = !reduce && !smoothlyScrolled.has(panel);
       smoothlyScrolled.add(panel);
       // Solo el viewport de la pestaña: scrollIntoView movería también los

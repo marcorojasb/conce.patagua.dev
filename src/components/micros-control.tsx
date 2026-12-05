@@ -11,7 +11,7 @@
 // chevron que abre el estado completo y el alcance. En escritorio el estado
 // está siempre abierto.
 
-import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, EyeOff, Loader2 } from 'lucide-react';
 import { GpsStatusList } from '@/components/gps-status-list';
 import { VehicleSwatch } from '@/components/map/map-swatches';
@@ -25,43 +25,15 @@ import { formatAge } from '@/realtime/live-arrivals';
 import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
 import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
 import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
+import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
+import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 import type { GpsLineStatus, GpsModeView, MicrosControlProps, MicrosMode, SimulationScope } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
 
-const DESKTOP_QUERY = '(min-width: 768px)';
 /** Bajo 380 px la elegida va sin su muestra: así la cuenta ("5 GPS · 1/5 líneas") no se corta a 360 px. */
 const NARROW_QUERY = '(max-width: 379px)';
-
-// Una suscripción estable por consulta (useSyncExternalStore se resuscribe si cambia).
-const mediaSubscribers = new Map<string, (listener: () => void) => () => void>();
-
-function subscribeMedia(media: string): (listener: () => void) => () => void {
-  let subscribe = mediaSubscribers.get(media);
-  if (!subscribe) {
-    subscribe = (listener) => {
-      const query = window.matchMedia(media);
-      query.addEventListener('change', listener);
-      return () => query.removeEventListener('change', listener);
-    };
-    mediaSubscribers.set(media, subscribe);
-  }
-  return subscribe;
-}
-
-function useMediaQuery(media: string, fallback: boolean): boolean {
-  return useSyncExternalStore(
-    subscribeMedia(media),
-    () => window.matchMedia(media).matches,
-    () => fallback,
-  );
-}
-
-/** Escritorio: el estado siempre abierto y los rótulos completos. */
-function useIsDesktop(): boolean {
-  return useMediaQuery(DESKTOP_QUERY, true);
-}
 
 // El detalle por línea arranca abierto en escritorio y plegado en móvil; en
 // el teléfono el estado completo también arranca plegado. Lo que elija la
@@ -71,7 +43,7 @@ let statusOpenChoice = false;
 
 function initialDetailOpen(): boolean {
   if (detailOpenChoice != null) return detailOpenChoice;
-  return typeof window === 'undefined' || window.matchMedia(DESKTOP_QUERY).matches;
+  return matchesMedia(DESKTOP_QUERY, true);
 }
 
 const SCOPE_OPTIONS: readonly SegmentedOption<SimulationScope>[] = [

@@ -19,12 +19,10 @@ import {
   DEFAULT_VISIBLE_ROUTE_IDS,
   ROUTES,
   ROUTES_BY_ID,
-  STOPS,
   findRoute,
   microRoutesReady,
   useRoutesVersion,
 } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
@@ -51,7 +49,8 @@ import {
   type SurfaceLabels,
 } from '@/lib/view-state';
 import { linesEqualDefault, type LinesCatalog } from '@/lib/visible-lines';
-import type { FlyToTarget, FlyToToken, StopWithRoutes } from '@/types/transport';
+import { findStop } from '@/lib/stop-index';
+import type { FlyToTarget, FlyToToken } from '@/types/transport';
 import type {
   DirectionId,
   Overlay,
@@ -75,25 +74,7 @@ interface NavSnapshot {
 
 // ── Datos para resolver y nombrar ───────────────────────────────────────────
 
-/**
- * Paradero por id: el de un recorrido (con sus recorridos) o, si ninguno
- * dibujado lo toca, el paradero GTFS sin recorridos. Los paraderos GTFS
- * entran a STOPS recién con el chunk de recorridos; GTFS_STOPS ya está.
- */
-export function findStop(id: string): StopWithRoutes | null {
-  const onRoute = STOPS.find((s) => s.id === id);
-  if (onRoute) return onRoute;
-  const paradero = GTFS_STOPS.find((s) => s.id === id);
-  if (!paradero) return null;
-  return {
-    id: paradero.id,
-    name: paradero.name ?? `Paradero ${paradero.sourceId ?? ''}`.trim(),
-    lat: paradero.lat,
-    lng: paradero.lng,
-    ref: paradero.ref,
-    routes: [],
-  };
-}
+export { findStop };
 
 function stopById(id: string): { name: string; lat: number; lng: number; onRoute: boolean } | null {
   const stop = findStop(id);

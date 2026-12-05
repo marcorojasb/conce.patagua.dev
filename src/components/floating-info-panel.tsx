@@ -8,6 +8,7 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
@@ -21,9 +22,6 @@ interface Props extends FloatingInfoPanelProps {
 // inferior con tres alturas en móvil. "←" vuelve a la superficie anterior y
 // "×" al mapa; Escape lo maneja la navegación (use-view-state), no el panel.
 
-// La hoja inferior solo existe bajo `sm`; desde ahí el panel flota a la
-// derecha y el gesto no aplica.
-const DESKTOP_QUERY = '(min-width: 640px)';
 // Umbral de toque de iOS/Android (~10 px): un dedo que se corre un poco al
 // tocar la "×" sigue siendo un toque, no un arrastre.
 const DRAG_START_PX = 12;
@@ -173,7 +171,9 @@ export function FloatingInfoPanel({
   const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     suppressClickRef.current = false;
     if (!event.isPrimary || event.button !== 0 || !sheetRef.current) return;
-    if (window.matchMedia(DESKTOP_QUERY).matches) return;
+    // La hoja inferior solo existe bajo `sm`; desde ahí el panel flota a la
+    // derecha y el gesto no aplica.
+    if (matchesMedia(SM_QUERY)) return;
     if ((event.target as Element).closest('input, textarea, select')) return;
     dragRef.current = {
       pointerId: event.pointerId,
