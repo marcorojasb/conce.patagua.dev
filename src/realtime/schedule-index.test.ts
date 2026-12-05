@@ -3,7 +3,14 @@ import { KNOWN_FLEETS } from '@/data/fleets';
 import { ROUTE_DIRECTION_SCHEDULES } from '@/data/gtfs-schedule.generated';
 import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { peakInTransit } from '@/lib/schedule-program';
-import { capToKnownFleets, loadScheduleIndex, withOperatorTimetables } from '@/realtime/schedule-index';
+import {
+  capToKnownFleets,
+  holidayProgramsOf,
+  loadHolidayPrograms,
+  loadScheduleIndex,
+  scheduleIndexWithHolidays,
+  withOperatorTimetables,
+} from '@/realtime/schedule-index';
 import type { ScheduledTrip } from '@/types/transport';
 
 const SJ_CON = 'gtfs-route-949#0';
@@ -82,5 +89,38 @@ describe('loadScheduleIndex', () => {
     expect(index[SJ_CON][5]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][5]);
     expect(index['bt-l2-coronel-concepcion-weekday'][0].length).toBeGreaterThan(0);
     expect(await loadScheduleIndex()).toBe(index);
+  });
+});
+
+describe('feriados', () => {
+  const index = withOperatorTimetables(ROUTE_DIRECTION_SCHEDULES);
+  const programs = holidayProgramsOf(ROUTE_DIRECTION_SCHEDULES);
+  const TUESDAY = 1;
+
+  it('guarda el programa del GTFS solo de los sentidos con lista del operador', () => {
+    expect(Object.keys(programs).sort()).toEqual([SJ_CON, CON_SJ]);
+    expect(programs[SJ_CON]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON]);
+  });
+
+  it('sin feriado en la semana el índice queda igual, el mismo objeto', () => {
+    expect(scheduleIndexWithHolidays(index, programs, [])).toBe(index);
+  });
+
+  it('el día feriado la 201 vuelve al programa; los demás días y recorridos no cambian', () => {
+    const dated = scheduleIndexWithHolidays(index, programs, [TUESDAY]);
+    for (const key of [SJ_CON, CON_SJ]) {
+      expect(dated[key][TUESDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[key][TUESDAY]);
+      for (const day of [0, 2, 3, 4, 5, 6]) expect(dated[key][day]).toBe(index[key][day]);
+    }
+    expect(dated[SJ_CON][TUESDAY]).toHaveLength(275);
+    expect(dated['gtfs-route-540#0']).toBe(index['gtfs-route-540#0']);
+    // No muta el índice: el martes sigue con la lista del operador.
+    expect(index[SJ_CON][TUESDAY]).toHaveLength(53);
+  });
+
+  it('loadHolidayPrograms sale del mismo chunk', async () => {
+    const loaded = await loadHolidayPrograms();
+    expect(loaded[SJ_CON]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON]);
+    expect(await loadHolidayPrograms()).toBe(loaded);
   });
 });

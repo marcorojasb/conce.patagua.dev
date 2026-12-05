@@ -10,7 +10,7 @@
 // Imports relativos con extensión: scripts/sync-gtfs-official.ts usa
 // `serviceSpansFromTrips` desde Node, sin el alias `@/` de Vite.
 
-import { chileClock } from './chile-time.ts';
+import { chileClock, isChileHoliday } from './chile-time.ts';
 import type { Route, ScheduledTrip, ServiceSpan, ServiceSpans } from '../types/transport.ts';
 
 export const SERVICE_GAP_TOLERANCE_MIN = 60;
@@ -33,15 +33,18 @@ function inSpans(spans: readonly ServiceSpan[] | undefined, minute: number): boo
   return spans?.some(([start, end]) => minute >= start && minute <= end) ?? false;
 }
 
-export function isRouteOperatingAt(route: Pick<Route, 'serviceSpans'>, date: Date): boolean {
+export function isRouteOperatingAt(route: Pick<Route, 'serviceSpans' | 'holidaySpans'>, date: Date): boolean {
   const spans = route.serviceSpans;
   if (!spans) return false;
   const { day, minutes } = chileClock(date);
+  // En feriado, los recorridos con lista del operador van con el programa.
+  const spansOf = (offset: 0 | -1) =>
+    (route.holidaySpans && isChileHoliday(date, offset) ? route.holidaySpans : spans)[(day + offset + 7) % 7];
   // Los viajes de anoche que siguen de madrugada viven en el día anterior
   // con horas sobre 24:00.
-  return inSpans(spans[day], minutes) || inSpans(spans[(day + 6) % 7], minutes + 1440);
+  return inSpans(spansOf(0), minutes) || inSpans(spansOf(-1), minutes + 1440);
 }
 
-export function isRouteOperatingNow(route: Pick<Route, 'serviceSpans'>): boolean {
+export function isRouteOperatingNow(route: Pick<Route, 'serviceSpans' | 'holidaySpans'>): boolean {
   return isRouteOperatingAt(route, new Date());
 }

@@ -152,7 +152,8 @@ function gtfsNote(
         {operatorTimetables.length > 0 && (
           <>
             <p>
-              De lunes a viernes, las salidas son las que vende el operador, no las del GTFS.
+              De lunes a viernes, salvo festivos, las salidas son las que vende el operador, no las
+              del GTFS.
             </p>
             {/* Una página por sentido con el mismo rótulo: el sentido las distingue. */}
             <SourceList

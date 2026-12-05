@@ -16,11 +16,12 @@
 // vienen con el bundle principal. El GTFS es un programa a intervalo fijo que
 // pide más micros que buses: en las líneas con flota conocida
 // (src/data/fleets.ts) sus salidas se ralean hasta caber, y la 201 usa de
-// lunes a viernes la lista del operador (ver src/realtime/schedule-index.ts).
+// lunes a viernes, salvo feriado, la lista del operador (ver
+// src/realtime/schedule-index.ts).
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { simulationCounts, type SimulationCounting } from '@/lib/micros-meta';
-import { capToKnownFleets, loadScheduleIndex } from '@/realtime/schedule-index';
+import { capToKnownFleets, loadHolidayPrograms, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
 import type { RouteSchedule, SimulatedVehicle } from '@/types/transport';
 
@@ -40,17 +41,28 @@ const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, n
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
-let schedules: Record<string, RouteSchedule> | null = null;
-let schedulePromise: Promise<Record<string, RouteSchedule>> | null = null;
+let schedules: SimulationSchedules | null = null;
+let schedulePromise: Promise<SimulationSchedules> | null = null;
 const vehicleListeners = new Set<(vehicles: SimulatedVehicle[]) => void>();
 const statusListeners = new Set<() => void>();
 
-/**
- * Horarios por clave de simulación (`<routeId>#<directionId>` o id de patrón),
- * raleados según la flota donde se conoce.
- */
-export function loadSimulationSchedules(): Promise<Record<string, RouteSchedule>> {
-  schedulePromise ??= loadScheduleIndex().then((index) => capToKnownFleets(index));
+export interface SimulationSchedules {
+  /** Por clave de simulación (`<routeId>#<directionId>` o id de patrón), raleados según la flota donde se conoce. */
+  schedules: Record<string, RouteSchedule>;
+  /** El programa del GTFS de las claves con lista del operador, raleado igual: vale en un feriado. */
+  holidayPrograms: Record<string, RouteSchedule>;
+}
+
+/** Los dos juegos de `computeActiveVehicles`, cargados una vez. */
+export function loadSimulationSchedules(): Promise<SimulationSchedules> {
+  schedulePromise ??= Promise.all([loadScheduleIndex(), loadHolidayPrograms()]).then(([index, programs]) => {
+    // El programa de feriado se ralea con el resto de su flota, como si reemplazara a la lista.
+    const cappedPrograms = capToKnownFleets({ ...index, ...programs });
+    return {
+      schedules: capToKnownFleets(index),
+      holidayPrograms: Object.fromEntries(Object.keys(programs).map((key) => [key, cappedPrograms[key]])),
+    };
+  });
   return schedulePromise;
 }
 
@@ -120,7 +132,9 @@ export function useSimulationControl({ enabled, routes, counting, retryKey = 0 }
     let cancelled = false;
     let timer: number | null = null;
     const tick = () => {
-      if (schedules) publish(computeActiveVehicles(new Date(), routes, schedules), counting);
+      if (schedules) {
+        publish(computeActiveVehicles(new Date(), routes, schedules.schedules, schedules.holidayPrograms), counting);
+      }
     };
     const startTicking = () => {
       if (cancelled || !schedules || timer != null || document.hidden) return;

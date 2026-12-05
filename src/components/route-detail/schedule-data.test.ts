@@ -123,6 +123,11 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     }
   });
 
+  it('la 201 en un feriado de lunes a viernes no tiene lista: vale el programa', () => {
+    const route = routeOf('201');
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true))).toEqual([null, null]);
+  });
+
   it('la 201 sábado y domingo no tiene lista: el programa del GTFS no se lista', () => {
     const route = routeOf('201');
     expect(countsOf(route, SATURDAY)).toEqual([null, null]);

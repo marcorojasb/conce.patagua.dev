@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as routes from '@/data/routes';
 import { isRouteOperatingAt, serviceSpansFromTrips } from '@/lib/operating-hours';
 import type { ScheduledTrip } from '@/types/transport';
 
@@ -69,5 +70,44 @@ describe('isRouteOperatingAt', () => {
 
   it('does not claim service for routes without schedule data', () => {
     expect(isRouteOperatingAt({}, monday('12:00'))).toBe(false);
+  });
+});
+
+describe('isRouteOperatingAt en feriado', () => {
+  // Lista del operador de lunes a viernes de 07:00 a 08:00; el programa del GTFS, de 05:00 a 23:30.
+  const program = serviceSpansFromTrips(week(Object.fromEntries([0, 1, 2, 3, 4].map((d) => [d, [[hhmm('05:00'), 1110]]]))));
+  const route = {
+    serviceSpans: program.map((spans, day) => (day < 5 ? [[hhmm('07:00'), hhmm('08:00')] as [number, number]] : spans)),
+    holidaySpans: program,
+  };
+  // Martes 8-12-2026 es feriado; el 15-12 no. Chile en CLST (-03).
+  const holiday = (time: string) => new Date(`2026-12-08T${time}:00-03:00`);
+  const tuesday = (time: string) => new Date(`2026-12-15T${time}:00-03:00`);
+
+  it('los recorridos con lista del operador van con el programa del GTFS', () => {
+    expect(isRouteOperatingAt(route, tuesday('06:00'))).toBe(false);
+    expect(isRouteOperatingAt(route, holiday('06:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, holiday('22:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, tuesday('22:00'))).toBe(false);
+  });
+
+  it('sin holidaySpans nada cambia', () => {
+    expect(isRouteOperatingAt({ serviceSpans: route.serviceSpans }, holiday('06:00'))).toBe(false);
+  });
+});
+
+describe('la 201 en feriado', () => {
+  beforeAll(async () => {
+    await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
+  });
+
+  it('opera desde la primera salida del programa, antes que la lista del operador', () => {
+    const route = routes.findRoute('201')!.route;
+    expect(route.holidaySpans).toBeDefined();
+    // La lista parte a las 06:15; el programa, antes de las 06:00.
+    expect(isRouteOperatingAt(route, new Date('2026-12-15T06:00:00-03:00'))).toBe(false);
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:00:00-03:00'))).toBe(true);
+    // Sábado sin lista: igual que antes.
+    expect(routes.findRoute('30QE')!.route.holidaySpans).toBeUndefined();
   });
 });

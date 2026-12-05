@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chileClock, CHILE_WEEKDAY_HOLIDAYS, formatIsoDate, isChileHoliday } from '@/lib/chile-time';
+import { chileClock, CHILE_WEEKDAY_HOLIDAYS, formatIsoDate, holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
 
 describe('chileClock', () => {
   it('reads Chile wall time when the UTC instant is already the next day (CLST, -03)', () => {
@@ -42,5 +42,23 @@ describe('isChileHoliday', () => {
       expect(weekday >= 1 && weekday <= 5, iso).toBe(true);
     }
     expect([...CHILE_WEEKDAY_HOLIDAYS].sort()).toEqual(CHILE_WEEKDAY_HOLIDAYS);
+  });
+});
+
+describe('holidayWeekdaysAround', () => {
+  it('nombra el día de la semana de cada festivo entre ayer y dentro de cinco días, en Chile', () => {
+    // Martes 8-12-2026 (1 = martes).
+    expect(holidayWeekdaysAround(new Date('2026-12-08T12:00:00-03:00'))).toEqual([1]);
+    // El miércoles 9 todavía mira el martes, por los viajes de anoche.
+    expect(holidayWeekdaysAround(new Date('2026-12-09T00:30:00-03:00'))).toEqual([1]);
+    expect(holidayWeekdaysAround(new Date('2026-12-10T12:00:00-03:00'))).toEqual([]);
+    // El jueves 3 alcanza al martes 8; el miércoles 2, no.
+    expect(holidayWeekdaysAround(new Date('2026-12-03T12:00:00-03:00'))).toEqual([1]);
+    expect(holidayWeekdaysAround(new Date('2026-12-02T12:00:00-03:00'))).toEqual([]);
+    // 21:30 del lunes 7 en Chile ya es martes 8 en UTC: cuenta la fecha de Chile.
+    expect(holidayWeekdaysAround(new Date('2026-12-07T21:30:00-03:00'))).toEqual([1]);
+    // Navidad y Año Nuevo, dos viernes en la misma ventana.
+    expect(holidayWeekdaysAround(new Date('2026-12-31T12:00:00-03:00'))).toEqual([4]);
+    expect(holidayWeekdaysAround(new Date('2026-12-26T12:00:00-03:00'))).toEqual([4]);
   });
 });

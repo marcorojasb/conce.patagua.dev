@@ -85,6 +85,22 @@ export function isChileHoliday(date: Date, offsetDays = 0): boolean {
   return HOLIDAY_SET.has(shifted);
 }
 
+/**
+ * Días de la semana (0 = lunes) que son feriado entre ayer y dentro de cinco
+ * días, en Chile. Son siete fechas seguidas, así que cada día de la semana
+ * nombra una sola: el de ayer cubre los viajes de anoche que pasan de las
+ * 24:00 y los siguientes, la próxima salida.
+ */
+export function holidayWeekdaysAround(date: Date): number[] {
+  const [year, month, day] = chileDate(date).split('-').map(Number);
+  const out: number[] = [];
+  for (let offset = -1; offset <= 5; offset++) {
+    const shifted = new Date(Date.UTC(year, month - 1, day + offset));
+    if (HOLIDAY_SET.has(shifted.toISOString().slice(0, 10))) out.push((shifted.getUTCDay() + 6) % 7);
+  }
+  return out;
+}
+
 /** Meses abreviados de las fechas cortas ("1 dic", "14-oct-2026"), sin punto como en el wiki. */
 export const MONTH_ABBREVIATIONS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
