@@ -6,6 +6,7 @@
 //
 //   GET /api/speeds          km/h y micros medidas por tramo en la última hora
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
+//   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -35,6 +36,24 @@ export interface SpeedsBody {
   cycles: number;
   /** Tramo → [km/h, micros medidas]. */
   segments: Record<string, [number, number]>;
+}
+
+export interface CycleSummary {
+  startedAt: string;
+  services: number;
+  servicesFailed: number;
+  vehicles: number;
+  traversals: number;
+  segments: number;
+}
+
+export interface StatusBody {
+  network: string;
+  /** Inicio del último ciclo cerrado (ISO). */
+  lastCycle: string | null;
+  lastSummary: CycleSummary | null;
+  windowCycles: number;
+  cycleRunning: boolean;
 }
 
 export interface SegmentsBody {
@@ -70,13 +89,43 @@ export function readSpeeds(raw: unknown): SpeedsBody | null {
     if (typeof samples !== 'number' || !Number.isInteger(samples) || samples < 1) continue;
     segments[key] = [kmh, samples];
   }
-  const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0);
   return {
     network: raw.network,
     generatedAt,
     windowMinutes: count(raw.windowMinutes),
     cycles: count(raw.cycles),
     segments,
+  };
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function isoOrNull(value: unknown): string | null {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+}
+
+export function readStatus(raw: unknown): StatusBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  const s = raw.lastSummary;
+  const startedAt = isRecord(s) ? isoOrNull(s.startedAt) : null;
+  return {
+    network: raw.network,
+    lastCycle: isoOrNull(raw.lastCycle),
+    lastSummary:
+      isRecord(s) && startedAt
+        ? {
+            startedAt,
+            services: count(s.services),
+            servicesFailed: count(s.servicesFailed),
+            vehicles: count(s.vehicles),
+            traversals: count(s.traversals),
+            segments: count(s.segments),
+          }
+        : null,
+    windowCycles: count(raw.windowCycles),
+    cycleRunning: raw.cycleRunning === true,
   };
 }
 
@@ -113,5 +162,6 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
   return {
     '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
+    '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatus, SPEEDS_SECONDS) },
   };
 }
