@@ -141,7 +141,7 @@ export interface MapVehicle {
   /** Grados, 0 = N; null sin rumbo. */
   bearing: number | null;
   color: string;
-  /** Letrero del sentido ("30E", "L1"). */
+  /** Letrero del sentido ("30E", "L1"; "201 AU" en un bus de la 201 con acceso universal, solo GPS). */
   code: string;
   /** Solo GPS: posición con más de GPS_STALE_AFTER_MS. Siempre false en estimadas. */
   stale: boolean;

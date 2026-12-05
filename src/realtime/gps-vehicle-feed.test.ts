@@ -99,6 +99,15 @@ describe('buildGpsMapVehicles', () => {
     expect(vehicles.find((v) => v.id === '24M:I#PRUE55')).toMatchObject({ directionId: 0, code: '24M' });
   });
 
+  it('el bus de la 201 con acceso universal (201AUI) lo dice en la lengüeta y en el tooltip', () => {
+    const r201 = [byCode('201')];
+    const { state } = polled(r201, NOW);
+    const vehicles = buildGpsMapVehicles(input(r201, state, NOW));
+    expect(vehicles).toHaveLength(1);
+    expect(vehicles[0]).toMatchObject({ id: '201AUI:I#PRUE57', routeId: byCode('201').id, directionId: 0, code: '201 AU' });
+    expect(vehicles[0].tooltip).toMatch(/^201 hacia .+ · acceso universal · GPS hace 30 s · patente PRUE57$/);
+  });
+
   it('vieja pasados 2 min y fuera pasados 5 min', () => {
     const { state } = polled(lines, NOW);
     const at = (now: number) => buildGpsMapVehicles(input(lines, state, now));

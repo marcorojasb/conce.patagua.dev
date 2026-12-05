@@ -84,6 +84,7 @@ function toMapVehicle(
   },
 ): MapVehicle {
   const code = directionCode(route, directionId);
+  const universalAccess = isUniversalAccessService(v.service);
   return {
     id: v.id,
     kind: 'gps',
@@ -93,7 +94,8 @@ function toMapVehicle(
     lng: v.lng,
     bearing: v.bearing,
     color: route.color,
-    code,
+    // La lengüeta lo dice sin abrir el tooltip, como «AU» en Cerca de ti.
+    code: universalAccess ? `${code} AU` : code,
     stale: v.ageMs > GPS_STALE_AFTER_MS,
     tooltip: gpsTooltipLine({
       code,
@@ -101,7 +103,7 @@ function toMapVehicle(
       ageMs: v.ageMs,
       plate: v.plate,
       departure: v.departure,
-      universalAccess: isUniversalAccessService(v.service),
+      universalAccess,
     }),
   };
 }
