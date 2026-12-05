@@ -188,6 +188,15 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/sistema-grafico')),
   },
   {
+    slug: 'sistema-grafico-interfaz',
+    title: 'Sistema gráfico · interfaz',
+    summary:
+      'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; y la paleta del mapa base y de las capas.',
+    section: 'metodologia',
+    updated: '2026-12-05',
+    Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
+  },
+  {
     slug: 'sobre-este-wiki',
     title: 'Sobre este wiki',
     summary:

@@ -272,6 +272,14 @@ export default function SistemaGrafico() {
             Cada muestra de esta página sale del mismo código que dibuja el visor. Los archivos se descargan al
             final.
           </>,
+          <>
+            Los fundamentos de la interfaz (espaciado, radios, superficies, movimiento) y los componentes están
+            en la segunda parte,{' '}
+            <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
+              Sistema gráfico · interfaz
+            </a>
+            .
+          </>,
         ]}
       />
 
