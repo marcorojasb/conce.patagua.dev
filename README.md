@@ -147,13 +147,13 @@ Para agregar un enlace mapa→wiki: crear o identificar el artículo, añadir la
 
 ## Scripts de sincronización de datos (`sync:*`)
 
-Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a partir de fuentes externas (Overpass/OSM, GTFS, Wikidata) corriendo los scripts correspondientes en `scripts/`. Un workflow de GitHub Actions (`.github/workflows/sync-data.yml`) corre `sync:osm`, `sync:busapp` y `sync:gtfs` (lo mismo que `sync:all`) diariamente (06:30 UTC) y abre un PR automático si hay cambios en `src/data`. Si falla el paso del GTFS (por ejemplo, dtpr.gob.cl caído) o el de BusApp, el PR igual se abre con el resto y esos archivos quedan como estaban.
+Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a partir de fuentes externas (Overpass/OSM, GTFS, Wikidata) corriendo los scripts correspondientes en `scripts/`. Un workflow de GitHub Actions (`.github/workflows/sync-data.yml`) corre `sync:osm`, `sync:busapp` y `sync:gtfs` (lo mismo que `sync:all`) diariamente (06:30 UTC). Si hay datos nuevos en `src/data`, corre `npm run check` y, si pasa, sube el commit directo a `main` (sin PR), con lo que Cloudflare despliega. Un archivo donde solo cambió la fecha de la cabecera no se sube. Si un dataset de OSM, el GTFS (por ejemplo, dtpr.gob.cl caído) o BusApp fallan, el resto se sube igual y esos archivos quedan como estaban. Si el chequeo falla, los datos quedan en la rama `data/auto-sync` y la corrida queda en rojo (GitHub avisa por correo). Para correrlo a mano: Actions → "Sync OSM + GTFS + BusApp data" → Run workflow (con "Solo probar el sync" no sube nada).
 
 | Script | Fuente | Genera |
 |---|---|---|
 | `sync:biotren` | Overpass (`railway=station`, operador EFE) | `biotren.generated.ts` |
 | `sync:biotren-track` | Overpass (`railway=rail`) + Dijkstra | `biotren-track.generated.ts` |
-| `sync:terminals` | Overpass (`amenity=bus_station`) | `terminals.generated.ts` |
+| `sync:terminals` | Overpass (`amenity=bus_station`, y los depósitos `industrial=depot` de `network=TPMC`: los recintos de las empresas de micros) | `terminals.generated.ts` |
 | `sync:gtfs` | GTFS oficial de la DTPR (`granconcepcion.zip` en dtpr.gob.cl), luego corre `sync:coverage` | `gtfs-stops.generated.ts` (+ `GTFS_CONCEPCION_SOURCE`), `gtfs-bus-routes.generated.ts` (con ambos sentidos), `gtfs-concepcion.generated.ts` (barrel), `gtfs-schedule.generated.ts`, `gtfs-stop-frequency.generated.ts`, `gtfs-stop-services.generated.ts` |
 | `sync:coverage` | `gtfs-stops.generated.ts` | `coverage.generated.ts` (grilla de cobertura) |
 | `sync:pois` | Overpass | `pois.generated.ts` |
@@ -219,6 +219,6 @@ Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patag
 - **Límites del plan gratis** que importan: 100.000 llamadas al Worker al día (solo `/api/*`; los archivos no cuentan), 10 ms de CPU y 50 consultas salientes por llamada (`route-vehicles` hace hasta 16) y 6 conexiones salientes abiertas a la vez (las demás esperan turno).
 - **Probar en local como en Cloudflare**: `npm run build && env -u TRANSAPP_PHONE_ID npx wrangler dev`.
 
-El sync diario de datos sigue en GitHub Actions (`.github/workflows/sync-data.yml`): abre un PR, y al juntarlo Cloudflare despliega.
+El sync diario de datos sigue en GitHub Actions (`.github/workflows/sync-data.yml`): sube los datos nuevos directo a `main` cuando pasa `npm run check`, y Cloudflare despliega ese push. No abre PR, así que no necesita "Allow GitHub Actions to create and approve pull requests" (apagado) ni secretos. No corre en Cloudflare porque los datos van dentro del build: un Cron Trigger del plan gratis tiene 10 ms de CPU y 128 MB, y regenerar los datos dentro de cada build de Workers Builds los dejaría fuera del repo y consultaría Overpass en cada push.
 
 Hasta el 5-12-2026 el sitio estuvo en Vercel; ese día `conce.patagua.dev` pasó al Worker y se borraron `vercel.json` y `.vercelignore`.
