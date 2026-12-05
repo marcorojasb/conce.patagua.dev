@@ -49,8 +49,8 @@ export function RouteDetailSheet({
   onSelectStop,
   onShowRecharge,
 }: RouteDetailSheetProps) {
-  const schedule = useRouteSchedule(route);
   const now = useNow();
+  const schedule = useRouteSchedule(route, now);
   const directions = useMemo(() => routeDirections(route), [route]);
   const routeKm = useMemo(() => pathKilometers(route.path), [route]);
   // Micros: el sentido viene de la URL y cambia el mapa. Biotrén: su patrón

@@ -98,16 +98,23 @@ function staticServiceSpans(routeId: string): ServiceSpans {
 // Los días con lista del operador (operator-timetables.ts, que cubre los dos
 // sentidos) los tramos salen de ella y no del programa del GTFS: así "Operando
 // ahora" calza con la ficha del recorrido y con el mapa (la 201 de lunes a
-// viernes: 06:15 a 01:02, no 05:38 a 02:33).
-function withOperatorSpans(routeId: string, spans: ServiceSpans | undefined): ServiceSpans | undefined {
+// viernes: 06:15 a 01:02, no 05:38 a 02:33). Los del programa quedan en
+// `holidaySpans`, para los feriados.
+function withOperatorSpans(
+  routeId: string,
+  spans: ServiceSpans | undefined,
+): Pick<Route, 'serviceSpans' | 'holidaySpans'> {
   const timetables = operatorTimetablesOfRoute(routeId);
-  if (!spans || timetables.length === 0) return spans;
+  if (!spans || timetables.length === 0) return { serviceSpans: spans };
   const days: ScheduledTrip[][] = [[], [], [], [], [], [], []];
   for (const timetable of timetables) {
     for (const kind of timetable.days) for (const index of DAY_INDEXES[kind]) days[index].push(...timetable.trips);
   }
   const operatorSpans = serviceSpansFromTrips(days);
-  return spans.map((daySpans, day) => (days[day].length > 0 ? operatorSpans[day] : daySpans));
+  return {
+    serviceSpans: spans.map((daySpans, day) => (days[day].length > 0 ? operatorSpans[day] : daySpans)),
+    holidaySpans: spans,
+  };
 }
 
 // Hash operator name → stable hue so the same operator's routes share a color.
@@ -200,7 +207,7 @@ function busRouteToRoute(b: BusRoute): Route {
     // que seguidos forman el circuito completo sin saltos visibles.
     path: directions.flatMap((d) => d.path),
     directions,
-    serviceSpans: withOperatorSpans(b.id, b.serviceSpans),
+    ...withOperatorSpans(b.id, b.serviceSpans),
     network: b.network,
     digitized: b.digitized,
   };

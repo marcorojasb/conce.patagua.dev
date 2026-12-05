@@ -7,7 +7,8 @@
 // and detours are invisible here. The UI must communicate that honestly.
 
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
-import { chileClock } from '@/lib/chile-time';
+import { chileClock, holidayWeekdaysAround } from '@/lib/chile-time';
+import { scheduleIndexWithHolidays } from '@/realtime/schedule-index';
 import type {
   LatLngTuple,
   Route,
@@ -141,15 +142,19 @@ function geometryFor(route: SimulationRouteInput): RouteGeometry {
 
 /**
  * Computes the set of vehicles that should be in transit at `now` for the
- * given routes, using the per-direction schedule dataset.
+ * given routes, using the per-direction schedule dataset. En un feriado de
+ * lunes a viernes, las claves de `holidayPrograms` (las que tienen lista del
+ * operador) van con el programa del GTFS.
  */
 export function computeActiveVehicles(
   now: Date,
   routes: SimulationRouteInput[],
-  schedules: Record<string, RouteSchedule>,
+  regularSchedules: Readonly<Record<string, RouteSchedule>>,
+  holidayPrograms: Readonly<Record<string, RouteSchedule>> = {},
 ): SimulatedVehicle[] {
   const { day, minutes: nowMin } = chileClock(now);
   const yesterday = (day + 6) % 7;
+  const schedules = scheduleIndexWithHolidays(regularSchedules, holidayPrograms, holidayWeekdaysAround(now));
 
   const out: SimulatedVehicle[] = [];
 

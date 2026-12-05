@@ -150,14 +150,19 @@ const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM
 /**
  * Salidas que la ficha puede listar hora por hora. Un sentido del GTFS da null
  * aunque sus salidas no sean parejas: sigue siendo un programa, no un
- * itinerario. La 201 tiene lista los días que la vende el operador (la misma
- * regla que «Ahora» en Info) y el Biotrén, la de EFE.
+ * itinerario. La 201 tiene lista los días que la vende el operador, salvo
+ * feriado (la misma regla que «Ahora» en Info), y el Biotrén, la de EFE.
  */
-export function departuresForDay(route: Route, direction: DirectionView, day: number): DayDepartures | null {
+export function departuresForDay(
+  route: Route,
+  direction: DirectionView,
+  day: number,
+  holiday = false,
+): DayDepartures | null {
   const group = groupOfDay(day);
-  const timetable = operatorTimetablesOfRoute(route.id).find(
-    (t) => t.scheduleKey === direction.key && t.days.includes(group),
-  );
+  const timetable = holiday
+    ? undefined
+    : operatorTimetablesOfRoute(route.id).find((t) => t.scheduleKey === direction.key && t.days.includes(group));
   if (timetable) {
     return {
       source: 'operator',

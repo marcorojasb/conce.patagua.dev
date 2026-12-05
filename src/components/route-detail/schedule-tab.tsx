@@ -78,13 +78,16 @@ export function ScheduleTab({
     );
   }
 
-  const data = schedule.data;
   const day = representativeDay(group, clock.day);
   const isToday = day === clock.day;
+  // Hoy vale lo de hoy (en un feriado, el programa en vez de la lista del
+  // operador); los otros tipos de día se muestran como son.
+  const data = isToday ? (schedule.today ?? schedule.data) : schedule.data;
+  const holiday = isToday && schedule.holidayToday;
   const summary = summarizeDay(data.all, day);
   const program = summarizeProgramDay([...data.byDirection.values()], day);
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
-  const dayLabel = isToday ? `hoy, ${DAY_NAMES[day]}` : DAY_NAMES[day];
+  const dayLabel = isToday ? `hoy, ${DAY_NAMES[day]}${holiday ? ' festivo' : ''}` : DAY_NAMES[day];
   const scheduledDirections = directions.filter((d) => data.byDirection.has(d.key));
   // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por
   // sentido. Con un solo sentido, su fila ya dice lo mismo que los totales.
@@ -98,7 +101,7 @@ export function ScheduleTab({
   // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
   const boardBlocks = directions.flatMap((direction): BoardBlock[] => {
     if (activeKey !== null && direction.key !== activeKey) return [];
-    const departures = departuresForDay(route, direction, day);
+    const departures = departuresForDay(route, direction, day, holiday);
     return departures ? [{ direction, departures }] : [];
   });
 
@@ -188,7 +191,10 @@ export function ScheduleTab({
 
           {program ? (
             <div data-schedule-program>
-              <Notice icon={<Info />}>{programNote(route)}</Notice>
+              <Notice icon={<Info />}>
+                {holiday && 'Hoy es festivo y la lista del operador es de días hábiles: vale el programa. '}
+                {programNote(route)}
+              </Notice>
             </div>
           ) : (
             <>

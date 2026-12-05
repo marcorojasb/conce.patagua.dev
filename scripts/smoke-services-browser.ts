@@ -1054,6 +1054,39 @@ step('S14c la 201 un sábado: sin tablero, el programa sin conteo de salidas', (
   }),
 );
 
+// La lista del operador es de días hábiles: en un festivo de lunes a viernes la
+// ficha, «Operando ahora» y el mapa vuelven al programa, como el paradero.
+const HOLIDAY_0600 = '2026-12-08T06:00:00-03:00';
+const TUESDAY_0600 = '2026-12-15T06:00:00-03:00';
+
+step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con el programa, no con la lista', async () => {
+  await withSession({ url: '/?route=201', clock: HOLIDAY_0600 }, async ({ page }) => {
+    await surfaceWith(page, /hoy, martes festivo/, '201 Info names the holiday');
+    await surfaceWith(page, /cada 5 min/, '201 on a holiday shows the program frequency');
+    const info = await surface(page).first().innerText();
+    if (/según el operador/.test(info)) fail('201 on a holiday counts the operator list.');
+    // El programa parte a las 05:38; la lista, a las 06:15.
+    if (!/En servicio|Últimos viajes/.test(info)) fail(`201 at 06:00 on a holiday is not in service: ${info}`);
+    await page.getByRole('tab', { name: UI.tabSchedule }).click();
+    await surfaceWith(page, /Hoy es festivo/, '201 schedule says why there is no list today');
+    if ((await departuresBoard(page).count()) > 0) fail('201 lists the operator board on a holiday.');
+    await page.getByRole('group', { name: UI.weekday }).getByRole('button', { name: /^Sáb/ }).click();
+    await surfaceWith(page, /cada 10 min/, '201 Saturday still shows its program');
+  });
+  await withSession({ url: '/?lineas=201', clock: HOLIDAY_0600 }, async ({ page }) => {
+    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:00 on a holiday');
+  });
+  // Un martes cualquiera a las 06:00 no hay ninguna; a las 06:20 ya salió la primera de la lista.
+  await withSession({ url: '/?lineas=201', clock: TUESDAY_0600, playwrightClock: true }, async ({ page }) => {
+    await waitForCanvas(page, (d) => d.mode === 'schedule', '201 schedule mode on a working Tuesday');
+    await wait(2_000);
+    const early = await canvasData(page);
+    if (early.estimated !== '0') fail(`201 drew ${early.estimated} estimates at 06:00 on a working Tuesday, before the operator list.`);
+    await page.clock.fastForward('20:00');
+    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:20 on a working Tuesday');
+  });
+});
+
 // Anclada: el group que no debe aparecer en la 30QE existe donde sí corresponde
 // (la 201 de lunes a viernes), así un cambio de nombre no la deja pasando sola.
 step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tablero', () =>
@@ -3318,7 +3351,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22, wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N14, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

@@ -61,12 +61,14 @@ export function InfoTab({
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
     );
-  const data = schedule.status === 'ready' ? schedule.data : null;
+  // Info habla de hoy: en un feriado, la 201 con el programa y no con la lista.
+  const data = schedule.status === 'ready' ? schedule.today : null;
+  const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
 
   return (
     <div className="space-y-4">
       <section>
-        <SectionLabel aside={`hoy, ${DAY_NAMES[today]}`}>
+        <SectionLabel aside={`hoy, ${DAY_NAMES[today]}${holidayToday ? ' festivo' : ''}`}>
           Servicio
         </SectionLabel>
         {schedule.status === 'loading' ? (
@@ -82,7 +84,7 @@ export function InfoTab({
             <div className="grid grid-cols-2 gap-2">{routeCard}</div>
           </div>
         ) : data ? (
-          <TodayCards route={route} data={data} now={now} routeCard={routeCard} />
+          <TodayCards route={route} data={data} holidayToday={holidayToday} now={now} routeCard={routeCard} />
         ) : (
           <div className="space-y-2">
             <Notice icon={<Info />}>
@@ -154,21 +156,25 @@ export function InfoTab({
 function TodayCards({
   route,
   data,
+  holidayToday,
   now,
   routeCard,
 }: {
   route: Route;
   data: RouteScheduleData;
+  holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
 }) {
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
   const summary = summarizeToday(data.all, now);
-  const operatorToday = data.operatorTimetables.some((t) => t.days.includes(groupOfDay(summary.day)));
+  const operatorToday =
+    !holidayToday && data.operatorTimetables.some((t) => t.days.includes(groupOfDay(summary.day)));
   // Misma regla que el punto "operando ahora" de la barra lateral y la ficha
   // de paradero (los tramos ya siguen la lista del operador los días que la
-  // hay); sin tramos calculados se usa el viaje en curso del horario.
+  // hay, y el programa en feriado); sin tramos calculados se usa el viaje en
+  // curso del horario.
   const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
   const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
   const range = program ? formatRange(program.first, program.last) : formatRange(summary.first, summary.last);

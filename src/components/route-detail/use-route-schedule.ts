@@ -1,23 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
 import { scheduleForRoute, type RouteScheduleData } from '@/components/route-detail/schedule-data';
-import { loadScheduleIndex } from '@/realtime/schedule-index';
+import { holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
+import { loadHolidayPrograms, loadScheduleIndex, scheduleIndexWithHolidays } from '@/realtime/schedule-index';
 import type { Route, RouteSchedule } from '@/types/transport';
 
 export type ScheduleState =
   | { status: 'loading' }
   | { status: 'error'; retry: () => void }
-  | { status: 'ready'; data: RouteScheduleData | null };
+  | {
+      status: 'ready';
+      /** Por tipo de día: la 201 con la lista del operador de lunes a viernes. */
+      data: RouteScheduleData | null;
+      /** Lo que vale hoy y los días que la ficha mira desde hoy: en un feriado, el programa en vez de la lista. */
+      today: RouteScheduleData | null;
+      /** Hoy es feriado y el recorrido deja su lista del operador por el programa del GTFS. */
+      holidayToday: boolean;
+    };
 
-export function useRouteSchedule(route: Route): ScheduleState {
-  const [index, setIndex] = useState<Record<string, RouteSchedule> | null>(null);
+interface Indexes {
+  index: Record<string, RouteSchedule>;
+  holidayPrograms: Record<string, RouteSchedule>;
+}
+
+export function useRouteSchedule(route: Route, now: Date): ScheduleState {
+  const [indexes, setIndexes] = useState<Indexes | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (index || failed) return undefined;
+    if (indexes || failed) return undefined;
     let cancelled = false;
-    loadScheduleIndex()
-      .then((loaded) => {
-        if (!cancelled) setIndex(loaded);
+    Promise.all([loadScheduleIndex(), loadHolidayPrograms()])
+      .then(([index, holidayPrograms]) => {
+        if (!cancelled) setIndexes({ index, holidayPrograms });
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -25,11 +39,20 @@ export function useRouteSchedule(route: Route): ScheduleState {
     return () => {
       cancelled = true;
     };
-  }, [index, failed]);
+  }, [indexes, failed]);
+
+  // Cambia una vez al día: el reloj de la ficha no rehace el horario cada 30 s.
+  const holidayKey = holidayWeekdaysAround(now).join(',');
+  const holidayNow = isChileHoliday(now);
 
   return useMemo<ScheduleState>(() => {
     if (failed) return { status: 'error', retry: () => setFailed(false) };
-    if (!index) return { status: 'loading' };
-    return { status: 'ready', data: scheduleForRoute(route, index) };
-  }, [failed, index, route]);
+    if (!indexes) return { status: 'loading' };
+    const data = scheduleForRoute(route, indexes.index);
+    const holidayWeekdays = holidayKey ? holidayKey.split(',').map(Number) : [];
+    const dated = scheduleIndexWithHolidays(indexes.index, indexes.holidayPrograms, holidayWeekdays);
+    const today = dated === indexes.index ? data : scheduleForRoute(route, dated);
+    const holidayToday = holidayNow && (data?.operatorTimetables.length ?? 0) > 0;
+    return { status: 'ready', data, today, holidayToday };
+  }, [failed, indexes, route, holidayKey, holidayNow]);
 }
