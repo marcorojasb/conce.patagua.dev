@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import {
   loadShareFonts,
   paintShareCard,
-  SHARE_DISCLAIMER,
+  SHARE_TAGLINE,
   SHARE_FORMATS,
   SHARE_MIN_TEXT,
   SHARE_WIDTH,
@@ -120,7 +120,7 @@ export default function SistemaGraficoPiezas() {
           { label: 'Formatos', value: '4:5 y 9:16' },
           { label: 'Ancho', value: `${SHARE_WIDTH} px` },
           { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
-          { label: 'Siempre', value: 'marca, «no oficial» y fuente' },
+          { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
         ]}
         snapshot="5 dic 2026"
       />
@@ -139,8 +139,8 @@ export default function SistemaGraficoPiezas() {
             ): las piezas para publicar en redes, una por línea y otra para avisos.
           </>,
           <>
-            Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen «no
-            oficial» y citan la fuente.
+            Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
+            «Visor ciudadano» y citan la fuente.
           </>,
           <>
             Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code>), así la letra, los
@@ -153,7 +153,7 @@ export default function SistemaGraficoPiezas() {
         <p>Toda pieza:</p>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            Lleva arriba el logotipo corto y «{SHARE_DISCLAIMER}», y abajo la fuente. El código no dibuja una pieza
+            Lleva arriba el logotipo corto y «{SHARE_TAGLINE}», y abajo la fuente. El código no dibuja una pieza
             sin fuente.
           </li>
           <li>
@@ -192,7 +192,7 @@ export default function SistemaGraficoPiezas() {
             <figcaption className={CAPTION}>Publicación 4:5 con datos de ejemplo.</figcaption>
           </figure>
           <ol className="ml-5 list-decimal space-y-1.5">
-            <li>Arriba, el logotipo corto a color y «{SHARE_DISCLAIMER}».</li>
+            <li>Arriba, el logotipo corto a color y «{SHARE_TAGLINE}».</li>
             <li>
               El bloque de la línea: el código en mono a 120 px y, a su lado, el nombre del recorrido, sobre el
               color de la insignia del visor.
@@ -222,7 +222,7 @@ export default function SistemaGraficoPiezas() {
             <figcaption className={CAPTION}>Publicación 4:5 con datos de ejemplo.</figcaption>
           </figure>
           <ol className="ml-5 list-decimal space-y-1.5">
-            <li>Logotipo y «no oficial», como en toda pieza.</li>
+            <li>Logotipo y «{SHARE_TAGLINE}», como en toda pieza.</li>
             <li>«Aviso» y la fecha en que se publica.</li>
             <li>Las líneas afectadas, con sus insignias.</li>
             <li>El título: qué pasa, en una frase. Hasta cuatro renglones a 76 px.</li>
@@ -275,7 +275,7 @@ export default function SistemaGraficoPiezas() {
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,
-            «no oficial» y la fuente, que ningún texto baje de {SHARE_MIN_TEXT} px y que todo quede dentro del margen
+            «{SHARE_TAGLINE}» y la fuente, que ningún texto baje de {SHARE_MIN_TEXT} px y que todo quede dentro del margen
             seguro.
           </li>
         </ul>

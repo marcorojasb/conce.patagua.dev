@@ -1,10 +1,10 @@
 // Piezas para compartir en redes (manual: /wiki/sistema-grafico-piezas): la
 // pieza de una línea y el aviso, dibujadas en un lienzo de 1080 px de ancho
 // con la marca, la letra y los colores del visor. Lo que toda pieza cumple, y
-// prueba share-card.test.ts: el logotipo y «Visor ciudadano · no oficial»
-// arriba, la fuente abajo (sin fuente no se dibuja), y ningún texto bajo
-// 34 px, unos 11 px cuando un teléfono la muestra a 360 px de ancho. El texto
-// que no cabe se corta con «…»; nunca se achica.
+// prueba share-card.test.ts: el logotipo y «Visor ciudadano» arriba, la
+// fuente abajo (sin fuente no se dibuja), y ningún texto bajo 34 px, unos
+// 11 px cuando un teléfono la muestra a 360 px de ancho. El texto que no cabe
+// se corta con «…»; nunca se achica.
 //
 // Sin datos GTFS: quien llama pasa el código, el color de la insignia
 // (pillRouteColor en claro) y el trazado.
@@ -27,7 +27,7 @@ export const SHARE_FORMATS: Record<ShareFormat, { height: number; label: string;
 
 /** Texto más chico de una pieza, en px del lienzo de 1080. */
 export const SHARE_MIN_TEXT = 34;
-export const SHARE_DISCLAIMER = 'Visor ciudadano · no oficial';
+export const SHARE_TAGLINE = 'Visor ciudadano';
 /** Filas de insignias en un aviso; el resto se cuenta en «+N». */
 const MAX_BADGE_ROWS = 2;
 
@@ -195,7 +195,7 @@ function paintBadge(ctx: Ctx, line: ShareLine, x: number, y: number, height: num
   return width;
 }
 
-/** Logotipo a la izquierda y «Visor ciudadano · no oficial» a la derecha. Devuelve dónde termina. */
+/** Logotipo a la izquierda y «Visor ciudadano» a la derecha. Devuelve dónde termina. */
 function paintHeader(ctx: Ctx, top: number): number {
   const h = 64;
   paintLogotipo(ctx, PAD, top, h);
@@ -203,7 +203,7 @@ function paintHeader(ctx: Ctx, top: number): number {
   ctx.fillStyle = MUTED;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.fillText(SHARE_DISCLAIMER, W - PAD, top + h / 2);
+  ctx.fillText(SHARE_TAGLINE, W - PAD, top + h / 2);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   return top + h;
@@ -511,7 +511,7 @@ export function shareCardAlt(card: ShareCard): string {
     if (card.body.trim()) parts.push(card.body.trim().replace(/\s*\n\s*/g, ' '));
     if (card.when?.trim()) parts.push(`${card.when.trim()}.`);
   }
-  parts.push(`Fuente: ${card.source.trim()}.`, `conce.patagua.dev, ${SHARE_DISCLAIMER.replace(' · ', ', ')}.`);
+  parts.push(`Fuente: ${card.source.trim()}.`, `conce.patagua.dev, ${SHARE_TAGLINE.toLowerCase()}.`);
   return parts.join(' ').replace(/\.\./g, '.');
 }
 

@@ -81,7 +81,7 @@ export default function ShareCardDialog({ card, onClose }: { card: ShareCard; on
       <DialogContent className="top-[4%] max-h-[92dvh] max-w-md overflow-y-auto p-5 max-sm:w-[calc(100%-1rem)]">
         <DialogTitle className="text-lg">Imagen para compartir</DialogTitle>
         <DialogDescription className="mt-1.5 text-[13px] leading-snug">
-          Lleva la marca del visor, dice que no es oficial y cita la fuente de cada dato.
+          Lleva la marca del visor y cita la fuente de cada dato.
         </DialogDescription>
 
         <SegmentedControl

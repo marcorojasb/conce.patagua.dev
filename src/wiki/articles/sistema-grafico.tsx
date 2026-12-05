@@ -244,7 +244,7 @@ export default function SistemaGrafico() {
           { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
           { label: 'Grilla', value: '24 × 24, trazo 2' },
           { label: 'Letra', value: 'Inter y JetBrains Mono' },
-          { label: 'Naturaleza', value: 'Propia, no oficial' },
+          { label: 'Naturaleza', value: 'Propia, ciudadana' },
         ]}
         snapshot="5 dic 2026"
       />
@@ -261,8 +261,8 @@ export default function SistemaGrafico() {
             regiones y en la norma ISO 7001, pero no usa sus logos, su letra ni sus archivos.
           </>,
           <>
-            El visor no es oficial y su marca no debe parecerlo: nada de logos del Ministerio, de Red ni de la
-            DTPR junto a la marca.
+            El visor es ciudadano y su marca no debe parecer del Estado: nada de logos del Ministerio, de Red ni
+            de la DTPR junto a la marca.
           </>,
           <>
             Los íconos de acción (buscar, cerrar, centrar) siguen siendo los de Lucide. Los conceptos de
@@ -303,7 +303,7 @@ export default function SistemaGrafico() {
             una estación.
           </li>
           <li>
-            <strong>Propio, no oficial.</strong> La marca nace de Concepción y del mapa, no de la imagen del
+            <strong>Propio y ciudadano.</strong> La marca nace de Concepción y del mapa, no de la imagen del
             Estado. Quien la vea no debe pensar que el visor es de la Seremi, de la DTPR ni de un operador.
           </li>
           <li>

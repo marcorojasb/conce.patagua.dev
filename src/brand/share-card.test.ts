@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   paintShareCard,
-  SHARE_DISCLAIMER,
+  SHARE_TAGLINE,
   SHARE_FORMATS,
   SHARE_MIN_TEXT,
   SHARE_WIDTH,
@@ -90,11 +90,11 @@ const CASES: Array<[string, ShareCard, ShareFormat]> = [
 ];
 
 describe('paintShareCard', () => {
-  it.each(CASES)('%s: marca, «no oficial», fuente, nada bajo 34 px y todo dentro del margen seguro', (_name, card, format) => {
+  it.each(CASES)('%s: marca, «Visor ciudadano», fuente, nada bajo 34 px y todo dentro del margen seguro', (_name, card, format) => {
     const { ctx, texts } = fakeCtx();
     paintShareCard(ctx, card, format);
     const { height, top, bottom } = SHARE_FORMATS[format];
-    expect(texts.map((t) => t.text)).toContain(SHARE_DISCLAIMER);
+    expect(texts.map((t) => t.text)).toContain(SHARE_TAGLINE);
     expect(texts.some((t) => t.text === `Fuente: ${card.source}`)).toBe(true);
     for (const t of texts) {
       expect(t.size, t.text).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
@@ -155,11 +155,12 @@ describe('wrapLines', () => {
 });
 
 describe('shareCardAlt y nombre de archivo', () => {
-  it('el texto alternativo dice qué es, la fuente y que no es oficial', () => {
+  it('el texto alternativo dice qué es, la fuente y de quién es', () => {
     const alt = shareCardAlt(NOTICE);
     expect(alt).toContain('Aviso del 5 dic 2026 para las líneas EJ1, EJ2');
     expect(alt).toContain('Fuente: datos de ejemplo.');
-    expect(alt).toContain('no oficial');
+    expect(alt).toContain('conce.patagua.dev, visor ciudadano.');
+    expect(alt).not.toContain('no oficial');
     expect(shareCardAlt(LINE)).toContain('Línea EJ, Recorrido de ejemplo. EJ1 hacia Plaza; EJ2 hacia Costanera.');
   });
 
