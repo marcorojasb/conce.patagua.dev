@@ -102,6 +102,7 @@ describe('worker/velocidad', () => {
         cycleRunning: false,
         databaseConfigured: true,
         historySaved: false,
+        colo: 'IAD',
       },
     });
     const res = await speedRoutes(binding)['/api/speed-status'].GET!(new Request('https://x.test/api/speed-status'));
@@ -120,6 +121,7 @@ describe('worker/velocidad', () => {
       },
       windowCycles: 1,
       cycleRunning: false,
+      colo: 'IAD',
     });
     expect(readStatus({ network: NETWORK, lastCycle: null, lastSummary: null })).toEqual({
       network: NETWORK,
@@ -127,6 +129,7 @@ describe('worker/velocidad', () => {
       lastSummary: null,
       windowCycles: 0,
       cycleRunning: false,
+      colo: null,
     });
   });
 
