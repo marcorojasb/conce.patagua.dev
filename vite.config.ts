@@ -2,8 +2,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-// En Vercel, api/stop-arrivals.ts, api/route-vehicles.ts y api/card-balance.ts
-// corren como funciones. En `npm run dev` se montan los mismos handlers como
+// En Cloudflare, api/stop-arrivals.ts, api/route-vehicles.ts y api/card-balance.ts
+// los monta el Worker (worker/index.ts). En `npm run dev` se montan los mismos handlers como
 // middleware, así el visor local funciona igual; leen TRANSAPP_PHONE_ID y
 // BUSAPP_BALANCE_LOOKUP del entorno o de un .env.local (nunca commiteado).
 const API_HANDLERS = ['stop-arrivals', 'route-vehicles', 'card-balance'];
@@ -22,7 +22,7 @@ function liveApi(env: Record<string, string>): Plugin {
         server.middlewares.use(`/api/${name}`, async (req, res) => {
           try {
             const mod = await server.ssrLoadModule(`/api/${name}.ts`);
-            // Como en Vercel, que solo expone los métodos que exporta cada handler.
+            // Como el Worker, que solo expone los métodos que exporta cada handler.
             const method = API_METHODS.find((m) => m === req.method && typeof mod[m] === 'function');
             if (!method) {
               res.statusCode = 405;

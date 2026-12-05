@@ -4,8 +4,9 @@
 //
 // - El identificador de la ruta /v7/phone/<id>/ sale de TRANSAPP_PHONE_ID. Sin
 //   esa variable responde 503 "unconfigured" y no consulta nada.
-// - Caché por paradero de 25 s en la CDN de Vercel (s-maxage) y en memoria de
-//   la instancia, más consultas en vuelo compartidas.
+// - Caché por paradero de 25 s en la caché de Cloudflare (s-maxage, ver
+//   worker/index.ts) y en memoria de la instancia, más consultas en vuelo
+//   compartidas.
 // - Tope de MAX_UPSTREAM_PER_MINUTE consultas a la fuente por instancia (aparte
 //   del de api/route-vehicles.ts); pasado el tope se sirve lo último guardado
 //   del paradero o 429.

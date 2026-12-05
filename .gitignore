@@ -25,3 +25,6 @@ conce-patagua-dev/
 
 # Escritura en dos fases de los sync (scripts/lib/write-generated.ts)
 *.generated.ts.tmp
+
+# Estado local de `wrangler dev`
+.wrangler/
