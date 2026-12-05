@@ -88,7 +88,15 @@ describe('worker/velocidad', () => {
       '/status': {
         network: NETWORK,
         lastCycle: '2026-12-05T19:00:00.000Z',
-        lastSummary: { startedAt: '2026-12-05T19:00:00.000Z', services: 150, servicesFailed: 2, vehicles: 310, traversals: 240, segments: 900 },
+        lastSummary: {
+          startedAt: '2026-12-05T19:00:00.000Z',
+          services: 150,
+          servicesFailed: 2,
+          vehicles: 310,
+          traversals: 240,
+          segments: 900,
+          errors: { http_403: 1, timeout: 1, 'https://fuente/x': 3, network: -1 },
+        },
         pendingCycles: 1,
         windowCycles: 1,
         cycleRunning: false,
@@ -101,7 +109,15 @@ describe('worker/velocidad', () => {
     expect(await res.json()).toEqual({
       network: NETWORK,
       lastCycle: '2026-12-05T19:00:00.000Z',
-      lastSummary: { startedAt: '2026-12-05T19:00:00.000Z', services: 150, servicesFailed: 2, vehicles: 310, traversals: 240, segments: 900 },
+      lastSummary: {
+        startedAt: '2026-12-05T19:00:00.000Z',
+        services: 150,
+        servicesFailed: 2,
+        vehicles: 310,
+        traversals: 240,
+        segments: 900,
+        errors: { http_403: 1, timeout: 1 },
+      },
       windowCycles: 1,
       cycleRunning: false,
     });

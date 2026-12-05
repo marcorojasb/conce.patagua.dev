@@ -213,7 +213,7 @@ Un Worker aparte y privado, `conce-velocidad` (repo privado), sigue cada 15 min 
 
 - `GET /api/speeds`: `{"network", "generatedAt", "windowMinutes", "cycles", "segments": {"<paradero>><paradero>": [km/h, micros medidas]}}`, el promedio de la última hora por tramo entre paraderos (`stop_id` del GTFS). `s-maxage=60`.
 - `GET /api/speed-segments`: `{"version", "segments": {"<paradero>><paradero>": "<polilínea codificada>"}}`, el trazado de cada tramo. `s-maxage=86400`.
-- `GET /api/speed-status`: `{"network", "lastCycle", "lastSummary": {"startedAt", "services", "servicesFailed", "vehicles", "traversals", "segments"}, "windowCycles", "cycleRunning"}`, solo cifras del último ciclo (cuántos servicios consultó y cuántos fallaron, cuántas micros vio, cuántos avances midió y en cuántos tramos). `s-maxage=60`.
+- `GET /api/speed-status`: `{"network", "lastCycle", "lastSummary": {"startedAt", "services", "servicesFailed", "vehicles", "traversals", "segments", "errors"}, "windowCycles", "cycleRunning"}`, solo cifras del último ciclo (cuántos servicios consultó y cuántos fallaron, por qué fallaron (`timeout`, `network`, `unreadable`, `http_<código>`), cuántas micros vio, cuántos avances midió y en cuántos tramos). `s-maxage=60`.
 - Se validan y se reenvían solo esos campos. Sin el binding (`npm run dev`, pruebas) responden 503 `{"error":"unconfigured"}`; si el recolector falla, 502 `{"error":"upstream"}` sin guardar. Pruebas en `worker/velocidad.test.ts`, con un recolector simulado.
 
 ## Despliegue
