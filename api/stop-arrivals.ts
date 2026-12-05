@@ -39,6 +39,8 @@ const PREDICTION_FIELDS = [
   'longitude',
   'licensePlate',
   'tripId',
+  // Ícono de la micro: 31 es bus con acceso universal (ver live-arrivals.ts).
+  'resourceId',
 ] as const;
 const ROUTE_INFO_FIELDS = ['servicio', 'msg'] as const;
 const ALERT_FIELDS = ['message'] as const;

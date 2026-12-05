@@ -13,6 +13,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { AccessSymbol } from '@/components/access-symbol';
 import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
@@ -232,7 +233,12 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {micros === 'gps' && (
             <>
-              <VehicleRow kind="gps">{VEHICLE_STYLE.gps.label}</VehicleRow>
+              <VehicleRow kind="gps">
+                {VEHICLE_STYLE.gps.label}
+                <span className="flex items-center gap-1 text-muted-foreground" data-legend-symbol="access">
+                  <AccessSymbol className="size-3" /> con acceso universal
+                </span>
+              </VehicleRow>
               <VehicleRow kind="gpsStale">{VEHICLE_STYLE.gpsStale.label}</VehicleRow>
             </>
           )}

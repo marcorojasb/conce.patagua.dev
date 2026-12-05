@@ -140,7 +140,7 @@ export default function Ruta201SantaJuana() {
             ['201, sábado', '33 salidas desde Santa Juana (06:30 a 21:02) y 34 desde Concepción (07:30 a 23:02): casi siempre cada 30 min, con tramos cada 20 min a media mañana, a mediodía y en la tarde. Es la lista de kupos.cl del sábado 5-dic-2026, que se asume igual todos los sábados. La página desde Santa Juana se generó a las 06:12: puede que falten salidas anteriores.'],
             ['201, domingo', 'Sin lista del operador: la ficha muestra el programa del GTFS como frecuencia (cada 10 min), sin contar salidas.'],
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
-            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS dicen «acceso universal» cuando la fuente da el bus como 201 AU. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
+            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
             ['Festivos', 'Ni el GTFS ni la lista del operador los declaran. En un festivo de lunes a sábado el visor deja la lista del operador y vuelve al programa del GTFS.'],
           ]}
         />

@@ -13,13 +13,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Radio, X } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
+import { AccessSymbol } from '@/components/access-symbol';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   formatAge,
   indexLiveServices,
-  isUniversalAccessService,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
   liveStopCode,
@@ -253,11 +253,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                   >
                     {label}
                   </span>
-                  {isUniversalAccessService(arrival.route) && (
-                    <abbr title="Acceso universal" className="text-[11px] text-muted-foreground no-underline">
-                      AU
-                    </abbr>
-                  )}
+                  {arrival.universalAccess && <AccessSymbol className="size-3.5" />}
                   {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
                 </li>
               );

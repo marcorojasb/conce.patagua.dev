@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, MapPinned, Radio, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
+import { AccessSymbol } from '@/components/access-symbol';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -256,7 +257,6 @@ function ArrivalRow({
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
   const details = [
-    isUniversalAccessService(arrival.route) ? UNIVERSAL_ACCESS_LABEL : null,
     match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
@@ -265,11 +265,14 @@ function ArrivalRow({
     <li
       className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
-      data-universal-access={isUniversalAccessService(arrival.route) || undefined}
+      data-universal-access={arrival.universalAccess || undefined}
     >
       <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium">{towards(match, arrival.direction)}</div>
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-medium">{towards(match, arrival.direction)}</span>
+          {arrival.universalAccess && <AccessSymbol />}
+        </div>
         {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
         {(!arrival.realtime || departure) && (
           <div className="mt-0.5 flex flex-wrap gap-1">

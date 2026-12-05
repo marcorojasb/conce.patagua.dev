@@ -1,13 +1,14 @@
 // Isla «próxima micro» del paradero seguido, primera en la columna sobre el
 // mapa: el nombre y hasta dos pasadas según la fuente en vivo (en verde con
-// GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera, «AU»
-// si la fuente la da como bus con acceso universal).
+// GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera y el
+// símbolo de accesibilidad si la fuente la da como bus con acceso universal).
 // Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
 // de otro paradero abierta queda «En pausa» (App consulta solo ese, así el
 // tope de consultas no cambia); con la ficha del mismo, App no la muestra.
 
 import { useMemo } from 'react';
 import { Radio, X } from 'lucide-react';
+import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
@@ -17,7 +18,6 @@ import { cn } from '@/lib/utils';
 import {
   departureLabel,
   indexLiveServices,
-  isUniversalAccessService,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
   liveStopCode,
@@ -46,7 +46,7 @@ interface Pass {
   arrival: LiveArrival;
   minutes: number;
   departure: string | null;
-  /** La fuente la da como bus con acceso universal ("201AUI"). */
+  /** La fuente la da como bus con acceso universal. */
   universal: boolean;
 }
 
@@ -84,7 +84,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
               arrival,
               minutes: minutesUntil(arrival, now),
               departure: departureLabel(arrival, now),
-              universal: isUniversalAccessService(arrival.route),
+              universal: arrival.universalAccess,
             };
           })
       : [];
@@ -185,14 +185,7 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
             >
               {label}
             </span>
-            {universal && (
-              <>
-                <span aria-hidden title="Acceso universal" className="text-[11px] text-muted-foreground" data-universal-access>
-                  AU
-                </span>
-                <span className="sr-only"> (acceso universal)</span>
-              </>
-            )}
+            {universal && <AccessSymbol className="size-3.5" />}
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
           </span>
         );

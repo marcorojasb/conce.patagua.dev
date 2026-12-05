@@ -14,6 +14,7 @@ import {
   stopMarkerStyle,
   vehicleArrowPoints,
   vehicleDiameterForZoom,
+  accessBadgeSize,
   vehicleDotStyle,
   vehicleRingWidth,
   vehicleSpriteHalf,
@@ -148,8 +149,9 @@ afterEach(() => {
 });
 
 describe('tamaños', () => {
-  it('insignia de Ø20, Ø22 y Ø26 a zoom 13, 14 y 15 o más', () => {
-    expect(vehicleDiameterForZoom(12)).toBe(20);
+  it('insignia de Ø16 lejos y Ø20, Ø22 y Ø26 a zoom 13, 14 y 15 o más', () => {
+    expect(vehicleDiameterForZoom(10)).toBe(16);
+    expect(vehicleDiameterForZoom(12)).toBe(16);
     expect(vehicleDiameterForZoom(13)).toBe(20);
     expect(vehicleDiameterForZoom(14)).toBe(22);
     expect(vehicleDiameterForZoom(15)).toBe(26);
@@ -171,11 +173,15 @@ describe('tamaños', () => {
     expect(vehicleSymbolRadius('estimate', 26)).toBe(14);
   });
 
-  it('el sprite contiene la insignia (y la sombra en el GPS)', () => {
-    for (const d of [16, 18, 22, 26]) {
+  it('el sprite contiene la insignia (y la sombra en el GPS, y el símbolo de accesibilidad si lo lleva)', () => {
+    for (const d of [16, 18, 20, 22, 26]) {
       expect(vehicleSpriteHalf('estimate', d)).toBeGreaterThanOrEqual(vehicleSymbolRadius('estimate', d));
       expect(vehicleSpriteHalf('gps', d)).toBeGreaterThanOrEqual(d / 2 + GPS_SHADOW.blur + GPS_SHADOW.offsetY);
       expect(vehicleSpriteHalf('gps', d)).toBeGreaterThanOrEqual(vehicleSymbolRadius('gps', d));
+      // El símbolo va centrado en la esquina de la insignia (a 1 px hacia adentro).
+      for (const kind of ['estimate', 'gps'] as const) {
+        expect(vehicleSpriteHalf(kind, d, true)).toBeGreaterThanOrEqual(d / 2 - 1 + accessBadgeSize(d) / 2);
+      }
     }
   });
 });

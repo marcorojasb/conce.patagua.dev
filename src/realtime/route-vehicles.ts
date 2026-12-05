@@ -13,7 +13,13 @@
 // - Si una consulta falla, lo último bueno de cada servicio sigue valiendo
 //   hasta 5 min.
 
-import { visorServiceName, visorServiceNames, type LiveDirection, type LiveFailure } from '@/realtime/live-arrivals';
+import {
+  isUniversalAccessVehicle,
+  visorServiceName,
+  visorServiceNames,
+  type LiveDirection,
+  type LiveFailure,
+} from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
 export const GPS_STALE_AFTER_MS = 2 * 60_000;
@@ -39,6 +45,8 @@ export interface GpsVehicle {
   bearing: number | null;
   /** Hora de la posición según el GPS (ms Unix), o null si no se sabe. */
   reportedAt: number | null;
+  /** Bus con acceso universal según la fuente (isUniversalAccessVehicle). */
+  universalAccess: boolean;
 }
 
 export type ServiceGps =
@@ -73,6 +81,7 @@ interface RawGpsVehicle {
   lng?: unknown;
   bearing?: unknown;
   reportedAt?: unknown;
+  resourceId?: unknown;
 }
 
 const GPS_PAIR = /^([0-9A-Z]{2,7}):([IR])$/;
@@ -146,6 +155,7 @@ function parseVehicle(
     lng,
     bearing: readBearing(v.bearing),
     reportedAt: reportedAt != null && reportedAt <= fetchedAt + FUTURE_TOLERANCE_MS ? reportedAt : null,
+    universalAccess: isUniversalAccessVehicle(service, v.resourceId),
   };
 }
 

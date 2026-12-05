@@ -36,6 +36,8 @@ function prediction(
     /** Salida del viaje desde la cabecera, en minutos desde ahora (negativo: ya salió). */
     departsInMin: number;
     realtime?: boolean;
+    /** Recurso del bus: 31 = acceso universal (silla de ruedas en Red Regional); -1 = sin dato. */
+    resourceId?: number;
   },
 ) {
   return {
@@ -46,7 +48,7 @@ function prediction(
     epochTime: nowSeconds + fields.inSeconds,
     timeLabel: fields.timeLabel,
     realtime: fields.realtime ?? true,
-    resourceId: -1,
+    resourceId: fields.resourceId ?? -1,
     distanceLabel: `${(fields.distance / 1000).toFixed(2)}Km`,
     distance: fields.distance,
     latitude: fields.lat,
@@ -73,6 +75,7 @@ export function stopInfoFixtures(nowSeconds: number) {
         lng: -73.0402,
         plate: 'PRUE10',
         departsInMin: -25,
+        resourceId: 31,
       }),
       prediction(nowSeconds, {
         route: '62H',
