@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readSegments, readSpeeds, speedRoutes, type ServiceBinding } from './velocidad';
+import { readSegments, readSpeeds, readStatus, speedRoutes, type ServiceBinding } from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -80,6 +80,37 @@ describe('worker/velocidad', () => {
     expect(readSegments({ version: NETWORK, segments: { 'a>b': 'xyz', 'c>d': 5, 'e>f': '' } })).toEqual({
       version: NETWORK,
       segments: { 'a>b': 'xyz' },
+    });
+  });
+
+  it('el estado del último ciclo sale solo con cifras, sin la configuración del recolector', async () => {
+    const binding = collector({
+      '/status': {
+        network: NETWORK,
+        lastCycle: '2026-12-05T19:00:00.000Z',
+        lastSummary: { startedAt: '2026-12-05T19:00:00.000Z', services: 150, servicesFailed: 2, vehicles: 310, traversals: 240, segments: 900 },
+        pendingCycles: 1,
+        windowCycles: 1,
+        cycleRunning: false,
+        databaseConfigured: true,
+        historySaved: false,
+      },
+    });
+    const res = await speedRoutes(binding)['/api/speed-status'].GET!(new Request('https://x.test/api/speed-status'));
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      lastCycle: '2026-12-05T19:00:00.000Z',
+      lastSummary: { startedAt: '2026-12-05T19:00:00.000Z', services: 150, servicesFailed: 2, vehicles: 310, traversals: 240, segments: 900 },
+      windowCycles: 1,
+      cycleRunning: false,
+    });
+    expect(readStatus({ network: NETWORK, lastCycle: null, lastSummary: null })).toEqual({
+      network: NETWORK,
+      lastCycle: null,
+      lastSummary: null,
+      windowCycles: 0,
+      cycleRunning: false,
     });
   });
 
