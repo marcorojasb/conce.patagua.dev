@@ -23,6 +23,12 @@
   // `routes`, wrangler lo apagaría solo: la URL workers.dev sirve para probar.
   "routes": [{ "pattern": "conce.patagua.dev", "custom_domain": true }],
   "workers_dev": true,
+  // La fuente en vivo (phone.dtpr.transapp.cl) está en AWS us-east-1. Sin
+  // esto, /api/* corre en el centro de datos del visitante (desde Chile, a
+  // veces Río) y cada consulta sin caché cruza el continente varias veces;
+  // así corre al lado de la fuente. Los archivos siguen saliendo del centro
+  // de datos del visitante: solo /api/* ejecuta el Worker.
+  "placement": { "region": "aws:us-east-1" },
   "observability": { "enabled": true },
   // Las ramas que no son main suben una versión de prueba con `wrangler
   // preview`, que exige este bloque. Vacío: la prueba usa lo de arriba, sin
