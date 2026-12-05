@@ -7,10 +7,13 @@
 // mientras la pestaña está a la vista: el recolector cierra un ciclo cada
 // 15 min, así que más seguido solo gasta consultas del Worker.
 //
-// Cada tramo es una banda ancha debajo de los recorridos, en el canvas
-// compartido (L.featureGroup imperativo, como ciclovías): el color asoma a
-// los dos lados de la línea y no tapa su color. Los tramos lentos se dibujan
-// al final, encima de los rápidos que comparten la calle.
+// Cada tramo es una línea delgada debajo de los recorridos, en el canvas
+// compartido (L.featureGroup imperativo, como ciclovías), corrida a la
+// derecha de su sentido de avance (src/lib/path-offset.ts): los dos sentidos
+// de una calle quedan lado a lado, como pistas, en vez de taparse, y asoman a
+// los costados de un recorrido dibujado encima. El corrimiento es en píxeles,
+// así que se recalcula al cambiar el zoom. Los tramos lentos se dibujan al
+// final, encima de los rápidos que comparten la calle.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useMap } from 'react-leaflet';
@@ -29,15 +32,66 @@ import {
   type SpeedSegments,
 } from '@/lib/bus-speeds';
 import { SPEED_COLOR } from '@/lib/map-theme';
+import { offsetPath } from '@/lib/path-offset';
 
 const REFRESH_MS = 5 * 60_000;
 
-/** Ancho de la banda por zoom: los recorridos van encima con un borde de 7 px. */
-export function speedBandWeight(zoom: number): number {
-  if (zoom >= 14) return 16;
-  if (zoom >= 13) return 14;
-  return 12;
+/** Ancho de la línea de cada sentido por zoom. */
+export function speedLineWeight(zoom: number): number {
+  if (zoom >= 15) return 6;
+  if (zoom >= 14) return 5;
+  if (zoom >= 13) return 4;
+  return 3;
 }
+
+/**
+ * Cuánto se corre cada sentido desde el eje de la calle: medio ancho más un
+ * respiro, para que los dos sentidos no se toquen. Un recorrido dibujado
+ * encima (borde de 7 px) tapa solo el borde interior de cada uno.
+ */
+export function speedLineOffset(zoom: number): number {
+  return speedLineWeight(zoom) / 2 + 1.5;
+}
+
+/**
+ * Trazado de un tramo listo para correrlo a cualquier zoom sin volver a
+ * proyectar: por vértice [lat, lng, dLat, dLng], donde (dLat, dLng) es cuánto
+ * se mueve al correrlo 1 px del zoom 0 a la derecha (la bisectriz de
+ * offsetPath). A un zoom z se corre `offset / 2^z` de eso: un par de píxeles en
+ * pantalla, así que la aproximación lineal de Mercator no se nota.
+ */
+type ShiftablePath = Float64Array;
+
+const DEG_PER_PX0 = 360 / 256;
+
+export function toShiftablePath(path: ReadonlyArray<L.LatLngTuple>): ShiftablePath {
+  // Píxeles del zoom 0 de Mercator esférico (los de Leaflet), sin pasar por el mapa.
+  const points = path.map(([lat, lng]) => {
+    const sin = Math.sin((lat * Math.PI) / 180);
+    return { x: (lng + 180) / DEG_PER_PX0, y: 128 - (256 / (4 * Math.PI)) * Math.log((1 + sin) / (1 - sin)) };
+  });
+  const shifted = offsetPath(points, 1);
+  const out = new Float64Array(path.length * 4);
+  path.forEach(([lat, lng], i) => {
+    out[i * 4] = lat;
+    out[i * 4 + 1] = lng;
+    out[i * 4 + 2] = -(shifted[i].y - points[i].y) * DEG_PER_PX0 * Math.cos((lat * Math.PI) / 180);
+    out[i * 4 + 3] = (shifted[i].x - points[i].x) * DEG_PER_PX0;
+  });
+  return out;
+}
+
+export function shiftedLatLngs(path: ShiftablePath, zoom: number, offset: number): L.LatLng[] {
+  const factor = offset / 2 ** zoom;
+  const out: L.LatLng[] = [];
+  for (let i = 0; i < path.length; i += 4) {
+    out.push(L.latLng(path[i] + path[i + 2] * factor, path[i + 1] + path[i + 3] * factor));
+  }
+  return out;
+}
+
+/** Polyline._setLatLngs de Leaflet 1.x: cambia el trazado sin proyectarlo ni pedir un cuadro. */
+type QuietPolyline = L.Polyline & { _setLatLngs(latlngs: L.LatLng[]): void };
 
 // Lo que muestra la leyenda: cuándo cerró la medición y cuántos tramos trae.
 export interface SpeedsSnapshot {
@@ -128,6 +182,8 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
     const colors = SPEED_COLOR[theme];
     // Un solo tooltip para la capa (miles de tramos): lo que dice cada uno sale de aquí.
     let shown = new Map<L.Layer, { key: string; kmh: number; vehicles: number }>();
+    let placed: Array<[L.Polyline, ShiftablePath]> = [];
+    let placedZoom = Number.NaN;
     let windowMinutes = 60;
     bindMapTooltip(
       group,
@@ -144,23 +200,29 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
     const draw = (segments: SpeedSegments, speeds: BusSpeeds) => {
       group.clearLayers();
       shown = new Map();
+      placed = [];
       windowMinutes = speeds.windowMinutes;
-      const weight = speedBandWeight(map.getZoom());
+      const zoom = map.getZoom();
+      placedZoom = zoom;
+      const weight = speedLineWeight(zoom);
+      const offset = speedLineOffset(zoom);
       // Rápidos primero: el tramo lento queda encima del rápido de la misma calle.
       const ordered = [...speeds.segments].sort(([, a], [, b]) => b[0] - a[0]);
       for (const [key, [kmh, vehicles]] of ordered) {
         const encoded = segments.encoded.get(key);
         const path = encoded ? decodePolyline(encoded) : null;
         if (!path) continue;
-        const line = L.polyline(path, {
+        const base = toShiftablePath(path);
+        const line = L.polyline(shiftedLatLngs(base, zoom, offset), {
           color: colors[speedLevel(kmh)],
           weight,
           opacity: 1,
-          lineCap: 'butt',
+          lineCap: 'round',
           lineJoin: 'round',
           interactive: true,
         });
         shown.set(line, { key, kmh, vehicles });
+        placed.push([line, base]);
         group.addLayer(line);
       }
       group.bringToBack();
@@ -198,18 +260,38 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
       if (document.visibilityState !== 'visible' || Date.now() - lastLoad < REFRESH_MS) return;
       void refresh(false).finally(schedule);
     };
-    const onZoom = () => group.setStyle({ weight: speedBandWeight(map.getZoom()) });
+    // El corrimiento y el ancho dependen del zoom. Con zoom animado se dejan
+    // listos al empezar (zoomanim, sin dibujar): el canvas proyecta y redibuja
+    // todo al terminar, y así cada tramo se proyecta una sola vez. Un zoom sin
+    // animación, o uno que terminó en otro nivel, se corrige en zoomend.
+    const placeAt = (zoom: number, quiet: boolean) => {
+      if (zoom === placedZoom) return;
+      placedZoom = zoom;
+      const weight = speedLineWeight(zoom);
+      const offset = speedLineOffset(zoom);
+      for (const [line, base] of placed) {
+        line.options.weight = weight;
+        const latlngs = shiftedLatLngs(base, zoom, offset);
+        if (quiet) (line as QuietPolyline)._setLatLngs(latlngs);
+        else line.setLatLngs(latlngs);
+      }
+    };
+    const onZoomAnim = (e: L.ZoomAnimEvent) => placeAt(e.zoom, true);
+    const onZoom = () => placeAt(map.getZoom(), false);
 
     void refresh(true).finally(schedule);
     document.addEventListener('visibilitychange', onVisibility);
+    map.on('zoomanim', onZoomAnim);
     map.on('zoomend', onZoom);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
+      map.off('zoomanim', onZoomAnim);
       map.off('zoomend', onZoom);
       group.off();
+      placed = [];
       group.clearLayers();
       group.remove();
       publish(null);

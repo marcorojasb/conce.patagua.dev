@@ -135,15 +135,19 @@ export const TRAFFIC_COLOR: Record<Theme, Record<TrafficLevel, string>> = {
 
 /**
  * Velocidad de las micros por tramo (src/lib/bus-speeds.ts), de más rápido a
- * más lento: un solo tono violeta, fuera de las familias de los recorridos y
- * de los rojos y ámbar de Tráfico, que va del tono cercano a la tierra (rápido,
- * pasa a segundo plano) al de más contraste (lento, salta a la vista). Pasa el
- * validador de la escala ordenada en los dos temas (paso de claridad, ≥ 2:1
- * del extremo claro sobre la tierra).
+ * más lento: la misma idea que Tráfico (ámbar, naranja, rojo = más lento),
+ * fuera de los azules y verdes de los recorridos. El rápido es un arena
+ * apagado que pasa a segundo plano y la saturación sube hasta el rojo, que
+ * salta a la vista. En el tema claro además se oscurece paso a paso (≥ 0,06
+ * de claridad OKLCH entre vecinos). En el oscuro el rojo no puede ser el más
+ * claro sin volverse rosado, así que el orden lo lleva la saturación, como en
+ * Tráfico; el km/h exacto sale al pasar el puntero. No es de un solo tono a
+ * propósito: un violeta y un naranja de un solo tono se probaron sobre el
+ * mapa y sus cinco pasos no se distinguían. Todos ≥ 2:1 contra la tierra.
  */
 export const SPEED_COLOR: Record<Theme, readonly [string, string, string, string, string]> = {
-  light: ['#af95df', '#9773d0', '#7e53bc', '#6635a3', '#4b1f7e'],
-  dark: ['#9372c8', '#aa8dde', '#c1a9ee', '#d8c7f9', '#eee6ff'],
+  light: ['#b8a786', '#c68427', '#c45b00', '#b3260e', '#861118'],
+  dark: ['#93846b', '#c39553', '#ed8735', '#f56333', '#fe4c4c'],
 };
 
 /** Velocidad relativa bajo la que empieza cada nivel (de más lento a menos). */
