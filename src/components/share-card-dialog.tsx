@@ -1,9 +1,10 @@
 // Diálogo «Imagen para compartir»: muestra la pieza (src/brand/share-card.ts)
 // a tamaño real escalada, deja elegir publicación o historia, copiar el texto
 // alternativo y descargar el PNG, o compartirlo con el menú del teléfono si
-// el navegador acepta archivos. Se carga aparte, solo al abrirlo.
+// el navegador acepta archivos. Se carga aparte, solo al abrirlo, y con él la
+// geografía del mapa de las piezas de línea (OpenStreetMap).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Share2 } from 'lucide-react';
 import {
   loadShareFonts,
@@ -18,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -34,7 +36,11 @@ function download(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function ShareCardDialog({ card, onClose }: { card: ShareCard; onClose: () => void }) {
+export default function ShareCardDialog({ card: given, onClose }: { card: ShareCard; onClose: () => void }) {
+  const card = useMemo(
+    () => (given.kind === 'linea' && !given.geography ? { ...given, geography: SHARE_GEOGRAPHY } : given),
+    [given],
+  );
   const [format, setFormat] = useState<ShareFormat>('feed');
   const [ready, setReady] = useState(false);
   const [copied, setCopied] = useState(false);

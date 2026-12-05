@@ -12,6 +12,7 @@ import {
   type NoticeShareCard,
   type ShareCard,
   type ShareFormat,
+  type ShareGeography,
 } from './share-card';
 
 beforeAll(() => {
@@ -95,7 +96,7 @@ describe('paintShareCard', () => {
     paintShareCard(ctx, card, format);
     const { height, top, bottom } = SHARE_FORMATS[format];
     expect(texts.map((t) => t.text)).toContain(SHARE_TAGLINE);
-    expect(texts.some((t) => t.text === `Fuente: ${card.source}`)).toBe(true);
+    expect(texts.some((t) => t.text === `Fuente: ${card.source}.`)).toBe(true);
     for (const t of texts) {
       expect(t.size, t.text).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
       expect(t.y, t.text).toBeGreaterThanOrEqual(top);
@@ -132,6 +133,60 @@ describe('aviso con muchas líneas', () => {
     const titleBottom = Math.max(...texts.filter((t) => t.size === 76).map((t) => t.y)) + 88;
     const footerTop = Math.min(...texts.filter((t) => t.text.startsWith('Fuente: ')).map((t) => t.y)) - 32;
     expect(titleBottom).toBeLessThan(footerTop);
+  });
+});
+
+/** Un poco de geografía inventada alrededor del trazado de LINE. */
+const GEO: ShareGeography = {
+  bbox: [-37, -73.3, -36.6, -72.8],
+  sea: [[[-36.6, -73.3], [-36.6, -73.1], [-37, -73.1], [-37, -73.3]]],
+  islands: [],
+  water: [[[[-36.83, -73.03], [-36.83, -73.02], [-36.84, -73.02], [-36.84, -73.03]]]],
+  rivers: [{ name: 'Río de ejemplo', line: [[-36.9, -73.0], [-36.8, -73.0], [-36.7, -72.95]] }],
+  borders: [[[-36.9, -73.06], [-36.7, -73.06]]],
+  places: [
+    { name: 'Costanera', kind: 'town', at: [-36.8, -73.02] },
+    { name: 'Villa de ejemplo', kind: 'town', at: [-36.8, -73.045] },
+    { name: 'Barrio de ejemplo', kind: 'neighbourhood', at: [-36.825, -73.025] },
+    { name: 'Bahía de ejemplo', kind: 'bay', at: [-36.81, -73.2] },
+  ],
+};
+
+describe('mapa de la pieza de una línea', () => {
+  it.each(['feed', 'historia'] as const)('%s: con geografía, nombres de lugares dentro del recuadro y «mapa © OpenStreetMap»', (format) => {
+    const { ctx, texts } = fakeCtx();
+    const layout = paintShareCard(ctx, { ...LINE, geography: GEO }, format);
+    expect(layout.map?.geography).toBe(true);
+    expect(texts.some((t) => t.text === 'Fuente: datos de ejemplo; mapa © OpenStreetMap.')).toBe(true);
+    const names = texts.map((t) => t.text);
+    expect(names).toContain('Villa de ejemplo');
+    // Un lugar que ya nombra un extremo no se repite.
+    expect(names.filter((n) => n === 'Costanera')).toHaveLength(1);
+    for (const t of texts) expect(t.size, t.text).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
+  });
+
+  it('sin geografía, el trazado va solo y la fuente no nombra el mapa', () => {
+    const { ctx, texts } = fakeCtx();
+    const layout = paintShareCard(ctx, LINE);
+    expect(layout.map?.geography).toBe(false);
+    expect(texts.some((t) => t.text.includes('OpenStreetMap'))).toBe(false);
+  });
+
+  it('si la geografía no cubre el recuadro, no se dibuja a medias', () => {
+    const { ctx } = fakeCtx();
+    const layout = paintShareCard(ctx, { ...LINE, geography: { ...GEO, bbox: [-36.81, -73.04, -36.79, -73.01] } });
+    expect(layout.map?.geography).toBe(false);
+  });
+
+  it('el recuadro cubre todo el trazado', () => {
+    const { ctx } = fakeCtx();
+    const [south, west, north, east] = paintShareCard(ctx, LINE).map?.bounds ?? [0, 0, 0, 0];
+    for (const [lat, lng] of LINE.path ?? []) {
+      expect(lat).toBeGreaterThan(south);
+      expect(lat).toBeLessThan(north);
+      expect(lng).toBeGreaterThan(west);
+      expect(lng).toBeLessThan(east);
+    }
   });
 });
 

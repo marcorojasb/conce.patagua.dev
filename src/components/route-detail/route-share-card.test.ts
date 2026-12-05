@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { paintShareCard, SHARE_MIN_TEXT } from '@/brand/share-card';
+import { paintShareCard, SHARE_MAP_COLORS, SHARE_MIN_TEXT } from '@/brand/share-card';
+import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
+import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
@@ -45,10 +47,11 @@ describe('routeShareCard', () => {
     expect(card.line.code).toBe(routePillCode(route));
     expect(card.directions).toHaveLength(2);
     expect(card.path?.length).toBeGreaterThan(1);
-    expect(card.ends?.[0]).toBeTruthy();
+    // Los extremos se rotulan como los letreros: de dónde sale y adónde va el sentido dibujado.
+    expect(card.ends).toEqual([card.directions[1].headsign, card.directions[0].headsign]);
     expect(card.facts.map((f) => f.label)).toEqual(['Tarifa adulto', 'Paraderos', 'Largo']);
     expect(card.facts[0].value).toBe('$580');
-    expect(card.source).toMatch(/^GTFS oficial de la DTPR, programa del \d{2}-\d{2}-\d{4}; tarifa urbana vigente desde el 23-02-2025\.$/);
+    expect(card.source).toMatch(/^GTFS de la DTPR del \d{2}-\d{2}-\d{4}; tarifa urbana del 23-02-2025\.$/);
     expect(card.link).toBe('conce.patagua.dev/?route=30QE');
   });
 
@@ -77,5 +80,31 @@ describe('routeShareCard', () => {
       expect(texts.some((t) => t.text.startsWith('Fuente: ')), route.code).toBe(true);
       expect(Math.min(...texts.map((t) => t.size)), route.code).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
     }
+  });
+
+  it('con el mapa, toda línea cabe en la geografía, y la fuente lo cita entera', () => {
+    for (const route of routes.ROUTES) {
+      for (const format of ['feed', 'historia'] as const) {
+        const { ctx, texts } = fakeCtx();
+        const layout = paintShareCard(ctx, { ...routeShareCard(route, NOW), geography: SHARE_GEOGRAPHY }, format);
+        expect(layout.map?.geography, `${route.code} ${format}`).toBe(true);
+        const footer = texts.slice(texts.findIndex((t) => t.text.startsWith('Fuente: '))).slice(0, 2).map((t) => t.text).join(' ');
+        expect(footer, `${route.code} ${format}`).toMatch(/mapa © OpenStreetMap\.$/);
+      }
+    }
+  });
+});
+
+describe('colores del mapa de la pieza', () => {
+  it('son los del mapa base claro', () => {
+    const light = BASEMAP_PALETTE.light;
+    expect(SHARE_MAP_COLORS).toEqual({
+      land: light.land,
+      water: light.water,
+      waterLabel: light.waterLabel,
+      boundary: light.boundary,
+      place: light.place,
+      suburb: light.suburb,
+    });
   });
 });
