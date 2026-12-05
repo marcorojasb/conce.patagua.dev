@@ -47,8 +47,14 @@ export function routeDirectionsLabel(route: Pick<Route, 'code' | 'directions'>):
  * píldora de la línea).
  */
 export function routeCodeKey(code: string): string {
-  return code.toUpperCase().replace(/[\s/-]+/g, '').replace(/^0+(?=\d)/, '');
+  const key = code.toUpperCase().replace(/[\s/-]+/g, '').replace(/^0+(?=\d)/, '');
+  return MERGED_CODE_KEYS[key] ?? key;
 }
+
+// Códigos que ya no son un recorrido aparte: la 201-AU es la 201 con sus buses
+// de acceso universal (MERGED_ROUTE_REFS en scripts/lib/gtfs-transform.ts).
+// Enlaces, búsquedas y listas guardadas con el código viejo llegan a la 201.
+const MERGED_CODE_KEYS: Readonly<Record<string, string>> = { '201AU': '201' };
 
 /** Texto para comparar sin tildes ni mayúsculas: "Lirquén" → "lirquen". */
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();

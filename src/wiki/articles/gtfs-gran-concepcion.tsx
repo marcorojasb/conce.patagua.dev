@@ -242,6 +242,11 @@ export default function GtfsGranConcepcion() {
               El letrero da la variante (10A, 10N) y el destino. Se corrigen los letreros cruzados (ver Limitaciones).
             </li>
             <li>
+              <strong>La 201-AU va con la 201.</strong> No es otro recorrido: son los buses de la 201 con acceso universal,
+              con el mismo trazado y los mismos paraderos. El script junta sus viajes con los de la 201, y el visor muestra
+              101 recorridos.
+            </li>
+            <li>
               <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker, tolerancia ≈0,00008° (~9 m en Concepción;{' '}
               <code className="font-mono">scripts/lib/simplify.ts</code>).
             </li>
@@ -332,6 +337,11 @@ export default function GtfsGranConcepcion() {
           <li>
             <strong>Letreros cruzados.</strong> En 02AD y 02KP el letrero de cada sentido trae la letra del otro; en 23BS, también
             el destino. <code className="font-mono">correctTripHeadsign</code> los corrige solo cuando vienen cruzados.
+          </li>
+          <li>
+            <strong>Sin accesibilidad.</strong> <code className="font-mono">wheelchair_accessible</code> (viajes) y{' '}
+            <code className="font-mono">wheelchair_boarding</code> (paraderos) vienen vacíos: el GTFS no dice qué buses tienen
+            acceso universal. Solo la 201 los separa, como 201-AU.
           </li>
           <li>
             <strong>Sin tiempo real oficial.</strong> Las llegadas en vivo vienen de una fuente no oficial (abajo).

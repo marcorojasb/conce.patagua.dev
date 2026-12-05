@@ -70,13 +70,17 @@ describe('fixedIntervalProgram', () => {
     }
   });
 
-  it('marca el programa GTFS de la 201 hacia Concepción en día hábil', () => {
-    expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0'][0])).toMatchObject({
+  it('marca el programa GTFS de la 201 hacia Santa Juana en día hábil', () => {
+    // 200 de la 201 cada 5 min y 29 de la 201-AU cada 30 min, juntas en el sync.
+    expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#1'][0])).toMatchObject({
       headwayMin: 5,
-      trips: 220,
-      first: 338,
-      last: 1433,
+      trips: 229,
+      first: 414,
+      last: 1409,
     });
+    // Hacia Concepción las 55 de la 201-AU cada 15 min desarman el intervalo:
+    // ese día manda la lista del operador (operator-timetables.ts).
+    expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0'][0])).toBeNull();
   });
 });
 

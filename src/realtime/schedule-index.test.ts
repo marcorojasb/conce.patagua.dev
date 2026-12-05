@@ -23,9 +23,10 @@ describe('withOperatorTimetables', () => {
       expect(index[key][5]).toBe(ROUTE_DIRECTION_SCHEDULES[key][5]);
       expect(index[key][6]).toBe(ROUTE_DIRECTION_SCHEDULES[key][6]);
     }
-    expect(index['gtfs-route-950#0']).toBe(ROUTE_DIRECTION_SCHEDULES['gtfs-route-950#0']);
+    expect(index['gtfs-route-540#0']).toBe(ROUTE_DIRECTION_SCHEDULES['gtfs-route-540#0']);
     expect(ROUTE_DIRECTION_SCHEDULES[SJ_CON][0]).toHaveLength(before);
-    expect(before).toBe(220);
+    // 220 de la 201 y 55 de la 201-AU, que el sync junta con ella.
+    expect(before).toBe(275);
   });
 
   it('ignora una lista cuyo sentido no existe', () => {

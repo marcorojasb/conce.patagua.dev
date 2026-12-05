@@ -190,7 +190,9 @@ describe('gpsServicesFor', () => {
     expect(pairNames([byCode('24MF')])).toEqual(['24M:I', '24F:R']);
     expect(pairNames([byCode('23BS')])).toEqual(['23B:I', '23S:R']);
     expect(pairNames([byCode('401')])).toEqual(['401I:I', '401R:R']);
-    expect(pairNames([byCode('201-AU')])).toEqual(['201AUI:I', '201AUR:R']);
+    // La 201 suma por sentido el servicio de sus buses con acceso universal.
+    expect(pairNames([byCode('201')])).toEqual(['201I:I', '201AUI:I', '201R:R', '201AUR:R']);
+    expect(gpsServicesFor([byCode('201')]).routeByPair.get('201AUR:R')).toEqual({ routeId: 'gtfs-route-949', directionId: 1 });
     expect(pairNames([byCode('B02')])).toEqual(['B02I:I', 'B02R:R']);
     expect(pairNames([byCode('02C-Y')])).toEqual([
       `02CY:${byCode('02C-Y').directions![0].directionId === 0 ? 'I' : 'R'}`,
@@ -372,7 +374,7 @@ describe('edad y mapa', () => {
   });
 
   it('estado por línea: con GPS, "sin GPS ahora", esperando o sin poder consultar', () => {
-    const routes = [byCode('24MF'), byCode('401'), byCode('411'), byCode('421'), byCode('201-AU')];
+    const routes = [byCode('24MF'), byCode('401'), byCode('411'), byCode('421'), byCode('201')];
     const { pairs, routeByPair } = gpsServicesFor(routes);
     const status = (state: RouteVehiclesState, now = NOW) =>
       Object.fromEntries([...gpsStatusByRoute(routeByPair, state, now)].map(([id, s]) => [routes.find((r) => r.id === id)!.code, s]));
@@ -382,7 +384,7 @@ describe('edad y mapa', () => {
       '401': { status: 'pending', vehicles: 0 },
       '411': { status: 'pending', vehicles: 0 },
       '421': { status: 'pending', vehicles: 0 },
-      '201-AU': { status: 'pending', vehicles: 0 },
+      '201': { status: 'pending', vehicles: 0 },
     });
 
     const state = applyRouteVehicles(INITIAL_ROUTE_VEHICLES_STATE, parsed(fixtures.responseFor(pairs)), pairs);
@@ -393,7 +395,8 @@ describe('edad y mapa', () => {
       // Solo una posición vencida: tampoco hay GPS ahora, pero se dice cuándo fue su última señal.
       '411': { status: 'no-gps', vehicles: 0, lastSignalAgeMs: 7 * 60_000 },
       '421': { status: 'unavailable', vehicles: 0 },
-      '201-AU': { status: 'live', vehicles: 1 },
+      // Una sola micro, y es de las con acceso universal (201AUI).
+      '201': { status: 'live', vehicles: 1 },
     });
     // Pasados 6 min sin consulta nueva (pestaña oculta) no se sabe: se espera, no "sin GPS".
     expect(status(state, NOW + 6 * 60_000)).toMatchObject({

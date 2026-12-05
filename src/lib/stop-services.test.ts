@@ -260,11 +260,11 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
 
   beforeAll(async () => {
     await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-    routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+    routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     windows = STOP_SERVICE_WINDOWS[STOP];
   });
 
-  it('de lunes a viernes la 201 va por la lista; la 201-AU y el fin de semana, por el programa', () => {
+  it('de lunes a viernes la 201 va por la lista; el fin de semana, por el programa', () => {
     const ids = (day: number) => operatorListRoutesAt(routes201, STOP, day).map((route) => route.id);
     expect(ids(0)).toEqual(['gtfs-route-949']);
     expect(ids(4)).toEqual(['gtfs-route-949']);
@@ -298,8 +298,6 @@ describe('próximas pasadas de la 201 de lunes a viernes (lista del operador)', 
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 640 },
     });
-    // La 201-AU no tiene lista: sigue con la ventana del programa.
-    expect(snapshot.services.find((s) => s.routeId === 'gtfs-route-950')).toMatchObject({ source: 'gtfs-window' });
   });
 
   it('el sábado sigue con la ventana del programa', () => {
@@ -484,7 +482,7 @@ describe('últimas de hoy', () => {
 
     beforeAll(async () => {
       await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+      routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     });
 
     // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).
@@ -511,17 +509,17 @@ describe('últimas de hoy', () => {
       expect(lasts.pending.some((s) => s.source === 'gtfs-window' && s.routeId === 'gtfs-route-949')).toBe(false);
     });
 
-    it('la 201-AU no tiene lista: su última es la del programa', () => {
+    // 2026-11-28 es sábado: sin lista, la última sale del programa (con los viajes de la 201-AU).
+    it('el sábado la última es la del programa', () => {
       const lasts = getLastStopServices({
         stopId: STOP,
         routes: routes201,
         windows: STOP_SERVICE_WINDOWS[STOP],
-        now: new Date('2026-11-24T19:00:00-03:00'),
+        now: new Date('2026-11-28T21:00:00-03:00'),
       });
-      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-950')).toMatchObject({
+      expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({
         source: 'gtfs-window',
         windowEdge: 'last',
-        scheduledMin: 1220,
       });
     });
   });
@@ -562,19 +560,19 @@ describe('horas con servicio del día de servicio (tira de «Programa por hora»
   });
 
   describe('la 201', () => {
-    // Hacia Concepción, después de Santa Juana: la 201 y la 201-AU.
+    // Hacia Concepción, después de Santa Juana.
     const STOP = 'gtfs-stop-20150';
     let routes201: Route[];
 
     beforeAll(async () => {
       await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+      routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     });
 
-    it('un día hábil, la 201 por la lista del operador (06:30–22:01 desde Santa Juana) y la 201-AU por el programa', () => {
+    it('un día hábil, por la lista del operador (06:30–22:01 desde Santa Juana), sin la ventana del programa', () => {
       const input = { stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] };
       const hourly = on(serviceHoursOfDay(input, 0));
-      // El programa trae la 201 de 05:54 a 24:09; la lista y la 201-AU (06:55–20:30), de 06 a 22 h.
+      // El programa trae la 201 de 05:54 a 24:09; la lista, de 06 a 22 h.
       expect(hourly[0]).toBe(6);
       expect(hourly.at(-1)).toBe(22);
       // La última de la 201 en «Últimas de hoy» cae en la última hora de la tira.

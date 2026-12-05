@@ -31,7 +31,7 @@ No usar la casilla de carga de datos para proveedores (Res. Ex. 3668, Anexo 1): 
 >
 > Les pido, si es posible:
 >
-> 1. **GTFS estático vigente** del Gran Concepción, y si existen también de Tomé, Coronel–Lota y Santa Juana, en una URL estable. El calendario del archivo publicado venció el 31-dic-2025 y no encuentro una versión 2026.
+> 1. **GTFS estático vigente** del Gran Concepción, y si existen también de Tomé, Coronel–Lota y Santa Juana, en una URL estable. El calendario del archivo publicado venció el 31-dic-2025 y no encuentro una versión 2026. Si la DTPR sabe qué viajes hacen buses con acceso universal y qué paraderos son accesibles, pido que vengan en `wheelchair_accessible` y `wheelchair_boarding`: hoy vienen vacíos, y solo la 201 separa esos buses (como 201-AU).
 > 2. **GTFS-Realtime del Gran Concepción**: VehiclePositions y, si existen, TripUpdates y ServiceAlerts, en una URL estable. La Res. Ex. 1529/2023 ya exige a los operadores enviar GTFS-RT cada 30 segundos, y las bases REC0004 (§3.2.10.6 a) dicen que la DTPR lo entrega al sistema de recaudo. Pido acceso a ese mismo feed, con la frecuencia y el límite de consultas que la DTPR estime.
 > 3. **Una licencia explícita** para ambos, idealmente Creative Commons Atribución 4.0 (CC BY 4.0), y la forma de atribución que prefieran.
 > 4. **El resultado de la convocatoria de acceso a datos GTFS-RT de 2024**, cuyo resultado esperado era «Disponibilizar la información GTFS-RT de manera pública», y si hay un plan para publicarlo.
@@ -85,6 +85,8 @@ No usar la casilla de carga de datos para proveedores (Res. Ex. 3668, Anexo 1): 
 > 8. **Puntos de venta.** El último registro semanal de puntos de venta y carga que el operador envía según el Anexo N° 4 de esas bases, **sin la columna «Nombre»**: ID, dirección, comuna, ciudad, días, horario, función y estado.
 >
 > 9. **API para terceros.** Si se implementó la API de la sección 3.2.8 letra g) de esas bases, los actos con que el Ministerio haya autorizado su uso por empresas externas y el procedimiento para pedir esa autorización.
+>
+> 10. **Buses con acceso universal.** El listado de buses (placa patente única) del perímetro del Gran Concepción y del servicio Santa Juana–Concepción con piso bajo, rampa o espacio para silla de ruedas, con el servicio al que están asignados, según el Registro Nacional de Transporte Público o los antecedentes de cada contrato.
 >
 > Si alguna parte estuviera sujeta a reserva o afectara derechos de terceros, pido que se entregue el resto, de acuerdo con el principio de divisibilidad (art. 11, letra e). En los puntos 6 y 8 ya excluyo los datos personales (Ley N° 19.628).
 

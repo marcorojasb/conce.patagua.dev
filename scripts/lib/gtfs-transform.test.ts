@@ -8,6 +8,8 @@ import {
   formatGtfsDate,
   mostCommonKey,
   correctTripHeadsign,
+  MERGED_ROUTE_REFS,
+  mergedTripHeadsign,
   parseHeadsign,
   routeNetwork,
   routeOperator,
@@ -66,7 +68,7 @@ describe('routeOperator', () => {
 
 describe('routeNetwork', () => {
   it('etiqueta los interurbanos del feed y deja el resto como red urbana', () => {
-    expect(routeNetwork('201-AU')).toBe('Interurbano Santa Juana');
+    expect(routeNetwork('201')).toBe('Interurbano Santa Juana');
     expect(routeNetwork('401Y')).toBe('Interurbano Tomé');
     expect(routeNetwork('304')).toBe('Interurbano Lota');
     expect(routeNetwork('B02')).toBe(URBAN_NETWORK);
@@ -196,6 +198,14 @@ describe('utilidades', () => {
     expect(feedVersionDate('Gran Concepción20250228')).toBe('2025-02-28');
     expect(feedVersionDate('v1')).toBeNull();
     expect(cleanText('  Los Manios esq Av San Pedro  Norte ')).toBe('Los Manios esq Av San Pedro Norte');
+  });
+});
+
+describe('mergedTripHeadsign', () => {
+  it('la 201-AU pasa a la 201 con el letrero de la 201', () => {
+    expect(MERGED_ROUTE_REFS['201-AU']).toBe('201');
+    expect(mergedTripHeadsign('201-AU', '201', '201-AU - Concepción')).toBe('201 - Concepción');
+    expect(mergedTripHeadsign('201-AU', '201', 'Concepción')).toBe('Concepción');
   });
 });
 

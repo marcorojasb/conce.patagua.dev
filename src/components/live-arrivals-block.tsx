@@ -16,11 +16,13 @@ import {
   departureLabel,
   formatAge,
   indexLiveServices,
+  isUniversalAccessService,
   liveServiceLabel,
   liveView,
   minutesUntil,
   onlyUntrackedLines,
   servicesWithoutGps,
+  UNIVERSAL_ACCESS_LABEL,
   type LiveArrival,
   type LiveDirection,
   type LiveServiceMatch,
@@ -211,6 +213,7 @@ function TrackedLiveArrivals({
                       : note.direction
                         ? `${DIRECTION_LABEL[note.direction]} · `
                         : ''}
+                    {isUniversalAccessService(note.route) && `${UNIVERSAL_ACCESS_LABEL} · `}
                     {note.text}
                   </span>
                 </li>
@@ -253,6 +256,7 @@ function ArrivalRow({
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
   const details = [
+    isUniversalAccessService(arrival.route) ? UNIVERSAL_ACCESS_LABEL : null,
     match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
@@ -261,6 +265,7 @@ function ArrivalRow({
     <li
       className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
+      data-universal-access={isUniversalAccessService(arrival.route) || undefined}
     >
       <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
       <div className="min-w-0">

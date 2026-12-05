@@ -298,7 +298,7 @@ export function fleetDetail(
 }
 
 /**
- * "Flota real de la 201 y la 201-AU: 23 buses", con lo que cuenta la cifra y,
+ * "Flota real de la 401, 401Y, 411 y 421 (Tomé): 65 buses", con lo que cuenta la cifra y,
  * cuando el tile solo los cuenta, todos los servicios que la comparten.
  */
 export function fleetClause(fleet: KnownFleet, codeOf: (routeId: string) => string | undefined): string {

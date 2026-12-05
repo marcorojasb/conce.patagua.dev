@@ -16,6 +16,7 @@ import {
   notDepartedYet,
   parseStopInfo,
   indexLiveServices,
+  isUniversalAccessService,
   liveServiceLabel,
   liveServiceName,
   liveStopCode,
@@ -23,6 +24,7 @@ import {
   serviceNotes,
   tripDeparture,
   visorServiceName,
+  visorServiceNames,
   type StopInfoSnapshot,
 } from '@/realtime/live-arrivals';
 import { stopInfoFixtures } from '@/realtime/live-arrivals.fixtures';
@@ -378,6 +380,20 @@ describe('calce con el visor', () => {
     60L 60M 60X 60Y 60Z 62H 62M 62N 62O 63B 63F 63G 63H 63I 63K 63L 63P 65D 65E 65F 65Q 65R 65S 70F 70FY
     70G 70H 70HY 70I 70J 70K 71I 71Z 72J 72K 72W 72Z 80B 80H 80J 80JY 80K 80L 80Q 80V 80Z 81C 81S 90E
     90J 90X 90Y B02I B02R`.split(/\s+/);
+
+  it('la 201 junta los servicios de sus buses con acceso universal (201AUI, 201AUR)', () => {
+    const r201 = route('201', [dir(0, '201', 'Concepción'), dir(1, '201', 'Santa Juana')]);
+    expect(visorServiceNames('201', dir(0))).toEqual(['201I', '201AUI']);
+    expect(visorServiceNames('401', dir(1))).toEqual(['401R']);
+    expect(visorServiceNames('302', dir(0))).toEqual([]);
+    const index = indexLiveServices([r201]);
+    expect(index.get('201AUR')).toEqual({ route: r201, direction: r201.directions![1] });
+    expect(liveServiceLabel('201AUR', index.get('201AUR'))).toBe('201');
+    expect(isUniversalAccessService('201AUR')).toBe(true);
+    expect(isUniversalAccessService('201AU')).toBe(true);
+    expect(isUniversalAccessService('201R')).toBe(false);
+    expect(isUniversalAccessService('20A')).toBe(false);
+  });
 
   it('cada servicio de la fuente calza con un sentido del GTFS, salvo los nuevos', () => {
     const routes = GTFS_BUS_ROUTES.map((r) => route(r.ref, (r.directions ?? []) as unknown as RouteDirection[]));

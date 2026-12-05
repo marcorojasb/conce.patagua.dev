@@ -546,7 +546,7 @@ const RouteRow = memo(function RouteRow({
           offSchedule && 'opacity-60',
         )}
       >
-        {/* El ancho mínimo de RouteBadge cabe "201-AU": la columna de nombres queda alineada. */}
+        {/* El ancho mínimo de RouteBadge cabe "02C-Y": la columna de nombres queda alineada. */}
         <RouteBadge code={routePillCode(route)} color={route.color} />
         <span className="min-w-0 flex-1">
           {/* 13 px y hasta dos líneas parejas, con la flecha pegada al primer destino:

@@ -19,6 +19,7 @@ import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   formatAge,
   indexLiveServices,
+  isUniversalAccessService,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
   liveStopCode,
@@ -252,6 +253,11 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
                   >
                     {label}
                   </span>
+                  {isUniversalAccessService(arrival.route) && (
+                    <abbr title="Acceso universal" className="text-[11px] text-muted-foreground no-underline">
+                      AU
+                    </abbr>
+                  )}
                   {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
                 </li>
               );

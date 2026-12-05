@@ -113,7 +113,7 @@ export interface InterurbanNetwork {
 }
 
 export const INTERURBAN_NETWORKS: readonly InterurbanNetwork[] = [
-  // 201 y 201-AU: contrato con el MTT de la Sociedad de Transporte de
+  // 201 (con sus buses de acceso universal, 201 AU): contrato con el MTT de la Sociedad de Transporte de
   // Pasajeros Santa Juana SpA (Diario Concepción, 30-01-2024).
   { network: 'Interurbano Santa Juana', name: 'Santa Juana', operator: 'Transportes Santa Juana' },
   // 302 y 304: el GTFS no trae operador y no hay fuente que lo relacione con

@@ -786,20 +786,20 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
-  // textContent pega la insignia y el destino: «201Concepción…» (no la 201-AU ni hacia Santa Juana).
+  // textContent pega la insignia y el destino: «201Concepción…» (no hacia Santa Juana).
   const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201Concepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
 
 step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj', async () => {
-  // 20150: la 201 por la lista (sale de Santa Juana 06:30–22:01) y la 201-AU por el programa (06:55–20:30).
+  // 20150: de lunes a viernes la 201 (con sus buses con acceso universal) va por la lista del operador (sale de Santa Juana 06:30–22:01).
   await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
     const strip = page.locator('section[aria-label="Programa por hora"]');
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
     // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
-    if (!text.includes('Servicio programado entre las 06:00 y las 22:59')) fail(`Expected the weekday window of the operator list and the 201-AU: ${text}`);
+    if (!text.includes('Servicio programado entre las 06:00 y las 22:59')) fail(`Expected the weekday window of the operator list: ${text}`);
     const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
     const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
     const last = await row201(page, 'Últimas de hoy');
@@ -1126,7 +1126,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no separa la 201-AU/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no distingue los buses con acceso universal/, '201 board cites its source');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);

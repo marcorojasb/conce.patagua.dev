@@ -1,4 +1,4 @@
-// Ruta 201 / 201 AU · Concepción ↔ Santa Juana
+// Ruta 201 · Concepción ↔ Santa Juana (201 AU: sus buses con acceso universal)
 //
 // Servicio inaugurado el 15-jul-2024 bajo la licitación DTPR ELC0007,
 // primera del Biobío en más de 10 años. Trazado del visor: GTFS oficial DTPR
@@ -64,9 +64,10 @@ export default function Ruta201SantaJuana() {
             <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
               GTFS oficial
             </a>
-            : el visor dibuja trazado y paraderos de la 201 y la 201 AU. De
-            lunes a viernes usa las 113 salidas que vende el operador, porque
-            el GTFS trae un programa a intervalo fijo (420), no un itinerario.
+            : el visor dibuja trazado y paraderos de la 201, con la 201 AU
+            junta (es la misma ruta). De lunes a viernes usa las 113 salidas
+            que vende el operador, porque el GTFS trae un programa a intervalo
+            fijo (420), no un itinerario.
           </>,
           <>
             Tarifa adulto $1.000 desde el inicio; adultos mayores, personas con
@@ -120,8 +121,11 @@ export default function Ruta201SantaJuana() {
         <p>
           La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa
           del 28-feb-2025; su calendario venció el 31-dic-2025, pero es la
-          última publicación). El visor las rotula «Interurbano Santa Juana» y
-          toma del GTFS el trazado y los paraderos por sentido. Las salidas no:
+          última publicación) como dos recorridos con el mismo trazado y los
+          mismos paraderos. El visor las junta en uno, la 201, porque la 201
+          AU son los buses de la 201 con acceso universal. La rotula
+          «Interurbano Santa Juana» y toma del GTFS el trazado y los
+          paraderos por sentido. Las salidas no:
           el GTFS trae un programa a intervalo fijo, no un itinerario. De lunes
           a viernes la ficha de la 201 usa la lista que vende el operador. El
           modo <strong>Micros en el mapa · Horario</strong> estima dónde
@@ -130,10 +134,10 @@ export default function Ruta201SantaJuana() {
         </p>
         <KeyValueList
           items={[
-            ['201, lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no separa la 201 AU.'],
+            ['201, lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no dice qué salidas hacen los buses con acceso universal.'],
             ['201, fin de semana', 'Sin lista del operador: la ficha muestra el programa del GTFS como frecuencia (cada 10 min), sin contar salidas. La prensa habla de la mitad de las salidas de día hábil.'],
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
-            ['201-AU en el visor', 'Sin datos propios: queda con el programa del GTFS, como frecuencia, y en el mapa se ralea para no pasar de la flota.'],
+            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS dicen «acceso universal» cuando la fuente da el bus como 201 AU. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
             ['Festivos', 'Ni el GTFS ni la lista del operador los declaran: un feriado se muestra como un día normal.'],
           ]}
         />
@@ -183,7 +187,10 @@ export default function Ruta201SantaJuana() {
             </p>
           </div>
         </div>
-        <p className="text-[12px] text-muted-foreground">Mismo trazado en ambos.</p>
+        <p className="text-[12px] text-muted-foreground">
+          Mismo trazado y mismos paraderos: en el visor son un solo recorrido,
+          la 201 (buscar «201 AU» lleva a ella).
+        </p>
         <Sources>
           <SourceLink href="https://www.elconquistadorconcepcion.cl/2024/07/17/inauguran-nuevo-servicio-de-transporte-publico-que-conectara-concepcion-y-santa-juana-beneficiara-a-mas-de-14-mil-personas/">El Conquistador 17-jul-2024</SourceLink>
           <SourceLink href="https://www.facebook.com/61558500197393/posts/horarios-transportes-santa-juana-spa-pd-au-accesibilidad-universal/122129292698283339/">Facebook Transportes Santa Juana, Confirmación AU</SourceLink>
@@ -389,7 +396,7 @@ export default function Ruta201SantaJuana() {
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Salidas de sábado, domingo y festivos (la lista del operador leída es de un miércoles; el GTFS solo trae un programa a intervalo fijo).</li>
-          <li>Si la lista del operador incluye la 201 AU (no la separa).</li>
+          <li>Qué salidas de la lista del operador hacen los buses con acceso universal (no lo dice).</li>
           <li>Salidas desde Santa Juana antes de las 06:30 (la página de la empresa en kupos.cl dice 05:30; la lista del día empieza a las 06:30).</li>
           <li>Tiempo de viaje medido en la calle (el operador declara 1 h 54 min a 1 h 57 min).</li>
           <li>Flota tras jul-2026: la prensa habla de 25 buses en operación, pero no encontramos una fuente verificable; el visor usa los 23 de la DTPR.</li>

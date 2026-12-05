@@ -105,7 +105,7 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
 
     beforeAll(async () => {
       await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
-      routes201 = ['gtfs-route-949', 'gtfs-route-950'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
+      routes201 = ['gtfs-route-949'].map((id) => routesModule.ROUTES_BY_ID.get(id)!);
     });
 
     // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).

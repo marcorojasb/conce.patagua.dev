@@ -15,6 +15,7 @@ import { gpsTooltipLine } from '@/lib/vehicle-labels';
 import {
   departureLabel,
   gpsArrivals,
+  isUniversalAccessService,
   type LiveArrival,
   type LiveServiceMatch,
   type LiveView,
@@ -78,6 +79,8 @@ function toMapVehicle(
     ageMs: number;
     /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera. */
     departure?: string | null;
+    /** Servicio de la fuente: "201AUI" es un bus de la 201 con acceso universal. */
+    service: string;
   },
 ): MapVehicle {
   const code = directionCode(route, directionId);
@@ -98,6 +101,7 @@ function toMapVehicle(
       ageMs: v.ageMs,
       plate: v.plate,
       departure: v.departure,
+      universalAccess: isUniversalAccessService(v.service),
     }),
   };
 }
@@ -167,6 +171,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
       plate: arrival.plate,
       ageMs: stopAgeMs,
       departure,
+      service: arrival.route,
     });
     add(vehicle, arrival.plate, stopAgeMs);
   }

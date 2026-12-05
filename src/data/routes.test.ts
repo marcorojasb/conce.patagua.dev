@@ -12,7 +12,9 @@ describe('findRoute', () => {
   it('resolves ids, official codes and codes written another way', () => {
     expect(routes.findRoute('gtfs-route-835')?.route.code).toBe('10AN');
     expect(routes.findRoute('10AN')).toEqual({ route: routes.ROUTES_BY_ID.get('gtfs-route-835') });
-    expect(routes.findRoute('201 AU')?.route.code).toBe('201-AU');
+    // La 201-AU es la 201 (sus buses con acceso universal): los enlaces viejos llegan a ella.
+    expect(routes.findRoute('201 AU')?.route.code).toBe('201');
+    expect(routes.findRoute('201-AU')?.route.code).toBe('201');
     expect(routes.findRoute('L1')?.route.id).toBe('bt-l1');
   });
 
@@ -58,7 +60,7 @@ describe('GTFS routes with both directions', () => {
 
   it('shows Biotrén and the official interurbans by default, not the urban network', () => {
     const defaults = routes.DEFAULT_VISIBLE_ROUTE_IDS.map((id) => routes.ROUTES_BY_ID.get(id)?.code).sort();
-    expect(defaults).toEqual(['201', '201-AU', '302', '304', '401', '401Y', '411', '421', 'L1', 'L2']);
+    expect(defaults).toEqual(['201', '302', '304', '401', '401Y', '411', '421', 'L1', 'L2']);
   });
 });
 

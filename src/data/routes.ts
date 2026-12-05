@@ -13,7 +13,7 @@
 //    (scripts/fetch-biotren-track.ts); horarios de los itinerarios oficiales
 //    de EFE en static-service-patterns.ts. Re-generate: `npm run sync:biotren-track`.
 //
-//  ✔ Micros urbanas e interurbanos 201/201-AU (Santa Juana), 401/401Y/411/421
+//  ✔ Micros urbanas e interurbanos 201 (Santa Juana), 401/401Y/411/421
 //    (Tomé) y 302/304 (Lota) — GTFS oficial de la DTPR (versión del
 //    2025-02-28; calendario declarado hasta el 2025-12-31, la última
 //    publicación). Cada recorrido trae sus dos sentidos. Re-generate:
@@ -247,7 +247,7 @@ export interface RouteMatch {
 }
 
 /**
- * Busca un recorrido por id, por código ("10AN", "201 AU") o por la variante
+ * Busca un recorrido por id, por código ("10AN"; "201-AU" da la 201) o por la variante
  * de uno de sus sentidos ("10A" → 10AN sentido 0), que es lo que muestra la
  * micro y lo que citan el wiki y las llegadas en vivo. Acepta también los ids
  * de los interurbanos digitalizados que hubo antes ("interurban-201").

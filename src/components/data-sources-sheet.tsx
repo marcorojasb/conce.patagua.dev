@@ -32,7 +32,7 @@ function buildSources(): Source[] {
     {
       title: 'GTFS oficial Gran Concepción · DTPR',
       detail:
-        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl: trazado y paraderos de cada sentido y un programa de salidas por día, para la red urbana y los interurbanos 201/201-AU (Santa Juana), 401/401Y/411/421 (Tomé y Dichato) y 302/304 (Lota). Versión «${gtfs.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.feedStartDate)} al ${formatIsoDate(gtfs.feedEndDate)}` +
+        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl: trazado y paraderos de cada sentido y un programa de salidas por día, para la red urbana y los interurbanos 201 (Santa Juana; el feed trae aparte la 201-AU, que son sus buses con acceso universal, y el visor la junta con la 201), 401/401Y/411/421 (Tomé y Dichato) y 302/304 (Lota). Versión «${gtfs.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.feedStartDate)} al ${formatIsoDate(gtfs.feedEndDate)}` +
         (gtfsExpired
           ? ': ya venció, pero es la última publicación oficial y el visor la usa como el programa más reciente.'
           : '.') +
@@ -52,7 +52,7 @@ function buildSources(): Source[] {
     {
       title: 'Micros según el programa (estimación, no GPS)',
       detail:
-        'Con "Micros en el mapa: Horario" el visor proyecta dónde DEBERÍA estar cada bus o tren según el programa: GTFS oficial DTPR para los buses (interurbanos incluidos) e itinerarios oficiales de EFE para el Biotrén. Es una estimación: atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las 1.894 inscritas en el perímetro. En las líneas con flota oficial conocida (201 y 201-AU, Tomé, 11, 63 y 80) se ralean las salidas del programa para no dibujar más micros que buses; la 201 usa de lunes a viernes la lista de venta del operador. Van redondas y planas, con aro blanco; las micros con GPS, cuadradas con anillo verde, y las dos nunca se dibujan juntas.',
+        'Con "Micros en el mapa: Horario" el visor proyecta dónde DEBERÍA estar cada bus o tren según el programa: GTFS oficial DTPR para los buses (interurbanos incluidos) e itinerarios oficiales de EFE para el Biotrén. Es una estimación: atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las 1.894 inscritas en el perímetro. En las líneas con flota oficial conocida (201, Tomé, 11, 63 y 80) se ralean las salidas del programa para no dibujar más micros que buses; la 201 usa de lunes a viernes la lista de venta del operador. Van redondas y planas, con aro blanco; las micros con GPS, cuadradas con anillo verde, y las dos nunca se dibujan juntas.',
       count: 'Calculado en el navegador cada 1 s desde el programa (raleado según la flota donde se conoce)',
       license: 'Capa derivada · GTFS DTPR + itinerarios EFE + salidas a la venta de la 201',
     },
@@ -66,7 +66,7 @@ function buildSources(): Source[] {
     {
       title: 'Transportes Santa Juana · salidas de la 201',
       detail:
-        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción). El visor la usa de lunes a viernes para la 201 en vez del programa del GTFS. No separa la 201 de la 201-AU; sábado y domingo siguen con el programa.',
+        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción). El visor la usa de lunes a viernes para la 201 en vez del programa del GTFS. No dice qué salidas hacen los buses con acceso universal; sábado y domingo siguen con el programa.',
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
@@ -123,14 +123,19 @@ const PENDING: Source[] = [
     link: { href: 'https://transformacion.dtpr.cl/', label: 'transformacion.dtpr.cl' },
   },
   {
+    title: 'Qué micros tienen acceso universal',
+    detail:
+      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes) y la fuente en vivo solo separa los buses de la 201 con acceso universal (201 AU): esos el visor los marca en las llegadas y en el mapa con GPS. Para las demás líneas haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
+  },
+  {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',
     detail:
-      'El GTFS oficial ya trae los interurbanos 201/201-AU, 401/401Y/411/421 y 302/304. Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
+      'El GTFS oficial ya trae los interurbanos 201, 401/401Y/411/421 y 302/304. Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
   },
   {
     title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
     detail:
-      'El pago electrónico (BusApp) partió el 1-12-2026 en marcha blanca, con efectivo hasta el 28-02-2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201/201-AU $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
+      'El pago electrónico (BusApp) partió el 1-12-2026 en marcha blanca, con efectivo hasta el 28-02-2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201 $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
   },
 ];
 

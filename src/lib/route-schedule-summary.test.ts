@@ -177,18 +177,18 @@ describe('isEvenlySpaced', () => {
 });
 
 describe('directionProgram y summarizeProgramDay', () => {
-  // La 201 en el GTFS: 220 salidas hacia Concepción (05:38–23:53) y 200 hacia
-  // Santa Juana (06:54–23:29), cada 5 min exactos en día hábil.
+  // La 201 en el GTFS, con los viajes de la 201-AU juntos: hacia Santa Juana,
+  // 229 salidas en día hábil cada 5 min; el sábado, cada 10 en los dos sentidos.
   const toConcepcion = [ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0']];
   const toSantaJuana = [ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#1']];
 
-  it('la 201 del GTFS es un programa cada 5 min en día hábil', () => {
-    expect(directionProgram(toConcepcion, 0)).toMatchObject({ headwayMin: 5, trips: 220, first: 338, last: 1433 });
-    expect(summarizeProgramDay([toConcepcion, toSantaJuana], 0)).toEqual({
-      headwayMin: 5,
-      headwayMax: 5,
-      first: 338,
-      last: 1433,
+  it('la 201 del GTFS es un programa cada 5 min en día hábil y cada 10 el sábado', () => {
+    expect(directionProgram(toSantaJuana, 0)).toMatchObject({ headwayMin: 5, trips: 229, first: 414, last: 1409 });
+    expect(summarizeProgramDay([toConcepcion, toSantaJuana], 5)).toEqual({
+      headwayMin: 10,
+      headwayMax: 10,
+      first: 353,
+      last: 1384,
     });
   });
 

@@ -93,6 +93,21 @@ export function correctTripHeadsign(ref: string, directionId: 0 | 1, headsign: s
   return `${parsed.operator ? `${parsed.operator} ` : ''}${expected} - ${destination}`;
 }
 
+// La 201-AU no es otro recorrido: son los buses de la 201 con acceso universal
+// (piso bajo, rampa y espacio para silla de ruedas). El feed la trae como ruta
+// aparte, con el mismo trazado salvo paraderos digitados de otra forma; el
+// visor junta sus viajes con los de la 201 y su letrero pasa a "201 - <destino>".
+// En vivo la fuente sigue separando esos buses (servicio "201AU"), y con eso
+// el visor los marca: ver src/realtime/live-arrivals.ts.
+export const MERGED_ROUTE_REFS: Readonly<Record<string, string>> = { '201-AU': '201' };
+
+/** Letrero de un viaje de una ruta juntada con otra: "201-AU - Concepción" → "201 - Concepción". */
+export function mergedTripHeadsign(fromRef: string, toRef: string, headsign: string): string {
+  const parsed = parseHeadsign(headsign);
+  if (parsed.variant !== fromRef) return headsign;
+  return `${parsed.operator ? `${parsed.operator} ` : ''}${toRef} - ${parsed.destination}`;
+}
+
 /** Operador de la ruta solo si todos los headsigns que lo traen coinciden. */
 export function routeOperator(headsigns: Iterable<string>): string | undefined {
   const operators = new Set<string>();
@@ -110,7 +125,6 @@ export const URBAN_NETWORK = 'GTFS Gran Concepción';
 // Curado a mano: el feed no distingue urbanos de interurbanos.
 export const INTERURBAN_NETWORK_BY_REF: Readonly<Record<string, string>> = {
   '201': 'Interurbano Santa Juana',
-  '201-AU': 'Interurbano Santa Juana',
   '401': 'Interurbano Tomé',
   '401Y': 'Interurbano Tomé',
   '411': 'Interurbano Tomé', // Dichato, por Tomé

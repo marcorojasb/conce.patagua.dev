@@ -14,7 +14,7 @@ interface Props {
 /**
  * Insignia con el código de la línea en su color de pantalla de cada tema
  * (texto negro o blanco según el fondo). El ancho mínimo (3,625 rem en `md`)
- * deja caber "201-AU", el código más largo, así la columna de nombres queda
+ * deja caber "02C-Y", el código más largo, así la columna de nombres queda
  * alineada en la barra, en ⌘K y en las fichas.
  */
 export function RouteBadge({ code, color, className, size = 'md' }: Props) {

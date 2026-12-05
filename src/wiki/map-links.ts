@@ -13,11 +13,11 @@
 // El índice se organiza por tipo de entidad porque cada uno tiene su
 // propio identificador estable:
 //
-//   - `byRouteCode`   → claves como "201", "201-AU", "L1" (route.code en el
+//   - `byRouteCode`   → claves como "201", "401Y", "L1" (route.code en el
 //                       visor — `route_short_name` del GTFS oficial DTPR, o
 //                       L1/L2 de Biotrén). Se comparan sin espacios, guiones
 //                       ni ceros a la izquierda (`routeCodeKey`), así que
-//                       "201 AU" y "201-AU" son la misma clave.
+//                       "02A" y "2A" son la misma clave.
 //   - `byCorridorId`  → claves arbitrarias (slug-style) para corredores
 //                       interurbanos que no están en el GTFS oficial
 //                       (ver `src/data/interurban-corridors.ts`).
@@ -54,8 +54,8 @@ const MAP_WIKI_LINKS = {
     L2: 'biotren',
     // Interurbanos que la DTPR publica en el mismo GTFS oficial que la red
     // urbana: la ficha del recorrido muestra "Ver en el wiki →" para ellos.
+    // "201-AU" llega aquí también: routeCodeKey la trata como la 201.
     '201': 'ruta-201-santa-juana',
-    '201-AU': 'ruta-201-santa-juana',
     // Perímetro de Exclusión de Tomé (op. 2022): todos al artículo del
     // corredor Concepción ↔ Tomé.
     '401': 'concepcion-tome',

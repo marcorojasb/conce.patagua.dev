@@ -4,15 +4,15 @@
 // La 201 (Transportes Santa Juana, servicio «Ejecutivo», $1.000): lista de
 // salidas a la venta en kupos.cl, leída de las páginas HTML públicas el
 // miércoles 25-11-2026, sin API. La página muestra solo el día de la consulta:
-// se asume la misma lista de lunes a viernes. No separa la 201 de la 201-AU. La
+// se asume la misma lista de lunes a viernes. No dice qué salidas hacen los
+// buses con acceso universal (los «201 AU», que el visor junta con la 201). La
 // página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana)
 // dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día
 // empieza a las 06:30: la página lista solo lo que sigue a la venta cuando se
 // genera (de madrugada), así que pueden faltar las primeras. Releída el jueves
 // 3-12-2026: la misma lista (docs/research/kupos-201-2026-12-03.md). Reemplaza
-// las 220 + 200 salidas
-// del programa GTFS, que con la 201-AU pedirían 86 micros en ruta a la vez
-// para una flota de 23.
+// las 275 + 229 salidas del programa GTFS (con las de la 201-AU), que pedirían
+// 86 micros en ruta a la vez para una flota de 23.
 //
 // Imports relativos y solo de tipo: data-quality.ts carga este archivo con
 // Node, sin el alias "@/".
@@ -53,9 +53,9 @@ const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kup
 // El 05:30 es de la página de la empresa y solo desde Santa Juana: el pie lo dice
 // así porque los dos sentidos comparten el mismo pie.
 const KUPOS_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (25-11-2026) · no separa la 201-AU · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles, festivos sin verificar';
+  'Transportes Santa Juana · kupos.cl (25-11-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles, festivos sin verificar';
 const KUPOS_NOTE =
-  'Lista de venta del operador del miércoles 25-11-2026, igual el jueves 3-12-2026: el visor la usa de lunes a viernes. No separa la 201 de la 201-AU. La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
+  'Lista de venta del operador del miércoles 25-11-2026, igual el jueves 3-12-2026: el visor la usa de lunes a viernes. No dice qué salidas hacen los buses con acceso universal (201 AU). La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {
