@@ -6,10 +6,16 @@
 
 import { spawn } from 'node:child_process';
 
+// Solo servidores con datos de Chile (lista en wiki.openstreetmap.org/wiki/Overpass_API).
+// Uno regional fuera de su zona responde 200 con una lista vacía: pasó con
+// overpass.osm.ch (solo Suiza), que dejó el sync en rojo desde noviembre de
+// 2026. ovp.dresel.systems tiene una base por continente: /api-sa/ es la de
+// Sudamérica (su /api/ es la de Europa). overpass.private.coffee es el
+// antiguo overpass.kumi.systems.
 const OVERPASS_MIRRORS = [
-  'https://overpass.kumi.systems/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.osm.ch/api/interpreter',
+  'https://ovp.dresel.systems/api-sa/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
 ];
 
 const UA = 'conce-patagua-dev/0.1 (https://github.com/marcorojasb/conce.patagua.dev)';
@@ -42,15 +48,28 @@ export interface OverpassResponse<E = unknown> {
   elements: E[];
 }
 
+/**
+ * Pregunta a cada espejo en orden hasta que uno responda con elementos. Todas
+ * las queries del visor cubren parte del Gran Concepción y siempre tienen
+ * datos: una lista vacía es un espejo sin datos de Chile o degradado, y se
+ * pasa al siguiente. Cada falla queda en el log de Actions.
+ */
 export async function overpass<E = unknown>(query: string): Promise<OverpassResponse<E>> {
   const encoded = encodeURIComponent(query);
-  let lastError: unknown;
+  const failures: string[] = [];
   for (const mirror of OVERPASS_MIRRORS) {
+    const host = new URL(mirror).host;
     try {
-      console.log(`  → ${new URL(mirror).host}`);
+      console.log(`  → ${host}`);
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- Overpass mirrors are fallbacks; querying all public mirrors in parallel is wasteful and can trip rate limits.
       const body = await curlGet(`${mirror}?data=${encoded}`);
-      const parsed = JSON.parse(body) as OverpassResponse<E> & { remark?: string };
+      let parsed: OverpassResponse<E> & { remark?: string };
+      try {
+        parsed = JSON.parse(body) as OverpassResponse<E> & { remark?: string };
+      } catch {
+        // Algunos espejos responden 200 con una página de error en HTML.
+        throw new Error(`no es JSON: ${body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`);
+      }
       if (!Array.isArray(parsed.elements)) {
         throw new Error('unexpected response shape');
       }
@@ -60,19 +79,24 @@ export async function overpass<E = unknown>(query: string): Promise<OverpassResp
       if (parsed.remark) {
         throw new Error(`Overpass remark: ${parsed.remark}`);
       }
+      if (parsed.elements.length === 0) {
+        throw new Error('0 elementos (¿espejo sin datos de Chile?)');
+      }
       return parsed;
     } catch (err) {
-      lastError = err;
+      const reason = err instanceof Error ? err.message : String(err);
+      console.warn(`    ✗ ${host}: ${reason}`);
+      failures.push(`${host}: ${reason}`);
     }
   }
-  throw new Error(`All Overpass mirrors failed: ${String(lastError)}`);
+  throw new Error(`All Overpass mirrors failed:\n  ${failures.join('\n  ')}`);
 }
 
 /**
- * Corta el sync cuando una query de bbox devuelve 0 elementos. Las queries del
- * visor cubren todo el Gran Concepción y siempre tienen datos, así que un
- * resultado vacío significa que la respuesta vino degradada: sin esta guarda
- * el script reescribe el dataset con una lista vacía (pasó con greenspace).
+ * Corta el sync cuando una query de bbox devuelve 0 elementos. `overpass` ya
+ * descarta los espejos que responden vacío; esta guarda queda en cada script
+ * por si una respuesta llega por otro camino: sin ella el script reescribe el
+ * dataset con una lista vacía (pasó con greenspace).
  */
 export function assertOverpassElements<E>(elements: E[], label: string): void {
   if (elements.length === 0) {
