@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, Footprints, Locate, LocateFixed, MapPin, Radio, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { List, ListRowText } from '@/components/ui/list';
@@ -11,6 +11,7 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { routeFare, type Fare } from '@/lib/fares';
+import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
 import { nearestStop } from '@/lib/nearest-stop';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
@@ -214,6 +215,8 @@ function TripPass({
   const { route, board, alight } = trip;
   const next = useNextPass(trip);
   const live = liveStopCode(board.id) != null && !onlyUntrackedLines([route]);
+  const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
+  const following = followed?.stopId === board.id;
   const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={route.id}>
@@ -241,6 +244,18 @@ function TripPass({
             {live ? `Llegadas en vivo en ${board.name}` : `Ver ${route.type === 'biotren' ? 'la estación' : 'el paradero'} ${board.name}`}
           </span>
         </Button>
+        {/* La isla sobre el mapa sigue las micros de la subida al cerrar el planificador. */}
+        {live && (
+          <Button
+            type="button"
+            size="sm"
+            variant={following ? 'secondary' : 'outline'}
+            aria-pressed={following}
+            onClick={() => (following ? unfollowStop() : followStop(board.id))}
+          >
+            {following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
+          </Button>
+        )}
         <Button type="button" size="sm" variant="ghost" className="px-2" onClick={() => onSelectRoute(route.id, trip.directionId ?? undefined)}>
           Ver el recorrido
         </Button>

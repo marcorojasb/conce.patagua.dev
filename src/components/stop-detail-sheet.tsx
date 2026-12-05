@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Accessibility,
   ArrowDownToDot,
@@ -9,6 +9,7 @@ import {
   Footprints,
   Info,
   MapPin,
+  Radio,
   TrainFront,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -33,7 +34,8 @@ import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
 import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
-import { liveStopCode } from '@/realtime/live-arrivals';
+import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
+import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
@@ -98,6 +100,10 @@ export function StopDetailSheet({
   const now = useClock(SHEET_CLOCK_MS);
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
+  // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
+  const followable = !!liveStopCode(stop.id) && routes.length > 0 && !onlyUntrackedLines(routes);
+  const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
+  const following = followed?.stopId === stop.id;
   const hasRoutes = stop.routes.length > 0;
   const point = { lat: stop.lat, lng: stop.lng };
   const wikidata = stop.wikidata ? BIOTREN_WIKIDATA[stop.wikidata] : undefined;
@@ -116,6 +122,20 @@ export function StopDetailSheet({
       description={stopSummary(stop, routes, isBiotrenStation)}
       actions={
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+          {followable && (
+            <Button
+              type="button"
+              size="sm"
+              variant={following ? 'secondary' : 'outline'}
+              className="shrink-0"
+              aria-pressed={following}
+              title={following ? 'Dejar de seguir este paradero' : 'Ver sus próximas micros sobre el mapa al cerrar la ficha'}
+              onClick={() => (following ? unfollowStop() : followStop(stop.id))}
+            >
+              <Radio className={cn('size-4', following && 'text-live')} />
+              {following ? 'Siguiendo' : 'Seguir'}
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"

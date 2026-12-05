@@ -553,6 +553,68 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
 });
 
 // «Programa, no itinerario»: la suma por hora del programa no es cuántas micros pasan.
+step('P6 seguir un paradero: isla con la próxima micro, reabre la ficha, en pausa con otra ficha, vacía sin horas y nada en la URL', async () => {
+  const followed = 'gtfs-stop-37477';
+  await withSession({ url: `/?stop=${followed}` }, async ({ page, liveStops }) => {
+    const follow = page.getByRole('button', { name: UI.followStop, exact: true });
+    await visible(follow, '«Seguir» in the stop sheet');
+    if ((await follow.getAttribute('aria-pressed')) !== 'false') fail('«Seguir» should start unpressed.');
+    await follow.click();
+    await visible(page.getByRole('button', { name: UI.followingStop, exact: true, pressed: true }), '«Siguiendo» pressed');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    await noSurface(page, 'stop sheet closed');
+
+    const island = page.locator(DATA.stopIsland);
+    await visible(island.and(page.locator('[data-stop-island="live"]')), 'island with live arrivals');
+    const first = island.locator('[data-realtime]').first();
+    if ((await first.innerText()).trim() !== '1 min' || (await first.getAttribute('data-realtime')) !== 'gps') {
+      fail(`Expected the first pass «1 min» with GPS, got ${await first.innerText()}`);
+    }
+    if (!(await island.innerText()).includes('62H')) fail('Expected the 62H badge on the island.');
+    if (!/\btext-live\b/.test((await first.getAttribute('class')) ?? '')) fail('The GPS pass on the island is not green.');
+    // Ni la URL ni el historial guardan el paradero seguido.
+    const where = await page.evaluate(() => `${location.href} ${JSON.stringify(history.state)}`);
+    if (where.includes('37477')) fail(`The followed stop leaked to the URL or history.state: ${where}`);
+
+    // Tocarla reabre la ficha (push) y se esconde; Atrás cierra la ficha y la isla vuelve.
+    await island.getByRole('button').first().click();
+    await waitForUrl(page, (u) => param(u, 'stop') === followed, 'tapping the island opens the stop sheet');
+    await gone(island, 'island hidden with the same stop sheet open');
+    await page.goBack();
+    await noSurface(page, 'Back closes the stop sheet');
+    await visible(island, 'island back after Back');
+
+    // Con la ficha de otro paradero, solo se consulta ese y la isla queda en pausa.
+    const other = ROUTE_30QE.directions?.[1]?.stopIds?.[3];
+    const otherName = GTFS_STOPS.find((stop) => stop.id === other)?.name ?? fail('No named 30QE stop');
+    const before = liveStops.length;
+    await pickFromPalette(page, otherName, new RegExp(otherName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await waitForUrl(page, (u) => param(u, 'stop') === other, 'another stop sheet');
+    await visible(page.locator('[data-stop-island="paused"]').filter({ hasText: 'En pausa' }), 'island «En pausa»');
+    const otherCode = `P${other!.replace(/^gtfs-stop-/, '')}`;
+    for (let i = 0; i < 50 && !liveStops.slice(before).includes(otherCode); i++) await wait(100);
+    const after = liveStops.slice(before);
+    const firstOther = after.indexOf(otherCode);
+    if (firstOther < 0) fail(`Expected a live query for ${otherCode}, got ${after.join(', ')}`);
+    if (after.slice(firstOther).some((code) => code !== otherCode)) fail(`With another stop open the followed one was queried: ${after.join(', ')}`);
+
+    // La × deja de seguir.
+    await page.goBack();
+    await page.locator(DATA.stopIsland).getByRole('button', { name: /^Dejar de seguir/ }).click();
+    await gone(page.locator(DATA.stopIsland), 'island gone after ×');
+  });
+
+  // Sin micros en la fuente: lo dice, y nunca con horas del programa.
+  await withSession({ url: `/?stop=${followed}`, live: 'empty' }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.followStop, exact: true }).click();
+    await page.getByRole('button', { name: UI.close }).first().click();
+    const island = page.locator('[data-stop-island="empty"]');
+    await visible(island.filter({ hasText: 'Sin micros con GPS ahora' }), 'island «Sin micros con GPS ahora»');
+    const text = await island.innerText();
+    if (/\d{1,2}:\d{2}|\bmin\b/.test(text)) fail(`The empty island shows a time: ${text}`);
+  });
+});
+
 step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin contar pasadas', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
@@ -631,6 +693,8 @@ step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
     await visible(page.locator('[data-live-state="untracked"]'), `${lotaOnlyStop} (302/304 only) says the source does not follow its lines`);
     const lotaCode = `P${lotaOnlyStop.replace(/^gtfs-stop-/, '')}`;
     if (liveStops.includes(lotaCode)) fail(`Expected no live query for ${lotaCode}, served only by 302/304.`);
+    // Sin fuente en vivo no hay nada que seguir.
+    if (await page.getByRole('button', { name: UI.followStop, exact: true }).count()) fail('«Seguir» offered on a 302/304-only stop.');
   }),
 );
 
@@ -1812,6 +1876,12 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, Llegadas e
     if ((await planner.locator(DATA.plannerTrip).first().getAttribute('data-planner-direction')) !== direction) {
       fail('Back did not return to the same results.');
     }
+
+    // «Seguir este paradero»: al cerrar el planificador queda la isla de la subida.
+    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Seguir este paradero' }).click();
+    await visible(planner.getByRole('button', { name: 'Siguiendo este paradero', pressed: true }), 'following the boarding stop');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    await visible(page.locator(DATA.stopIsland).filter({ hasText: trip.board.name }), 'island of the boarding stop');
   });
 
   // Martes 19-05-2026, día hábil: la 201 va por la lista del operador.
@@ -3425,7 +3495,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P5, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

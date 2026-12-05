@@ -3,7 +3,7 @@
 // herramientas. El estado de pantalla vive en el store de navegación; aquí
 // solo se derivan las líneas del mapa, el foco y la fuente de micros.
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ConceMap } from '@/components/conce-map';
 import { Header } from '@/components/header';
 import { MapHints } from '@/components/map-hints';
@@ -13,6 +13,7 @@ import { MapOverlayColumn, OverlayItem } from '@/components/map-overlay-column';
 import { MicrosSlot } from '@/components/micros-slot';
 import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
+import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
@@ -34,6 +35,7 @@ import {
   isPendingRoute,
   useNavigation,
 } from '@/hooks/use-view-state';
+import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedStop } from '@/lib/followed-stop';
 import { getMapViewport } from '@/lib/map-viewport';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
@@ -114,6 +116,24 @@ export default function App() {
   const nearby = useSyncExternalStore(subscribeNearby, getNearby, getNearby);
   const nearbyOnMap = surfaceOpen ? null : nearby;
 
+  // ── Paradero seguido ──────────────────────────────────────────────────────
+  // En memoria (src/lib/followed-stop.ts), nunca en la URL. Con la ficha de
+  // ese paradero abierta la isla no se muestra; con la de otro, queda en pausa.
+  const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
+  const followedStop = followed ? findStop(followed.stopId) : null;
+  const openStopId = shownSelection?.kind === 'stop' && !panel ? shownSelection.id : null;
+  // A los 30 min sin tocar la isla se deja de seguir (D7); el aviso permite volver.
+  useEffect(
+    () =>
+      subscribeFollowExpired((stop) => {
+        pushNotice(`Se dejó de seguir ${findStop(stop.stopId)?.name ?? 'el paradero'} tras 30 min`, {
+          label: 'Seguir otra vez',
+          run: () => followStop(stop.stopId),
+        });
+      }),
+    [pushNotice],
+  );
+
   // ── Micros y llegadas en vivo ─────────────────────────────────────────────
   const { approach, vehicleFeed, gpsRoutes, liveSource, live, onRetrySchedule } = useVehicleSources({
     micros: prefs.micros,
@@ -123,6 +143,7 @@ export default function App() {
     nearbyOnMap,
     selection: shownSelection,
     panelOpen: !!panel,
+    followedStopId: followedStop?.id ?? null,
     routesVersion,
   });
 
@@ -404,6 +425,16 @@ export default function App() {
               />
             }
           >
+            {followedStop && openStopId !== followedStop.id && (
+              <OverlayItem>
+                <StopIsland
+                  stop={followedStop}
+                  paused={openStopId != null}
+                  live={live}
+                  onOpen={onSelectStopFromList}
+                />
+              </OverlayItem>
+            )}
             <OverlayItem>
               <MicrosSlot
                 mode={prefs.micros}
