@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bus, Github, Moon, PanelLeft, Search, Sun, type LucideIcon } from 'lucide-react';
+import { Github, Moon, PanelLeft, Search, Sun } from 'lucide-react';
+import { Isotipo } from '@/components/brand/isotipo';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
@@ -17,8 +18,7 @@ const REPO_URL = 'https://github.com/marcorojasb/conce.patagua.dev';
 interface AppHeaderProps {
   /** A la izquierda de la marca: la barra lateral en el visor, volver en el wiki. */
   leading: ReactNode;
-  /** Ícono de la marca: micro en el visor, libro en el wiki. */
-  icon: LucideIcon;
+  /** Empieza con «conce»: se escribe como el logotipo, «conce» en negrita y el resto en gris. */
   title: string;
   /**
    * Bajo sm, en lugar de `title`. En el wiki la marca entera no cabe junto a
@@ -38,13 +38,22 @@ interface AppHeaderProps {
   children?: ReactNode;
 }
 
+/** «conce» en negrita y el resto del dominio en gris, como el logotipo (el nombre accesible no cambia). */
+function logotypeTitle(title: string): ReactNode {
+  if (!title.startsWith('conce')) return title;
+  return (
+    <>
+      conce<span className="font-normal text-muted-foreground">{title.slice('conce'.length)}</span>
+    </>
+  );
+}
+
 /**
  * Encabezado común del visor y del wiki: misma altura, marca y botones. No
  * importa datos (ni `@/data/routes`) para no arrastrar el GTFS al wiki.
  */
 export function AppHeader({
   leading,
-  icon: Icon,
   title,
   phoneTitle,
   titleAs: Title = 'div',
@@ -61,19 +70,17 @@ export function AppHeader({
       {leading}
 
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <Icon className="size-4" aria-hidden />
-        </div>
+        <Isotipo className="size-8 shrink-0 md:size-9" />
         {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">
           <Title className="truncate text-[15px] font-semibold tracking-tight">
             {phoneTitle ? (
               <>
                 <span className="sm:hidden">{phoneTitle}</span>
-                <span className="max-sm:hidden">{title}</span>
+                <span className="max-sm:hidden">{logotypeTitle(title)}</span>
               </>
             ) : (
-              title
+              logotypeTitle(title)
             )}
           </Title>
           <div className="hidden truncate text-[11px] text-muted-foreground md:block">{subtitle}</div>
@@ -143,7 +150,6 @@ export function Header({
           </Button>
         </Tooltip>
       }
-      icon={Bus}
       title="conce.patagua.dev"
       titleAs="h1"
       subtitle="Visor del Gran Concepción"

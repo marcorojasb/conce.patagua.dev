@@ -126,9 +126,9 @@ function stubCanvas(): { strokes: string[]; fills: string[]; dashes: number[][];
   return { strokes, fills, dashes, paths };
 }
 
-// Los pines de lugar del mapa (POI_SVG en map-markers.tsx, que no se puede
-// importar aquí porque trae Leaflet): los trazados de cada pictograma.
-const markersSource = readFileSync(new URL('../components/map/map-markers.tsx', import.meta.url), 'utf8');
+// Los pines de lugar del mapa (POI_SVG en pin-html.ts, sin exportar): los
+// trazados de cada pictograma.
+const markersSource = readFileSync(new URL('../components/map/pin-html.ts', import.meta.url), 'utf8');
 function mapPoiGlyph(category: PoiCategory): string[] {
   const block = /const POI_SVG[^=]*=\s*\{([\s\S]*?)\n\};/.exec(markersSource)?.[1] ?? '';
   const svg = new RegExp(`${category}:\\s*'([^']*)'`).exec(block)?.[1] ?? '';

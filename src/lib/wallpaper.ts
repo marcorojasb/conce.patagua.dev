@@ -149,9 +149,10 @@ const VEHICLE_BADGE_MIN_PX = 10;
 // 14 px el pictograma (8 px) todavía se reconoce y no tapa la red.
 const POI_PIN_DIAMETER = 14;
 
-// Pictogramas de los pines de lugar: los trazados de POI_SVG en map-markers.tsx
-// (íconos Lucide en una grilla de 24, trazo 2), repetidos porque ese módulo
-// trae Leaflet; wallpaper.test.ts comprueba que sigan iguales.
+// Pictogramas de los pines de lugar: los trazados de POI_SVG en
+// src/components/map/pin-html.ts (íconos Lucide en una grilla de 24, trazo 2),
+// repetidos como trazados sueltos para el canvas; wallpaper.test.ts comprueba
+// que sigan iguales.
 const POI_GLYPH: Record<PoiCategory, string[]> = {
   hospital: [
     'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z',

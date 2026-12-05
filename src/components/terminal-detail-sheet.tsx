@@ -1,4 +1,5 @@
-import { Building2, Crosshair, ExternalLink } from 'lucide-react';
+import { Crosshair, ExternalLink } from 'lucide-react';
+import { TerminalPictogram } from '@/components/brand/pictogram';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -8,7 +9,7 @@ import type { TerminalDetailSheetProps } from '@/types/ui-contracts';
 
 const TERMINAL_EYEBROW = (
   <>
-    <Building2 className="size-3.5" />
+    <TerminalPictogram className="size-3.5" />
     Terminal / Estación intermodal
   </>
 );

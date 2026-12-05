@@ -5,7 +5,7 @@
 
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ArrowLeft, BookOpen, ExternalLink, List, Pencil, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, List, Pencil, X } from 'lucide-react';
 import { AppHeader } from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -104,7 +104,6 @@ export default function WikiApp() {
             </a>
           </Tooltip>
         }
-        icon={BookOpen}
         title="conce.patagua.dev/wiki"
         phoneTitle="Wiki"
         subtitle="Conocimiento contribuido sobre el transporte y la planificación del Gran Concepción"

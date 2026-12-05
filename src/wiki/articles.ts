@@ -179,6 +179,15 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/openstreetmap-fuente-visor')),
   },
   {
+    slug: 'sistema-grafico',
+    title: 'Sistema gráfico del visor',
+    summary:
+      'El manual de normas gráficas de conce.patagua.dev: la marca «C de recorrido», colores, letra, los pictogramas propios de transporte, cómo se dibujan micros y paraderos, y los archivos para descargar.',
+    section: 'metodologia',
+    updated: '2026-12-05',
+    Component: lazy(() => import('./articles/sistema-grafico')),
+  },
+  {
     slug: 'sobre-este-wiki',
     title: 'Sobre este wiki',
     summary:

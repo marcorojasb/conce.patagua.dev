@@ -17,12 +17,22 @@ import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
 import { categorize } from '@/hooks/use-air-quality';
-import { POI_COLOR } from '@/lib/map-theme';
+import {
+  nearbyStopPinHtml,
+  plannerPinHtml,
+  POI_LABEL,
+  poiPinHtml,
+  terminalPinHtml,
+  type PlannerPinLabel,
+} from '@/components/map/pin-html';
 import { walkingMinutes, type NearbyState } from '@/lib/nearby';
 import { hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
 import type { RoutingResult } from '@/lib/routing';
 import type { LatLng, MapLayersState, MapTarget, Selection } from '@/types/ui-contracts';
 import type { AirQualityStation, PoiCategory } from '@/types/transport';
+
+// La leyenda (map-legend.tsx) todavía los importa desde aquí.
+export { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml };
 
 /** Lo que necesitan los manejadores de clic; vive en un ref para no rearmar marcadores. */
 export interface MapActions {
@@ -31,25 +41,6 @@ export interface MapActions {
   onSelect: (target: MapTarget) => void;
 }
 
-const BUILDING_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/></svg>';
-
-const POI_SVG: Record<PoiCategory, string> = {
-  hospital:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>',
-  university:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
-  college:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
-  mall: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
-};
-
-export const POI_LABEL: Record<PoiCategory, string> = {
-  hospital: 'Hospital o clínica',
-  university: 'Universidad',
-  college: 'Instituto o CFT',
-  mall: 'Centro comercial',
-};
 
 const iconCache = new Map<string, L.DivIcon>();
 
@@ -72,26 +63,15 @@ function stopIcon(): L.DivIcon {
   );
 }
 
-function pinIcon(label: 'A' | 'B' | 'M'): L.DivIcon {
-  // A y B con los tokens --origin y --destination (los mismos del planificador).
-  const color = label === 'A' ? 'hsl(var(--origin))' : label === 'B' ? 'hsl(var(--destination))' : '#7C3AED';
+function pinIcon(label: PlannerPinLabel): L.DivIcon {
   return cachedIcon(`pin|${label}`, () =>
     L.divIcon({
       className: 'planner-pin-wrap',
-      html: `<div class="planner-pin" style="--pin-bg:${color}">${label}</div>`,
+      html: plannerPinHtml(label),
       iconSize: [24, 24],
       iconAnchor: [12, 24],
     }),
   );
-}
-
-/** HTML de los pines de terminal y de lugar: lo usan el mapa y la leyenda (map-swatches.tsx). */
-export function terminalPinHtml(active: boolean): string {
-  return `<div class="terminal-marker${active ? ' is-active' : ''}">${BUILDING_SVG}</div>`;
-}
-
-export function poiPinHtml(category: PoiCategory, active: boolean): string {
-  return `<div class="poi-marker${active ? ' is-active' : ''}" style="--poi-bg:${POI_COLOR[category]};--poi-fg:#fff">${POI_SVG[category]}</div>`;
 }
 
 function terminalIcon(active: boolean): L.DivIcon {
@@ -194,10 +174,6 @@ const StaticMarker = memo(function StaticMarker({
 });
 
 /** HTML del pin de "Cerca de ti" (también la muestra de la leyenda). */
-export function nearbyStopPinHtml(minutes: number): string {
-  return `<div class="nearby-stop-pin"><span class="nearby-stop-dot"></span>${minutes} min</div>`;
-}
-
 function nearbyStopIcon(minutes: number): L.DivIcon {
   return cachedIcon(`nearby|${minutes}`, () =>
     L.divIcon({
