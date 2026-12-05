@@ -1,14 +1,29 @@
 // La capa MapLibre dentro de Leaflet, en su propio chunk (maplibre-gl pesa
 // ~1 MB): basemap-layer.tsx la importa al montar el mapa y mientras tanto se ve
 // la tierra del fondo. Leaflet sigue mandando en gestos, zoom y capas: el mapa
-// GL no es interactivo y solo copia el encuadre (@maplibre/maplibre-gl-leaflet).
+// GL no es interactivo y solo copia el encuadre.
+//
+// El puente es propio y sigue la misma receta que L.Canvas, donde se dibujan
+// recorridos, paraderos y micros, para que el fondo y lo de encima se muevan
+// igual en cada cuadro:
+// - Mientras dura un gesto (pellizco, rueda, flyTo) el canvas GL no se vuelve
+//   a dibujar en cada cuadro: se escala y traslada por CSS con la misma cuenta
+//   que Leaflet aplica a sus canvas, en el mismo evento y el mismo cuadro.
+// - Cada tanto, y siempre al terminar, se redibuja de una vez: se reubica el
+//   contenedor, se mueve la cámara y MapLibre dibuja en el acto (redraw), todo
+//   en la misma tarea. El navegador nunca pinta el contenedor nuevo con el
+//   dibujo viejo ni al revés.
+// Con @maplibre/maplibre-gl-leaflet, que se usaba antes, la cámara GL saltaba
+// en cada evento pero MapLibre dibujaba uno o más cuadros después, mientras
+// las capas de Leaflet ya estaban escaladas: en el celular, al pellizcar, las
+// líneas se corrían respecto de las calles (hasta ~20 px medidos) y volvían a
+// su lugar al soltar.
 //
 // El worker de MapLibre se sirve como archivo aparte (?url): por defecto lo
 // busca junto a su propio módulo, que tras el empaquetado ya no existe.
 
-import type L from 'leaflet';
-import { setWorkerUrl, type Map as GlMap } from 'maplibre-gl';
-import { MaplibreGL } from '@maplibre/maplibre-gl-leaflet';
+import L from 'leaflet';
+import { Map as GlMap, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { basemapStyle } from '@/lib/basemap-style';
 import type { Theme } from '@/types/transport';
@@ -16,51 +31,190 @@ import type { Theme } from '@/types/transport';
 setWorkerUrl(workerUrl);
 
 /**
- * Al arrastrar, el mapa GL se redibuja cada tanto y entremedio se mueve con el
- * resto del mapa (le sobra un 10 % por lado). 200 ms es lo mismo que espera
- * Leaflet para pedir teselas al arrastrar; redibujar cada 32 ms (lo que trae el
- * puente) cuesta un cuadro de canvas WebGL completo cada vez.
+ * Durante un gesto el fondo se redibuja a lo más cada esto; entremedio se
+ * mueve por CSS con el resto del mapa (le sobra un 10 % por lado). 200 ms es
+ * lo mismo que espera Leaflet para pedir teselas al arrastrar.
  */
-const PAN_UPDATE_MS = 200;
+const GESTURE_RENDER_MS = 200;
+/** Lo que sobra por lado, como el padding de L.Canvas. */
+const PADDING = 0.1;
 /** Con 3x el canvas pesa el doble que con 2x y en pantalla no se nota. */
 const MAX_PIXEL_RATIO = 2;
+
+/** Lo que usa esta capa de las tripas de L.Map (no está en los tipos públicos). */
+interface MapInternals {
+  _animatingZoom?: boolean;
+  _getNewPixelOrigin(center: L.LatLng, zoom: number): L.Point;
+}
 
 export interface Basemap {
   setTheme: (theme: Theme) => void;
   remove: () => void;
 }
 
+class BasemapGlLayer extends L.Layer {
+  private readonly theme: Theme;
+  private container: HTMLDivElement | null = null;
+  private gl: GlMap | null = null;
+  /** Esquina superior izquierda del contenedor, en píxeles de mundo al zoom del último dibujo. */
+  private drawnOrigin = L.point(0, 0);
+  private drawnZoom = 0;
+  private drawnSize = L.point(0, 0);
+  private lastDraw = 0;
+  private timer = 0;
+
+  constructor(theme: Theme) {
+    super();
+    this.theme = theme;
+  }
+
+  get glMap(): GlMap | null {
+    return this.gl;
+  }
+
+  onAdd(map: L.Map): this {
+    const container = L.DomUtil.create('div', 'leaflet-gl-layer leaflet-zoom-animated', map.getPane('tilePane'));
+    // Es fondo: el mapa accesible es el de Leaflet, no un segundo "Map" en inglés.
+    container.setAttribute('aria-hidden', 'true');
+    this.container = container;
+    this.sizeContainer(map);
+    const center = map.getCenter();
+    try {
+      this.gl = new GlMap({
+        container,
+        style: basemapStyle(this.theme),
+        center: [center.lng, center.lat],
+        zoom: map.getZoom() - 1,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+        interactive: false,
+        attributionControl: false,
+        refreshExpiredTiles: false,
+        // El tamaño lo pone draw(), en la misma tarea que la cámara.
+        trackResize: false,
+        // Leaflet ya acota el encuadre: MapLibre no debe corregirlo por su cuenta.
+        transformConstrain: (lngLat, zoom) => ({ center: lngLat, zoom }),
+      });
+    } catch (error) {
+      container.remove();
+      this.container = null;
+      throw error;
+    }
+    // Sin red o con una tesela rota queda la tierra de fondo: no hay nada que
+    // avisar ni que ensuciar en la consola.
+    this.gl.on('error', () => undefined);
+    this.draw();
+    return this;
+  }
+
+  onRemove(): this {
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    this.gl?.remove();
+    this.gl = null;
+    this.container?.remove();
+    this.container = null;
+    return this;
+  }
+
+  getEvents(): Record<string, L.LeafletEventHandlerFn> {
+    return {
+      move: this.onViewChange,
+      zoom: this.onViewChange,
+      zoomanim: this.onZoomAnim as L.LeafletEventHandlerFn,
+      // moveend llega tras zoomend y tras viewreset: un solo dibujo al final.
+      moveend: this.draw,
+      resize: this.draw,
+    };
+  }
+
+  setTheme(theme: Theme): void {
+    // Mismo origen de teselas en ambos temas: MapLibre solo cambia colores.
+    this.gl?.setStyle(basemapStyle(theme));
+  }
+
+  /** Pellizco, arrastre o cuadro de flyTo: el canvas sigue por CSS y se redibuja cada tanto. */
+  private readonly onViewChange = () => {
+    const map = this._map;
+    if (!map || (map as unknown as MapInternals)._animatingZoom) return;
+    this.follow(map.getCenter(), map.getZoom());
+    // Siempre en una tarea aparte: al cerrar un zoom llega moveend en la misma
+    // tarea y dibuja una sola vez.
+    if (!this.timer) {
+      const wait = Math.max(0, GESTURE_RENDER_MS - (performance.now() - this.lastDraw));
+      this.timer = window.setTimeout(this.draw, wait);
+    }
+  };
+
+  /** Zoom animado (botones, rueda, doble toque, fin del pellizco): transición CSS hacia el destino. */
+  private readonly onZoomAnim = (e: L.ZoomAnimEvent) => {
+    this.follow(e.center, e.zoom);
+  };
+
+  /** Escala y traslada el canvas ya dibujado para que calce con el encuadre (center, zoom). */
+  private follow(center: L.LatLng, zoom: number): void {
+    const map = this._map;
+    if (!map || !this.container) return;
+    const scale = map.getZoomScale(zoom, this.drawnZoom);
+    const topLeft = this.drawnOrigin
+      .multiplyBy(scale)
+      .subtract((map as unknown as MapInternals)._getNewPixelOrigin(center, zoom));
+    L.DomUtil.setTransform(this.container, topLeft, scale);
+  }
+
+  /** Reubica el contenedor, mueve la cámara y dibuja en el acto: el navegador pinta todo junto. */
+  private readonly draw = () => {
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    const map = this._map;
+    const gl = this.gl;
+    const container = this.container;
+    // Durante la transición CSS del zoom manda la transición; moveend la cierra.
+    if (!map || !gl || !container || (map as unknown as MapInternals)._animatingZoom) return;
+    this.lastDraw = performance.now();
+    const size = this.sizeContainer(map);
+    if (!size.equals(this.drawnSize)) {
+      this.drawnSize = size;
+      gl.resize();
+    }
+    const pad = size.subtract(map.getSize()).divideBy(2);
+    const topLeft = map.containerPointToLayerPoint(pad.multiplyBy(-1)).round();
+    L.DomUtil.setPosition(container, topLeft);
+    // El centro del contenedor, no el del mapa: así el redondeo de topLeft no corre el dibujo.
+    const center = map.layerPointToLatLng(topLeft.add(size.divideBy(2)));
+    const zoom = map.getZoom();
+    gl.jumpTo({ center: [center.lng, center.lat], zoom: zoom - 1 });
+    gl.redraw();
+    this.drawnOrigin = topLeft.add(map.getPixelOrigin());
+    this.drawnZoom = zoom;
+  };
+
+  /** El contenedor cubre el mapa más PADDING por lado, en píxeles enteros. */
+  private sizeContainer(map: L.Map): L.Point {
+    const viewport = map.getSize();
+    const pad = viewport.multiplyBy(PADDING).round();
+    const size = viewport.add(pad.multiplyBy(2));
+    if (this.container) {
+      this.container.style.width = `${size.x}px`;
+      this.container.style.height = `${size.y}px`;
+    }
+    return size;
+  }
+}
+
 /** Agrega el mapa base al mapa de Leaflet; null si el navegador no pudo crear el contexto WebGL. */
 export function addBasemap(map: L.Map, theme: Theme): Basemap | null {
-  // updateInterval es del puente y sus tipos no lo declaran: va como objeto aparte.
-  const options = {
-    style: basemapStyle(theme),
-    pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
-    attributionControl: false as const,
-    refreshExpiredTiles: false,
-    updateInterval: PAN_UPDATE_MS,
-  };
-  const layer = new MaplibreGL(options);
+  const layer = new BasemapGlLayer(theme);
   try {
     layer.addTo(map);
   } catch {
-    // onAdd ya colgó el contenedor del panel antes de fallar al crear el mapa GL.
-    layer.getContainer()?.remove();
     return null;
   }
-  // Es fondo: el mapa accesible es el de Leaflet, no un segundo "Map" en inglés.
-  layer.getContainer().setAttribute('aria-hidden', 'true');
-  const gl: GlMap = layer.getMaplibreMap();
-  // Sin red o con una tesela rota queda la tierra de fondo: no hay nada que
-  // avisar ni que ensuciar en la consola.
-  gl.on('error', () => undefined);
   let current = theme;
   return {
     setTheme(next) {
       if (next === current) return;
       current = next;
-      // Mismo origen de teselas en ambos temas: MapLibre solo cambia colores.
-      gl.setStyle(basemapStyle(next));
+      layer.setTheme(next);
     },
     remove() {
       map.removeLayer(layer);
