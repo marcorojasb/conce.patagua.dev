@@ -124,7 +124,7 @@ function gtfsNote(
   const expired = Date.parse(`${feed.feedEndDate}T23:59:59-03:00`) < now.getTime();
   const fleet = withFleet ? knownFleetOfRoute(route.id) : null;
   const source = [
-    ...(operatorTimetables.length > 0 ? ['kupos.cl (lun–vie)'] : []),
+    ...(operatorTimetables.length > 0 ? [`kupos.cl (${operatorDays(operatorTimetables).short})`] : []),
     FEED_PROGRAM_DATE ? `GTFS DTPR, programa del ${FEED_PROGRAM_DATE}` : 'GTFS DTPR',
     ...(expired ? ['calendario vencido'] : []),
   ];
@@ -152,10 +152,10 @@ function gtfsNote(
         {operatorTimetables.length > 0 && (
           <>
             <p>
-              De lunes a viernes, salvo festivos, las salidas son las que vende el operador, no las
-              del GTFS.
+              {operatorDays(operatorTimetables).long}, salvo festivos, las salidas son las que vende el
+              operador, no las del GTFS.
             </p>
-            {/* Una página por sentido con el mismo rótulo: el sentido las distingue. */}
+            {/* Una página por sentido y una lectura por tipo de día: el rótulo los distingue. */}
             <SourceList
               items={operatorTimetables.map((t) => ({ ...t, sourceLabel: `${t.label}: ${t.sourceLabel}` }))}
             />
@@ -164,6 +164,14 @@ function gtfsNote(
       </>
     ),
   };
+}
+
+/** Días con lista del operador: «lun–sáb» en las fuentes, «De lunes a sábado» en la nota. */
+function operatorDays(timetables: OperatorTimetable[]): { short: string; long: string } {
+  const days = new Set(timetables.flatMap((t) => t.days));
+  if (days.has('sunday')) return { short: 'todos los días', long: 'Todos los días' };
+  if (days.has('saturday')) return { short: 'lun–sáb', long: 'De lunes a sábado' };
+  return { short: 'lun–vie', long: 'De lunes a viernes' };
 }
 
 function patternNote(route: Route, patterns: StaticServicePattern[]) {
@@ -189,15 +197,18 @@ function patternNote(route: Route, patterns: StaticServicePattern[]) {
   };
 }
 
-/** Enlaces y notas, sin repetir. */
+/** Enlaces y notas, sin repetir (la misma página leída otro día es otra fuente). */
 function SourceList({ items }: { items: ReadonlyArray<{ sourceUrl: string; sourceLabel: string; note: string }> }) {
   const notes = [...new Set(items.map((item) => item.note))];
-  const sources = new Map<string, string>();
-  for (const item of items) if (!sources.has(item.sourceUrl)) sources.set(item.sourceUrl, item.sourceLabel);
+  const sources = new Map<string, [url: string, label: string]>();
+  for (const item of items) {
+    const key = `${item.sourceUrl} ${item.sourceLabel}`;
+    if (!sources.has(key)) sources.set(key, [item.sourceUrl, item.sourceLabel]);
+  }
   return (
     <ul className="list-disc space-y-0.5 pl-4">
-      {[...sources].map(([url, label]) => (
-        <li key={url}>
+      {[...sources].map(([key, [url, label]]) => (
+        <li key={key}>
           <SourceLink href={url}>{label}</SourceLink>
         </li>
       ))}

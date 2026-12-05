@@ -98,8 +98,8 @@ function staticServiceSpans(routeId: string): ServiceSpans {
 // Los días con lista del operador (operator-timetables.ts, que cubre los dos
 // sentidos) los tramos salen de ella y no del programa del GTFS: así "Operando
 // ahora" calza con la ficha del recorrido y con el mapa (la 201 de lunes a
-// viernes: 06:15 a 01:02, no 05:38 a 02:33). Los del programa quedan en
-// `holidaySpans`, para los feriados.
+// viernes: 06:15 a 01:02, no 05:38 a 02:33; el sábado, 06:30 a 00:59). Los del
+// programa quedan en `holidaySpans`, para los feriados.
 function withOperatorSpans(
   routeId: string,
   spans: ServiceSpans | undefined,

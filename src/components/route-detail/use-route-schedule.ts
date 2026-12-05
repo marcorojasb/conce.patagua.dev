@@ -9,7 +9,7 @@ export type ScheduleState =
   | { status: 'error'; retry: () => void }
   | {
       status: 'ready';
-      /** Por tipo de día: la 201 con la lista del operador de lunes a viernes. */
+      /** Por tipo de día: la 201 con la lista del operador de lunes a sábado. */
       data: RouteScheduleData | null;
       /** Lo que vale hoy y los días que la ficha mira desde hoy: en un feriado, el programa en vez de la lista. */
       today: RouteScheduleData | null;

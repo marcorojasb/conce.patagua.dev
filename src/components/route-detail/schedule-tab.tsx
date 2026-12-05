@@ -192,7 +192,7 @@ export function ScheduleTab({
           {program ? (
             <div data-schedule-program>
               <Notice icon={<Info />}>
-                {holiday && 'Hoy es festivo y la lista del operador es de días hábiles: vale el programa. '}
+                {holiday && 'Hoy es festivo y la lista del operador no cubre los festivos: vale el programa. '}
                 {programNote(route)}
               </Notice>
             </div>

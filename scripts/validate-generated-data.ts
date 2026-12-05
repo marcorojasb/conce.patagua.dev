@@ -1,4 +1,4 @@
-import { CHILE_WEEKDAY_HOLIDAYS, chileDate } from '../src/lib/chile-time.ts';
+import { CHILE_HOLIDAYS, chileDate } from '../src/lib/chile-time.ts';
 import { buildDataQualityReport, MISSING_SCHEDULE_TITLE } from '../src/lib/data-quality.ts';
 
 const report = buildDataQualityReport();
@@ -28,11 +28,11 @@ if (missingSchedule.length > 0) {
 for (const warning of otherWarnings) console.warn(`Warning: ${warning.detail}`);
 
 // Pasado el último festivo de la lista, la 201 iría por la lista del operador en los festivos que falten.
-const lastHoliday = CHILE_WEEKDAY_HOLIDAYS[CHILE_WEEKDAY_HOLIDAYS.length - 1];
+const lastHoliday = CHILE_HOLIDAYS[CHILE_HOLIDAYS.length - 1];
 const daysLeft = (Date.parse(lastHoliday) - Date.parse(chileDate(new Date()))) / 86_400_000;
 if (daysLeft < 60) {
   console.warn(
-    `Warning: CHILE_WEEKDAY_HOLIDAYS (src/lib/chile-time.ts) llega hasta ${lastHoliday}: agregar los festivos que siguen.`,
+    `Warning: CHILE_HOLIDAYS (src/lib/chile-time.ts) llega hasta ${lastHoliday}: agregar los festivos que siguen.`,
   );
 }
 console.log(

@@ -420,7 +420,7 @@ function FrequencyBlock({
   now: number;
 }) {
   const { day, holiday, hour: hourNow } = serviceDayHour(new Date(now));
-  // La 201 de lunes a viernes (no festivo) va por la lista del operador, no
+  // La 201 de lunes a sábado (no festivo) va por la lista del operador, no
   // por el programa (que la trae cada 5 min, desde antes y hasta después que
   // la lista): ese día la tira sale de las mismas fuentes que «Próximas
   // pasadas» y «Últimas de hoy», para no contradecirlas.

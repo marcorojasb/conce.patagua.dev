@@ -90,7 +90,7 @@ export interface Route {
   serviceSpans?: ServiceSpans;
   /**
    * Tramos del programa del GTFS en los recorridos con lista del operador
-   * (que manda en `serviceSpans` de lunes a viernes): valen en un feriado.
+   * (que manda en `serviceSpans` de lunes a sábado): valen en un feriado.
    */
   holidaySpans?: ServiceSpans;
   /**

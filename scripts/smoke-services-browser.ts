@@ -878,8 +878,9 @@ step('S13 GPS en vivo vence con el reloj (modo GPS)', () =>
 );
 
 // El GTFS de la 201 trae 220 + 200 salidas cada 5 min (un programa, no un
-// itinerario); de lunes a viernes la ficha usa las 113 que vende el operador.
-step('S14 la 201: salidas del operador, no las 420 del programa', () =>
+// itinerario); de lunes a viernes la ficha usa las 113 que vende el operador y
+// el sábado, las 67 del sábado. El domingo sigue con el programa.
+step('S14 la 201: salidas del operador de lunes a sábado, no las 420 del programa', () =>
   withSession({ url: '/?route=201' }, async ({ page }) => {
     await surfaceWith(page, /según el operador/, '201 departures come from the operator on a weekday');
     await surfaceWith(page, /\b113\b/, '201 shows the 113 operator departures');
@@ -887,13 +888,18 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
     if (/\b420\b/.test(info)) fail('201 route sheet shows the 420 departures of the GTFS program.');
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /kupos\.cl/, '201 schedule cites the operator list');
-    await page.getByRole('group', { name: UI.weekday }).getByRole('button', { name: /^Sáb/ }).click();
-    await surfaceWith(page, /cada 10 min/, '201 on Saturday shows the program frequency');
-    await surfaceWith(page, /es un programa, no un itinerario/, '201 on Saturday explains the program');
-    await surfaceWith(page, /23 buses/, '201 on Saturday shows the real fleet');
-    const saturday = await surface(page).first().innerText();
-    const count = /\b\d+\s+salidas\b/.exec(saturday);
-    if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
+    const days = page.getByRole('group', { name: UI.weekday });
+    await days.getByRole('button', { name: /^Sáb/ }).click();
+    await visible(departuresBoard(page), '201 departures board on Saturday');
+    await surfaceWith(page, /kupos\.cl \(05-12-2026\)/, '201 Saturday board cites the Saturday list');
+    await days.getByRole('button', { name: /^Dom/ }).click();
+    await surfaceWith(page, /cada 10 min/, '201 on Sunday shows the program frequency');
+    await surfaceWith(page, /es un programa, no un itinerario/, '201 on Sunday explains the program');
+    await surfaceWith(page, /23 buses/, '201 on Sunday shows the real fleet');
+    if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Sunday.');
+    const sunday = await surface(page).first().innerText();
+    const count = /\b\d+\s+salidas\b/.exec(sunday);
+    if (count) fail(`201 on Sunday counts program departures ("${count[0]}").`);
   }),
 );
 
@@ -904,7 +910,8 @@ step('S14 la 201: salidas del operador, no las 420 del programa', () =>
 const WEDNESDAY_0830 = '2026-05-20T08:30:00-04:00';
 const WEDNESDAY_1200 = '2026-05-20T12:00:00-04:00';
 const WEDNESDAY_1800 = '2026-05-20T18:00:00-04:00';
-const SATURDAY_1000 = '2026-05-23T10:00:00-04:00';
+const SATURDAY_0810 = '2026-05-23T08:10:00-04:00';
+const SUNDAY_1000 = '2026-05-24T10:00:00-04:00';
 
 function departuresBoard(page: Page): Locator {
   return surface(page).locator('[data-departures-board]');
@@ -1108,17 +1115,25 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
   );
 });
 
-step('S14c la 201 un sábado: sin tablero, el programa sin conteo de salidas', () =>
-  withSession({ url: '/?route=201&tab=horarios', clock: SATURDAY_1000, playwrightClock: true }, async ({ page }) => {
-    await surfaceWith(page, /cada 10 min/, '201 on Saturday shows the program frequency');
-    if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Saturday.');
-    const saturday = await surface(page).first().innerText();
-    const count = /\b\d+\s+salidas\b/.exec(saturday);
-    if (count) fail(`201 on Saturday counts program departures ("${count[0]}").`);
-  }),
-);
+step('S14c la 201 un sábado con el tablero del sábado; un domingo, sin tablero y el programa sin conteo de salidas', async () => {
+  await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SATURDAY_0810, playwrightClock: true }, async ({ page }) => {
+    const board = departuresBoard(page);
+    await visible(board, '201 departures board on a Saturday');
+    await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 Saturday board header');
+    // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
+    await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
+    await surfaceWith(page, /kupos\.cl \(05-12-2026\) · .*sábados/, '201 Saturday board cites its source');
+  });
+  await withSession({ url: '/?route=201&tab=horarios', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
+    await surfaceWith(page, /cada 10 min/, '201 on Sunday shows the program frequency');
+    if ((await departuresBoard(page).count()) > 0) fail('201 lists the GTFS program on a Sunday.');
+    const sunday = await surface(page).first().innerText();
+    const count = /\b\d+\s+salidas\b/.exec(sunday);
+    if (count) fail(`201 on Sunday counts program departures ("${count[0]}").`);
+  });
+});
 
-// La lista del operador es de días hábiles: en un festivo de lunes a viernes la
+// Las listas del operador son de días hábiles y del sábado: en un festivo la
 // ficha, «Operando ahora» y el mapa vuelven al programa, como el paradero.
 const HOLIDAY_0600 = '2026-12-08T06:00:00-03:00';
 const TUESDAY_0600 = '2026-12-15T06:00:00-03:00';
@@ -1134,8 +1149,8 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con el p
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo/, '201 schedule says why there is no list today');
     if ((await departuresBoard(page).count()) > 0) fail('201 lists the operator board on a holiday.');
-    await page.getByRole('group', { name: UI.weekday }).getByRole('button', { name: /^Sáb/ }).click();
-    await surfaceWith(page, /cada 10 min/, '201 Saturday still shows its program');
+    await page.getByRole('group', { name: UI.weekday }).getByRole('button', { name: /^Dom/ }).click();
+    await surfaceWith(page, /cada 10 min/, '201 Sunday still shows its program');
   });
   await withSession({ url: '/?lineas=201', clock: HOLIDAY_0600 }, async ({ page }) => {
     await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:00 on a holiday');
@@ -1152,7 +1167,7 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con el p
 });
 
 // Anclada: el group que no debe aparecer en la 30QE existe donde sí corresponde
-// (la 201 de lunes a viernes), así un cambio de nombre no la deja pasando sola.
+// (la 201 de lunes a sábado), así un cambio de nombre no la deja pasando sola.
 step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tablero', () =>
   withSession({ url: '/?route=201&tab=horarios' }, async ({ page }) => {
     await visible(page.getByRole('group', { name: /^Salidas por hora/ }), '201 weekday chart "Salidas por hora"');
@@ -1362,13 +1377,13 @@ step('D2 tablero en el teléfono: el sentido elegido a media altura se ve al exp
     const first = await firstMarks();
     if (first.length < 2) fail(`The first scroll of the board jumped (${first.join(', ')}); expected a smooth scroll.`);
 
-    // Arriba otra vez y de vuelta desde el sábado (sin tablero): el tablero
+    // Arriba otra vez y de vuelta desde el domingo (sin tablero): el tablero
     // vuelve a llevar la próxima a la vista, ahora sin animar.
     await tabViewport(page).evaluate((el) => el.scrollTo({ top: 0 }));
     await wait(300);
     const days = page.getByRole('group', { name: UI.weekday });
-    await days.getByRole('button', { name: /^Sáb/ }).click();
-    await gone(board, '201 board on a Saturday');
+    await days.getByRole('button', { name: /^Dom/ }).click();
+    await gone(board, '201 board on a Sunday');
     const againMarks = await recordTabScroll(page);
     await days.getByRole('button', { name: /^Lun/ }).click();
     await visible(board.locator('[aria-current="time"]'), '201 board back on a weekday');

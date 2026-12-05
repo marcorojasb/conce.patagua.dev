@@ -54,6 +54,7 @@ export interface DataQualityReport {
 }
 
 const PROGRAM_DAYS = { weekday: 0, saturday: 5, sunday: 6 } as const;
+const OPERATOR_DAY_PHRASES = { weekday: 'de lunes a viernes', saturday: 'el sábado', sunday: 'el domingo' } as const;
 
 function clock(minutes: number): string {
   const m = ((minutes % 1440) + 1440) % 1440;
@@ -388,21 +389,26 @@ function checkFixedIntervalPrograms(
   }
   for (const [routeId, timetables] of timetablesByRoute) {
     const code = GTFS_BUS_ROUTES.find((route) => route.id === routeId)?.ref ?? routeId;
-    const operatorTrips = timetables.reduce((sum, t) => sum + t.trips.length, 0);
-    const gtfsTrips = timetables.reduce((sum, t) => sum + ROUTE_DIRECTION_SCHEDULES[t.scheduleKey][PROGRAM_DAYS.weekday].length, 0);
-    // "kupos.cl, 25-11-2026": sitio de la lista y fecha en que se leyó.
-    const [{ sourceUrl, sourceLabel }] = timetables;
-    const readOn = [new URL(sourceUrl).hostname.replace(/^www\./, ''), sourceLabel.match(/\d{2}-\d{2}-\d{4}/)?.[0]]
-      .filter(Boolean)
-      .join(', ');
-    issue(
-      issues,
-      'info',
-      'schedules',
-      'Itinerario del operador',
-      `${code}: de lunes a viernes el visor usa la lista de venta del operador (${operatorTrips} salidas, ${readOn}) en vez de las ${gtfsTrips} del programa GTFS.`,
-      { routeId },
-    );
+    // Una línea por tipo de día con lista, en el orden de PROGRAM_DAYS.
+    for (const [kind, day] of Object.entries(PROGRAM_DAYS) as [keyof typeof PROGRAM_DAYS, number][]) {
+      const ofDay = timetables.filter((t) => t.days.includes(kind));
+      if (ofDay.length === 0) continue;
+      const operatorTrips = ofDay.reduce((sum, t) => sum + t.trips.length, 0);
+      const gtfsTrips = ofDay.reduce((sum, t) => sum + ROUTE_DIRECTION_SCHEDULES[t.scheduleKey][day].length, 0);
+      // "kupos.cl, 25-11-2026": sitio de la lista y fecha en que se leyó.
+      const [{ sourceUrl, sourceLabel }] = ofDay;
+      const readOn = [new URL(sourceUrl).hostname.replace(/^www\./, ''), sourceLabel.match(/\d{2}-\d{2}-\d{4}/)?.[0]]
+        .filter(Boolean)
+        .join(', ');
+      issue(
+        issues,
+        'info',
+        'schedules',
+        'Itinerario del operador',
+        `${code}: ${OPERATOR_DAY_PHRASES[kind]} el visor usa la lista de venta del operador (${operatorTrips} salidas, ${readOn}) en vez de las ${gtfsTrips} del programa GTFS.`,
+        { routeId },
+      );
+    }
   }
 
   const rows: FixedIntervalRouteRow[] = [];

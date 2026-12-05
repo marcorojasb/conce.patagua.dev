@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chileClock, CHILE_WEEKDAY_HOLIDAYS, formatIsoDate, holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
+import { chileClock, CHILE_HOLIDAYS, formatIsoDate, holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
 
 describe('chileClock', () => {
   it('reads Chile wall time when the UTC instant is already the next day (CLST, -03)', () => {
@@ -36,12 +36,15 @@ describe('isChileHoliday', () => {
     expect(isChileHoliday(new Date('2026-12-31T12:00:00-03:00'), 1)).toBe(true);
   });
 
-  it('la lista solo trae días de lunes a viernes, en orden', () => {
-    for (const iso of CHILE_WEEKDAY_HOLIDAYS) {
+  it('la lista trae días de lunes a sábado, en orden', () => {
+    for (const iso of CHILE_HOLIDAYS) {
       const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();
-      expect(weekday >= 1 && weekday <= 5, iso).toBe(true);
+      expect(weekday >= 1 && weekday <= 6, iso).toBe(true);
     }
-    expect([...CHILE_WEEKDAY_HOLIDAYS].sort()).toEqual(CHILE_WEEKDAY_HOLIDAYS);
+    expect([...CHILE_HOLIDAYS].sort()).toEqual(CHILE_HOLIDAYS);
+    // Los sábados, la 201 también va por la lista del operador: un festivo en sábado cuenta.
+    expect(isChileHoliday(new Date('2027-03-27T12:00:00-03:00'))).toBe(true);
+    expect(isChileHoliday(new Date('2027-05-01T12:00:00-04:00'))).toBe(true);
   });
 });
 
@@ -60,5 +63,7 @@ describe('holidayWeekdaysAround', () => {
     // Navidad y Año Nuevo, dos viernes en la misma ventana.
     expect(holidayWeekdaysAround(new Date('2026-12-31T12:00:00-03:00'))).toEqual([4]);
     expect(holidayWeekdaysAround(new Date('2026-12-26T12:00:00-03:00'))).toEqual([4]);
+    // Viernes y Sábado Santo.
+    expect(holidayWeekdaysAround(new Date('2027-03-25T12:00:00-03:00'))).toEqual([4, 5]);
   });
 });
