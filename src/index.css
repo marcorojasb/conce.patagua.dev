@@ -440,8 +440,8 @@
   transform: scale(1.18);
 }
 .terminal-marker svg {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .poi-marker {

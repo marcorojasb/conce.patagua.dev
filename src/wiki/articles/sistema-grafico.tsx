@@ -1,0 +1,868 @@
+// Manual de normas gráficas de conce.patagua.dev: marca, color, letra,
+// pictogramas, mapa y redacción. Las muestras salen del mismo código que
+// dibuja el visor (src/brand, pin-html.ts, map-swatches.tsx): si cambia el
+// visor, cambia el manual. Sin datos GTFS.
+
+import type { CSSProperties, ReactNode } from 'react';
+import { BRAND_COLORS, ISOTIPO_BOUNDS, ISOTIPO_GEOMETRY, ISOTIPO_PATH, ISOTIPO_STOP_CENTER } from '@/brand/isotipo';
+import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from '@/brand/pictograms';
+import { AccessSymbol } from '@/components/access-symbol';
+import { Isotipo } from '@/components/brand/isotipo';
+import { Pictogram } from '@/components/brand/pictogram';
+import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
+import {
+  nearbyStopPinHtml,
+  plannerPinHtml,
+  poiPinHtml,
+  rechargeCenterPinHtml,
+  terminalPinHtml,
+} from '@/components/map/pin-html';
+import { RouteBadge } from '@/components/route-badge';
+import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { cn } from '@/lib/utils';
+import {
+  ArticleSummary,
+  CollapsibleSection,
+  DataTable,
+  FactStrip,
+  KeyValueList,
+  Section,
+  SourceLink,
+  Sources,
+} from './_components';
+
+const LINK = 'underline underline-offset-2';
+const num = (n: number) => n.toLocaleString('es-CL');
+const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
+
+// --- Piezas del manual -------------------------------------------------------
+
+/** Fondo fijo de marca (papel o tinta), igual en los dos temas: así se ven las versiones positiva y negativa. */
+function BrandPanel({ dark = false, children, className }: { dark?: boolean; children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn('grid min-h-32 place-items-center rounded-md border p-5', className)}
+      style={{ background: dark ? BRAND_COLORS.tinta : BRAND_COLORS.papel }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Figure({ caption, children }: { caption: ReactNode; children: ReactNode }) {
+  return (
+    <figure className="space-y-1.5">
+      {children}
+      <figcaption className={CAPTION}>{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** Construcción del isotipo en su grilla de 48: eje del trazo, abertura, paradero y resguardo. */
+function IsotipoConstruction() {
+  const { grid, radius, opening, stopRadius } = ISOTIPO_GEOMETRY;
+  const c = grid / 2;
+  const half = (opening / 2) * (Math.PI / 180);
+  const ray = (sign: 1 | -1) => [c + (radius + 9) * Math.cos(sign * half), c + (radius + 9) * Math.sin(sign * half)];
+  const [ux, uy] = ray(-1);
+  const [dx, dy] = ray(1);
+  const b = ISOTIPO_BOUNDS;
+  return (
+    <svg
+      viewBox={`0 0 ${grid} ${grid}`}
+      className="h-auto w-full max-w-[280px] text-foreground"
+      role="img"
+      aria-label="Construcción del isotipo sobre una grilla de 48 por 48"
+    >
+      {Array.from({ length: grid / 4 + 1 }, (_, i) => i * 4).map((v) => (
+        <g key={v} stroke="currentColor" strokeOpacity={0.1} strokeWidth={0.12}>
+          <line x1={v} y1={0} x2={v} y2={grid} />
+          <line x1={0} y1={v} x2={grid} y2={v} />
+        </g>
+      ))}
+      <rect
+        x={b.x0}
+        y={b.y0}
+        width={b.x1 - b.x0}
+        height={b.y1 - b.y0}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity={0.35}
+        strokeWidth={0.2}
+        strokeDasharray="0.8 0.8"
+      />
+      <path d={ISOTIPO_PATH} fill="currentColor" fillOpacity={0.88} />
+      <circle cx={c} cy={c} r={radius} fill="none" stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} strokeDasharray="1 0.7" />
+      <line x1={c} y1={c} x2={ux} y2={uy} stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} />
+      <line x1={c} y1={c} x2={dx} y2={dy} stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} />
+      <circle cx={c} cy={c} r={0.7} fill={BRAND_COLORS.turquesaPapel} />
+      <circle
+        cx={ISOTIPO_STOP_CENTER[0]}
+        cy={ISOTIPO_STOP_CENTER[1]}
+        r={stopRadius}
+        fill="none"
+        stroke={BRAND_COLORS.turquesaPapel}
+        strokeWidth={0.3}
+      />
+      <circle cx={ISOTIPO_STOP_CENTER[0]} cy={ISOTIPO_STOP_CENTER[1]} r={0.7} fill={BRAND_COLORS.turquesaPapel} />
+    </svg>
+  );
+}
+
+/** Ejemplo de uso incorrecto: el isotipo alterado, con su rótulo. */
+function Misuse({ label, style, className }: { label: string; style?: CSSProperties; className?: string }) {
+  return (
+    <figure className="space-y-1.5">
+      <div className="grid h-20 place-items-center overflow-hidden rounded-md border bg-card">
+        <Isotipo className={cn('size-12', className)} style={style} />
+      </div>
+      <figcaption className={CAPTION}>
+        <span className="font-medium text-destructive">No.</span> {label}
+      </figcaption>
+    </figure>
+  );
+}
+
+interface Swatch {
+  name: string;
+  hex: string;
+  role: ReactNode;
+  contrast?: string;
+}
+
+function ColorRows({ items }: { items: Swatch[] }) {
+  return (
+    <ul className="divide-y rounded-md border">
+      {items.map((s) => (
+        <li key={s.name} className="flex items-start gap-3 px-3 py-2">
+          <span
+            aria-hidden
+            className="mt-0.5 size-8 shrink-0 rounded-md border border-foreground/10"
+            style={{ background: s.hex }}
+          />
+          <div className="min-w-0 flex-1 text-[13px] leading-snug">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium">{s.name}</span>
+              <code className="font-mono text-[12px] text-muted-foreground">{s.hex}</code>
+              {s.contrast && <span className="text-[12px] text-muted-foreground">{s.contrast}</span>}
+            </div>
+            <div className="text-[12px] text-muted-foreground">{s.role}</div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const GROUP_LABEL: Record<PictogramGroup, string> = {
+  modo: 'Modos',
+  lugar: 'Lugares',
+  pago: 'Pago',
+  atributo: 'Atributos de la micro',
+  dato: 'Estado del dato',
+};
+const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
+const TILE = 'flex flex-col items-center gap-1.5 rounded-md border bg-card px-2 py-3 text-center';
+
+function PictogramGrid() {
+  return (
+    <div className="space-y-3">
+      {GROUPS.map((group) => (
+        <div key={group} className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold">{GROUP_LABEL[group]}</h3>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {group === 'atributo' && (
+              <li className={TILE}>
+                <AccessSymbol className="size-8" />
+                <span className="text-[12px] leading-tight">Acceso universal</span>
+              </li>
+            )}
+            {PICTOGRAM_IDS.filter((id) => PICTOGRAMS[id].group === group).map((id) => (
+              <li key={id} className={TILE}>
+                <Pictogram kind={id} className="size-8" />
+                <span className="text-[12px] leading-tight">{PICTOGRAMS[id].label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placa: el pictograma al 75 % sobre un cuadrado de esquinas al 22 %. */
+function Plate({ kind, className, style }: { kind: PictogramId; className?: string; style?: CSSProperties }) {
+  return (
+    <span className={cn('grid size-10 shrink-0 place-items-center rounded-[22%]', className)} style={style}>
+      <Pictogram kind={kind} className="size-[75%]" />
+    </span>
+  );
+}
+
+function StateChip({ kind, label, tone }: { kind: PictogramId; label: string; tone: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-[13px] font-medium', tone)}>
+      <Pictogram kind={kind} className="size-4" />
+      {label}
+    </span>
+  );
+}
+
+function SampleRow({ sample, title, children }: { sample: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3 px-3 py-2.5">
+      <span className="grid w-14 shrink-0 place-items-center">{sample}</span>
+      <div className="min-w-0 text-[13px] leading-snug">
+        <div className="font-medium">{title}</div>
+        <div className="text-[12px] text-muted-foreground">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+const DOWNLOADS: Array<{ href: string; label: string; note: string }> = [
+  { href: '/brand/logotipo-positivo.svg', label: 'Logotipo completo, positivo', note: 'Sobre fondos claros.' },
+  { href: '/brand/logotipo-negativo.svg', label: 'Logotipo completo, negativo', note: 'Sobre fondos oscuros.' },
+  { href: '/brand/logotipo-corto-positivo.svg', label: 'Logotipo corto, positivo', note: 'Solo «conce», para espacios chicos.' },
+  { href: '/brand/logotipo-corto-negativo.svg', label: 'Logotipo corto, negativo', note: 'Solo «conce», sobre oscuro.' },
+  { href: '/brand/isotipo-positivo.svg', label: 'Isotipo, positivo', note: 'Una tinta, en su caja con resguardo.' },
+  { href: '/brand/isotipo-negativo.svg', label: 'Isotipo, negativo', note: 'Papel, para fondos oscuros.' },
+  { href: '/brand/isotipo-color.svg', label: 'Isotipo a color', note: 'Con el paradero en turquesa.' },
+  { href: '/brand/icono-app.svg', label: 'Ícono de la app', note: 'Placa tinta, para perfiles y accesos directos.' },
+  { href: '/pwa-icon-512.png', label: 'Ícono de la app en PNG (512 px)', note: 'También en 192 px y 180 px (iPhone).' },
+  { href: '/brand/tarjeta-redes.png', label: 'Tarjeta para redes (1200 × 630)', note: 'La que se ve al compartir un enlace.' },
+];
+
+// react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the manual's order and copy review coherent.
+export default function SistemaGrafico() {
+  const g = ISOTIPO_GEOMETRY;
+  return (
+    <div className="space-y-5 text-[14px] leading-relaxed">
+      <FactStrip
+        items={[
+          { label: 'Marca', value: '«C de recorrido»' },
+          { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
+          { label: 'Grilla', value: '24 × 24, trazo 2' },
+          { label: 'Letra', value: 'Inter y JetBrains Mono' },
+          { label: 'Naturaleza', value: 'Propia, no oficial' },
+        ]}
+        snapshot="5 dic 2026"
+      />
+
+      <ArticleSummary
+        bullets={[
+          <>
+            Este es el manual de normas gráficas de{' '}
+            <code className="font-mono">conce.patagua.dev</code>: la marca, los colores, la letra, los
+            pictogramas y cómo se dibujan las micros, los paraderos y los estados del dato.
+          </>,
+          <>
+            Es un sistema propio. Se inspira en el manual de Red de Santiago, en los manuales de la DTPR para
+            regiones y en la norma ISO 7001, pero no usa sus logos, su letra ni sus archivos.
+          </>,
+          <>
+            El visor no es oficial y su marca no debe parecerlo: nada de logos del Ministerio, de Red ni de la
+            DTPR junto a la marca.
+          </>,
+          <>
+            Los íconos de acción (buscar, cerrar, centrar) siguen siendo los de Lucide. Los conceptos de
+            transporte llevan pictogramas propios.
+          </>,
+          <>
+            Cada muestra de esta página sale del mismo código que dibuja el visor. Los archivos se descargan al
+            final.
+          </>,
+        ]}
+      />
+
+      <Section title="Principios">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            <strong>Primero el dato.</strong> El color y los símbolos dicen algo: el color de una micro es el de
+            su línea, el verde es «en vivo», el ámbar es «dato viejo». Nada se pinta por adorno.
+          </li>
+          <li>
+            <strong>Nunca solo color.</strong> Cada estado lleva también una palabra o una forma: la micro con
+            GPS es cuadrada y la estimada es redonda; el código de línea siempre va escrito.
+          </li>
+          <li>
+            <strong>Norma antes que invento.</strong> Los modos de transporte siguen las vistas de la norma
+            ISO 7001 (micro y tren de frente, bicicleta de lado), para que se lean igual que en un aeropuerto o
+            una estación.
+          </li>
+          <li>
+            <strong>Propio, no oficial.</strong> La marca nace de Concepción y del mapa, no de la imagen del
+            Estado. Quien la vea no debe pensar que el visor es de la Seremi, de la DTPR ni de un operador.
+          </li>
+          <li>
+            <strong>Sobrio.</strong> Fondo blanco o casi negro, grises neutros, una sola letra. Sin brillos,
+            degradados, sombras de adorno ni mayúsculas espaciadas.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="De dónde viene">
+        <p>
+          El punto de partida es el{' '}
+          <SourceLink href="https://www.dtpm.cl/index.php/documentosce/manual-de-normas-graficas-2024-capitulo-buses">
+            Manual de Normas Gráficas 2024 del DTPM, capítulo Buses
+          </SourceLink>
+          , el de Red en Santiago. De él se toman ideas, no piezas: los atributos del bus como pictogramas en
+          una placa (entre ellos el rayo de los buses eléctricos), el Símbolo Internacional de Accesibilidad
+          en azul Pantone 294C y el orden de la información (código de la línea primero, destino después).
+        </p>
+        <p>
+          De los manuales de la DTPR para regiones, como el de{' '}
+          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/03/MNG_TalcaV4.pdf">Talca</SourceLink> y la
+          señal de parada de{' '}
+          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/03/MNG-senales-paradas-PtoNatales-v_final-2026.pdf">
+            Puerto Natales
+          </SourceLink>
+          , viene la idea de una familia de pictogramas cerrada (que no se reemplaza por símbolos parecidos) y
+          el paradero como una placa con una micro sobre un poste.
+        </p>
+        <p>
+          De Concepción vienen dos cosas. La primera, el turquesa: en 2016 la Seremi de Transportes consultó
+          por nuevos colores para las micros (turquesa con blanco, azul con verde o dos tonos de verde),
+          escogidos porque, según la consultora a cargo, «identifican a la región», y votaron casi 30 mil
+          personas. Las micros llevaban entonces 14 años de azul y gris. La segunda, el mapa mismo: la marca
+          es un recorrido que termina en un paradero.
+        </p>
+        <p>Lo que no se toma, a propósito:</p>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>
+            Los logos de Red, del Ministerio de Transportes y de la DTPR, que son marcas del Estado, ni sus
+            archivos de pictogramas.
+          </li>
+          <li>La letra TS Info del manual del DTPM, que tiene licencia propia.</li>
+          <li>El rojo de Red ni los formatos de sus letreros.</li>
+          <li>
+            Los colores de seguridad de la norma ISO 3864 (rojo de prohibición, amarillo de advertencia) para
+            cosas que no son seguridad.
+          </li>
+        </ul>
+        <Sources>
+          <SourceLink href="https://www.dtpm.cl/index.php/documentosce/manual-de-normas-graficas-2024-capitulo-buses">
+            DTPM · Manual de Normas Gráficas 2024, capítulo Buses
+          </SourceLink>
+          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/03/MNG_TalcaV4.pdf">
+            DTPR · Manual de Normas Gráficas de Talca, versión 4
+          </SourceLink>
+          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/03/MNG-senales-paradas-PtoNatales-v_final-2026.pdf">
+            DTPR · Señal de paradas de Puerto Natales, 2025-2026
+          </SourceLink>
+          <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2016/08/05/buses-del-gran-concepcion-cambiaran-sus-colores-conoce-los-disenos-y-como-votar.shtml">
+            BioBioChile · Buses del Gran Concepción cambiarán sus colores (05-08-2016)
+          </SourceLink>
+          <SourceLink href="https://www.soychile.cl/Concepcion/Sociedad/2016/09/30/421142/Asi-sera-la-nueva-imagen-de-los-buses-licitados-del-Gran-Concepcion.aspx">
+            SoyChile · Así será la nueva imagen de los buses licitados del Gran Concepción (30-09-2016)
+          </SourceLink>
+          <SourceLink href="https://webstore.ansi.org/standards/iso/iso70012023">
+            ISO 7001:2023 · Símbolos gráficos registrados de información pública
+          </SourceLink>
+        </Sources>
+      </Section>
+
+      <Section title="Marca">
+        <p>
+          El isotipo es la «C» de Conce dibujada como un recorrido del mapa: un trazo que da tres cuartos de
+          vuelta y termina en un paradero, un disco con el centro hueco como las paradas del visor. Se lee como
+          letra a 16 px y como mapa a 512 px.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Figure caption="Positivo: tinta sobre papel. La versión por defecto.">
+            <BrandPanel>
+              <img src="/brand/isotipo-positivo.svg" alt="Isotipo en tinta" className="size-20" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="Negativo: papel sobre tinta.">
+            <BrandPanel dark>
+              <img src="/brand/isotipo-negativo.svg" alt="Isotipo en blanco sobre negro" className="size-20" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="A color: el paradero en turquesa Biobío. Solo en la marca.">
+            <BrandPanel>
+              <img src="/brand/isotipo-color.svg" alt="Isotipo con el paradero en turquesa" className="size-20" />
+            </BrandPanel>
+          </Figure>
+        </div>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Logotipo</h3>
+        <p>
+          El logotipo junta el isotipo con la dirección del sitio: «conce» en negrita y «.patagua.dev» en
+          gris, en Inter Display contorneada (no depende de tener la letra instalada). La versión corta, solo
+          «conce», va donde la dirección completa no cabe o ya está escrita al lado.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Figure caption="Logotipo completo, positivo.">
+            <BrandPanel>
+              <img src="/brand/logotipo-positivo.svg" alt="Logotipo conce.patagua.dev" className="h-8 w-auto max-w-full" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="Logotipo completo, negativo.">
+            <BrandPanel dark>
+              <img
+                src="/brand/logotipo-negativo.svg"
+                alt="Logotipo conce.patagua.dev en blanco"
+                className="h-8 w-auto max-w-full"
+              />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="Logotipo corto, positivo.">
+            <BrandPanel>
+              <img src="/brand/logotipo-corto-positivo.svg" alt="Logotipo corto conce" className="h-10 w-auto" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="Ícono de la app: placa tinta con el isotipo a color.">
+            <BrandPanel>
+              <img src="/brand/icono-app.svg" alt="Ícono de la app" className="size-20" />
+            </BrandPanel>
+          </Figure>
+        </div>
+        <p>
+          En la cabecera del visor y del wiki el isotipo va solo, del color del texto, y al lado el nombre del
+          sitio en la letra de la interfaz: «conce» en negrita, el resto en gris.
+        </p>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Construcción</h3>
+        <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,280px)_1fr]">
+          <Figure caption="Grilla de 48. En turquesa, el eje del trazo, la abertura y el paradero; punteada, la caja de lo dibujado.">
+            <div className="rounded-md border bg-card p-3">
+              <IsotipoConstruction />
+            </div>
+          </Figure>
+          <KeyValueList
+            items={[
+              ['Grilla', `${g.grid} × ${g.grid} unidades`],
+              ['Eje del trazo', `Círculo de radio ${g.radius}, centrado en la grilla`],
+              ['Ancho del trazo', `${g.stroke} (punta de arriba redonda)`],
+              ['Abertura', `${g.opening}°, hacia la derecha`],
+              ['Paradero', `Disco de radio ${num(g.stopRadius)} con centro hueco de radio ${num(g.stopHole)}, en la punta de abajo`],
+              ['Resguardo', `x = ${num(g.stopRadius)} (el radio del paradero) por los cuatro lados`],
+            ]}
+          />
+        </div>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Resguardo y tamaño mínimo</h3>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>
+            Alrededor de la marca queda libre, como mínimo, el radio del paradero (x). Los archivos SVG ya
+            traen ese margen.
+          </li>
+          <li>Isotipo: 16 px de alto en pantalla (el favicon) y 6 mm impreso.</li>
+          <li>Logotipo completo: 20 px de alto en pantalla y 8 mm impreso. Más chico, usar el corto o el isotipo.</li>
+        </ul>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Usos incorrectos</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Misuse label="Estirarlo o aplastarlo." style={{ transform: 'scaleX(1.45)' }} />
+          <Misuse label="Girarlo: la abertura mira a la derecha." style={{ transform: 'rotate(90deg)' }} />
+          <Misuse label="Pintarlo con el color de una línea o de un estado." style={{ color: '#b10086' }} />
+          <Misuse label="Agregarle sombras, brillos o contornos." style={{ filter: 'drop-shadow(2px 3px 1px rgb(0 0 0 / 0.45))' }} />
+        </div>
+        <p className={CAPTION}>
+          Tampoco: cambiar la letra del logotipo, ponerlo sobre una foto sin placa, ni junto a logos del
+          Estado o de un operador como si fueran una sola firma.
+        </p>
+      </Section>
+
+      <Section title="Color">
+        <p>
+          Hay tres familias de color y no se mezclan: la de la marca, la de la interfaz (grises neutros y los
+          estados) y la de las líneas, que sale del GTFS oficial.
+        </p>
+        <h3 className="text-[14px] font-semibold">Marca</h3>
+        <ColorRows
+          items={[
+            { name: 'Tinta', hex: BRAND_COLORS.tinta, role: 'Isotipo, logotipo y texto principal.', contrast: '19,9:1 sobre papel' },
+            { name: 'Papel', hex: BRAND_COLORS.papel, role: 'Fondo y versión negativa.' },
+            { name: 'Gris dominio', hex: BRAND_COLORS.dominio, role: '«.patagua.dev» sobre papel.', contrast: '4,8:1' },
+            {
+              name: 'Gris dominio negativo',
+              hex: BRAND_COLORS.dominioNegativo,
+              role: '«.patagua.dev» sobre tinta.',
+              contrast: '7,8:1 sobre tinta',
+            },
+            {
+              name: 'Turquesa Biobío',
+              hex: BRAND_COLORS.turquesa,
+              role: 'El paradero del isotipo sobre tinta (ícono de la app, tarjeta para redes).',
+              contrast: '10,7:1 sobre tinta',
+            },
+            {
+              name: 'Turquesa Biobío sobre papel',
+              hex: BRAND_COLORS.turquesaPapel,
+              role: 'El paradero del isotipo a color sobre fondo claro. Solo forma, nunca texto.',
+              contrast: '3,7:1',
+            },
+          ]}
+        />
+        <p>
+          El turquesa es solo de la marca. No se usa en el mapa ni para estados: junto al verde de «en vivo»
+          se confunde (1,5:1 entre los dos).
+        </p>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Estados y puntos del mapa</h3>
+        <ColorRows
+          items={[
+            {
+              name: 'En vivo',
+              hex: '#047857',
+              role: (
+                <>
+                  Dato del GPS al día. Token <code className="font-mono">--live</code>; en oscuro, #36d399.
+                </>
+              ),
+              contrast: '5,5:1',
+            },
+            {
+              name: 'Dato viejo',
+              hex: '#b45309',
+              role: (
+                <>
+                  Último GPS con más de 2 min. Token <code className="font-mono">--stale</code>; en oscuro, #fbbd23.
+                </>
+              ),
+              contrast: '5,0:1',
+            },
+            {
+              name: 'Origen',
+              hex: '#157f3c',
+              role: (
+                <>
+                  Punto A del planificador. Token <code className="font-mono">--origin</code>.
+                </>
+              ),
+              contrast: '5,1:1',
+            },
+            {
+              name: 'Destino',
+              hex: '#dc2828',
+              role: (
+                <>
+                  Punto B del planificador. Token <code className="font-mono">--destination</code>.
+                </>
+              ),
+              contrast: '4,8:1',
+            },
+            { name: 'Mi ubicación', hex: '#2563eb', role: 'El punto azul de la ubicación del equipo.', contrast: '5,2:1' },
+            {
+              name: 'Acceso universal',
+              hex: ACCESS_BLUE,
+              role: 'Fondo del Símbolo Internacional de Accesibilidad (Pantone 294C). Solo para eso.',
+              contrast: '11,6:1 con blanco',
+            },
+          ]}
+        />
+        <p className={CAPTION}>Contrastes medidos sobre blanco, salvo que se diga otra cosa (WCAG 2.2).</p>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Líneas</h3>
+        <p>
+          Cada línea lleva su color oficial del GTFS, ajustado por tema para que se lea sobre el mapa claro y
+          el oscuro (mismo tono, luminosidad fija). El Biotrén y los interurbanos tienen un color curado. El
+          color identifica, pero no basta: el código de la línea siempre va escrito.
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          <RouteBadge code="10A" color="#b10086" />
+          <RouteBadge code="02A" color="#b38800" />
+          <RouteBadge code="30Q" color="#0d7215" />
+          <RouteBadge code="L1" color="#0284c7" />
+          <RouteBadge code="L2" color="#075985" />
+          <RouteBadge code="201" color="#0f766e" />
+          <RouteBadge code="401" color="#0e7490" />
+          <RouteBadge code="304" color="#126635" />
+        </div>
+        <p className={CAPTION}>
+          Insignias del visor con el color de pantalla del tema activo. Cambia el tema de la página para ver
+          la otra versión.
+        </p>
+      </Section>
+
+      <Section title="Tipografía">
+        <KeyValueList
+          items={[
+            [
+              'Interfaz',
+              <>
+                <span className="font-sans">Inter</span>, en 400, 500, 600 y 700. Títulos en oración, sin mayúsculas
+                sostenidas.
+              </>,
+            ],
+            [
+              'Códigos',
+              <>
+                <span className="font-mono">JetBrains Mono</span>: código de línea, de paradero, coordenadas y número
+                de tarjeta. Nada más.
+              </>,
+            ],
+            ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
+            ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
+            ['Cifras', 'Tabulares solo donde se alinean en columna o cambian en vivo (minutos, horas de salida).'],
+            ['Fechas', '«25 nov 2026» para leer; «28 feb» en rótulos cortos; «28-02-2027» en datos técnicos.'],
+          ]}
+        />
+        <div className="space-y-1 rounded-md border bg-card px-3 py-3">
+          <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
+          <div className="text-[14px]">
+            <span className="font-mono text-[13px]">10A</span> Vía Láctea → Centinela ·{' '}
+            <span className="tabular-nums">4 min</span>
+          </div>
+          <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
+        </div>
+      </Section>
+
+      <Section title="Pictogramas">
+        <p>
+          Hay dos familias de íconos y cada una tiene su trabajo. Los de <strong>acción</strong> (buscar,
+          cerrar, centrar el mapa, compartir) son de Lucide, de trazo. Los de <strong>transporte</strong>{' '}
+          (modos, lugares, pago, atributos de la micro y estado del dato) son pictogramas propios, rellenos,
+          para que se distingan de un botón y se lean chicos sobre el mapa.
+        </p>
+        <PictogramGrid />
+        <KeyValueList
+          items={[
+            ['Grilla', '24 × 24, con 1 de margen; lo dibujado cabe en 22 × 22.'],
+            ['Forma', 'Llena, con huecos donde hace falta (ventanas, ruedas). Esquinas redondeadas de 2.'],
+            ['Trazo', 'Solo para detalles que no pueden ser llenos (rayos de la rueda, ondas): 2, puntas redondas.'],
+            ['Vehículos', 'De frente, como la norma ISO 7001 (micro, tren, colectivo). La bicicleta, de lado.'],
+            ['Color', 'Uno solo, el del texto que acompaña. Nunca dos colores en un pictograma.'],
+            ['Tamaño', 'Mínimo 14 px en pantalla; 16 a 20 px junto a texto; 24 px o más solos.'],
+          ]}
+        />
+        <DataTable columns={['Pictograma', 'Se usa en', 'Referencia']}>
+          {PICTOGRAM_IDS.map((id) => (
+            <tr key={id}>
+              <td className="px-3 py-2">
+                <span className="inline-flex items-center gap-2 font-medium">
+                  <Pictogram kind={id} className="size-5 shrink-0" />
+                  {PICTOGRAMS[id].label}
+                </span>
+              </td>
+              <td className="px-3 py-2">{PICTOGRAMS[id].use}</td>
+              <td className="px-3 py-2 text-muted-foreground">{PICTOGRAMS[id].reference}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p className={CAPTION}>
+          El acceso universal no es un pictograma propio: es el Símbolo Internacional de Accesibilidad de la
+          norma ISO 7001, con trazos propios en <code className="font-mono">src/lib/access-symbol.ts</code>.
+        </p>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Placas</h3>
+        <p>
+          Cuando un pictograma va solo (en el mapa, en una lista sin texto al lado), va en una placa: un
+          cuadrado de esquinas redondeadas al 22 % con el pictograma al 75 %, en blanco. El color de la placa
+          dice qué es.
+        </p>
+        <ul className="divide-y rounded-md border">
+          <SampleRow
+            title="Modos y lugares: tinta"
+            sample={<Plate kind="micro" className="bg-foreground text-background" />}
+          >
+            Del color del texto: tinta en el tema claro, papel en el oscuro.
+          </SampleRow>
+          <SampleRow
+            title="Atributos de la micro: tinta"
+            sample={<Plate kind="electrica" className="bg-foreground text-background" />}
+          >
+            Lo que tiene un bus en particular. Hoy el visor muestra el acceso universal; la micro eléctrica es
+            la siguiente.
+          </SampleRow>
+          <SampleRow title="Acceso universal: azul 294C" sample={<AccessSymbol className="size-10 rounded-[22%]" />}>
+            El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea.
+          </SampleRow>
+          <SampleRow
+            title="Pago: verde de recarga"
+            sample={<Plate kind="recarga" className="text-white" style={{ background: '#017652' }} />}
+          >
+            Centros de atención y comercios de la tarjeta.
+          </SampleRow>
+        </ul>
+      </Section>
+
+      <Section title="Estados del dato">
+        <p>
+          El visor siempre dice de dónde viene lo que muestra. Hay tres estados, cada uno con pictograma,
+          color y palabras; ninguno se muestra solo con el color.
+        </p>
+        <ul className="divide-y rounded-md border">
+          <SampleRow sample={<VehicleSwatch kind="gps" size={28} />} title="En vivo">
+            <StateChip kind="en-vivo" label="En vivo" tone="text-live" />
+            <br />
+            Posición del GPS de menos de 2 min. La micro es cuadrada, con anillo.
+          </SampleRow>
+          <SampleRow sample={<VehicleSwatch kind="gpsStale" size={28} />} title="Dato viejo">
+            <StateChip kind="dato-viejo" label="Hace 6 min" tone="text-stale" />
+            <br />
+            El último GPS tiene más de 2 min: la señal se cortó. Anillo punteado.
+          </SampleRow>
+          <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Según horario">
+            <StateChip kind="horario" label="Según horario" tone="text-muted-foreground" />
+            <br />
+            Estimación según el programa o el itinerario, nunca GPS. La micro es redonda y plana.
+          </SampleRow>
+        </ul>
+        <p>
+          Un modo no rellena al otro: con «GPS en vivo» el mapa no dibuja estimaciones, y una estimación nunca
+          lleva atributos que solo sabe el GPS, como el acceso universal.
+        </p>
+      </Section>
+
+      <Section title="En el mapa">
+        <p>
+          El mapa es la pieza principal del sistema. Lo que es de la red (líneas, paradas, micros) se dibuja
+          en el canvas con el color de la línea; lo que es un lugar va en un pin con su pictograma.
+        </p>
+        <ul className="divide-y rounded-md border">
+          <SampleRow sample={<LineSwatch color="#0d7215" width={40} height={10} />} title="Línea">
+            Trazado con su color de pantalla y un borde del color de la tierra, para despegarlo del mapa base.
+          </SampleRow>
+          <SampleRow sample={<StopSwatch size={24} />} title="Paradero">
+            Disco blanco con borde de la línea: el mismo paradero del isotipo.
+          </SampleRow>
+          <SampleRow sample={<StopSwatch station size={24} />} title="Estación del Biotrén">
+            Más grande y con un borde más grueso.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={nearbyStopPinHtml(4)} scale={1} />} title="Paradero cerca de ti">
+            Con los minutos a pie.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={terminalPinHtml(false)} scale={1} />} title="Terminal de buses">
+            Placa del color del fondo, con borde y pictograma «terminal» del color del texto.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
+            Placa verde con el pictograma «recarga».
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={poiPinHtml('hospital', false)} scale={1} />} title="Lugar que no es de transporte">
+            Hospital, universidad, centro comercial: círculo de color con un ícono de Lucide. No son pictogramas
+            del sistema porque no son transporte.
+          </SampleRow>
+          <SampleRow
+            sample={
+              <span className="flex gap-1">
+                <PinSwatch html={plannerPinHtml('A')} scale={0.9} />
+                <PinSwatch html={plannerPinHtml('B')} scale={0.9} />
+              </span>
+            }
+            title="Planificador"
+          >
+            Gotas A (origen, verde) y B (destino, rojo), con la letra escrita.
+          </SampleRow>
+        </ul>
+        <p>
+          Los atributos de una micro con GPS van en una esquina de su insignia, a todo zoom. Hoy es el
+          símbolo de acceso universal; cuando el visor muestre las micros eléctricas, irá ahí también el rayo.
+        </p>
+      </Section>
+
+      <Section title="Accesibilidad">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>Texto con contraste de 4,5:1 o más; formas y bordes de 3:1 o más, en los dos temas.</li>
+          <li>Nada se dice solo con color: siempre con una palabra, un código escrito o una forma distinta.</li>
+          <li>
+            Un pictograma junto a su palabra es mudo para lectores de pantalla. Si va solo, lleva su nombre
+            (<code className="font-mono">aria-label</code>).
+          </li>
+          <li>Botones y filas que se tocan miden 40 px o más de alto en el teléfono.</li>
+          <li>
+            El Símbolo Internacional de Accesibilidad sale solo cuando la fuente en vivo marca el bus con
+            acceso universal. Nunca en una estimación de horario, nunca por la marca o el modelo del bus.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Redacción">
+        <p>La voz del visor es la de alguien de Concepción que sabe de micros: clara, breve y sin vender nada.</p>
+        <KeyValueList
+          items={[
+            ['Palabras', '«micro» (no «bus» en la interfaz), «paradero», «Biotrén», «colectivo», «recorrido» y «línea».'],
+            ['Horas', '24 horas: «14:05». Minutos: «en 4 min», «hace 6 min».'],
+            ['Frases', 'Completas y en oración. Sin signos de exclamación, sin mayúsculas para destacar.'],
+            ['Origen del dato', 'Siempre dicho: «según horario», «en vivo», «según el operador».'],
+            ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
+          ]}
+        />
+      </Section>
+
+      <Section title="Descargas">
+        <p>
+          Los archivos de marca y los pictogramas están en la carpeta{' '}
+          <code className="font-mono">/brand/</code> del sitio. Los SVG se escalan sin perder calidad.
+        </p>
+        <ul className="divide-y rounded-md border">
+          {DOWNLOADS.map((d) => (
+            <li key={d.href} className="px-3 py-2 text-[13px] leading-snug">
+              <a href={d.href} download className={cn(LINK, 'font-medium')}>
+                {d.label}
+              </a>
+              <div className="text-[12px] text-muted-foreground">{d.note}</div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[13px]">Pictogramas, uno por archivo, en tinta:</p>
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
+          {PICTOGRAM_IDS.map((id) => (
+            <li key={id}>
+              <a href={`/brand/pictogramas/${id}.svg`} download className={LINK}>
+                {PICTOGRAMS[id].label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className={CAPTION}>
+          La marca identifica a conce.patagua.dev: no la uses para presentar otro servicio como si fuera este.
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Cómo cambiar el sistema">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Todo sale de <code className="font-mono">src/brand/</code>: la geometría del isotipo (
+            <code className="font-mono">isotipo.ts</code>), la palabra contorneada (
+            <code className="font-mono">wordmark.ts</code>), el armado del logotipo y del ícono (
+            <code className="font-mono">logo.ts</code>) y los pictogramas (
+            <code className="font-mono">pictograms.ts</code>).
+          </li>
+          <li>
+            Después de un cambio, <code className="font-mono">npm run brand:build</code> vuelve a escribir los
+            SVG y PNG de <code className="font-mono">public/</code>. Una prueba falla si los archivos quedaron
+            desactualizados.
+          </li>
+          <li>
+            Un pictograma nuevo entra a <code className="font-mono">pictograms.ts</code> con su uso y su
+            referencia, y aparece solo en esta página y en las descargas.
+          </li>
+          <li>
+            Los pines del mapa están en <code className="font-mono">src/components/map/pin-html.ts</code> y las
+            micros en <code className="font-mono">map-paint.ts</code>: esta página los muestra con el mismo
+            código.
+          </li>
+        </ul>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Referencias y licencias">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Inter y JetBrains Mono: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
+            Inter Display.
+          </li>
+          <li>Íconos de acción: Lucide, licencia ISC.</li>
+          <li>
+            Símbolo Internacional de Accesibilidad: de uso libre; trazos propios que siguen las proporciones de
+            la norma.
+          </li>
+          <li>
+            Pictogramas de modos: dibujo propio con las vistas de la norma ISO 7001; no son copias de sus
+            originales.
+          </li>
+          <li>Los manuales del DTPM y de la DTPR se citaron como referencia; no se usa ningún archivo suyo.</li>
+        </ul>
+        <Sources>
+          <SourceLink href="https://rsms.me/inter/">Inter · Rasmus Andersson</SourceLink>
+          <SourceLink href="https://www.jetbrains.com/lp/mono/">JetBrains Mono</SourceLink>
+          <SourceLink href="https://lucide.dev/license">Lucide · licencia</SourceLink>
+          <SourceLink href="https://www.w3.org/TR/WCAG22/">WCAG 2.2 · W3C</SourceLink>
+        </Sources>
+      </CollapsibleSection>
+    </div>
+  );
+}

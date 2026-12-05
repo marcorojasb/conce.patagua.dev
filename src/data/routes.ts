@@ -21,7 +21,7 @@
 //
 //  ✘ Taxibús / colectivo — no open dataset exists for the metro area.
 
-import { Bus, Train } from 'lucide-react';
+import { BiotrenPictogram, MicroPictogram } from '@/components/brand/pictogram';
 import { useSyncExternalStore } from 'react';
 import {
   BIOTREN_L1_STOPS,
@@ -58,14 +58,14 @@ export const ROUTE_TYPES: Record<RouteTypeId, RouteType> = {
     label: 'Micro',
     short: 'Micro',
     description: 'Buses urbanos',
-    Icon: Bus,
+    Icon: MicroPictogram,
   },
   biotren: {
     id: 'biotren',
     label: 'Biotrén',
     short: 'Biotrén',
     description: 'Tren de cercanías',
-    Icon: Train,
+    Icon: BiotrenPictogram,
   },
 };
 

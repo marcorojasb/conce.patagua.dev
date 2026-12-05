@@ -1,0 +1,62 @@
+// HTML de los pines DOM del mapa: terminal, lugar, centro de recarga, paradero
+// de «Cerca de ti» y puntos del planificador. Sin Leaflet ni datos GTFS, así lo
+// pueden usar el mapa (map-markers.tsx, recharge-layer.tsx), la leyenda y el
+// manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
+// están en src/index.css (.terminal-marker, .poi-marker, .nearby-stop-pin,
+// .planner-pin).
+
+import { pictogramSvg } from '@/brand/pictograms';
+import { POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
+import type { PoiCategory } from '@/types/transport';
+
+// Lugares que no son de transporte: íconos Lucide (grilla 24, trazo 2), no
+// pictogramas propios. wallpaper.ts repite estos trazados y wallpaper.test.ts
+// comprueba que sigan iguales.
+const POI_SVG: Record<PoiCategory, string> = {
+  hospital:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>',
+  university:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+  college:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+  mall: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+};
+
+export const POI_LABEL: Record<PoiCategory, string> = {
+  hospital: 'Hospital o clínica',
+  university: 'Universidad',
+  college: 'Instituto o CFT',
+  mall: 'Centro comercial',
+};
+
+/** Pin de terminal: tinta con el pictograma propio «terminal». */
+export function terminalPinHtml(active: boolean): string {
+  return `<div class="terminal-marker${active ? ' is-active' : ''}">${pictogramSvg('terminal')}</div>`;
+}
+
+/** Pin de lugar (hospital, universidad…): círculo del color de su categoría. */
+export function poiPinHtml(category: PoiCategory, active: boolean): string {
+  return `<div class="poi-marker${active ? ' is-active' : ''}" style="--poi-bg:${POI_COLOR[category]};--poi-fg:#fff">${POI_SVG[category]}</div>`;
+}
+
+/** Centro de recarga de la tarjeta: placa (esquinas redondeadas) con el pictograma «recarga». */
+export function rechargeCenterPinHtml(): string {
+  return `<div class="poi-marker" data-recharge-center style="--poi-bg:${RECHARGE_COLOR};--poi-fg:#fff;border-radius:6px">${pictogramSvg('recarga')}</div>`;
+}
+
+/** Paradero cercano de «Cerca de ti», con los minutos a pie. */
+export function nearbyStopPinHtml(minutes: number): string {
+  return `<div class="nearby-stop-pin"><span class="nearby-stop-dot"></span>${minutes} min</div>`;
+}
+
+export type PlannerPinLabel = 'A' | 'B' | 'M';
+
+/** Color de los puntos del planificador: A y B con los tokens --origin y --destination. */
+export function plannerPinColor(label: PlannerPinLabel): string {
+  return label === 'A' ? 'hsl(var(--origin))' : label === 'B' ? 'hsl(var(--destination))' : '#7C3AED';
+}
+
+/** Gota del planificador: A (origen), B (destino) o M (punto medio). */
+export function plannerPinHtml(label: PlannerPinLabel): string {
+  return `<div class="planner-pin" style="--pin-bg:${plannerPinColor(label)}">${label}</div>`;
+}

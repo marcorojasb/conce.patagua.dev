@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, SVGProps } from 'react';
 
 export type RouteTypeId = 'micro' | 'biotren';
 
@@ -7,7 +7,8 @@ export interface RouteType {
   label: string;
   short: string;
   description: string;
-  Icon: LucideIcon;
+  /** Pictograma del modo (src/brand/pictograms.ts). */
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 export interface WikidataEnrichment {
