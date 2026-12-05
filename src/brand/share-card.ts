@@ -28,6 +28,8 @@ export const SHARE_FORMATS: Record<ShareFormat, { height: number; label: string;
 /** Texto más chico de una pieza, en px del lienzo de 1080. */
 export const SHARE_MIN_TEXT = 34;
 export const SHARE_DISCLAIMER = 'Visor ciudadano · no oficial';
+/** Filas de insignias en un aviso; el resto se cuenta en «+N». */
+const MAX_BADGE_ROWS = 2;
 
 export interface ShareLine {
   code: string;
@@ -408,18 +410,38 @@ function paintNoticeBody(ctx: Ctx, card: NoticeShareCard, top: number, bottom: n
   ctx.fillText(ellipsize(measure, `Aviso · ${card.date}`, W - PAD * 2), PAD, top);
   let y = top + 36 + 36;
 
+  // Líneas afectadas: dos filas de insignias como mucho; las que no caben van en «+N».
   if (card.lines.length > 0) {
+    const rowH = 80 + 16;
+    setFont(ctx, 52, 500, MONO);
+    const badgeW = (code: string) => Math.max(measure(code) + 44, 128);
+    const placed: Array<{ line: ShareLine; x: number; row: number }> = [];
     let x = PAD;
+    let row = 0;
     for (const line of card.lines) {
-      setFont(ctx, 52, 500, MONO);
-      const width = Math.max(measure(line.code) + 44, 128);
-      if (x > PAD && x + width > W - PAD) {
+      const w = badgeW(line.code);
+      if (x > PAD && x + w > W - PAD) {
+        row += 1;
         x = PAD;
-        y += 80 + 16;
       }
-      x += paintBadge(ctx, line, x, y, 80, 52) + 16;
+      if (row >= MAX_BADGE_ROWS) break;
+      placed.push({ line, x, row });
+      x += w + 16;
     }
-    y += 80 + 40;
+    let rest = card.lines.length - placed.length;
+    if (rest > 0) {
+      const endOf = (p: (typeof placed)[number]) => p.x + badgeW(p.line.code) + 16;
+      let last = placed.at(-1);
+      while (last && last.row === MAX_BADGE_ROWS - 1 && endOf(last) + badgeW(`+${rest + 1}`) > W - PAD) {
+        placed.pop();
+        rest += 1;
+        last = placed.at(-1);
+      }
+      const moreX = last && last.row === MAX_BADGE_ROWS - 1 ? endOf(last) : PAD;
+      placed.push({ line: { code: `+${rest}`, color: PANEL }, x: moreX, row: MAX_BADGE_ROWS - 1 });
+    }
+    for (const p of placed) paintBadge(ctx, p.line, p.x, y + p.row * rowH, 80, 52);
+    y += (Math.max(...placed.map((p) => p.row)) + 1) * rowH + 24;
   }
 
   setFont(ctx, 76, 700);

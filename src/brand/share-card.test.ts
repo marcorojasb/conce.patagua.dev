@@ -118,6 +118,23 @@ describe('paintShareCard', () => {
   });
 });
 
+describe('aviso con muchas líneas', () => {
+  it('dos filas de insignias como mucho, «+N» con las que faltan y el título lejos del pie', () => {
+    const { ctx, texts } = fakeCtx();
+    const lines = Array.from({ length: 40 }, (_, i) => ({ code: `L${String(i).padStart(2, '0')}`, color: '#6d28d9' }));
+    paintShareCard(ctx, { ...NOTICE, lines, title: 'palabra '.repeat(80) });
+    const badges = texts.filter((t) => t.size === 52);
+    const more = badges.find((t) => t.text.startsWith('+'));
+    expect(more).toBeDefined();
+    expect(badges.length - 1 + Number(more?.text.slice(1))).toBe(40);
+    const rows = new Set(badges.map((t) => t.y));
+    expect(rows.size).toBeLessThanOrEqual(2);
+    const titleBottom = Math.max(...texts.filter((t) => t.size === 76).map((t) => t.y)) + 88;
+    const footerTop = Math.min(...texts.filter((t) => t.text.startsWith('Fuente: ')).map((t) => t.y)) - 32;
+    expect(titleBottom).toBeLessThan(footerTop);
+  });
+});
+
 describe('wrapLines', () => {
   const measure = (s: string) => s.length;
 
