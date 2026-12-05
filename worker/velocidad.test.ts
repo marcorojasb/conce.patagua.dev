@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from 'vitest';
+import worker, { type WorkerContext } from './index';
+import { readSegments, readSpeeds, speedRoutes, type ServiceBinding } from './velocidad';
+
+const NETWORK = '3e1a4837d13c';
+
+function collector(routes: Record<string, unknown>, status = 200): ServiceBinding & { paths: string[] } {
+  const paths: string[] = [];
+  return {
+    paths,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      paths.push(pathname);
+      if (!(pathname in routes)) return new Response('{"error":"not_found"}', { status: 404 });
+      return new Response(JSON.stringify(routes[pathname]), { status, headers: { 'content-type': 'application/json' } });
+    },
+  };
+}
+
+function context(): WorkerContext {
+  return { waitUntil: () => undefined };
+}
+
+const assets = { fetch: async () => new Response('') };
+
+describe('worker/velocidad', () => {
+  it('sirve las velocidades de la última hora del recolector, con 60 s de caché compartida', async () => {
+    const binding = collector({
+      '/speeds': {
+        v: 1,
+        network: NETWORK,
+        generatedAt: '2026-12-05T19:04:00.000Z',
+        windowMinutes: 60,
+        cycles: 4,
+        segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+      },
+    });
+    const res = await speedRoutes(binding)['/api/speeds'].GET!(new Request('https://x.test/api/speeds'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      generatedAt: '2026-12-05T19:04:00.000Z',
+      windowMinutes: 60,
+      cycles: 4,
+      segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+    });
+    expect(binding.paths).toEqual(['/speeds']);
+  });
+
+  it('sirve el trazado de los tramos con un día de caché compartida', async () => {
+    const binding = collector({ '/segments': { version: NETWORK, segments: { '10217>20118': 'ta{aF|jg|LhAqH' } } });
+    const res = await speedRoutes(binding)['/api/speed-segments'].GET!(new Request('https://x.test/api/speed-segments'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=86400');
+    expect(await res.json()).toEqual({ version: NETWORK, segments: { '10217>20118': 'ta{aF|jg|LhAqH' } });
+  });
+
+  it('solo deja pasar tramos y cifras bien formados, nunca otros campos', () => {
+    const speeds = readSpeeds({
+      v: 1,
+      network: NETWORK,
+      generatedAt: 'ayer',
+      cycles: -2,
+      plates: ['ABCD12'],
+      segments: {
+        'a>b': [12, 3],
+        'sin-flecha': [12, 3],
+        'c>d': [-1, 3],
+        'e>f': [200, 3],
+        'g>h': [10, 0],
+        'i>j': [10, 1.5],
+        'k>l': ['10', 2],
+        'm>n': [10, 2, 'ABCD12'],
+      },
+    });
+    expect(speeds).toEqual({ network: NETWORK, generatedAt: null, windowMinutes: 0, cycles: 0, segments: { 'a>b': [12, 3] } });
+    expect(readSpeeds({ network: 'no-es-version', segments: {} })).toBeNull();
+    expect(readSpeeds([])).toBeNull();
+    expect(readSegments({ version: NETWORK, segments: { 'a>b': 'xyz', 'c>d': 5, 'e>f': '' } })).toEqual({
+      version: NETWORK,
+      segments: { 'a>b': 'xyz' },
+    });
+  });
+
+  it('sin el binding responde 503 y si el recolector falla, 502 sin guardar', async () => {
+    const off = await speedRoutes(undefined)['/api/speeds'].GET!(new Request('https://x.test/api/speeds'));
+    expect(off.status).toBe(503);
+    expect(await off.json()).toEqual({ error: 'unconfigured' });
+
+    const broken = await speedRoutes(collector({}, 500))['/api/speeds'].GET!(new Request('https://x.test/api/speeds'));
+    expect(broken.status).toBe(502);
+    expect(broken.headers.get('cache-control')).toBe('no-store');
+
+    const throwing: ServiceBinding = { fetch: async () => Promise.reject(new Error('caído')) };
+    const failed = await speedRoutes(throwing)['/api/speed-segments'].GET!(new Request('https://x.test/api/speed-segments'));
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ error: 'upstream' });
+  });
+
+  it('el Worker monta las rutas con el binding de su env', async () => {
+    const binding = collector({ '/speeds': { v: 1, network: NETWORK, generatedAt: null, segments: {} } });
+    const fetchSpy = vi.spyOn(binding, 'fetch');
+    const res = await worker.fetch(new Request('https://conce.patagua.dev/api/speeds'), { ASSETS: assets, VELOCIDAD: binding }, context());
+    expect(res.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    const without = await worker.fetch(new Request('https://conce.patagua.dev/api/speeds'), { ASSETS: assets }, context());
+    expect(without.status).toBe(503);
+  });
+});

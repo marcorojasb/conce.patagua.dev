@@ -1,0 +1,117 @@
+// Velocidad de las micros por tramo, del recolector propio (Worker privado
+// "conce-velocidad", repo privado aparte): cada 15 min sigue el GPS de todas
+// las líneas y mide cuánto tardan entre paraderos. Ese Worker no tiene URL
+// pública; el visor lo lee por el binding de servicio VELOCIDAD
+// (wrangler.jsonc) y publica solo el resultado agregado:
+//
+//   GET /api/speeds          km/h y micros medidas por tramo en la última hora
+//   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
+//
+// De lo que responde el recolector salen solo esos campos, validados: nunca
+// patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
+
+import type { HandlerModule } from './index.js';
+
+export interface ServiceBinding {
+  fetch(request: Request): Promise<Response>;
+}
+
+export type SpeedsError = 'unconfigured' | 'upstream';
+
+/** Segundos en la caché del Worker: el recolector cierra un ciclo cada 15 min. */
+const SPEEDS_SECONDS = 60;
+const SEGMENTS_SECONDS = 86_400;
+const TIMEOUT_MS = 5_000;
+// "<paradero>><paradero>", con el stop_id del GTFS.
+const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
+const VERSION = /^[0-9a-f]{6,40}$/;
+const MAX_KMH = 120;
+
+export interface SpeedsBody {
+  network: string;
+  /** Cierre del último ciclo (ISO); null si todavía no hay ninguno. */
+  generatedAt: string | null;
+  windowMinutes: number;
+  cycles: number;
+  /** Tramo → [km/h, micros medidas]. */
+  segments: Record<string, [number, number]>;
+}
+
+export interface SegmentsBody {
+  version: string;
+  /** Tramo → polilínea codificada (precisión 5). */
+  segments: Record<string, string>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function json(body: unknown, status: number, cacheControl: string): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cacheControl },
+  });
+}
+
+function fail(error: SpeedsError, status: number): Response {
+  return json({ error }, status, 'no-store');
+}
+
+export function readSpeeds(raw: unknown): SpeedsBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !isRecord(raw.segments)) return null;
+  const generatedAt =
+    typeof raw.generatedAt === 'string' && Number.isFinite(Date.parse(raw.generatedAt)) ? raw.generatedAt : null;
+  const segments: Record<string, [number, number]> = {};
+  for (const [key, value] of Object.entries(raw.segments)) {
+    if (!SEGMENT_KEY.test(key) || !Array.isArray(value) || value.length !== 2) continue;
+    const [kmh, samples] = value;
+    if (typeof kmh !== 'number' || !Number.isFinite(kmh) || kmh < 0 || kmh > MAX_KMH) continue;
+    if (typeof samples !== 'number' || !Number.isInteger(samples) || samples < 1) continue;
+    segments[key] = [kmh, samples];
+  }
+  const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0);
+  return {
+    network: raw.network,
+    generatedAt,
+    windowMinutes: count(raw.windowMinutes),
+    cycles: count(raw.cycles),
+    segments,
+  };
+}
+
+export function readSegments(raw: unknown): SegmentsBody | null {
+  if (!isRecord(raw) || typeof raw.version !== 'string' || !VERSION.test(raw.version) || !isRecord(raw.segments)) return null;
+  const segments: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw.segments)) {
+    if (SEGMENT_KEY.test(key) && typeof value === 'string' && value.length > 0) segments[key] = value;
+  }
+  return { version: raw.version, segments };
+}
+
+async function fromCollector<T>(
+  binding: ServiceBinding | undefined,
+  path: string,
+  read: (raw: unknown) => T | null,
+  seconds: number,
+): Promise<Response> {
+  if (!binding) return fail('unconfigured', 503);
+  let raw: unknown;
+  try {
+    const res = await binding.fetch(new Request(`https://velocidad${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
+    if (!res.ok) return fail('upstream', 502);
+    raw = await res.json();
+  } catch {
+    return fail('upstream', 502);
+  }
+  const body = read(raw);
+  return body ? json(body, 200, `public, max-age=0, s-maxage=${seconds}`) : fail('upstream', 502);
+}
+
+/** Rutas que necesitan el binding: se arman en cada llamada con el `env` del Worker. */
+export function speedRoutes(binding: ServiceBinding | undefined): Record<string, HandlerModule> {
+  return {
+    '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
+    '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
+  };
+}
