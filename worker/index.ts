@@ -23,6 +23,9 @@ import * as stopArrivals from '../api/stop-arrivals.js';
 import * as trafficTile from '../api/traffic-tile.js';
 import { speedRoutes, type ServiceBinding } from './velocidad.js';
 
+// Entrada interna para el recolector de velocidades (worker/source-identity.ts).
+export { SourceIdentity } from './source-identity.js';
+
 type Handler = (request: Request) => Promise<Response>;
 export type HandlerModule = { GET?: Handler; POST?: Handler };
 
