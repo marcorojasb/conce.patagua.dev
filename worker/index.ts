@@ -21,9 +21,10 @@ import * as cardBalance from '../api/card-balance.js';
 import * as routeVehicles from '../api/route-vehicles.js';
 import * as stopArrivals from '../api/stop-arrivals.js';
 import * as trafficTile from '../api/traffic-tile.js';
+import { speedRoutes, type ServiceBinding } from './velocidad.js';
 
 type Handler = (request: Request) => Promise<Response>;
-type HandlerModule = { GET?: Handler; POST?: Handler };
+export type HandlerModule = { GET?: Handler; POST?: Handler };
 
 const METHODS = ['GET', 'POST'] as const;
 
@@ -36,6 +37,8 @@ export const API_ROUTES: Record<string, HandlerModule> = {
 
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Recolector de velocidades (worker/velocidad.ts); falta en `wrangler dev` sin él. */
+  VELOCIDAD?: ServiceBinding;
 }
 
 export interface WorkerContext {
@@ -108,7 +111,7 @@ export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     if (new URL(request.url).pathname.startsWith('/api/')) {
       try {
-        return await handleApi(request, ctx);
+        return await handleApi(request, ctx, { ...API_ROUTES, ...speedRoutes(env.VELOCIDAD) });
       } catch {
         return new Response(JSON.stringify({ error: 'internal' }), {
           status: 500,

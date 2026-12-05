@@ -207,6 +207,14 @@ La capa **Tráfico** (Capas, `?trafico=1`, apagada por defecto) pinta las calles
 - Atribución: mientras la capa se ve, el borde del mapa lleva "Tráfico © 1992-<año> TomTom" (el texto de su Copyright API; los términos piden no quitarlo). "Fuentes de datos" enlaza los términos de TomTom para usuarios finales.
 - Pruebas en `api/traffic-tile.test.ts` con `fetch` simulado y una clave inventada; el smoke (paso TR1) intercepta `/api/traffic-tile` con teselas vacías y falla si el navegador llama a `tomtom.com`. Nunca se consulta TomTom en pruebas.
 
+## Velocidad de las micros (recolector propio)
+
+Un Worker aparte y privado, `conce-velocidad` (repo privado), sigue cada 15 min el GPS de todas las líneas por la misma fuente en vivo y mide cuánto tardan las micros entre paraderos. Guarda la historia en su propia base (Neon) para estudiar dónde se demoran y, más adelante, predecir posiciones y detectar atascos. No tiene URL pública ni guarda patentes: el visor lo lee por el binding de servicio `VELOCIDAD` (`wrangler.jsonc`) y publica solo lo agregado (`worker/velocidad.ts`):
+
+- `GET /api/speeds`: `{"network", "generatedAt", "windowMinutes", "cycles", "segments": {"<paradero>><paradero>": [km/h, micros medidas]}}`, el promedio de la última hora por tramo entre paraderos (`stop_id` del GTFS). `s-maxage=60`.
+- `GET /api/speed-segments`: `{"version", "segments": {"<paradero>><paradero>": "<polilínea codificada>"}}`, el trazado de cada tramo. `s-maxage=86400`.
+- Se validan y se reenvían solo esos campos. Sin el binding (`npm run dev`, pruebas) responden 503 `{"error":"unconfigured"}`; si el recolector falla, 502 `{"error":"upstream"}` sin guardar. Pruebas en `worker/velocidad.test.ts`, con un recolector simulado.
+
 ## Despliegue
 
 Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patagua-dev` (el nombre de `wrangler.jsonc` tiene que ser el mismo del panel), con `conce.patagua.dev` como dominio propio (`routes`, `custom_domain`: Cloudflare maneja el registro DNS y el certificado; no hay un CNAME a mano en la zona `patagua.dev`). La URL `conce-patagua-dev.pteron-landing.workers.dev` sigue activa para probar (`workers_dev: true`).
