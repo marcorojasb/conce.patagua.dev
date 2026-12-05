@@ -66,6 +66,7 @@ describe('parseRouteVehiclesResponse', () => {
       bearing: 239,
       reportedAt: NOW - 20_000,
       universalAccess: false,
+      electric: false,
     });
     // resourceId 31: ícono de bus con acceso universal, en la 201 AU y en otra línea.
     expect(vehiclesOf(fixtures.ok, '24M:I').map((v) => [v.plate, v.universalAccess])).toEqual([
@@ -73,6 +74,11 @@ describe('parseRouteVehiclesResponse', () => {
       ['PRUE56', true],
     ]);
     expect(vehiclesOf(fixtures.ok, '201AUI:I')[0].universalAccess).toBe(true);
+    // isElectric: true marca la micro eléctrica; cualquier otro valor, no.
+    expect(vehiclesOf(fixtures.ok, '24M:I').map((v) => [v.plate, v.electric])).toEqual([
+      ['PRUE55', true],
+      ['PRUE56', false],
+    ]);
     expect(response.services['401I:I']).toEqual({ status: 'ok', fetchedAt: NOW - 5_000, vehicles: [] });
     expect(response.services['421I:I']).toEqual({ status: 'unavailable' });
     expect(response.services['421R:R']).toEqual({ status: 'rate_limited' });

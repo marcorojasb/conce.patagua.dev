@@ -9,6 +9,8 @@
 import {
   accessBadgeOrigin,
   BEARING_STEPS,
+  electricBadgeOrigin,
+  paintElectricSymbol,
   paintVehicleSymbol,
   paintVehicleTab,
   traceVehicleDot,
@@ -265,6 +267,15 @@ function accessSprite(diameter: number): Sprite {
   );
 }
 
+/** Rayo de micro eléctrica, un sprite por diámetro y tema (clave `e|D|tema`), como el de accesibilidad. */
+function electricSprite(diameter: number, theme: Theme): Sprite {
+  const { x, y, size } = electricBadgeOrigin(0, 0, diameter);
+  const pad = 1;
+  return sprite(`e|${diameter}|${theme}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
+    paintElectricSymbol(ctx, pad, pad, size, theme),
+  );
+}
+
 /** Lengüeta: anclada en el borde derecho de la insignia (la estimada no lleva punto en vivo). */
 function tabSprite(vehicle: MapVehicle, theme: Theme): Sprite {
   const gps = vehicle.kind === 'gps';
@@ -391,6 +402,10 @@ function drawBadges(
     if (item.vehicle.universalAccess) {
       const a = accessSprite(diameter);
       ctx.drawImage(a.image, Math.round(item.x) - a.ax, Math.round(item.y) - a.ay, a.w, a.h);
+    }
+    if (item.vehicle.electric) {
+      const e = electricSprite(diameter, theme);
+      ctx.drawImage(e.image, Math.round(item.x) - e.ax, Math.round(item.y) - e.ay, e.w, e.h);
     }
     hits.insert(item.x, item.y, item.vehicle, shapes[item.vehicle.kind], tabEnd);
   }

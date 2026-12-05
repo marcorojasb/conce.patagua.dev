@@ -8,9 +8,7 @@ import {
   ExternalLink,
   Footprints,
   Info,
-  MapPin,
   Radio,
-  TrainFront,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,6 +37,7 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 const SHEET_CLOCK_MS = 30_000;
 
@@ -115,7 +114,7 @@ export function StopDetailSheet({
       title={stop.name}
       eyebrow={
         <>
-          {isBiotrenStation ? <TrainFront /> : <MapPin />}
+          <Pictogram kind={isBiotrenStation ? 'biotren' : 'paradero'} />
           {isBiotrenStation ? 'Estación Biotrén' : 'Paradero'}
         </>
       }

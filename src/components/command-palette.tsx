@@ -4,7 +4,7 @@
 // queda montado y conserva lo escrito.
 
 import { useMemo, useRef, useState, type RefObject } from 'react';
-import { ArrowRight, BookOpen, MapPin, X } from 'lucide-react';
+import { ArrowRight, BookOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { RouteBadge } from '@/components/route-badge';
@@ -30,6 +30,7 @@ import {
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 /**
  * Sentido cuyo letrero es exactamente lo buscado ("30E" en la 30QE): el
@@ -199,7 +200,7 @@ export default function CommandPalette({
                   onSelectStop(s.id);
                 }}
               >
-                <MapPin className="size-[15px] text-muted-foreground" />
+                <Pictogram kind="paradero" className="size-[15px] text-muted-foreground" />
                 <span className="min-w-0 truncate font-medium">{s.name}</span>
                 <CommandShortcut className="max-w-[45%] shrink-0 truncate font-mono text-[11px]">
                   {s.routes

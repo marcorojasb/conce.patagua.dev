@@ -19,6 +19,8 @@
 // flecha llena frente a hueca, lleno frente a hueco. (Un aro punteado en la
 // estimada se leía como engranaje y no hacía falta: la forma ya la separa.)
 
+import { BRAND_COLORS } from '@/brand/isotipo';
+import { PICTOGRAM_GRID, PICTOGRAMS } from '@/brand/pictograms';
 import { routeStyleFor, stopStyleForZoom } from '@/components/map/route-network-diff';
 import { paintAccessSymbol } from '@/lib/access-symbol';
 import { MAP_THEME } from '@/lib/map-theme';
@@ -64,6 +66,43 @@ export function accessBadgeSize(diameter: number): number {
 export function accessBadgeOrigin(cx: number, cy: number, diameter: number): { x: number; y: number; size: number } {
   const size = accessBadgeSize(diameter);
   return { x: Math.round(cx + diameter / 2 - 1 - size / 2), y: Math.round(cy - diameter / 2 + 1 - size / 2), size };
+}
+
+/** Esquina superior izquierda del rayo de micro eléctrica: montado arriba a la izquierda de la insignia (el de accesibilidad va a la derecha). */
+export function electricBadgeOrigin(cx: number, cy: number, diameter: number): { x: number; y: number; size: number } {
+  const size = accessBadgeSize(diameter);
+  return { x: Math.round(cx - diameter / 2 + 1 - size / 2), y: Math.round(cy - diameter / 2 + 1 - size / 2), size };
+}
+
+let boltPath: Path2D | null = null;
+
+/**
+ * Atributo «micro eléctrica» (manual: /wiki/sistema-grafico): placa del color
+ * del texto del tema (tinta en claro, papel en oscuro) con el rayo del otro
+ * color y un filo que la despega de la insignia. Sin Path2D (pruebas en Node)
+ * pinta solo la placa.
+ */
+export function paintElectricSymbol(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, theme: Theme): void {
+  const plate = theme === 'dark' ? BRAND_COLORS.papel : BRAND_COLORS.tinta;
+  const mark = theme === 'dark' ? BRAND_COLORS.tinta : BRAND_COLORS.papel;
+  ctx.save();
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, size, size, size * 0.18);
+  else ctx.rect(x, y, size, size);
+  ctx.fillStyle = plate;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = mark;
+  ctx.stroke();
+  if (typeof Path2D !== 'undefined') {
+    boltPath ??= new Path2D(PICTOGRAMS.electrica.fill);
+    const unit = size / PICTOGRAM_GRID;
+    ctx.translate(x + size / 8, y + size / 8);
+    ctx.scale(0.75 * unit, 0.75 * unit);
+    ctx.fillStyle = mark;
+    ctx.fill(boltPath);
+  }
+  ctx.restore();
 }
 
 /** Ancho del aro blanco: 2 a Ø18–20, 2,5 a Ø22 y 3 a Ø26; más fino en las muestras chicas. */
@@ -192,6 +231,8 @@ export interface VehicleSymbolOptions {
   code?: string;
   /** Bus con acceso universal: símbolo de accesibilidad en la esquina. */
   access?: boolean;
+  /** Bus eléctrico: rayo en la otra esquina. */
+  electric?: boolean;
 }
 
 function paintEstimateBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number, ink: string): void {
@@ -298,6 +339,10 @@ export function paintVehicleSymbol(ctx: CanvasRenderingContext2D, cx: number, cy
   if (o.access) {
     const badge = accessBadgeOrigin(cx, cy, o.diameter);
     paintAccessSymbol(ctx, badge.x, badge.y, badge.size);
+  }
+  if (o.electric) {
+    const badge = electricBadgeOrigin(cx, cy, o.diameter);
+    paintElectricSymbol(ctx, badge.x, badge.y, badge.size, o.theme);
   }
   ctx.restore();
 }

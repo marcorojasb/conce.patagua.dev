@@ -68,6 +68,8 @@ describe('parseStopInfo', () => {
     const snap = snapshotOf(fixtures.withBuses);
     // PRUE10 (30Q) trae resourceId 31; el resto, -1.
     expect(snap.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE10']);
+    // PRUE20 (62H) trae isElectric: true; el resto, false.
+    expect(snap.arrivals.filter((a) => a.electric).map((a) => a.plate)).toEqual(['PRUE20']);
     expect(isUniversalAccessVehicle('30Q', 31)).toBe(true);
     expect(isUniversalAccessVehicle('201AUI', -1)).toBe(true);
     expect(isUniversalAccessVehicle('30Q', -1)).toBe(false);

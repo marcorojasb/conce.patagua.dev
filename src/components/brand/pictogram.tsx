@@ -1,5 +1,6 @@
 import type { SVGProps } from 'react';
 import { PICTOGRAM_GRID, PICTOGRAM_STROKE, PICTOGRAMS, type PictogramId } from '@/brand/pictograms';
+import { cn } from '@/lib/utils';
 
 export type PictogramProps = SVGProps<SVGSVGElement>;
 
@@ -45,3 +46,32 @@ export function Pictogram({ kind, ...props }: { kind: PictogramId } & PictogramP
 export const MicroPictogram = (props: PictogramProps) => <Pictogram kind="micro" {...props} />;
 export const BiotrenPictogram = (props: PictogramProps) => <Pictogram kind="biotren" {...props} />;
 export const TerminalPictogram = (props: PictogramProps) => <Pictogram kind="terminal" {...props} />;
+
+export const ELECTRIC_SYMBOL_NAME = 'Micro eléctrica';
+
+/**
+ * Atributo «micro eléctrica» junto a una llegada en vivo: placa del color del
+ * texto con el rayo al 75 %, como pide el manual para los atributos de la
+ * micro. Lleva su nombre para lectores de pantalla y el título para el puntero.
+ */
+export function ElectricSymbol({ className }: { className?: string }) {
+  const g = PICTOGRAM_GRID;
+  return (
+    <svg
+      role="img"
+      aria-label={ELECTRIC_SYMBOL_NAME}
+      viewBox={`0 0 ${g} ${g}`}
+      className={cn('size-4 shrink-0', className)}
+      data-electric-symbol
+    >
+      <title>{ELECTRIC_SYMBOL_NAME}</title>
+      <rect width={g} height={g} rx={4} className="fill-foreground" />
+      <path
+        transform={`translate(${g / 8} ${g / 8}) scale(0.75)`}
+        fillRule="evenodd"
+        d={PICTOGRAMS.electrica.fill}
+        className="fill-background"
+      />
+    </svg>
+  );
+}

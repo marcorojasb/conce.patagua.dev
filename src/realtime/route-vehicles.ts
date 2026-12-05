@@ -47,6 +47,8 @@ export interface GpsVehicle {
   reportedAt: number | null;
   /** Bus con acceso universal según la fuente (isUniversalAccessVehicle). */
   universalAccess: boolean;
+  /** Bus eléctrico según la fuente (`isElectric: true`). */
+  electric: boolean;
 }
 
 export type ServiceGps =
@@ -82,6 +84,7 @@ interface RawGpsVehicle {
   bearing?: unknown;
   reportedAt?: unknown;
   resourceId?: unknown;
+  isElectric?: unknown;
 }
 
 const GPS_PAIR = /^([0-9A-Z]{2,7}):([IR])$/;
@@ -156,6 +159,7 @@ function parseVehicle(
     bearing: readBearing(v.bearing),
     reportedAt: reportedAt != null && reportedAt <= fetchedAt + FUTURE_TOLERANCE_MS ? reportedAt : null,
     universalAccess: isUniversalAccessVehicle(service, v.resourceId),
+    electric: v.isElectric === true,
   };
 }
 

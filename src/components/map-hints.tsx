@@ -12,10 +12,11 @@
 // veces no se anuncia.
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { Clock, Crosshair, MapPin, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
+import { Clock, Crosshair, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
 import { getMapZoom, subscribeMapViewport } from '@/lib/map-viewport';
 import { cn } from '@/lib/utils';
 import type { MapHintsProps } from '@/types/ui-contracts';
+import { Pictogram } from '@/components/brand/pictogram';
 
 /** Lo que la región viva queda vacía antes de recibir el texto nuevo. */
 const ANNOUNCE_GAP_MS = 100;
@@ -65,7 +66,7 @@ function ParaderosZoomChip({ onZoomIn }: { onZoomIn: () => void }) {
   if (!below) return null;
   return (
     <div className={CHIP} data-map-hint="paraderos-zoom">
-      <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+      <Pictogram kind="paradero" className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0">Acércate para ver paraderos</span>
       <button type="button" onClick={onZoomIn} className={CHIP_ACTION}>
         <ZoomIn className="mr-1 size-3.5" />

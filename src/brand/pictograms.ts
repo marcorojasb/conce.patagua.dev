@@ -168,7 +168,7 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
     id: 'electrica',
     group: 'atributo',
     label: 'Micro eléctrica',
-    use: 'Micro de cero emisiones: lengüeta de la micro, llegadas y leyenda.',
+    use: 'Micro eléctrica según la fuente en vivo: esquina de la micro en el mapa, llegadas del paradero, tooltip y leyenda.',
     reference: 'Rayo de los atributos del bus del manual DTPM 2024',
     fill: 'M14 1.5L4.5 13.5H11L9.75 22.5L19.5 10.25H13Z',
   },

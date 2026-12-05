@@ -41,6 +41,8 @@ const PREDICTION_FIELDS = [
   'tripId',
   // Ícono de la micro: 31 es bus con acceso universal (ver live-arrivals.ts).
   'resourceId',
+  // Bus eléctrico (booleano): el rayo del sistema gráfico.
+  'isElectric',
 ] as const;
 const ROUTE_INFO_FIELDS = ['servicio', 'msg'] as const;
 const ALERT_FIELDS = ['message'] as const;

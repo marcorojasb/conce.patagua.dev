@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AlertTriangle, MapPinned, Radio, WifiOff } from 'lucide-react';
+import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
 import { AccessSymbol } from '@/components/access-symbol';
@@ -32,6 +32,7 @@ import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
+import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
 interface Props {
   live: LiveArrivalsSnapshot;
@@ -61,7 +62,7 @@ export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Prop
   if (onlyUntrackedLines(routes)) {
     return (
       <section aria-label="Llegadas en vivo" data-live-state="untracked">
-        <SectionLabel icon={<Radio className="text-live" />}>Llegadas en vivo · GPS</SectionLabel>
+        <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />}>Llegadas en vivo · GPS</SectionLabel>
         <Notice>
           La fuente en vivo no sigue las líneas de este paradero (
           {routes.filter((r) => (r.directions ?? []).length > 0).map((r) => r.code).join(', ')});
@@ -106,7 +107,7 @@ function TrackedLiveArrivals({
   return (
     <section aria-label="Llegadas en vivo" data-live-state={view.kind}>
       <SectionLabel
-        icon={<Radio className="text-live" />}
+        icon={<Pictogram kind="en-vivo" className="text-live" />}
         aside={
           view.ageMs == null ? undefined : ageIsOld ? (
             <StatusChip tone="stale">{formatAge(view.ageMs)}</StatusChip>
@@ -266,12 +267,14 @@ function ArrivalRow({
       className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
+      data-electric={arrival.electric || undefined}
     >
       <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-sm font-medium">{towards(match, arrival.direction)}</span>
           {arrival.universalAccess && <AccessSymbol />}
+          {arrival.electric && <ElectricSymbol />}
         </div>
         {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
         {(!arrival.realtime || departure) && (

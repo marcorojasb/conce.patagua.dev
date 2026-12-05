@@ -147,6 +147,8 @@ export interface MapVehicle {
   stale: boolean;
   /** Solo GPS: bus con acceso universal según la fuente; lleva el símbolo de accesibilidad a todo zoom. */
   universalAccess?: boolean;
+  /** Solo GPS: bus eléctrico según la fuente; lleva el rayo en la esquina cuando la micro se dibuja como insignia. */
+  electric?: boolean;
   /** Solo estimadas: fracción recorrida de su sentido (0..1), para saber si viene a un paradero. */
   progress?: number;
   /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */

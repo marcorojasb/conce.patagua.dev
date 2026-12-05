@@ -9,7 +9,7 @@
 // El pago siempre se hace allá: el visor no arma formularios de pago.
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { ExternalLink, Loader2, MapPin, ShieldCheck, Wallet } from 'lucide-react';
+import { ExternalLink, Loader2, ShieldCheck, Wallet } from 'lucide-react';
 import { PaymentTimeline } from '@/components/payment-timeline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +34,7 @@ import {
 } from '@/lib/busapp-card';
 import { formatClp, URBAN_FARES, type FareKind } from '@/lib/fares';
 import { cn } from '@/lib/utils';
+import { Pictogram } from '@/components/brand/pictogram';
 
 const QUICK_AMOUNTS = [1_000, 2_000, 3_000, 5_000, 10_000];
 const RULES = BUSAPP_SOURCE.rechargeRules;
@@ -258,7 +259,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
           comercios del Gran Concepción.
         </p>
         <Button type="button" variant="outline" size="sm" className="mt-1.5" onClick={onShowRecharge}>
-          <MapPin className="size-3.5" aria-hidden />
+          <Pictogram kind="recarga" className="size-3.5" />
           Ver dónde recargar en el mapa
         </Button>
       </section>

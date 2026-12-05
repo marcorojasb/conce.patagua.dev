@@ -7,7 +7,7 @@
 // tope de consultas no cambia); con la ficha del mismo, App no la muestra.
 
 import { useMemo } from 'react';
-import { Radio, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
@@ -26,6 +26,7 @@ import {
   type LiveArrival,
 } from '@/realtime/live-arrivals';
 import type { StopWithRoutes } from '@/types/transport';
+import { Pictogram } from '@/components/brand/pictogram';
 
 const PASSES_SHOWN = 2;
 const NEUTRAL_COLOR = '#71717a';
@@ -118,8 +119,8 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
         className="min-w-0 flex-1 rounded-md px-3 py-1.5 text-left transition-colors hover:bg-accent focus-ring"
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          <Radio
-            aria-hidden
+          <Pictogram
+            kind={state === 'stale' ? 'dato-viejo' : 'en-vivo'}
             className={cn('size-3 shrink-0', state === 'live' ? 'text-live' : state === 'stale' ? 'text-stale' : 'text-muted-foreground')}
           />
           <span className="truncate font-medium" title={stop.name}>
