@@ -242,8 +242,9 @@ export default function GtfsGranConcepcion() {
               El letrero da la variante (10A, 10N) y el destino. Se corrigen los letreros cruzados (ver Limitaciones).
             </li>
             <li>
-              <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker, tolerancia ≈0,00008° (~9 m en Concepción;{' '}
-              <code className="font-mono">scripts/lib/simplify.ts</code>).
+              <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
+              tramo (<code className="font-mono">scripts/lib/simplify.ts</code>), y polilínea codificada a 5 decimales en el
+              archivo generado.
             </li>
             <li>
               <strong>Horarios.</strong> Salidas y duración por recorrido, sentido y día, tal como vienen en el programa;
