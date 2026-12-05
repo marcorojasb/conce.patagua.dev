@@ -3,12 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { RouteSchedule } from '../../src/types/transport.ts';
+import type { BusRoute, LatLngTuple, RouteSchedule } from '../../src/types/transport.ts';
 import {
   compareStopServiceWindows,
+  encodePath,
   encodeScheduleDays,
+  renderRoutesModule,
   renderScheduleModule,
   renderStopServicesModule,
+  type GeneratedBusRoute,
   type StopServiceWindow,
 } from './gtfs-encode.ts';
 
@@ -92,5 +95,60 @@ describe('ventanas por paradero', () => {
     ]);
     expect(Object.keys(mod.STOP_SERVICE_WINDOWS)).toEqual(['gtfs-stop-20151', 'gtfs-stop-49344']);
     expect(mod.STOP_SERVICE_WINDOWS_META.windows).toBe(13);
+  });
+});
+
+describe('trazados', () => {
+  it('codifica como polilínea de Google a 5 decimales', () => {
+    // Ejemplo de la documentación del algoritmo.
+    expect(
+      encodePath([
+        [38.5, -120.2],
+        [40.7, -120.95],
+        [43.252, -126.453],
+      ]),
+    ).toBe('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+  });
+
+  it('el módulo generado devuelve los mismos puntos y el primer sentido en path', async () => {
+    const ida: LatLngTuple[] = [
+      [-36.76844, -73.11398],
+      [-36.76822, -73.11409],
+      [-36.8270123, -73.0498],
+    ];
+    const vuelta: LatLngTuple[] = [
+      [-36.82701, -73.0498],
+      [-36.76844, -73.11398],
+    ];
+    const mod = await importRendered<{ GTFS_BUS_ROUTES: BusRoute[] }>(
+      'routes',
+      renderRoutesModule({
+        banner: '// test',
+        routes: [
+          {
+            id: 'gtfs-route-833',
+            source: 'gtfs',
+            sourceId: '833',
+            ref: '02AD',
+            name: 'Prueba',
+            directions: [
+              { directionId: 0, headsign: 'Ida', path: ida, stopIds: ['a', 'b'] },
+              { directionId: 1, headsign: 'Vuelta \\ "con" `raros`', path: vuelta, stopIds: ['b', 'a'] },
+            ],
+          } as unknown as GeneratedBusRoute,
+        ],
+      }),
+    );
+    const [route] = mod.GTFS_BUS_ROUTES;
+    // 5 decimales: lo que trae el GTFS; lo demás se redondea (≤ 0,6 m).
+    expect(route.directions![0].path).toEqual([
+      [-36.76844, -73.11398],
+      [-36.76822, -73.11409],
+      [-36.82701, -73.0498],
+    ]);
+    expect(route.directions![1].path).toEqual(vuelta);
+    expect(route.directions![1].headsign).toBe('Vuelta \\ "con" `raros`');
+    expect(route.path).toBe(route.directions![0].path);
+    expect(route.stopIds).toEqual(['a', 'b']);
   });
 });

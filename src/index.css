@@ -209,7 +209,9 @@
 /* Mapa base vectorial (map/basemap-gl.ts): de maplibre-gl.css solo hace falta
    esto, porque el mapa GL no tiene controles ni gestos propios. */
 .leaflet-gl-layer.maplibregl-map {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
   overflow: hidden;
 }
 .leaflet-gl-layer .maplibregl-canvas {

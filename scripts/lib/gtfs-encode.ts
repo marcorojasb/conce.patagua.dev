@@ -9,8 +9,11 @@
 //   días idénticos (lunes a viernes) guardados una sola vez.
 // - Ventanas por paradero: los días con la misma ventana van juntos en una
 //   máscara de bits, y ruta/headsign se referencian por índice.
+// - Trazados: cada sentido como polilínea codificada (algoritmo de Google, 5
+//   decimales, la precisión con que vienen las formas del GTFS). Con el doble
+//   de puntos que antes pesa menos que la lista de pares en JSON.
 
-import type { RouteSchedule, ScheduledTrip } from '../../src/types/transport.ts';
+import type { BusRoute, BusRouteDirection, LatLngTuple, RouteSchedule, ScheduledTrip } from '../../src/types/transport.ts';
 
 export type StopServiceWindow = [
   routeId: string,
@@ -192,5 +195,83 @@ for (const [stopId, groups] of Object.entries(ENCODED)) {
 }
 
 export const STOP_SERVICE_WINDOWS_META = ${JSON.stringify(options.meta, null, 2)} as const;
+`;
+}
+
+/** Polilínea codificada a 5 decimales (lat, lng): el formato de Google Maps y OSRM. */
+export function encodePath(path: readonly LatLngTuple[]): string {
+  let out = '';
+  let previousLat = 0;
+  let previousLng = 0;
+  const encodeValue = (value: number) => {
+    let v = value < 0 ? ~(value << 1) : value << 1;
+    while (v >= 0x20) {
+      out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>= 5;
+    }
+    out += String.fromCharCode(v + 63);
+  };
+  for (const [lat, lng] of path) {
+    const latE5 = Math.round(lat * 1e5);
+    const lngE5 = Math.round(lng * 1e5);
+    encodeValue(latE5 - previousLat);
+    encodeValue(lngE5 - previousLng);
+    previousLat = latE5;
+    previousLng = lngE5;
+  }
+  return out;
+}
+
+export type GeneratedBusRoute = Omit<BusRoute, 'path' | 'stopIds' | 'directions'> & {
+  directions: BusRouteDirection[];
+};
+
+export function renderRoutesModule(options: { banner: string; routes: readonly GeneratedBusRoute[] }): string {
+  const encoded = options.routes.map((route) => ({
+    ...route,
+    directions: route.directions.map((direction) => ({ ...direction, path: encodePath(direction.path) })),
+  }));
+  return `${options.banner}
+import type { BusRoute, BusRouteDirection, LatLngTuple } from '@/types/transport';
+
+type EncodedDirection = Omit<BusRouteDirection, 'path'> & { path: string };
+type EncodedRoute = Omit<BusRoute, 'path' | 'stopIds' | 'directions'> & {
+  directions: EncodedDirection[];
+};
+
+// Polilínea codificada (algoritmo de Google, 5 decimales): ver scripts/lib/gtfs-encode.ts.
+function decodePath(encoded: string): LatLngTuple[] {
+  const path: LatLngTuple[] = [];
+  let lat = 0;
+  let lng = 0;
+  let i = 0;
+  const next = () => {
+    let result = 0;
+    let shift = 0;
+    let byte: number;
+    do {
+      byte = encoded.charCodeAt(i++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    return result & 1 ? ~(result >> 1) : result >> 1;
+  };
+  while (i < encoded.length) {
+    lat += next();
+    lng += next();
+    path.push([lat / 1e5, lng / 1e5]);
+  }
+  return path;
+}
+
+const ROUTES: EncodedRoute[] = ${JSON.stringify(encoded)};
+
+// PURE: el barrel gtfs-concepcion.generated.ts re-exporta esto de forma
+// estática; sin la marca, Rollup no puede descartarlo y el chunk pesado
+// termina dentro de App.
+export const GTFS_BUS_ROUTES: BusRoute[] = /* @__PURE__ */ ROUTES.map((route) => {
+  const directions = route.directions.map((direction) => ({ ...direction, path: decodePath(direction.path) }));
+  return { ...route, directions, path: directions[0].path, stopIds: directions[0].stopIds };
+});
 `;
 }
