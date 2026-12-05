@@ -16,12 +16,17 @@ import {
   wikiUrl,
 } from '@/wiki/map-links';
 
-type Props =
-  | { kind: 'route'; code: string; className?: string }
-  | { kind: 'corridor'; corridorId: string; className?: string }
-  | { kind: 'terminal'; terminalId: string; className?: string }
-  | { kind: 'project'; projectId: string; className?: string }
-  | { kind: 'slug'; slug: string; className?: string };
+type Props = (
+  | { kind: 'route'; code: string }
+  | { kind: 'corridor'; corridorId: string }
+  | { kind: 'terminal'; terminalId: string }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'slug'; slug: string }
+) & {
+  className?: string;
+  /** Solo el ícono, para la fila del título de la ficha; el nombre no cambia. */
+  iconOnly?: boolean;
+};
 
 function resolveSlug(props: Props): string | null {
   switch (props.kind) {
@@ -41,6 +46,16 @@ function resolveSlug(props: Props): string | null {
 export function WikiLinkButton(props: Props) {
   const slug = resolveSlug(props);
   if (!slug) return null;
+  if (props.iconOnly) {
+    return (
+      <Button size="icon" variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
+        <a href={wikiUrl(slug)} title="Ver en el wiki" className={props.className}>
+          <BookOpen className="size-[18px]" aria-hidden />
+          <span className="sr-only">Ver en el wiki</span>
+        </a>
+      </Button>
+    );
+  }
   return (
     <Button size="sm" variant="outline" asChild>
       <a href={wikiUrl(slug)} className={props.className}>

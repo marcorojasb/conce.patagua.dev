@@ -157,12 +157,14 @@ export function Header({
         type="button"
         onClick={() => setCommandOpen(true)}
         className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
-        aria-label="Buscar recorrido o paradero"
         aria-keyshortcuts="Meta+K Control+K"
+        data-search-button
       >
-        <Search className="size-[18px] md:size-[15px] md:opacity-70" />
-        <span className="hidden truncate md:inline">Buscar recorrido o paradero</span>
-        <span className="ml-auto hidden items-center gap-1 md:flex">
+        <Search aria-hidden className="size-[18px] md:size-[15px] md:opacity-70" />
+        {/* El nombre sale de este texto (oculto a la vista en el teléfono): así calza con lo que se ve. */}
+        <span className="sr-only md:not-sr-only md:truncate">Buscar recorrido o paradero</span>
+        {/* El atajo ya va en aria-keyshortcuts: leído, «Ctrl K» se pegaría al nombre. */}
+        <span aria-hidden className="ml-auto hidden items-center gap-1 md:flex">
           <Kbd>{SEARCH_MODIFIER_KEY}</Kbd>
           <Kbd>K</Kbd>
         </span>

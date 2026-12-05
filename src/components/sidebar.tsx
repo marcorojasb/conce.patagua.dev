@@ -558,7 +558,7 @@ const RouteRow = memo(function RouteRow({
             <span className="block truncate text-[11px] text-stale">Fuera de horario · no se dibuja</span>
           ) : (
             detail && (
-              <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+              <span className={cn('flex items-center gap-1 truncate text-[11px]', selected ? 'text-foreground/70' : 'text-muted-foreground')}>
                 <TypeIcon className="size-3 shrink-0" />
                 <span className="truncate">{detail}</span>
               </span>

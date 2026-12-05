@@ -1,0 +1,81 @@
+// Contrato de la interfaz que leen los smokes (smoke-services-browser.ts y
+// smoke-visual.ts): nombres accesibles de la parte fija del visor (mapa,
+// barra, fichas, controles) y los data-* que publican los componentes. Un
+// renombre en la UI cambia este archivo en el mismo commit y los pasos que lo
+// usan siguen iguales. Lo propio de un solo paso (el rótulo de un sentido, el
+// texto de una ficha) queda en el paso. Son constantes, no page objects.
+
+export const UI = {
+  // Cabecera y barra
+  search: 'Buscar recorrido o paradero',
+  searchPlaceholder: 'Buscar recorridos, paraderos…',
+  searchClose: 'Cerrar buscador',
+  sidebar: 'Recorridos',
+  sidebarToggle: 'Mostrar u ocultar barra lateral',
+  addToMap: 'Agregar al mapa',
+  remove: 'Quitar',
+
+  // Mapa
+  layers: 'Capas del mapa',
+  legendRegion: 'Leyenda del mapa',
+  legendToggle: 'Leyenda',
+  myLocation: 'Mostrar mi ubicación',
+  welcome: 'Cómo empezar',
+  layerStops: 'Paraderos GTFS',
+  layerFuture: 'Tramos futuros',
+  layerCoverage: 'Cobertura territorial',
+  layerGreen: 'Áreas verdes',
+
+  // Micros en el mapa
+  microsMode: 'Micros en el mapa',
+  microsScope: 'Qué micros estimar',
+  microsStatus: 'Estado de las micros',
+  modeSchedule: 'Horario',
+  modeGps: 'GPS en vivo',
+  scopeMine: 'Mis líneas',
+  scopeNetwork: 'Toda la red',
+  hideMicros: 'Ocultar micros',
+
+  // Fichas
+  close: 'Cerrar',
+  expandPanel: 'Expandir panel',
+  collapsePanel: 'Reducir panel',
+  tabInfo: 'Info',
+  tabRoute: 'Recorrido',
+  tabSchedule: 'Horarios',
+  direction: 'Sentido',
+  directionBoth: 'Ambos',
+  weekday: 'Día de la semana',
+  whySchedule: '¿Por qué «según el programa»?',
+
+  // Planificador y lugares
+  pickOrigin: 'Elegir origen',
+  startHere: 'Salir desde aquí',
+  backToPlanner: 'Volver a Planificador',
+  cancel: 'Cancelar',
+
+  // Tarjeta BusApp
+  useCard: 'Usar esta tarjeta',
+  checkBalance: 'Consultar saldo',
+  rememberCard: 'Recordar en este equipo',
+
+  // Wiki
+  wikiIndex: 'Índice del wiki',
+} as const;
+
+/** Diálogos de herramientas: el título visible lleva más texto que el nombre. */
+export const UI_DIALOG = {
+  planner: /Planificador/,
+  dataQuality: /Calidad de datos/,
+} as const;
+
+/** Atributos que publican los componentes para los smokes. */
+export const DATA = {
+  surface: '[data-surface]',
+  searchButton: '[data-search-button]',
+  microsControl: '[data-micros-control]',
+  gpsStatus: '[data-gps-status]',
+  gpsLine: '[data-gps-line]',
+  nearbyCard: '[data-nearby-card]',
+  vehicleCanvas: 'canvas.vehicle-canvas',
+} as const;

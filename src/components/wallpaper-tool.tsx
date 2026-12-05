@@ -519,7 +519,8 @@ function TwoLineOption({ label, detail }: { label: string; detail: string }) {
   return (
     <span className="min-w-0">
       <span className="block text-xs font-semibold">{label}</span>
-      <span className="block text-[11px] font-normal leading-snug opacity-75">{detail}</span>
+      {/* Sin opacidad extra: sobre el riel, la no elegida ya va en foreground/70 (AA justo). */}
+      <span className="block text-[11px] font-normal leading-snug">{detail}</span>
     </span>
   );
 }

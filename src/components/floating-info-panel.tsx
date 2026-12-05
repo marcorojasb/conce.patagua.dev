@@ -76,6 +76,7 @@ export function FloatingInfoPanel({
   description,
   eyebrow,
   actions,
+  headerTools,
   children,
   className,
   contentClassName,
@@ -282,53 +283,58 @@ export function FloatingInfoPanel({
           </button>
 
           <div className={cn('px-5 pb-3 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {back && (
-                  <button
-                    type="button"
-                    onClick={back.onBack}
-                    aria-label={`Volver a ${back.label}`}
-                    className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
-                  >
-                    <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
-                    <span className="truncate">{back.label}</span>
-                  </button>
-                )}
-                {eyebrow && (
-                  <div
-                    className={cn(
-                      'mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
-                      peekHidden,
-                    )}
-                  >
-                    {eyebrow}
-                  </div>
-                )}
-                <h2
+            {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
+                el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
+                el ancho. Su margen inferior negativo deja que el título empiece
+                justo bajo el eyebrow. */}
+            <div className="flow-root">
+              <div className="float-right -mb-1 -mr-2.5 -mt-2 ml-3 flex items-center">
+                {headerTools && <div className={cn('flex', peekHidden)}>{headerTools}</div>}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={chrome.onClose}
+                  aria-label={closeLabel}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-5" />
+                </Button>
+              </div>
+              {back && (
+                <button
+                  type="button"
+                  onClick={back.onBack}
+                  aria-label={`Volver a ${back.label}`}
+                  className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
+                >
+                  <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">{back.label}</span>
+                </button>
+              )}
+              {eyebrow && (
+                <div
                   className={cn(
-                    'text-lg font-semibold leading-tight tracking-tight text-foreground',
-                    peek && 'max-sm:truncate',
+                    'mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                    peekHidden,
                   )}
                 >
-                  {title}
-                </h2>
-                {description && (
-                  <div className={cn('mt-1 text-[13px] leading-snug text-muted-foreground', peekHidden)}>
-                    {description}
-                  </div>
+                  {eyebrow}
+                </div>
+              )}
+              <h2
+                className={cn(
+                  'text-lg font-semibold leading-tight tracking-tight text-foreground',
+                  peek && 'max-sm:truncate',
                 )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={chrome.onClose}
-                aria-label={closeLabel}
-                className="-mr-2.5 -mt-2 shrink-0 text-muted-foreground hover:text-foreground"
               >
-                <X className="size-5" />
-              </Button>
+                {title}
+              </h2>
+              {description && (
+                <div className={cn('mt-1 text-[13px] leading-snug text-muted-foreground', peekHidden)}>
+                  {description}
+                </div>
+              )}
             </div>
             {actions && <div className="mt-3">{actions}</div>}
           </div>

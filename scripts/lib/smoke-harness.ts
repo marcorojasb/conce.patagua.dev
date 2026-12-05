@@ -1,0 +1,242 @@
+// Arnés común de los smokes con navegador (smoke-services-browser.ts y
+// smoke-visual.ts): levanta `vite` sin TRANSAPP_PHONE_ID y abre contextos con
+// todo /api/* interceptado por los fixtures de src/realtime/*.fixtures.ts y el
+// mapa base sin salir a internet. Una consulta a /api que no está en los
+// fixtures queda en `unexpected` y el paso falla: ninguna corrida consulta la
+// fuente en vivo real.
+
+import { spawn } from 'node:child_process';
+import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
+import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
+import { routeBasemap } from './basemap-fixture.ts';
+
+export const MORNING = '2026-05-18T08:30:00-04:00';
+
+export function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ── Servidor ────────────────────────────────────────────────────────────────
+
+export interface DevServer {
+  baseUrl: string;
+  /** Lo que escribió vite, para mostrarlo si algo falla. */
+  output(): string;
+  ready(): Promise<void>;
+  stop(): void;
+}
+
+export function startDevServer(port: number): DevServer {
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const child = spawn(
+    process.platform === 'win32' ? 'npm.cmd' : 'npm',
+    ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+    // Grupo de procesos propio: `npm run dev` lanza vite como nieto, y matar
+    // solo a npm deja vite vivo con las tuberías abiertas (el smoke no termina).
+    // TRANSAPP_PHONE_ID vacío pisa el del entorno y el de un .env.local: la
+    // intermediaria queda sin configurar y nunca consulta la fuente real, aunque
+    // una consulta se escape de page.route.
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+      env: { ...process.env, TRANSAPP_PHONE_ID: '' },
+    },
+  );
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += String(chunk);
+  });
+  child.stderr.on('data', (chunk) => {
+    output += String(chunk);
+  });
+  return {
+    baseUrl,
+    output: () => output,
+    async ready() {
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline) {
+        try {
+          const res = await fetch(baseUrl);
+          if (res.ok) return;
+        } catch {
+          // Vite is still starting.
+        }
+        await wait(300);
+      }
+      throw new Error(`Dev server did not answer at ${baseUrl}`);
+    },
+    stop() {
+      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGTERM');
+      else child.kill('SIGTERM');
+    },
+  };
+}
+
+export async function launchBrowser(): Promise<Browser> {
+  try {
+    return await chromium.launch({ channel: 'chrome', headless: true });
+  } catch {
+    return chromium.launch({ headless: true });
+  }
+}
+
+// ── Sesiones con /api interceptado ──────────────────────────────────────────
+
+export type VehiclesMode = 'fixtures' | 'empty' | 'unconfigured';
+
+export interface OpenOptions {
+  url?: string;
+  mobile?: boolean;
+  viewport?: { width: number; height: number };
+  clock?: string;
+  /** El reloj no avanza (capturas comparables entre corridas). */
+  frozenClock?: boolean;
+  /** Tema del sistema; sin elección guardada, el visor lo sigue. */
+  colorScheme?: 'light' | 'dark';
+  reducedMotion?: boolean;
+  /** Deja la tarjeta de bienvenida como en una primera visita. */
+  welcome?: boolean;
+  vehicles?: VehiclesMode;
+  /** Sin el reloj fijo: el paso instala el reloj de Playwright. */
+  playwrightClock?: boolean;
+  /** Posición simulada con el permiso concedido, o el permiso negado. */
+  geolocation?: { latitude: number; longitude: number } | 'denied';
+  /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
+  cardBalance?: 'on' | 'off';
+  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera) o solo con GPS. */
+  live?: 'withBuses' | 'onlyGps';
+}
+
+export interface Session {
+  page: Page;
+  liveStops: string[];
+  vehicleQueries: string[][];
+  /** Cuerpos de los POST a /api/card-balance. */
+  cardBalanceBodies: string[];
+  unexpected: string[];
+  errors: string[];
+  setLiveUp(up: boolean): void;
+  close(): Promise<void>;
+}
+
+// Reloj fijo que avanza (o no): el visor calcula horarios y antigüedades con Date.
+export function clockScript(iso: string, frozen = false): string {
+  return `(() => {
+    const fixedNow = new Date(${JSON.stringify(iso)}).valueOf();
+    const start = performance.now();
+    const elapsed = () => (${frozen ? '0' : 'performance.now() - start'});
+    const RealDate = Date;
+    class MockDate extends RealDate {
+      constructor(...args) { if (args.length === 0) super(fixedNow + elapsed()); else super(...args); }
+      static now() { return fixedNow + elapsed(); }
+    }
+    globalThis.Date = MockDate;
+  })();`;
+}
+
+export const TRANSPARENT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+export async function openSession(browser: Browser, baseUrl: string, options: OpenOptions = {}): Promise<Session> {
+  // Teléfono: el iPhone 13, o con `viewport` uno más angosto (360 × 740).
+  const contextOptions: BrowserContextOptions = options.mobile
+    ? { ...devices['iPhone 13'], ...(options.viewport ? { viewport: options.viewport, screen: options.viewport } : {}) }
+    : { viewport: options.viewport ?? { width: 1440, height: 900 } };
+  delete (contextOptions as { defaultBrowserType?: string }).defaultBrowserType;
+  const geo = options.geolocation;
+  const context = await browser.newContext({
+    ...contextOptions,
+    acceptDownloads: true,
+    ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
+    ...(options.reducedMotion ? { reducedMotion: 'reduce' as const } : {}),
+    ...(geo && geo !== 'denied' ? { geolocation: { ...geo, accuracy: 20 }, permissions: ['geolocation'] } : {}),
+  });
+  const page = await context.newPage();
+  const clock = options.clock ?? MORNING;
+  const nowMs = new Date(clock).valueOf();
+  const liveFixtures = stopInfoFixtures(nowMs / 1000);
+  const vehicleFixtures = routeVehiclesFixtures(nowMs);
+  const session: Session = {
+    page,
+    liveStops: [],
+    vehicleQueries: [],
+    cardBalanceBodies: [],
+    unexpected: [],
+    errors: [],
+    setLiveUp: (up) => {
+      liveUp = up;
+    },
+    close: () => context.close(),
+  };
+  let liveUp = true;
+
+  // Mapa base sin salir a internet: teselas vectoriales vacías (o una imagen vacía en el respaldo).
+  await routeBasemap(page, TRANSPARENT_PNG);
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/stop-arrivals') {
+      session.liveStops.push(url.searchParams.get('stop') ?? '');
+      return route.fulfill(
+        liveUp
+          ? {
+              status: 200,
+              contentType: 'application/json',
+              body: JSON.stringify({ fetchedAt: nowMs, data: liveFixtures[options.live ?? 'withBuses'] }),
+            }
+          : { status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'upstream' }) },
+      );
+    }
+    if (url.pathname === '/api/route-vehicles') {
+      const pairs = (url.searchParams.get('services') ?? '').split(',').filter(Boolean);
+      session.vehicleQueries.push(pairs);
+      const mode = options.vehicles ?? 'fixtures';
+      if (mode === 'unconfigured') {
+        return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unconfigured' }) });
+      }
+      const body =
+        mode === 'empty'
+          ? {
+              fetchedAt: nowMs,
+              services: Object.fromEntries(pairs.map((p) => [p, { status: 'ok', fetchedAt: nowMs - 5_000, vehicles: [] }])),
+            }
+          : vehicleFixtures.responseFor(pairs);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/card-balance') {
+      const on = options.cardBalance === 'on';
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ enabled: on }) });
+      }
+      session.cardBalanceBodies.push(route.request().postData() ?? '');
+      return route.fulfill(
+        on
+          ? { status: 200, contentType: 'application/json', body: JSON.stringify({ balance: 3_420 }) }
+          : { status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'disabled' }) },
+      );
+    }
+    session.unexpected.push(url.pathname + url.search);
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
+  });
+  const init = [
+    options.playwrightClock ? '' : clockScript(clock, options.frozenClock),
+    options.welcome ? '' : "try { localStorage.setItem('conce.welcome', 'hidden'); } catch {}",
+  ].join('\n');
+  if (init.trim()) await page.addInitScript({ content: init });
+  if (options.playwrightClock) await page.clock.install({ time: nowMs });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') session.errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => session.errors.push(err.message));
+  // Una entrada previa en el historial: un Atrás que saca del visor se nota.
+  await page.goto('about:blank');
+  if (options.url !== undefined) await gotoApp(page, baseUrl, options.url);
+  return session;
+}
+
+export async function gotoApp(page: Page, baseUrl: string, path: string): Promise<void> {
+  await page.goto(`${baseUrl}${path}`, { waitUntil: 'load' });
+  await page.locator('.leaflet-container').waitFor({ timeout: 20_000 });
+}

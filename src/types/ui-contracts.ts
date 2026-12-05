@@ -114,6 +114,8 @@ export interface FloatingInfoPanelProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
+  /** Íconos secundarios (wiki, reportar) arriba a la derecha, antes de la "×"; se ocultan con la hoja asomada. */
+  headerTools?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
