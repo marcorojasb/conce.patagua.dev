@@ -153,7 +153,7 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 |---|---|---|
 | `sync:biotren` | Overpass (`railway=station`, operador EFE) | `biotren.generated.ts` |
 | `sync:biotren-track` | Overpass (`railway=rail`) + Dijkstra | `biotren-track.generated.ts` |
-| `sync:terminals` | Overpass (`amenity=bus_station`) | `terminals.generated.ts` |
+| `sync:terminals` | Overpass (`amenity=bus_station`, y los depósitos `industrial=depot` de `network=TPMC`: los recintos de las empresas de micros) | `terminals.generated.ts` |
 | `sync:gtfs` | GTFS oficial de la DTPR (`granconcepcion.zip` en dtpr.gob.cl), luego corre `sync:coverage` | `gtfs-stops.generated.ts` (+ `GTFS_CONCEPCION_SOURCE`), `gtfs-bus-routes.generated.ts` (con ambos sentidos), `gtfs-concepcion.generated.ts` (barrel), `gtfs-schedule.generated.ts`, `gtfs-stop-frequency.generated.ts`, `gtfs-stop-services.generated.ts` |
 | `sync:coverage` | `gtfs-stops.generated.ts` | `coverage.generated.ts` (grilla de cobertura) |
 | `sync:pois` | Overpass | `pois.generated.ts` |
