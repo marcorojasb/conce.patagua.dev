@@ -18,5 +18,9 @@
     // Solo /api/* pasa por el Worker; los archivos del build se sirven directo.
     "run_worker_first": ["/api/*"]
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Las ramas que no son main suben una versión de prueba con `wrangler
+  // preview`, que exige este bloque. Vacío: la prueba usa lo de arriba, sin
+  // variables ni secrets (sus llegadas en vivo responden 503 "no configurado").
+  "previews": {}
 }
