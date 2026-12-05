@@ -42,9 +42,9 @@ const EXAMPLE_LINE: LineShareCard = {
   path: EXAMPLE_PATH,
   ends: ['Plaza de ejemplo', 'Terminal de ejemplo'],
   facts: [
-    { label: 'Frecuencia', value: 'cada 8 min' },
-    { label: 'Horario', value: '06:00 a 23:00' },
     { label: 'Tarifa adulto', value: '$580' },
+    { label: 'Paraderos', value: '64' },
+    { label: 'Largo', value: '21,3 km' },
   ],
   link: 'conce.patagua.dev/?ruta=EJ',
   source: 'datos de ejemplo para el manual. En una pieza real: GTFS oficial de la DTPR y su fecha.',
@@ -203,12 +203,16 @@ export default function SistemaGraficoPiezas() {
               el último paradero.
             </li>
             <li>
-              Hasta tres cifras: frecuencia, horario y tarifa. Si la frecuencia sale del programa del GTFS, la fuente
-              lo dice.
+              Hasta tres cifras que no cambian con el día: tarifa adulto, paraderos y largo. El horario y la
+              frecuencia no van, porque dependen del día y del programa del GTFS, y una imagen en redes dura más.
             </li>
-            <li>Al pie, el enlace al recorrido en el visor y la fuente.</li>
+            <li>Al pie, el enlace al recorrido en el visor y la fuente de cada dato.</li>
           </ol>
         </div>
+        <p>
+          En el visor, el botón «Imagen para compartir» de la ficha de cada recorrido arma esta pieza con sus datos
+          reales, en publicación o historia, con el texto alternativo listo para copiar.
+        </p>
       </Section>
 
       <Section title="Aviso">

@@ -260,7 +260,7 @@ function paintTrace(
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const inner = { x: box.x + 64, y: box.y + 76, w: box.w - 128, h: box.h - 152 };
+  const inner = { x: box.x + 48, y: box.y + 64, w: box.w - 96, h: box.h - 128 };
   const k = Math.min(inner.w / (maxX - minX || 1), inner.h / (maxY - minY || 1));
   const ox = inner.x + (inner.w - (maxX - minX) * k) / 2;
   const oy = inner.y + (inner.h - (maxY - minY) * k) / 2;
@@ -278,8 +278,19 @@ function paintTrace(
     ctx.stroke();
   }
   const measure = (s: string) => ctx.measureText(s).width;
+  // Puntos del trazado en pantalla cada ~8 px: los nombres buscan dónde no lo tapan.
+  const screen: Array<readonly [number, number]> = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = at(pts[i]);
+    if (i > 0) {
+      const [x0, y0] = at(pts[i - 1]);
+      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 8);
+      for (let k = 1; k < steps; k++) screen.push([x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps]);
+    }
+    screen.push([x1, y1]);
+  }
   const endPoints = [at(pts[0]), at(pts[pts.length - 1])] as const;
-  endPoints.forEach(([x, y], i) => {
+  for (const [x, y] of endPoints) {
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, Math.PI * 2);
     ctx.fillStyle = PAPER;
@@ -287,21 +298,66 @@ function paintTrace(
     ctx.lineWidth = 6;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    const name = ends?.[i];
-    if (!name) return;
-    setFont(ctx, SHARE_MIN_TEXT, 600);
-    const label = ellipsize(measure, name, box.w - 40);
-    const lw = measure(label);
-    const lx = Math.min(Math.max(x - lw / 2, box.x + 20), box.x + box.w - 20 - lw);
-    // El extremo más alto lleva el nombre encima y el otro debajo, para que no choquen.
-    const above = y <= endPoints[1 - i][1];
-    const ly = above ? y - 30 - SHARE_MIN_TEXT : y + 30;
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = PANEL;
-    ctx.strokeText(label, lx, ly);
-    ctx.fillStyle = INK;
-    ctx.fillText(label, lx, ly);
+  }
+  if (!ends) return;
+  // Nombres de los extremos: se prueban ocho lugares para cada uno, entero o
+  // cortado, y gana la pareja que menos tapa el trazado, los puntos y el otro
+  // nombre. Si un nombre igual taparía la línea, no se pone (el punto queda).
+  setFont(ctx, SHARE_MIN_TEXT, 600);
+  const h = SHARE_MIN_TEXT;
+  type Spot = { x: number; y: number; w: number; label: string; cost: number; cut: boolean };
+  const options = endPoints.map(([x, y], i): Spot[] => {
+    const name = ends[i];
+    if (!name) return [];
+    // El nombre entero (hasta el ancho de la caja) o cortado a 60 %, si así tapa menos.
+    const labels = [...new Set([ellipsize(measure, name, box.w - 40), ellipsize(measure, name, box.w * 0.6)])];
+    const above = y - 26 - h;
+    const below = y + 26;
+    const spots = labels.flatMap((label) => {
+      const w = measure(label);
+      const clampX = (lx: number) => Math.min(Math.max(lx, box.x + 16), box.x + box.w - 16 - w);
+      const clampY = (ly: number) => Math.min(Math.max(ly, box.y + 12), box.y + box.h - 12 - h);
+      return [
+        [x - w / 2, above],
+        [x - 20, above],
+        [x + 20 - w, above],
+        [x - w / 2, below],
+        [x - 20, below],
+        [x + 20 - w, below],
+        [x + 26, y - h / 2],
+        [x - 26 - w, y - h / 2],
+      ].map(([lx, ly]) => ({ x: clampX(lx), y: clampY(ly), w, label, cost: 0, cut: label !== labels[0] }));
+    });
+    for (const spot of spots) {
+      const covers = (px: number, py: number, pad: number) =>
+        px >= spot.x - pad && px <= spot.x + spot.w + pad && py >= spot.y - pad && py <= spot.y + h + pad;
+      spot.cost =
+        screen.filter(([px, py]) => covers(px, py, 10)).length + endPoints.filter(([px, py]) => covers(px, py, 16)).length * 50;
+    }
+    return spots;
   });
+  const clash = (a: Spot, b: Spot) => a.x < b.x + b.w + 12 && b.x < a.x + a.w + 12 && a.y < b.y + h + 6 && b.y < a.y + h + 6;
+  let best: Array<Spot | null> = [null, null];
+  let bestCost = Infinity;
+  for (const a of options[0].length ? options[0] : [null]) {
+    for (const b of options[1].length ? options[1] : [null]) {
+      const cut = (a?.cut ? 2 : 0) + (b?.cut ? 2 : 0);
+      const cost = (a?.cost ?? 0) + (b?.cost ?? 0) + cut + (a && b && clash(a, b) ? 1000 : 0);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = [a, b];
+      }
+    }
+  }
+  for (const spot of best) {
+    if (!spot || spot.cost > 3) continue;
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = PANEL;
+    ctx.strokeText(spot.label, spot.x, spot.y);
+    ctx.fillStyle = INK;
+    ctx.fillText(spot.label, spot.x, spot.y);
+  }
 }
 
 function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: number): void {

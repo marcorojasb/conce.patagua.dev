@@ -1,5 +1,6 @@
-import { Clock, Crosshair, EyeOff, Github, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Clock, Crosshair, EyeOff, Github, Plus, Share2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { RouteBadge } from '@/components/route-badge';
@@ -10,6 +11,7 @@ import { DirectionGroup } from '@/components/route-detail/direction-group';
 import { InfoTab } from '@/components/route-detail/info-tab';
 import { ScheduleTab } from '@/components/route-detail/schedule-tab';
 import { pathKilometers, routeDirections } from '@/components/route-detail/schedule-data';
+import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
 import { ROUTE_TYPES } from '@/data/routes';
@@ -18,6 +20,9 @@ import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels'
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
+
+// El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
+const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));
 
 /** Hora actual que avanza sola mientras la ficha está abierta. */
 function useNow(): Date {
@@ -77,6 +82,7 @@ export function RouteDetailSheet({
   };
 
   const TypeIcon = ROUTE_TYPES[route.type].Icon;
+  const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
     <FloatingInfoPanel
@@ -97,7 +103,7 @@ export function RouteDetailSheet({
           {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
         </div>
       }
-      headerTools={<RouteHeaderTools code={route.code} />}
+      headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
       actions={<RouteActions membership={membership} onFocusRoute={onFocusRoute} />}
     >
       <Tabs
@@ -169,6 +175,11 @@ export function RouteDetailSheet({
           </ScrollArea>
         </TabsContent>
       </Tabs>
+      {shareCard && (
+        <Suspense fallback={null}>
+          <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
+        </Suspense>
+      )}
     </FloatingInfoPanel>
   );
 }
@@ -192,10 +203,22 @@ function MembershipChips({ onMap, hiddenByFilter }: { onMap: boolean; hiddenByFi
   );
 }
 
-/** Wiki y reportar: secundarios, como íconos junto a la "×". */
-function RouteHeaderTools({ code }: { code: string }) {
+/** Imagen para compartir, wiki y reportar: secundarios, como íconos junto a la "×". */
+function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="text-muted-foreground hover:text-foreground"
+        title="Imagen para compartir"
+        onClick={onShare}
+        data-route-share
+      >
+        <Share2 className="size-[18px]" aria-hidden />
+        <span className="sr-only">Imagen para compartir</span>
+      </Button>
       <WikiLinkButton kind="route" code={code} iconOnly />
       <Button
         asChild
