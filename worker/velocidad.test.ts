@@ -149,6 +149,10 @@ describe('worker/velocidad', () => {
         lastFlush: { at: 'ayer', error: 'postgres://u:p@host/db' },
       })?.history,
     ).toEqual({ configured: false, saved: false, pendingCycles: 0, lastFlushAt: null, lastFlushError: null });
+    expect(
+      readStatus({ network: NETWORK, lastSummary: null, lastFlush: { at: '2026-12-05T19:01:00.000Z', error: 'permission' } })
+        ?.history.lastFlushError,
+    ).toBe('permission');
   });
 
   it('dice si el identificador del recolector es el mismo del visor, sin publicar la huella', async () => {
