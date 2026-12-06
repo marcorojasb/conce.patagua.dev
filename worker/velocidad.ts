@@ -30,6 +30,7 @@ const VERSION = /^[0-9a-f]{6,40}$/;
 const MAX_KMH = 120;
 // Motivo de una consulta fallida a la fuente, como lo cuenta el recolector.
 const FAILURE_REASON = /^(?:timeout|network|unreadable|other|http_\d{3})$/;
+const FLUSH_ERROR = /^(?:auth|network|timeout|schema|other)$/;
 
 export interface SpeedsBody {
   network: string;
@@ -66,6 +67,20 @@ export interface StatusBody {
    * las huellas (SHA-256), nunca sale ninguna. null si falta alguno.
    */
   sourceIdMatches: boolean | null;
+  history: HistoryStatus;
+}
+
+/** Si la historia llega a la base del recolector (Neon). Sin la cadena de conexión ni el texto de los errores. */
+export interface HistoryStatus {
+  /** El recolector tiene base configurada. */
+  configured: boolean;
+  /** Guardó al menos una vez (con el catálogo de tramos actual). */
+  saved: boolean;
+  /** Ciclos medidos que esperan guardarse (se guardan cada 4; más que eso es que no está guardando). */
+  pendingCycles: number;
+  /** Último intento de guardar (ISO) y, si falló, por qué en una palabra (`auth`, `network`, `timeout`, `schema`, `other`). */
+  lastFlushAt: string | null;
+  lastFlushError: string | null;
 }
 
 export interface SegmentsBody {
@@ -167,6 +182,19 @@ export function readStatus(raw: unknown): StatusBody | null {
     cycleRunning: raw.cycleRunning === true,
     colo: typeof raw.colo === 'string' && /^[A-Z]{3}$/.test(raw.colo) ? raw.colo : null,
     sourceIdMatches: null,
+    history: readHistory(raw),
+  };
+}
+
+function readHistory(raw: Record<string, unknown>): HistoryStatus {
+  const flush = isRecord(raw.lastFlush) ? raw.lastFlush : null;
+  const error = flush?.error;
+  return {
+    configured: raw.databaseConfigured === true,
+    saved: raw.historySaved === true,
+    pendingCycles: count(raw.pendingCycles),
+    lastFlushAt: flush ? isoOrNull(flush.at) : null,
+    lastFlushError: typeof error === 'string' && FLUSH_ERROR.test(error) ? error : null,
   };
 }
 

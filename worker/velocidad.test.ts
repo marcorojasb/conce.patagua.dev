@@ -83,7 +83,7 @@ describe('worker/velocidad', () => {
     });
   });
 
-  it('el estado del último ciclo sale solo con cifras, sin la configuración del recolector', async () => {
+  it('el estado del último ciclo sale solo con cifras, sin la configuración del recolector ni el texto de los errores', async () => {
     const binding = collector({
       '/status': {
         network: NETWORK,
@@ -102,6 +102,7 @@ describe('worker/velocidad', () => {
         cycleRunning: false,
         databaseConfigured: true,
         historySaved: false,
+        lastFlush: { at: '2026-12-05T19:01:00.000Z', error: 'auth', message: 'password authentication failed' },
         colo: 'IAD',
       },
     });
@@ -123,6 +124,13 @@ describe('worker/velocidad', () => {
       cycleRunning: false,
       colo: 'IAD',
       sourceIdMatches: null,
+      history: {
+        configured: true,
+        saved: false,
+        pendingCycles: 1,
+        lastFlushAt: '2026-12-05T19:01:00.000Z',
+        lastFlushError: 'auth',
+      },
     });
     expect(readStatus({ network: NETWORK, lastCycle: null, lastSummary: null })).toEqual({
       network: NETWORK,
@@ -132,7 +140,15 @@ describe('worker/velocidad', () => {
       cycleRunning: false,
       colo: null,
       sourceIdMatches: null,
+      history: { configured: false, saved: false, pendingCycles: 0, lastFlushAt: null, lastFlushError: null },
     });
+    expect(
+      readStatus({
+        network: NETWORK,
+        lastSummary: null,
+        lastFlush: { at: 'ayer', error: 'postgres://u:p@host/db' },
+      })?.history,
+    ).toEqual({ configured: false, saved: false, pendingCycles: 0, lastFlushAt: null, lastFlushError: null });
   });
 
   it('dice si el identificador del recolector es el mismo del visor, sin publicar la huella', async () => {
