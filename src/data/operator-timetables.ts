@@ -4,8 +4,9 @@
 // La 201 (Transportes Santa Juana, servicio «Ejecutivo», $1.000): lista de
 // salidas a la venta en kupos.cl, leída de las páginas HTML públicas, sin API.
 // La página muestra solo el día de la consulta: la del miércoles 25-11-2026
-// (igual el jueves 3-12-2026) vale de lunes a viernes y la del sábado
-// 5-12-2026, los sábados. Domingo y festivos siguen con el programa. No dice
+// (igual el jueves 3-12-2026) vale de lunes a viernes, la del sábado
+// 5-12-2026 los sábados y la del domingo 6-12-2026 los domingos. Los festivos
+// siguen con el programa. No dice
 // qué salidas hacen los buses con acceso universal (los «201 AU», que el visor
 // junta con la 201). La página de la empresa en kupos.cl
 // (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la
@@ -65,6 +66,14 @@ const KUPOS_SATURDAY_BOARD_SOURCE_LABEL =
   'Transportes Santa Juana · kupos.cl (05-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · sábados, festivos sin verificar';
 const KUPOS_SATURDAY_NOTE =
   'Lista de venta del operador del sábado 5-12-2026: el visor la usa los sábados. La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
+
+// Igual que el sábado: la página desde Santa Juana se generó a las 06:12 y la de
+// Concepción, a las 03:57.
+const KUPOS_SUNDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (06-12-2026)';
+const KUPOS_SUNDAY_BOARD_SOURCE_LABEL =
+  'Transportes Santa Juana · kupos.cl (06-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · domingos, festivos sin verificar';
+const KUPOS_SUNDAY_NOTE =
+  'Lista de venta del operador del domingo 6-12-2026: el visor la usa los domingos. La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {
@@ -136,6 +145,38 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     boardSourceLabel: KUPOS_SATURDAY_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
     note: KUPOS_SATURDAY_NOTE,
+  },
+  {
+    scheduleKey: 'gtfs-route-949#0',
+    label: '201 → Concepción, domingo',
+    origin: 'Santa Juana',
+    days: ['sunday'],
+    // 1 h 54 min todas.
+    trips: departures(
+      '06:30 07:30 08:30 09:30 10:30 11:30 12:01 12:30 13:30 14:01 14:30 15:30 16:01 16:30 17:30 18:01 18:30 ' +
+        '19:30 20:30 20:45',
+      114,
+    ),
+    sourceLabel: KUPOS_SUNDAY_SOURCE_LABEL,
+    boardSourceLabel: KUPOS_SUNDAY_BOARD_SOURCE_LABEL,
+    sourceUrl: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
+    note: KUPOS_SUNDAY_NOTE,
+  },
+  {
+    scheduleKey: 'gtfs-route-949#1',
+    label: '201 → Santa Juana, domingo',
+    origin: 'Concepción',
+    days: ['sunday'],
+    // 1 h 57 min todas.
+    trips: departures(
+      '07:45 08:30 09:30 10:01 10:30 11:30 12:30 13:30 14:01 14:30 15:30 16:01 16:30 17:30 18:01 18:30 19:30 ' +
+        '20:01 20:30 21:30 22:30',
+      117,
+    ),
+    sourceLabel: KUPOS_SUNDAY_SOURCE_LABEL,
+    boardSourceLabel: KUPOS_SUNDAY_BOARD_SOURCE_LABEL,
+    sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
+    note: KUPOS_SUNDAY_NOTE,
   },
 ];
 

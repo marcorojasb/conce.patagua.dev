@@ -1,7 +1,7 @@
 // Índice de horarios por clave de simulación (`<routeId>#<directionId>` o id
 // de patrón) que comparten la ficha de recorrido, el modo Horario del mapa y
 // el fondo de pantalla. El GTFS se carga en un chunk aparte (cientos de KB) y
-// recibe encima las listas del operador (la 201 de lunes a sábado); la ficha
+// recibe encima las listas del operador (la 201, cada día la suya); la ficha
 // lo muestra tal cual y la simulación además lo ralea por flota. En un feriado
 // esas claves vuelven al programa del GTFS (`scheduleIndexWithHolidays`),
 // como en la ficha de paradero.

@@ -4,14 +4,16 @@ import { knownFleetOfRoute } from '@/data/fleets';
 import { OPERATOR_TIMETABLES, operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { fixedIntervalProgram, peakInTransit } from '@/lib/schedule-program';
 
-const find = (scheduleKey: string, day: 'weekday' | 'saturday') =>
+const find = (scheduleKey: string, day: 'weekday' | 'saturday' | 'sunday') =>
   OPERATOR_TIMETABLES.find((t) => t.scheduleKey === scheduleKey && t.days.includes(day))!;
 const toConcepcion = find('gtfs-route-949#0', 'weekday');
 const toSantaJuana = find('gtfs-route-949#1', 'weekday');
 const saturdayToConcepcion = find('gtfs-route-949#0', 'saturday');
 const saturdayToSantaJuana = find('gtfs-route-949#1', 'saturday');
+const sundayToConcepcion = find('gtfs-route-949#0', 'sunday');
+const sundayToSantaJuana = find('gtfs-route-949#1', 'sunday');
 
-describe('salidas del operador de la 201 (kupos.cl, 25-11-2026 y 5-12-2026)', () => {
+describe('salidas del operador de la 201 (kupos.cl, 25-11-2026, 5-12-2026 y 6-12-2026)', () => {
   it('trae 53 salidas desde Santa Juana y 60 desde Concepción, ordenadas', () => {
     expect(toConcepcion.trips).toHaveLength(53);
     expect(toSantaJuana.trips).toHaveLength(60);
@@ -53,8 +55,10 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026 y 5-12-2026)', ()
       'gtfs-route-949#1 weekday',
       'gtfs-route-949#0 saturday',
       'gtfs-route-949#1 saturday',
+      'gtfs-route-949#0 sunday',
+      'gtfs-route-949#1 sunday',
     ]);
-    expect(operatorTimetablesOfRoute('gtfs-route-949')).toHaveLength(4);
+    expect(operatorTimetablesOfRoute('gtfs-route-949')).toHaveLength(6);
     expect(operatorTimetablesOfRoute('gtfs-route-94')).toHaveLength(0);
   });
 
@@ -68,6 +72,16 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026 y 5-12-2026)', ()
     expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(05-12-2026\).*sábados/);
   });
 
+  it('el domingo trae 20 salidas desde Santa Juana y 21 desde Concepción (kupos.cl, 6-12-2026)', () => {
+    expect(sundayToConcepcion.trips).toHaveLength(20);
+    expect(sundayToSantaJuana.trips).toHaveLength(21);
+    expect([sundayToConcepcion.trips[0][0], sundayToConcepcion.trips.at(-1)![0]]).toEqual([390, 1245]);
+    expect([sundayToSantaJuana.trips[0][0], sundayToSantaJuana.trips.at(-1)![0]]).toEqual([465, 1350]);
+    expect(new Set(sundayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
+    expect(new Set(sundayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
+    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(06-12-2026\).*domingos/);
+  });
+
   it('no es un programa a intervalo fijo y cabe en la flota de la 201', () => {
     expect(fixedIntervalProgram(toConcepcion.trips)).toBeNull();
     expect(fixedIntervalProgram(toSantaJuana.trips)).toBeNull();
@@ -79,5 +93,8 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026 y 5-12-2026)', ()
     expect(
       peakInTransit([...saturdayToConcepcion.trips, ...saturdayToSantaJuana.trips]).peak,
     ).toBeLessThanOrEqual(fleet!.buses);
+    expect(fixedIntervalProgram(sundayToConcepcion.trips)).toBeNull();
+    expect(fixedIntervalProgram(sundayToSantaJuana.trips)).toBeNull();
+    expect(peakInTransit([...sundayToConcepcion.trips, ...sundayToSantaJuana.trips]).peak).toBeLessThanOrEqual(fleet!.buses);
   });
 });

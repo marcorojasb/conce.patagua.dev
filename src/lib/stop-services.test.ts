@@ -261,7 +261,7 @@ describe('próximas pasadas de Biotrén (itinerario EFE)', () => {
   });
 });
 
-describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', () => {
+describe('próximas pasadas de la 201 (lista del operador, todos los días)', () => {
   // Plaza de Armas de Santa Juana: 4.º paradero hacia Concepción y último hacia Santa Juana.
   const STOP = 'gtfs-stop-20101';
   let routes201: Route[];
@@ -273,12 +273,9 @@ describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', 
     windows = STOP_SERVICE_WINDOWS[STOP];
   });
 
-  it('de lunes a sábado la 201 va por la lista; el domingo, por el programa', () => {
+  it('todos los días la 201 va por la lista', () => {
     const ids = (day: number) => operatorListRoutesAt(routes201, STOP, day).map((route) => route.id);
-    expect(ids(0)).toEqual(['gtfs-route-949']);
-    expect(ids(4)).toEqual(['gtfs-route-949']);
-    expect(ids(5)).toEqual(['gtfs-route-949']);
-    expect(ids(6)).toEqual([]);
+    for (const day of [0, 4, 5, 6]) expect(ids(day)).toEqual(['gtfs-route-949']);
     // En festivo, ningún día va por la lista.
     expect(operatorListRoutesAt(routes201, STOP, 1, true)).toEqual([]);
   });
@@ -318,7 +315,7 @@ describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', 
     expect(nextPassOf(input, routes201[0], { directionId: 1 })).toBeNull();
   });
 
-  it('el sábado va por la lista del sábado y el domingo, por la ventana del programa', () => {
+  it('el sábado y el domingo van por su propia lista', () => {
     const at = (iso: string) =>
       getNextStopServices({ stopId: STOP, routes: routes201, windows, now: new Date(iso) }).services.find(
         (s) => s.routeId === 'gtfs-route-949',
@@ -328,7 +325,11 @@ describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', 
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 640 },
     });
-    expect(at('2026-11-29T10:30:00-03:00')).toMatchObject({ source: 'gtfs-window', headwayMin: 10 });
+    // Domingo 29-11: la de 10:30 todavía no pasa por aquí (el sábado, la de 10:40).
+    expect(at('2026-11-29T10:30:00-03:00')).toMatchObject({
+      source: 'static-trips',
+      origin: { name: 'Santa Juana', departureMin: 630 },
+    });
   });
 
   // 2026-12-08 (martes) es festivo: la lista es de días hábiles y AGENTS.md manda los festivos al programa.
@@ -349,7 +350,7 @@ describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', 
     expect(lasts.pending.find((s) => s.routeId === 'gtfs-route-949')).toMatchObject({ source: 'gtfs-window' });
   });
 
-  it('después de la última salida pasa a la del día siguiente: del viernes al sábado por la lista, del sábado al domingo al programa', () => {
+  it('después de la última salida pasa a la primera de la lista del día siguiente', () => {
     const at = (iso: string) =>
       getNextStopServices({ stopId: STOP, routes: routes201, windows, now: new Date(iso) }).services.find(
         (s) => s.routeId === 'gtfs-route-949',
@@ -359,8 +360,11 @@ describe('próximas pasadas de la 201 de lunes a sábado (lista del operador)', 
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 1440 + 390 },
     });
-    // La última del sábado sale a las 21:02.
-    expect(at('2026-11-28T22:30:00-03:00')).toMatchObject({ source: 'gtfs-window', windowEdge: 'first' });
+    // La última del sábado sale a las 21:02; la primera del domingo, a las 06:30.
+    expect(at('2026-11-28T22:30:00-03:00')).toMatchObject({
+      source: 'static-trips',
+      origin: { name: 'Santa Juana', departureMin: 1440 + 390 },
+    });
   });
 });
 
@@ -528,9 +532,9 @@ describe('últimas de hoy', () => {
       expect(lasts.pending.some((s) => s.source === 'gtfs-window' && s.routeId === 'gtfs-route-949')).toBe(false);
     });
 
-    // 2026-11-28 es sábado: la última es la de la lista del sábado (21:02). El
-    // domingo no hay lista: sale del programa (con los viajes de la 201-AU).
-    it('el sábado la última es la de su lista; el domingo, la del programa', () => {
+    // 2026-11-28 es sábado: la última es la de la lista del sábado (21:02); el
+    // domingo, la de la lista del domingo (20:45). En festivo, la del programa.
+    it('el sábado y el domingo la última es la de su lista', () => {
       const lastAt = (iso: string) =>
         getLastStopServices({
           stopId: STOP,
@@ -542,7 +546,10 @@ describe('últimas de hoy', () => {
         source: 'static-trips',
         origin: { name: 'Santa Juana', departureMin: 1262 },
       });
-      expect(lastAt('2026-11-29T21:00:00-03:00')).toMatchObject({ source: 'gtfs-window', windowEdge: 'last' });
+      expect(lastAt('2026-11-29T20:00:00-03:00')).toMatchObject({
+        source: 'static-trips',
+        origin: { name: 'Santa Juana', departureMin: 1245 },
+      });
     });
   });
 });

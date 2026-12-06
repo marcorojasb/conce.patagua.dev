@@ -83,7 +83,7 @@ export interface RouteScheduleData {
   byDirection: Map<string, RouteSchedule[]>;
   /** Reconstruido desde una frecuencia anunciada, no salidas publicadas una a una. */
   estimated: boolean;
-  /** Listas del operador que reemplazan al GTFS algunos días (la 201 de lunes a sábado). */
+  /** Listas del operador que reemplazan al GTFS por tipo de día (la 201, salvo en festivo). */
   operatorTimetables: OperatorTimetable[];
 }
 

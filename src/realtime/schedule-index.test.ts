@@ -21,15 +21,15 @@ function keysOfRoutes(index: Record<string, unknown>, routeIds: readonly string[
 }
 
 describe('withOperatorTimetables', () => {
-  it('reemplaza de lunes a sábado la 201, cada día con su lista, y no muta el GTFS', () => {
+  it('reemplaza todos los días la 201, cada día con su lista, y no muta el GTFS', () => {
     const before = ROUTE_DIRECTION_SCHEDULES[SJ_CON][0].length;
     const index = withOperatorTimetables(ROUTE_DIRECTION_SCHEDULES);
     for (const key of [SJ_CON, CON_SJ]) {
-      const listOf = (day: 'weekday' | 'saturday') =>
+      const listOf = (day: 'weekday' | 'saturday' | 'sunday') =>
         OPERATOR_TIMETABLES.find((t) => t.scheduleKey === key && t.days.includes(day))!;
       for (let day = 0; day < 5; day++) expect(index[key][day]).toEqual(listOf('weekday').trips);
       expect(index[key][5]).toEqual(listOf('saturday').trips);
-      expect(index[key][6]).toBe(ROUTE_DIRECTION_SCHEDULES[key][6]);
+      expect(index[key][6]).toEqual(listOf('sunday').trips);
     }
     expect(index['gtfs-route-540#0']).toBe(ROUTE_DIRECTION_SCHEDULES['gtfs-route-540#0']);
     expect(ROUTE_DIRECTION_SCHEDULES[SJ_CON][0]).toHaveLength(before);
@@ -88,7 +88,7 @@ describe('loadScheduleIndex', () => {
     const index = await loadScheduleIndex();
     expect(index[SJ_CON][0]).toHaveLength(53);
     expect(index[SJ_CON][5]).toHaveLength(33);
-    expect(index[SJ_CON][6]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][6]);
+    expect(index[SJ_CON][6]).toHaveLength(20);
     expect(index['bt-l2-coronel-concepcion-weekday'][0].length).toBeGreaterThan(0);
     expect(await loadScheduleIndex()).toBe(index);
   });
