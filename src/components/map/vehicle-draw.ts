@@ -12,7 +12,9 @@ import {
   electricBadgeOrigin,
   paintElectricSymbol,
   paintVehicleSymbol,
+  paintTrail,
   paintVehicleTab,
+  trailDotDiameter,
   traceVehicleDot,
   vehicleDotStyle,
   type VehicleDotStyle,
@@ -340,6 +342,47 @@ function drawDots(ctx: CanvasRenderingContext2D, items: readonly DrawItem[], the
     // El punto (Ø7) queda dentro del radio de toque: sin forma propia.
     hits.insert(item.x, item.y, v);
   }
+}
+
+/**
+ * Estela de las micros con GPS que avanzaron desde su último reporte (posición
+ * estimada, src/realtime/gps-ahead.ts): guiones por el trazado, del último GPS
+ * a donde se dibuja la micro (paintTrail). Va antes que las insignias, que
+ * quedan encima; con puntos (zoom ≤ 12) no se dibuja. Devuelve cuántas
+ * estelas pintó.
+ */
+export function drawTrails(
+  ctx: CanvasRenderingContext2D,
+  items: readonly DrawItem[],
+  project: (lat: number, lng: number) => { x: number; y: number },
+  diameter: number,
+  theme: Theme,
+): number {
+  const dot = trailDotDiameter(diameter);
+  let drawn = 0;
+  for (const item of items) {
+    const trail = item.vehicle.trail;
+    if (!trail || trail.length < 2) continue;
+    ctx.globalAlpha = vehicleAlpha(item);
+    paintTrail(
+      ctx,
+      () => {
+        ctx.beginPath();
+        for (let i = 0; i < trail.length - 1; i++) {
+          const p = project(trail[i][0], trail[i][1]);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        // Termina donde se dibuja la micro (también a mitad de una interpolación).
+        ctx.lineTo(item.x, item.y);
+      },
+      dot,
+      inkOf(item.vehicle.color, theme),
+    );
+    drawn += 1;
+  }
+  ctx.globalAlpha = 1;
+  return drawn;
 }
 
 export interface VehicleDrawOptions {

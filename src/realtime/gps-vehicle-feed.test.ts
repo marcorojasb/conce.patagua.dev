@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
+import * as routesModule from '@/data/routes';
+import { parseSpeeds } from '@/lib/bus-speeds';
+import { speedsFixture } from '@/lib/bus-speeds.fixtures';
 import {
   buildGpsMapVehicles,
   gpsVehicleFeed,
@@ -230,6 +233,42 @@ describe('buildGpsMapVehicles', () => {
     ).find((v) => v.id === '24F:R#PRUE51');
     expect(kept).toMatchObject({ lat: -36.8221, bearing: 239 });
     expect(kept?.tooltip).toMatch(/en cabecera, sale 13:11/);
+  });
+
+  it('con velocidades, cada micro avanza por su trazado desde el último GPS y lo dice', async () => {
+    // Con paraderos (el visor los resuelve en src/data/routes.ts): sin ellos no hay tramos.
+    await vi.waitFor(() => expect(routesModule.microRoutesReady).toBe(true), { timeout: 10_000 });
+    const r24 = routesModule.ROUTES.find((r) => r.code === '24MF')!;
+    const real = [r24];
+    const { state } = polled(real, NOW);
+    const speeds = parseSpeeds(speedsFixture(NOW))!;
+    const still = new Map(buildGpsMapVehicles(input(real, state, NOW)).map((v) => [v.id, v]));
+    const moved = new Map(buildGpsMapVehicles({ ...input(real, state, NOW), speeds }).map((v) => [v.id, v]));
+    expect([...moved.keys()].sort()).toEqual([...still.keys()].sort());
+
+    // PRUE52 (45 s, sobre el trazado de la 24F): avanza a la mediana medida de la red, 17,1 km/h
+    // (ningún tramo de ejemplo es de la 24F), unos 210 m.
+    const f = moved.get('24F:R#PRUE52')!;
+    expect(f.aheadM).toBeCloseTo(45 * (17.1 / 3.6), 0);
+    expect(f.lat).not.toBe(still.get('24F:R#PRUE52')!.lat);
+    expect(f.trail!.length).toBeGreaterThanOrEqual(2);
+    expect(f.trail!.at(-1)![0]).toBeCloseTo(f.lat, 9);
+    expect(f.trail!.at(-1)![1]).toBeCloseTo(f.lng, 9);
+    expect(f.tooltip).toMatch(/^24F hacia .+ · GPS hace 40 s · estimada ~210 m más adelante · patente PRUE52$/);
+    // PRUE53 (4 min, vieja): avanza solo lo de 2 min y sigue marcada como vieja.
+    const old = moved.get('24F:R#PRUE53')!;
+    expect(old.stale).toBe(true);
+    expect(old.aheadM).toBeCloseTo(120 * (17.1 / 3.6), 0);
+    // PRUE51 reporta a ~460 m del trazado de su sentido (un desvío): queda donde reportó.
+    expect(moved.get('24F:R#PRUE51')).toMatchObject({ lat: -36.8221, lng: -73.0478, bearing: 239 });
+    expect(moved.get('24F:R#PRUE51')).not.toHaveProperty('aheadM');
+
+    // Sin velocidades, o con velocidades de un recolector detenido, se dibujan donde reportaron.
+    expect(still.get('24F:R#PRUE52')).not.toHaveProperty('aheadM');
+    const stopped = parseSpeeds(speedsFixture(NOW - 2 * 60 * 60_000))!;
+    const atFix = buildGpsMapVehicles({ ...input(real, state, NOW), speeds: stopped }).find((v) => v.id === '24F:R#PRUE52')!;
+    expect(atFix).toMatchObject({ lat: -36.8294, lng: -73.0672, bearing: 250 });
+    expect(atFix.trail).toBeUndefined();
   });
 
   it('las del paradero envejecen igual: viejas pasados 2 min y fuera pasados 5 min', () => {

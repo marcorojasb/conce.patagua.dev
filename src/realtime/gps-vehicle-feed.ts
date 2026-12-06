@@ -10,6 +10,7 @@
 //
 // useGpsMode publica aquí y el canvas de micros se suscribe sin pasar por React.
 
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
 import { gpsTooltipLine } from '@/lib/vehicle-labels';
 import {
@@ -19,6 +20,7 @@ import {
   type LiveServiceMatch,
   type LiveView,
 } from '@/realtime/live-arrivals';
+import { estimateAhead, usableSpeeds } from '@/realtime/gps-ahead';
 import {
   GPS_MAX_AGE_MS,
   GPS_STALE_AFTER_MS,
@@ -59,6 +61,12 @@ export interface GpsMapInput {
   stop: StopGpsArrivals | null;
   /** Hora en el reloj del servidor de /api/route-vehicles (sourceClock). */
   now: number;
+  /**
+   * Velocidades de la última hora por tramo (/api/speeds): con ellas cada
+   * micro avanza desde su último GPS (gps-ahead.ts). Sin ellas, se dibuja
+   * donde reportó.
+   */
+  speeds?: BusSpeeds | null;
 }
 
 function destinationOf(route: Route, directionId: DirectionId): string | null {
@@ -83,17 +91,22 @@ function toMapVehicle(
     /** Bus eléctrico según la fuente. */
     electric: boolean;
   },
+  speeds: BusSpeeds | null = null,
 ): MapVehicle {
   const code = directionCode(route, directionId);
   const { universalAccess, electric } = v;
+  // En la cabecera espera su salida: no avanza.
+  const direction = speeds && !v.departure ? route.directions?.find((d) => d.directionId === directionId) : undefined;
+  const ahead = direction && speeds ? estimateAhead(direction, v, v.ageMs, speeds) : null;
   return {
     id: v.id,
     kind: 'gps',
     routeId: route.id,
     directionId,
-    lat: v.lat,
-    lng: v.lng,
-    bearing: v.bearing,
+    lat: ahead?.lat ?? v.lat,
+    lng: ahead?.lng ?? v.lng,
+    bearing: ahead?.bearing ?? v.bearing,
+    ...(ahead ? { aheadM: ahead.aheadM, trail: ahead.trail } : {}),
     color: route.color,
     code,
     stale: v.ageMs > GPS_STALE_AFTER_MS,
@@ -107,6 +120,7 @@ function toMapVehicle(
       departure: v.departure,
       universalAccess,
       electric,
+      aheadM: ahead?.aheadM,
     }),
   };
 }
@@ -119,6 +133,7 @@ function toMapVehicle(
  */
 export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   const { now } = input;
+  const speeds = usableSpeeds(input.speeds ?? null, now);
   const out: MapVehicle[] = [];
   /** Edad de la posición de cada salida, para quedarse con la más nueva por patente. */
   const ageOf: number[] = [];
@@ -163,7 +178,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
     const target = input.routeByPair.get(`${v.service}:${v.direction}`);
     const route = target ? input.routesById.get(target.routeId) : undefined;
     if (!target || !route) continue;
-    add(toMapVehicle(route, target.directionId, { ...v, departure: departureById.get(v.id) ?? null }), v.plate, v.ageMs);
+    add(toMapVehicle(route, target.directionId, { ...v, departure: departureById.get(v.id) ?? null }, speeds), v.plate, v.ageMs);
   }
 
   const stopAgeMs = stop?.ageMs ?? 0;
@@ -178,7 +193,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
       departure,
       universalAccess: arrival.universalAccess,
       electric: arrival.electric,
-    });
+    }, speeds);
     add(vehicle, arrival.plate, stopAgeMs);
   }
   return out;

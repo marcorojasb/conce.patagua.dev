@@ -25,6 +25,7 @@ import {
   LineSwatch,
   PinSwatch,
   StopSwatch,
+  TrailSwatch,
   VehicleDotSwatch,
   VehicleSwatch,
   type VehicleSymbol,
@@ -296,7 +297,14 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                   </span>
                 </span>
               </VehicleRow>
-              <VehicleRow kind="gpsStale">{VEHICLE_STYLE.gpsStale.label}</VehicleRow>
+              <VehicleRow kind="gpsStale">
+                {VEHICLE_STYLE.gpsStale.label}
+                {/* En la misma fila: una más pasa el tope de área de los controles. */}
+                <span className="flex items-center gap-1 text-muted-foreground" data-legend-symbol="gps-ahead">
+                  <TrailSwatch />
+                  {VEHICLE_STYLE.gpsAhead.label}
+                </span>
+              </VehicleRow>
             </>
           )}
           {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido (color de la línea)</Row>}

@@ -28,7 +28,10 @@
 //   dibujo llena con lo que ocupa cada micro (insignia y lengüeta).
 // - Tras cada dibujo deja conteos en atributos data-* del canvas (pruebas y
 //   benchmark): data-mode, data-vehicles, data-estimated, data-gps,
-//   data-stale, data-drawn y, con "Cerca de ti" en el mapa, data-coming.
+//   data-stale, data-drawn, data-ahead (con estela) y, con "Cerca de ti" en
+//   el mapa, data-coming.
+// - Una micro con GPS que avanzó desde su último reporte (gps-ahead.ts) lleva
+//   una estela punteada desde ese reporte, debajo de las insignias.
 // - Con "Cerca de ti" y sin foco de selección, destaca las micros que vienen a
 //   sus paraderos y atenúa las demás (src/lib/nearby-approach.ts).
 
@@ -37,6 +40,7 @@ import { VEHICLE_TAB_FONT, vehicleDiameterForZoom } from '@/components/map/map-p
 import {
   clearSprites,
   cullVehicles,
+  drawTrails,
   drawVehicleItems,
   focusIndex,
   lodForZoom,
@@ -412,11 +416,14 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.drawnAt = drawnAt;
     const sorted = sortForDraw(items);
     this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
-    drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter: vehicleDiameterForZoom(zoom), theme: this.theme }, this.grid);
+    const diameter = vehicleDiameterForZoom(zoom);
+    const trails =
+      this.drawnLod === 'dot' ? 0 : drawTrails(ctx, sorted, (lat, lng) => map.latLngToLayerPoint([lat, lng]), diameter, this.theme);
+    drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter, theme: this.theme }, this.grid);
 
     const mode = this.feed ? (this.feed.kind === 'gps' ? 'gps' : 'schedule') : 'off';
     const comingStat = approach ? String(coming) : '';
-    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${hidden}|${comingStat}`;
+    const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${hidden}|${comingStat}|${trails}`;
     if (stats !== this.stats) {
       this.stats = stats;
       canvas.dataset.mode = mode;
@@ -427,6 +434,8 @@ export class VehicleCanvasLayer extends L.Canvas {
       canvas.dataset.drawn = String(sorted.length);
       // Del encuadre, las que no se dibujan: otro sentido del elegido o de Cerca de ti que no vienen.
       canvas.dataset.hidden = String(hidden);
+      // Micros con GPS dibujadas con estela: su posición está adelantada según la velocidad del tramo.
+      canvas.dataset.ahead = String(trails);
       // Micros que vienen a "Cerca de ti" dibujadas ahora; sin el modo, no está.
       if (approach) canvas.dataset.coming = comingStat;
       else delete canvas.dataset.coming;

@@ -27,7 +27,6 @@ import { bindMapTooltip } from '@/components/map/map-tooltip';
 import {
   decodePolyline,
   parseSpeedSegments,
-  parseSpeeds,
   speedDetail,
   speedLevel,
   type BusSpeeds,
@@ -35,8 +34,7 @@ import {
 } from '@/lib/bus-speeds';
 import { SPEED_COLOR } from '@/lib/map-theme';
 import { offsetPath } from '@/lib/path-offset';
-
-const REFRESH_MS = 5 * 60_000;
+import { loadBusSpeeds, SPEEDS_REFRESH_MS as REFRESH_MS } from '@/realtime/segment-speeds';
 
 /** Ancho de la línea de cada sentido por zoom. */
 export function speedLineWeight(zoom: number): number {
@@ -168,11 +166,8 @@ function loadSegments(): Promise<SpeedSegments> {
   return segmentsPromise;
 }
 
-async function loadSpeeds(): Promise<BusSpeeds> {
-  const parsed = parseSpeeds(await getJson('/api/speeds'));
-  if (!parsed) throw new Error('respuesta ilegible');
-  return parsed;
-}
+// Las mismas que usa el modo GPS: si las pidió hace menos de un minuto, no se piden de nuevo.
+const loadSpeeds = (): Promise<BusSpeeds> => loadBusSpeeds(60_000);
 
 let stopNames: Map<string, string> | null = null;
 function stopName(sourceId: string): string {

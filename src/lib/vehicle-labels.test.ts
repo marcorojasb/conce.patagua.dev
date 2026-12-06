@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aheadLabel,
   gpsTooltipLine,
   nearbyPassLabel,
   simulationVehicleLabels,
@@ -48,6 +49,17 @@ describe('textos del tooltip de una micro', () => {
     expect(
       gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 10_000, plate: null, departure: 'sale 19:00' }),
     ).toBe('201 hacia Concepción · en cabecera, sale 19:00 · GPS hace 10 s');
+    // Avanzó desde ese GPS a la velocidad del tramo: la posición es estimada y lo dice.
+    expect(gpsTooltipLine({ code: '24F', destination: 'Hualpén', ageMs: 40_000, plate: 'PRUE51', aheadM: 254 })).toBe(
+      '24F hacia Hualpén · GPS hace 40 s · estimada ~250 m más adelante · patente PRUE51',
+    );
+  });
+
+  it('cuánto se adelantó la posición estimada: de a 10 m, y en km desde 1 km', () => {
+    expect(aheadLabel(16)).toBe('~20 m');
+    expect(aheadLabel(4)).toBe('~10 m');
+    expect(aheadLabel(996)).toBe('~1000 m');
+    expect(aheadLabel(1_240)).toBe('~1,2 km');
   });
 
   it('estimada: la primera línea es el letrero y la segunda dice una vez que es según el programa, no GPS', () => {
