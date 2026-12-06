@@ -60,7 +60,13 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     const vehicle = handlers.hitVehicle(map.mouseEventToContainerPoint(e), down?.touch === true);
     if (!vehicle) return;
     e.stopImmediatePropagation();
-    hideMapTooltip(map, 'vehicle');
+    // Se abre la ficha: fuera el globo, también el del trazado de abajo. Con el
+    // dedo, el mousemove emulado del mismo toque dejó un cuadro pendiente que lo
+    // volvería a abrir sobre la ficha.
+    if (hoverFrame) cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    lastMove = null;
+    hideMapTooltip(map);
     handlers.onSelectVehicle(vehicle);
   };
 

@@ -3229,17 +3229,48 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
 
 // En el teléfono el mouseover emulado y el clic llegan del mismo toque: el
 // clic no debe cerrar el globo que acaba de abrir (en iPhone duraba lo que el
-// desvanecido de Leaflet). Tocar un lugar vacío del mapa sí lo cierra.
-step('T3 táctil: tocar un colegio deja su globo; tocar el mapa vacío lo cierra', () =>
-  withSession({ mobile: true, url: '/?lineas=&micros=off&educacion=1' }, async ({ page }) => {
-    const tooltip = page.locator('.leaflet-tooltip.map-tooltip-wrap');
+// desvanecido de Leaflet). Tocar un lugar vacío del mapa sí lo cierra. Lo
+// mismo en un marcador DOM sin ficha (calidad del aire, SINCA simulado).
+const SINCA_FIXTURE = [
+  {
+    nombre: 'Estación de prueba',
+    key: 'smoke',
+    latitud: -36.8201,
+    longitud: -73.0444,
+    comuna: 'Concepción',
+    red: 'SINCA',
+    region: 'Biobío',
+    realtime: [{ code: 'PM25', info: { cols: [{ label: 'hora' }, { label: 'valor' }], rows: [{ c: [{ v: '08:00' }, { v: 18 }] }] } }],
+  },
+];
+
+step('T3 táctil: tocar un dato sin ficha (colegio, calidad del aire) deja su globo; tocar el mapa vacío lo cierra', async () => {
+  const tooltip = (page: Page) => page.locator('.leaflet-tooltip.map-tooltip-wrap');
+  await withSession({ mobile: true }, async ({ page }) => {
+    await page.route('https://sinca.mma.gob.cl/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SINCA_FIXTURE) }),
+    );
+    await goto(page, '/?lineas=&micros=off&aire=1');
+    const station = page.locator('.aq-marker-wrap').first();
+    await visible(station, 'air quality station');
+    const box = await station.boundingBox();
+    if (!box) fail('Air quality station has no box');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await visible(tooltip(page), 'tooltip after tapping an air quality station');
+    await wait(1_000);
+    if (!(await tooltip(page).isVisible())) fail('The tooltip of a tapped air quality station closed by itself.');
+    const text = (await tooltip(page).textContent()) ?? '';
+    if (!text.includes('Estación de prueba')) fail(`Unexpected tooltip after tapping an air quality station: "${text}"`);
+  });
+  await withSession({ mobile: true, url: '/?lineas=&micros=off&educacion=1' }, async ({ page }) => {
+    const tip = tooltip(page);
     await wait(1_500);
     const school = await linePoint(page, SCHOOL_COLOR.school);
     await page.touchscreen.tap(school.x, school.y);
-    await visible(tooltip, 'tooltip after tapping a school');
+    await visible(tip, 'tooltip after tapping a school');
     await wait(1_000);
-    if (!(await tooltip.isVisible())) fail('The tooltip of a tapped school closed by itself.');
-    const text = (await tooltip.textContent()) ?? '';
+    if (!(await tip.isVisible())) fail('The tooltip of a tapped school closed by itself.');
+    const text = (await tip.textContent()) ?? '';
     if (!/Colegio|Jardín infantil|Liceo|Universidad/.test(text)) fail(`Unexpected tooltip after tapping a school: "${text}"`);
 
     // Un punto con 40 px vacíos alrededor en el canvas de vectores y sin interfaz encima.
@@ -3267,9 +3298,9 @@ step('T3 táctil: tocar un colegio deja su globo; tocar el mapa vacío lo cierra
     });
     if (!empty) fail('No empty spot on the map to tap');
     await page.touchscreen.tap(empty.x, empty.y);
-    await gone(tooltip, 'tooltip after tapping an empty spot of the map');
-  }),
-);
+    await gone(tip, 'tooltip after tapping an empty spot of the map');
+  });
+});
 
 // ── Accesibilidad ───────────────────────────────────────────────────────────
 

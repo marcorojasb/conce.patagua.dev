@@ -140,6 +140,9 @@ export const PointMarker = memo(function PointMarker({
     () => ({
       click: (e) => {
         const current = actions.current;
+        // Sin ficha (calidad del aire) el clic no hace nada: el globo se queda,
+        // que en el teléfono es lo único que muestra el toque.
+        if (!current.pick && !kind) return;
         hideMapTooltip(map);
         if (current.pick) current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
         else if (kind === 'planner') current.onSelect({ kind });
