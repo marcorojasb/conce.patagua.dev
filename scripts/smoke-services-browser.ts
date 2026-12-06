@@ -42,7 +42,7 @@ register(
     }`)}`,
 );
 const { displayRouteColor } = await import('../src/lib/route-colors.ts');
-const { FUTURE_PROJECT_COLOR } = await import('../src/lib/map-theme.ts');
+const { FUTURE_PROJECT_COLOR, SCHOOL_COLOR } = await import('../src/lib/map-theme.ts');
 
 const ROUTE_30QE = byRef('30QE');
 // El mapa pinta el color de pantalla (tono oficial, luminosidad del tema); el smoke corre en claro.
@@ -3227,6 +3227,50 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
   });
 });
 
+// En el teléfono el mouseover emulado y el clic llegan del mismo toque: el
+// clic no debe cerrar el globo que acaba de abrir (en iPhone duraba lo que el
+// desvanecido de Leaflet). Tocar un lugar vacío del mapa sí lo cierra.
+step('T3 táctil: tocar un colegio deja su globo; tocar el mapa vacío lo cierra', () =>
+  withSession({ mobile: true, url: '/?lineas=&micros=off&educacion=1' }, async ({ page }) => {
+    const tooltip = page.locator('.leaflet-tooltip.map-tooltip-wrap');
+    await wait(1_500);
+    const school = await linePoint(page, SCHOOL_COLOR.school);
+    await page.touchscreen.tap(school.x, school.y);
+    await visible(tooltip, 'tooltip after tapping a school');
+    await wait(1_000);
+    if (!(await tooltip.isVisible())) fail('The tooltip of a tapped school closed by itself.');
+    const text = (await tooltip.textContent()) ?? '';
+    if (!/Colegio|Jardín infantil|Liceo|Universidad/.test(text)) fail(`Unexpected tooltip after tapping a school: "${text}"`);
+
+    // Un punto con 40 px vacíos alrededor en el canvas de vectores y sin interfaz encima.
+    const empty = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('.leaflet-overlay-pane canvas:not(.vehicle-canvas)');
+      const ctx = canvas?.getContext('2d');
+      if (!canvas || !ctx) return null;
+      const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const rect = canvas.getBoundingClientRect();
+      const r = Math.ceil((40 * width) / rect.width);
+      const clear = (cx: number, cy: number) => {
+        for (let y = cy - r; y <= cy + r; y += 2) {
+          for (let x = cx - r; x <= cx + r; x += 2) if (data[(y * width + x) * 4 + 3] !== 0) return false;
+        }
+        return true;
+      };
+      for (let y = r; y < height - r; y += r) {
+        for (let x = r; x < width - r; x += r) {
+          const px = rect.left + (x * rect.width) / width;
+          const py = rect.top + (y * rect.height) / height;
+          if (document.elementFromPoint(px, py) === canvas && clear(x, y)) return { x: px, y: py };
+        }
+      }
+      return null;
+    });
+    if (!empty) fail('No empty spot on the map to tap');
+    await page.touchscreen.tap(empty.x, empty.y);
+    await gone(tooltip, 'tooltip after tapping an empty spot of the map');
+  }),
+);
+
 // ── Accesibilidad ───────────────────────────────────────────────────────────
 
 async function waitForTitle(page: Page, test: (title: string) => boolean, label: string): Promise<void> {
@@ -3610,7 +3654,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

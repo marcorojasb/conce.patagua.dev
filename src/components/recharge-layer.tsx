@@ -9,7 +9,7 @@ import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { cachedIcon, type MapActions } from '@/components/map/map-markers';
-import { bindMapTooltip, hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
 import type { LayerStatusControls } from '@/hooks/use-layer-status';
 import { rechargeCenterPinHtml } from '@/components/map/pin-html';
 import { RECHARGE_COLOR } from '@/lib/map-theme';
@@ -54,17 +54,11 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
       if (cancelled) return;
       for (const p of points) {
         const marker = L.circleMarker([p.lat, p.lng], rechargePointStyle(p.sellsCard));
-        const text = () => ({
+        bindMapTooltip(marker, map, () => ({
           primary: 'Recarga BusApp',
           secondary: `${tidyAddress(p.address)}${p.sellsCard ? ' · también vende la tarjeta' : ''}`,
-          at: [p.lat, p.lng] as L.LatLngTuple,
-        });
-        bindMapTooltip(marker, map, text);
-        // En el teléfono no hay "pasar por encima": el toque muestra lo mismo.
-        marker.on('click', () => {
-          const { primary, secondary, at } = text();
-          showMapTooltip(map, at, primary, secondary);
-        });
+          at: [p.lat, p.lng],
+        }));
         group.addLayer(marker);
       }
       for (const c of centers) {
@@ -73,12 +67,9 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
         bindMapTooltip(marker, map, () => ({ primary: `${c.name} · BusApp`, secondary, at: [c.lat, c.lng] }));
         marker.on('click', (e: L.LeafletMouseEvent) => {
           const current = actions.current;
-          if (current.pick) {
-            hideMapTooltip(map);
-            current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
-            return;
-          }
-          showMapTooltip(map, [c.lat, c.lng], `${c.name} · BusApp`, secondary);
+          if (!current.pick) return;
+          hideMapTooltip(map);
+          current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
         });
         group.addLayer(marker);
       }
