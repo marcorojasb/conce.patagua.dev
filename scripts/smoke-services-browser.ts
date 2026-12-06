@@ -3421,15 +3421,33 @@ step('U1 táctil: tras tocar un terminal o un lugar, el dedo encima no deja el m
     ] as const) {
       const markers = page.locator(`.leaflet-marker-pane ${selector}`);
       await visible(markers.first(), `${label} markers`);
-      // Uno en el medio del mapa, lejos de la cabecera, los controles y la hoja.
+      // Uno en el medio del mapa, lejos de la cabecera, los controles y la hoja,
+      // y que no tape otro marcador (hay terminales a 100 m uno de otro).
       const inView = () =>
         markers.evaluateAll((els) =>
           els.findIndex((el) => {
             const r = el.getBoundingClientRect();
-            return r.top > 140 && r.bottom < innerHeight * 0.4 && r.left > 60 && r.right < innerWidth - 70;
+            const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            return (
+              r.top > 140 &&
+              r.bottom < innerHeight * 0.4 &&
+              r.left > 60 &&
+              r.right < innerWidth - 70 &&
+              !!top &&
+              el.contains(top)
+            );
           }),
         );
       let index = await inView();
+      // Los terminales dependen de OSM (63 Rengo Lientur, el del centro, se borró
+      // en dic-2026): si ninguno cae en la franja, se corre el mapa con el teclado
+      // de Leaflet (80 px por tecla) hasta que alguno suba a ella.
+      for (let press = 0; index < 0 && press < 4; press++) {
+        await page.locator('.leaflet-container').first().focus();
+        await page.keyboard.press('ArrowDown');
+        await wait(400);
+        index = await inView();
+      }
       if (index < 0) fail(`No ${label} marker in the middle of the map.`);
       await markers.nth(index).tap();
       await waitForUrl(page, (u) => u.searchParams.has(param), `tapping a ${label} opens its sheet`);
