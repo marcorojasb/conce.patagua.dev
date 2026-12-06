@@ -58,12 +58,12 @@ export function chileDate(date: Date): string {
 }
 
 /**
- * Feriados legales de Chile que caen de lunes a sábado, hasta julio de 2027
- * (Ley 2.977 y sus modificaciones; Viernes y Sábado Santo según la Pascua; la
- * Ley 19.668 corre San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día
- * de los Pueblos Indígenas en el solsticio de invierno). Solo sirven para no
- * aplicar en un festivo la lista del operador, que se leyó en días hábiles y
- * un sábado: AGENTS.md manda los festivos al programa del GTFS. Ninguno cae en
+ * Feriados legales de Chile hasta julio de 2027 (Ley 2.977 y sus
+ * modificaciones; Viernes y Sábado Santo según la Pascua; la Ley 19.668 corre
+ * San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día de los Pueblos
+ * Indígenas en el solsticio de invierno). Solo sirven para no aplicar en un
+ * festivo la lista del operador, que se leyó en días hábiles, un sábado y un
+ * domingo: AGENTS.md manda los festivos al programa del GTFS. Ninguno cae en
  * domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
  */
 export const CHILE_HOLIDAYS: readonly string[] = [

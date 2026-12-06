@@ -36,13 +36,13 @@ describe('isChileHoliday', () => {
     expect(isChileHoliday(new Date('2026-12-31T12:00:00-03:00'), 1)).toBe(true);
   });
 
-  it('la lista trae días de lunes a sábado, en orden', () => {
+  it('la lista trae fechas reales, en orden y sin repetir', () => {
     for (const iso of CHILE_HOLIDAYS) {
-      const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();
-      expect(weekday >= 1 && weekday <= 6, iso).toBe(true);
+      expect(new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10), iso).toBe(iso);
     }
     expect([...CHILE_HOLIDAYS].sort()).toEqual(CHILE_HOLIDAYS);
-    // Los sábados, la 201 también va por la lista del operador: un festivo en sábado cuenta.
+    expect(new Set(CHILE_HOLIDAYS).size).toBe(CHILE_HOLIDAYS.length);
+    // La 201 va por la lista del operador todos los días: un festivo en sábado también cuenta.
     expect(isChileHoliday(new Date('2027-03-27T12:00:00-03:00'))).toBe(true);
     expect(isChileHoliday(new Date('2027-05-01T12:00:00-04:00'))).toBe(true);
   });

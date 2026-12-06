@@ -11,9 +11,9 @@
 // intermedia se interpola según la distancia recorrida hasta ella, y la fila
 // conserva la salida desde la cabecera para no presentarla como dato oficial.
 //
-// La 201 de lunes a sábado (lista de venta del operador, operator-timetables.ts):
-// sus ventanas son del programa a intervalo fijo del GTFS (cada 5 min), así
-// que esos días se reemplazan por las salidas de la lista, interpoladas hasta
+// La 201 (lista de venta del operador, operator-timetables.ts): sus ventanas
+// son del programa a intervalo fijo del GTFS (cada 5 a 10 min), así que salvo
+// en festivo se reemplazan por las salidas de la lista, interpoladas hasta
 // el paradero igual que el Biotrén.
 //
 // En todos los casos se muestra una fila por recorrido y sentido: la más próxima,
@@ -152,7 +152,7 @@ function operatorLegs(route: Route, stopId: string) {
 
 /**
  * Recorridos del paradero que ese día de servicio salen de la lista del
- * operador (la 201 de lunes a sábado, salvo festivo): sus pasadas no son las
+ * operador (la 201, salvo festivo): sus pasadas no son las
  * del programa.
  */
 export function operatorListRoutesAt(routes: readonly Route[], stopId: string, day: number, holiday = false): Route[] {
@@ -322,7 +322,7 @@ export interface LastStopServices {
 /**
  * Última pasada de hoy (día de servicio) por recorrido y sentido: el «last»
  * de la ventana del programa, el último viaje de la lista del operador (la
- * 201 de lunes a sábado) o el último tren del itinerario EFE. Fuera de la
+ * 201) o el último tren del itinerario EFE. Fuera de la
  * cabecera, las de la lista y del itinerario se interpolan y llevan `origin`.
  */
 export function getLastStopServices(input: StopServicesInput & { now: Date }): LastStopServices {

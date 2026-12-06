@@ -66,7 +66,7 @@ function buildSources(): Source[] {
     {
       title: 'Transportes Santa Juana · salidas de la 201',
       detail:
-        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción) y el sábado 5-12-2026 (33 y 34). El visor la usa de lunes a sábado para la 201 en vez del programa del GTFS. No dice qué salidas hacen los buses con acceso universal; el domingo y los festivos siguen con el programa.',
+        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5-12-2026 (33 y 34) y el domingo 6-12-2026 (20 y 21). El visor la usa todos los días para la 201 en vez del programa del GTFS. No dice qué salidas hacen los buses con acceso universal; los festivos siguen con el programa.',
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
