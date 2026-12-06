@@ -131,6 +131,12 @@ function SpeedsLegend({ theme }: { theme: Theme }) {
           {SPEED_LEVEL_LABEL[level]}
         </Row>
       ))}
+      <Row
+        swatch={<LineSwatch color={SPEED_COLOR[theme][2]} weight={4} width={30} height={10} cap="round" casing={false} dash="4 10" />}
+        data-legend-symbol="speed-lone"
+      >
+        Línea cortada: la midió una sola micro
+      </Row>
       {note && (
         <li className="py-0.5 text-[11px] leading-tight text-muted-foreground" data-legend-speeds-note="">
           {note}

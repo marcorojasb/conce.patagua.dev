@@ -2223,7 +2223,7 @@ step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramo
     await waitForUrl(page, (u) => param(u, 'velocidad') === '1', 'Expected velocidad=1 after the switch');
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
-    for (const level of [0, 1, 2, 3, 4]) {
+    for (const level of [0, 1, 2, 3, 4, 'lone']) {
       await visible(page.locator(`[data-legend-symbol="speed-${level}"]`), `legend row speed-${level}`);
     }
     // Los cinco tramos del fixture se decodificaron y dibujaron; la hora es la del cierre del ciclo, en Chile.

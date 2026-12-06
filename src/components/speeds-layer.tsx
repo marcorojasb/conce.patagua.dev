@@ -13,7 +13,9 @@
 // de una calle quedan lado a lado, como pistas, en vez de taparse, y asoman a
 // los costados de un recorrido dibujado encima. El corrimiento es en píxeles,
 // así que se recalcula al cambiar el zoom. Los tramos lentos se dibujan al
-// final, encima de los rápidos que comparten la calle.
+// final, encima de los rápidos que comparten la calle. Un tramo que midió una
+// sola micro en la última hora va con línea cortada y debajo de los demás: su
+// velocidad puede ser una micro esperando en un paradero.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useMap } from 'react-leaflet';
@@ -51,6 +53,31 @@ export function speedLineWeight(zoom: number): number {
  */
 export function speedLineOffset(zoom: number): number {
   return speedLineWeight(zoom) / 2 + 1.5;
+}
+
+/**
+ * Raya de un tramo que midió una sola micro: con la punta redonda cada trazo
+ * se ve de dos anchos y cada hueco de uno y medio, a cualquier zoom.
+ */
+export function speedLineDash(zoom: number): [number, number] {
+  const weight = speedLineWeight(zoom);
+  return [weight, weight * 2.5];
+}
+
+/** Menos de estas micros en la ventana: el tramo va con línea cortada. */
+export const SPEED_CONFIDENT_VEHICLES = 2;
+
+/**
+ * Orden de dibujo: primero los tramos de una sola micro (quedan debajo),
+ * después los demás de más rápido a más lento (el lento queda encima del
+ * rápido de la misma calle).
+ */
+export function speedDrawOrder(
+  segments: Iterable<readonly [string, readonly [number, number]]>,
+): Array<{ key: string; kmh: number; vehicles: number; lone: boolean }> {
+  return [...segments]
+    .map(([key, [kmh, vehicles]]) => ({ key, kmh, vehicles, lone: vehicles < SPEED_CONFIDENT_VEHICLES }))
+    .sort((a, b) => Number(b.lone) - Number(a.lone) || b.kmh - a.kmh);
 }
 
 /**
@@ -185,6 +212,9 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
     let placed: Array<[L.Polyline, ShiftablePath]> = [];
     let placedZoom = Number.NaN;
     let windowMinutes = 60;
+    // Una sola raya para todos los tramos cortados: Leaflet guarda el mismo
+    // arreglo (options._dashArray), así que cambiarlo aquí al hacer zoom basta.
+    const dash: number[] = speedLineDash(map.getZoom());
     bindMapTooltip(
       group,
       map,
@@ -206,9 +236,8 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
       placedZoom = zoom;
       const weight = speedLineWeight(zoom);
       const offset = speedLineOffset(zoom);
-      // Rápidos primero: el tramo lento queda encima del rápido de la misma calle.
-      const ordered = [...speeds.segments].sort(([, a], [, b]) => b[0] - a[0]);
-      for (const [key, [kmh, vehicles]] of ordered) {
+      dash.splice(0, dash.length, ...speedLineDash(zoom));
+      for (const { key, kmh, vehicles, lone: isLone } of speedDrawOrder(speeds.segments)) {
         const encoded = segments.encoded.get(key);
         const path = encoded ? decodePolyline(encoded) : null;
         if (!path) continue;
@@ -220,12 +249,17 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
           lineCap: 'round',
           lineJoin: 'round',
           interactive: true,
+          ...(isLone ? { dashArray: dash } : {}),
         });
         shown.set(line, { key, kmh, vehicles });
         placed.push([line, base]);
         group.addLayer(line);
       }
-      group.bringToBack();
+      // Al fondo del canvas compartido, bajo los recorridos. bringToBack lleva
+      // cada tramo al fondo uno por uno (group.bringToBack los dejaría al
+      // revés): se recorren del último al primero para que entre ellos quede
+      // el orden de speedDrawOrder.
+      for (let i = placed.length - 1; i >= 0; i--) placed[i][0].bringToBack();
       publish({ generatedAt: speeds.generatedAt, windowMinutes: speeds.windowMinutes, segments: shown.size });
     };
 
@@ -269,6 +303,7 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
       placedZoom = zoom;
       const weight = speedLineWeight(zoom);
       const offset = speedLineOffset(zoom);
+      dash.splice(0, dash.length, ...speedLineDash(zoom));
       for (const [line, base] of placed) {
         line.options.weight = weight;
         const latlngs = shiftedLatLngs(base, zoom, offset);
