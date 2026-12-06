@@ -3,7 +3,12 @@
 //   se captura antes que Leaflet (fase de captura en el contenedor) y no abre
 //   nada más, ni línea, ni paradero, ni micro. Cursor en cruz y sin tooltips.
 // - Fuera de eso, un clic sobre una micro (canvas sin eventos) la elige; si no
-//   hay micro bajo el dedo, Leaflet lo maneja como siempre.
+//   hay micro bajo el dedo, Leaflet lo maneja como siempre. El radio holgado
+//   del dedo (vehicle-hit-grid.ts) vale solo donde no hay nada más: con una
+//   línea, tramo o paradero del canvas compartido bajo el dedo (lo marca
+//   `leaflet-interactive`), la micro gana solo con el radio del mouse, el de
+//   la insignia. Si no, tocar un tramo de velocidad abría la micro de al lado
+//   (20 px son ~380 m con zoom 13) y su globo se veía un instante.
 // - Puntero sobre una micro: el tooltip compartido, una vez por cuadro.
 // Los marcadores DOM, los popups y los controles se manejan solos: sus clics
 // se ignoran aquí. Un clic tras arrastrar más de 6 px no cuenta.
@@ -57,7 +62,8 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
       handlers.onPick({ lat: latlng.lat, lng: latlng.lng });
       return;
     }
-    const vehicle = handlers.hitVehicle(map.mouseEventToContainerPoint(e), down?.touch === true);
+    const overFeature = target?.classList.contains('leaflet-interactive') === true;
+    const vehicle = handlers.hitVehicle(map.mouseEventToContainerPoint(e), down?.touch === true && !overFeature);
     if (!vehicle) return;
     e.stopImmediatePropagation();
     // Se abre la ficha: fuera el globo, también el del trazado de abajo. Con el
