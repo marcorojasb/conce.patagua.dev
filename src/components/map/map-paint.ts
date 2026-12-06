@@ -521,6 +521,34 @@ export function paintStopSymbol(
 }
 
 /**
+ * Estela de una micro con GPS que avanzó desde su último reporte: guiones
+ * blancos con borde del color de su línea, así se ven también encima de su
+ * propio recorrido (del mismo color) y no se confunden con los paraderos
+ * (aros). `trace` arma el camino (beginPath, moveTo, lineTo) y se recorre dos
+ * veces: borde y guion.
+ */
+export function paintTrail(ctx: CanvasRenderingContext2D, trace: () => void, dot: number, ink: string): void {
+  const ring = dot + 3;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([dot * 1.6, ring * 1.8]);
+  trace();
+  ctx.lineWidth = ring;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.lineWidth = dot;
+  ctx.strokeStyle = WHITE;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Grosor de los guiones de la estela: un sexto de la insignia, no menos de 2,5 px. */
+export function trailDotDiameter(diameter: number): number {
+  return Math.max(2.5, diameter / 6);
+}
+
+/**
  * Tramo de línea como el trazado del mapa: borde del tema y línea encima, con
  * los anchos y opacidades de routeStyleFor. Sin borde (`casing: false`) es una
  * línea sola, opaca salvo que se pida otra cosa (ciclovías).

@@ -1,6 +1,8 @@
 // Modo "GPS en vivo" de "Micros en el mapa". Con el modo prendido consulta el
 // GPS de las líneas dadas (useRouteVehicles: cada 30 s con la pestaña a la
-// vista), envejece las posiciones con un reloj de 5 s y publica las micros en
+// vista) y las velocidades de la última hora por tramo (useBusSpeeds, cada
+// 5 min), envejece las posiciones con un reloj de 5 s, hace avanzar cada micro
+// desde su último reporte (gps-ahead.ts) y publica las micros en
 // gpsVehicleFeed, que el canvas del mapa dibuja sin pasar por React. Con el
 // modo apagado no consulta nada y publica [].
 //
@@ -19,6 +21,7 @@ import { gpsViewKey, summarizeGpsLines } from '@/realtime/gps-mode-summary';
 import { buildGpsMapVehicles, publishGpsVehicles, stopGpsOnMap, type StopGpsArrivals } from '@/realtime/gps-vehicle-feed';
 import { indexLiveServices, liveView } from '@/realtime/live-arrivals';
 import { gpsServicesFor, gpsStatusByRoute, sourceClock, type RouteGpsStatus } from '@/realtime/route-vehicles';
+import { useBusSpeeds } from '@/realtime/segment-speeds';
 import type { GpsModeOptions, GpsModeView, MapVehicle } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
@@ -38,6 +41,7 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
   const routesVersion = useRoutesVersion();
   const selection = useMemo(() => gpsServicesFor(routes, { selectedRouteId }), [routes, selectedRouteId]);
   const { state, loading } = useRouteVehicles(enabled ? selection.pairs : null);
+  const speeds = useBusSpeeds(enabled);
   // Sin avanzar con la pestaña oculta (useClock): nadie mira el mapa.
   const now = useClock(AGE_TICK_MS, enabled);
 
@@ -67,9 +71,10 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
             liveServices,
             stop,
             now: sourceNow,
+            speeds,
           })
         : NO_VEHICLES,
-    [enabled, state.byService, selection.routeByPair, routesById, liveServices, stop, sourceNow],
+    [enabled, state.byService, selection.routeByPair, routesById, liveServices, stop, sourceNow, speeds],
   );
 
   useEffect(() => {

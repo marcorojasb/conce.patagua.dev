@@ -155,6 +155,13 @@ export interface MapVehicle {
   electric?: boolean;
   /** Solo estimadas: fracción recorrida de su sentido (0..1), para saber si viene a un paradero. */
   progress?: number;
+  /**
+   * Solo GPS: metros que avanzó desde su último reporte a la velocidad medida
+   * del tramo (src/realtime/gps-ahead.ts). Con esto la posición es estimada.
+   */
+  aheadM?: number;
+  /** Solo GPS con aheadM: [lat, lng] del último reporte (sobre el trazado) a la posición estimada; se dibuja como estela. */
+  trail?: ReadonlyArray<readonly [number, number]>;
   /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */
   tooltip: string;
 }
@@ -177,6 +184,8 @@ export const VEHICLE_STYLE = {
   estimate: { shape: 'circle', label: 'Micro estimada según el programa' },
   gps: { shape: 'square', label: 'Micro con GPS en vivo' },
   gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
+  /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
+  gpsAhead: { shape: 'dotted-trail', label: 'avance estimado' },
   dimmedAlpha: 0.25,
 } as const;
 

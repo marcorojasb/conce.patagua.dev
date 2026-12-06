@@ -2452,6 +2452,13 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
     const data = await waitForCanvas(page, (d) => d.mode === 'gps' && d.gps === '5', 'GPS vehicles of 24MF');
     if (data.estimated !== '0') fail(`GPS mode drew estimates: ${JSON.stringify(data)}`);
     if (data.stale !== '1') fail(`Expected 1 stale GPS vehicle, got ${JSON.stringify(data)}`);
+    // Con las velocidades de ejemplo avanzan desde su último GPS las que van por su trazado
+    // (PRUE52, PRUE53 y PRUE55); PRUE51 y PRUE56 reportan lejos de él y quedan donde reportaron.
+    await waitForCanvas(page, (d) => d.ahead === '3', 'three GPS vehicles drawn ahead with a trail');
+    await visible(
+      page.getByRole('region', { name: UI.legendRegion }).locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }),
+      'legend explains the dotted trail',
+    );
     await openGpsDetail(page);
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [
@@ -2468,7 +2475,7 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
   }),
 );
 
-step('G4 modo GPS vacío y sin configurar', async () => {
+step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
   await withSession({ url: '/?micros=gps', vehicles: 'empty' }, async ({ page }) => {
     await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty GPS state');
     await visible(page.getByRole('button', { name: 'Cambiar a Horario' }), '"Cambiar a Horario"');
@@ -2477,6 +2484,13 @@ step('G4 modo GPS vacío y sin configurar', async () => {
   });
   await withSession({ url: '/?micros=gps', vehicles: 'unconfigured' }, async ({ page }) => {
     await waitForBody(page, /El GPS en vivo no está activado en este servidor/, 'unconfigured GPS state');
+  });
+  // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
+  await withSession({ url: '/?micros=gps&lineas=24MF', speeds: 'unconfigured' }, async ({ page }) => {
+    const data = await waitForCanvas(page, (d) => d.mode === 'gps' && d.gps === '5', 'GPS vehicles without speeds');
+    await wait(1_000);
+    const after = await canvasData(page);
+    if (data.ahead !== '0' || after.ahead !== '0') fail(`GPS vehicles moved without speeds: ${JSON.stringify(after)}`);
   });
 });
 

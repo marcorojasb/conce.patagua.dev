@@ -50,6 +50,12 @@ export function vehicleHeadline(code: string, destination: string | null): strin
   return destination ? `${code} hacia ${destination}` : code;
 }
 
+/** "~250 m" (de a 10 m) o "~1,2 km": cuánto se adelantó la posición estimada. */
+export function aheadLabel(meters: number): string {
+  if (meters < 1_000) return `~${Math.max(10, Math.round(meters / 10) * 10)} m`;
+  return `~${(Math.round(meters / 100) / 10).toLocaleString('es-CL')} km`;
+}
+
 /** "24F hacia Hualpén · GPS hace 20 s · patente PRUE51" (edad null: sin hora del GPS). */
 export function gpsTooltipLine(vehicle: {
   code: string;
@@ -62,12 +68,15 @@ export function gpsTooltipLine(vehicle: {
   universalAccess?: boolean;
   /** Bus eléctrico según la fuente. */
   electric?: boolean;
+  /** Metros que avanzó desde ese GPS según la velocidad del tramo (posición estimada, gps-ahead.ts). */
+  aheadM?: number;
 }): string {
   const parts = [vehicleHeadline(vehicle.code, vehicle.destination)];
   if (vehicle.universalAccess) parts.push('acceso universal');
   if (vehicle.electric) parts.push('eléctrica');
   if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
   parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
+  if (vehicle.aheadM) parts.push(`estimada ${aheadLabel(vehicle.aheadM)} más adelante`);
   if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);
   return parts.join(' · ');
 }

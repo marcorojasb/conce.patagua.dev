@@ -45,7 +45,7 @@ function buildSources(): Source[] {
     {
       title: 'GPS en vivo · fuente de la app Transapp (no oficial)',
       detail:
-        'Dos consultas, ambas por la intermediaria del visor y nunca desde tu navegador directo a la fuente: al abrir un paradero, sus llegadas (/api/stop-arrivals: línea, sentido, minutos, posición GPS, patente y distancia en línea recta, no por la ruta); y con "Micros en el mapa: GPS en vivo", la posición de las micros de tus líneas (/api/route-vehicles, hasta 16 sentidos por consulta, cada 30 s mientras la pestaña está a la vista). No es un feed oficial ni documentado: puede caerse o responder vacío, y hay líneas que a ratos no transmiten; el mapa lo dice ("sin GPS ahora") y nunca lo rellena con estimaciones. Biotrén y 302/304 no se siguen. La intermediaria guarda 25 s cada paradero y 20 s cada sentido, con topes de 30 y 60 consultas por minuto a la fuente. Una llegada vale 10 min mostrando su edad; una posición en el mapa, 5 min, y desde los 2 min se marca como vieja.',
+        'Dos consultas, ambas por la intermediaria del visor y nunca desde tu navegador directo a la fuente: al abrir un paradero, sus llegadas (/api/stop-arrivals: línea, sentido, minutos, posición GPS, patente y distancia en línea recta, no por la ruta); y con "Micros en el mapa: GPS en vivo", la posición de las micros de tus líneas (/api/route-vehicles, hasta 16 sentidos por consulta, cada 30 s mientras la pestaña está a la vista). No es un feed oficial ni documentado: puede caerse o responder vacío, y hay líneas que a ratos no transmiten; el mapa lo dice ("sin GPS ahora") y nunca lo rellena con estimaciones. Biotrén y 302/304 no se siguen. La intermediaria guarda 25 s cada paradero y 20 s cada sentido, con topes de 30 y 60 consultas por minuto a la fuente. Una llegada vale 10 min mostrando su edad; una posición en el mapa, 5 min, y desde los 2 min se marca como vieja. Como el GPS llega con casi un minuto de atraso, en el mapa cada micro avanza desde donde reportó a la velocidad medida de sus tramos en la última hora (ver Velocidad de las micros), con una estela de guiones desde el punto del reporte; esa posición es estimada y el tooltip lo dice. Una micro que no reportó no aparece.',
       count: 'Calce con el GTFS: 2.202 de 2.239 paraderos (código P + stop_id) · 183 de 188 sentidos · sin 302/304',
       license: 'Fuente no oficial · sin licencia de datos publicada',
     },
@@ -109,7 +109,7 @@ function buildSources(): Source[] {
     {
       title: 'Velocidad de las micros (medición propia)',
       detail:
-        'La capa Velocidad de las micros, apagada de entrada: cada 15 minutos un servicio propio del visor sigue el GPS de todas las líneas (la misma fuente de las micros en vivo) y mide cuánto tardan entre paraderos. El mapa muestra el promedio de la última hora por tramo, con línea cortada si lo midió una sola micro. Solo se publican km/h y cuántas micros midieron cada tramo: nunca patentes ni posiciones.',
+        'La capa Velocidad de las micros, apagada de entrada: cada 15 minutos un servicio propio del visor sigue el GPS de todas las líneas (la misma fuente de las micros en vivo) y mide cuánto tardan entre paraderos. El mapa muestra el promedio de la última hora por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte. Solo se publican km/h y cuántas micros midieron cada tramo: nunca patentes ni posiciones.',
     },
     {
       title: 'Esri · Gray Canvas (respaldo)',

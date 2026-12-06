@@ -12,6 +12,7 @@ import {
   paintCircleMarker,
   paintLineSample,
   paintStopSymbol,
+  paintTrail,
   paintVehicleDot,
   paintVehicleSymbol,
   vehicleSymbolRadius,
@@ -106,6 +107,33 @@ export function VehicleSwatch({ kind, size = 20, className }: { kind: VehicleSym
       data-vehicle-symbol={kind}
       className={cn('block shrink-0 rounded-md', className)}
       style={{ width: size, height: size }}
+    />
+  );
+}
+
+/** Estela de una micro con GPS que avanzó desde su último reporte, como en el mapa (paintTrail). */
+export function TrailSwatch({ width = 26, height = 10, className }: { width?: number; height?: number; className?: string }) {
+  const theme = useCurrentTheme();
+  const src = useSwatchImage(width, height, theme, 'trail', (ctx) =>
+    paintTrail(
+      ctx,
+      () => {
+        ctx.beginPath();
+        ctx.moveTo(3, height / 2);
+        ctx.lineTo(width - 3, height / 2);
+      },
+      3,
+      MAP_SAMPLE_INK,
+    ),
+  );
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      aria-hidden
+      className={cn('block shrink-0', className)}
+      style={{ width, height }}
     />
   );
 }
