@@ -30,7 +30,7 @@ const VERSION = /^[0-9a-f]{6,40}$/;
 const MAX_KMH = 120;
 // Motivo de una consulta fallida a la fuente, como lo cuenta el recolector.
 const FAILURE_REASON = /^(?:timeout|network|unreadable|other|http_\d{3})$/;
-const FLUSH_ERROR = /^(?:auth|network|timeout|schema|other)$/;
+const FLUSH_ERROR = /^(?:auth|missing|permission|network|timeout|schema|other)$/;
 
 export interface SpeedsBody {
   network: string;
@@ -78,7 +78,12 @@ export interface HistoryStatus {
   saved: boolean;
   /** Ciclos medidos que esperan guardarse (se guardan cada 4; más que eso es que no está guardando). */
   pendingCycles: number;
-  /** Último intento de guardar (ISO) y, si falló, por qué en una palabra (`auth`, `network`, `timeout`, `schema`, `other`). */
+  /**
+   * Último intento de guardar (ISO) y, si falló, por qué en una palabra: `auth`
+   * (la clave no entra), `missing` (no existe el usuario o la base),
+   * `permission` (no puede crear o escribir las tablas), `network`, `timeout`,
+   * `schema` u `other`.
+   */
   lastFlushAt: string | null;
   lastFlushError: string | null;
 }
