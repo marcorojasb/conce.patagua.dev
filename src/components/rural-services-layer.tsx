@@ -1,6 +1,8 @@
 // Capa «Buses rurales subsidiados» (src/data/rural-services.ts): una línea
-// delgada y punteada por ruta, en el neutro de lo que no tiene recorrido
-// oficial, y un círculo hueco chico por localidad rural que nombran las bases.
+// delgada y punteada por tramo de camino, en el neutro de lo que no tiene
+// recorrido oficial, y un círculo hueco chico por localidad rural que nombran
+// las bases. Un camino que comparten varias rutas se dibuja una sola vez (dos
+// punteados encima se ven como una línea continua) y su globo las nombra.
 // Los pueblos cabecera (Lota, Santa Juana, Concepción…) no llevan círculo: ya
 // están en el mapa base y los comparten varios servicios.
 //
@@ -18,7 +20,8 @@ import {
   loadedRuralGeometry,
   RURAL_PLACES,
   RURAL_SERVICES,
-  type RuralGeometryById,
+  type RuralRoute,
+  type RuralSegments,
   type RuralService,
 } from '@/data/rural-services';
 import type { MapActions } from '@/components/map/map-markers';
@@ -37,6 +40,24 @@ interface Props {
 
 /** Cabeceras urbanas: sin círculo propio. */
 const TOWNS = new Set(['lota', 'coronel', 'santa-juana', 'concepcion', 'florida', 'hualqui', 'hualpen', 'talcahuano']);
+
+const ROUTE_BY_ID = new Map(
+  RURAL_SERVICES.flatMap((service) => service.routes.map((route) => [route.id, { route, service }] as const)),
+);
+
+/** El globo de un tramo: su ruta, o cuántas lo comparten y de qué servicios. */
+function segmentLabel(entries: ReadonlyArray<{ route: RuralRoute; service: RuralService }>) {
+  const codes = [...new Set(entries.map((e) => e.service.code))];
+  const primary =
+    entries.length === 1
+      ? entries[0].route.name
+      : codes.length === 1
+        ? `${entries[0].service.name} · ${entries.length} rutas`
+        : `${codes.length} buses rurales por este camino`;
+  const approximate = entries.some((e) => e.route.osmRelation == null);
+  const secondary = `Bus rural ${codes.join(' y ')} · ${approximate ? 'trazado aproximado' : 'trazado de OSM'} · ver la ficha`;
+  return { primary, secondary, codes };
+}
 
 /** Localidades rurales ubicadas y los servicios que pasan por cada una. */
 function ruralStops(services: readonly RuralService[]): Array<{ id: string; at: L.LatLngTuple; codes: string[] }> {
@@ -86,34 +107,33 @@ export function RuralServicesLayer({ enabled, selectedCode, retryKey, loadStatus
       else current.onSelect({ kind: 'rural', id: code });
     };
 
-    const draw = (geometry: RuralGeometryById) => {
+    const draw = (segments: RuralSegments) => {
       if (cancelled) return;
       const color = RURAL_COLOR[theme];
-      const shown = enabled ? RURAL_SERVICES : RURAL_SERVICES.filter((s) => s.code === selectedCode);
-      // El elegido al final (encima de los otros).
-      const services = shown.filter((s) => s.code !== selectedCode).concat(shown.filter((s) => s.code === selectedCode));
+      const services = enabled ? RURAL_SERVICES : RURAL_SERVICES.filter((s) => s.code === selectedCode);
+      const shown = new Set(services.map((s) => s.code));
       const lines: L.Path[] = [];
-      for (const service of services) {
-        const selected = service.code === selectedCode;
-        for (const route of service.routes) {
-          const shape = geometry[route.id];
-          if (!shape) continue;
-          const secondary = `Bus rural ${service.code} · ${shape.source === 'approximate' ? 'trazado aproximado' : 'trazado de OSM'} · ver la ficha`;
-          for (const [i, path] of shape.lines.entries()) {
-            const line = L.polyline(path, {
-              color,
-              weight: selected ? RURAL_LINE.selectedWeight : RURAL_LINE.weight,
-              opacity: 1,
-              dashArray: RURAL_LINE.dash,
-              lineCap: 'round',
-              lineJoin: 'round',
-            });
-            line.on('click', open(service.code));
-            bindMapTooltip(line, map, () => ({ primary: route.name, secondary }), { sticky: true });
-            keys.set(line, `${route.id}:line:${i}`);
-            lines.push(line);
-          }
-        }
+      // Los del elegido van al final (encima de los otros).
+      const chosen: L.Path[] = [];
+      for (const [i, segment] of segments.entries()) {
+        const entries = segment.routes
+          .map((id) => ROUTE_BY_ID.get(id))
+          .filter((e): e is { route: RuralRoute; service: RuralService } => e != null && shown.has(e.service.code));
+        if (entries.length === 0) continue;
+        const label = segmentLabel(entries);
+        const selected = selectedCode != null && label.codes.includes(selectedCode);
+        const line = L.polyline(segment.line, {
+          color,
+          weight: selected ? RURAL_LINE.selectedWeight : RURAL_LINE.weight,
+          opacity: 1,
+          dashArray: RURAL_LINE.dash,
+          lineCap: 'round',
+          lineJoin: 'round',
+        });
+        line.on('click', open(selected ? selectedCode : label.codes[0]));
+        bindMapTooltip(line, map, () => ({ primary: label.primary, secondary: label.secondary }), { sticky: true });
+        keys.set(line, `segment:${i}`);
+        (selected ? chosen : lines).push(line);
       }
       const stops: L.Path[] = [];
       for (const stop of ruralStops(services)) {
@@ -129,13 +149,13 @@ export function RuralServicesLayer({ enabled, selectedCode, retryKey, loadStatus
         marker.on('click', open(code));
         bindMapTooltip(marker, map, () => ({
           primary: RURAL_PLACES[stop.id].name,
-          secondary: `Bus rural ${stop.codes.join(" y ")} · localidad de paso · ver la ficha`,
+          secondary: `Bus rural ${stop.codes.join(' y ')} · localidad de paso · ver la ficha`,
           at: stop.at,
         }));
         keys.set(marker, `place:${stop.id}`);
         stops.push(marker);
       }
-      const ordered = [...lines, ...stops];
+      const ordered = [...lines, ...chosen, ...stops];
       for (const layer of ordered) group.addLayer(layer);
       group.addTo(map);
       // Debajo de la red real: en Coronel, Lota, Hualpén y Concepción el

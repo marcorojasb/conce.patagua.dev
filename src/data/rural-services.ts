@@ -22,12 +22,14 @@
 // sin `at`: sale en la ficha pero no en el mapa, y el trazado no pasa por ella.
 // El trazado (rural-routes.generated.ts, `npm run sync:rural-routes`) une las
 // localidades ubicadas por los caminos de OSM: es aproximado y la ficha lo dice.
+// Viene en tramos únicos con las rutas que pasan por cada uno, para no dibujar
+// dos veces el mismo camino.
 //
 // Operadores: cuatro contratos son de personas naturales. Como con los
 // comercios de BusApp, no se guarda su nombre: `operator.kind = 'person'` y el
 // decreto que lo adjudica (rural-services.test.ts lo exige).
 
-import type { RuralRouteGeometry } from '@/data/rural-routes.generated';
+import type { RuralSegment } from '@/data/rural-routes.generated';
 import type { LatLngTuple } from '@/types/transport';
 
 /** Lunes a domingo, en el orden de chileClock().day (0 = lunes). */
@@ -660,22 +662,22 @@ export function ruralServiceBounds(service: RuralService): LatLngTuple[] {
   ];
 }
 
-export type RuralGeometryById = Record<string, RuralRouteGeometry>;
+export type RuralSegments = readonly RuralSegment[];
 
 // El trazado va en su propio chunk: la capa lo pide al encenderse o al abrir
 // un servicio. Un solo pedido a la vez; si falla, el siguiente vuelve a pedirlo.
-let geometryLoaded: RuralGeometryById | null = null;
-let geometryPending: Promise<RuralGeometryById> | null = null;
+let geometryLoaded: RuralSegments | null = null;
+let geometryPending: Promise<RuralSegments> | null = null;
 
-export function loadedRuralGeometry(): RuralGeometryById | null {
+export function loadedRuralGeometry(): RuralSegments | null {
   return geometryLoaded;
 }
 
-export function loadRuralGeometry(): Promise<RuralGeometryById> {
+export function loadRuralGeometry(): Promise<RuralSegments> {
   if (geometryLoaded) return Promise.resolve(geometryLoaded);
   geometryPending ??= import('@/data/rural-routes.generated').then(
     (mod) => {
-      geometryLoaded = mod.RURAL_ROUTE_GEOMETRY;
+      geometryLoaded = mod.RURAL_SEGMENTS;
       return geometryLoaded;
     },
     (err: unknown) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RURAL_PLACES, RURAL_SERVICES, ruralServiceBounds } from '@/data/rural-services';
-import { RURAL_ROUTE_GEOMETRY } from '@/data/rural-routes.generated';
+import { RURAL_SEGMENTS } from '@/data/rural-routes.generated';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -62,17 +62,21 @@ describe('rural services', () => {
     expect(text).not.toMatch(/Hualpensan|San Agustín/);
   });
 
-  it('has a drawn trace for every route', () => {
-    for (const service of RURAL_SERVICES) {
-      for (const route of service.routes) {
-        const geometry = RURAL_ROUTE_GEOMETRY[route.id];
-        expect(geometry, route.id).toBeDefined();
-        expect(geometry.lines.length).toBeGreaterThan(0);
-        for (const line of geometry.lines) expect(line.length).toBeGreaterThan(1);
+  it('has a drawn trace for every route, each stretch of road once', () => {
+    const routeIds = new Set(RURAL_SERVICES.flatMap((s) => s.routes.map((r) => r.id)));
+    const drawn = new Set(RURAL_SEGMENTS.flatMap((s) => s.routes));
+    for (const id of routeIds) expect(drawn.has(id), id).toBe(true);
+    const edges = new Set<string>();
+    for (const segment of RURAL_SEGMENTS) {
+      expect(segment.line.length).toBeGreaterThan(1);
+      expect(segment.routes.length).toBeGreaterThan(0);
+      for (const id of segment.routes) expect(routeIds.has(id), id).toBe(true);
+      for (let i = 1; i < segment.line.length; i++) {
+        const [a, b] = [segment.line[i - 1].join(), segment.line[i].join()].sort();
+        expect(edges.has(`${a}|${b}`), `${a}|${b}`).toBe(false);
+        edges.add(`${a}|${b}`);
       }
     }
-    const routeIds = new Set(RURAL_SERVICES.flatMap((s) => s.routes.map((r) => r.id)));
-    for (const id of Object.keys(RURAL_ROUTE_GEOMETRY)) expect(routeIds.has(id), id).toBe(true);
   });
 
   it('frames each service from its located places', () => {

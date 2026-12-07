@@ -88,7 +88,8 @@ const ELEMENTS: ElementCase[] = [
   { name: 'terminal', layer: 'lineas=&micros=off&terminales=1', spec: { pick: 'marker', zoom: 15, iconClass: 'terminal-marker-wrap' }, expect: 'sheet', globe: /Terminal · ver detalles/, ci: true },
   { name: 'lugar (POI)', layer: 'lineas=&micros=off&pois=1', spec: { pick: 'marker', zoom: 16, iconClass: 'poi-marker-wrap' }, expect: 'sheet', globe: /ver cómo llegar/, ci: false },
   { name: 'corredor interurbano', layer: 'lineas=&micros=off&corredores=1', spec: { pick: 'marker', zoom: 13, iconClass: 'interurban-pin-wrap' }, expect: 'sheet', globe: /ver el corredor/, ci: false },
-  { name: 'bus rural', layer: 'lineas=&micros=off&rurales=1', spec: { pick: 'line', zoom: 13, colors: RURALS, dashed: true }, expect: 'sheet', globe: /Bus rural .*ver la ficha/, ci: false },
+  // Al sur de Santa Juana: lejos de las micros de los contextos (la 302 de Lota pasa por donde el CTR0402).
+  { name: 'bus rural', layer: 'lineas=&micros=off&rurales=1', spec: { pick: 'line', zoom: 13, colors: RURALS, dashed: true, near: [-37.3, -72.93] }, expect: 'sheet', globe: /Bus rural .*ver la ficha/, ci: false },
   { name: 'proyecto futuro', layer: 'lineas=&micros=off&futuros=1', spec: { pick: 'line', zoom: 14, dashed: true, notColors: RURALS }, expect: 'sheet', globe: /Proyecto|ver la ficha/, ci: true },
   { name: 'pin del planificador', layer: 'lineas=&micros=off&a=-36.82700,-73.05000', spec: { pick: 'marker', zoom: 15, iconClass: 'planner-pin-wrap' }, expect: 'sheet', globe: /Ver el planificador/, ci: false },
 ];
