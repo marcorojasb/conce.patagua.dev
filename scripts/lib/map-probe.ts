@@ -254,7 +254,7 @@ export const MAP_PROBE_SCRIPT = `(() => {
   /** Qué hay arriba en ese punto: 'mapa', 'globo', 'ficha' u otra cosa. */
   function topAt(x, y) {
     const el = document.elementFromPoint(x, y);
-    if (!el) return 'nada';
+    if (!el) return 'fuera de la pantalla';
     if (el.closest('.leaflet-tooltip-pane')) return 'globo';
     if (el.closest('[data-surface]')) return 'ficha';
     if (el.closest('.leaflet-container')) return 'mapa';

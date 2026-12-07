@@ -464,7 +464,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       const onTop = onGlobe.visible && onGlobe.x !== undefined && onGlobe.y !== undefined ? await probe(page, 'topAt', onGlobe.x, onGlobe.y) : null;
       // Si un control de la app tapa el globo (la barra de arriba, las
       // leyendas sobre la ficha), ahí se arrastraría el control, no el globo.
-      if (onTop && onTop !== 'globo') result.steps.push(`arrastre desde el globo: no se prueba, el globo está tapado (${onTop})`);
+      if (onTop && onTop !== 'globo') result.steps.push(`arrastre desde el globo: no se prueba, el globo no está a la vista (${onTop})`);
       else if (onTop && onGlobe.x !== undefined && onGlobe.y !== undefined) {
         const c0 = await probe(page, 'center');
         before = await probe(page, 'selection');
