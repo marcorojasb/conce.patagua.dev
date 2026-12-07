@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramSvg } from '@/brand/network-diagram';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
+import { MODE_VIEWS } from '@/brand/network-diagram-files';
+import { DiagramCard } from '@/wiki/diagram-card';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -151,6 +153,18 @@ export default function PlanoRedGranConcepcion() {
         </figcaption>
       </figure>
 
+      <Section title="Por medio de transporte">
+        <p>
+          El mismo plano, con un solo medio a la vez: el Biotrén con todas sus estaciones, los corredores de micros
+          urbanas y los interurbanos. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
+        </p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {MODE_VIEWS.map((view) => (
+            <DiagramCard key={view} view={view} />
+          ))}
+        </div>
+      </Section>
+
       <Section title="Cómo leerlo">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
@@ -253,7 +267,8 @@ export default function PlanoRedGranConcepcion() {
             <code className="font-mono">src/data/network-diagram-layout.ts</code> (trazado),{' '}
             <code className="font-mono">src/lib/network-diagram-edges.ts</code> (tramos desde el GTFS) y{' '}
             <code className="font-mono">src/brand/network-diagram.ts</code> (dibujo).{' '}
-            <code className="font-mono">npm run diagram:build</code> regenera los datos y los tres archivos.
+            <code className="font-mono">npm run diagram:build</code> regenera los datos y los archivos de los cuatro
+            planos: el de la red y uno por medio, que salen del mismo trazado.
           </li>
         </ul>
       </CollapsibleSection>

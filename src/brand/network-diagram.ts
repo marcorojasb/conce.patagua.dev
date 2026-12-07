@@ -40,6 +40,9 @@ import { BRAND_COLORS } from './isotipo.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
 import { SHARE_MAP_COLORS } from './share-card.ts';
 import { WORDMARK_CONCE, WORDMARK_DOMAIN } from './wordmark.ts';
+import { DIAGRAM_VIEWS, diagramFiles, type DiagramView } from './network-diagram-files.ts';
+
+export { DIAGRAM_VIEWS, diagramFiles, type DiagramView };
 
 export interface NetworkDiagramData {
   /** GTFS del que salen los tramos. */
@@ -69,12 +72,50 @@ const MUTED = '#52525b';
 /** Texto más chico del afiche, en puntos: a 820 px de ancho en pantalla son 11 px. */
 export const DIAGRAM_MIN_TEXT = 16;
 
-/** El afiche publicado (npm run diagram:build), rutas en public/. */
-export const NETWORK_DIAGRAM_FILES = {
-  svg: '/plano/red-gran-concepcion.svg',
-  png: '/plano/red-gran-concepcion.png',
-  pdf: '/plano/red-gran-concepcion.pdf',
-} as const;
+/** Subtítulo de cada afiche, bajo el título (DIAGRAM_VIEWS). */
+const SUBTITLES: Record<DiagramView, string> = {
+  red: 'Plano esquemático: Biotrén, corredores de micros urbanas e interurbanos',
+  biotren: 'Plano esquemático: las líneas L1 y L2 y sus estaciones',
+  urbanos: `Plano esquemático: los tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave`,
+  interurbanos: 'Plano esquemático: los recorridos interurbanos que salen de Concepción',
+};
+
+/** El afiche de la red entera. */
+export const NETWORK_DIAGRAM_FILES = diagramFiles('red');
+
+/** El afiche que se está dibujando (lo fija networkDiagramSvg). */
+let view: DiagramView = 'red';
+const showsBiotren = () => view === 'red' || view === 'biotren';
+const showsCorridors = () => view === 'red' || view === 'urbanos';
+const showsInterurban = () => view === 'red' || view === 'interurbanos';
+
+/** Los datos que dibuja el afiche actual: sin los medios que no muestra. */
+function viewData(data: NetworkDiagramData): NetworkDiagramData {
+  return {
+    ...data,
+    corridors: showsCorridors() ? data.corridors : [],
+    interurban: showsInterurban() ? data.interurban : [],
+    biotren: showsBiotren() ? data.biotren : { L1: [], L2: [] },
+  };
+}
+
+/** Lugares clave que se dibujan: todos en la red; en un medio, solo los que toca. */
+function visibleNodes(data: NetworkDiagramData): Set<string> {
+  if (view === 'red') return new Set(DIAGRAM_NODES.map((n) => n.id));
+  const ids = new Set<string>();
+  for (const c of data.corridors) for (const id of c.edge.split('|')) ids.add(id);
+  for (const net of data.interurban) for (const places of net.paths) for (const id of places) ids.add(id);
+  return ids;
+}
+
+/** Tramos (clave alfabética «a|b») que se dibujan en el afiche actual. */
+function visibleEdges(data: NetworkDiagramData): Set<string> {
+  const edges = new Set(data.corridors.map((c) => c.edge));
+  for (const net of data.interurban) {
+    for (const places of net.paths) for (let i = 1; i < places.length; i++) edges.add([places[i - 1], places[i]].sort().join('|'));
+  }
+  return edges;
+}
 
 const PIPE_FILL = '#d4d4d8';
 const PIPE_EDGE = '#71717a';
@@ -387,8 +428,8 @@ const BRIDGE_MARKER_R = 10;
  * lugar clave, encima de las puntas de los tramos que llegan, con las calles
  * de sus bordes por dentro. El nombre va con los demás lugares (nodesSvg).
  */
-function areasSvg(): string {
-  return DIAGRAM_NODES.filter((n) => n.area)
+function areasSvg(nodes: Set<string>): string {
+  return DIAGRAM_NODES.filter((n) => n.area && nodes.has(n.id))
     .map((n) => {
       const [x0, y0, x1, y1] = n.area!.rect.map((v) => v * U);
       const corners: Array<[number, number]> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -522,6 +563,7 @@ function interurbanSvg(data: NetworkDiagramData): string {
 }
 
 function biotrenSvg(data: NetworkDiagramData): string {
+  if (!showsBiotren()) return '';
   return (['L1', 'L2'] as const)
     .map((line) => {
       const points = biotrenGridPoints(data.biotren[line]).map(at);
@@ -532,6 +574,7 @@ function biotrenSvg(data: NetworkDiagramData): string {
 }
 
 function interchangesSvg(): string {
+  if (view !== 'red') return '';
   return INTERCHANGES.map(({ node: id, station: name }) => {
     const points = [at(endpoint(id, name)), at(station(name).xy)];
     pushStroke(`combinación ${id}`, points, 10);
@@ -561,12 +604,13 @@ function labelGap(data: NetworkDiagramData, id: string): number {
   return Math.max(12, widest / 2 + PIPE_CASING + 4);
 }
 
-function nodesSvg(data: NetworkDiagramData): string {
+function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
   const discs: string[] = [];
   const labels: string[] = [];
-  const merged = new Set(mergedLabels().values());
+  // En la red, el lugar que comparte nombre con su estación lo nombra la estación.
+  const merged = new Set(view === 'red' ? mergedLabels().values() : []);
   for (const n of DIAGRAM_NODES) {
-    if (n.junction) continue;
+    if (n.junction || !nodes.has(n.id)) continue;
     const p = at(n.xy);
     if (n.area) {
       // El área ya está dibujada (centroAreaSvg): solo el nombre, adentro.
@@ -582,7 +626,8 @@ function nodesSvg(data: NetworkDiagramData): string {
       labels.push(text(x, y, n.name, { ...placeStyle(n.id), anchor: 'middle' }));
     } else {
       const q: [number, number] = n.labelOffset ? [p[0] + n.labelOffset[0] * U, p[1] + n.labelOffset[1] * U] : p;
-      labels.push(sideLabel(q, n.label, n.name, labelGap(data, n.id), placeStyle(n.id)));
+      const side = (view !== 'red' && n.labelIn?.[view]) || n.label;
+      labels.push(sideLabel(q, side, n.name, labelGap(data, n.id), placeStyle(n.id)));
     }
   }
   return discs.join('') + labels.join('');
@@ -606,8 +651,10 @@ function stationsSvg(data: NetworkDiagramData): string {
           ? `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="8.5" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`
           : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY[line]}" stroke-width="2.5"/>`,
       );
-      const place = merged.get(name);
-      if (INTERCHANGES.some((c) => c.station === name && node(c.node).area)) continue;
+      // En la red, la estación de un área (Concepción) la nombra el área; solo, va como ciudad.
+      const area = INTERCHANGES.find((c) => c.station === name && node(c.node).area);
+      if (area && view === 'red') continue;
+      const place = merged.get(name) ?? area?.node;
       const content = STATION_LABEL_TEXT[name] ?? name;
       labels.push(sideLabel(p, s.label, content, 10, place ? placeStyle(place) : { size: DIAGRAM_MIN_TEXT, halo: PAPER }));
     }
@@ -615,8 +662,9 @@ function stationsSvg(data: NetworkDiagramData): string {
   return discs.join('') + labels.join('');
 }
 
-function streetLabelsSvg(): string {
-  return STREET_LABELS.map(({ edge, text: content, t = 0.5, right = false }) => {
+function streetLabelsSvg(data: NetworkDiagramData): string {
+  const edges = visibleEdges(data);
+  return STREET_LABELS.filter((l) => edges.has(l.edge)).map(({ edge, text: content, t = 0.5, right = false }) => {
     const [a, b] = edge.split('|');
     const pts = edgeGridPoints(a, b).map(at);
     // El segmento más largo del tramo lleva el nombre.
@@ -670,8 +718,8 @@ function header(): string {
     '</g>';
   return (
     `<rect width="${W}" height="${fmt(TOP * U)}" fill="${PAPER}"/>` +
-    text(x0, 54, 'Red de transporte público\ndel Gran Concepción', { size: 36, weight: 700 }) +
-    text(x0, 128, 'Plano esquemático: Biotrén, corredores de micros urbanas e interurbanos', { size: 19, fill: MUTED }) +
+    text(x0, 54, DIAGRAM_VIEWS[view].title, { size: 36, weight: 700 }) +
+    text(x0, 128, SUBTITLES[view], { size: 19, fill: MUTED }) +
     logo +
     text(W - x0, ly + h + 26, 'Visor ciudadano', { size: 18, fill: MUTED, anchor: 'end' })
   );
@@ -702,40 +750,56 @@ function legendSvg(data: NetworkDiagramData): string {
   };
   const sampleX = x0 + 50;
 
-  heading('Biotrén');
-  for (const line of ['L1', 'L2'] as const) {
-    const stations = data.biotren[line];
-    const b = badge(x0, y - 6, line, BIOTREN_IDENTITY[line]);
-    parts.push(b.svg, text(x0 + 50, y, `${stations[0]} a\n${stations[stations.length - 1]}`, { size: DIAGRAM_MIN_TEXT }));
-    y += row + DIAGRAM_MIN_TEXT * 1.15;
-  }
-  parts.push(
-    `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
-    text(sampleX, y, 'Estación', { size: DIAGRAM_MIN_TEXT }),
-  );
-  y += row;
-  parts.push(
-    `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>`,
-    `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${PAPER}" stroke-width="5" stroke-linecap="round"/>`,
-    `<circle cx="${fmt(x0 + 4)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
-    `<circle cx="${fmt(x0 + 32)}" cy="${fmt(y - 6)}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`,
-    text(sampleX, y, 'Combinación con micros', { size: DIAGRAM_MIN_TEXT }),
-  );
-  y += row * 1.6;
-
-  heading('Micros urbanas');
-  parts.push(text(x0, y - 4, 'Recorridos que pasan por el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
-  y += row;
-  for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
-    parts.push(pipeSample(x0 + 6, y - 6, 30, t.width), text(sampleX, y, t.label, { size: DIAGRAM_MIN_TEXT }));
+  if (showsBiotren()) {
+    heading('Biotrén');
+    for (const line of ['L1', 'L2'] as const) {
+      const stations = data.biotren[line];
+      const b = badge(x0, y - 6, line, BIOTREN_IDENTITY[line]);
+      parts.push(b.svg, text(x0 + 50, y, `${stations[0]} a\n${stations[stations.length - 1]}`, { size: DIAGRAM_MIN_TEXT }));
+      y += row + DIAGRAM_MIN_TEXT * 1.15;
+    }
+    parts.push(
+      `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
+      text(sampleX, y, 'Estación', { size: DIAGRAM_MIN_TEXT }),
+    );
     y += row;
+    if (view === 'red') {
+      parts.push(
+        `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>`,
+        `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${PAPER}" stroke-width="5" stroke-linecap="round"/>`,
+        `<circle cx="${fmt(x0 + 4)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
+        `<circle cx="${fmt(x0 + 32)}" cy="${fmt(y - 6)}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`,
+        text(sampleX, y, 'Combinación con micros', { size: DIAGRAM_MIN_TEXT }),
+      );
+      y += row;
+    }
+    y += row * 0.6;
   }
-  parts.push(
-    `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`,
-    text(sampleX, y, 'Lugar clave', { size: DIAGRAM_MIN_TEXT }),
-  );
-  y += row * 1.6;
 
+  if (showsCorridors()) {
+    heading('Micros urbanas');
+    parts.push(text(x0, y - 4, 'Recorridos que pasan por el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
+    y += row;
+    for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
+      parts.push(pipeSample(x0 + 6, y - 6, 30, t.width), text(sampleX, y, t.label, { size: DIAGRAM_MIN_TEXT }));
+      y += row;
+    }
+  }
+  const place = () => {
+    parts.push(
+      `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`,
+      text(sampleX, y, 'Lugar clave', { size: DIAGRAM_MIN_TEXT }),
+    );
+  };
+  if (showsCorridors()) {
+    place();
+    y += row * 1.6;
+  }
+
+  if (!showsInterurban()) {
+    if (scene) scene.legendBottom = y - row * 1.6 + DIAGRAM_MIN_TEXT * 0.3;
+    return parts.join('');
+  }
   heading('Interurbanos');
   const right = W - 3 * U;
   for (const net of sortedNetworks(data)) {
@@ -754,8 +818,35 @@ function legendSvg(data: NetworkDiagramData): string {
     parts.push(text(x + 6 * Number(x > x0), y, destination, { size: DIAGRAM_MIN_TEXT }));
     y += row * 1.25;
   }
+  if (!showsCorridors()) {
+    // Sin micros urbanas, el lugar clave va al final, después de los interurbanos.
+    place();
+    y += row * 1.25;
+  }
   if (scene) scene.legendBottom = y - row * 1.25 + DIAGRAM_MIN_TEXT * 0.3;
   return parts.join('');
+}
+
+function footerText(data: NetworkDiagramData, version: string): string {
+  const osm = '(© colaboradores de OpenStreetMap)';
+  if (view === 'biotren') {
+    return (
+      `Fuente: estaciones del Biotrén, costa y río de OpenStreetMap ${osm}. Plano esquemático, sin escala:\n` +
+      'el trazado de las líneas es aproximado. Horarios y llegadas de cada estación en conce.patagua.dev'
+    );
+  }
+  if (view === 'interurbanos') {
+    return (
+      `Fuente: GTFS oficial de la DTPR (versión del ${version}), costa y río de OpenStreetMap ${osm}.\n` +
+      'Plano esquemático, sin escala: cada línea une los lugares clave por donde pasan sus recorridos.\n' +
+      'Detalle de cada recorrido, horarios y llegadas en conce.patagua.dev'
+    );
+  }
+  const what = view === 'red' ? 'estaciones del Biotrén y costa\nde OpenStreetMap' : 'costa y río\nde OpenStreetMap';
+  return (
+    `Fuente: GTFS oficial de la DTPR (versión del ${version}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
+    'urbanos o más entre lugares clave. Detalle de cada línea, horarios y llegadas en conce.patagua.dev'
+  );
 }
 
 function footer(data: NetworkDiagramData): string {
@@ -765,19 +856,12 @@ function footer(data: NetworkDiagramData): string {
   return (
     `<rect y="${fmt(BOTTOM * U)}" width="${W}" height="${fmt(H - BOTTOM * U)}" fill="${PAPER}"/>` +
     `<path d="M${3 * U} ${fmt(BOTTOM * U + 4)}H${W - 3 * U}" stroke="#e4e4e7" stroke-width="1.5"/>` +
-    text(
-      3 * U,
-      y,
-      `Fuente: GTFS oficial de la DTPR (versión del ${version}; ${data.urbanRoutes} recorridos urbanos), estaciones del Biotrén y costa\n` +
-        `de OpenStreetMap (© colaboradores de OpenStreetMap). Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
-        'urbanos o más entre lugares clave. Detalle de cada línea, horarios y llegadas en conce.patagua.dev',
-      { size: DIAGRAM_MIN_TEXT, fill: MUTED },
-    )
+    text(3 * U, y, footerText(data, version), { size: DIAGRAM_MIN_TEXT, fill: MUTED })
   );
 }
 
-function landmarksSvg(): string {
-  return LANDMARKS.map((l) => {
+function landmarksSvg(nodes: Set<string>): string {
+  return LANDMARKS.filter((l) => !l.near || nodes.has(l.near)).map((l) => {
     const [x, y] = at(l.xy);
     return text(x, y, l.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: l.anchor ?? 'middle', halo: PAPER });
   }).join('');
@@ -820,6 +904,7 @@ function terminiSvg(data: NetworkDiagramData): string {
 
 /** Insignias L1 y L2 sobre la línea, donde no hay estaciones cerca. */
 function biotrenBadgesSvg(): string {
+  if (!showsBiotren()) return '';
   return BIOTREN_BADGES.map(({ line, xy }) => {
     const [x, y] = at(xy);
     const w = 2 * DIAGRAM_MIN_TEXT * 0.6 + DIAGRAM_MIN_TEXT * 0.9;
@@ -828,43 +913,60 @@ function biotrenBadgesSvg(): string {
 }
 
 /** Texto alternativo del afiche. */
-export function networkDiagramAlt(data: NetworkDiagramData): string {
+export function networkDiagramAlt(data: NetworkDiagramData, v: DiagramView = 'red'): string {
+  const n = data.biotren;
+  if (v === 'biotren') {
+    return `Plano esquemático del Biotrén del Gran Concepción: L1 ${n.L1[0]} – ${n.L1[n.L1.length - 1]} (${n.L1.length} estaciones) y L2 ${n.L2[0]} – ${n.L2[n.L2.length - 1]} (${n.L2.length} estaciones).`;
+  }
+  if (v === 'urbanos') return `Plano esquemático de las micros urbanas del Gran Concepción: ${data.corridors.length} tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave.`;
+  if (v === 'interurbanos') {
+    return `Plano esquemático de los interurbanos del Gran Concepción: ${sortedNetworks(data)
+      .map((net) => `${net.codes.join(', ')} ${networkDestination(net)}`)
+      .join('; ')}.`;
+  }
   return `Plano esquemático de la red de transporte público del Gran Concepción: Biotrén (L1 ${data.biotren.L1[0]} – ${data.biotren.L1[data.biotren.L1.length - 1]}, L2 ${data.biotren.L2[0]} – ${data.biotren.L2[data.biotren.L2.length - 1]}), ${data.corridors.length} tramos de micros urbanas e interurbanos a Tomé, Lota y Santa Juana.`;
 }
 
 /** Lo dibujado con su geometría: rótulos, trazos y discos (para las pruebas). */
-export function networkDiagramScene(data: NetworkDiagramData): Scene {
+export function networkDiagramScene(data: NetworkDiagramData, v: DiagramView = 'red'): Scene {
   scene = { labels: [], strokes: [], discs: [], legendBottom: 0 };
   try {
-    networkDiagramSvg(data);
+    networkDiagramSvg(data, v);
     return scene;
   } finally {
     scene = null;
   }
 }
 
-export function networkDiagramSvg(data: NetworkDiagramData): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(networkDiagramAlt(data))}" font-family='${SANS}'>` +
-    `<rect width="${W}" height="${H}" fill="${PAPER}"/>` +
-    waterSvg() +
-    corridorsSvg(data) +
-    interurbanSvg(data) +
-    biotrenSvg(data) +
-    `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
-    areasSvg() +
-    biotrenBadgesSvg() +
-    bridgeMarkersSvg() +
-    streetLabelsSvg() +
-    landmarksSvg() +
-    bridgeKeySvg() +
-    northArrowSvg() +
-    stationsSvg(data) +
-    nodesSvg(data) +
-    terminiSvg(data) +
-    header() +
-    legendSvg(data) +
-    footer(data) +
-    '</svg>'
-  );
+export function networkDiagramSvg(all: NetworkDiagramData, v: DiagramView = 'red'): string {
+  view = v;
+  try {
+    const data = viewData(all);
+    const nodes = visibleNodes(data);
+    return (
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(networkDiagramAlt(all, v))}" font-family='${SANS}'>` +
+      `<rect width="${W}" height="${H}" fill="${PAPER}"/>` +
+      waterSvg() +
+      corridorsSvg(data) +
+      interurbanSvg(data) +
+      biotrenSvg(data) +
+      `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
+      areasSvg(nodes) +
+      biotrenBadgesSvg() +
+      bridgeMarkersSvg() +
+      streetLabelsSvg(data) +
+      landmarksSvg(nodes) +
+      bridgeKeySvg() +
+      northArrowSvg() +
+      stationsSvg(data) +
+      nodesSvg(data, nodes) +
+      terminiSvg(data) +
+      header() +
+      legendSvg(data) +
+      footer(data) +
+      '</svg>'
+    );
+  } finally {
+    view = 'red';
+  }
 }
