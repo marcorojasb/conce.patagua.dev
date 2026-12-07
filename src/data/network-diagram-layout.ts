@@ -39,11 +39,55 @@ export interface DiagramNodeLayout extends DiagramPlace {
   labelAt?: GridPoint;
   /** Cruce sin rótulo ni disco: solo junta tramos. */
   junction?: boolean;
+  /**
+   * Lugar que se dibuja como un área (el centro de Concepción): un rectángulo
+   * con su nombre adentro, en vez de un disco. Cada tramo llega por `ports`
+   * (clave: el otro lugar), un punto adentro del rectángulo donde ese tramo
+   * entra de verdad (o una estación del Biotrén, por su nombre); el
+   * rectángulo tapa la punta. `streets`: nombres de las calles de sus
+   * bordes, escritos por dentro (centro de la línea base).
+   */
+  area?: {
+    rect: readonly [number, number, number, number];
+    ports: Readonly<Record<string, GridPoint>>;
+    streets: ReadonlyArray<{ text: string; xy: GridPoint }>;
+  };
 }
 
 export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Concepción
-  { id: 'centro', name: 'Concepción\ncentro', at: [-36.827, -73.0505], radius: 550, xy: [50, 58], label: 'se', labelOffset: [0.3, 0.3] },
+  // El centro es un damero: no un punto. Se dibuja como el rectángulo entre
+  // Los Carrera, Prat, Chacabuco y Paicaví (girado como todo el plano, que
+  // lleva la línea del tren en vertical), con cada corredor entrando por
+  // donde entra de verdad: 21 de Mayo por Prat al poniente, junto a la
+  // estación del Biotrén; Paicaví, Andalién, el camino a Penco y Collao por
+  // la esquina de Paicaví con Los Carrera; Llacolén y Pedro de Valdivia por
+  // el sur poniente.
+  {
+    id: 'centro',
+    name: 'Concepción\ncentro',
+    at: [-36.827, -73.0505],
+    radius: 550,
+    xy: [46, 61.4],
+    label: 's',
+    labelAt: [46, 61.1],
+    area: {
+      rect: [40.5, 57.5, 51.5, 65],
+      ports: {
+        'lorenzo-arenas': [42, 58],
+        trebol: [50, 58],
+        aeropuerto: [50, 58],
+        'camino-penco': [50, 58],
+        collao: [50, 58],
+        'san-pedro': [41, 64],
+        chiguayante: [47, 64],
+        // La estación del Biotrén, al poniente de Prat.
+        Concepción: [42, 61],
+      },
+      // Entre la entrada de 21 de Mayo y la de Paicaví.
+      streets: [{ text: 'Los Carrera', xy: [45.5, 59.2] }],
+    },
+  },
   { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [33, 49], label: 'e' },
   { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's', labelOffset: [-0.6, 0] },
   { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [60, 58], label: 'n' },
@@ -100,7 +144,6 @@ export const EXTRA_EDGES: readonly string[] = ['talcahuano|tumbes', 'hualpencill
  * solo quiebre: primero en diagonal y después recto.
  */
 export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
-  'centro|lorenzo-arenas': [[42, 58]],
   'condores|trebol': [[37, 40]],
   'centro|trebol': [[42, 50]],
   'aeropuerto|centro': [[50, 41]],
@@ -108,10 +151,9 @@ export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'colon-hualpen|lorenzo-arenas': [[29, 45]],
   'colon-hualpen|condores': [[29, 42], [31, 42]],
   'hualpencillo|lorenzo-arenas': [[20, 49], [24, 53], [33, 53]],
-  'centro|san-pedro': [[44, 64]],
   'diagonal|san-pedro-costa': [[22, 69]],
   'michaihue|san-pedro-costa': [[9, 69], [11, 71]],
-  'centro|chiguayante': [[50, 62]],
+  'centro|chiguayante': [[47, 65]],
   'hualqui|leonera': [[41, 90]],
   'lorenzo-arenas|san-pedro': [[33, 53], [25, 53], [25, 64]],
   'diagonal|lorenzo-arenas': [[25, 64], [25, 53], [33, 53]],
@@ -173,6 +215,7 @@ export const BIOTREN_BENDS: Record<string, readonly GridPoint[]> = {
 /** Combinaciones: un lugar clave junto a una estación, unidos por un trazo corto. */
 export const INTERCHANGES: ReadonlyArray<{ node: string; station: string }> = [
   { node: 'lorenzo-arenas', station: 'Lorenzo Arenas' },
+  { node: 'centro', station: 'Concepción' },
   { node: 'condores', station: 'Los Cóndores' },
   { node: 'higueras', station: 'Higueras' },
   { node: 'talcahuano', station: 'Mercado de Talcahuano' },
@@ -279,7 +322,7 @@ export const WATER: WaterLayout = {
 export const LANDMARKS: ReadonlyArray<{ text: string; xy: GridPoint; anchor?: 'start' | 'middle' }> = [
   // El terminal de buses interurbanos queda en Collao, junto al estadio.
   { text: 'Terminal de buses', xy: [62.4, 56.3], anchor: 'start' },
-  { text: 'Universidad de\nConcepción', xy: [56, 64.4] },
+  { text: 'Universidad de\nConcepción', xy: [56.6, 64.6] },
   { text: 'Península\nde Tumbes', xy: [29.5, 19] },
   { text: 'Península\nde Hualpén', xy: [13.5, 50.5] },
 ];
@@ -290,9 +333,14 @@ export const BRIDGE_KEY: GridPoint = [50.3, 68];
 /** Flecha del norte, en el mar (centro de la flecha). */
 export const NORTH_ARROW: GridPoint = [4, 15];
 
-/** Nombres de calles y rutas sobre un tramo (clave de edgeKey), a la altura `t` del tramo. */
-export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number }> = [
-  { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.36 },
+/**
+ * Nombres de calles y rutas sobre un tramo (clave de edgeKey), a la altura `t`
+ * de su segmento más largo; a la izquierda del sentido de lectura, o a la
+ * derecha con `right`.
+ */
+export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number; right?: boolean }> = [
+  // Del lado del oriente: al poniente están la L1 y el centro.
+  { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.33, right: true },
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
   { edge: 'condores|trebol', text: 'Autopista', t: 0.33 },
   { edge: 'centro|trebol', text: 'Paicaví', t: 0.5 },

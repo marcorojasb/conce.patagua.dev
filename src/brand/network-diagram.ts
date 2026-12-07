@@ -124,8 +124,8 @@ function station(name: string) {
 export function edgeGridPoints(a: string, b: string): GridPoint[] {
   const forward = a < b;
   const key = forward ? `${a}|${b}` : `${b}|${a}`;
-  const pa = node(a).xy;
-  const pb = node(b).xy;
+  const pa = endpoint(a, b);
+  const pb = endpoint(b, a);
   const bends = EDGE_BENDS[key];
   if (bends) return [pa, ...(forward ? bends : [...bends].reverse()), pb];
   return autoBend(pa, pb);
@@ -138,6 +138,12 @@ function autoBend(pa: GridPoint, pb: GridPoint): GridPoint[] {
   if (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) return [pa, pb];
   const d = Math.min(Math.abs(dx), Math.abs(dy));
   return [pa, [pa[0] + Math.sign(dx) * d, pa[1] + Math.sign(dy) * d], pb];
+}
+
+/** Dónde llega a un lugar el tramo que viene de `other`: su disco o, en un área, la entrada de ese tramo. */
+function endpoint(id: string, other: string): GridPoint {
+  const n = node(id);
+  return n.area?.ports[other] ?? n.xy;
 }
 
 /** Puntos de grilla de una línea del Biotrén, de la primera estación a la última. */
@@ -217,6 +223,54 @@ interface Scene {
 }
 
 let scene: Scene | null = null;
+
+const AREAS = DIAGRAM_NODES.filter((n) => n.area).map((n) => n.area!.rect.map((v) => v * U) as [number, number, number, number]);
+
+/** Lo que queda de un trazo fuera de las áreas (que lo tapan), en pedazos. */
+function outsideAreas(points: Array<[number, number]>): Array<Array<[number, number]>> {
+  let pieces: Array<Array<[number, number]>> = [points];
+  for (const [x0, y0, x1, y1] of AREAS) {
+    const next: Array<Array<[number, number]>> = [];
+    const flush = (piece: Array<[number, number]>) => {
+      if (piece.length > 1) next.push(piece);
+    };
+    for (const piece of pieces) {
+      let current: Array<[number, number]> = [];
+      for (let i = 1; i < piece.length; i++) {
+        const [p, q] = [piece[i - 1], piece[i]];
+        const d = [q[0] - p[0], q[1] - p[1]];
+        // Liang–Barsky: la parte de pq dentro del rectángulo va de tIn a tOut.
+        let [tIn, tOut] = [0, 1];
+        for (const [pk, qk] of [[-d[0], p[0] - x0], [d[0], x1 - p[0]], [-d[1], p[1] - y0], [d[1], y1 - p[1]]]) {
+          if (pk === 0) {
+            if (qk <= 0) [tIn, tOut] = [1, 0];
+          } else if (pk < 0) tIn = Math.max(tIn, qk / pk);
+          else tOut = Math.min(tOut, qk / pk);
+        }
+        const point = (t: number): [number, number] => [p[0] + d[0] * t, p[1] + d[1] * t];
+        if (tIn >= tOut) {
+          if (current.length === 0) current.push(p);
+          current.push(q);
+          continue;
+        }
+        if (tIn > 0) {
+          if (current.length === 0) current.push(p);
+          current.push(point(tIn));
+        }
+        flush(current);
+        current = tOut < 1 ? [point(tOut), q] : [];
+      }
+      flush(current);
+    }
+    pieces = next;
+  }
+  return pieces;
+}
+
+function pushStroke(what: string, points: Array<[number, number]>, width: number) {
+  if (!scene) return;
+  for (const piece of outsideAreas(points)) scene.strokes.push({ what, points: piece, width });
+}
 
 // --- Texto -------------------------------------------------------------------
 
@@ -328,6 +382,26 @@ const BRIDGE_DECK = 6;
 const BRIDGE_DECK_OVERHANG = 4;
 const BRIDGE_MARKER_R = 10;
 
+/**
+ * Lugares que son un área (el centro): un rectángulo de papel con borde de
+ * lugar clave, encima de las puntas de los tramos que llegan, con las calles
+ * de sus bordes por dentro. El nombre va con los demás lugares (nodesSvg).
+ */
+function areasSvg(): string {
+  return DIAGRAM_NODES.filter((n) => n.area)
+    .map((n) => {
+      const [x0, y0, x1, y1] = n.area!.rect.map((v) => v * U);
+      const corners: Array<[number, number]> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+      scene?.strokes.push({ what: `borde ${n.id}`, points: corners, width: 2.5 });
+      const streets = n.area!.streets.map((st) => {
+        const [x, y] = at(st.xy);
+        return text(x, y, st.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
+      });
+      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="12" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
+    })
+    .join('');
+}
+
 /** Número de un puente: un disco del color de los rótulos del agua. */
 function bridgeMarker(x: number, y: number, n: number): string {
   return (
@@ -370,7 +444,7 @@ function corridorsSvg(data: NetworkDiagramData): string {
     const [a, b] = c.edge.split('|');
     const points = edgeGridPoints(a, b).map(at);
     const w = pipeWidth(c.codes.length);
-    scene?.strokes.push({ what: `tramo ${c.edge}`, points, width: w + 2 * PIPE_CASING });
+    pushStroke(`tramo ${c.edge}`, points, w + 2 * PIPE_CASING);
     return { d: pathOf(points), w };
   });
   const casing = items.map((i) => `<path d="${i.d}" stroke-width="${fmt(i.w + 2 * PIPE_CASING)}"/>`).join('');
@@ -392,6 +466,9 @@ function pathGridPoints(places: readonly string[]): GridPoint[] {
   const points: GridPoint[] = [];
   for (let i = 1; i < places.length; i++) {
     const edge = edgeGridPoints(places[i - 1], places[i]);
+    const last = points[points.length - 1];
+    // Al cruzar un área se llega por una entrada y se sale por otra: se unen por adentro (queda tapado).
+    if (last && (last[0] !== edge[0][0] || last[1] !== edge[0][1])) points.push(...autoBend(last, edge[0]).slice(1));
     points.push(...(i === 1 ? edge : edge.slice(1)));
   }
   return points;
@@ -431,7 +508,7 @@ function interurbanSvg(data: NetworkDiagramData): string {
         segments.push({ from: at(pts[i - 1]), to: at(pts[i]), offset: forward ? canonical : -canonical });
       }
       const line = offsetPolyline(segments);
-      scene?.strokes.push({ what: `interurbano ${net.codes.join(' ')}`, points: line, width: INTERURBAN_WIDTH });
+      pushStroke(`interurbano ${net.codes.join(' ')}`, line, INTERURBAN_WIDTH);
       paths.push(`<path d="${pathOf(line)}"/>`);
     }
     groups.push(`<g stroke="${networkColor(net.codes)}">${paths.join('')}</g>`);
@@ -456,8 +533,8 @@ function biotrenSvg(data: NetworkDiagramData): string {
 
 function interchangesSvg(): string {
   return INTERCHANGES.map(({ node: id, station: name }) => {
-    const points = [at(node(id).xy), at(station(name).xy)];
-    scene?.strokes.push({ what: `combinación ${id}`, points, width: 10 });
+    const points = [at(endpoint(id, name)), at(station(name).xy)];
+    pushStroke(`combinación ${id}`, points, 10);
     const d = pathOf(points);
     return `<path d="${d}" stroke="${INK}" stroke-width="10"/><path d="${d}" stroke="${PAPER}" stroke-width="5"/>`;
   }).join('');
@@ -491,6 +568,12 @@ function nodesSvg(data: NetworkDiagramData): string {
   for (const n of DIAGRAM_NODES) {
     if (n.junction) continue;
     const p = at(n.xy);
+    if (n.area) {
+      // El área ya está dibujada (centroAreaSvg): solo el nombre, adentro.
+      const [x, y] = at(n.labelAt ?? n.xy);
+      labels.push(text(x, y, n.name, { ...placeStyle(n.id), anchor: 'middle' }));
+      continue;
+    }
     scene?.discs.push({ what: n.id, at: p, r: 7.75 });
     discs.push(`<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`);
     if (merged.has(n.id)) continue;
@@ -524,6 +607,7 @@ function stationsSvg(data: NetworkDiagramData): string {
           : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY[line]}" stroke-width="2.5"/>`,
       );
       const place = merged.get(name);
+      if (INTERCHANGES.some((c) => c.station === name && node(c.node).area)) continue;
       const content = STATION_LABEL_TEXT[name] ?? name;
       labels.push(sideLabel(p, s.label, content, 10, place ? placeStyle(place) : { size: DIAGRAM_MIN_TEXT, halo: PAPER }));
     }
@@ -532,7 +616,7 @@ function stationsSvg(data: NetworkDiagramData): string {
 }
 
 function streetLabelsSvg(): string {
-  return STREET_LABELS.map(({ edge, text: content, t = 0.5 }) => {
+  return STREET_LABELS.map(({ edge, text: content, t = 0.5, right = false }) => {
     const [a, b] = edge.split('|');
     const pts = edgeGridPoints(a, b).map(at);
     // El segmento más largo del tramo lleva el nombre.
@@ -547,9 +631,11 @@ function streetLabelsSvg(): string {
     const x = p[0] + (q[0] - p[0]) * t;
     const y = p[1] + (q[1] - p[1]) * t;
     const r = (angle * Math.PI) / 180;
-    // Al costado del tubo: 18 puntos a la izquierda del sentido de lectura.
-    const ox = Math.sin(r) * 18;
-    const oy = -Math.cos(r) * 18;
+    // Al costado del tubo: la línea base a 18 puntos a la izquierda del sentido de lectura; a la
+    // derecha, la letra entera queda del otro lado, así que la línea base va más lejos.
+    const away = right ? -(18 + DIAGRAM_MIN_TEXT * 0.72) : 18;
+    const ox = Math.sin(r) * away;
+    const oy = -Math.cos(r) * away;
     return text(x + ox, y + oy + 5, content, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', rotate: angle, halo: PAPER });
   }).join('');
 }
@@ -766,6 +852,7 @@ export function networkDiagramSvg(data: NetworkDiagramData): string {
     interurbanSvg(data) +
     biotrenSvg(data) +
     `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
+    areasSvg() +
     biotrenBadgesSvg() +
     bridgeMarkersSvg() +
     streetLabelsSvg() +
