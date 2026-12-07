@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { WikiLinkButton } from '@/components/wiki-link';
 import type { TerminalDetailSheetProps } from '@/types/ui-contracts';
 
@@ -14,7 +15,7 @@ const TERMINAL_EYEBROW = (
   </>
 );
 
-export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetailSheetProps) {
+export function TerminalDetailSheet({ chrome, terminal, onFocus, onPlanFrom, onPlanTo }: TerminalDetailSheetProps) {
   // IDs del dataset son `osm-node-…` o `osm-way-…`; el deep-link OSM
   // debe respetar el tipo del elemento, no asumir siempre node.
   const osmElement = terminal.id.startsWith('osm-way-') ? 'way' : 'node';
@@ -31,7 +32,8 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus }: TerminalDetai
         </span>
       }
       actions={
-        <div className="flex flex-wrap gap-1.5">
+        <div className={PLACE_ACTIONS_ROW}>
+          <PlanHereButtons point={terminal} place="esta terminal" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
           <Button size="sm" variant="outline" onClick={onFocus}>
             <Crosshair className="size-3.5" />
             Centrar en el mapa

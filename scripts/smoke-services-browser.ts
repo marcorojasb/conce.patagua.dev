@@ -337,6 +337,21 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
   }),
 );
 
+step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planificador', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const input = await openPalette(page);
+    await input.fill('salas ohiggins');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: "O'Higgins esq. Salas" }).first(), 'stop found without the apostrophe and in any order');
+    await input.fill('clinica biobio');
+    await visible(page.locator('[cmdk-group-heading]', { hasText: 'Lugares' }), 'palette places for "clinica biobio"');
+    await page.locator('[cmdk-item]').filter({ hasText: 'Clínica Biobío' }).first().click();
+    await surfaceWith(page, /Clínica Biobío/, 'place sheet from the palette');
+    await page.getByRole('button', { name: UI.goHere }).click();
+    await waitForUrl(page, (u) => param(u, 'panel') === 'planificador' && param(u, 'b') != null, 'Expected the planner with B after «Ir hasta aquí»');
+    await waitForBody(page, /Cerca de Clínica Biobío/, 'B named after the place');
+  }),
+);
+
 step('S2 enlaces a recorridos: id, variante y sentido', () =>
   withSession({}, async ({ page }) => {
     await goto(page, '/?route=gtfs-route-833');

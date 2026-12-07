@@ -234,7 +234,7 @@ function MembershipChips({ onMap, hiddenByFilter }: { onMap: boolean; hiddenByFi
   );
 }
 
-/** Imagen para compartir, wiki y reportar: secundarios, como íconos junto a la "×". */
+/** Compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
 function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
@@ -243,12 +243,12 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         size="icon"
         variant="ghost"
         className="text-muted-foreground hover:text-foreground"
-        title="Imagen para compartir"
+        title="Compartir: enlace o imagen para redes"
         onClick={onShare}
         data-route-share
       >
         <Share2 className="size-[18px]" aria-hidden />
-        <span className="sr-only">Imagen para compartir</span>
+        <span className="sr-only">Compartir</span>
       </Button>
       <WikiLinkButton kind="route" code={code} iconOnly />
       <Button
