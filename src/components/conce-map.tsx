@@ -399,6 +399,11 @@ function canvasTolerance(): number {
   return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 8 : 3;
 }
 
+// En línea y no con clases: al iniciar, Leaflet le pone position: relative al
+// contenedor si no lo ve absolute (_initLayout), y si la hoja de estilos aún no
+// se aplicó (pasó en WebKit) el mapa queda con alto 0 dentro de <main>.
+const MAP_BOX = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
+
 export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
   // Lo dibujado bajo el dedo gana sobre lo de más arriba (canvas-hit.ts).
   const [renderer] = useState(() => hitCanvas({ tolerance: canvasTolerance() }));
@@ -413,7 +418,7 @@ export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
       attributionControl
       preferCanvas
       renderer={renderer}
-      className="absolute inset-0"
+      style={MAP_BOX}
     >
       <BasemapLayer theme={props.theme} traffic={props.layers.traffic} />
       <ZoomControl position="bottomright" zoomInTitle="Acercar el mapa" zoomOutTitle="Alejar el mapa" />

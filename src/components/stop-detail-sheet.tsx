@@ -456,8 +456,7 @@ function FrequencyBlock({
       <section aria-label="Programa por hora">
         {label}
         <Notice>
-          Sin frecuencia por hora: los recorridos de este paradero no traen horario en el GTFS
-          oficial de la DTPR.
+          Sin frecuencia por hora: los recorridos de este paradero no traen horario.
         </Notice>
       </section>
     );
@@ -469,14 +468,12 @@ function FrequencyBlock({
       {label}
       <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
-      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        {fromSources
-          ? `Según el programa de la DTPR y, hoy en la ${lines}, la lista del operador: muestra a qué horas hay servicio, no cuántas micros pasan.`
-          : 'Según el programa de la DTPR: muestra a qué horas hay servicio, no cuántas micros pasan.'}
-        {listed.length > 0 &&
-          !fromSources &&
-          ` Hoy la ${lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.`}
-      </p>
+      {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
+      {listed.length > 0 && !fromSources && (
+        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+          Hoy la {lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.
+        </p>
+      )}
     </section>
   );
 }
