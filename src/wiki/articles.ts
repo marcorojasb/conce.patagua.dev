@@ -134,6 +134,15 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/micros-urbanas-gran-concepcion')),
   },
   {
+    slug: 'plano-red-gran-concepcion',
+    title: 'Plano esquemático de la red',
+    summary:
+      'La red del Gran Concepción en una hoja: Biotrén, los corredores con más micros urbanas e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS. Para ver en línea o descargar en PDF, PNG y SVG.',
+    section: 'urbanos',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/plano-red-gran-concepcion')),
+  },
+  {
     slug: 'biotren',
     title: 'Biotrén',
     summary:

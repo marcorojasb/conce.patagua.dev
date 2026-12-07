@@ -1,0 +1,238 @@
+// Trazado del plano esquemático de la red (/wiki/plano-red-gran-concepcion):
+// dónde va cada lugar clave y cada estación en una grilla, con tramos solo a
+// 0, 45 y 90 grados. Esto es lo dibujado a mano; qué tramos se dibujan y
+// cuántos recorridos urbanos lleva cada uno sale del GTFS
+// (scripts/build-network-diagram.ts → network-diagram.generated.ts).
+//
+// Coordenadas `xy` en unidades de grilla (DIAGRAM_UNIT puntos). `at` y
+// `radius` son el lugar real: un recorrido cuyo trazado pasa a menos de
+// `radius` metros de `at` pasa por ese lugar. La costa y el río son
+// referencias, también a 45 grados, no un mapa.
+
+import type { DiagramPlace } from '@/lib/network-diagram-edges';
+
+/** Afiche A2 vertical (420 × 594 mm) en puntos. */
+export const DIAGRAM_SIZE = { width: 1190, height: 1684 } as const;
+export const DIAGRAM_UNIT = 14;
+/** Franja del título arriba y de la fuente abajo, en unidades: el mapa va entre las dos. */
+export const TOP = 10;
+export const BOTTOM = 111;
+/** Esquina de arriba a la izquierda de la leyenda, en tierra al este de Hualqui. */
+export const LEGEND: GridPoint = [62, 68];
+/** Insignias L1 y L2 sobre la línea, lejos de las estaciones. */
+export const BIOTREN_BADGES: ReadonlyArray<{ line: 'L1' | 'L2'; xy: GridPoint }> = [
+  { line: 'L1', xy: [30, 31] },
+  { line: 'L1', xy: [39, 64.5] },
+  { line: 'L2', xy: [17, 80] },
+];
+
+export type GridPoint = readonly [number, number];
+export type LabelSide = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+
+export interface DiagramNodeLayout extends DiagramPlace {
+  name: string;
+  xy: GridPoint;
+  label: LabelSide;
+  /** Corrimiento del rótulo, en unidades, cuando el lado solo no alcanza. */
+  labelOffset?: GridPoint;
+  /** Rótulo suelto en este punto (centrado), lejos de los tramos que salen del lugar. */
+  labelAt?: GridPoint;
+  /** Cruce sin rótulo ni disco: solo junta tramos. */
+  junction?: boolean;
+}
+
+export const DIAGRAM_NODES: DiagramNodeLayout[] = [
+  // Concepción
+  { id: 'centro', name: 'Concepción\ncentro', at: [-36.827, -73.0505], radius: 550, xy: [45, 58], label: 'se', labelOffset: [0.3, 0.3] },
+  { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [33, 49], label: 'e' },
+  { id: 'paicavi-bonilla', name: 'Paicaví', at: [-36.7985, -73.0645], radius: 300, xy: [45, 50], label: 'e' },
+  { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's' },
+  { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [55, 58], label: 'n' },
+  { id: 'camino-penco', name: 'Camino a Penco', at: [-36.793, -73.0252], radius: 350, xy: [51, 52], label: 'e', junction: true },
+  { id: 'nonguen', name: 'Nonguén', at: [-36.84, -73.012], radius: 500, xy: [58, 64], label: 'e' },
+  { id: 'palomares', name: 'Palomares', at: [-36.82, -72.99], radius: 700, xy: [63, 58], label: 'e' },
+  // Talcahuano y Hualpén
+  { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e' },
+  { id: 'higueras', name: 'Higueras', at: [-36.741, -73.099], radius: 400, xy: [33, 36], label: 'e' },
+  { id: 'talcahuano', name: 'Talcahuano', at: [-36.716, -73.113], radius: 500, xy: [33, 29], label: 'e' },
+  { id: 'san-vicente', name: 'San Vicente', at: [-36.721, -73.135], radius: 600, xy: [24, 27], label: 'n' },
+  { id: 'tumbes', name: 'Caleta Tumbes', at: [-36.64, -73.1], radius: 900, xy: [33, 15], label: 'w' },
+  { id: 'hualpencillo', name: 'Hualpencillo', at: [-36.782, -73.111], radius: 500, xy: [20, 45], label: 'n' },
+  { id: 'lenga', name: 'Caleta Lenga', at: [-36.767, -73.17], radius: 700, xy: [11, 45], label: 'n' },
+  // Penco y Tomé
+  { id: 'penco', name: 'Penco', at: [-36.74, -72.993], radius: 600, xy: [57, 46], label: 'se' },
+  { id: 'lirquen', name: 'Lirquén', at: [-36.714, -72.977], radius: 600, xy: [61, 42], label: 'e' },
+  { id: 'tome', name: 'Tomé', at: [-36.62, -72.957], radius: 900, xy: [61, 26], label: 'e' },
+  { id: 'dichato', name: 'Dichato', at: [-36.5545, -72.9397], radius: 900, xy: [61, 15], label: 'e' },
+  // Chiguayante y Hualqui
+  { id: 'chiguayante', name: 'Chiguayante', at: [-36.917, -73.0285], radius: 500, xy: [36, 75], label: 'e' },
+  { id: 'leonera', name: 'La Leonera', at: [-36.95, -73.013], radius: 500, xy: [36, 84], label: 'e' },
+  { id: 'hualqui', name: 'Hualqui', at: [-36.974, -72.933], radius: 800, xy: [53, 89], label: 'e' },
+  // San Pedro de la Paz
+  { id: 'san-pedro', name: 'San Pedro\nde la Paz', at: [-36.8392, -73.0905], radius: 350, xy: [29, 63], label: 's', labelAt: [26.4, 66] },
+  { id: 'diagonal', name: 'Diagonal Bío-Bío', at: [-36.837, -73.117], radius: 400, xy: [22, 63], label: 's' },
+  { id: 'michaihue', name: 'Michaihue', at: [-36.844, -73.142], radius: 600, xy: [9, 63], label: 'n' },
+  { id: 'san-pedro-costa', name: 'San Pedro\nde la Costa', at: [-36.856, -73.13], radius: 500, xy: [20, 70], label: 'se' },
+  // Ruta 160
+  { id: 'lomas-coloradas', name: 'Lomas Coloradas', at: [-36.882, -73.139], radius: 600, xy: [20, 74.5], label: 'e' },
+  { id: 'coronel', name: 'Coronel', at: [-37.025, -73.15], radius: 1200, xy: [20, 97.5], label: 'e' },
+  { id: 'lota', name: 'Lota', at: [-37.088, -73.16], radius: 1200, xy: [20, 105], label: 'w' },
+  { id: 'santa-juana', name: 'Santa Juana', at: [-37.174, -72.938], radius: 1500, xy: [47, 104], label: 's' },
+];
+
+/**
+ * Tramos de micros urbanas con menos recorridos que esto no se dibujan: el
+ * plano muestra los corredores. Los de EXTRA_EDGES sí, porque llegan a un
+ * lugar que si no quedaría suelto.
+ */
+export const MIN_CORRIDOR_ROUTES = 4;
+export const EXTRA_EDGES: readonly string[] = ['talcahuano|tumbes', 'hualpencillo|lenga'];
+
+/**
+ * Quiebres de un tramo, de su primer lugar al segundo en el orden de la clave
+ * (edgeKey: alfabético). Sin quiebres, el tramo va recto si puede o con un
+ * solo quiebre: primero en diagonal y después recto.
+ */
+export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
+  'centro|lorenzo-arenas': [[42, 58]],
+  'condores|paicavi-bonilla': [[35, 40]],
+  'collao|nonguen': [[58, 61]],
+  'colon-hualpen|lorenzo-arenas': [[29, 45]],
+  'colon-hualpen|condores': [[29, 42], [31, 42]],
+  'hualpencillo|lorenzo-arenas': [[20, 49], [24, 53], [33, 53]],
+  'centro|san-pedro': [[40, 63]],
+  'diagonal|san-pedro-costa': [[22, 68]],
+  'michaihue|san-pedro-costa': [[9, 68], [11, 70]],
+  'centro|chiguayante': [[45, 66]],
+  'hualqui|leonera': [[36, 89]],
+  'lorenzo-arenas|san-pedro': [[33, 53], [27, 53], [27, 63]],
+  'diagonal|lorenzo-arenas': [[27, 63], [27, 53], [33, 53]],
+  'san-pedro|santa-juana': [[31, 65], [31, 94], [41, 104]],
+  'san-vicente|talcahuano': [[31, 27]],
+};
+
+export interface BiotrenStationLayout {
+  xy: GridPoint;
+  label: LabelSide;
+}
+
+/** Estaciones por nombre (el de biotren.generated.ts). Concepción es de las dos líneas. */
+export const BIOTREN_STATIONS: Record<string, BiotrenStationLayout> = {
+  'Mercado de Talcahuano': { xy: [30, 29], label: 'w' },
+  'El Arenal': { xy: [30, 33], label: 'w' },
+  Higueras: { xy: [30, 36], label: 'w' },
+  'Los Cóndores': { xy: [30, 40], label: 'w' },
+  'UTF Santa María': { xy: [30, 44], label: 'e' },
+  'Lorenzo Arenas': { xy: [30, 49], label: 'w' },
+  Concepción: { xy: [39, 60], label: 'sw' },
+  Chiguayante: { xy: [39, 75], label: 'e' },
+  'Pedro Medina': { xy: [39, 78], label: 'e' },
+  Manquimávida: { xy: [39, 81], label: 'e' },
+  'La Leonera': { xy: [39, 84], label: 'ne' },
+  Hualqui: { xy: [53, 87], label: 'e' },
+  'Juan Pablo II': { xy: [29, 60], label: 'ne' },
+  'Diagonal Bío-Bío': { xy: [22, 60], label: 'nw' },
+  Alborada: { xy: [17, 65.5], label: 'w' },
+  'Costa Mar': { xy: [17, 68], label: 'w' },
+  'El Parque': { xy: [17, 71.5], label: 'w' },
+  'Lomas Coloradas': { xy: [17, 74.5], label: 'w' },
+  'Cardenal Raúl Silva Henríquez': { xy: [17, 78], label: 'w' },
+  'Hito Galvarino': { xy: [17, 82], label: 'w' },
+  'Los Canelos': { xy: [17, 85.5], label: 'w' },
+  Huinca: { xy: [17, 88.5], label: 'w' },
+  'Cristo Redentor': { xy: [17, 91.5], label: 'w' },
+  'Laguna Quiñenco': { xy: [17, 94.5], label: 'w' },
+  Coronel: { xy: [17, 97.5], label: 'w' },
+};
+
+/** Rótulo de una estación en varias líneas. */
+export const STATION_LABEL_TEXT: Record<string, string> = {
+  'Cardenal Raúl Silva Henríquez': 'Cardenal Raúl\nSilva Henríquez',
+  'Lorenzo Arenas': 'Lorenzo\nArenas',
+  'Mercado de Talcahuano': 'Mercado de\nTalcahuano',
+  'UTF Santa María': 'UTF\nSanta María',
+};
+
+/** Quiebres de cada línea del Biotrén entre dos estaciones seguidas (clave «A>B» en el orden de la línea). */
+export const BIOTREN_BENDS: Record<string, readonly GridPoint[]> = {
+  'Lorenzo Arenas>Concepción': [[30, 51]],
+  'La Leonera>Hualqui': [[42, 87]],
+  'Diagonal Bío-Bío>Alborada': [[21, 60], [17, 64]],
+};
+
+/** Combinaciones: un lugar clave junto a una estación, unidos por un trazo corto. */
+export const INTERCHANGES: ReadonlyArray<{ node: string; station: string }> = [
+  { node: 'lorenzo-arenas', station: 'Lorenzo Arenas' },
+  { node: 'condores', station: 'Los Cóndores' },
+  { node: 'higueras', station: 'Higueras' },
+  { node: 'talcahuano', station: 'Mercado de Talcahuano' },
+  { node: 'chiguayante', station: 'Chiguayante' },
+  { node: 'leonera', station: 'La Leonera' },
+  { node: 'hualqui', station: 'Hualqui' },
+  { node: 'san-pedro', station: 'Juan Pablo II' },
+  { node: 'diagonal', station: 'Diagonal Bío-Bío' },
+  { node: 'lomas-coloradas', station: 'Lomas Coloradas' },
+  { node: 'coronel', station: 'Coronel' },
+];
+
+export interface WaterLayout {
+  /** Mar y bahías: polígonos. */
+  sea: ReadonlyArray<readonly GridPoint[]>;
+  /** Río Biobío: línea central y ancho en unidades. */
+  river: { line: readonly GridPoint[]; width: number };
+  labels: ReadonlyArray<{ text: string; xy: GridPoint; rotate?: number }>;
+}
+
+export const WATER: WaterLayout = {
+  sea: [
+    // Océano Pacífico, bahía de San Vicente y golfo de Arauco, de la península de Tumbes a Lota.
+    [
+      [0, 10],
+      [25, 10],
+      [25, 25],
+      [22, 28],
+      [10, 40],
+      [7, 43],
+      [7, 88],
+      [12, 93],
+      [12, 111],
+      [0, 111],
+    ],
+    // Bahía de Concepción.
+    [
+      [35, 10],
+      [59, 10],
+      [59, 40],
+      [55, 44],
+      [45, 44],
+      [38, 37],
+      [35, 35],
+    ],
+  ],
+  river: {
+    line: [
+      [50, 111],
+      [50, 91],
+      [33.5, 91],
+      [33.5, 56],
+      [7, 56],
+    ],
+    width: 2,
+  },
+  labels: [
+    { text: 'Océano Pacífico', xy: [3.5, 75], rotate: -90 },
+    { text: 'Bahía de\nConcepción', xy: [46.5, 18] },
+    { text: 'Golfo de\nArauco', xy: [6, 101] },
+    { text: 'Río Biobío', xy: [33.5, 82], rotate: -90 },
+  ],
+};
+
+/** Nombres de calles y rutas sobre un tramo (clave de edgeKey), a la altura `t` del tramo. */
+export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number }> = [
+  { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.5 },
+  { edge: 'condores|higueras', text: 'Colón', t: 0.5 },
+  { edge: 'condores|paicavi-bonilla', text: 'Autopista', t: 0.45 },
+  { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.55 },
+  { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
+  { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },
+];
