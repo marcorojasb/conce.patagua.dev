@@ -28,6 +28,8 @@ export interface MapTooltipContent {
   /** Atributos de una micro con GPS: símbolos con su nombre al final de la línea principal, como en la ficha del paradero. */
   universalAccess?: boolean;
   electric?: boolean;
+  /** Un paradero: las insignias de las líneas que se detienen, como la fila de paradero compacta (StopRow). */
+  lines?: ReadonlyArray<{ code: string; color: string }>;
   /** Fila del medio, a tamaño normal: el estado del dato (con `tone`) o lo que precisa la principal; `note` va apagada. */
   middle?: { text: string; tone?: MapTooltipTone; note?: string };
   /** Última fila, chica y apagada. */
@@ -107,6 +109,12 @@ function electricSymbol(): HTMLSpanElement {
   return namedSymbol('Micro eléctrica', svg);
 }
 
+function routeBadge(code: string, color: string): HTMLSpanElement {
+  const badge = span('map-tooltip-badge', code);
+  for (const [k, v] of Object.entries(routeColorVars(color))) badge.style.setProperty(k, String(v));
+  return badge;
+}
+
 function markNode(mark: MapTooltipMark): HTMLElement | SVGElement {
   if (mark.kind === 'pictogram') return pictogram(mark.id, 'map-tooltip-pictogram');
   if (mark.kind === 'swatch') {
@@ -114,9 +122,23 @@ function markNode(mark: MapTooltipMark): HTMLElement | SVGElement {
     swatch.style.setProperty('--swatch', mark.color);
     return swatch;
   }
-  const badge = span('map-tooltip-badge', mark.code);
-  for (const [k, v] of Object.entries(routeColorVars(mark.color))) badge.style.setProperty(k, String(v));
-  return badge;
+  return routeBadge(mark.code, mark.color);
+}
+
+/** Insignias de un paradero en el globo: las que caben en una fila de 18 rem y, si sobran, «+N». */
+const TOOLTIP_LINE_BADGES = 6;
+
+function linesRow(lines: NonNullable<MapTooltipContent['lines']>): HTMLDivElement {
+  const row = document.createElement('div');
+  row.className = 'map-tooltip-lines';
+  const shown = lines.slice(0, TOOLTIP_LINE_BADGES);
+  shown.forEach((line, i) => {
+    if (i > 0) row.append(' ');
+    row.append(routeBadge(line.code, line.color));
+  });
+  const more = lines.length - shown.length;
+  if (more > 0) row.append(' ', span('map-tooltip-more', `+${more}`));
+  return row;
 }
 
 const TONE_PICTOGRAM: Record<MapTooltipTone, PictogramId> = { live: 'en-vivo', stale: 'dato-viejo', estimate: 'horario' };
@@ -145,6 +167,7 @@ export function tooltipRows(content: MapTooltipContent): HTMLElement[] {
     primary.append(part);
   });
   const out = [primary];
+  if (content.lines && content.lines.length > 0) out.push(linesRow(content.lines));
   if (content.middle) {
     const { text, tone, note } = content.middle;
     const middle = document.createElement('div');

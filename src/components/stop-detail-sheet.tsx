@@ -11,7 +11,9 @@ import {
 import type { StopShareCard } from '@/brand/share-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { List, ListRow, ListRowText } from '@/components/ui/list';
+import { List } from '@/components/ui/list';
+import { LineRow } from '@/components/line-row';
+import { stopCode } from '@/lib/stop-lines';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,9 +22,7 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
-import { RouteBadge } from '@/components/route-badge';
 import { stopShareCard } from '@/components/stop-share-card';
-import { ToDestination } from '@/components/to-destination';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
@@ -46,11 +46,6 @@ const SHEET_CLOCK_MS = 30_000;
 // El diálogo y el dibujo de la pieza (con el QR) se cargan solo al abrirlo.
 const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));
 
-/** stop_id del GTFS ("gtfs-stop-37520" → "37520"); Biotrén y paraderos OSM no tienen. */
-function gtfsStopCode(stopId: string): string | null {
-  return /^gtfs-stop-(.+)$/.exec(stopId)?.[1] ?? null;
-}
-
 function stopSummary(stop: StopWithRoutes, routes: Route[], isBiotrenStation: boolean): ReactNode {
   const lines = routes.filter((r) => r.type === 'biotren').map((r) => r.code);
   if (isBiotrenStation && lines.length > 0) {
@@ -58,7 +53,7 @@ function stopSummary(stop: StopWithRoutes, routes: Route[], isBiotrenStation: bo
   }
   const n = stop.routes.length;
   const count = n === 0 ? 'sin recorridos asociados' : `${n} ${n === 1 ? 'recorrido' : 'recorridos'}`;
-  const code = gtfsStopCode(stop.id);
+  const code = stopCode(stop.id);
   return code ? (
     <>
       Código <span className="font-mono font-medium">{code}</span> · {count}
@@ -95,7 +90,7 @@ export function StopDetailSheet({
   const opposite = useMemo(() => findOppositeStop(stop.id, routes), [stop.id, routes]);
 
   // La frecuencia por hora solo existe para paraderos del GTFS.
-  const freqStopId = gtfsStopCode(stop.id) ? stop.id : null;
+  const freqStopId = stopCode(stop.id) ? stop.id : null;
   const frequency = useStopFrequency(freqStopId);
   // Solo los paraderos GTFS con micros necesitan el chunk de ventanas.
   const windows = useStopServiceWindows(freqStopId && routes.some((r) => r.id.startsWith('gtfs-route-')) ? stop.id : null);
@@ -361,34 +356,29 @@ function RouteRow({
   const Icon = ROUTE_TYPES[route.type].Icon;
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
+  const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
   return (
-    <ListRow onClick={() => onSelectRoute(route.id, direction?.directionId)}>
-      <RouteBadge
-        code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
-        color={route.color}
-      />
-      <ListRowText
-        title={
-          !direction ? (
-            routeShortName(route)
-          ) : ends ? (
-            <span className="font-normal text-muted-foreground">termina aquí</span>
-          ) : (
-            <ToDestination destination={direction.destination ?? direction.headsign} />
-          )
-        }
-      >
-        <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
-        <span className="truncate">{route.operator}</span>
-      </ListRowText>
-      <span
-        className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')}
-        title={active ? 'Operando ahora' : 'Fuera de horario o sin datos'}
-        aria-hidden
-      />
-      <span className="sr-only">{active ? 'Operando ahora' : 'Fuera de horario o sin datos'}</span>
-      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-    </ListRow>
+    <LineRow
+      code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
+      color={route.color}
+      destination={direction && !ends ? (direction.destination ?? direction.headsign) : undefined}
+      name={direction ? undefined : routeShortName(route)}
+      ends={ends}
+      detail={
+        <>
+          <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
+          <span className="truncate">{route.operator}</span>
+        </>
+      }
+      trailing={
+        <>
+          <span className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')} title={status} aria-hidden />
+          <span className="sr-only">{status}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+        </>
+      }
+      onClick={() => onSelectRoute(route.id, direction?.directionId)}
+    />
   );
 }
 

@@ -518,8 +518,11 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
     const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
     if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);
-    const unlabelled = rows.filter((row) => Number.isNaN(row.minutes) || !/según el programa|lista del operador|itinerario EFE/.test(row.text));
-    if (unlabelled.length > 0) fail(`Rows without a source: ${unlabelled.map((r) => r.text).join(' | ')}`);
+    // Cada fila con su hora; la fuente se dice una vez, en Condiciones de uso, no en cada fila.
+    const untimed = rows.filter((row) => Number.isNaN(row.minutes));
+    if (untimed.length > 0) fail(`Rows without a time: ${untimed.map((r) => r.text).join(' | ')}`);
+    const sourced = rows.filter((row) => /según el programa|lista del operador|itinerario EFE/.test(row.text));
+    if (sourced.length > 0) fail(`Rows repeat the source: ${sourced.map((r) => r.text).join(' | ')}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
@@ -537,7 +540,7 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 01:00');
     const text = await section.innerText();
-    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2} \(según el programa\)\./.test(text)) {
+    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2}\./.test(text)) {
       fail(`Unexpected text after the last service: ${text}`);
     }
   });
@@ -575,8 +578,8 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
     const rows = page.locator('section[aria-label="Últimas de hoy"] li');
     await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
     const texts = await rows.evaluateAll((items) => items.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
-    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2} · itinerario EFE/.test(text))) {
-      fail(`Expected interpolated last trains with their departure and source: ${texts.join(' | ')}`);
+    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2}/.test(text))) {
+      fail(`Expected interpolated last trains with their departure: ${texts.join(' | ')}`);
     }
     const missing = await unlabelledInterpolated(page);
     if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
@@ -586,8 +589,8 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at Lomas Coloradas at 01:00');
     const text = (await section.innerText()).replace(/\s+/g, ' ');
-    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2} · itinerario EFE\)\./.test(text)) {
-      fail(`The next train after the last one lacks "aprox.", its departure or its source: ${text}`);
+    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2}\)\./.test(text)) {
+      fail(`The next train after the last one lacks "aprox." or its departure: ${text}`);
     }
     const missing = await unlabelledInterpolated(page);
     if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
@@ -698,8 +701,8 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
-  // textContent pega la insignia y el sentido: «201a Concepción…» (no «a Santa Juana»).
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201a Concepción/ }).first();
+  // La fila de línea separa la insignia y el sentido con un espacio que se lee: «201 a Concepción…» (no «a Santa Juana»).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 a Concepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
@@ -729,7 +732,8 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     const next = await row201(page, 'Próximas pasadas según el horario');
     const last = await row201(page, 'Últimas de hoy');
     if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
-    if (!next.includes('sale de aquí · lista del operador')) fail(`Expected the source at the 201 terminal: ${next}`);
+    if (!next.includes('sale de aquí')) fail(`Expected «sale de aquí» at the 201 terminal: ${next}`);
+    if (next.includes('lista del operador')) fail(`The 201 row repeats its source: ${next}`);
   });
 });
 

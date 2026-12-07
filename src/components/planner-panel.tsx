@@ -1,12 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { List, ListRowText } from '@/components/ui/list';
+import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
-import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
+import { LineRowContent } from '@/components/line-row';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -208,20 +207,26 @@ function TripRow({
         aria-controls={open ? passId : undefined}
         className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-0"
       >
-        <RouteBadge code={directionCode(route, trip.directionId)} color={route.color} />
-        {/* El resumen puede ir en dos líneas: las paradas no se cortan detrás de la tarifa. */}
-        <ListRowText title={<ToDestination destination={trip.destination} />}>
-          <span className="min-w-0">{tripSummary(trip)}</span>
-        </ListRowText>
-        {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
-        {fare.value.startsWith('$') && (
-          <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
-            {fare.value}
-          </span>
-        )}
-        <ChevronDown
-          aria-hidden
-          className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
+        {/* La fila de línea; el resumen puede ir en dos líneas: las paradas no se cortan detrás de la tarifa. */}
+        <LineRowContent
+          code={directionCode(route, trip.directionId)}
+          color={route.color}
+          destination={trip.destination}
+          detail={<span className="min-w-0">{tripSummary(trip)}</span>}
+          trailing={
+            <>
+              {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
+              {fare.value.startsWith('$') && (
+                <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
+                  {fare.value}
+                </span>
+              )}
+              <ChevronDown
+                aria-hidden
+                className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
+              />
+            </>
+          }
         />
       </button>
       {open && (

@@ -23,6 +23,7 @@ import { ROUTES_BY_ID } from '@/data/routes';
 import { directionCode, routeShortName } from '@/lib/route-labels';
 import { displayRouteColor } from '@/lib/route-colors';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
+import { linesAtStop } from '@/lib/stop-lines';
 import { stopMarkerStyle } from '@/components/map/map-paint';
 import {
   FOCUS_STOPS_MIN_ZOOM,
@@ -251,6 +252,7 @@ export class RouteNetworkLayer {
       bindMapTooltip(marker, this.map, () => ({
         mark: { kind: 'pictogram', id: 'paradero' },
         primary: stop.name,
+        lines: linesAtStop(stop.id),
         secondary: 'Paradero · ver llegadas',
         at: [stop.lat, stop.lng],
       }));
