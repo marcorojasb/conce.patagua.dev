@@ -28,7 +28,7 @@ import { plural } from '@/lib/micros-meta';
 import { walkLabel } from '@/lib/nearby';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { placeOsmUrl, type Place } from '@/lib/places';
-import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
 import { stopCode } from '@/lib/stop-lines';
 import { stopLineRefs } from '@/lib/stop-search';
 import type { PoiCategory, Route } from '@/types/transport';
@@ -211,6 +211,7 @@ function PlaceSheet({
                   code={routePillCode(route)}
                   color={route.color}
                   name={routeShortName(route)}
+                  lineName={routeLineName(route)}
                   detail={`${ROUTE_TYPES[route.type].short} · para a ${walkLabel(meters)}`}
                   onClick={() => onSelectRoute(route.id)}
                 />

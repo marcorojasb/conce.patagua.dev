@@ -1,12 +1,13 @@
 import { ChevronRight, Info } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusDot } from '@/components/ui/status-dot';
 import { AboutData, PROGRAM_SENTENCE, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
-import { DirectionSign } from '@/components/route-detail/direction-group';
 import { FareCard } from '@/components/route-detail/fare-card';
 import {
   DAY_NAMES,
@@ -26,6 +27,7 @@ import { knownFleetOfRoute } from '@/data/fleets';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
+import { routeLineName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 
@@ -122,13 +124,14 @@ export function InfoTab({
                     aria-current={active ? 'true' : undefined}
                     className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                   >
+                    {/* La insignia con el nombre de la línea a la izquierda, a la altura de las dos líneas. */}
+                    <RouteBadge code={direction.code} color={route.color} name={routeLineName(route)} />{' '}
                     <div className="min-w-0 flex-1">
-                      <DirectionSign
-                        route={route}
-                        direction={direction}
-                        className={cn('text-sm', active ? 'font-semibold' : 'font-medium')}
+                      <ToDestination
+                        destination={direction.destination}
+                        className={cn('block text-sm', active ? 'font-semibold' : 'font-medium')}
                       />
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground tabular-nums">
+                      <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                         {details.join(' · ')}
                       </div>
                     </div>

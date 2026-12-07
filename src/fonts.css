@@ -34,6 +34,20 @@
 }
 
 /*
+ * Roboto Condensed 500 (@fontsource, latino), solo para el nombre de la línea
+ * bajo el código de la insignia («San Remo»): angosta para que todos, hasta
+ * «Expreso Chiguayante», quepan en un renglón a 11 px. Licencia SIL Open
+ * Font License 1.1.
+ */
+@font-face {
+  font-family: 'Roboto Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/roboto-condensed/files/roboto-condensed-latin-500-normal.woff2') format('woff2');
+}
+
+/*
  * La variable trae el eje opsz y el navegador lo movería solo con el tamaño
  * (títulos más apretados, como Inter Display). Google Fonts servía el corte
  * de texto (opsz 14) en todos los tamaños: así se sigue viendo igual.

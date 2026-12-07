@@ -103,6 +103,29 @@ export const BUS_LINES: readonly BusLine[] = [
   { number: 'B0', name: 'Biobús', communes: ['Concepción', 'Talcahuano'] },
 ];
 
+/**
+ * Nombre bajo el código de la insignia (routeLineName) cuando no es el de la
+ * línea, ajustado a mano para que se lea como se dice: sin «Buses» delante,
+ * salvo donde separa dos líneas (Buses San Pedro, la 22, de San Pedro del
+ * Mar, la 23; Buses Ruta del Mar, la 32, de Ruta del Mar, la 31), y la 17
+ * como «Expreso Chiguayante», como también la escribe la prensa. Por nombre
+ * de la línea o, en la 50, de la empresa de cada recorrido.
+ */
+export const BADGE_NAMES: Readonly<Record<string, string>> = {
+  'Expresos Chiguayante': 'Expreso Chiguayante',
+  'Buses Palomares': 'Palomares',
+  'Buses Hualpencillo': 'Hualpencillo',
+  'Buses Campanil': 'Campanil',
+  'Buses Tucapel': 'Tucapel',
+  'Buses Cóndor': 'Cóndor',
+  'Buses Puchacay': 'Puchacay',
+};
+
+/** Recorridos con nombre propio en la insignia: la 411, del corredor de Tomé, termina en Dichato. */
+export const BADGE_NAME_BY_ROUTE: Readonly<Record<string, string>> = {
+  '411': 'Tomé – Dichato',
+};
+
 export interface InterurbanNetwork {
   /** Red del GTFS ("Interurbano Tomé"). */
   network: string;

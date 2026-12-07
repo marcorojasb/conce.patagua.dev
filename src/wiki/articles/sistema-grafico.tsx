@@ -249,7 +249,7 @@ export default function SistemaGrafico() {
           { label: 'Marca', value: '«C de recorrido»' },
           { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
           { label: 'Grilla', value: '24 × 24, trazo 2' },
-          { label: 'Letra', value: 'Inter y JetBrains Mono' },
+          { label: 'Letra', value: 'Inter, JetBrains Mono y Roboto Condensed' },
           { label: 'Naturaleza', value: 'Propia, ciudadana' },
         ]}
         snapshot="5 dic 2026"
@@ -613,6 +613,13 @@ export default function SistemaGrafico() {
                 de tarjeta. Nada más.
               </>,
             ],
+            [
+              'Nombre de línea',
+              <>
+                <span className="font-condensed font-medium">Roboto Condensed</span> en 500: solo el nombre de la línea bajo
+                el código en la insignia («San Remo»), a 11 px, en un renglón donde la fila es ancha y en hasta dos en las fichas. Nada más.
+              </>,
+            ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
             ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
             [
@@ -872,7 +879,7 @@ export default function SistemaGrafico() {
       <CollapsibleSection title="Referencias y licencias">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            Inter y JetBrains Mono: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
+            Inter, JetBrains Mono y Roboto Condensed: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
             Inter Display.
           </li>
           <li>Íconos de acción: Lucide, licencia ISC.</li>
@@ -889,6 +896,7 @@ export default function SistemaGrafico() {
         <Sources>
           <SourceLink href="https://rsms.me/inter/">Inter · Rasmus Andersson</SourceLink>
           <SourceLink href="https://www.jetbrains.com/lp/mono/">JetBrains Mono</SourceLink>
+          <SourceLink href="https://github.com/googlefonts/RobotoCondensed">Roboto Condensed</SourceLink>
           <SourceLink href="https://lucide.dev/license">Lucide · licencia</SourceLink>
           <SourceLink href="https://www.w3.org/TR/WCAG22/">WCAG 2.2 · W3C</SourceLink>
         </Sources>

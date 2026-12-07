@@ -35,6 +35,7 @@ import {
 import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
+import { routeLineName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
@@ -314,6 +315,7 @@ function ArrivalRow({
       color={match?.route.color ?? NEUTRAL_COLOR}
       destination={destination}
       name={destination ? undefined : directionFallback(arrival.direction)}
+      lineName={match ? routeLineName(match.route) : undefined}
       marks={
         arrival.universalAccess || arrival.electric ? (
           <>

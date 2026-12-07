@@ -472,8 +472,11 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. La pequeña (11 px) va en filas densas."
+            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. La pequeña (11 px) va en filas densas y solo con el código."
           >
+            <RouteBadge code="24M" color="#0071ca" name="San Remo" />
+            <RouteBadge code="17A" color="#0d7215" name="Expreso Chiguayante" />
+            <RouteBadge code="201" color="#0f766e" name="Santa Juana" />
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
             <RouteBadge code="L1" color="#0284c7" />

@@ -29,7 +29,7 @@ import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
-import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { directionCode, routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
@@ -357,6 +357,8 @@ function RouteRow({
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
+  const lineName = routeLineName(route);
+  const operator = route.operator !== lineName ? route.operator : null;
   return (
     <LineRow
       code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
@@ -364,10 +366,12 @@ function RouteRow({
       destination={direction && !ends ? (direction.destination ?? direction.headsign) : undefined}
       name={direction ? undefined : routeShortName(route)}
       ends={ends}
+      lineName={lineName}
       detail={
         <>
-          <Icon className="size-[11px] shrink-0" aria-label={ROUTE_TYPES[route.type].short} />
-          <span className="truncate">{route.operator}</span>
+          {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el tipo en palabras. */}
+          <Icon className="size-[11px] shrink-0" aria-hidden={operator ? undefined : true} aria-label={operator ? ROUTE_TYPES[route.type].short : undefined} />
+          <span className="truncate">{operator ?? ROUTE_TYPES[route.type].label}</span>
         </>
       }
       trailing={

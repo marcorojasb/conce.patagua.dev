@@ -13,6 +13,7 @@ import {
   type NextStopService,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
+import { routeLineName } from '@/lib/route-labels';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
@@ -95,6 +96,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, live }: Pr
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
+                lineName={route ? routeLineName(route) : undefined}
                 detail={nextServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">
@@ -188,6 +190,7 @@ function LastServicesSection({
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
+                lineName={route ? routeLineName(route) : undefined}
                 detail={lastServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">
