@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { paintShareCard, SHARE_MAP_COLORS, SHARE_MIN_TEXT } from '@/brand/share-card';
+import { paintLinkPreview, paintShareCard, SHARE_MAP_COLORS, SHARE_MIN_TEXT } from '@/brand/share-card';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
-import { routeShareCard } from '@/components/route-detail/route-share-card';
-import { routePillCode } from '@/lib/route-labels';
+import { routeLinkAliases, routeLinkPreview, routeShareCard } from '@/components/route-detail/route-share-card';
+import { routeCodeKey, routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
 const NOW = new Date('2026-12-05T15:00:00-03:00');
@@ -92,6 +92,46 @@ describe('routeShareCard', () => {
         expect(footer, `${route.code} ${format}`).toMatch(/mapa © OpenStreetMap\.$/);
       }
     }
+  });
+});
+
+describe('vista previa del enlace de un recorrido', () => {
+  it('título, descripción con sentidos y cifras, y texto alternativo', () => {
+    const preview = routeLinkPreview(routeOf('30QE'), NOW);
+    expect(preview.key).toBe('30QE');
+    expect(preview.title).toBe(`Línea ${routePillCode(routeOf('30QE'))} · ${preview.card.name}`);
+    expect(preview.description).toMatch(/^30[QE] hacia [^;]+; 30[QE] hacia .+\. Tarifa adulto: \$580 · Paraderos: \d+ · Largo: [\d,]+ km\. /);
+    expect(preview.alt).toContain(preview.title);
+    // La imagen no dibuja la tarifa: la fuente cita solo el trazado.
+    expect(preview.card.source).toMatch(/^GTFS de la DTPR del \d{2}-\d{2}-\d{4}\.$/);
+    expect(routeLinkPreview(routeOf('L1'), NOW).title).toMatch(/^Biotrén L1 · /);
+    expect(routeLinkPreview(routeOf('L1'), NOW).description).toMatch(/^Hacia .+ y hacia .+\. /);
+  });
+
+  it('toda línea: clave única, mapa dentro de la geografía, fuente entera y nada bajo 34 px', () => {
+    const keys = new Set<string>();
+    for (const route of routes.ROUTES) {
+      const preview = routeLinkPreview(route, NOW);
+      expect(keys.has(preview.key), route.code).toBe(false);
+      keys.add(preview.key);
+      const { ctx, texts } = fakeCtx();
+      const layout = paintLinkPreview(ctx, { ...preview.card, geography: SHARE_GEOGRAPHY });
+      expect(layout.map?.geography, route.code).toBe(true);
+      const footer = texts.slice(texts.findIndex((t) => t.text.startsWith('Fuente: '))).slice(0, 2).map((t) => t.text).join(' ');
+      expect(footer, route.code).toMatch(/mapa © OpenStreetMap\.$/);
+      expect(Math.min(...texts.map((t) => t.size)), route.code).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
+    }
+  });
+
+  it('cada alias lleva al mismo recorrido que findRoute', () => {
+    const aliases = routeLinkAliases(routes.ROUTES);
+    for (const [ref, key] of Object.entries(aliases)) {
+      const match = routes.findRoute(ref);
+      expect(match && routeCodeKey(match.route.code), ref).toBe(key);
+    }
+    expect(aliases['201AU']).toBeUndefined();
+    expect(aliases[routeCodeKey('201-AU')]).toBe('201');
+    expect(aliases['30Q']).toBe('30QE');
   });
 });
 
