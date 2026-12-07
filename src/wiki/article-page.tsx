@@ -66,13 +66,20 @@ export function ArticlePage({ article, scroller }: { article: ArticleMeta; scrol
   const active = useActiveSection(fullOutline, scroller);
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-5 md:px-8 md:pt-8 xl:grid xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-12">
+    <div
+      className={cn(
+        'mx-auto w-full max-w-[1120px] px-4 pb-16 pt-5 md:px-8 md:pt-8',
+        article.wide
+          ? '2xl:grid 2xl:grid-cols-[minmax(0,1fr)_220px] 2xl:gap-12'
+          : 'xl:grid xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-12',
+      )}
+    >
       {/* Un clic en un enlace a otro artículo cambia de artículo sin recargar
           (delegado: Enter sobre esos mismos <a> también dispara el clic). */}
       <article className="prose-wiki min-w-0" onClick={(event) => followArticleLinks(event, goToSection)}>
         <ArticleHeader article={article} />
         {fullOutline.length > 2 && (
-          <InlineContents items={fullOutline} active={active} onPick={(id) => goToSection(id)} />
+          <InlineContents items={fullOutline} active={active} wide={article.wide} onPick={(id) => goToSection(id)} />
         )}
         <div ref={bodyRef} className="wiki-body">
           <ArticleTitle value={article.title}>
@@ -85,7 +92,7 @@ export function ArticlePage({ article, scroller }: { article: ArticleMeta; scrol
         <ArticleFooter article={article} related={related} siblings={siblings} sources={sources} />
       </article>
       {fullOutline.length > 2 && (
-        <aside aria-label="En esta página" className="hidden xl:block">
+        <aside aria-label="En esta página" className={cn('hidden', article.wide ? '2xl:block' : 'xl:block')}>
           <div className="sticky top-8 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain pb-4">
             <div className="mb-2 text-[13px] font-semibold">En esta página</div>
             <ContentsList items={fullOutline} active={active} onPick={(id) => goToSection(id)} />
@@ -197,18 +204,20 @@ function ContentsList({
   );
 }
 
-/** Bajo xl no hay columna para la tabla: va plegada, bajo el título. */
+/** Bajo xl (2xl en un artículo ancho) no hay columna para la tabla: va plegada, bajo el título. */
 function InlineContents({
   items,
   active,
+  wide,
   onPick,
 }: {
   items: OutlineItem[];
   active: string | null;
+  wide?: boolean;
   onPick: (id: string) => void;
 }) {
   return (
-    <details className="group mb-6 rounded-md border bg-card xl:hidden">
+    <details className={cn('group mb-6 rounded-md border bg-card', wide ? '2xl:hidden' : 'xl:hidden')}>
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-[14px] font-semibold focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
         Contenido

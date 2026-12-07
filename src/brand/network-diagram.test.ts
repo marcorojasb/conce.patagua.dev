@@ -1,0 +1,137 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '@/data/biotren.generated';
+import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
+import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS, TOP } from '@/data/network-diagram-layout';
+import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
+import { networkDiagramParts } from '@/lib/network-diagram-edges';
+import { BRAND_COLORS } from './isotipo';
+import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramScene, networkDiagramSvg, type DiagramBox } from './network-diagram';
+import { WORDMARK_CONCE } from './wordmark';
+
+const scene = networkDiagramScene(NETWORK_DIAGRAM);
+
+describe('plano esquemático de la red: datos', () => {
+  it('el generado es lo que sale hoy del GTFS (si no: npm run diagram:build)', () => {
+    const parts = networkDiagramParts(
+      GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] })),
+      DIAGRAM_NODES,
+      { minRoutes: MIN_CORRIDOR_ROUTES, extraEdges: EXTRA_EDGES },
+    );
+    expect(NETWORK_DIAGRAM.corridors).toEqual(parts.corridors);
+    expect(NETWORK_DIAGRAM.interurban).toEqual(parts.interurban);
+    expect(NETWORK_DIAGRAM.urbanRoutes).toBe(parts.urbanRoutes);
+    expect(NETWORK_DIAGRAM.biotren.L1).toEqual([...BIOTREN_L1_STOPS].reverse().map((s) => s.name));
+    expect(NETWORK_DIAGRAM.biotren.L2).toEqual([...BIOTREN_L2_STOPS].reverse().map((s) => s.name));
+  });
+
+  it('todas las estaciones del Biotrén tienen lugar en el plano', () => {
+    for (const name of [...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]) expect(BIOTREN_STATIONS[name], name).toBeDefined();
+  });
+
+  it('public/plano tiene el SVG de los datos de hoy (si no: npm run diagram:build)', () => {
+    const file = readFileSync(join(process.cwd(), 'public', NETWORK_DIAGRAM_FILES.svg), 'utf8');
+    expect(file).toBe(networkDiagramSvg(NETWORK_DIAGRAM) + '\n');
+  });
+});
+
+describe('plano esquemático de la red: dibujo', () => {
+  it('todos los trazos van a 0, 45 o 90 grados', () => {
+    for (const stroke of scene.strokes) {
+      for (let i = 1; i < stroke.points.length; i++) {
+        const [dx, dy] = [stroke.points[i][0] - stroke.points[i - 1][0], stroke.points[i][1] - stroke.points[i - 1][1]];
+        const octilinear = Math.abs(dx) < 0.01 || Math.abs(dy) < 0.01 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 0.01;
+        expect(octilinear, `${stroke.what}, segmento ${i}: ${dx.toFixed(2)}, ${dy.toFixed(2)}`).toBe(true);
+      }
+    }
+  });
+
+  it('el mapa queda entre el título y el pie', () => {
+    const [top, bottom] = [TOP * DIAGRAM_UNIT, BOTTOM * DIAGRAM_UNIT];
+    for (const stroke of scene.strokes) for (const [, y] of stroke.points) expect(y, stroke.what).toBeGreaterThan(top);
+    for (const stroke of scene.strokes) for (const [, y] of stroke.points) expect(y, stroke.what).toBeLessThan(bottom);
+    for (const label of scene.labels) expect(label.y1, label.text).toBeLessThan(bottom);
+    expect(scene.legendBottom).toBeLessThan(bottom);
+  });
+
+  // Dos puntos de aire entre un rótulo y lo demás.
+  const PAD = 2;
+  const overlaps = (a: DiagramBox, b: DiagramBox) => a.x0 < b.x1 + PAD && b.x0 < a.x1 + PAD && a.y0 < b.y1 + PAD && b.y0 < a.y1 + PAD;
+
+  it('ningún rótulo pisa a otro', () => {
+    const hits: string[] = [];
+    scene.labels.forEach((a, i) => {
+      for (const b of scene.labels.slice(i + 1)) if (a.text !== b.text && overlaps(a, b)) hits.push(`${a.text} / ${b.text}`);
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it('ningún rótulo pisa una línea, un tramo ni un disco', () => {
+    const hits: string[] = [];
+    for (const label of scene.labels) {
+      for (const stroke of scene.strokes) {
+        const r = stroke.width / 2;
+        const box = { ...label, x0: label.x0 - r, y0: label.y0 - r, x1: label.x1 + r, y1: label.y1 + r };
+        for (let i = 1; i < stroke.points.length; i++) {
+          const [p, q] = [stroke.points[i - 1], stroke.points[i]];
+          const steps = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2);
+          const touches = Array.from({ length: steps + 1 }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps]).some(
+            ([x, y]) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1,
+          );
+          if (touches) {
+            hits.push(`${label.text} / ${stroke.what}`);
+            break;
+          }
+        }
+      }
+      for (const disc of scene.discs) {
+        const [x, y] = disc.at;
+        if (x + disc.r > label.x0 && x - disc.r < label.x1 && y + disc.r > label.y0 && y - disc.r < label.y1) hits.push(`${label.text} / ${disc.what}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('ningún nombre de calle pisa otra línea, tramo o disco que el suyo', () => {
+    // Distancia entre dos segmentos (0 si se cruzan).
+    const near = (p: number[], a: number[], b: number[]) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    const side = (o: number[], p: number[], q: number[]) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const gap = (a: number[], b: number[], c: number[], d: number[]) =>
+      side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 ? 0 : Math.min(near(a, c, d), near(b, c, d), near(c, a, b), near(d, a, b));
+    const hits: string[] = [];
+    for (const { edge, text } of STREET_LABELS) {
+      const label = scene.strokes.find((s) => s.what === `rótulo ${text}`);
+      expect(label, text).toBeDefined();
+      if (!label) continue;
+      const [a, b] = label.points;
+      for (const stroke of scene.strokes) {
+        if (stroke === label || stroke.what === `tramo ${edge}`) continue;
+        const d = Math.min(...stroke.points.slice(1).map((q, i) => gap(a, b, stroke.points[i], q)));
+        if (d < (label.width + stroke.width) / 2 + PAD) hits.push(`${text} / ${stroke.what}`);
+      }
+      for (const disc of scene.discs) if (near(disc.at, a, b) < label.width / 2 + disc.r + PAD) hits.push(`${text} / ${disc.what}`);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it(`ningún texto bajo ${DIAGRAM_MIN_TEXT} puntos (11 px con el plano a 820 px de ancho)`, () => {
+    const sizes = [...networkDiagramSvg(NETWORK_DIAGRAM).matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBeGreaterThan(50);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(DIAGRAM_MIN_TEXT);
+  });
+
+  it('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa', () => {
+    const svg = networkDiagramSvg(NETWORK_DIAGRAM);
+    expect(svg).toContain('Visor ciudadano');
+    expect(svg).toContain('Fuente: GTFS oficial de la DTPR');
+    expect(svg).toContain('OpenStreetMap');
+    expect(svg).toContain(WORDMARK_CONCE.d);
+    for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());
+  });
+});

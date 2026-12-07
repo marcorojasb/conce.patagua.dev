@@ -1,0 +1,291 @@
+// Plano esquemático de la red del Gran Concepción: Biotrén, corredores de
+// micros urbanas e interurbanos en un afiche propio (src/brand/network-diagram.ts).
+// El SVG se arma acá mismo con los datos generados (network-diagram.generated.ts),
+// así toma la letra de la página; el afiche para descargar es el mismo dibujo,
+// publicado en public/plano/ con `npm run diagram:build`.
+
+import { useEffect, useRef, useState } from 'react';
+import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramSvg } from '@/brand/network-diagram';
+import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
+import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
+import {
+  ArticleSummary,
+  CollapsibleSection,
+  DataTable,
+  FactStrip,
+  Section,
+  ServiceCode,
+  SourceLink,
+  Sources,
+} from './_components';
+
+const LINK = 'underline underline-offset-2';
+const SVG = networkDiagramSvg(NETWORK_DIAGRAM);
+// Ancho con el que el texto más chico del afiche queda en 11 px.
+const MIN_WIDTH = Math.ceil((DIAGRAM_SIZE.width * 11) / DIAGRAM_MIN_TEXT);
+
+const placeName = (id: string) => (DIAGRAM_NODES.find((n) => n.id === id)?.name ?? id).replace(/\n/g, ' ');
+const streetOf = (edge: string) => STREET_LABELS.find((s) => s.edge === edge)?.text;
+
+/** Tramo «Concepción centro – Paicaví», con el centro primero cuando está. */
+function corridorName(edge: string): string {
+  const [a, b] = edge.split('|');
+  return b === 'centro' ? `${placeName(b)} – ${placeName(a)}` : `${placeName(a)} – ${placeName(b)}`;
+}
+
+const corridors = NETWORK_DIAGRAM.corridors;
+const drawn = corridors.filter((c) => !EXTRA_EDGES.includes(c.edge));
+const feedDate = NETWORK_DIAGRAM.source.feedVersion.replace(/\D+/g, '').replace(/(\d{4})(\d{2})(\d{2})/, '$3-$2-$1');
+const stations = new Set([...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]).size;
+
+const DOWNLOADS = [
+  { href: NETWORK_DIAGRAM_FILES.pdf, label: 'PDF para imprimir', note: 'A2 vertical (420 × 594 mm), con la letra incluida.' },
+  { href: NETWORK_DIAGRAM_FILES.png, label: 'PNG', note: `${DIAGRAM_SIZE.width * 2} × ${DIAGRAM_SIZE.height * 2} px, para pantallas y redes.` },
+  { href: NETWORK_DIAGRAM_FILES.svg, label: 'SVG', note: 'Vectorial, para editar o ampliar. Usa Inter y JetBrains Mono si están instaladas.' },
+];
+
+/**
+ * El afiche va siempre en papel, también en el tema oscuro. Con el texto más chico en 11 px es más ancho que
+ * la columna: en pantallas anchas sale de la columna y cabe; si no, se desplaza de lado dentro del marco y
+ * solo entonces entra al orden del tabulador (como DataTable).
+ */
+function PosterFrame() {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(() => setScrolls(frame.scrollWidth > frame.clientWidth));
+    // react-doctor-disable-next-line react-doctor/no-initialize-state -- Si el plano se desplaza se sabe al medirlo ya pintado, y cambia con el ancho de la ventana.
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={frameRef}
+      className="overflow-x-auto rounded-md border bg-white focus-ring"
+      {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': 'Plano esquemático de la red (se desplaza de lado)' })}
+    >
+      <div
+        className="[&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
+        style={{ minWidth: MIN_WIDTH }}
+        // SVG armado por el propio sitio (src/brand/network-diagram.ts) con datos del repo, sin datos de terceros.
+        dangerouslySetInnerHTML={{ __html: SVG }}
+      />
+    </div>
+  );
+}
+
+// react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the figure, tables and method together.
+export default function PlanoRedGranConcepcion() {
+  return (
+    <div className="space-y-5 text-[14px] leading-relaxed">
+      <FactStrip
+        snapshot="2026-12-07"
+        items={[
+          { label: 'Biotrén', value: `L1 · L2 · ${stations} estaciones` },
+          { label: 'Tramos de micros', value: `${drawn.length} con ${MIN_CORRIDOR_ROUTES} recorridos o más` },
+          { label: 'Interurbanos', value: NETWORK_DIAGRAM.interurban.map((n) => n.codes.join('/')).join(' · ') },
+          { label: 'Fuente', value: `GTFS DTPR del ${feedDate}` },
+          {
+            label: 'Descargar',
+            value: (
+              <>
+                <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>PDF</a>
+                {' · '}
+                <a href={NETWORK_DIAGRAM_FILES.png} download className={LINK}>PNG</a>
+                {' · '}
+                <a href={NETWORK_DIAGRAM_FILES.svg} download className={LINK}>SVG</a>
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <ArticleSummary
+        bullets={[
+          <>
+            Un plano de la red entera en una hoja: las dos líneas del Biotrén, los corredores por donde pasan más
+            micros urbanas y los interurbanos a Santa Juana, Lota y Tomé.
+          </>,
+          <>
+            Es esquemático: las líneas van solo en horizontal, vertical o a 45 grados y las distancias no están a
+            escala. La costa y el río Biobío están como referencia, con sus cinco puentes numerados en el agua
+            y, en una clave, quiénes cruzan cada uno: el Juan Pablo II los interurbanos a Santa Juana y Lota, el
+            ferroviario la L2 y el Llacolén las micros urbanas a San Pedro.
+          </>,
+          <>
+            El Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto Carriel Sur son lugares clave,
+            con los tramos que llegan a cada uno; el 201 a Santa Juana va por la Ruta de la Madera, por la orilla del
+            Biobío, y para en Patagual.
+            En gris y cursiva van otras referencias para ubicarse, como el terminal de buses de Collao o la
+            Universidad de Concepción.
+          </>,
+          <>
+            Un tramo gris junta todas las micros urbanas que van de un lugar clave al siguiente; mientras más
+            ancho, más recorridos lo hacen. El detalle de cada línea está en el visor.
+          </>,
+          <>
+            El centro de Concepción no es un punto: va agrandado, como el damero entre Los Carrera, Prat, Chacabuco
+            y Paicaví, junto a la estación del Biotrén, y cada corredor entra por donde entra de verdad: 21 de Mayo,
+            que viene de Lorenzo Arenas entre la línea del tren y el río, por el poniente; Paicaví, Collao y el
+            camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el sur.
+          </>,
+          <>
+            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS oficial de la DTPR; la
+            ubicación de cada lugar en el plano es un diseño propio.
+          </>,
+          <>Se puede descargar en PDF para imprimir en A2, en PNG y en SVG.</>,
+        ]}
+      />
+
+      <figure className="space-y-2 md:-mx-8">
+        <PosterFrame />
+        <figcaption className="text-[12px] text-muted-foreground">
+          Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la DTPR del {feedDate}.
+          Para imprimir, descarga el{' '}
+          <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>
+            PDF
+          </a>
+          .
+        </figcaption>
+      </figure>
+
+      <Section title="Cómo leerlo">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            <strong>Biotrén</strong>: L1 de Mercado de Talcahuano a Hualqui y L2 de Concepción a Coronel, con
+            todas sus estaciones. Donde una estación queda junto a un lugar clave de las micros, una barra blanca
+            con borde negro marca la combinación.
+          </li>
+          <li>
+            <strong>Micros urbanas</strong>: cada tramo gris va de un lugar clave al siguiente y su ancho dice
+            cuántos recorridos urbanos lo hacen (de 4 a 9, de 10 a 19, de 20 a 29, 30 o más). Los nombres en
+            cursiva son la calle o ruta principal del tramo.
+          </li>
+          <li>
+            <strong>Interurbanos</strong>: van en el color de su línea en el visor, por dentro de los tramos que
+            comparten con las micros urbanas, y llevan sus códigos donde terminan.
+          </li>
+          <li>
+            Los colores y la letra son los del{' '}
+            <a href="/wiki/sistema-grafico" className={LINK}>
+              sistema gráfico del visor
+            </a>
+            ; no son los de los planos de EFE, Red o la DTPR.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Descargas">
+        <ul className="divide-y rounded-md border">
+          {DOWNLOADS.map((d) => (
+            <li key={d.href} className="px-3 py-2 text-[13px] leading-snug">
+              <a href={d.href} download className={`${LINK} font-medium`}>
+                {d.label}
+              </a>
+              <div className="text-[12px] text-muted-foreground">{d.note}</div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[12px] text-muted-foreground">
+          Se puede imprimir y compartir citando la fuente que lleva al pie. El logotipo identifica a
+          conce.patagua.dev: no lo uses para presentar otro servicio como si fuera este.
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Tramos y recorridos">
+        <p>
+          Los {drawn.length} tramos de micros urbanas del plano, de más a menos recorridos. Un recorrido cuenta en
+          un tramo si lo hace en al menos uno de sus dos sentidos.
+        </p>
+        <DataTable columns={['Tramo', { label: 'Recorridos', numeric: true }, 'Códigos']}>
+          {drawn.map((c) => (
+            <tr key={c.edge}>
+              <td className="px-3 py-2">
+                {corridorName(c.edge)}
+                {streetOf(c.edge) && <div className="text-[12px] text-muted-foreground">por {streetOf(c.edge)}</div>}
+              </td>
+              <td className="px-3 py-2 text-right tabular-nums">{c.codes.length}</td>
+              <td className="px-3 py-2 font-mono text-[12px] leading-snug">{c.codes.join(' · ')}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p className="text-[13px]">
+          Interurbanos, por donde pasan en el plano:
+        </p>
+        <ul className="divide-y rounded-md border">
+          {NETWORK_DIAGRAM.interurban.map((net) => (
+            <li key={net.network} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
+              <span className="flex flex-wrap gap-1">
+                {net.codes.map((code) => (
+                  <ServiceCode key={code}>{code}</ServiceCode>
+                ))}
+              </span>
+              <span>{net.paths[0].map(placeName).join(' – ')}</span>
+            </li>
+          ))}
+        </ul>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Método">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Cada lugar clave tiene un punto real y un radio (de 300 m en Lorenzo Arenas a 1,5 km en Santa Juana).
+            Para cada sentido de cada recorrido del GTFS se anota en qué orden su trazado entra a esos radios; dos
+            lugares seguidos en esa lista son un tramo que el recorrido hace.
+          </li>
+          <li>
+            Si entre dos lugares el recorrido da una vuelta larga (más de 1,6 veces la distancia en línea recta,
+            más 1,5 km), no cuenta: se mete a un barrio y sale por otro lado, no hace el corredor.
+          </li>
+          <li>
+            Se dibujan los tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más, y además Talcahuano – Caleta
+            Tumbes y Hualpencillo – Caleta Lenga, que llegan a una caleta que si no quedaría suelta.
+          </li>
+          <li>
+            Dónde va cada lugar, la costa y el río es un trazado hecho a mano en una grilla, con tramos solo a 0,
+            45 y 90 grados. Las pruebas del repositorio revisan que todos los trazos sigan esos ángulos, que ningún
+            rótulo tape a otro ni a una línea y que el plano esté al día con el GTFS.
+          </li>
+          <li>
+            El código vive en el repositorio:{' '}
+            <code className="font-mono">src/data/network-diagram-layout.ts</code> (trazado),{' '}
+            <code className="font-mono">src/lib/network-diagram-edges.ts</code> (tramos desde el GTFS) y{' '}
+            <code className="font-mono">src/brand/network-diagram.ts</code> (dibujo).{' '}
+            <code className="font-mono">npm run diagram:build</code> regenera los datos y los tres archivos.
+          </li>
+        </ul>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Lo que no muestra">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Los tramos con menos de {MIN_CORRIDOR_ROUTES} recorridos urbanos, los recorridos dentro de cada barrio
+            y los colectivos.
+          </li>
+          <li>
+            Los cambios de la red de 2026: el GTFS oficial es de febrero de 2025 y su calendario venció el
+            31-12-2025 (ver <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
+          </li>
+          <li>
+            Los interurbanos a Florida y Yumbel, que no están en el GTFS, y las extensiones del Biotrén en estudio
+            (ver <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>proyectos</a>).
+          </li>
+        </ul>
+      </CollapsibleSection>
+
+      <Sources>
+        <SourceLink href={NETWORK_DIAGRAM.source.feed}>
+          DTPR · GTFS oficial Gran Concepción (versión del {feedDate}): recorridos urbanos e interurbanos
+        </SourceLink>
+        <SourceLink href="https://www.openstreetmap.org/copyright">
+          OpenStreetMap · estaciones del Biotrén (© colaboradores de OpenStreetMap)
+        </SourceLink>
+        <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
+          Trazado del plano · src/data/network-diagram-layout.ts
+        </SourceLink>
+      </Sources>
+    </div>
+  );
+}
