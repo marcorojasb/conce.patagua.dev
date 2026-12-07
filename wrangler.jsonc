@@ -16,8 +16,11 @@
     "binding": "ASSETS",
     // /wiki/... y cualquier otra ruta del visor reciben index.html (SPA).
     "not_found_handling": "single-page-application",
-    // Solo /api/* pasa por el Worker; los archivos del build se sirven directo.
-    "run_worker_first": ["/api/*"]
+    // Solo /api/* y la portada pasan por el Worker; los demás archivos del
+    // build se sirven directo. En `/` el Worker pone la vista previa del enlace
+    // de `?route=…` (worker/link-preview.ts); cada visita a la portada cuenta
+    // como una llamada al Worker.
+    "run_worker_first": ["/api/*", "/"]
   },
   // conce.patagua.dev es un dominio propio del Worker (Cloudflare crea el
   // registro DNS y el certificado). workers_dev va explícito porque, con

@@ -6,7 +6,11 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
+  LINK_PREVIEW_HEIGHT,
+  LINK_PREVIEW_MARGIN,
+  LINK_PREVIEW_SIZE,
   loadShareFonts,
+  paintLinkPreview,
   paintShareCard,
   SHARE_TAGLINE,
   SHARE_FORMATS,
@@ -143,6 +147,31 @@ function SharePreview({ card, format = 'feed', className }: { card: ShareCard; f
   );
 }
 
+/** La vista previa del enlace de una línea (og:image), al ancho de la columna. */
+function LinkPreview({ card }: { card: LineShareCard }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void loadShareFonts().then(() => {
+      const ctx = ref.current?.getContext('2d');
+      if (!cancelled && ctx) paintLinkPreview(ctx, card);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [card]);
+  return (
+    <canvas
+      ref={ref}
+      width={LINK_PREVIEW_SIZE.width}
+      height={LINK_PREVIEW_SIZE.height}
+      role="img"
+      aria-label={`Vista previa del enlace de la línea ${card.line.code}, ${card.name}, con su trazado sobre el mapa.`}
+      className="h-auto w-full rounded-md border bg-white"
+    />
+  );
+}
+
 /** Historia con las franjas que tapa la app (nombre de la cuenta arriba, responder abajo). */
 function StoryPreview({ card }: { card: ShareCard }) {
   const { height, top, bottom } = SHARE_FORMATS.historia;
@@ -169,7 +198,7 @@ export default function SistemaGraficoPiezas() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <FactStrip
         items={[
-          { label: 'Formatos', value: '4:5 y 9:16' },
+          { label: 'Formatos', value: '4:5, 9:16 y 1,91:1' },
           { label: 'Ancho', value: `${SHARE_WIDTH} px` },
           { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
           { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
@@ -188,7 +217,8 @@ export default function SistemaGraficoPiezas() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            ): las piezas para publicar en redes, una por línea y otra para avisos.
+            ): las piezas para publicar en redes, una por línea y otra para avisos, y la vista previa que muestran
+            las redes al pegar el enlace de un recorrido.
           </>,
           <>
             Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
@@ -270,6 +300,34 @@ export default function SistemaGraficoPiezas() {
         </p>
       </Section>
 
+      <Section title="Vista previa del enlace">
+        <figure className="space-y-1.5">
+          <LinkPreview card={EXAMPLE_LINE} />
+          <figcaption className={CAPTION}>
+            Vista previa 1,91:1 con datos de ejemplo, como la muestran WhatsApp, Telegram, Facebook o X.
+          </figcaption>
+        </figure>
+        <p>
+          Al pegar el enlace de un recorrido (<code className="font-mono">conce.patagua.dev/?route=201</code>), las
+          redes arman una tarjeta con el título, la descripción y la imagen que trae el HTML. La imagen es la pieza de
+          la línea apaisada:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1.5">
+          <li>Arriba a la izquierda, el logotipo corto y «{SHARE_TAGLINE}».</li>
+          <li>Debajo, el bloque de la línea: el código en mono arriba y el nombre del recorrido abajo.</li>
+          <li>
+            A la derecha, el mapa casi cuadrado, con las mismas reglas de la pieza. Si con el trazado al centro el
+            recuadro se saldría del mapa, el encuadre se corre hacia adentro sin cortar el trazado.
+          </li>
+          <li>Abajo, a todo el ancho, la fuente de lo que se ve: el trazado y el mapa.</li>
+        </ol>
+        <p>
+          No lleva enlace, porque la vista previa ya es el enlace, ni sentidos ni cifras: esos van en el texto de la
+          tarjeta («30Q hacia Penco Chico; 30E hacia Higueras. Tarifa adulto: $580 · Paraderos: 64 · Largo: 31,2
+          km.»), que las redes escriben con su letra.
+        </p>
+      </Section>
+
       <Section title="Aviso">
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <figure className="space-y-1.5">
@@ -302,6 +360,10 @@ export default function SistemaGraficoPiezas() {
             [
               SHARE_FORMATS.historia.label,
               `${SHARE_WIDTH} × ${SHARE_FORMATS.historia.height} px. Margen seguro de ${SHARE_FORMATS.historia.top} px arriba y ${SHARE_FORMATS.historia.bottom} px abajo, donde la app pone el nombre de la cuenta y la caja para responder.`,
+            ],
+            [
+              'Vista previa del enlace 1,91:1',
+              `${LINK_PREVIEW_SIZE.width} × ${LINK_PREVIEW_SIZE.height} px, el tamaño que piden las redes. Se dibuja en ${SHARE_WIDTH} × ${LINK_PREVIEW_HEIGHT}, con el mismo texto mínimo, y margen de ${LINK_PREVIEW_MARGIN} px.`,
             ],
           ]}
         />
@@ -339,6 +401,14 @@ export default function SistemaGraficoPiezas() {
             La geografía del mapa sale de OpenStreetMap con <code className="font-mono">npm run sync:share-geography</code>{' '}
             (<code className="font-mono">scripts/fetch-share-geography.ts</code>): el mar se arma con la línea de costa,
             y todo va simplificado a unos 25 a 80 m. La carga el diálogo «Imagen para compartir», aparte del visor.
+          </li>
+          <li>
+            <code className="font-mono">paintLinkPreview(ctx, pieza)</code> dibuja la vista previa del enlace. El build
+            (<code className="font-mono">scripts/build-link-previews.ts</code>, dentro de{' '}
+            <code className="font-mono">npm run build</code>) la dibuja para cada recorrido con @napi-rs/canvas y las
+            mismas letras, sin navegador, y escribe el índice que lee el Worker para poner título, descripción e imagen
+            en el HTML de <code className="font-mono">/?route=…</code>: los rastreadores de las redes no ejecutan
+            JavaScript.
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,

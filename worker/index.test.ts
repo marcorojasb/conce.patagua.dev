@@ -43,6 +43,40 @@ describe('worker', () => {
     expect(await res.text()).toBe('<!doctype html>');
   });
 
+  it('en la portada con ?route= pone la vista previa de la línea (worker/link-preview.ts)', async () => {
+    const index = {
+      size: { width: 1200, height: 630 },
+      aliases: { '201': '201' },
+      lines: { '201': { title: 'Línea 201 · Concepción ↔ Santa Juana', description: 'd', image: '/og/linea-201.png?v=1', alt: 'a' } },
+    };
+    const assets = {
+      fetch: vi.fn(async (request: Request) =>
+        new URL(request.url).pathname === '/og/lineas.json'
+          ? Response.json(index)
+          : new Response('<html><head><title>conce.patagua.dev</title></head><body></body></html>', {
+              headers: { 'content-type': 'text/html' },
+            }),
+      ),
+    };
+    const res = await worker.fetch(new Request('https://conce.patagua.dev/?route=201'), { ASSETS: assets }, context());
+    const html = await res.text();
+    expect(html).toContain('<title>Línea 201 · Concepción ↔ Santa Juana — conce.patagua.dev</title>');
+    expect(html).toContain('<meta property="og:image" content="https://conce.patagua.dev/og/linea-201.png?v=1" />');
+  });
+
+  it('si la vista previa falla, entrega la portada', async () => {
+    let calls = 0;
+    const assets = {
+      fetch: vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('caído');
+        return new Response('<!doctype html>');
+      }),
+    };
+    const res = await worker.fetch(new Request('https://conce.patagua.dev/?route=201'), { ASSETS: assets }, context());
+    expect(await res.text()).toBe('<!doctype html>');
+  });
+
   it('responde 404 en JSON a una ruta de /api/ que no existe', async () => {
     const res = await handleApi(new Request('https://x.test/api/nada'), context(), {}, null);
     expect(res.status).toBe(404);

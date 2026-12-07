@@ -1,7 +1,10 @@
 // Ruta relativa con extensión: scripts/validate-map-links.ts carga este archivo con Node, sin el alias "@/".
 import { BUS_LINES, INTERURBAN_NETWORKS, type BusLine } from '../data/bus-lines.ts';
+import { routeCodeKey } from './route-code-key.ts';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
+
+export { routeCodeKey };
 
 function directionsInOrder(route: Pick<Route, 'directions'>) {
   return [...(route.directions ?? [])].sort((a, b) => a.directionId - b.directionId);
@@ -39,22 +42,6 @@ export function routeDirectionsLabel(route: Pick<Route, 'code' | 'directions'>):
     .map((d) => `${d.variant ?? route.code} hacia ${d.destination}`);
   return parts.length > 0 ? parts.join(', ') : null;
 }
-
-/**
- * Clave para comparar códigos tal como los escribe la gente o los trae otra
- * fuente: sin mayúsculas, espacios, guiones, barras ni ceros a la izquierda
- * ("02A" = "2a", "201 AU" = "201-AU", "30Q/E" = "30QE", lo que muestra la
- * píldora de la línea).
- */
-export function routeCodeKey(code: string): string {
-  const key = code.toUpperCase().replace(/[\s/-]+/g, '').replace(/^0+(?=\d)/, '');
-  return MERGED_CODE_KEYS[key] ?? key;
-}
-
-// Códigos que ya no son un recorrido aparte: la 201-AU es la 201 con sus buses
-// de acceso universal (MERGED_ROUTE_REFS en scripts/lib/gtfs-transform.ts).
-// Enlaces, búsquedas y listas guardadas con el código viejo llegan a la 201.
-const MERGED_CODE_KEYS: Readonly<Record<string, string>> = { '201AU': '201' };
 
 /** Texto para comparar sin tildes ni mayúsculas: "Lirquén" → "lirquen". */
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
