@@ -224,7 +224,7 @@ class GreenspaceCanvasLayer extends L.Canvas {
     const hectares = `${(g.areaM2 / 10_000).toFixed(1).replace('.', ',')} ha`;
     const primary = g.name ?? KIND_LABEL[g.kind];
     const secondary = g.name ? `${KIND_LABEL[g.kind]} · ${hectares}` : hectares;
-    showMapTooltip(map, e.latlng, primary, secondary);
+    showMapTooltip(map, e.latlng, { primary, secondary });
     this.showing = true;
   };
 }

@@ -162,8 +162,24 @@ export interface MapVehicle {
   aheadM?: number;
   /** Solo GPS con aheadM: [lat, lng] del último reporte (sobre el trazado) a la posición estimada; se dibuja como estela. */
   trail?: ReadonlyArray<readonly [number, number]>;
-  /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */
-  tooltip: string;
+  /** Lo que dice su globo, por filas (map-interaction.ts lo arma con la insignia de la línea). */
+  tooltip: VehicleTooltip;
+}
+
+/**
+ * Globo de una micro, de lo más a lo menos importante: «[201] a Concepción»,
+ * el estado del dato y al final los detalles. Texto plano: el globo lo pone
+ * con textContent.
+ */
+export interface VehicleTooltip {
+  /** Destino del sentido («Concepción»): el globo lo dice «a Concepción». null si no se sabe. */
+  destination: string | null;
+  /** Estado del dato: «GPS hace 20 s» o «Estimada según el programa». */
+  status: string;
+  /** Lo que precisa el estado, apagado: «estimada ~210 m adelante», «en cabecera, sale 19:00». */
+  note?: string;
+  /** Última fila, chica y apagada: la patente. */
+  detail?: string;
 }
 
 /** Fuente de micros del mapa. Una sola a la vez; cambiar de fuente borra lo dibujado. */

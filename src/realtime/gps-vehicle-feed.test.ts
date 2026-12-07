@@ -98,7 +98,7 @@ describe('buildGpsMapVehicles', () => {
     expect(vehicles.every((v) => v.routeId === r24.id && v.color === r24.color)).toBe(true);
     const f = vehicles.find((v) => v.id === '24F:R#PRUE51')!;
     expect(f).toMatchObject({ directionId: 1, code: '24F', bearing: 239, stale: false, lat: -36.8221, lng: -73.0478 });
-    expect(f.tooltip).toMatch(/^24F hacia .+ · GPS hace 20 s · patente PRUE51$/);
+    expect(f.tooltip).toEqual({ destination: expect.any(String), status: 'GPS hace 20 s', detail: 'Patente PRUE51' });
     expect(vehicles.find((v) => v.id === '24M:I#PRUE55')).toMatchObject({ directionId: 0, code: '24M' });
   });
 
@@ -108,16 +108,14 @@ describe('buildGpsMapVehicles', () => {
     const vehicles = buildGpsMapVehicles(input(r201, state, NOW));
     expect(vehicles).toHaveLength(1);
     expect(vehicles[0]).toMatchObject({ id: '201AUI:I#PRUE57', routeId: byCode('201').id, directionId: 0, code: '201', universalAccess: true });
-    expect(vehicles[0].tooltip).toMatch(/^201 hacia .+ · acceso universal · GPS hace 30 s · patente PRUE57$/);
+    expect(vehicles[0].tooltip).toMatchObject({ status: 'GPS hace 30 s', detail: 'Patente PRUE57' });
 
     const { state: s24 } = polled(lines, NOW);
     const byId = new Map(buildGpsMapVehicles(input(lines, s24, NOW)).map((v) => [v.id, v]));
     expect(byId.get('24M:I#PRUE56')).toMatchObject({ code: '24M', universalAccess: true });
-    expect(byId.get('24M:I#PRUE56')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · /);
-    // Eléctrica según la fuente: lo lleva la micro, lo dice el tooltip y, como las eléctricas del
+    // Eléctrica según la fuente: lo lleva la micro (y su globo, con el rayo) y, como las eléctricas del
     // Gran Concepción son de alto estándar, también va con acceso universal.
     expect(byId.get('24M:I#PRUE55')).toMatchObject({ electric: true, universalAccess: true });
-    expect(byId.get('24M:I#PRUE55')!.tooltip).toMatch(/^24M hacia .+ · acceso universal · eléctrica · GPS /);
     expect(byId.get('24M:I#PRUE56')!.electric).toBe(false);
   });
 
@@ -202,7 +200,7 @@ describe('buildGpsMapVehicles', () => {
         arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE50', departsAt: NOW + 15 * 60_000 })],
       }),
     ).find((v) => v.id === '30E:R#PRUE50');
-    expect(waiting?.tooltip).toMatch(/^30E hacia .+ · en cabecera, sale 13:11 · GPS hace 10 s · patente PRUE50$/);
+    expect(waiting?.tooltip).toMatchObject({ status: 'GPS hace 10 s', note: 'en cabecera, sale 13:11', detail: 'Patente PRUE50' });
 
     // Si el dato del paradero es más viejo, se queda la posición de /api/route-vehicles.
     const older = buildGpsMapVehicles(input(lines, state, NOW, { ...stop, ageMs: 60_000 }));
@@ -232,7 +230,7 @@ describe('buildGpsMapVehicles', () => {
       }),
     ).find((v) => v.id === '24F:R#PRUE51');
     expect(kept).toMatchObject({ lat: -36.8221, bearing: 239 });
-    expect(kept?.tooltip).toMatch(/en cabecera, sale 13:11/);
+    expect(kept?.tooltip.note).toBe('en cabecera, sale 13:11');
   });
 
   it('con velocidades, cada micro avanza por su trazado desde el último GPS y lo dice', async () => {
@@ -254,7 +252,7 @@ describe('buildGpsMapVehicles', () => {
     expect(f.trail!.length).toBeGreaterThanOrEqual(2);
     expect(f.trail!.at(-1)![0]).toBeCloseTo(f.lat, 9);
     expect(f.trail!.at(-1)![1]).toBeCloseTo(f.lng, 9);
-    expect(f.tooltip).toMatch(/^24F hacia .+ · GPS hace 40 s · estimada ~210 m más adelante · patente PRUE52$/);
+    expect(f.tooltip).toMatchObject({ status: 'GPS hace 40 s', note: 'estimada ~210 m adelante', detail: 'Patente PRUE52' });
     // PRUE53 (4 min, vieja): avanza solo lo de 2 min y sigue marcada como vieja.
     const old = moved.get('24F:R#PRUE53')!;
     expect(old.stale).toBe(true);

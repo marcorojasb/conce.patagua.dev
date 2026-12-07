@@ -563,8 +563,11 @@
 
 /* Tooltip compartido del mapa (src/components/map/map-tooltip.ts): receta de
    .surface-tooltip en CSS plano (Leaflet arma este nodo, no lleva clases de
-   Tailwind). Línea principal en negrita y una secundaria apagada. */
-.leaflet-tooltip.map-tooltip-wrap {
+   Tailwind). Tres niveles: la línea principal en negrita (con la insignia de
+   la línea, la muestra del tramo o el pictograma del paradero delante), la
+   fila del medio a tamaño normal y la última chica y apagada. */
+.leaflet-tooltip.map-tooltip-wrap,
+.map-tooltip-sample {
   background: hsl(var(--popover));
   color: hsl(var(--popover-foreground));
   border: 1px solid hsl(var(--border));
@@ -572,12 +575,11 @@
   box-shadow:
     0 4px 6px -1px rgb(0 0 0 / 0.1),
     0 2px 4px -2px rgb(0 0 0 / 0.1);
-  padding: 4px 8px;
+  padding: 3px 8px 4px;
   font-size: 12px;
-  line-height: 1.35;
-  /* El de una micro trae línea, sentido, GPS, distancia y patente: en una
-     línea medía ~650 px y en el teléfono se salía por los dos lados, bajo los
-     botones del mapa. Pasa a dos o tres líneas y cabe junto a la columna de
+  line-height: 16px;
+  /* El de una micro medía ~650 px en una línea y en el teléfono se salía por
+     los dos lados, bajo los botones del mapa: cabe junto a la columna de
      botones (~5,5 rem) también en 320 px. max-content: el nodo va en un panel
      sin ancho y, sin eso, se angostaría a la palabra más larga. */
   white-space: normal;
@@ -594,11 +596,107 @@
   border-top-color: hsl(var(--popover));
 }
 .map-tooltip-primary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
   font-weight: 600;
 }
-.map-tooltip-secondary {
+.map-tooltip-title {
+  min-width: 0;
+}
+.map-tooltip-aside {
   color: hsl(var(--muted-foreground));
   font-size: 11px;
+  font-weight: 400;
+}
+/* «a Concepción»: la «a» liviana y en gris, el destino en su peso (como el
+   selector de sentido de la ficha). */
+.map-tooltip-title .to-word {
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
+}
+/* Insignia de la línea: la de RouteBadge en tamaño sm, en el color de la
+   píldora de cada tema (routeColorVars). */
+.map-tooltip-badge {
+  flex-shrink: 0;
+  border-radius: 4px;
+  padding: 0 4px;
+  background: var(--route);
+  color: var(--route-fg);
+  font-family: theme('fontFamily.mono');
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.dark .map-tooltip-badge {
+  background: var(--route-dark);
+  color: var(--route-fg-dark);
+}
+/* Muestra de un tramo de datos: su color y, si en el mapa va cortado, su raya. */
+.map-tooltip-swatch {
+  flex-shrink: 0;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--swatch);
+}
+.map-tooltip-swatch.is-dashed {
+  background: repeating-linear-gradient(90deg, var(--swatch) 0 4px, transparent 4px 7px);
+}
+.map-tooltip-pictogram {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: hsl(var(--muted-foreground));
+}
+.map-tooltip-symbol {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.map-tooltip-symbol svg {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.map-tooltip-electric rect {
+  fill: hsl(var(--foreground));
+}
+.map-tooltip-electric path {
+  fill: hsl(var(--popover));
+}
+.map-tooltip-middle {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 1px;
+}
+.map-tooltip-tone {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  color: hsl(var(--muted-foreground));
+}
+.map-tooltip-middle[data-tone='live'] .map-tooltip-tone {
+  color: hsl(var(--live));
+}
+.map-tooltip-middle[data-tone='stale'] .map-tooltip-tone,
+.map-tooltip-middle[data-tone='stale'] .map-tooltip-middle-text {
+  color: hsl(var(--stale));
+}
+/* Lo que precisa el estado va un punto más chico: la fila cabe en una línea
+   también con «GPS hace 4 min · estimada ~1,1 km adelante». */
+.map-tooltip-note {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+.map-tooltip-secondary {
+  margin-top: 1px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 15px;
 }
 
 /* Interurban corridor pins — sit above the urban network to signal that

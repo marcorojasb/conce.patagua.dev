@@ -12,7 +12,7 @@
 
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
-import { gpsTooltipLine } from '@/lib/vehicle-labels';
+import { gpsTooltip } from '@/lib/vehicle-labels';
 import {
   departureLabel,
   gpsArrivals,
@@ -112,14 +112,11 @@ function toMapVehicle(
     stale: v.ageMs > GPS_STALE_AFTER_MS,
     universalAccess,
     electric,
-    tooltip: gpsTooltipLine({
-      code,
+    tooltip: gpsTooltip({
       destination: destinationOf(route, directionId),
       ageMs: v.ageMs,
       plate: v.plate,
       departure: v.departure,
-      universalAccess,
-      electric,
       aheadM: ahead?.aheadM,
     }),
   };

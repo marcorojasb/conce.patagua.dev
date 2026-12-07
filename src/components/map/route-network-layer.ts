@@ -189,7 +189,8 @@ export class RouteNetworkLayer {
       this.map,
       () => ({
         // Con un sentido elegido el trazado es el de ese sentido: "30E", si no "30Q/E".
-        primary: `${directionCode(route, this.routes.get(route.id)?.state.directionId ?? null)} · ${routeShortName(route)}`,
+        mark: { kind: 'route', code: directionCode(route, this.routes.get(route.id)?.state.directionId ?? null), color: route.color },
+        primary: routeShortName(route),
         secondary: 'Recorrido · ver la ficha',
       }),
       { sticky: true },
@@ -248,6 +249,7 @@ export class RouteNetworkLayer {
       const marker = L.circleMarker([stop.lat, stop.lng], stopStyleForZoom(this.zoom));
       marker.on('click', () => this.callbacks.onSelect({ kind: 'stop', id: stop.id }));
       bindMapTooltip(marker, this.map, () => ({
+        mark: { kind: 'pictogram', id: 'paradero' },
         primary: stop.name,
         secondary: 'Paradero · ver llegadas',
         at: [stop.lat, stop.lng],

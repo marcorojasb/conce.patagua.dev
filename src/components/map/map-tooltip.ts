@@ -1,9 +1,16 @@
 // Un solo tooltip para todo el mapa: trazados, paradas, paraderos, capas
 // temáticas, marcadores y micros. Antes cada parada y cada micro traía el suyo
-// (miles de L.Tooltip y, al abrirse, un reflow por cada uno). El contenido se
-// arma con textContent, nunca con HTML: los nombres vienen de datasets externos.
+// (miles de L.Tooltip y, al abrirse, un reflow por cada uno). El contenido lo
+// arma tooltip-content.ts, con nodos y textContent, nunca con HTML.
 //
-// Formato común: línea principal en negrita y una secundaria apagada.
+// Formato común, de lo más a lo menos importante (MapTooltipContent): una
+// línea principal en negrita, con una marca delante cuando la hay (la
+// insignia de la línea, la muestra del tramo o el pictograma del paradero);
+// una fila del medio a tamaño normal (el estado del dato de una micro, con su
+// pictograma de en vivo, viejo o según horario); y una última apagada y chica.
+// Así una micro se lee «[201] a Concepción» / «GPS hace 50 s» / «Patente …»
+// sin crecer: antes era un párrafo en negrita de tres líneas.
+//
 // Una micro bajo el puntero tiene prioridad sobre el trazado de abajo; eligiendo
 // un punto del planificador no se muestra nada (setMapTooltipEnabled).
 //
@@ -25,6 +32,7 @@
 // Con el mouse lo manda el puntero: se abre al pasar y se cierra al salir.
 
 import L from 'leaflet';
+import { tooltipRows, type MapTooltipContent } from '@/components/map/tooltip-content';
 
 type TooltipSource = 'feature' | 'vehicle';
 
@@ -41,8 +49,9 @@ export interface MapTooltipOwner {
 
 interface TooltipState {
   tooltip: L.Tooltip;
-  primary: HTMLElement;
-  secondary: HTMLElement;
+  content: HTMLElement;
+  /** Lo que muestra (JSON de MapTooltipContent): no se rehace si no cambió. */
+  shown: string;
   source: TooltipSource | null;
   enabled: boolean;
   /** El último pointerdown fue un dedo o un lápiz, no un mouse. */
@@ -60,11 +69,6 @@ function stateFor(map: L.Map): TooltipState {
   if (state) return state;
   const content = document.createElement('div');
   content.className = 'map-tooltip';
-  const primary = document.createElement('div');
-  primary.className = 'map-tooltip-primary';
-  const secondary = document.createElement('div');
-  secondary.className = 'map-tooltip-secondary';
-  content.append(primary, secondary);
   const tooltip = L.tooltip({
     direction: 'top',
     offset: [0, -10],
@@ -75,8 +79,8 @@ function stateFor(map: L.Map): TooltipState {
   tooltip.setContent(content);
   const created: TooltipState = {
     tooltip,
-    primary,
-    secondary,
+    content,
+    shown: '',
     source: null,
     enabled: true,
     touching: false,
@@ -129,25 +133,25 @@ function stateFor(map: L.Map): TooltipState {
   return created;
 }
 
-function setContent(state: TooltipState, primary: string, secondary: string | undefined): void {
-  if (state.primary.textContent !== primary) state.primary.textContent = primary;
-  const second = secondary ?? '';
-  if (state.secondary.textContent !== second) state.secondary.textContent = second;
-  state.secondary.hidden = second === '';
+function setContent(state: TooltipState, content: MapTooltipContent, source: TooltipSource): void {
+  const shown = JSON.stringify(content);
+  state.content.dataset.source = source;
+  if (state.shown === shown) return;
+  state.shown = shown;
+  state.content.replaceChildren(...tooltipRows(content));
 }
 
 export function showMapTooltip(
   map: L.Map,
   latlng: L.LatLngExpression,
-  primary: string,
-  secondary?: string,
+  content: MapTooltipContent,
   source: TooltipSource = 'feature',
   owner: MapTooltipOwner = {},
 ): void {
   const state = stateFor(map);
   if (!state.enabled) return;
   if (state.source === 'vehicle' && source === 'feature') return;
-  setContent(state, primary, secondary);
+  setContent(state, content, source);
   state.source = source;
   state.key = owner.key ?? null;
   state.onTap = owner.onTap ?? null;
@@ -180,16 +184,10 @@ export function mapTooltipKey(map: L.Map): string | null {
  * trae datos nuevos). No cuenta como abierto por un toque: un redibujo entre
  * el pointerdown y el clic de un toque en otro lugar no debe salvarlo del cierre.
  */
-export function moveMapTooltip(
-  map: L.Map,
-  key: string,
-  latlng: L.LatLngExpression,
-  primary: string,
-  secondary?: string,
-): void {
+export function moveMapTooltip(map: L.Map, key: string, latlng: L.LatLngExpression, content: MapTooltipContent): void {
   const state = states.get(map);
   if (!state || state.source === null || state.key !== key) return;
-  setContent(state, primary, secondary);
+  setContent(state, content, state.source);
   state.tooltip.setLatLng(latlng);
 }
 
@@ -242,14 +240,14 @@ export function setMapTooltipEnabled(map: L.Map, enabled: boolean): void {
 export function bindMapTooltip(
   layer: L.Layer,
   map: L.Map,
-  text: (e: L.LeafletMouseEvent) => { primary: string; secondary?: string; at?: L.LatLngExpression },
+  text: (e: L.LeafletMouseEvent) => MapTooltipContent & { at?: L.LatLngExpression },
   options: { sticky?: boolean } = {},
 ): void {
   stateFor(map);
   const show = (e: L.LeafletMouseEvent) => {
-    const { primary, secondary, at } = text(e);
+    const { at, ...content } = text(e);
     const where = at ?? e.latlng;
-    showMapTooltip(map, where, primary, secondary, 'feature', {
+    showMapTooltip(map, where, content, 'feature', {
       onTap: () => layer.fire('click', { latlng: L.latLng(where), [FROM_TOOLTIP]: true }),
     });
   };
