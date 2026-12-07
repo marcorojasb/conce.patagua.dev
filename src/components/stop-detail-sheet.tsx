@@ -333,6 +333,10 @@ function RoutesSection({
     if (here.length === 0) return [{ route, direction: null }];
     return here.map((direction) => ({ route, direction }));
   });
+  // Las que paran aquí sin que el GTFS las traiga (src/data/stop-line-additions.ts).
+  const extraCodes = rows
+    .filter(({ direction }) => direction?.extraStopIds?.includes(stopId))
+    .map(({ route, direction }) => directionCode(route, direction!.directionId));
   return (
     <section aria-label="Recorridos que pasan">
       <SectionLabel
@@ -356,6 +360,13 @@ function RoutesSection({
           />
         ))}
       </List>
+      {extraCodes.length > 0 && (
+        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+          {extraCodes.length === 1 ? `Sumada (${extraCodes[0]}): no viene` : `Sumadas (${extraCodes.join(', ')}): no vienen`} en
+          el GTFS oficial para este paradero, pero la fuente en vivo {extraCodes.length === 1 ? 'la' : 'las'} anuncia aquí y
+          el GPS de las micros {extraCodes.length === 1 ? 'la' : 'las'} ve pasar. Su horario es estimado.
+        </p>
+      )}
     </section>
   );
 }
@@ -415,6 +426,7 @@ function RouteRow({
   const mode = routeMode(route);
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
+  const extra = !!direction?.extraStopIds?.includes(stopId);
   const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
   return (
     <LineRow
@@ -427,6 +439,7 @@ function RouteRow({
         <>
           <Pictogram kind={mode} className="size-[11px] shrink-0" aria-label={ROUTE_MODE_LABEL[mode]} />
           <span className="truncate">{route.operator}</span>
+          {extra && <span className="shrink-0">· sumada</span>}
         </>
       }
       trailing={

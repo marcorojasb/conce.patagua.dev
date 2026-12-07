@@ -215,6 +215,8 @@ export function finishTripWindow(acc: TripWindowAccumulator): TripWindow {
 export interface StopPatternMerge {
   /** Paraderos del sentido en el orden en que el trazado pasa por ellos. */
   stops: number[];
+  /** Metros del trazado en que queda cada uno de `stops`. */
+  along: number[];
   /** Los que vinieron de otros patrones. */
   added: number[];
   /** Los de otros patrones que quedan lejos del trazado: no entran. */
@@ -288,7 +290,12 @@ export function mergeStopPatterns(
       cursor = insertAt;
     }
   }
-  return { stops: merged.map((entry) => entry.stop), added, offPath: [...offPath] };
+  return {
+    stops: merged.map((entry) => entry.stop),
+    along: merged.map((entry) => entry.along),
+    added,
+    offPath: [...offPath],
+  };
 }
 
 /** Clave con más apariciones; empate → la menor (salida estable entre corridas). */
