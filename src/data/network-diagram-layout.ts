@@ -296,6 +296,10 @@ export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: numb
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
   { edge: 'condores|trebol', text: 'Autopista', t: 0.33 },
   { edge: 'centro|trebol', text: 'Paicaví', t: 0.5 },
+  // Las micros del aeropuerto (44AB, 44EU, 60XL, 60YK) no van por una sola
+  // calle: cruzan el sector Andalién por la Costanera Andalién y la rotonda
+  // Bellavista; las 44 siguen por la avenida Andalién y las 60 salen a Paicaví.
+  { edge: 'aeropuerto|centro', text: 'Andalién', t: 0.5 },
   { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.55 },
   { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
   { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },
