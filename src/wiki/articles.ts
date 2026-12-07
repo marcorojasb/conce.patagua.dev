@@ -13,6 +13,12 @@ export interface ArticleMeta {
   updated: string;
   /** Lazy-load the article body. */
   Component: LazyExoticComponent<ComponentType>;
+  /**
+   * Body with a figure that needs the full column (a poster): the side table of
+   * contents waits until 2xl, so between xl and 2xl the contents stay folded
+   * under the title and the figure gets the column's whole width.
+   */
+  wide?: boolean;
 }
 
 export const ARTICLES: ArticleMeta[] = [
@@ -150,6 +156,7 @@ export const ARTICLES: ArticleMeta[] = [
     section: 'urbanos',
     updated: '2026-12-07',
     Component: lazy(() => import('./articles/plano-red-gran-concepcion')),
+    wide: true,
   },
   {
     slug: 'biotren',

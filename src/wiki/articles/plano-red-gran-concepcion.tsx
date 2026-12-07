@@ -139,7 +139,7 @@ export default function PlanoRedGranConcepcion() {
         ]}
       />
 
-      <figure className="space-y-2 xl:-mx-[70px]">
+      <figure className="space-y-2 md:-mx-8">
         <PosterFrame />
         <figcaption className="text-[12px] text-muted-foreground">
           Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la DTPR del {feedDate}.

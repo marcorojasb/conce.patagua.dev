@@ -20,6 +20,7 @@ const SEE_ALSO: Array<[string, string[]]> = [
   ['concepcion-coronel-lota', ['biotren', 'biotren-extensiones-proyectos']],
   ['micros-urbanas-gran-concepcion', ['gtfs-gran-concepcion', 'taxis-colectivos-gran-concepcion']],
   ['biotren', ['biotren-extensiones-proyectos', 'openstreetmap-fuente-visor']],
+  ['plano-red-gran-concepcion', ['biotren', 'micros-urbanas-gran-concepcion', 'recorridos-interurbanos']],
   ['gtfs-gran-concepcion', ['openstreetmap-fuente-visor']],
   ['sistema-grafico', ['sistema-grafico-interfaz', 'sistema-grafico-piezas']],
   ['sistema-grafico-piezas', ['editor-de-avisos']],
