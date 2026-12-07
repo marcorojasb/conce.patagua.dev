@@ -367,6 +367,30 @@ export function minutesUntil(arrival: LiveArrival, now: number): number {
   return Math.max(0, Math.round((arrival.arrivalAt - now) / 60_000));
 }
 
+export interface ArrivalGroup {
+  next: LiveArrival;
+  /** Las que siguen, de la misma línea y sentido, en el orden del dato. */
+  later: LiveArrival[];
+}
+
+/**
+ * Una fila por línea y sentido: la próxima micro y las que la siguen. En un
+ * paradero grande la fuente anuncia hasta ~30 micros (27 en Rotonda
+ * Aeropuerto el 7-12-2026, la 60M seis veces). `keyOf` dice qué micros van en
+ * la misma fila (la 201 y la 201 AU de un sentido, juntas). Las filas quedan
+ * en el orden de su próxima micro.
+ */
+export function groupArrivals(arrivals: readonly LiveArrival[], keyOf: (arrival: LiveArrival) => string): ArrivalGroup[] {
+  const groups = new Map<string, ArrivalGroup>();
+  for (const arrival of arrivals) {
+    const key = keyOf(arrival);
+    const group = groups.get(key);
+    if (group) group.later.push(arrival);
+    else groups.set(key, { next: arrival, later: [] });
+  }
+  return [...groups.values()];
+}
+
 export function upcomingArrivals(snapshot: StopInfoSnapshot, now: number): LiveArrival[] {
   return snapshot.arrivals.filter((a) => !isGone(a, now));
 }

@@ -7,6 +7,7 @@ import {
   formatAge,
   formatDeparture,
   gpsArrivals,
+  groupArrivals,
   htmlToText,
   isGone,
   liveView,
@@ -173,6 +174,38 @@ describe('minutos', () => {
       }),
     );
     expect(liveView(state, NOW, false).arrivals.map((a) => a.route)).toEqual(['A']);
+  });
+});
+
+describe('una fila por línea y sentido', () => {
+  it('junta las micros de un mismo servicio: la próxima y las que siguen, en el orden de la próxima', () => {
+    const snap = snapshotOf(fixtures.withBuses);
+    const groups = groupArrivals(snap.arrivals, (a) => `${a.route}|${a.direction}`);
+    expect(groups.map((g) => [g.next.plate, g.later.map((a) => a.plate)])).toEqual([
+      ['PRUE20', ['PRUE21']],
+      ['PRUE10', ['PRUE50', 'PRUE30', 'PRUE40']],
+    ]);
+  });
+
+  it('la clave decide qué va junto: la 201 y la 201 AU de un sentido en una fila', () => {
+    const snap = snapshotOf({
+      predictions: [
+        { route: '201', direction: 'R', epochTime: NOW_S + 300 },
+        { route: '201AU', direction: 'R', epochTime: NOW_S + 600 },
+        { route: '201', direction: 'I', epochTime: NOW_S + 900 },
+      ],
+    });
+    const directions = [0, 1].map((directionId) => ({ directionId, headsign: '', path: [], stops: [] }));
+    const r201 = { id: 'r-201', code: '201', color: '#123456', directions } as unknown as Route;
+    const services = indexLiveServices([r201]);
+    const keyOf = (a: (typeof snap.arrivals)[number]) => {
+      const match = services.get(a.route);
+      return match ? `${match.route.id}#${match.direction.directionId}` : a.route;
+    };
+    expect(groupArrivals(snap.arrivals, keyOf).map((g) => [g.next.route, g.later.map((a) => a.route)])).toEqual([
+      ['201R', ['201AUR']],
+      ['201I', []],
+    ]);
   });
 });
 
