@@ -13,7 +13,7 @@ import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useStickyState } from '@/hooks/use-sticky-state';
 import { getMapViewport, type MapBounds } from '@/lib/map-viewport';
-import { SCHOOL_COLOR } from '@/lib/map-theme';
+import { coverageBin, SCHOOL_COLOR } from '@/lib/map-theme';
 import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulated-vehicles';
 import { loadSimulationSchedules } from '@/realtime/use-simulated-vehicles';
 import { buildWallpaper, buildWallpaperLegend, CURATED_VIEWS, downloadBlob, padBbox, selectWallpaperRoutes, wallpaperRenderTheme, WALLPAPER_SIZES, WALLPAPER_STYLES, type WallpaperRouteMode, type WallpaperSizePreset, type WallpaperStyle } from '@/lib/wallpaper';
@@ -628,20 +628,7 @@ async function loadCoverage(bbox?: [[number, number], [number, number]]) {
   const mod = await import('@/data/coverage.generated');
   return mod.COVERAGE_CELLS.flatMap(([lat, lng, dist]: CoverageCell) => {
     if (bbox && !pointInBbox(lat, lng, bbox)) return [];
-    return [{
-      lat,
-      lng,
-      bucket:
-        dist <= 200
-          ? ('excelente' as const)
-          : dist <= 400
-            ? ('buena' as const)
-            : dist <= 600
-              ? ('marginal' as const)
-              : dist <= 1000
-                ? ('pobre' as const)
-              : ('muy-pobre' as const),
-    }];
+    return [{ lat, lng, level: coverageBin(dist).level }];
   });
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Accessibility,
   ArrowDownToDot,
@@ -9,7 +9,9 @@ import {
   Footprints,
   Info,
   Radio,
+  Share2,
 } from 'lucide-react';
+import type { StopShareCard } from '@/brand/share-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { List, ListRow, ListRowText } from '@/components/ui/list';
@@ -21,6 +23,7 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
 import { RouteBadge } from '@/components/route-badge';
+import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
@@ -30,7 +33,7 @@ import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-s
 import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
-import { endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
+import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
 import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
@@ -40,6 +43,9 @@ import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 
 const SHEET_CLOCK_MS = 30_000;
+
+// El diálogo y el dibujo de la pieza (con el QR) se cargan solo al abrirlo.
+const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));
 
 /** stop_id del GTFS ("gtfs-stop-37520" → "37520"); Biotrén y paraderos OSM no tienen. */
 function gtfsStopCode(stopId: string): string | null {
@@ -107,6 +113,7 @@ export function StopDetailSheet({
   const point = { lat: stop.lat, lng: stop.lng };
   const wikidata = stop.wikidata ? BIOTREN_WIKIDATA[stop.wikidata] : undefined;
   const hasAbout = !!wikidata && !!(wikidata.openedYear || wikidata.imageUrl || wikidata.wikipediaEs);
+  const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
 
   return (
     <FloatingInfoPanel
@@ -119,6 +126,22 @@ export function StopDetailSheet({
         </>
       }
       description={stopSummary(stop, routes, isBiotrenStation)}
+      headerTools={
+        routes.length > 0 && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="text-muted-foreground hover:text-foreground"
+            title="Imagen para compartir"
+            onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
+            data-stop-share
+          >
+            <Share2 className="size-[18px]" aria-hidden />
+            <span className="sr-only">Imagen para compartir</span>
+          </Button>
+        )
+      }
       actions={
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
           {followable && (
@@ -230,6 +253,11 @@ export function StopDetailSheet({
       <p className="font-mono text-[11px] text-muted-foreground">
         Ubicación {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}
       </p>
+      {shareCard && (
+        <Suspense fallback={null}>
+          <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
+        </Suspense>
+      )}
     </FloatingInfoPanel>
   );
 }
@@ -255,13 +283,6 @@ function AccessibilityBadges({ stop }: { stop: StopWithRoutes }) {
       )}
     </div>
   );
-}
-
-/** Sentidos del recorrido que se detienen en el paradero (los dos en cabeceras y tramos compartidos). */
-function directionsServing(route: Route, stopId: string): RouteDirection[] {
-  return (route.directions ?? [])
-    .filter((d) => d.stops.some((stop) => stop.id === stopId))
-    .sort((a, b) => a.directionId - b.directionId);
 }
 
 /** Una fila por línea y sentido que se detiene aquí: su letrero ("30E") y hacia dónde va. */

@@ -1,6 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FUTURE_PROJECT_COLOR, MAP_THEME, POI_COLOR, RECHARGE_COLOR, SCHOOL_COLOR, SPEED_COLOR, TRAFFIC_COLOR } from '@/lib/map-theme';
+import {
+  COVERAGE_BINS,
+  COVERAGE_OPACITY,
+  coverageBin,
+  FUTURE_PROJECT_COLOR,
+  MAP_THEME,
+  POI_COLOR,
+  RECHARGE_COLOR,
+  SCHOOL_COLOR,
+  SEVERITY_COLOR,
+  SPEED_COLOR,
+  TRAFFIC_COLOR,
+  TRAFFIC_SEVERITY,
+} from '@/lib/map-theme';
+import { blendOver, COLOR_VISIONS, minStepDistance } from '@/lib/color-vision';
+import { categorize } from '@/hooks/use-air-quality';
 import { displayRouteColor } from '@/lib/route-colors';
 import { parseColor, readableTextOn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
@@ -81,26 +96,65 @@ describe('colores de los tramos futuros, de Tráfico y de la velocidad de las mi
     for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(['light', 'dark'] as const)('los niveles de Tráfico se leen sobre la tierra del tema %s (≥ 3:1) y son distintos', (theme) => {
-    const colors = Object.values(TRAFFIC_COLOR[theme]);
-    expect(new Set(colors).size).toBe(colors.length);
-    for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(3);
+  it.each(['light', 'dark'] as const)('Tráfico toma pasos de la escala de severidad y la calle cortada se lee sobre la tierra del tema %s', (theme) => {
+    const c = TRAFFIC_COLOR[theme];
+    expect(new Set(Object.values(c)).size).toBe(4);
+    for (const [level, step] of Object.entries(TRAFFIC_SEVERITY)) expect(c[level as keyof typeof TRAFFIC_SEVERITY]).toBe(SEVERITY_COLOR[theme][step]);
+    // Más lento, más arriba en la escala.
+    expect(TRAFFIC_SEVERITY.slower).toBeLessThan(TRAFFIC_SEVERITY.slow);
+    expect(TRAFFIC_SEVERITY.slow).toBeLessThan(TRAFFIC_SEVERITY.jammed);
+    expect(contrast(c.closed, MAP_THEME[theme].land)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(['light', 'dark'] as const)('la velocidad de las micros se lee sobre la tierra del tema %s y va de apagada a saturada', (theme) => {
-    const colors = SPEED_COLOR[theme];
-    expect(new Set(colors).size).toBe(colors.length);
-    for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(2);
-    // El rápido pasa a segundo plano: es el menos saturado (croma OKLCH).
-    const chromas = colors.map((color) => oklch(color).c);
-    for (let i = 1; i < chromas.length; i++) expect(chromas[i], colors[i]).toBeGreaterThan(chromas[0] + 0.05);
-    if (theme === 'light') {
-      // En el claro cada paso más lento es más oscuro, con saltos que se ven.
-      const lightness = colors.map((color) => oklch(color).l);
-      for (let i = 1; i < lightness.length; i++) expect(lightness[i - 1] - lightness[i], colors[i]).toBeGreaterThanOrEqual(0.06);
-    } else {
-      // En el oscuro el orden lo lleva la saturación, como en Tráfico.
-      for (let i = 1; i < chromas.length; i++) expect(chromas[i], colors[i]).toBeGreaterThan(chromas[i - 1]);
-    }
+  it('la velocidad de las micros usa la escala de severidad', () => {
+    expect(SPEED_COLOR).toBe(SEVERITY_COLOR);
+  });
+
+  describe.each(['light', 'dark'] as const)('escala de severidad, tema %s', (theme) => {
+    const colors = SEVERITY_COLOR[theme];
+    const land = MAP_THEME[theme].land;
+
+    it('se lee sobre la tierra (≥ 2:1) y sus pasos son distintos', () => {
+      expect(new Set(colors).size).toBe(colors.length);
+      for (const color of colors) expect(contrast(color, land), color).toBeGreaterThanOrEqual(2);
+    });
+
+    it('cada paso peor es más oscuro (≥ 0,06 de claridad) y el mejor es el menos saturado', () => {
+      const lch = colors.map(oklch);
+      for (let i = 1; i < lch.length; i++) {
+        expect(lch[i - 1].l - lch[i].l, colors[i]).toBeGreaterThanOrEqual(0.06);
+        expect(lch[i].c, colors[i]).toBeGreaterThan(lch[0].c + 0.05);
+      }
+    });
+
+    it.each(COLOR_VISIONS)('todos los pasos se distinguen entre sí con visión %s (≥ 0,05 OKLab)', (vision) => {
+      expect(minStepDistance(colors, vision)).toBeGreaterThanOrEqual(0.05);
+    });
+
+    it.each(COLOR_VISIONS)('la cobertura, mezclada con la tierra, sigue distinguible con visión %s (≥ 0,04)', (vision) => {
+      const blended = colors.map((color) => blendOver(color, land, COVERAGE_OPACITY));
+      expect(minStepDistance(blended, vision)).toBeGreaterThanOrEqual(0.04);
+    });
+  });
+
+  it('los tramos de cobertura cubren todas las distancias, en orden, uno por paso de la escala', () => {
+    COVERAGE_BINS.forEach((bin, i) => {
+      expect(bin.level).toBe(i);
+      if (i > 0) expect(bin.min).toBe(COVERAGE_BINS[i - 1].max);
+    });
+    expect(COVERAGE_BINS[0].min).toBe(0);
+    expect(COVERAGE_BINS.at(-1)!.max).toBe(Infinity);
+    expect(coverageBin(0).bucket).toBe('excelente');
+    expect(coverageBin(200).bucket).toBe('excelente');
+    expect(coverageBin(201).bucket).toBe('buena');
+    expect(coverageBin(1000).bucket).toBe('pobre');
+    expect(coverageBin(5000).bucket).toBe('muy-pobre');
+  });
+
+  // La excepción: colores de semáforo, que con daltonismo se acercan más que la escala de severidad (por eso
+  // la leyenda y la ficha nombran la categoría). Que no bajen de esto.
+  it.each(COLOR_VISIONS)('las categorías de calidad del aire se distinguen con visión %s (≥ 0,04)', (vision) => {
+    const colors = [10, 60, 90, 130, 200].map((pm) => categorize(pm).color);
+    expect(minStepDistance(colors, vision)).toBeGreaterThanOrEqual(0.04);
   });
 });

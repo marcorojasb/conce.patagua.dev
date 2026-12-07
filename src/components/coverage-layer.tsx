@@ -14,9 +14,11 @@
 import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
-import type { CoverageCell } from '@/types/transport';
+import type { CoverageCell, Theme } from '@/types/transport';
 import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import type { CoverageThreshold } from '@/types/ui-contracts';
+import { COVERAGE_OPACITY, coverageBin, SEVERITY_COLOR, UNDERSERVED_MIN_M } from '@/lib/map-theme';
 
 const STEP = 0.003;
 const HALF = STEP / 2;
@@ -25,25 +27,6 @@ const PX_PER_CELL = 6;
 const COVERAGE_PANE = 'coveragePane';
 // Entre las teselas (200) y los trazados (overlayPane, 400).
 const COVERAGE_PANE_Z = '350';
-
-/** Color por distancia al paradero más cercano (m). La leyenda del mapa usa los mismos. */
-export const COVERAGE_BINS: ReadonlyArray<{ min: number; max: number; color: string; label: string }> = [
-  { min: 0, max: 200, color: '#15803d', label: '≤ 200 m' },
-  { min: 200, max: 400, color: '#65a30d', label: '200–400 m' },
-  { min: 400, max: 600, color: '#facc15', label: '400–600 m' },
-  { min: 600, max: 1000, color: '#f97316', label: '600 m–1 km' },
-  { min: 1000, max: Infinity, color: '#dc2626', label: '> 1 km' },
-];
-
-/** Con el umbral "mal servidas" solo se dibujan las celdas desde esta distancia. */
-export const UNDERSERVED_MIN_M = 600;
-
-function colorFor(distance: number): string {
-  for (const b of COVERAGE_BINS) {
-    if (distance <= b.max) return b.color;
-  }
-  return COVERAGE_BINS[COVERAGE_BINS.length - 1].color;
-}
 
 let cellsCache: readonly CoverageCell[] | null = null;
 let cellsPromise: Promise<readonly CoverageCell[]> | null = null;
@@ -67,11 +50,12 @@ function mercatorY(lat: number): number {
   return Math.log(Math.tan(Math.PI / 4 + phi / 2));
 }
 
-// Una imagen por umbral, hecha una vez por visita.
-const imageCache = new Map<CoverageThreshold, Promise<CoverageImage>>();
+// Una imagen por umbral y tema, hecha una vez por visita.
+const imageCache = new Map<string, Promise<CoverageImage>>();
 
-function coverageImage(cells: readonly CoverageCell[], threshold: CoverageThreshold): Promise<CoverageImage> {
-  let cached = imageCache.get(threshold);
+function coverageImage(cells: readonly CoverageCell[], threshold: CoverageThreshold, theme: Theme): Promise<CoverageImage> {
+  const key = `${threshold}:${theme}`;
+  let cached = imageCache.get(key);
   if (cached) return cached;
   cached = new Promise<CoverageImage>((resolve, reject) => {
     let minLat = Infinity;
@@ -102,6 +86,8 @@ function coverageImage(cells: readonly CoverageCell[], threshold: CoverageThresh
       return;
     }
     const minDist = threshold === 'underserved' ? UNDERSERVED_MIN_M : 0;
+    // Pasos de la escala de severidad (map-theme.ts), opacos: la opacidad va en la capa.
+    const colors = SEVERITY_COLOR[theme];
     // Bordes enteros: celdas vecinas comparten borde sin franjas mezcladas.
     const px = (lng: number) => Math.round(((lng - west) * Math.PI * scale) / 180);
     const py = (lat: number) => Math.round((yNorth - mercatorY(lat)) * scale);
@@ -109,7 +95,7 @@ function coverageImage(cells: readonly CoverageCell[], threshold: CoverageThresh
       if (dist < minDist) continue;
       const x0 = px(lng - HALF);
       const y0 = py(lat + HALF);
-      ctx.fillStyle = colorFor(dist);
+      ctx.fillStyle = colors[coverageBin(dist).level];
       ctx.fillRect(x0, y0, px(lng + HALF) - x0, py(lat - HALF) - y0);
     }
     canvas.toBlob((blob) => {
@@ -126,8 +112,8 @@ function coverageImage(cells: readonly CoverageCell[], threshold: CoverageThresh
       });
     }, 'image/png');
   });
-  cached.catch(() => imageCache.delete(threshold));
-  imageCache.set(threshold, cached);
+  cached.catch(() => imageCache.delete(key));
+  imageCache.set(key, cached);
   return cached;
 }
 
@@ -140,6 +126,7 @@ interface Props {
 
 export function CoverageLayer({ enabled, threshold, retryKey, loadStatus }: Props) {
   const map = useMap();
+  const theme = useCurrentTheme();
 
   useEffect(() => {
     if (!enabled) return;
@@ -151,12 +138,12 @@ export function CoverageLayer({ enabled, threshold, retryKey, loadStatus }: Prop
 
     if (!cellsCache) loadStatus.start();
     void loadCells()
-      .then((cells) => coverageImage(cells, threshold))
+      .then((cells) => coverageImage(cells, threshold, theme))
       .then((image) => {
         if (cancelled) return;
         overlay = L.imageOverlay(image.url, image.bounds, {
           pane: COVERAGE_PANE,
-          opacity: threshold === 'underserved' ? 0.55 : 0.4,
+          opacity: COVERAGE_OPACITY,
           interactive: false,
           className: 'coverage-overlay',
         }).addTo(map);
@@ -171,7 +158,7 @@ export function CoverageLayer({ enabled, threshold, retryKey, loadStatus }: Prop
       cancelled = true;
       overlay?.remove();
     };
-  }, [enabled, threshold, map, loadStatus, retryKey]);
+  }, [enabled, threshold, theme, map, loadStatus, retryKey]);
 
   return null;
 }

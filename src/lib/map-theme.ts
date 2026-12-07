@@ -121,34 +121,94 @@ export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
 }
 
 /**
+ * Escala de severidad: la única rampa para datos ordenados de bien a mal
+ * (velocidad de las micros, Tráfico y distancia al paradero). Va de un arena
+ * apagado (lo bueno, que pasa a segundo plano) por ámbar, naranja y rojo
+ * hasta el granate (lo peor, que salta a la vista). Fuera de los azules y
+ * verdes de los recorridos y del verde del GPS en vivo.
+ *
+ * La regla, igual en los dos temas: cada paso peor es más oscuro (≥ 0,06 de
+ * claridad OKLCH entre vecinos) y el mejor es el menos saturado. Que el orden
+ * lo lleve la claridad y no solo el tono es lo que hace que se lea también
+ * con daltonismo: simulados con Machado et al. (2009), dos pasos cualesquiera
+ * quedan a ≥ 0,05 en OKLab (map-theme.test.ts). No es de un solo tono a
+ * propósito: un violeta y un naranja de un solo tono se probaron sobre el
+ * mapa y sus cinco pasos no se distinguían. Todos ≥ 2:1 contra la tierra.
+ * Una escala con menos niveles toma pasos de esta (Tráfico: 1, 3 y 4).
+ *
+ * La calidad del aire no la usa: sus categorías (Buena a Emergencia) llevan
+ * los colores de semáforo con que se avisan los episodios, siempre con nombre.
+ */
+export type SeverityLevel = 0 | 1 | 2 | 3 | 4;
+
+export const SEVERITY_LEVELS: readonly SeverityLevel[] = [0, 1, 2, 3, 4];
+
+export const SEVERITY_COLOR: Record<Theme, readonly [string, string, string, string, string]> = {
+  light: ['#b8a786', '#c68427', '#c45b00', '#b3260e', '#861118'],
+  dark: ['#decfb4', '#e4af71', '#ee8545', '#e7624b', '#d24c49'],
+};
+
+/** Velocidad de las micros por tramo (src/lib/bus-speeds.ts): nivel 0 = 30 km/h o más, 4 = menos de 10. */
+export const SPEED_COLOR = SEVERITY_COLOR;
+
+/**
  * Capa Tráfico (TomTom, src/lib/basemap-style.ts): calles más lentas que con
  * flujo libre, por velocidad relativa (`relative_speed`): algo lenta bajo 0,8,
- * lenta bajo 0,6 y muy lenta bajo 0,3; la cortada va a trazos. A 0,8 o más no
- * se pinta. Todos ≥ 3:1 contra la tierra (map-theme.test.ts).
+ * lenta bajo 0,6 y muy lenta bajo 0,3. A 0,8 o más no se pinta. Los tres
+ * niveles son pasos de la escala de severidad, salteando el 2 para que el
+ * primero se separe más; la calle cortada va a trazos en gris neutro (≥ 3:1).
  */
 export type TrafficLevel = 'slower' | 'slow' | 'jammed' | 'closed';
 
+export const TRAFFIC_SEVERITY: Record<Exclude<TrafficLevel, 'closed'>, SeverityLevel> = { slower: 1, slow: 3, jammed: 4 };
+
+function trafficColors(theme: Theme, closed: string): Record<TrafficLevel, string> {
+  const s = SEVERITY_COLOR[theme];
+  return { slower: s[TRAFFIC_SEVERITY.slower], slow: s[TRAFFIC_SEVERITY.slow], jammed: s[TRAFFIC_SEVERITY.jammed], closed };
+}
+
 export const TRAFFIC_COLOR: Record<Theme, Record<TrafficLevel, string>> = {
-  light: { slower: '#bf7200', slow: '#d93025', jammed: '#8c1d18', closed: '#52525b' },
-  dark: { slower: '#f5b83d', slow: '#ff8a50', jammed: '#ff5a5a', closed: '#e4e4e7' },
+  light: trafficColors('light', '#52525b'),
+  dark: trafficColors('dark', '#e4e4e7'),
 };
 
 /**
- * Velocidad de las micros por tramo (src/lib/bus-speeds.ts), de más rápido a
- * más lento: la misma idea que Tráfico (ámbar, naranja, rojo = más lento),
- * fuera de los azules y verdes de los recorridos. El rápido es un arena
- * apagado que pasa a segundo plano y la saturación sube hasta el rojo, que
- * salta a la vista. En el tema claro además se oscurece paso a paso (≥ 0,06
- * de claridad OKLCH entre vecinos). En el oscuro el rojo no puede ser el más
- * claro sin volverse rosado, así que el orden lo lleva la saturación, como en
- * Tráfico; el km/h exacto sale al pasar el puntero. No es de un solo tono a
- * propósito: un violeta y un naranja de un solo tono se probaron sobre el
- * mapa y sus cinco pasos no se distinguían. Todos ≥ 2:1 contra la tierra.
+ * Cobertura (src/components/coverage-layer.tsx): distancia de cada celda al
+ * paradero más cercano, en los cinco pasos de la escala de severidad. Va
+ * debajo de todo a COVERAGE_OPACITY, así que se ve mezclada con la tierra;
+ * la leyenda pinta la mezcla (blendOver) para que la muestra sea igual al
+ * mapa. Con esa opacidad los pasos siguen a ≥ 0,04 entre sí en OKLab en las
+ * cuatro visiones simuladas (map-theme.test.ts). `bucket` es el nombre que
+ * llevan las celdas en el GeoJSON descargable.
  */
-export const SPEED_COLOR: Record<Theme, readonly [string, string, string, string, string]> = {
-  light: ['#b8a786', '#c68427', '#c45b00', '#b3260e', '#861118'],
-  dark: ['#93846b', '#c39553', '#ed8735', '#f56333', '#fe4c4c'],
-};
+export type CoverageBucket = 'excelente' | 'buena' | 'marginal' | 'pobre' | 'muy-pobre';
+
+export interface CoverageBin {
+  min: number;
+  max: number;
+  level: SeverityLevel;
+  bucket: CoverageBucket;
+  label: string;
+}
+
+export const COVERAGE_BINS: readonly CoverageBin[] = [
+  { min: 0, max: 200, level: 0, bucket: 'excelente', label: '≤ 200 m' },
+  { min: 200, max: 400, level: 1, bucket: 'buena', label: '200–400 m' },
+  { min: 400, max: 600, level: 2, bucket: 'marginal', label: '400–600 m' },
+  { min: 600, max: 1000, level: 3, bucket: 'pobre', label: '600 m–1 km' },
+  { min: 1000, max: Infinity, level: 4, bucket: 'muy-pobre', label: '> 1 km' },
+];
+
+/** Con el umbral "mal servidas" solo se dibujan las celdas desde esta distancia. */
+export const UNDERSERVED_MIN_M = 600;
+
+/** Opacidad de la grilla de cobertura sobre el mapa (y en los fondos de pantalla). */
+export const COVERAGE_OPACITY = 0.6;
+
+/** Tramo de cobertura de una distancia al paradero (m); el borde superior entra en el tramo. */
+export function coverageBin(distance: number): CoverageBin {
+  return COVERAGE_BINS.find((b) => distance <= b.max) ?? COVERAGE_BINS[COVERAGE_BINS.length - 1];
+}
 
 /** Velocidad relativa bajo la que empieza cada nivel (de más lento a menos). */
 export const TRAFFIC_BELOW: Record<Exclude<TrafficLevel, 'closed'>, number> = { jammed: 0.3, slow: 0.6, slower: 0.8 };

@@ -1,7 +1,7 @@
 // Segunda parte del manual de normas gráficas: fundamentos de la interfaz
 // (espaciado, radios, superficies, foco, toque, movimiento, temas), los
-// componentes con muestras vivas (los mismos de src/components/ui) y la
-// paleta del mapa base y de las capas. La marca, los pictogramas y el mapa de
+// componentes con muestras vivas (los mismos de src/components/ui), la
+// paleta del mapa base y de las capas, y las escalas de datos. La marca, los pictogramas y el mapa de
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useState, type ReactNode } from 'react';
@@ -23,15 +23,25 @@ import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { POI_LABEL } from '@/components/map/pin-html';
 import { FUTURE_MODE_LABEL, type FutureProjectMode } from '@/data/future-projects';
 import {
+  COVERAGE_BINS,
+  COVERAGE_OPACITY,
   FUTURE_LINE,
   FUTURE_PROJECT_COLOR,
   MAP_THEME,
   POI_COLOR,
   RECHARGE_COLOR,
   SCHOOL_COLOR,
+  SEVERITY_COLOR,
+  SEVERITY_LEVELS,
+  TRAFFIC_COLOR,
+  TRAFFIC_SEVERITY,
   type SchoolKindColor,
+  type SeverityLevel,
 } from '@/lib/map-theme';
-import type { PoiCategory } from '@/types/transport';
+import { blendOver, COLOR_VISION_LABEL, COLOR_VISIONS, colorDistance, minStepDistance, simulateColorVision } from '@/lib/color-vision';
+import { SPEED_LEVEL_LABEL } from '@/lib/bus-speeds';
+import { categorize } from '@/hooks/use-air-quality';
+import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
 
@@ -104,6 +114,145 @@ function LayerColors({
   );
 }
 
+const THEME_NAME: Record<Theme, string> = { light: 'claro', dark: 'oscuro' };
+const fmt = (n: number, digits = 2) => n.toLocaleString('es-CL', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+// Copia de TRAFFIC_LEVEL_LABEL de la leyenda (map-legend.tsx importa el mapa, que el wiki no carga).
+const TRAFFIC_LABEL = { slower: 'Algo lenta', slow: 'Lenta', jammed: 'Muy lenta' } as const;
+const TRAFFIC_STEPS = new Set<SeverityLevel>(Object.values(TRAFFIC_SEVERITY));
+
+/** Qué dice cada paso de la escala en cada capa. */
+const SEVERITY_USES: Record<SeverityLevel, { speed: string; traffic: string; coverage: string }> = Object.fromEntries(
+  SEVERITY_LEVELS.map((level) => {
+    const traffic = (Object.keys(TRAFFIC_SEVERITY) as Array<keyof typeof TRAFFIC_SEVERITY>).find((k) => TRAFFIC_SEVERITY[k] === level);
+    return [
+      level,
+      {
+        speed: SPEED_LEVEL_LABEL[level],
+        traffic: traffic ? TRAFFIC_LABEL[traffic] : level === 0 ? 'Flujo libre: no se pinta' : 'Sin uso',
+        coverage: COVERAGE_BINS[level].label,
+      },
+    ];
+  }),
+) as Record<SeverityLevel, { speed: string; traffic: string; coverage: string }>;
+
+// La cobertura de antes (Tailwind 700/600/400/500/600, de verde a rojo), solo para mostrar por qué se cambió.
+const OLD_COVERAGE = ['#15803d', '#65a30d', '#facc15', '#f97316', '#dc2626'];
+
+/** Los cinco pasos sobre la tierra de un tema: como trazo (velocidad, tráfico) y como relleno (cobertura). */
+function SeverityOnLand({ theme }: { theme: Theme }) {
+  const land = MAP_THEME[theme].land;
+  const ink = theme === 'dark' ? '#fafafa' : '#27272a';
+  return (
+    <figure className="overflow-hidden rounded-md border">
+      <div className="space-y-2 px-3 py-3" style={{ background: land, color: ink }}>
+        <svg viewBox="0 0 250 14" className="block h-auto w-full" role="img" aria-label={`Trazos de los cinco pasos sobre el mapa ${THEME_NAME[theme]}`}>
+          {SEVERITY_COLOR[theme].map((hex, i) => (
+            <line key={hex} x1={i * 50 + 6} x2={i * 50 + 44} y1="7" y2="7" stroke={hex} strokeWidth="5" strokeLinecap="round" />
+          ))}
+        </svg>
+        <div className="grid grid-cols-5 gap-1.5" aria-hidden>
+          {SEVERITY_COLOR[theme].map((hex) => (
+            <span key={hex} className="h-6 rounded-sm" style={{ background: blendOver(hex, land, COVERAGE_OPACITY) }} />
+          ))}
+        </div>
+        <div className="grid grid-cols-5 gap-1.5 text-center font-mono text-[11px]">
+          {SEVERITY_COLOR[theme].map((hex, i) => (
+            <span key={hex}>
+              {i}
+              <span className="block opacity-75">{hex}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption className="border-t bg-muted/40 px-3 py-2 text-[12px] leading-snug text-muted-foreground">
+        Tema {THEME_NAME[theme]}: arriba el trazo, abajo el relleno al {Math.round(COVERAGE_OPACITY * 100)}{'\u00a0'}%, como
+        la cobertura.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Una fila de muestras tal como se verían con un tipo de visión, con la menor distancia entre dos de ellas. */
+function VisionRow({ label, colors, distance }: { label: string; colors: readonly string[]; distance: number }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,9.5rem)_1fr_3rem] items-center gap-2 py-1 text-[12px]">
+      <span className="leading-tight">{label}</span>
+      <span className="grid grid-cols-5 gap-1" aria-hidden>
+        {colors.map((hex, i) => (
+          <span key={i} className="h-4 rounded-sm" style={{ background: hex }} />
+        ))}
+      </span>
+      <span className="text-right font-mono tabular-nums text-muted-foreground">{fmt(distance, 3)}</span>
+    </li>
+  );
+}
+
+function SeverityVisions({ theme }: { theme: Theme }) {
+  const land = MAP_THEME[theme].land;
+  const ramp = SEVERITY_COLOR[theme];
+  const filled = ramp.map((hex) => blendOver(hex, land, COVERAGE_OPACITY));
+  const oldFilled = OLD_COVERAGE.map((hex) => blendOver(hex, land, 0.4));
+  const oldDeutan = oldFilled.map((hex) => simulateColorVision(hex, 'deutan'));
+  return (
+    // Cada bloque entero en una página del PDF.
+    <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <div className="break-inside-avoid">
+        <h3 className="text-[13px] font-semibold">Trazo, tema {THEME_NAME[theme]}</h3>
+        <ul>
+          {COLOR_VISIONS.map((vision) => (
+            <VisionRow
+              key={vision}
+              label={COLOR_VISION_LABEL[vision]}
+              colors={ramp.map((hex) => simulateColorVision(hex, vision))}
+              distance={minStepDistance(ramp, vision)}
+            />
+          ))}
+        </ul>
+      </div>
+      <div className="break-inside-avoid">
+        <h3 className="text-[13px] font-semibold">Relleno de cobertura, tema {THEME_NAME[theme]}</h3>
+        <ul>
+          {COLOR_VISIONS.map((vision) => (
+            <VisionRow
+              key={vision}
+              label={COLOR_VISION_LABEL[vision]}
+              colors={filled.map((hex) => simulateColorVision(hex, vision))}
+              distance={minStepDistance(filled, vision)}
+            />
+          ))}
+        </ul>
+      </div>
+      <div className="break-inside-avoid sm:col-span-2">
+        <h3 className="text-[13px] font-semibold">Lo que no: verde a rojo</h3>
+        <ul>
+          <VisionRow label="Cobertura de antes, deuteranopía" colors={oldDeutan} distance={minStepDistance(oldFilled, 'deutan')} />
+        </ul>
+        <p className={CAPTION}>
+          Así se veía la cobertura de antes (verde a rojo, al 40{'\u00a0'}%) con deuteranopía: el primer paso y el
+          último quedan a {fmt(colorDistance(oldDeutan[0], oldDeutan[4]), 3)}, casi el mismo color, y el amarillo del
+          medio es más claro que los dos. El número de la derecha es la menor distancia OKLab entre dos pasos: 0,02
+          apenas se nota, y una escala del mapa pide 0,05 en el trazo y 0,04 en el relleno.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function AirQualityScale() {
+  const categories = [10, 60, 90, 130, 200].map((pm) => categorize(pm));
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 py-1">
+      {categories.map((c) => (
+        <li key={c.level} className="flex items-center gap-1.5 text-[13px]">
+          <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
+          {c.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Escala de espaciado: barras de N × 4 px. */
 function SpacingScale() {
   const steps: Array<[string, number, string]> = [
@@ -163,7 +312,7 @@ export default function SistemaGraficoInterfaz() {
           { label: 'Texto mínimo', value: '11 px' },
           { label: 'Movimiento', value: '150 a 220 ms' },
         ]}
-        snapshot="5 dic 2026"
+        snapshot="7 dic 2026"
       />
 
       <ArticleSummary
@@ -181,7 +330,7 @@ export default function SistemaGraficoInterfaz() {
             componentes de <code className="font-mono">src/components/ui</code>.
           </>,
           <>
-            Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto. Las piezas para
+            Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto, y la escala única para los datos que van de bien a mal, probada con daltonismo. Las piezas para
             redes están en la tercera parte,{' '}
             <a href="/wiki/sistema-grafico-piezas" className={LINK}>
               Sistema gráfico · piezas para compartir
@@ -509,6 +658,123 @@ export default function SistemaGraficoInterfaz() {
           />
         </div>
       </Section>
+
+      <Section title="Escalas de datos">
+        <p>
+          Cuando una capa ordena algo de bien a mal (qué tan rápido van las micros, cuánto se frena una calle, qué tan
+          lejos queda el paradero), usa una sola escala de severidad: cinco pasos de un arena apagado a un granate. Es
+          la misma en las tres capas, así lo que se aprende en una sirve en las otras.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SeverityOnLand theme="light" />
+          <SeverityOnLand theme="dark" />
+        </div>
+        <ol className="ml-5 list-decimal space-y-1.5">
+          <li>
+            <span className="font-medium">Lo bueno se apaga, lo malo se marca.</span> El mejor paso es el menos saturado
+            y pasa a segundo plano; el peor es el que salta a la vista.
+          </li>
+          <li>
+            <span className="font-medium">Cada paso peor es más oscuro, en los dos temas.</span> Al menos 0,06 de
+            claridad OKLCH entre vecinos. El orden lo lleva la claridad, no solo el tono: por eso se lee con daltonismo
+            y en una fotocopia en blanco y negro.
+          </li>
+          <li>
+            <span className="font-medium">Sin verdes ni azules.</span> Son de los recorridos y del GPS en vivo. Tampoco
+            el turquesa, que es solo de la marca.
+          </li>
+          <li>
+            <span className="font-medium">Menos niveles, pasos de la misma escala.</span> Tráfico tiene tres y usa el 1,
+            el 3 y el 4: se saltea el 2 para que «algo lenta» se separe más. No se inventan colores para una capa.
+          </li>
+          <li>
+            <span className="font-medium">Contraste contra la tierra.</span> Todo trazo llega a 2:1 (son colores
+            saturados, que el tono también separa del gris). La cobertura es un relleno al{' '}
+            {Math.round(COVERAGE_OPACITY * 100)}{'\u00a0'}% y se mide ya mezclada con la tierra; la leyenda muestra esa mezcla.
+          </li>
+          <li>
+            <span className="font-medium">Nunca solo el color.</span> Cada paso tiene su nombre en la leyenda, y la
+            velocidad da el km/h exacto al pasar el puntero.
+          </li>
+        </ol>
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full min-w-[28rem] text-[13px]">
+            <thead className="bg-muted/40 text-left text-[12px] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Paso</th>
+                <th className="px-3 py-2 font-medium">Velocidad de las micros</th>
+                <th className="px-3 py-2 font-medium">Tráfico</th>
+                <th className="px-3 py-2 font-medium">Distancia al paradero</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SEVERITY_LEVELS.map((level) => {
+                const use = SEVERITY_USES[level];
+                return (
+                  <tr key={level} className="border-t">
+                    <td className="px-3 py-1.5">
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden className="h-1.5 w-6 shrink-0 rounded-full" style={{ background: SEVERITY_COLOR[theme][level] }} />
+                        <span className="font-mono text-[12px]">{level}</span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-1.5">{use.speed}</td>
+                    <td className={cn('px-3 py-1.5', !TRAFFIC_STEPS.has(level) && 'text-muted-foreground')}>{use.traffic}</td>
+                    <td className="px-3 py-1.5">{use.coverage}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className={CAPTION}>
+          La calle cortada de Tráfico no es un paso: va a trazos en gris neutro ({TRAFFIC_COLOR[theme].closed}), porque
+          es un estado y no una medida.
+        </p>
+
+        <h3 className="text-[14px] font-semibold">Probada con daltonismo</h3>
+        <p>
+          Cada escala se simula con las tres formas fuertes de daltonismo (Machado, Oliveira y Fernandes, 2009) y se
+          mide en OKLab la distancia entre cada par de pasos, porque en el mapa un color se compara con todos los de la
+          leyenda. Un color nuevo no entra si baja de 0,05 en el trazo o de 0,04 en el relleno, en cualquiera de los dos
+          temas. Estas son las muestras del tema que tienes puesto:
+        </p>
+        <SeverityVisions theme={theme} />
+
+        <h3 className="text-[14px] font-semibold">La excepción: calidad del aire</h3>
+        <AirQualityScale />
+        <p>
+          Sus cinco categorías (de Buena a Emergencia, por PM2,5) se quedan con los colores de semáforo con que se
+          avisan los episodios, de verde a morado: la gente ya los conoce y cambiarlos confundiría. Como el rojo y el
+          verde están en la misma escala, el color nunca va solo: cada estación lleva su valor de PM2,5 en el mapa y la
+          leyenda nombra las cinco categorías con su rango. Simuladas con daltonismo quedan a 0,04 o más entre sí, menos
+          que la escala de severidad: por eso el nombre es obligatorio.
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Cómo usar las escalas en el código" printable={false}>
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Los colores están en <code className="font-mono">SEVERITY_COLOR</code> de{' '}
+            <code className="font-mono">src/lib/map-theme.ts</code>, por tema. La velocidad los usa tal cual (
+            <code className="font-mono">SPEED_COLOR</code>).
+          </li>
+          <li>
+            Una capa con menos niveles declara qué paso usa cada uno, como{' '}
+            <code className="font-mono">TRAFFIC_SEVERITY</code>; no escribe colores propios.
+          </li>
+          <li>
+            La cobertura sale de <code className="font-mono">coverageBin(distancia)</code> y se pinta a{' '}
+            <code className="font-mono">COVERAGE_OPACITY</code>; la muestra de su leyenda es{' '}
+            <code className="font-mono">blendOver</code> sobre la tierra del tema.
+          </li>
+          <li>
+            Las pruebas están en <code className="font-mono">map-theme.test.ts</code>, con la simulación de{' '}
+            <code className="font-mono">src/lib/color-vision.ts</code>. Si cambia la tierra del mapa base, se vuelven a
+            correr.
+          </li>
+        </ul>
+      </CollapsibleSection>
 
       <CollapsibleSection title="Cómo agregar un componente" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
