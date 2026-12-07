@@ -29,6 +29,7 @@ import { walkLabel } from '@/lib/nearby';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { placeOsmUrl, type Place } from '@/lib/places';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { stopCode } from '@/lib/stop-lines';
 import { stopLineRefs } from '@/lib/stop-search';
 import type { PoiCategory, Route } from '@/types/transport';
 import type { PoiDetailSheetProps } from '@/types/ui-contracts';
@@ -188,7 +189,7 @@ function PlaceSheet({
               <StopRow
                 key={stop.id}
                 name={stop.name}
-                code={/^gtfs-stop-(.+)$/.exec(stop.id)?.[1]}
+                code={stopCode(stop.id)}
                 meters={meters}
                 lines={lines}
                 density="compact"
