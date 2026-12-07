@@ -69,6 +69,7 @@ export const UI = {
 
   // Wiki
   wikiIndex: 'Índice del wiki',
+  wikiInfobox: 'Ficha',
 } as const;
 
 /** Diálogos de herramientas: el título visible lleva más texto que el nombre. */
