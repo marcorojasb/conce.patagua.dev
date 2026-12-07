@@ -56,6 +56,29 @@ export function searchStops<T extends Searchable>(stops: readonly T[], query: st
 }
 
 /**
+ * El código que muestra la ficha («Código 38520») es el `stop_id` del GTFS, y
+ * la fuente en vivo lo escribe con una P delante. Acepta los dos, con o sin
+ * «código» o «paradero» antes. null si lo buscado no es un código.
+ */
+export function stopCodeQuery(query: string): string | null {
+  const match = /^(?:(?:codigo|cod|paradero)\.?\s*)?p?\s*(\d{3,9})$/.exec(fold(query.trim()));
+  return match ? match[1] : null;
+}
+
+/**
+ * Paraderos por su código: el exacto primero y, desde 4 cifras, los que
+ * empiezan así (alguien que va escribiendo «3852…»).
+ */
+export function searchStopsByCode<T extends { id: string }>(stops: readonly T[], query: string): T[] {
+  const code = stopCodeQuery(query);
+  if (!code) return [];
+  const exact = `gtfs-stop-${code}`;
+  const first = stops.filter((stop) => stop.id === exact);
+  if (code.length < 4) return first;
+  return first.concat(stops.filter((stop) => stop.id !== exact && stop.id.startsWith(exact)));
+}
+
+/**
  * Letreros que se detienen en el paradero: el del sentido si pasa uno solo
  * ("10A" en una vereda, "10N" en la del frente), el de la línea si pasan los
  * dos o los sentidos no cargaron. Distingue los paraderos con el mismo nombre.

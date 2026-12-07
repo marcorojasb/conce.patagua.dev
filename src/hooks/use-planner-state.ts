@@ -26,6 +26,11 @@ interface Options {
   overlay: Overlay;
   /** Líneas en el mapa (ya con el filtro de horario): donde se buscan coincidencias. */
   networkIds: readonly string[];
+  /**
+   * Las líneas del mapa son las de entrada (Biotrén e interurbanos): nadie las
+   * eligió, así que se busca en todas. Con líneas elegidas, solo en esas.
+   */
+  defaultLines: boolean;
   routesVersion: number;
   onSelectRoute: (id: string, dir?: DirectionId) => void;
   onSelectStop: (id: string) => void;
@@ -61,12 +66,17 @@ export function usePlannerState({
   b,
   overlay,
   networkIds,
+  defaultLines,
   routesVersion,
   onSelectRoute,
   onSelectStop,
   onNotice,
 }: Options): PlannerState {
-  const [searchAll, setSearchAll] = useState(false);
+  // null: sin elección, manda `defaultLines`. Con el mapa de entrada, buscar
+  // solo en el Biotrén y los interurbanos respondía «Ninguno va» a viajes que
+  // hacen 16 micros urbanas (estudio de usuarios, 7-dic-2026).
+  const [searchAllChoice, setSearchAll] = useState<boolean | null>(null);
+  const searchAll = searchAllChoice ?? defaultLines;
   // El pase abierto es de estos A y B: con otros puntos se cierra solo.
   const [openTripState, setOpenTripState] = useState<{ key: string | null; routeId: string } | null>(null);
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
