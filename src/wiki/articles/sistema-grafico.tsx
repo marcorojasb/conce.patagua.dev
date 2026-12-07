@@ -732,6 +732,11 @@ export default function SistemaGrafico() {
           Un modo no rellena al otro: con «GPS en vivo» el mapa no dibuja estimaciones, y una estimación nunca
           lleva atributos que solo sabe el GPS, como el acceso universal.
         </p>
+        <p>
+          La ficha del paradero sigue el mismo modo: con «Horario», las próximas pasadas y el programa por hora;
+          con «GPS en vivo», las llegadas en vivo. Las dos van en pestañas con los mismos nombres y la misma
+          micro de muestra, y cambiar de pestaña cambia también el mapa.
+        </p>
       </Section>
 
       <Section title="En el mapa">

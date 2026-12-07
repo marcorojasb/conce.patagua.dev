@@ -146,7 +146,7 @@ export default function Ruta201SantaJuana() {
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
             ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
             ['Festivos', 'Ni el GTFS ni la lista del operador los declaran. En un festivo el visor deja la lista del operador y vuelve al programa del GTFS.'],
-            ['En vivo y lista a la vez', 'Si la ficha ya muestra una 201 en vivo, en camino o esperando en la cabecera, «Próximas pasadas» no repite esa salida con otra hora y pasa a la siguiente de la lista.'],
+            ['En vivo y lista, por separado', 'La ficha del paradero muestra la lista en la pestaña «Horario» y las 201 con GPS en «GPS en vivo», según el modo de las micros en el mapa. Una salida puede decir una hora en cada una: la lista dice cuándo debía salir y el GPS, cuándo sale la micro que espera en la cabecera.'],
           ]}
         />
         <p className="text-[12px] text-muted-foreground">
