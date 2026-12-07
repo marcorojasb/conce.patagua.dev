@@ -168,7 +168,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
       </div>
       <div className="flex items-center justify-between gap-2 border-t py-0.5 pl-3 pr-1">
         <span className="truncate text-[12px] tabular-nums text-muted-foreground">
-          En línea recta · ±{Math.round(fix.accuracy)} m
+          Precisión ±{Math.round(fix.accuracy)} m
         </span>
         <button
           type="button"

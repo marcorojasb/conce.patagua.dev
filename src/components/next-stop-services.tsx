@@ -117,11 +117,6 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
             );
           })}
         </ul>
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-          Según el programa publicado (GTFS de la DTPR, itinerario de EFE y, salvo en festivo, la
-          lista del operador en la 201), no el GPS. Con la línea en servicio va cada cuánto pasa, no
-          una hora exacta; las marcadas aprox. se calculan desde la salida de la cabecera.
-        </p>
       </>
     );
   }

@@ -406,15 +406,29 @@ step('S4 "Operando ahora" por fila según el horario oficial', () =>
   }),
 );
 
+step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea recta, dichas una vez', () =>
+  withSession({ url: '/?panel=fuentes' }, async ({ page }) => {
+    const terms = page.locator('section[aria-label="Condiciones de uso"]');
+    await visible(terms, '«Condiciones de uso» in Fuentes de datos');
+    const text = await terms.innerText();
+    for (const needle of [/Transapp/, /no oficial/, /en línea recta/, /no cuántas micros pasan/]) {
+      if (!needle.test(text)) fail(`«Condiciones de uso» does not say ${needle}.`);
+    }
+  }),
+);
+
 step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
   withSession({ url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
     await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'stop next services');
-    await waitForBody(page, /GTFS oficial DTPR|programa publicado/, 'programmed stop services source copy');
     await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
     // «a» y el destino con mayúscula: no «a 211 m».
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
-    await waitForBody(page, /fuente no oficial/, 'live arrivals source disclaimer');
+    // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
+    const sheetText = await surface(page).first().innerText();
+    if (/no oficial|Transapp|Según el programa|en línea recta/i.test(sheetText)) {
+      fail('Stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
+    }
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
     await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');

@@ -204,6 +204,7 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       eyebrow={SOURCES_EYEBROW}
       description="De dónde sale cada capa del visor y cuánto confiar en ella. conce.patagua.dev es de código abierto."
     >
+      <TermsOfUse />
       <SourceList title="En uso ahora" sources={sources} />
       <SourceList title="Pendientes (esperando publicación oficial)" sources={PENDING} />
 
@@ -237,6 +238,34 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
         </a>
       </div>
     </FloatingInfoPanel>
+  );
+}
+
+/**
+ * Las advertencias de los datos, dichas una sola vez: las fichas, el control
+ * de micros y Cerca de ti ya no repiten la fuente al pie de cada bloque.
+ */
+function TermsOfUse() {
+  return (
+    <section aria-label="Condiciones de uso" data-terms-of-use>
+      <SectionLabel>Condiciones de uso</SectionLabel>
+      <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-muted-foreground marker:text-muted-foreground/60">
+        <li>
+          Las llegadas en vivo y las micros con GPS vienen de la app Transapp de la DTPR, una fuente no oficial: puede
+          caerse o cambiar sin aviso.
+        </li>
+        <li>
+          Los horarios son el programa del GTFS de la DTPR; en la 201, la lista de venta del operador (salvo en festivo), y
+          en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
+          micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
+        </li>
+        <li>
+          Las distancias a pie son en línea recta, salvo la capa Distancia al paradero y el punto medio del planificador,
+          que miden por calles y veredas.
+        </li>
+        <li>Terminales, lugares, ciclovías y áreas verdes salen de OpenStreetMap, que completa la comunidad.</li>
+      </ul>
+    </section>
   );
 }
 

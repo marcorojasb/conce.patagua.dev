@@ -538,8 +538,7 @@ function MidpointSection({
             </span>
           </div>
           <div className="text-[11px] leading-snug text-muted-foreground">
-            Trazado a pie según OSRM público (OSM). El punto medio es exacto sobre la mitad del
-            recorrido peatonal, no la línea recta entre A y B.
+            El punto medio es exacto sobre la mitad del recorrido a pie, no la línea recta entre A y B.
           </div>
         </>
       )}
