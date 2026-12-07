@@ -1,5 +1,6 @@
 // Ficha de lugar: un centro de atracción (hospital, universidad, mall) o un
-// establecimiento de las capas Salud y Educación. Primero los paraderos
+// establecimiento de las capas Salud y Educación (el aeropuerto tiene la suya,
+// airport-sheet.tsx). Primero los paraderos
 // cercanos, a cuántos minutos a pie y qué líneas paran en cada uno; después
 // los recorridos que paran en los paraderos cercanos (no los que solo pasan
 // cerca sin detenerse). Las distancias son en línea recta, como en Cerca de ti
@@ -18,6 +19,7 @@ import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { AirportSheet } from '@/components/airport-sheet';
 import { LineRow } from '@/components/line-row';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { SCHOOL_KIND_LABEL, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
@@ -79,7 +81,9 @@ function nearbyService(place: Place) {
 }
 
 /** Lo que es el lugar (sobre el título) y su segunda línea. */
-function describe(place: Place): { Icon: typeof HeartPulse; eyebrow: string; detail: string | null } {
+type NearbyPlace = Exclude<Place, { source: 'airport' }>;
+
+function describe(place: NearbyPlace): { Icon: typeof HeartPulse; eyebrow: string; detail: string | null } {
   switch (place.source) {
     case 'poi':
       return {
@@ -127,7 +131,7 @@ export function PoiDetailSheet({ placeId, ...props }: PoiDetailSheetProps) {
       </FloatingInfoPanel>
     );
   }
-  return <PlaceSheet place={place} {...props} />;
+  return place.source === 'airport' ? <AirportSheet {...props} /> : <PlaceSheet place={place} {...props} />;
 }
 
 function PlaceSheet({
@@ -138,7 +142,7 @@ function PlaceSheet({
   onSelectRoute,
   onPlanFrom,
   onPlanTo,
-}: Omit<PoiDetailSheetProps, 'placeId'> & { place: Place }) {
+}: Omit<PoiDetailSheetProps, 'placeId'> & { place: NearbyPlace }) {
   // `ROUTES` y `STOPS` se mutan in-place al llegar el chunk de micros: sin la
   // versión en las deps, las listas se quedan con lo del primer paint.
   const routesVersion = useRoutesVersion();

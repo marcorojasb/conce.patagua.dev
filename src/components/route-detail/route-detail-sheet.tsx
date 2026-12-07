@@ -15,9 +15,9 @@ import { pathKilometers, routeDirections } from '@/components/route-detail/sched
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
-import { ROUTE_TYPES } from '@/data/routes';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels';
+import { Pictogram } from '@/components/brand/pictogram';
+import { ROUTE_MODE_LABEL, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
@@ -82,7 +82,7 @@ export function RouteDetailSheet({
     onTabChange('recorrido');
   };
 
-  const TypeIcon = ROUTE_TYPES[route.type].Icon;
+  const mode = routeMode(route);
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
@@ -99,9 +99,9 @@ export function RouteDetailSheet({
       eyebrow={
         <div className="flex flex-wrap items-center gap-1.5">
           <RouteBadge code={routePillCode(route)} color={route.color} />
-          <TypeIcon />
-          <span>{ROUTE_TYPES[route.type].label}</span>
-          {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
+          <Pictogram kind={mode} />
+          {/* «Interurbano Santa Juana»: el medio y su red en un solo rótulo. */}
+          <span>{mode === 'interurbano' && route.network ? route.network : ROUTE_MODE_LABEL[mode]}</span>
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ROUTE_MODE_LABEL,
+  routeMode,
   compareRouteCodes,
   directionCode,
   groupByCorridor,
@@ -487,5 +489,14 @@ describe('routeMatchScore y rankRoutes (orden de ⌘K)', () => {
     expect(routeMatchScore(byCode('401'), 'transportes tome')).toBe(3);
     expect(routeMatchScore(byCode('302'), '2')).toBeNull();
     expect(routeMatchScore(byCode('302'), '')).toBe(0);
+  });
+});
+
+describe('routeMode', () => {
+  it('separa los interurbanos de las micros: el GTFS los trae a todos como micro', () => {
+    expect(routeMode({ type: 'micro', network: 'Interurbano Santa Juana' })).toBe('interurbano');
+    expect(routeMode({ type: 'micro', network: undefined })).toBe('micro');
+    expect(routeMode({ type: 'biotren', network: undefined })).toBe('biotren');
+    expect(ROUTE_MODE_LABEL.interurbano).toBe('Interurbano');
   });
 });

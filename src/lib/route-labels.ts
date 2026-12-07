@@ -202,6 +202,19 @@ export function isInterurban(route: Pick<Route, 'network'>): boolean {
 }
 
 /**
+ * Medio de un recorrido, para su pictograma (mismo id en src/brand/pictograms.ts)
+ * y su nombre: el GTFS trae los interurbanos como micros.
+ */
+export type RouteMode = 'micro' | 'interurbano' | 'biotren';
+
+export const ROUTE_MODE_LABEL: Record<RouteMode, string> = { micro: 'Micro', interurbano: 'Interurbano', biotren: 'Biotrén' };
+
+export function routeMode(route: Pick<Route, 'type' | 'network'>): RouteMode {
+  if (route.type === 'biotren') return 'biotren';
+  return isInterurban(route) ? 'interurbano' : 'micro';
+}
+
+/**
  * Código de la línea completa para píldoras y títulos: con dos sentidos de
  * letrero distinto que solo cambian en la última letra, las dos juntas
  * ("30QE" → "30Q/E", "23BS" → "23B/S"); con dos letreros distintos de otra

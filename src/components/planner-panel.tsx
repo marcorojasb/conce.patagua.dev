@@ -7,6 +7,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { LineRowContent } from '@/components/line-row';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
+import { AIRPORT } from '@/data/airport';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
@@ -333,8 +334,8 @@ function useNextPass(trip: PlannedTrip): string {
   }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
-/** Centros de atracción y terminales: nombran A o B cuando están más cerca que un paradero. */
-const PLACES = [...POIS, ...TERMINALS];
+/** El aeropuerto, los centros de atracción y los terminales: nombran A o B cuando están más cerca que un paradero. */
+const PLACES = [AIRPORT, ...POIS, ...TERMINALS];
 
 function PointRow({
   target,

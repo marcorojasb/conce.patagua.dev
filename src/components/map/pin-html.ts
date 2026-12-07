@@ -1,4 +1,4 @@
-// HTML de los pines DOM del mapa: terminal, lugar, centro de recarga, paradero
+// HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, centro de recarga, paradero
 // de «Cerca de ti» y puntos del planificador. Sin Leaflet ni datos GTFS, así lo
 // pueden usar el mapa (map-markers.tsx, recharge-layer.tsx), la leyenda y el
 // manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
@@ -32,6 +32,11 @@ export const POI_LABEL: Record<PoiCategory, string> = {
 /** Pin de terminal: tinta con el pictograma propio «terminal». */
 export function terminalPinHtml(active: boolean): string {
   return `<div class="terminal-marker${active ? ' is-active' : ''}">${pictogramSvg('terminal')}</div>`;
+}
+
+/** Pin del aeropuerto: el de un terminal (placa de tinta) con el pictograma «aeropuerto». */
+export function airportPinHtml(active: boolean): string {
+  return `<div class="terminal-marker${active ? ' is-active' : ''}" data-airport>${pictogramSvg('aeropuerto')}</div>`;
 }
 
 /** Pin de lugar (hospital, universidad…): círculo del color de su categoría. */

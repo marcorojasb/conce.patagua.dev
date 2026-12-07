@@ -53,7 +53,7 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   terminals: {
     param: 'terminales',
     label: 'Terminales',
-    detail: (c) => `${count(c.terminals)} terminales de buses`,
+    detail: (c) => `${count(c.terminals)} terminales de buses y el aeropuerto`,
     source: 'OpenStreetMap',
   },
   corridors: {

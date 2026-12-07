@@ -16,10 +16,12 @@ import { STOPS } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
+import { AIRPORT } from '@/data/airport';
 import { categorize } from '@/hooks/use-air-quality';
 import { usePlace } from '@/hooks/use-place';
 import { HEALTH_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
 import {
+  airportPinHtml,
   layerPlacePinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
@@ -83,6 +85,17 @@ function terminalIcon(active: boolean): L.DivIcon {
     L.divIcon({
       className: 'terminal-marker-wrap',
       html: terminalPinHtml(active),
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }),
+  );
+}
+
+function airportIcon(active: boolean): L.DivIcon {
+  return cachedIcon(`airport|${active}`, () =>
+    L.divIcon({
+      className: 'terminal-marker-wrap',
+      html: airportPinHtml(active),
       iconSize: [22, 22],
       iconAnchor: [11, 11],
     }),
@@ -243,7 +256,7 @@ export const NearbyStopPins = memo(function NearbyStopPins({
 /** El establecimiento de Salud o Educación con la ficha abierta (los centros de atracción tienen su pin). */
 function SelectedPlaceMarker({ placeId }: { placeId: string }) {
   const { place } = usePlace(placeId);
-  if (!place || place.source === 'poi') return null;
+  if (!place || place.source === 'poi' || place.source === 'airport') return null;
   const icon =
     place.source === 'health'
       ? layerPlaceIcon('health', HEALTH_COLOR)
@@ -392,6 +405,19 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
           actions={actions}
         />
       ))}
+      {/* El aeropuerto va con los terminales y con los centros de atracción. */}
+      {(layers.terminals || layers.pois || selectedPoi === AIRPORT.id) && (
+        <PointMarker
+          lat={AIRPORT.lat}
+          lng={AIRPORT.lng}
+          icon={airportIcon(selectedPoi === AIRPORT.id)}
+          title={AIRPORT.name}
+          subtitle="Aeropuerto · ver cómo llegar en micro"
+          kind="poi"
+          id={AIRPORT.id}
+          actions={actions}
+        />
+      )}
       {pois.map((p) => (
         <PointMarker
           key={p.id}

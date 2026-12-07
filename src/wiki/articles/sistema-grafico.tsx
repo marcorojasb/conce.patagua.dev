@@ -11,6 +11,7 @@ import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
+  airportPinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   poiPinHtml,
@@ -747,6 +748,10 @@ export default function SistemaGrafico() {
           </SampleRow>
           <SampleRow sample={<PinSwatch html={terminalPinHtml(false)} scale={1} />} title="Terminal de buses">
             Placa del color del fondo, con borde y pictograma «terminal» del color del texto.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={airportPinHtml(false)} scale={1} />} title="Aeropuerto">
+            El pin del terminal con el pictograma «aeropuerto». Su ficha lleva a su paradero de micros, con las
+            líneas que pasan de verdad (comprobadas con el GPS), no las del programa.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».

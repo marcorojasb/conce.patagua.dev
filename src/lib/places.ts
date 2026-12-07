@@ -1,9 +1,10 @@
-// Lugares que abren la ficha de lugar (`?poi=`): los centros de atracción
-// (siempre cargados), los establecimientos de la capa Salud (Minsal) y los de
+// Lugares que abren la ficha de lugar (`?poi=`): el aeropuerto y los centros
+// de atracción (siempre cargados), los establecimientos de la capa Salud (Minsal) y los de
 // Educación (colegios del Mineduc; jardines, institutos y universidades de
 // OSM). Salud y Educación bajan al prender su capa o al abrir uno por enlace;
 // las capas y la ficha comparten estas cargas.
 
+import { AIRPORT } from '@/data/airport';
 import { POIS } from '@/data/pois.generated';
 import type { HealthPlace } from '@/data/health.generated';
 import type { School } from '@/data/schools.generated';
@@ -11,6 +12,7 @@ import type { OfficialSchool } from '@/data/school-directory.generated';
 import type { Poi } from '@/types/transport';
 
 export type Place =
+  | { source: 'airport'; id: string; name: string; lat: number; lng: number }
   | { source: 'poi'; id: string; name: string; lat: number; lng: number; poi: Poi }
   | { source: 'health'; id: string; name: string; lat: number; lng: number; health: HealthPlace }
   | { source: 'school'; id: string; name: string; lat: number; lng: number; school: OfficialSchool }
@@ -67,6 +69,7 @@ function index(): Map<string, Place> {
     // Un centro de atracción gana: la universidad de OSM puede estar en las dos listas.
     if (!map.has(place.id)) map.set(place.id, place);
   };
+  put({ source: 'airport', id: AIRPORT.id, name: AIRPORT.name, lat: AIRPORT.lat, lng: AIRPORT.lng });
   for (const poi of POIS) put({ source: 'poi', id: poi.id, name: poi.name, lat: poi.lat, lng: poi.lng, poi });
   for (const h of health ?? []) put({ source: 'health', id: h.id, name: h.name, lat: h.lat, lng: h.lng, health: h });
   for (const s of education?.official ?? []) put({ source: 'school', id: s.id, name: s.name, lat: s.lat, lng: s.lng, school: s });
@@ -103,6 +106,7 @@ export async function loadPlace(id: string): Promise<Place | null> {
 
 /** El lugar en OpenStreetMap, si sale de ahí (los de Salud y los colegios salen del Minsal y el Mineduc). */
 export function placeOsmUrl(place: Place): string | null {
+  if (place.source === 'airport') return `https://www.openstreetmap.org/${AIRPORT.osmType}/${AIRPORT.osmId}`;
   if (place.source === 'poi') return `https://www.openstreetmap.org/${place.poi.osmType}/${place.poi.osmId}`;
   if (place.source !== 'education') return null;
   const osm = /^osm-(node|way|relation)-(\d+)$/.exec(place.id);

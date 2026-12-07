@@ -37,7 +37,7 @@ import type { RuralServiceSheetProps } from '@/types/ui-contracts';
 
 const EYEBROW = (
   <>
-    <Pictogram kind="micro" />
+    <Pictogram kind="interurbano" />
     Bus rural subsidiado
   </>
 );
