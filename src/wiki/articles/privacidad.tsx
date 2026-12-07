@@ -133,8 +133,13 @@ export default function Privacidad() {
             ],
             [
               'Cloudflare',
-              'Aloja el sitio y cuenta las visitas.',
+              'Aloja el sitio.',
               'Como todo servidor web, ve la IP de cada consulta para responderla.',
+            ],
+            [
+              'Cloudflare Web Analytics (cloudflareinsights.com)',
+              'Cuenta las visitas.',
+              'Desde tu navegador: la página que abres, el sitio desde el que llegaste, el tipo de equipo y los tiempos de carga. Sin cookies.',
             ],
           ]}
           />

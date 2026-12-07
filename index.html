@@ -44,5 +44,19 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Cloudflare Web Analytics: cuenta visitas sin cookies (ver /wiki/privacidad).
+         El snippet del panel, cargado solo en conce.patagua.dev: el servidor local,
+         las pruebas y las vistas previas de los PR no suman visitas. El token es
+         público (va en cada página). -->
+    <script>
+      (function () {
+        if (location.hostname !== 'conce.patagua.dev') return;
+        var beacon = document.createElement('script');
+        beacon.type = 'module';
+        beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        beacon.setAttribute('data-cf-beacon', '{"token": "6cbdc6b112024d9d8dbfbe2d2eff923c"}');
+        document.body.appendChild(beacon);
+      })();
+    </script>
   </body>
 </html>
