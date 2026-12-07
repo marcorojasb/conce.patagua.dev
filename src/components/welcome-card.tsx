@@ -96,16 +96,16 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
       </div>
 
       <div className="mt-2 grid gap-1.5 sm:mt-2.5">
-        <Button type="button" variant="outline" size="sm" className="justify-start gap-2" onClick={onSearch}>
-          <Search className="size-3.5" />
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onSearch}>
+          <Search className="size-3.5 shrink-0" />
           Buscar recorrido o paradero
           <span className="ml-auto hidden items-center gap-0.5 md:flex">
             <Kbd>{SEARCH_MODIFIER_KEY}</Kbd>
             <Kbd>K</Kbd>
           </span>
         </Button>
-        <Button type="button" variant="outline" size="sm" className="justify-start gap-2" onClick={onShowStops}>
-          <Pictogram kind="en-vivo" className="size-3.5 text-live" />
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onShowStops}>
+          <Pictogram kind="en-vivo" className="size-3.5 shrink-0 text-live" />
           Ver paraderos y llegadas en vivo
         </Button>
       </div>

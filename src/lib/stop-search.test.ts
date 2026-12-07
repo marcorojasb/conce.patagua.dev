@@ -54,6 +54,29 @@ describe('searchStops', () => {
   it('no devuelve nada sin palabras', () => {
     expect(names('  ·  ')).toEqual([]);
   });
+
+  it('la b y la v valen lo mismo', () => {
+    const stops = [{ name: 'Paicavi esq Martinez De Rosas' }, { name: 'Barros Arana esq Castellon' }];
+    expect(searchStops(stops, 'paicabi').map((s) => s.name)).toEqual(['Paicavi esq Martinez De Rosas']);
+    expect(searchStops(stops, 'varros arana').map((s) => s.name)).toEqual(['Barros Arana esq Castellon']);
+  });
+
+  it('entiende las siglas de las universidades y la Plaza de la Independencia', () => {
+    const places = [
+      { name: 'Universidad del Bío-Bío' },
+      { name: 'Universidad de Concepción' },
+      { name: 'Universidad Católica de la Santísima Concepción Campus San Andrés' },
+      { name: 'Plaza de Armas (Entre San Martín y Barros Arana)' },
+    ];
+    const found = (query: string) => searchStops(places, query).map((s) => s.name);
+    expect(found('UBB')).toEqual(['Universidad del Bío-Bío']);
+    // La UCSC también dice «Universidad … Concepción»: va después.
+    expect(found('udec')[0]).toBe('Universidad de Concepción');
+    expect(found('U. de C.')[0]).toBe('Universidad de Concepción');
+    expect(found('ucsc')).toEqual(['Universidad Católica de la Santísima Concepción Campus San Andrés']);
+    expect(found('plaza independencia')).toEqual(['Plaza de Armas (Entre San Martín y Barros Arana)']);
+    expect(found('Plaza de la Independencia')).toEqual(['Plaza de Armas (Entre San Martín y Barros Arana)']);
+  });
 });
 
 describe('stopCodeQuery', () => {

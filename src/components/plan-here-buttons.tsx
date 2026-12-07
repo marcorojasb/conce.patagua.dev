@@ -6,10 +6,12 @@ import type { LatLng } from '@/types/ui-contracts';
  * Fila de acciones de una ficha de lugar (paradero, centro de atracción,
  * terminal). En el teléfono los botones crecen hasta llenar la fila y bajan
  * a otra si no caben: en una fila que se deslizaba, «Ir hasta aquí» quedaba
- * cortado a 390 px.
+ * cortado a 390 px. Bajo 360 px van más juntos para que Seguir, Desde aquí y
+ * Hasta aquí quepan en una fila: en dos, la ficha media de un teléfono de
+ * 320 × 568 no alcanzaba a mostrar ninguna llegada (estudio de usuarios, 7-dic-2026).
  */
 export const PLACE_ACTIONS_ROW =
-  'flex flex-wrap gap-1.5 [&>*]:min-w-0 max-sm:[&>*]:flex-auto max-sm:[&>*]:gap-1 max-sm:[&>*]:px-2';
+  'flex flex-wrap gap-1.5 [&>*]:min-w-0 max-sm:[&>*]:flex-auto max-sm:[&>*]:gap-1 max-sm:[&>*]:px-2 max-[359px]:gap-1 max-[359px]:[&>*]:px-1';
 
 /**
  * «Salir desde aquí» e «Ir hasta aquí»: abren el planificador con el lugar

@@ -170,7 +170,7 @@ export function StopDetailSheet({
 
       {hasRoutes ? (
         <>
-          <NextStopServicesBlock stopId={stop.id} routes={routes} windows={windows} now={now} />
+          <NextStopServicesBlock stopId={stop.id} routes={routes} windows={windows} now={now} live={live} />
           <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
         </>
       ) : (

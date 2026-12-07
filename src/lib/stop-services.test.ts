@@ -4,6 +4,7 @@ import {
   formatServiceClock,
   getLastStopServices,
   getNextStopServices,
+  liveCoverage,
   nextPassOf,
   operatorListRoutesAt,
   serviceHoursOfDay,
@@ -364,6 +365,58 @@ describe('próximas pasadas de la 201 (lista del operador, todos los días)', ()
     expect(at('2026-11-28T22:30:00-03:00')).toMatchObject({
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 1440 + 390 },
+    });
+  });
+
+  // Hallazgo del estudio de uso: el GPS decía «en cabecera, sale 12:20» y la
+  // lista, «sale de Santa Juana 12:10», para la misma 201.
+  describe('con la 201 en vivo, una sola hora por salida', () => {
+    const NOW = '2026-11-25T10:30:00-03:00';
+    const ms = (hhmm: string) => new Date(`2026-11-25T${hhmm}:00-03:00`).getTime();
+    const next = (live?: ReturnType<typeof liveCoverage>, iso = NOW) =>
+      getNextStopServices({ stopId: STOP, routes: routes201, windows, now: new Date(iso), live }).services.find(
+        (s) => s.routeId === 'gtfs-route-949',
+      );
+
+    it('una que espera en la cabecera tapa la salida de la lista que es la misma micro', () => {
+      // Sin GPS, la de las 10:40 (ver arriba). La lista sigue con la de las 11:01.
+      expect(next()).toMatchObject({ origin: { departureMin: 640 } });
+      const waiting = liveCoverage([{ route: '201I', arrivalAt: ms('10:58'), departsAt: ms('10:45') }], routes201);
+      expect(next(waiting)).toMatchObject({ source: 'static-trips', origin: { departureMin: 661 } });
+      // A la misma hora que la lista, también.
+      const onTime = liveCoverage([{ route: '201I', arrivalAt: ms('10:43'), departsAt: ms('10:40') }], routes201);
+      expect(next(onTime)).toMatchObject({ origin: { departureMin: 661 } });
+    });
+
+    it('una que viene en camino tapa las pasadas de la lista que llegan antes que ella', () => {
+      const coming = liveCoverage([{ route: '201AUI', arrivalAt: ms('10:44'), departsAt: null }], routes201);
+      expect(next(coming)).toMatchObject({ origin: { departureMin: 661 } });
+    });
+
+    it('no tapa la salida siguiente, ni la del otro sentido, ni la de otra línea', () => {
+      // Más de SAME_TRIP_MIN antes de la de la lista: es otra micro.
+      const earlier = liveCoverage([{ route: '201I', arrivalAt: ms('10:31'), departsAt: ms('10:32') }], routes201);
+      expect(next(earlier)).toMatchObject({ origin: { departureMin: 640 } });
+      const otherWay = liveCoverage([{ route: '201R', arrivalAt: ms('10:44'), departsAt: null }], routes201);
+      expect(next(otherWay)).toMatchObject({ origin: { departureMin: 640 } });
+      expect(liveCoverage([{ route: '62H', arrivalAt: ms('10:44'), departsAt: null }], routes201).size).toBe(0);
+    });
+
+    it('las filas de la ventana del programa (festivo) no cambian', () => {
+      const festivo = '2026-12-08T10:30:00-03:00';
+      const at = new Date(festivo).getTime();
+      const coming = liveCoverage([{ route: '201I', arrivalAt: at + 4 * 60_000, departsAt: null }], routes201);
+      expect(next(coming, festivo)).toEqual(next(undefined, festivo));
+    });
+
+    it('«Últimas de hoy» no repite la última si ya está en vivo', () => {
+      // Viernes 27-11: la última sale de Santa Juana a las 22:01.
+      const input = { stopId: STOP, routes: routes201, windows, now: new Date('2026-11-27T21:30:00-03:00') };
+      const last = (live?: ReturnType<typeof liveCoverage>) =>
+        getLastStopServices({ ...input, live }).pending.find((s) => s.routeId === 'gtfs-route-949');
+      expect(last()).toMatchObject({ origin: { departureMin: 1321 } });
+      const at = (hhmm: string) => new Date(`2026-11-27T${hhmm}:00-03:00`).getTime();
+      expect(last(liveCoverage([{ route: '201I', arrivalAt: at('22:04'), departsAt: at('22:01') }], routes201))).toBeUndefined();
     });
   });
 });

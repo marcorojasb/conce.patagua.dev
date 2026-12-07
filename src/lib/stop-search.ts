@@ -1,7 +1,8 @@
 // Búsqueda de paraderos por nombre como los escribe la gente: sin tildes,
 // signos ni mayúsculas ("ohiggins" = "O'Higgins"), con las palabras en
-// cualquier orden ("salas o'higgins" = "O'Higgins esq. Salas") y con las
-// abreviaturas del GTFS ("esquina" = "esq", "avenida" = "av").
+// cualquier orden ("salas o'higgins" = "O'Higgins esq. Salas"), con las
+// abreviaturas del GTFS ("esquina" = "esq", "avenida" = "av"), b o v
+// ("paicabi" = "Paicaví") y algunas siglas ("UBB", "UdeC").
 
 import { directionCode, fold, routePillCode } from './route-labels.ts';
 import type { Route } from '@/types/transport';
@@ -23,6 +24,31 @@ export function searchWords(text: string): string[] {
     .map((word) => ABBREVIATIONS[word] ?? word);
 }
 
+/**
+ * Siglas y nombres de uso diario que no están en los datos: «UBB» es la
+ * Universidad del Bío-Bío y la Plaza de la Independencia es la de los
+ * paraderos «Plaza de Armas». Se cambian por palabras que sí están.
+ */
+const ALIASES: ReadonlyArray<[RegExp, string]> = [
+  [/^ubb$/, 'universidad bio'],
+  [/^(?:udec|u de c|udc)$/, 'universidad de concepcion'],
+  [/^(?:ucsc|u catolica|catolica)$/, 'universidad catolica'],
+  [/^(?:unab|u andres bello)$/, 'universidad andres bello'],
+  [/^(?:ust|u santo tomas)$/, 'santo tomas'],
+  [/^plaza (?:de la )?independencia$/, 'plaza de armas'],
+];
+
+function withAliases(words: string[]): string[] {
+  const phrase = words.join(' ');
+  for (const [pattern, replacement] of ALIASES) {
+    if (pattern.test(phrase)) return replacement.split(' ');
+  }
+  return words;
+}
+
+/** «Paicabí» encuentra Paicaví: la b y la v suenan igual. */
+const sound = (word: string) => word.replaceAll('v', 'b');
+
 interface Searchable {
   name: string;
 }
@@ -35,12 +61,12 @@ interface Searchable {
  * la lista.
  */
 export function searchStops<T extends Searchable>(stops: readonly T[], query: string): T[] {
-  const queryWords = searchWords(query);
+  const queryWords = withAliases(searchWords(query)).map(sound);
   if (queryWords.length === 0) return [];
   const phrase = queryWords.join(' ');
   const scored: Array<{ stop: T; score: number; index: number }> = [];
   stops.forEach((stop, index) => {
-    const words = searchWords(stop.name);
+    const words = searchWords(stop.name).map(sound);
     if (!queryWords.every((q) => words.some((w) => w.includes(q)))) return;
     const joined = words.join(' ');
     const score = joined.startsWith(phrase)

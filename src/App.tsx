@@ -376,6 +376,15 @@ export default function App() {
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
+      {/* Con teclado, la lista de ~100 recorridos de la barra lateral queda antes del mapa:
+          el primer Tab ofrece saltarla (estudio de usuarios, 7-dic-2026). */}
+      <a
+        href="#mapa"
+        data-skip-link
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
+      >
+        Saltar al mapa
+      </a>
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -407,7 +416,8 @@ export default function App() {
           onOpenSources={onOpenSources}
         />
 
-        <main className="relative flex-1">
+        <main id="mapa" tabIndex={-1} className="relative flex-1 outline-none">
+          <h1 className="sr-only">Mapa del transporte público del Gran Concepción</h1>
           <ConceMap
             theme={theme}
             networkRouteIds={networkIds}

@@ -11,6 +11,8 @@ export interface ArticleMeta {
   section: 'estructural' | 'interurbanos' | 'urbanos' | 'fuentes' | 'marca' | 'metodologia';
   /** Last edited date for the "actualizado" hint in the article header. */
   updated: string;
+  /** Palabras con que la gente lo busca y que no dicen el título ni el resumen («busapp», «tne»). */
+  keywords?: string[];
   /** Lazy-load the article body. */
   Component: LazyExoticComponent<ComponentType>;
   /**
@@ -56,6 +58,7 @@ export const ARTICLES: ArticleMeta[] = [
       'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
     updated: '2026-12-02',
+    keywords: ['busapp', 'recarga', 'saldo', 'tarifa', 'pasaje', 'tne', 'estudiante', 'adulto mayor', 'persona mayor'],
     Component: lazy(() => import('./articles/buspay')),
   },
   {
