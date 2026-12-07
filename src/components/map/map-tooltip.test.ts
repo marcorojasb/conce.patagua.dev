@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
 import { bindMapTooltip, initMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import type { MapTooltipContent } from '@/components/map/tooltip-content';
 import { hitCanvas } from '@/components/map/canvas-hit';
 
 let cleanup: Array<() => void> = [];
@@ -90,7 +91,7 @@ describe('globo compartido con el dedo, sin nada que hacer', () => {
     const down = new Event('pointerdown', { bubbles: true });
     Object.defineProperty(down, 'pointerType', { value: 'touch' });
     container.dispatchEvent(down);
-    showMapTooltip(map, [-36.82, -73.05], 'Parque Ecuador', 'Parque · 9,1 ha');
+    showMapTooltip(map, [-36.82, -73.05], { primary: 'Parque Ecuador', secondary: 'Parque · 9,1 ha' });
     const preclicks = vi.fn();
     map.on('preclick', preclicks);
     const el = container.querySelector('.map-tooltip-wrap')!;
@@ -161,5 +162,54 @@ describe('canvas compartido: hover de Leaflet cada 32 ms', () => {
     self._handleMouseOut(new MouseEvent('mouseout'));
     vi.advanceTimersByTime(32);
     expect(moves).toEqual([]);
+  });
+});
+
+describe('contenido del globo, por filas', () => {
+  function show(content: MapTooltipContent) {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    showMapTooltip(map, [-36.82, -73.05], content);
+    return container.querySelector<HTMLElement>('.map-tooltip')!;
+  }
+  const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+
+  it('micro: insignia y «a destino» arriba, el estado con su pictograma y los detalles al final', () => {
+    const el = show({
+      mark: { kind: 'route', code: '201', color: '#0f766e' },
+      primary: 'Concepción',
+      to: true,
+      universalAccess: true,
+      middle: { text: 'GPS hace 50 s', tone: 'live', note: 'estimada ~1,1 km más adelante' },
+      secondary: 'Patente TLWX98 · Transapp/DTPR, no oficial',
+    });
+    const rows = [...el.children];
+    expect(rows.map((r) => r.className)).toEqual(['map-tooltip-primary', 'map-tooltip-middle', 'map-tooltip-secondary']);
+    // Se lee de corrido, con espacios, aunque la fila flexible no los dibuje.
+    expect(text(rows[0])).toBe('201 a Concepción');
+    expect(rows[0].querySelector('.map-tooltip-badge')?.textContent).toBe('201');
+    expect(rows[0].querySelector('.to-word')?.textContent).toBe('a');
+    expect(rows[0].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Acceso universal');
+    expect((rows[1] as HTMLElement).dataset.tone).toBe('live');
+    expect(text(rows[1])).toBe('GPS hace 50 s · estimada ~1,1 km más adelante');
+    expect(text(rows[2])).toBe('Patente TLWX98 · Transapp/DTPR, no oficial');
+  });
+
+  it('los nombres van como texto, nunca como HTML', () => {
+    const el = show({ primary: '<img src=x onerror=alert(1)>', secondary: '<b>Paradero</b>' });
+    expect(el.querySelector('img, b')).toBeNull();
+    expect(text(el.querySelector('.map-tooltip-primary'))).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('sin fila del medio ni secundaria, solo la principal', () => {
+    const el = show({ mark: { kind: 'pictogram', id: 'paradero' }, primary: 'Av. Los Carrera esq Av. Paicavi' });
+    expect(el.children).toHaveLength(1);
+    expect(el.querySelector('svg.map-tooltip-pictogram')).not.toBeNull();
+    expect(text(el)).toBe('Av. Los Carrera esq Av. Paicavi');
   });
 });

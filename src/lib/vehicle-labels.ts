@@ -1,8 +1,11 @@
-// Textos de las micros en el mapa, con el mismo formato en los dos modos de
-// "Micros en el mapa": el letrero del sentido y su destino, y en la segunda
-// línea del tooltip de dónde sale la posición (VEHICLE_SECONDARY):
-//   "24F hacia Hualpén · GPS hace 20 s · patente PRUE51"
-//   "24F hacia Hualpén" / "Estimada según el programa · no es GPS"
+// Textos de las micros en el mapa, con el mismo orden en los dos modos de
+// "Micros en el mapa". El globo va por filas, de lo más a lo menos importante
+// (VehicleTooltip, armado en src/components/map/map-interaction.ts):
+//   [24F] a Hualpén ♿ (los atributos del bus, como símbolos con su nombre)
+//   (en vivo) GPS hace 20 s · estimada ~210 m adelante
+//   Patente PRUE51 · Transapp/DTPR, no oficial
+// y la estimada: «[24F] a Hualpén» / «(reloj) Estimada según el programa». El reloj
+// es el pictograma «Según horario» (nunca GPS) y la de GPS lleva el de en vivo.
 // Las formas (estimada redonda y punteada; con GPS cuadrada con anillo verde,
 // ámbar si el dato es viejo) las dibuja el canvas de micros con VEHICLE_STYLE
 // de src/types/ui-contracts.ts, el mismo que usa la leyenda.
@@ -10,6 +13,7 @@
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { formatAge } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
+import type { VehicleTooltip } from '@/types/ui-contracts';
 
 export interface VehicleLabel {
   /** Código del letrero en ese sentido ("10A", "L1"). */
@@ -42,50 +46,44 @@ export function simulationVehicleLabels(routes: readonly Route[]): Map<string, V
   return labels;
 }
 
-/**
- * "24F hacia Hualpén": primera línea del tooltip de una micro. En la estimada
- * va sola; que no es GPS lo dice la segunda línea (VEHICLE_SECONDARY.estimate).
- */
-export function vehicleHeadline(code: string, destination: string | null): string {
-  return destination ? `${code} hacia ${destination}` : code;
-}
-
 /** "~250 m" (de a 10 m) o "~1,2 km": cuánto se adelantó la posición estimada. */
 export function aheadLabel(meters: number): string {
   if (meters < 1_000) return `~${Math.max(10, Math.round(meters / 10) * 10)} m`;
   return `~${(Math.round(meters / 100) / 10).toLocaleString('es-CL')} km`;
 }
 
-/** "24F hacia Hualpén · GPS hace 20 s · patente PRUE51" (edad null: sin hora del GPS). */
-export function gpsTooltipLine(vehicle: {
-  code: string;
+/** Fuente de las micros con GPS, al final de su globo. */
+export const GPS_SOURCE = 'Transapp/DTPR, no oficial';
+
+/** Globo de una micro con GPS (edad null: sin hora del GPS, no se inventa una). */
+export function gpsTooltip(vehicle: {
   destination: string | null;
   ageMs: number | null;
   plate: string | null;
   /** "sale 19:00" o "saliendo" si su viaje todavía no sale de la cabecera (ver departureLabel). */
   departure?: string | null;
-  /** Bus con acceso universal (la fuente lo da como "201AU"). */
-  universalAccess?: boolean;
-  /** Bus eléctrico según la fuente. */
-  electric?: boolean;
   /** Metros que avanzó desde ese GPS según la velocidad del tramo (posición estimada, gps-ahead.ts). */
   aheadM?: number;
-}): string {
-  const parts = [vehicleHeadline(vehicle.code, vehicle.destination)];
-  if (vehicle.universalAccess) parts.push('acceso universal');
-  if (vehicle.electric) parts.push('eléctrica');
-  if (vehicle.departure) parts.push(`en cabecera, ${vehicle.departure}`);
-  parts.push(vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`);
-  if (vehicle.aheadM) parts.push(`estimada ${aheadLabel(vehicle.aheadM)} más adelante`);
-  if (vehicle.plate) parts.push(`patente ${vehicle.plate}`);
-  return parts.join(' · ');
+}): VehicleTooltip {
+  const note: string[] = [];
+  if (vehicle.departure) note.push(`en cabecera, ${vehicle.departure}`);
+  if (vehicle.aheadM) note.push(`estimada ${aheadLabel(vehicle.aheadM)} adelante`);
+  return {
+    destination: vehicle.destination,
+    status: vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`,
+    ...(note.length ? { note: note.join(' · ') } : {}),
+    detail: vehicle.plate ? `Patente ${vehicle.plate} · ${GPS_SOURCE}` : GPS_SOURCE,
+  };
 }
 
-/** Segunda línea del tooltip de una micro: de dónde sale su posición. */
-export const VEHICLE_SECONDARY = {
-  estimate: 'Estimada según el programa · no es GPS',
-  gps: 'GPS en vivo · Transapp/DTPR, no oficial',
-} as const;
+/**
+ * Globo de una micro estimada: lo dice una vez. Antes sumaba «no es GPS»: lo
+ * dice su pictograma (el reloj, «según horario», frente a las ondas del GPS
+ * en vivo) y así el globo no crece.
+ */
+export function estimateTooltip(destination: string | null): VehicleTooltip {
+  return { destination, status: 'Estimada según el programa' };
+}
 
 /** Una pasada de «Cerca de ti» según la fuente en vivo. */
 export interface NearbyPass {

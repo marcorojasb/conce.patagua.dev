@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   aheadLabel,
-  gpsTooltipLine,
+  estimateTooltip,
+  GPS_SOURCE,
+  gpsTooltip,
   nearbyPassLabel,
   simulationVehicleLabels,
-  VEHICLE_SECONDARY,
-  vehicleHeadline,
 } from '@/lib/vehicle-labels';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -25,34 +25,34 @@ const R401 = {
 } as unknown as Route;
 const L1 = { id: 'bt-l1', code: 'L1' } as unknown as Route;
 
-describe('textos del tooltip de una micro', () => {
-  it('GPS: letrero, destino, edad y patente', () => {
-    expect(gpsTooltipLine({ code: '24F', destination: 'Hualpén', ageMs: 20_000, plate: 'PRUE51' })).toBe(
-      '24F hacia Hualpén · GPS hace 20 s · patente PRUE51',
-    );
-    expect(gpsTooltipLine({ code: '24F', destination: 'Hualpén', ageMs: 4 * 60_000, plate: null })).toBe(
-      '24F hacia Hualpén · GPS hace 4 min',
-    );
-    expect(gpsTooltipLine({ code: '401', destination: null, ageMs: 3_000, plate: null })).toBe('401 · GPS recién');
-    // Un bus de la 201 con acceso universal (la fuente lo da como 201AU).
-    expect(
-      gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 20_000, plate: null, universalAccess: true }),
-    ).toBe('201 hacia Concepción · acceso universal · GPS hace 20 s');
-    expect(
-      gpsTooltipLine({ code: '30Z', destination: null, ageMs: 20_000, plate: null, universalAccess: true, electric: true }),
-    ).toBe('30Z · acceso universal · eléctrica · GPS hace 20 s');
+describe('textos del globo de una micro', () => {
+  it('GPS: destino, edad del dato y al final patente y fuente', () => {
+    expect(gpsTooltip({ destination: 'Hualpén', ageMs: 20_000, plate: 'PRUE51' })).toEqual({
+      destination: 'Hualpén',
+      status: 'GPS hace 20 s',
+      detail: `Patente PRUE51 · ${GPS_SOURCE}`,
+    });
+    expect(gpsTooltip({ destination: 'Hualpén', ageMs: 4 * 60_000, plate: null })).toEqual({
+      destination: 'Hualpén',
+      status: 'GPS hace 4 min',
+      detail: 'Transapp/DTPR, no oficial',
+    });
+    expect(gpsTooltip({ destination: null, ageMs: 3_000, plate: null }).status).toBe('GPS recién');
     // Sin hora del GPS no se inventa una edad.
-    expect(gpsTooltipLine({ code: '401', destination: 'Tomé', ageMs: null, plate: 'PRUE58' })).toBe(
-      '401 hacia Tomé · GPS · patente PRUE58',
-    );
-    // Su viaje todavía no sale de la cabecera.
-    expect(
-      gpsTooltipLine({ code: '201', destination: 'Concepción', ageMs: 10_000, plate: null, departure: 'sale 19:00' }),
-    ).toBe('201 hacia Concepción · en cabecera, sale 19:00 · GPS hace 10 s');
+    expect(gpsTooltip({ destination: 'Tomé', ageMs: null, plate: 'PRUE58' }).status).toBe('GPS');
+  });
+
+  it('junto a la edad, apagado: si espera en la cabecera y si la posición es estimada', () => {
+    expect(gpsTooltip({ destination: 'Concepción', ageMs: 10_000, plate: null, departure: 'sale 19:00' })).toMatchObject({
+      status: 'GPS hace 10 s',
+      note: 'en cabecera, sale 19:00',
+    });
     // Avanzó desde ese GPS a la velocidad del tramo: la posición es estimada y lo dice.
-    expect(gpsTooltipLine({ code: '24F', destination: 'Hualpén', ageMs: 40_000, plate: 'PRUE51', aheadM: 254 })).toBe(
-      '24F hacia Hualpén · GPS hace 40 s · estimada ~250 m más adelante · patente PRUE51',
-    );
+    expect(gpsTooltip({ destination: 'Hualpén', ageMs: 40_000, plate: 'PRUE51', aheadM: 254 })).toMatchObject({
+      status: 'GPS hace 40 s',
+      note: 'estimada ~250 m adelante',
+    });
+    expect(gpsTooltip({ destination: 'Hualpén', ageMs: 40_000, plate: null }).note).toBeUndefined();
   });
 
   it('cuánto se adelantó la posición estimada: de a 10 m, y en km desde 1 km', () => {
@@ -62,13 +62,11 @@ describe('textos del tooltip de una micro', () => {
     expect(aheadLabel(1_240)).toBe('~1,2 km');
   });
 
-  it('estimada: la primera línea es el letrero y la segunda dice una vez que es según el programa, no GPS', () => {
-    expect(vehicleHeadline('201', 'Concepción')).toBe('201 hacia Concepción');
-    expect(vehicleHeadline('L1', null)).toBe('L1');
-    expect(VEHICLE_SECONDARY.estimate).toBe('Estimada según el programa · no es GPS');
-    const tooltip = `${vehicleHeadline('201', 'Concepción')}\n${VEHICLE_SECONDARY.estimate}`;
-    expect(tooltip.match(/según el programa/g)).toHaveLength(1);
-    expect(vehicleHeadline('24F', 'Hualpén')).not.toMatch(/GPS/);
+  it('estimada: dice una sola vez que es según el programa y no trae patente ni fuente en vivo', () => {
+    const tooltip = estimateTooltip('Concepción');
+    expect(tooltip).toEqual({ destination: 'Concepción', status: 'Estimada según el programa' });
+    expect(JSON.stringify(tooltip).match(/según el programa/g)).toHaveLength(1);
+    expect(estimateTooltip(null).destination).toBeNull();
   });
 });
 

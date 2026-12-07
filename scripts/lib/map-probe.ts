@@ -166,7 +166,7 @@ export const MAP_PROBE_SCRIPT = `(() => {
         if (!d) continue;
         const p = toClient([d.lat, d.lng]);
         if (!onMapAt(p.x, p.y)) continue;
-        return { ...p, lat: d.lat, lng: d.lng, vehicleId: v.id, what: 'micro ' + v.tooltip };
+        return { ...p, lat: d.lat, lng: d.lng, vehicleId: v.id, what: 'micro ' + v.code + ' ' + (v.tooltip.destination ?? '') };
       }
       return null;
     }
@@ -269,10 +269,12 @@ export const MAP_PROBE_SCRIPT = `(() => {
     const s = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const visible = s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.5 && r.width > 0;
-    const primary = el.querySelector('.map-tooltip-primary')?.textContent ?? '';
-    const secondaryEl = el.querySelector('.map-tooltip-secondary');
-    const secondary = secondaryEl && !secondaryEl.hidden ? secondaryEl.textContent ?? '' : '';
-    return { visible, primary, secondary, tappable: el.classList.contains('is-tappable'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    // Por filas (map-tooltip.ts): la principal y, de corrido, la del medio y la última.
+    const read = (n) => (n?.textContent ?? '').replace(/\\s+/g, ' ').trim();
+    const primary = read(el.querySelector('.map-tooltip-primary'));
+    const secondary = [...el.querySelectorAll('.map-tooltip-middle, .map-tooltip-secondary')].map(read).filter(Boolean).join(' · ');
+    const source = el.querySelector('.map-tooltip')?.dataset.source ?? '';
+    return { visible, primary, secondary, source, tappable: el.classList.contains('is-tappable'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
   function sheet() {
     const el = document.querySelector('[data-surface]');
@@ -357,7 +359,10 @@ export interface Target {
 export interface Globe {
   visible: boolean;
   primary?: string;
+  /** La fila del medio y la última, de corrido («GPS hace 20 s · Patente …»). */
   secondary?: string;
+  /** Quién lo abrió: 'vehicle' (una micro) o 'feature' (todo lo demás). */
+  source?: string;
   tappable?: boolean;
   x?: number;
   y?: number;

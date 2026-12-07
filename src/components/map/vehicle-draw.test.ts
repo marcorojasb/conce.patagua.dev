@@ -30,7 +30,7 @@ function vehicle(over: Partial<MapVehicle> = {}): MapVehicle {
     color: '#ff0000',
     code: '10A',
     stale: false,
-    tooltip: '10A hacia Centro',
+    tooltip: { destination: 'Centro', status: 'Estimada según el programa' },
     ...over,
   };
 }
