@@ -69,7 +69,7 @@ export function ArticlePage({ article, scroller }: { article: ArticleMeta; scrol
     <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-5 md:px-8 md:pt-8 xl:grid xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-12">
       {/* Un clic en un enlace a otro artículo cambia de artículo sin recargar
           (delegado: Enter sobre esos mismos <a> también dispara el clic). */}
-      <article className="prose-wiki min-w-0" onClick={followArticleLinks}>
+      <article className="prose-wiki min-w-0" onClick={(event) => followArticleLinks(event, goToSection)}>
         <ArticleHeader article={article} />
         {fullOutline.length > 2 && (
           <InlineContents items={fullOutline} active={active} onPick={(id) => goToSection(id)} />

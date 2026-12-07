@@ -55,12 +55,14 @@ export function followWikiLink(event: MouseEvent<HTMLAnchorElement>, go: () => v
  * simple en uno de esos, en cualquier parte del artículo, también cambia de
  * artículo sin recargar.
  */
-export function followArticleLinks(event: MouseEvent<HTMLElement>): void {
+export function followArticleLinks(event: MouseEvent<HTMLElement>, goToAnchor: (id: string) => void): void {
   if (event.defaultPrevented || !isPlainClick(event)) return;
   const anchor = (event.target as Element).closest('a');
   if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
   const url = new URL(anchor.href, window.location.href);
   if (url.origin !== window.location.origin || !/^\/wiki(\/[^/]+)?\/?$/.test(url.pathname)) return;
   event.preventDefault();
-  navigateTo(getSlugFromPath(url.pathname), url.hash);
+  // Un ancla del mismo artículo (#ctr0402) baja a esa parte, sin sumar historial.
+  if (url.pathname === window.location.pathname && url.hash) goToAnchor(decodeURIComponent(url.hash.slice(1)));
+  else navigateTo(getSlugFromPath(url.pathname), url.hash);
 }

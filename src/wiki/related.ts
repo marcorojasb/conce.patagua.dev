@@ -12,6 +12,7 @@ const SEE_ALSO: Array<[string, string[]]> = [
   ['buspay', ['ruta-201-santa-juana', 'micros-urbanas-gran-concepcion', 'taxis-colectivos-gran-concepcion']],
   ['corredores-transporte-publico-mop-biobio', ['concepcion-coronel-lota', 'concepcion-tome', 'biotren-extensiones-proyectos']],
   ['subsidio-ley-20378', ['ruta-201-santa-juana', 'concepcion-florida']],
+  ['servicios-rurales-subsidiados', ['ruta-201-santa-juana', 'concepcion-florida', 'subsidio-ley-20378']],
   ['recorridos-interurbanos', ['ruta-201-santa-juana', 'concepcion-tome', 'concepcion-coronel-lota', 'concepcion-florida', 'concepcion-yumbel', 'gtfs-gran-concepcion']],
   ['ruta-201-santa-juana', ['gtfs-gran-concepcion']],
   ['concepcion-florida', ['concepcion-yumbel']],

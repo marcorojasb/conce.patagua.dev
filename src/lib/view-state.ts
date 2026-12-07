@@ -82,6 +82,7 @@ export interface ResolveContext {
   poiExists(id: string): boolean;
   corridorExists(id: string): boolean;
   projectExists(id: string): boolean;
+  ruralExists(code: string): boolean;
   /** Llegó el chunk de recorridos GTFS: recién ahí un código desconocido es inválido. */
   routesReady: boolean;
 }
@@ -105,7 +106,7 @@ const PANEL_PARAM: Record<PanelId, string> = {
 };
 const PANEL_BY_PARAM = new Map(Object.entries(PANEL_PARAM).map(([id, param]) => [param, id as PanelId]));
 
-const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi', 'project']);
+const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi', 'project', 'rural']);
 
 function round5(value: number): number {
   return Math.round(value * 1e5) / 1e5;
@@ -197,6 +198,7 @@ export function parseView(search: string, historyState: unknown): RawView {
   const poi = p.get('poi');
   const corridor = p.get('corredor');
   const project = p.get('proyecto');
+  const rural = p.get('rural');
   let selection: Selection | null = null;
   if (route) selection = { kind: 'route', id: route, dir: parseDir(p.get('dir')), tab: parseTab(p.get('tab')) };
   else if (stop) selection = { kind: 'stop', id: stop };
@@ -204,6 +206,8 @@ export function parseView(search: string, historyState: unknown): RawView {
   else if (poi) selection = { kind: 'poi', id: poi };
   else if (corridor) selection = { kind: 'corridor', id: corridor };
   else if (project) selection = { kind: 'project', id: project };
+  // Códigos de licitación en mayúsculas (`CTR0402`), aunque el enlace venga escrito en minúsculas.
+  else if (rural) selection = { kind: 'rural', id: rural.toUpperCase() };
   const hadFocus = p.has('focus');
   if (!selection) selection = selectionFromFocus(p.get('focus'));
 
@@ -291,6 +295,12 @@ export function resolveView(
           selection = null;
         }
         break;
+      case 'rural':
+        if (!ctx.ruralExists(selection.id)) {
+          invalid.push({ kind: 'rural', ref: selection.id });
+          selection = null;
+        }
+        break;
     }
   }
 
@@ -346,6 +356,7 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   else if (sel?.kind === 'poi') parts.push(['poi', sel.id]);
   else if (sel?.kind === 'corridor') parts.push(['corredor', sel.id]);
   else if (sel?.kind === 'project') parts.push(['proyecto', sel.id]);
+  else if (sel?.kind === 'rural') parts.push(['rural', sel.id]);
   if (state.panel) parts.push(['panel', PANEL_PARAM[state.panel]]);
 
   const { prefs } = state;
@@ -474,6 +485,7 @@ export interface SurfaceLabels {
   poi(id: string): string | null;
   corridor(id: string): string | null;
   project(id: string): string | null;
+  rural(code: string): string | null;
 }
 
 /** Nombre de la superficie a la vista (el panel tapa a la selección), para el "← …" de la siguiente. */
@@ -494,6 +506,8 @@ export function surfaceLabel(state: Pick<ViewState, 'selection' | 'panel'>, labe
       return labels.corridor(sel.id);
     case 'project':
       return labels.project(sel.id);
+    case 'rural':
+      return labels.rural(sel.id);
   }
 }
 

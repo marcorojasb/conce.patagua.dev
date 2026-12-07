@@ -141,8 +141,10 @@ const STATES: State[] = [
   { id: 'planificador', url: '/?panel=planificador', ready: surfaceReady(/Planificador/) },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceReady(/Tarjeta BusApp/) },
   { id: 'fondo', url: '/?panel=fondo', ready: surfaceReady(/Fondo de pantalla/) },
+  { id: 'bus-rural', url: '/?lineas=&micros=off&rurales=1&rural=CTR0402', ready: surfaceReady(/Bus rural subsidiado/) },
   { id: 'wiki-indice', url: '/wiki', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-biotren', url: '/wiki/biotren', ready: (page) => page.locator('main h1').first().waitFor() },
+  { id: 'wiki-rurales', url: '/wiki/servicios-rurales-subsidiados', ready: (page) => page.locator('main h1').first().waitFor() },
 ];
 
 const VIEWPORTS: Array<[string, OpenOptions]> = [
