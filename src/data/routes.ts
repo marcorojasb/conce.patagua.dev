@@ -30,7 +30,7 @@ import {
 import { BIOTREN_L1_TRACK, BIOTREN_L2_TRACK } from '@/data/biotren-track.generated';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '@/data/route-identity';
 import { interurbanOperator } from '@/data/bus-lines';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';

@@ -49,6 +49,7 @@ export const UI = {
   directionBoth: 'Ambos',
   weekday: 'Día de la semana',
   whySchedule: '¿Por qué «según el programa»?',
+  retryLive: 'Reintentar ahora',
 
   // Planificador y lugares
   pickOrigin: 'Elegir origen',

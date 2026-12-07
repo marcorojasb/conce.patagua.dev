@@ -13,7 +13,7 @@ import { memo, useMemo, type RefObject } from 'react';
 import { Marker, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { STOPS } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
 import { categorize } from '@/hooks/use-air-quality';
