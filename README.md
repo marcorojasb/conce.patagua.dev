@@ -163,12 +163,13 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 | `sync:wikidata` | SPARQL de Wikidata (Q-ids ya presentes en `biotren.generated.ts`) | `wikidata.generated.ts` |
 | `sync:cycleways` | Overpass | `cycleways.generated.ts` |
 | `sync:greenspace` | Overpass | `greenspace.generated.ts` |
-| `sync:schools` | Overpass | `schools.generated.ts` |
+| `sync:schools` | Overpass (jardines, institutos y CFT, universidades) | `schools.generated.ts` |
+| `sync:school-directory` | Directorio Oficial de Establecimientos Educacionales del [Mineduc](https://datosabiertos.mineduc.cl/directorio-de-establecimientos-educacionales/) (el RAR del año más reciente, abierto con `node-unrar-js`) | `school-directory.generated.ts` (colegios en funcionamiento y con matrícula: dependencia, matrícula, niveles y comuna; falla sin escribir si llegan menos de 300) |
 | `sync:interurban-routes` | Overpass | `interurban-routes.generated.ts` (trazados OSM de 201/401/411/421 digitalizados a mano; el visor ya no los usa ni `sync:osm` los regenera: esos servicios vienen del GTFS oficial) |
 | `sync:share-geography` | Overpass (costa, `natural=water`, ríos con nombre, límites comunales, lugares y bahías) | `share-geography.generated.ts`: el mapa de las piezas para compartir (mar armado con la costa, simplificado a 25–80 m). A mano, no en `sync:osm`: cambia poco y pesa unos 20 MB de Overpass; `--cache=<carpeta>` relee las respuestas |
 | `sync:busapp` | API pública del buscador de [mibusapp.cl](https://mibusapp.cl/puntos-de-atencion/) (centros de atención, comercios de recarga y montos de recarga) | `busapp-points.generated.ts` (sin nombres de locales; deja fuera los de otras regiones, corrige longitudes con el signo cambiado y junta los duplicados en el mismo punto; falla sin escribir si llegan menos de 100 comercios) |
 | `sync:health` | WFS del geoportal de la IDE de Chile: establecimientos de salud del Minsal, la versión más reciente (`EstablecimientosdesaluddeChile<año>`) | `health.generated.ts` (capa Salud: hospitales y clínicas, SAPU y SAR, CESFAM, CECOSF y postas rurales vigentes; falla sin escribir si llegan menos de 60) |
-| `sync:all` | — | `sync:osm` + `sync:busapp` + `sync:health` + `sync:gtfs` (todos los anteriores) |
+| `sync:all` | — | `sync:osm` + `sync:busapp` + `sync:health` + `sync:school-directory` + `sync:gtfs` (todos los anteriores) |
 
 `sync:gtfs` (`scripts/sync-gtfs-official.ts`) no necesita credenciales ni binarios del sistema: descarga el zip oficial y lo lee en streaming con Node (`stop_times.txt` pesa ~300 MB descomprimido). Detalles:
 

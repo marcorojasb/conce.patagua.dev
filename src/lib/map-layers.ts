@@ -135,8 +135,8 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   schools: {
     param: 'educacion',
     label: 'Educación',
-    detail: 'Jardines, colegios y universidades',
-    source: 'OpenStreetMap',
+    detail: 'Colegios con su matrícula, jardines y universidades',
+    source: 'Mineduc y OpenStreetMap',
     load: 'schools',
     loadingText: 'Cargando establecimientos…',
   },

@@ -80,7 +80,7 @@ const ELEMENTS: ElementCase[] = [
   { name: 'trazado de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'line', zoom: 13, notColors: [...SPEEDS, ...CYCLEWAYS], dashed: false }, expect: 'sheet', globe: /Recorrido · ver la ficha/, ci: true },
   { name: 'parada de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
   { name: 'paradero', layer: 'lineas=&micros=off&paraderos=1', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
-  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'globe', globe: /Jardín infantil|Colegio|Liceo|Universidad/, ci: true },
+  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'globe', globe: /Jardín infantil|estudiantes|Instituto|Universidad/, ci: true },
   { name: 'ciclovía', layer: 'lineas=&micros=off&ciclovias=1', spec: { pick: 'line', zoom: 16, colors: CYCLEWAYS }, expect: 'globe', globe: /./, ci: false },
   { name: 'área verde', layer: 'lineas=&micros=off&verdes=1', spec: { pick: 'point', zoom: 16, at: [-36.83408, -73.0511] }, expect: 'globe', globe: /Parque|Plaza|Jardín|Bosque|Reserva| ha/, ci: true },
   { name: 'punto de recarga', layer: 'lineas=&micros=off&recarga=1', spec: { pick: 'circle', zoom: 17, colors: lower([RECHARGE_COLOR]) }, expect: 'globe', globe: /^Recarga BusApp/, ci: false },

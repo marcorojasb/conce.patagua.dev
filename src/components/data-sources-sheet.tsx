@@ -8,6 +8,7 @@ import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.gener
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
+import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directory.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
@@ -87,6 +88,14 @@ function buildSources(): Source[] {
       license: 'Información pública del Minsal · sin licencia de datos declarada en el servicio',
     },
     {
+      title: 'Mineduc · directorio oficial de establecimientos',
+      detail:
+        `Colegios de la capa "Educación": los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los jardines infantiles, institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
+      count: `${OFFICIAL_SCHOOLS.length} colegios · ${OFFICIAL_SCHOOLS.reduce((sum, s) => sum + s.enrollment, 0).toLocaleString('es-CL')} estudiantes`,
+      link: { href: SCHOOL_DIRECTORY_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
+      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+    },
+    {
       title: 'Tramos futuros · proyectos con respaldo oficial',
       detail:
         'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un respaldo oficial verificable, leído en la fuente primaria: un acto (licitación publicada en el Diario Oficial, adjudicación, contrato, decreto, RS o RCA) o un documento del organismo sin número de acto a la vista, y la ficha dice cuál de los dos es. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto o documento, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
@@ -96,7 +105,7 @@ function buildSources(): Source[] {
     {
       title: 'OpenStreetMap · Overpass API',
       detail:
-        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes y colegios. La capa Distancia al paradero mide los metros caminando por la red de calles, pasajes, veredas y escaleras de OSM (sin autopistas ni accesos privados) hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
+        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por la red de calles, pasajes, veredas y escaleras de OSM (sin autopistas ni accesos privados) hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',
