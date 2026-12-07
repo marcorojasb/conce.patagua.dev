@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -8,6 +9,8 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { SheetContext, type SheetControls } from '@/components/sheet-context';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
@@ -45,6 +48,8 @@ const SNAP_HEIGHT: Record<SheetSnap, string> = {
 };
 /** Lo que queda sobre la hoja expandida a mano: el header (h-12) y 8 px. */
 const DRAG_TOP_PX = 56;
+/** Menos alto que esto a la vista para lo recién pedido: la hoja sube entera. */
+const REVEAL_MIN_PX = 160;
 
 const VIEWPORT = '[data-radix-scroll-area-viewport]';
 
@@ -220,6 +225,25 @@ export function FloatingInfoPanel({
     event.stopPropagation();
   };
 
+  // La hoja existe solo bajo `sm`; en escritorio la ficha no sabe de alturas.
+  const isSheet = !useMediaQuery(SM_QUERY, false);
+  // Una pestaña o un resultado recién pedido que quedaría bajo el borde sube
+  // la hoja entera: con el encabezado de una ficha larga, la media altura de
+  // un iPhone (664 px con las barras de Safari) no dejaba nada a la vista.
+  const reveal = (content: Element | null, minPx = REVEAL_MIN_PX) => {
+    if (matchesMedia(SM_QUERY) || shown === 'full') return;
+    if (content && content.getBoundingClientRect().height >= minPx) return;
+    applySnap('full');
+  };
+  const revealRef = useRef(reveal);
+  useEffect(() => {
+    revealRef.current = reveal;
+  });
+  const sheetControls = useMemo<SheetControls>(
+    () => ({ snap: isSheet ? shown : null, reveal: (content, minPx) => revealRef.current(content, minPx) }),
+    [isSheet, shown],
+  );
+
   const back = chrome.back;
   // En la asomada (solo móvil) el encabezado se reduce a título y acciones.
   const peekHidden = peek && 'max-sm:hidden';
@@ -285,10 +309,12 @@ export function FloatingInfoPanel({
           <div className={cn('px-5 pb-3 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
             {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
                 el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
-                el ancho. Su margen inferior negativo deja que el título empiece
-                justo bajo el eyebrow. */}
+                el ancho. Su margen inferior negativo termina el flotante a 20 px
+                (lo que mide el eyebrow más bajo): con -mb-1 bajaba 8 px más y
+                angostaba la primera línea del título («Higueras ↔ Penco» /
+                «Chico» con ancho de sobra en la segunda). */}
             <div className="flow-root">
-              <div className="float-right -mb-1 -mr-2.5 -mt-2 ml-3 flex items-center">
+              <div className="float-right -mb-3 -mr-2.5 -mt-2 ml-3 flex items-center">
                 {headerTools && <div className={cn('flex', peekHidden)}>{headerTools}</div>}
                 <Button
                   type="button"
@@ -341,13 +367,15 @@ export function FloatingInfoPanel({
         </div>
 
         <div className={cn('min-h-0 min-w-0', peekHidden)}>
-          {scroll ? (
-            <ScrollArea className="h-full min-h-0 scroll-fade-y">
-              <div className={cn('space-y-4 px-5 py-4', contentClassName)}>{children}</div>
-            </ScrollArea>
-          ) : (
-            <div className="h-full min-h-0">{children}</div>
-          )}
+          <SheetContext.Provider value={sheetControls}>
+            {scroll ? (
+              <ScrollArea className="h-full min-h-0 scroll-fade-y">
+                <div className={cn('space-y-4 px-5 py-4', contentClassName)}>{children}</div>
+              </ScrollArea>
+            ) : (
+              <div className="h-full min-h-0">{children}</div>
+            )}
+          </SheetContext.Provider>
         </div>
       </section>
     </div>

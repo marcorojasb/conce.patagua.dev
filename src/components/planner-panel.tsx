@@ -1,4 +1,4 @@
-import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { List, ListRowText } from '@/components/ui/list';
@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
+import { useSheet } from '@/components/sheet-context';
+import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
 /** Hasta dónde un paradero sirve para nombrar el punto ("Cerca de …"). */
 const NAME_RADIUS_M = 300;
@@ -52,6 +54,7 @@ export function PlannerPanel({
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
   const { trips, oppositeOnly } = plan;
+  const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
     <div className="min-w-0 space-y-3">
       <div className="space-y-1">
@@ -87,7 +90,7 @@ export function PlannerPanel({
         </p>
       ) : (
         <>
-          <section aria-label="Recorridos que sirven">
+          <section ref={resultsRef} aria-label="Recorridos que sirven" className="scroll-mt-2">
             <TripsHeader
               count={trips.length}
               opposite={oppositeOnly.length}
@@ -131,6 +134,36 @@ export function PlannerPanel({
       )}
     </div>
   );
+}
+
+/**
+ * En la hoja del teléfono, al quedar elegidos A y B los recorridos aparecían
+ * bajo el borde de la media altura, después de las filas de A y B: la hoja
+ * se desplaza hasta ellos, sin subirla entera, para que A y B sigan a la
+ * vista en el mapa. Una vez por cada par de puntos.
+ */
+function useRevealResults(pairKey: string | null) {
+  const { snap } = useSheet();
+  const ref = useRef<HTMLElement>(null);
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pairKey || revealed.current === pairKey) return;
+    if (snap == null || snap === 'peek') return;
+    const frame = requestAnimationFrame(() => {
+      revealed.current = pairKey;
+      const section = ref.current;
+      const viewport = section?.closest('[data-radix-scroll-area-viewport]');
+      if (!section || !viewport) return;
+      const top = section.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      if (top < viewport.clientHeight * 0.5) return;
+      viewport.scrollTo({
+        top: viewport.scrollTop + top - 8,
+        behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pairKey, snap]);
+  return ref;
 }
 
 /** «sube a 40 m de A · baja a 0 m de B · 12 paradas». */

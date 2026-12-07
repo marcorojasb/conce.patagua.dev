@@ -160,15 +160,20 @@ const SCENARIOS: Scenario[] = [
       if (await page.locator('.leaflet-tooltip.map-tooltip-wrap').isVisible().catch(() => false)) run.fail('el toque en la pestaña abrió un globo del mapa');
       await stays(run, sheet(run), 'la ficha tras la pestaña');
       if (run.c.device.sheet) {
+        // Una pestaña que quedaría bajo el borde de la media altura sube la
+        // hoja entera; la manija se llama según la altura en que quedó.
         const before = await sheet(run).getAttribute('data-snap');
-        await tapOn(run, page.getByRole('button', { name: UI.expandPanel }));
+        const panelPx = await page.locator('[data-surface] [role="tabpanel"][data-state="active"]').evaluate((el) => el.getBoundingClientRect().height);
+        run.steps.push(`pestaña: hoja ${before}, ${Math.round(panelPx)} px de pestaña`);
+        if (before !== 'full' && panelPx < 160) run.fail(`la pestaña quedó bajo el borde de la hoja (${Math.round(panelPx)} px a la vista)`);
+        const handle = page.getByRole('button', { name: new RegExp(`^(${UI.expandPanel}|${UI.collapsePanel})$`) });
+        await tapOn(run, handle);
         await wait(600);
         const after = await sheet(run).getAttribute('data-snap');
         run.steps.push(`manija: ${before} → ${after}`);
         if (before === after) run.fail('tocar la manija no cambió la altura');
         // Arrastre corto del dedo (menos de 40 px): ni cambia de altura ni cuenta
         // como toque. Con el mouse sí es un clic (bajar y soltar sobre el botón).
-        const handle = page.getByRole('button', { name: UI.collapsePanel });
         const box = await handle.boundingBox();
         if (box && run.c.device.input !== 'mouse') {
           const x = box.x + box.width / 2;

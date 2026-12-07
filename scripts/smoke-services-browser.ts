@@ -3099,9 +3099,16 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
       fail('At the end of Info the area is not marked data-at-end="true".'),
     );
     // Otra pestaña monta otra área, que parte arriba: la zona fija pierde el borde.
+    const snap = () => surface(page).first().getAttribute('data-snap');
+    if ((await snap()) !== 'half') fail(`The route sheet should open at half height, got ${await snap()}.`);
     await page.getByRole('tab', { name: UI.tabRoute }).click();
     await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false', null, { timeout: 3_000 }).catch(() =>
       fail('The fixed zone kept its scrolled border after switching tabs.'),
+    );
+    // A media altura, bajo el encabezado de la ficha no quedaba nada de la
+    // pestaña pedida (iPhone 13 con las barras de Safari): la hoja sube entera.
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full', null, { timeout: 3_000 }).catch(async () =>
+      fail(`Switching tabs at half height left the sheet at ${await snap()}, with the tab under the edge.`),
     );
     // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
     const fallback = await page.evaluate(() =>
@@ -3123,7 +3130,8 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
 
     // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
     await page.getByRole('tab', { name: UI.tabInfo }).click();
-    const snap = () => surface(page).first().getAttribute('data-snap');
+    await page.getByRole('button', { name: UI.collapsePanel }).click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
     await railClearOfSheet(page, 'route sheet at half height');
     let covered = await attributionCovered(page);
     if (covered) fail(`Half-height sheet covers the map attribution: ${covered}.`);

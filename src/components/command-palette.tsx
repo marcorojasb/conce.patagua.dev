@@ -27,8 +27,9 @@ import {
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
+import { searchStops, stopLineCodes } from '@/lib/stop-search';
 import { ARTICLES } from '@/wiki/articles';
-import type { Route, RouteDirection } from '@/types/transport';
+import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 
@@ -56,6 +57,9 @@ function kindLabel(route: Route): string {
 // abajo: la lista se acorta.
 const PALETTE_LAYOUT =
   'flex max-h-[calc(82dvh-0.5rem)] flex-col [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
+
+/** Paraderos a la vista: más largos que eso piden otra palabra. */
+const MAX_STOPS = 10;
 
 type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop'> & {
   open: boolean;
@@ -99,11 +103,13 @@ export default function CommandPalette({
     const listed = new Set(ranked);
     return ranked.concat(ROUTES.filter((r) => !listed.has(r) && fold(kindLabel(r)).includes(q)));
   }, [q, routesVersion]);
-  const stopMatches = useMemo(() => {
+  // Sin importar signos ni el orden de las palabras ("salas ohiggins").
+  const allStopMatches = useMemo(() => {
     void routesVersion;
-    if (!q) return STOPS.slice(0, 6);
-    return STOPS.filter((s) => fold(s.name).includes(q)).slice(0, 10);
-  }, [q, routesVersion]);
+    return query.trim() ? searchStops(STOPS, query) : STOPS.slice(0, 6);
+  }, [query, routesVersion]);
+  const stopMatches = allStopMatches.slice(0, MAX_STOPS);
+  const moreStops = allStopMatches.length - stopMatches.length;
   const wikiMatches = useMemo(
     () =>
       ARTICLES.filter(
@@ -158,7 +164,10 @@ export default function CommandPalette({
         {routeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
-            <CommandEmpty>Sin resultados.</CommandEmpty>
+            <CommandEmpty>
+              Sin resultados para «{query.trim()}».
+              <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle o el nombre del paradero.</span>
+            </CommandEmpty>
           )}
         {routeMatches.length > 0 && (
           <CommandGroup heading="Recorridos">
@@ -199,19 +208,22 @@ export default function CommandPalette({
                   pick();
                   onSelectStop(s.id);
                 }}
+                className="items-start"
               >
-                <Pictogram kind="paradero" className="size-[15px] text-muted-foreground" />
-                <span className="min-w-0 truncate font-medium">{s.name}</span>
-                <CommandShortcut className="max-w-[45%] shrink-0 truncate font-mono text-[11px]">
-                  {s.routes
-                    .flatMap((rid) => {
-                      const route = ROUTES_BY_ID.get(rid);
-                      return route ? [routePillCode(route)] : [];
-                    })
-                    .join(' · ')}
-                </CommandShortcut>
+                <Pictogram kind="paradero" className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
+                {/* Nombre en hasta dos líneas y debajo el código y los letreros que se detienen:
+                    los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="line-clamp-2 font-medium">{s.name}</span>
+                  <StopLines stop={s} />
+                </span>
               </CommandItem>
             ))}
+            {moreStops > 0 && (
+              <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+                {moreStops === 1 ? 'Hay 1 paradero más' : `Hay ${moreStops} paraderos más`}: escribe otra palabra para acotar.
+              </p>
+            )}
           </CommandGroup>
         )}
         {wikiMatches.length > 0 && (
@@ -244,6 +256,18 @@ export default function CommandPalette({
       </div>
     </CommandDialog>
   );
+}
+
+/** «37477 · 10A · 11Q · 30Q»: el código del GTFS y los letreros que se detienen. */
+function StopLines({ stop }: { stop: StopWithRoutes }) {
+  const code = /^gtfs-stop-(.+)$/.exec(stop.id)?.[1];
+  const routes = stop.routes.flatMap((id) => {
+    const route = ROUTES_BY_ID.get(id);
+    return route ? [route] : [];
+  });
+  const parts = [...(code ? [code] : []), ...stopLineCodes(stop.id, routes)];
+  if (parts.length === 0) return null;
+  return <span className="truncate font-mono text-[11px] text-muted-foreground">{parts.join(' · ')}</span>;
 }
 
 /** La tecla y la acción a la vista; el lector de pantalla oye la frase (↑↓ y ↵ no se leen bien). */
