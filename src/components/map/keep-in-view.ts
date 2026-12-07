@@ -1,0 +1,224 @@
+// Lo tocado en el mapa y su globo quedan a la vista cuando se abre su ficha.
+//
+// Elegir algo desde el mapa no mueve el mapa (select en use-view-state.ts), pero
+// la ficha que se abre (hoja abajo en el teléfono, panel a la derecha en
+// escritorio) puede caer encima de lo tocado: al tocar una micro abajo en el
+// teléfono, la hoja tapaba la micro y su globo. Aquí, cuando la ficha termina
+// de aparecer o de cambiar de altura, el mapa se corre lo justo para que lo
+// tocado y su globo queden en lo que dejan libre la ficha, la columna de
+// arriba a la izquierda y los botones de la derecha. Se corre:
+// - al elegir algo con un toque o un clic en el mapa (no desde una lista o un
+//   enlace: ahí ya vuela el mapa);
+// - con el dedo, tras cada toque en el mapa con la ficha abierta (otra micro de
+//   la misma línea no cambia la ficha) y cuando la hoja cambia de altura.
+// Con el mouse el globo se va al salir de lo señalado: el mapa se corre solo
+// si el panel tapa el punto del clic (el puntero quedó sobre el panel).
+
+import L from 'leaflet';
+import { mapTouchActive, openMapTooltip } from '@/components/map/map-tooltip';
+
+/** Un rectángulo en px del contenedor del mapa. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Aire entre lo que se deja a la vista y lo que tapa. */
+const GAP_PX = 12;
+/** Un toque o clic en el mapa así de reciente es el que eligió lo que se abrió. */
+const SELECT_WINDOW_MS = 1500;
+/** La hoja anima su altura 300 ms; más que esto, algo la sigue moviendo: se corre igual. */
+const SETTLE_TIMEOUT_MS = 1500;
+/** La ficha se carga diferida: la primera vez, con una red lenta, tarda. */
+const SURFACE_TIMEOUT_MS = 4000;
+/** Medio ancho de lo señalado bajo el globo (la insignia de una micro). */
+const MARK_PX = 16;
+/** Con el dedo y sin globo: el punto del toque y el lugar del globo encima. */
+const CLICK_BOX = { side: 20, above: 70, below: 20 };
+/** Lo que queda libre más chico que esto (la hoja completa) no vale una corrida. */
+const MIN_FREE_PX = { x: 120, y: 60 };
+
+const OBSTACLES = ['[data-surface]', '[data-map-overlay="top-left"]', '[data-map-rail]'];
+
+function boxArea(b: Box): number {
+  return Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
+}
+
+/**
+ * Lo que queda de `area` sin los `obstacles`: cada uno recorta el lado que
+ * deja más mapa (la hoja, abajo; el panel y la columna de botones, a la
+ * derecha; la columna de arriba, arriba en el teléfono).
+ */
+export function freeArea(area: Box, obstacles: readonly Box[], gap = GAP_PX): Box {
+  let free = { ...area };
+  for (const o of obstacles) {
+    const overlaps = o.left < free.right && o.right > free.left && o.top < free.bottom && o.bottom > free.top;
+    if (!overlaps) continue;
+    const cuts: Box[] = [
+      { ...free, top: Math.max(free.top, o.bottom + gap) },
+      { ...free, bottom: Math.min(free.bottom, o.top - gap) },
+      { ...free, left: Math.max(free.left, o.right + gap) },
+      { ...free, right: Math.min(free.right, o.left - gap) },
+    ];
+    free = cuts.reduce((best, c) => (boxArea(c) > boxArea(best) ? c : best));
+  }
+  return free;
+}
+
+function axisShift(lo: number, hi: number, boxLo: number, boxHi: number, margin: number): number {
+  if (boxHi - boxLo > hi - lo - 2 * margin) return (lo + hi) / 2 - (boxLo + boxHi) / 2;
+  if (boxLo < lo + margin) return lo + margin - boxLo;
+  if (boxHi > hi - margin) return hi - margin - boxHi;
+  return 0;
+}
+
+/** Cuánto mover `box` (px) para que quede dentro de `area` con `margin`; si no cabe, al medio. */
+export function revealShift(area: Box, box: Box, margin = GAP_PX): { x: number; y: number } {
+  return {
+    x: Math.round(axisShift(area.left, area.right, box.left, box.right, margin)),
+    y: Math.round(axisShift(area.top, area.bottom, box.top, box.bottom, margin)),
+  };
+}
+
+function union(a: Box, b: Box): Box {
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
+}
+
+export interface KeepInView {
+  /** Se abrió una selección: si vino de un toque o clic reciente en el mapa, dejarla a la vista. */
+  selected(): void;
+  detach(): void;
+}
+
+export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepInView {
+  const container = map.getContainer();
+  let lastDown: { at: number; latlng: L.LatLng } | null = null;
+  let frame = 0;
+  let moving = false;
+
+  const cancel = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  };
+
+  const toContainer = (r: DOMRect, origin: DOMRect): Box => ({
+    left: r.left - origin.left,
+    top: r.top - origin.top,
+    right: r.right - origin.left,
+    bottom: r.bottom - origin.top,
+  });
+
+  const reveal = (clicked: L.LatLng | null) => {
+    if (moving || (map as unknown as { _animatingZoom?: boolean })._animatingZoom) return;
+    const rect = container.getBoundingClientRect();
+    const obstacles: Box[] = [];
+    for (const selector of OBSTACLES) {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) obstacles.push(toContainer(r, rect));
+    }
+    const free = freeArea({ left: 0, top: 0, right: rect.width, bottom: rect.height }, obstacles);
+    if (free.right - free.left < MIN_FREE_PX.x || free.bottom - free.top < MIN_FREE_PX.y) return;
+    let box: Box;
+    const globe = openMapTooltip(map);
+    if (!mapTouchActive(map)) {
+      // Con el mouse, solo si el panel tapa el punto del clic: correr el mapa
+      // bajo un puntero quieto le saca lo señalado y su globo se va.
+      if (!clicked) return;
+      const at = map.latLngToContainerPoint(clicked);
+      if (at.x >= free.left && at.x <= free.right && at.y >= free.top && at.y <= free.bottom) return;
+      box = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
+    } else if (globe) {
+      const at = map.latLngToContainerPoint(globe.latlng);
+      const point = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
+      box = union(toContainer(globe.element.getBoundingClientRect(), rect), point);
+    } else if (clicked) {
+      const at = map.latLngToContainerPoint(clicked);
+      box = { left: at.x - CLICK_BOX.side, top: at.y - CLICK_BOX.above, right: at.x + CLICK_BOX.side, bottom: at.y + CLICK_BOX.below };
+    } else {
+      return;
+    }
+    const shift = revealShift(free, box);
+    if (shift.x === 0 && shift.y === 0) return;
+    map.panBy([-shift.x, -shift.y], { animate: !reduceMotion(), duration: 0.3 });
+  };
+
+  /** Espera a que la ficha aparezca y deje de cambiar de tamaño, y corre el mapa. */
+  const schedule = (clicked: L.LatLng | null) => {
+    cancel();
+    const started = performance.now();
+    let shown = 0;
+    let last = '';
+    let still = 0;
+    const step = () => {
+      frame = 0;
+      const r = document.querySelector('[data-surface]')?.getBoundingClientRect();
+      const now = performance.now();
+      if (!r) {
+        // Sin ficha a la vista no hay nada que esquivar todavía.
+        if (now - started < SURFACE_TIMEOUT_MS) frame = requestAnimationFrame(step);
+        return;
+      }
+      shown ||= now;
+      const shape = `${r.left},${r.top},${r.width},${r.height}`;
+      still = shape === last ? still + 1 : 0;
+      last = shape;
+      if ((still >= 3 && now - shown > 120) || now - shown > SETTLE_TIMEOUT_MS) {
+        reveal(clicked);
+        return;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
+
+  // Un toque nuevo en el mapa (un arrastre que empieza) gana a lo pendiente.
+  const onPointerDown = (e: PointerEvent) => {
+    cancel();
+    lastDown = { at: performance.now(), latlng: map.mouseEventToLatLng(e) };
+  };
+  // En captura del documento: el clic de una micro no sigue de largo al mapa.
+  const onClick = (e: MouseEvent) => {
+    const target = e.target instanceof Node ? e.target : null;
+    if (!target || !container.contains(target) || !mapTouchActive(map)) return;
+    if (target instanceof Element && target.closest('.leaflet-control-container')) return;
+    if (document.querySelector('[data-surface]')) schedule(null);
+  };
+  const onSnap = new MutationObserver((records) => {
+    if (!records.some((r) => r.target instanceof Element && r.target.hasAttribute('data-surface'))) return;
+    if (mapTouchActive(map) && openMapTooltip(map)) schedule(null);
+  });
+  const onMoveStart = () => {
+    moving = true;
+  };
+  const onMoveEnd = () => {
+    moving = false;
+  };
+
+  container.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('click', onClick, true);
+  onSnap.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-snap'] });
+  map.on('movestart', onMoveStart);
+  map.on('moveend', onMoveEnd);
+
+  return {
+    selected() {
+      if (!lastDown || performance.now() - lastDown.at > SELECT_WINDOW_MS) return;
+      schedule(lastDown.latlng);
+    },
+    detach() {
+      cancel();
+      container.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('click', onClick, true);
+      onSnap.disconnect();
+      map.off('movestart', onMoveStart);
+      map.off('moveend', onMoveEnd);
+    },
+  };
+}
