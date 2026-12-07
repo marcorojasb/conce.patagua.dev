@@ -44,7 +44,6 @@ function useAnnounce(regionRef: RefObject<HTMLDivElement | null>, key: string | 
   }, [regionRef, key, text]);
 }
 
-
 // Las acciones miden 40 px de alto en el teléfono (32 en escritorio) y se
 // comen el relleno vertical del aviso con -my-1.5: el toque es grande y el
 // aviso sigue en una línea delgada.

@@ -26,7 +26,6 @@ import { PARADEROS_MIN_ZOOM } from '@/lib/map-viewport';
 import type { MapActions } from '@/components/map/map-markers';
 import type { Theme } from '@/types/transport';
 
-
 interface Props {
   enabled: boolean;
   selectedId: string | null;
