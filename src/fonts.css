@@ -3,10 +3,10 @@
  * pide nada a un tercero (ni le pasa la IP del visitante) y en 3G se ahorran
  * dos conexiones nuevas antes del primer texto.
  *
- * Inter 4.1 variable (inter-ui, con los ejes opsz y wght como la de Google
- * Fonts) en el subconjunto latino: tildes, ñ, ¿¡, «», ·, – y —. Las flechas
- * (→ ↔) y ⌘ no vienen y salen de la letra del sistema, igual que con Google
- * Fonts. JetBrains Mono 400 y 500 de @fontsource, también latino.
+ * Inter 4.1 variable (inter-ui, ejes opsz y wght) en el subconjunto latino:
+ * tildes, ñ, ¿¡, «», ·, – y —. Las flechas (→ ↔) y ⌘ no vienen y salen de la
+ * letra del sistema, igual que con Google Fonts. JetBrains Mono 400 y 500 de
+ * @fontsource, también latino.
  * Licencia de las dos: SIL Open Font License 1.1.
  */
 @font-face {
@@ -32,3 +32,18 @@
   font-display: swap;
   src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
 }
+
+/*
+ * La variable trae el eje opsz y el navegador lo movería solo con el tamaño
+ * (títulos más apretados, como Inter Display). Google Fonts servía el corte
+ * de texto (opsz 14) en todos los tamaños: así se sigue viendo igual.
+ */
+html {
+  font-optical-sizing: none;
+}
+
+/*
+ * Tampoco van las variantes cv11 (a de un piso) y ss01 (cifras abiertas): el
+ * body las pedía desde el comienzo, pero Google Fonts no las traía y el sitio
+ * nunca las mostró. Con la letra completa habrían cambiado las a y las cifras.
+ */
