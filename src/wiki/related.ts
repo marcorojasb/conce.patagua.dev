@@ -25,6 +25,7 @@ const SEE_ALSO: Array<[string, string[]]> = [
   ['sistema-grafico', ['sistema-grafico-interfaz', 'sistema-grafico-piezas']],
   ['sistema-grafico-piezas', ['editor-de-avisos']],
   ['sobre-este-wiki', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor']],
+  ['privacidad', ['sobre-este-wiki', 'openstreetmap-fuente-visor', 'buspay']],
 ];
 
 /** Todos los slugs que nombra la tabla, para la prueba. */

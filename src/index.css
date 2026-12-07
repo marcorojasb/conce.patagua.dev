@@ -95,7 +95,6 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
 
   /* Dos toques seguidos amplían la página en el iPhone: sobre un botón (la

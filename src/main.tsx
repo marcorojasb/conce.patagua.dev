@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onChunkPreloadError } from '@/lib/chunk-reload';
 import { keepDocumentInPlace } from '@/lib/document-scroll';
+import './fonts.css';
 import './index.css';
 
 const App = lazy(() => import('./App'));
