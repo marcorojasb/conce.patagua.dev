@@ -1,4 +1,4 @@
-import { useId, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { List, ListRowText } from '@/components/ui/list';
@@ -7,13 +7,15 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { POIS } from '@/data/pois.generated';
+import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { routeFare, type Fare } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
-import { nearestStop } from '@/lib/nearest-stop';
+import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
 import { directionCode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -23,9 +25,9 @@ import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
+import { useSheet } from '@/components/sheet-context';
+import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
-/** Hasta dónde un paradero sirve para nombrar el punto ("Cerca de …"). */
-const NAME_RADIUS_M = 300;
 const MAX_LISTED = 10;
 
 export function PlannerPanel({
@@ -52,6 +54,7 @@ export function PlannerPanel({
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
   const { trips, oppositeOnly } = plan;
+  const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
     <div className="min-w-0 space-y-3">
       <div className="space-y-1">
@@ -87,7 +90,7 @@ export function PlannerPanel({
         </p>
       ) : (
         <>
-          <section aria-label="Recorridos que sirven">
+          <section ref={resultsRef} aria-label="Recorridos que sirven" className="scroll-mt-2">
             <TripsHeader
               count={trips.length}
               opposite={oppositeOnly.length}
@@ -131,6 +134,36 @@ export function PlannerPanel({
       )}
     </div>
   );
+}
+
+/**
+ * En la hoja del teléfono, al quedar elegidos A y B los recorridos aparecían
+ * bajo el borde de la media altura, después de las filas de A y B: la hoja
+ * se desplaza hasta ellos, sin subirla entera, para que A y B sigan a la
+ * vista en el mapa. Una vez por cada par de puntos.
+ */
+function useRevealResults(pairKey: string | null) {
+  const { snap } = useSheet();
+  const ref = useRef<HTMLElement>(null);
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pairKey || revealed.current === pairKey) return;
+    if (snap == null || snap === 'peek') return;
+    const frame = requestAnimationFrame(() => {
+      revealed.current = pairKey;
+      const section = ref.current;
+      const viewport = section?.closest('[data-radix-scroll-area-viewport]');
+      if (!section || !viewport) return;
+      const top = section.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      if (top < viewport.clientHeight * 0.5) return;
+      viewport.scrollTo({
+        top: viewport.scrollTop + top - 8,
+        behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pairKey, snap]);
+  return ref;
 }
 
 /** «sube a 40 m de A · baja a 0 m de B · 12 paradas». */
@@ -292,15 +325,8 @@ function useNextPass(trip: PlannedTrip): string {
   }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
-/** "Cerca de {paradero} · 120 m"; sin paradero a 300 m, las coordenadas (detail null). */
-function describePoint(point: LatLng): { label: string; detail: string | null } {
-  const near = nearestStop(point, GTFS_STOPS, NAME_RADIUS_M);
-  const coords = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
-  if (!near?.stop.name) return { label: coords, detail: null };
-  // Sobre el mismo paradero (p. ej. "Salir desde aquí") la distancia no aporta.
-  const meters = Math.round(near.meters);
-  return { label: meters < 10 ? `Cerca de ${near.stop.name}` : `Cerca de ${near.stop.name} · ${meters} m`, detail: coords };
-}
+/** Centros de atracción y terminales: nombran A o B cuando están más cerca que un paradero. */
+const PLACES = [...POIS, ...TERMINALS];
 
 function PointRow({
   target,
@@ -319,7 +345,7 @@ function PointRow({
 }) {
   const isOrigin = target === 'a';
   const noun = isOrigin ? 'origen' : 'destino';
-  const described = useMemo(() => (point ? describePoint(point) : null), [point]);
+  const described = useMemo(() => (point ? describePoint(point, GTFS_STOPS, PLACES) : null), [point]);
   return (
     <div
       className={cn(

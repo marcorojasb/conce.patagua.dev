@@ -143,7 +143,11 @@ export function StopDetailSheet({
         )
       }
       actions={
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+        // En el teléfono, con el rótulo corto, los botones crecen hasta llenar
+        // la fila y bajan a otra si no caben (el del wiki en una estación): en
+        // una fila que se deslizaba, «Ir hasta aquí» quedaba cortado a 390 px.
+        // El nombre accesible sigue siendo el largo (lo contiene).
+        <div className="flex flex-wrap gap-1.5 [&>*]:min-w-0 max-sm:[&>*]:flex-auto max-sm:[&>*]:gap-1 max-sm:[&>*]:px-2">
           {followable && (
             <Button
               type="button"
@@ -154,8 +158,8 @@ export function StopDetailSheet({
               title={following ? 'Dejar de seguir este paradero' : 'Ver sus próximas micros sobre el mapa al cerrar la ficha'}
               onClick={() => (following ? unfollowStop() : followStop(stop.id))}
             >
-              <Radio className={cn('size-4', following && 'text-live')} />
-              {following ? 'Siguiendo' : 'Seguir'}
+              <Radio className={cn('size-4 shrink-0', following && 'text-live')} />
+              <span className="truncate">{following ? 'Siguiendo' : 'Seguir'}</span>
             </Button>
           )}
           <Button
@@ -164,10 +168,12 @@ export function StopDetailSheet({
             variant="outline"
             className="shrink-0"
             title="Abrir el planificador con este paradero como origen (A)"
+            aria-label="Salir desde aquí"
             onClick={() => onPlanFrom(point)}
           >
-            <ArrowUpFromDot className="size-4 text-origin" />
-            Salir desde aquí
+            <ArrowUpFromDot className="size-4 shrink-0 text-origin" />
+            <span className="truncate sm:hidden">Desde aquí</span>
+            <span className="max-sm:hidden">Salir desde aquí</span>
           </Button>
           <Button
             type="button"
@@ -175,10 +181,12 @@ export function StopDetailSheet({
             variant="outline"
             className="shrink-0"
             title="Abrir el planificador con este paradero como destino (B)"
+            aria-label="Ir hasta aquí"
             onClick={() => onPlanTo(point)}
           >
-            <ArrowDownToDot className="size-4 text-destination" />
-            Ir hasta aquí
+            <ArrowDownToDot className="size-4 shrink-0 text-destination" />
+            <span className="truncate sm:hidden">Hasta aquí</span>
+            <span className="max-sm:hidden">Ir hasta aquí</span>
           </Button>
           {isBiotrenStation && <WikiLinkButton kind="slug" slug="biotren" className="shrink-0" />}
         </div>
