@@ -80,7 +80,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
         'camino-penco': [50, 58],
         collao: [50, 58],
         'san-pedro': [41, 64],
-        chiguayante: [47, 64],
+        chiguayante: [41.5, 64],
         // La estación del Biotrén, al poniente de Prat.
         Concepción: [42, 61],
       },
@@ -115,8 +115,10 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   { id: 'tome', name: 'Tomé', at: [-36.62, -72.957], radius: 900, xy: [66, 26], label: 'e' },
   { id: 'dichato', name: 'Dichato', at: [-36.5545, -72.9397], radius: 900, xy: [66, 15], label: 'e' },
   // Chiguayante y Hualqui
-  { id: 'chiguayante', name: 'Chiguayante', at: [-36.917, -73.0285], radius: 500, xy: [36, 76], label: 'e' },
-  { id: 'leonera', name: 'La Leonera', at: [-36.95, -73.013], radius: 500, xy: [36, 85], label: 'e' },
+  // Pedro de Valdivia va pegada a la línea del tren por el oriente y la cruza
+  // en Chiguayante: de ahí a La Leonera las micros van entre la línea y el río.
+  { id: 'chiguayante', name: 'Chiguayante', at: [-36.917, -73.0285], radius: 500, xy: [37, 77], label: 'e' },
+  { id: 'leonera', name: 'La Leonera', at: [-36.95, -73.013], radius: 500, xy: [37, 85], label: 'e' },
   { id: 'hualqui', name: 'Hualqui', at: [-36.974, -72.933], radius: 800, xy: [53, 90], label: 'e' },
   // San Pedro de la Paz
   { id: 'san-pedro', name: 'San Pedro\nde la Paz', at: [-36.8392, -73.0905], radius: 350, xy: [29, 64], label: 's', labelAt: [26.4, 67] },
@@ -127,9 +129,10 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   { id: 'lomas-coloradas', name: 'Lomas Coloradas', at: [-36.882, -73.139], radius: 600, xy: [20, 75.5], label: 'e' },
   { id: 'coronel', name: 'Coronel', at: [-37.025, -73.15], radius: 1200, xy: [20, 98.5], label: 'e' },
   { id: 'lota', name: 'Lota', at: [-37.088, -73.16], radius: 1200, xy: [20, 106], label: 'w' },
-  // Camino a Santa Juana: el 201 para en Patagual, por la Ruta de la Madera.
-  { id: 'patagual', name: 'Patagual', at: [-37.0093, -72.9878], radius: 400, xy: [33, 97], label: 'ne' },
-  { id: 'santa-juana', name: 'Santa Juana', at: [-37.174, -72.938], radius: 1500, xy: [47, 105], label: 's' },
+  // Camino a Santa Juana: el 201 va por la Ruta de la Madera, por la orilla
+  // poniente y sur del Biobío, y para en Patagual, a la orilla frente a Hualqui.
+  { id: 'patagual', name: 'Patagual', at: [-37.0093, -72.9878], radius: 400, xy: [48, 98], label: 'w' },
+  { id: 'santa-juana', name: 'Santa Juana', at: [-37.174, -72.938], radius: 1500, xy: [48, 105], label: 'w' },
 ];
 
 /**
@@ -158,12 +161,11 @@ export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'hualpencillo|lorenzo-arenas': [[19, 47], [21, 49]],
   'diagonal|san-pedro-costa': [[22, 69]],
   'michaihue|san-pedro-costa': [[9, 69], [11, 71]],
-  'centro|chiguayante': [[47, 65]],
-  'hualqui|leonera': [[41, 90]],
+  'centro|chiguayante': [[41.5, 72.5]],
+  'hualqui|leonera': [[42, 90]],
   'lorenzo-arenas|san-pedro': [[25, 52], [25, 64]],
   'diagonal|lorenzo-arenas': [[25, 64], [25, 52]],
-  'patagual|san-pedro': [[31, 95], [31, 66]],
-  'patagual|santa-juana': [[41, 105]],
+  'patagual|san-pedro': [[48, 95], [47, 94], [33, 94], [31, 92], [31, 66]],
   'san-vicente|talcahuano': [[31, 27]],
 };
 
@@ -181,8 +183,8 @@ export const BIOTREN_STATIONS: Record<string, BiotrenStationLayout> = {
   'UTF Santa María': { xy: [30, 44], label: 'e' },
   'Lorenzo Arenas': { xy: [30, 49], label: 'e' },
   Concepción: { xy: [39, 61], label: 'ne' },
-  Chiguayante: { xy: [39, 76], label: 'e' },
-  'Pedro Medina': { xy: [39, 79], label: 'e' },
+  Chiguayante: { xy: [39, 77], label: 'e' },
+  'Pedro Medina': { xy: [39, 79.5], label: 'e' },
   Manquimávida: { xy: [39, 82], label: 'e' },
   'La Leonera': { xy: [39, 85], label: 'ne' },
   Hualqui: { xy: [53, 88], label: 'e' },
@@ -344,8 +346,9 @@ export const NORTH_ARROW: GridPoint = [4, 15];
  * derecha con `right`.
  */
 export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number; right?: boolean }> = [
-  // Del lado del oriente: al poniente están la L1 y el centro.
-  { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.33, right: true },
+  // Del lado del oriente: al poniente está la L1, pegada.
+  { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.77 },
+  { edge: 'patagual|san-pedro', text: 'Ruta de la Madera', t: 0.5, right: true },
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
   { edge: 'condores|trebol', text: 'Autopista', t: 0.33 },
   { edge: 'centro|trebol', text: 'Paicaví', t: 0.5 },

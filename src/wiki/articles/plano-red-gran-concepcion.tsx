@@ -116,7 +116,8 @@ export default function PlanoRedGranConcepcion() {
           </>,
           <>
             El Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto Carriel Sur son lugares clave,
-            con los tramos que llegan a cada uno; el 201 a Santa Juana para en Patagual.
+            con los tramos que llegan a cada uno; el 201 a Santa Juana va por la Ruta de la Madera, por la orilla del
+            Biobío, y para en Patagual.
             En gris y cursiva van otras referencias para ubicarse, como el terminal de buses de Collao o la
             Universidad de Concepción.
           </>,
