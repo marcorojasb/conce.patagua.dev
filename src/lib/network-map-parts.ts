@@ -47,19 +47,53 @@ function insidePolygon([x, y]: Point, poly: readonly Point[]): boolean {
   return inside;
 }
 
-/** Los pedazos de un trazado que quedan fuera de un polígono (con `pad` puntos de margen). */
-function outsideOf(points: readonly Point[], poly: readonly Point[], pad: number): Point[][] {
-  const c: Point = [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
-  const grown = poly.map(([x, y]): Point => {
-    const d = Math.hypot(x - c[0], y - c[1]) || 1;
-    return [x + ((x - c[0]) / d) * pad, y + ((y - c[1]) / d) * pad];
-  });
-  const out: Point[][] = [[]];
-  for (const p of points) {
-    if (!insidePolygon(p, grown)) out[out.length - 1].push(p);
-    else if (out[out.length - 1].length > 0) out.push([]);
+function distanceToPolygon(p: Point, poly: readonly Point[]): number {
+  if (insidePolygon(p, poly)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [a, b] = [poly[i], poly[(i + 1) % poly.length]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
   }
-  return out.filter((l) => l.length > 1);
+  return best;
+}
+
+/**
+ * Un interurbano que llega al centro o lo cruza: lo que pasa a menos de `near`
+ * puntos de la mancha del centro, y las salidas cortas entre dos pasadas (una
+ * vuelta por el borde, de menos de `excursion` puntos), se cambia por un tramo
+ * que va por el medio de la zona, debajo de la mancha. Así la línea entra al
+ * centro y sale del otro lado (o termina ahí) sin rulos ni muñones en el borde.
+ */
+function throughZone(points: readonly Point[], poly: readonly Point[], near: number, excursion: number): Point[] {
+  const pts = densify(points, 2);
+  const c: Point = [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+  const close = pts.map((p) => distanceToPolygon(p, poly) < near);
+  const runs: Array<{ from: number; to: number; close: boolean }> = [];
+  close.forEach((v, i) => (runs.length && runs[runs.length - 1].close === v ? (runs[runs.length - 1].to = i) : runs.push({ from: i, to: i, close: v })));
+  const length = (from: number, to: number) => pts.slice(from, to + 1).reduce((sum, p, i, a) => (i ? sum + Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0);
+  for (let r = 1; r < runs.length - 1; r++) if (!runs[r].close && length(runs[r].from, runs[r].to) < excursion) runs[r].close = true;
+  // Un cabo corto antes de la primera pasada o después de la última (la vuelta del terminal) también va al centro.
+  for (const r of [0, runs.length - 1]) {
+    const next = runs[r === 0 ? 1 : runs.length - 2];
+    if (runs.length > 1 && !runs[r].close && next.close && length(runs[r].from, runs[r].to) < excursion / 2) runs[r].close = true;
+  }
+  const out: Point[] = [];
+  let inZone = false;
+  for (const run of runs) {
+    if (run.close) {
+      if (!inZone) {
+        if (run.from > 0) out.push(pts[run.from]);
+        out.push(c);
+        inZone = true;
+      }
+      continue;
+    }
+    if (inZone) inZone = false;
+    out.push(...pts.slice(run.from, run.to + 1));
+  }
+  return out;
 }
 
 const round = (p: Point): Point => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
@@ -76,7 +110,7 @@ interface PartsStyle {
   bothDirections: boolean;
   /** Sin interurbanos (el recuadro: cada uno es un solo recorrido por calles del damero). */
   noInterurban?: boolean;
-  /** Los interurbanos llegan hasta el borde de esta zona (el centro, que va en el recuadro). */
+  /** Los interurbanos cruzan esta zona por el medio, debajo de la mancha (el centro, que va en el recuadro). */
   endAt?: readonly Point[];
 }
 
@@ -116,7 +150,7 @@ function partsFor(routes: readonly MapRouteInput[], project: (p: LatLng) => Poin
     for (const d of directions) {
       if (!d) continue;
       const pts = simplifyPoints(d.path.map(project), 1.2);
-      const pieces = style.endAt ? outsideOf(pts, style.endAt, 4).filter((l) => l.length > 1) : [pts];
+      const pieces = style.endAt ? [throughZone(pts, style.endAt, 48, 320)] : [pts];
       for (const piece of pieces) {
         // Enderezado: sin vueltas cortas y suavizado parejo (una curva de la costa queda, cada recodo no).
         const line = (

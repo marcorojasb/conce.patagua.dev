@@ -183,7 +183,7 @@ export const MAP_BRIDGES: ReadonlyArray<{ name: string; crossing: string; at: La
   { name: 'Industrial', crossing: 'abrió en 2025', at: [-36.8234, -73.1355] },
   { name: 'Juan Pablo II', crossing: '201, 302, 304 y la 23AQ', at: [-36.8239, -73.0919] },
   { name: 'Ferroviario', crossing: 'Biotrén L2', at: [-36.8306, -73.0816] },
-  { name: 'Llacolén', crossing: '18 recorridos', at: [-36.8341, -73.0787] },
+  { name: 'Llacolén', crossing: '18 recorridos', at: [-36.8363, -73.0812] },
   { name: 'Bicentenario', crossing: '23CH y 24TR', at: [-36.8403, -73.0705] },
 ];
 

@@ -723,7 +723,8 @@ function bridgeMarker(x: number, y: number, n: number): string {
 function bridgeMarkersSvg(): string {
   return MAP_BRIDGES.map((b, i) => {
     const [x, y] = project(b.at);
-    addDisc(`puente ${b.name}`, [x, y], BRIDGE_MARKER_R);
+    // Con aire alrededor: un rótulo pegado al número se lee como parte de él («4 Concepción»).
+    addDisc(`puente ${b.name}`, [x, y], BRIDGE_MARKER_R + 6);
     return bridgeMarker(x, y, i + 1);
   }).join('');
 }
