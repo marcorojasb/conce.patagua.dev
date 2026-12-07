@@ -131,8 +131,10 @@ function linesSvg(): string {
       activeScene()?.strokes.push({ what: `${s.code} ${edge}`, points, width: LINE_WIDTH });
       return `<path d="${pathOf(points)}"/>`;
     });
-    const dash = s.status === 'unknown' ? ` stroke-dasharray="${DASH}" stroke-linecap="butt"` : '';
-    return `<g fill="none" stroke="${color}" stroke-width="${LINE_WIDTH}" stroke-linecap="round" stroke-linejoin="round"${dash}>${paths.join('')}</g>`;
+    // Un atributo repetido deja el SVG mal formado y el navegador no lo muestra.
+    const dashed = s.status === 'unknown';
+    const style = dashed ? `stroke-linecap="butt" stroke-dasharray="${DASH}"` : 'stroke-linecap="round"';
+    return `<g fill="none" stroke="${color}" stroke-width="${LINE_WIDTH}" ${style} stroke-linejoin="round">${paths.join('')}</g>`;
   }).join('');
 }
 
