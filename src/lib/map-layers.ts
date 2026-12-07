@@ -118,6 +118,14 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     load: 'cycleways',
     loadingText: 'Cargando trazados…',
   },
+  health: {
+    param: 'salud',
+    label: 'Salud',
+    detail: 'Hospitales, urgencias (SAPU y SAR) y CESFAM',
+    source: 'Minsal',
+    load: 'health',
+    loadingText: 'Cargando establecimientos…',
+  },
   pois: {
     param: 'pois',
     label: 'Centros de atracción',
@@ -127,8 +135,8 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   schools: {
     param: 'educacion',
     label: 'Educación',
-    detail: 'Jardines, colegios y universidades',
-    source: 'OpenStreetMap',
+    detail: 'Colegios con su matrícula, jardines y universidades',
+    source: 'Mineduc y OpenStreetMap',
     load: 'schools',
     loadingText: 'Cargando establecimientos…',
   },
@@ -147,7 +155,7 @@ export const MAP_LAYER_GROUPS: readonly MapLayerGroup[] = [
   { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'future'] },
   { id: 'street', title: 'Ahora en la calle', layers: ['speeds', 'traffic', 'airQuality'] },
   { id: 'access', title: 'Acceso', layers: ['coverage', 'recharge', 'cycleways'] },
-  { id: 'places', title: 'Destinos', layers: ['pois', 'schools', 'greenspace'] },
+  { id: 'places', title: 'Destinos', layers: ['health', 'schools', 'pois', 'greenspace'] },
 ];
 
 /** Todas las capas en el orden del panel (también el de la URL y la leyenda). */

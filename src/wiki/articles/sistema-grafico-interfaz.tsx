@@ -86,8 +86,8 @@ function Swatch({ hex, label, note }: { hex: string; label: string; note?: strin
 // Copia de SCHOOL_KIND_LABEL (schools-layer.tsx importa Leaflet, que el wiki no carga).
 const SCHOOL_LABEL: Record<SchoolKindColor, string> = {
   kindergarten: 'Jardín infantil',
-  school: 'Colegio',
-  college: 'Liceo / técnico',
+  school: 'Colegio o liceo',
+  college: 'Instituto o CFT',
   university: 'Universidad',
 };
 
