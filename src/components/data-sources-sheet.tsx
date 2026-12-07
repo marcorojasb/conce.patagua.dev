@@ -40,7 +40,7 @@ function buildSources(): Source[] {
           ? ': ya venció, pero es la última publicación oficial y el visor la usa como el programa más reciente.'
           : '.') +
         ' El programa reparte las salidas a intervalo fijo de la primera a la última (en día hábil, cada 5 min en la mayoría de los sentidos): no es un itinerario, así que el visor muestra su frecuencia y su ventana y no cuenta salidas.' +
-        ' Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla. Los trazados se simplifican (~9 m), se usa la secuencia de paraderos más común de cada sentido (más los paraderos de las otras que quedan sobre su trazado: en la 201, los que solo tiene la 201-AU, como Los Pinares) y se corrigen los letreros cruzados de 02AD, 02KP y 23BS; el resto se usa tal cual.',
+        ' Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla. Los trazados se simplifican (~9 m), se usa la secuencia de paraderos más común de cada sentido (más los paraderos de las otras que quedan sobre su trazado: en la 201, los que solo tiene la 201-AU, como Los Pinares; y 330 líneas que paran en un paradero que el GTFS no les da, comprobadas con la fuente en vivo y el GPS de las micros, que la ficha marca como «sumadas») y se corrigen los letreros cruzados de 02AD, 02KP y 23BS; el resto se usa tal cual.',
       count: `${microCount.toLocaleString('es-CL')} recorridos · ${GTFS_STOPS.length.toLocaleString('es-CL')} paraderos · ${gtfs.source}`,
       link: { href: gtfs.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
       license: 'La DTPR no declara licencia de datos · información pública del Estado',
