@@ -34,7 +34,7 @@ function estimate(directionId: 0 | 1, meters: number, routeId = 'r1'): MapVehicl
     color: '#000',
     code: 'X',
     stale: false,
-    tooltip: '',
+    tooltip: { destination: null, status: '' },
     progress: meters / 10_000,
   };
 }

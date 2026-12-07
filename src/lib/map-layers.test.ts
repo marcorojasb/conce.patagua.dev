@@ -19,6 +19,7 @@ describe('registro de capas del mapa', () => {
       cycleways: 'ciclovias',
       greenspace: 'verdes',
       schools: 'educacion',
+      health: 'salud',
       corridors: 'corredores',
       recharge: 'recarga',
       future: 'futuros',
@@ -40,7 +41,7 @@ describe('registro de capas del mapa', () => {
 
   it('toda capa que se descarga dice qué está cargando', () => {
     for (const layer of MAP_LAYERS.filter((l) => l.load)) expect(layer.loadingText, layer.key).toBeTruthy();
-    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'recharge', 'rural', 'schools', 'speeds']);
+    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'health', 'recharge', 'rural', 'schools', 'speeds']);
   });
 
   it('cuenta las capas prendidas sin contar el umbral', () => {

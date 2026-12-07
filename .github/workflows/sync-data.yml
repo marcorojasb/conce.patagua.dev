@@ -67,6 +67,22 @@ jobs:
         continue-on-error: true
         run: npm run sync:busapp
 
+      - name: Sync Minsal health facilities
+        id: health
+        # Capa oficial del Minsal en el geoportal de la IDE (WFS): el script
+        # toma la versión más reciente. Si falla o viene corta, no toca el
+        # dataset y el sync sigue.
+        continue-on-error: true
+        run: npm run sync:health
+
+      - name: Sync Mineduc school directory
+        id: schools
+        # Directorio oficial de establecimientos del Mineduc (un RAR por año):
+        # el script toma el más reciente. Si falla o viene corto, no toca el
+        # dataset y el sync sigue.
+        continue-on-error: true
+        run: npm run sync:school-directory
+
       - name: Restore GTFS zip cache
         # El script reutiliza .cache/gtfs/ si dtpr.gob.cl informa el mismo
         # ETag/Last-Modified y tamaño: evita bajar ~37 MB cada noche.
@@ -123,6 +139,8 @@ jobs:
         env:
           OSM_OUTCOME: ${{ steps.osm.outcome }}
           BUSAPP_OUTCOME: ${{ steps.busapp.outcome }}
+          HEALTH_OUTCOME: ${{ steps.health.outcome }}
+          SCHOOLS_OUTCOME: ${{ steps.schools.outcome }}
           GTFS_OUTCOME: ${{ steps.gtfs.outcome }}
         run: |
           git config user.name 'github-actions[bot]'
@@ -132,6 +150,10 @@ jobs:
           Falló algún dataset de OSM (ver el log); esos archivos quedaron como estaban."
           [ "$BUSAPP_OUTCOME" = failure ] && body="$body
           Falló el sync de puntos de recarga BusApp; el archivo quedó como estaba."
+          [ "$HEALTH_OUTCOME" = failure ] && body="$body
+          Falló el sync de establecimientos de salud del Minsal; el archivo quedó como estaba."
+          [ "$SCHOOLS_OUTCOME" = failure ] && body="$body
+          Falló el sync del directorio de colegios del Mineduc; el archivo quedó como estaba."
           [ "$GTFS_OUTCOME" = failure ] && body="$body
           Falló el sync del GTFS oficial; los archivos GTFS quedaron como estaban."
           git commit -q -m 'data: refresh OSM and GTFS datasets (automated sync)' -m "$body" -m "$(git diff --cached --stat)"

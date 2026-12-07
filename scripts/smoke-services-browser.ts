@@ -409,7 +409,8 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     await waitForBody(page, /GTFS oficial DTPR|programa publicado/, 'programmed stop services source copy');
     await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
-    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*hacia [\s\S]*patente PRUE20[\s\S]*1 min/, 'live arrivals block');
+    // «a» y el destino con mayúscula: no «a 211 m».
+    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
     await waitForBody(page, /fuente no oficial/, 'live arrivals source disclaimer');
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
@@ -669,8 +670,8 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
-  // textContent pega la insignia y el destino: «201Concepción…» (no hacia Santa Juana).
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201Concepción/ }).first();
+  // textContent pega la insignia y el sentido: «201a Concepción…» (no «a Santa Juana»).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201a Concepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
@@ -1124,7 +1125,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         (el) =>
           el.querySelector('[aria-current="time"]')?.closest('[data-board-block]')?.querySelector<HTMLElement>('[data-board-head]')?.innerText ?? '',
       );
-      if (!/201\s*Concepción\s*Próxima 12:01/.test(head)) fail(`At 12:00 the pinned header reads "${head}".`);
+      if (!/201\s*a Concepción\s*Próxima 12:01/.test(head)) fail(`At 12:00 the pinned header reads "${head}".`);
     },
   );
 });
@@ -1377,7 +1378,7 @@ step('D2 tablero en el teléfono: el sentido elegido a media altura se ve al exp
     const board = departuresBoard(page);
     const pickSantaJuana = async () => {
       await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a phone'));
-      await page.getByRole('group', { name: UI.direction }).getByRole('button', { name: '201 Santa Juana' }).click();
+      await page.getByRole('group', { name: UI.direction }).getByRole('button', { name: '201 a Santa Juana' }).click();
       await waitForUrl(page, (u) => u.searchParams.has('dir'), 'Expected "201 → Santa Juana" to set dir');
       await visible(board.locator('[aria-current="time"]'), 'next departure toward Santa Juana');
       await wait(1_000);
@@ -1872,12 +1873,12 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, Llegadas e
     await visible(planner, 'planner from the URL');
     const row = planner.locator(DATA.plannerTrip).first();
     await visible(row, 'a trip for 30Q/E');
-    // El sentido 0 de la 30QE: su letrero, hacia su destino; nada de «A 0 m · B 0 m».
+    // El sentido 0 de la 30QE: su letrero, «a <destino>»; nada de «A 0 m · B 0 m».
     const direction = await row.getAttribute('data-planner-direction');
     if (!direction?.endsWith('#0')) fail(`Expected the trip on direction 0, got ${direction}`);
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (outbound?.variant && !rowText.includes(outbound.variant)) fail(`Trip row lacks the direction badge ${outbound.variant}: ${rowText}`);
-    if (!rowText.includes(`hacia ${outbound?.destination}`)) fail(`Trip row lacks «hacia ${outbound?.destination}»: ${rowText}`);
+    if (!rowText.includes(`a ${outbound?.destination}`)) fail(`Trip row lacks «a ${outbound?.destination}»: ${rowText}`);
     if (!/sube a \d+ m de A · baja a \d+ m de B · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
     if (/A \d+ m · B \d+ m/.test(rowText)) fail(`Trip row still reads like the old match: ${rowText}`);
 
@@ -3271,8 +3272,8 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
     const sheet = surface(page);
     const label = sheet.getByText('Sentidos', { exact: true });
     await visible(label, '"Sentidos" section label');
-    const [labelSize, rowSize] = [await fontSize(label), await fontSize(sheet.locator('li').getByText('Higueras', { exact: true }))];
-    if (labelSize !== 14 || labelSize < rowSize) fail(`Section label is ${labelSize} px; its row title "30Q → Higueras" is ${rowSize} px.`);
+    const [labelSize, rowSize] = [await fontSize(label), await fontSize(sheet.locator('li').getByText('a Higueras', { exact: true }))];
+    if (labelSize !== 14 || labelSize < rowSize) fail(`Section label is ${labelSize} px; its row title "30Q a Higueras" is ${rowSize} px.`);
     const aside = sheet.getByText(/^hoy, lunes$/).first();
     const asideStyle = await aside.evaluate((el) => {
       const s = getComputedStyle(el);

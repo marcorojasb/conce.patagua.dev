@@ -4,10 +4,11 @@
 // queda montado y conserva lo escrito.
 
 import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
-import { ArrowRight, BookOpen, X } from 'lucide-react';
+import { BookOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import {
   CommandDialog,
   CommandEmpty,
@@ -207,10 +208,7 @@ export default function CommandPalette({
                 >
                   <RouteBadge code={hit ? directionCode(r, hit.directionId) : routePillCode(r)} color={r.color} />
                   {hit ? (
-                    <span className="flex min-w-0 items-center gap-1">
-                      <ArrowRight className="shrink-0 text-muted-foreground" aria-label="hacia" />
-                      <span className="truncate font-medium">{hit.destination ?? hit.headsign}</span>
-                    </span>
+                    <ToDestination destination={hit.destination ?? hit.headsign} className="font-medium" />
                   ) : (
                     <span className="truncate">{routeShortName(r)}</span>
                   )}

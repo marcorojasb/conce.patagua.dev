@@ -33,8 +33,8 @@ import {
   setMapTooltipEnabled,
   showMapTooltip,
 } from '@/components/map/map-tooltip';
+import type { MapTooltipContent } from '@/components/map/tooltip-content';
 import type { DrawnVehicle } from '@/components/map/vehicle-canvas-layer';
-import { VEHICLE_SECONDARY } from '@/lib/vehicle-labels';
 import type { LatLng, MapVehicle } from '@/types/ui-contracts';
 
 const IGNORED_TARGETS = '.leaflet-marker-pane, .leaflet-popup-pane, .leaflet-tooltip-pane, .leaflet-control-container';
@@ -47,6 +47,25 @@ export const TAP_SLOP_PX = { touch: 10, mouse: 3 } as const;
  * el mismo id. Si no vuelve en este tiempo, se cierra.
  */
 export const VEHICLE_GONE_GRACE_MS = 3000;
+
+/**
+ * Globo de una micro: «[201] a Concepción» con sus atributos, el estado del
+ * dato (en vivo, viejo o según el programa) y al final los detalles.
+ */
+export function vehicleTooltipContent(vehicle: MapVehicle): MapTooltipContent {
+  const { destination, status, note, detail } = vehicle.tooltip;
+  const gps = vehicle.kind === 'gps';
+  return {
+    mark: { kind: 'route', code: vehicle.code, color: vehicle.color },
+    primary: destination ?? '',
+    to: destination != null,
+    // Una estimación de Horario nunca lleva atributos del bus (no los sabe).
+    universalAccess: gps && vehicle.universalAccess === true,
+    electric: gps && vehicle.electric === true,
+    middle: { text: status, tone: gps ? (vehicle.stale ? 'stale' : 'live') : 'estimate', ...(note ? { note } : {}) },
+    ...(detail ? { secondary: detail } : {}),
+  };
+}
 
 export interface MapInteractionHandlers {
   onPick: (point: LatLng) => void;
@@ -96,8 +115,7 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     showMapTooltip(
       map,
       drawn ? [drawn.lat, drawn.lng] : [vehicle.lat, vehicle.lng],
-      vehicle.tooltip,
-      VEHICLE_SECONDARY[vehicle.kind],
+      vehicleTooltipContent(vehicle),
       'vehicle',
       { key: vehicle.id, onTap: () => handlers.onSelectVehicle(vehicle) },
     );
@@ -182,7 +200,7 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     const drawn = handlers.drawnVehicle(key);
     if (drawn) {
       clearGone();
-      moveMapTooltip(map, key, [drawn.lat, drawn.lng], drawn.vehicle.tooltip, VEHICLE_SECONDARY[drawn.vehicle.kind]);
+      moveMapTooltip(map, key, [drawn.lat, drawn.lng], vehicleTooltipContent(drawn.vehicle));
       return;
     }
     if (gone?.key === key) return;

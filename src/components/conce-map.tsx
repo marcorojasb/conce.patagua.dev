@@ -25,6 +25,7 @@ import { CoverageLayer } from '@/components/coverage-layer';
 import { CyclewaysLayer } from '@/components/cycleways-layer';
 import { FutureProjectsLayer } from '@/components/future-projects-layer';
 import { GreenspaceLayer } from '@/components/greenspace-layer';
+import { HealthLayer } from '@/components/health-layer';
 import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-layer';
 import { ParaderosLayer } from '@/components/paraderos-layer';
 import { RechargeLayer } from '@/components/recharge-layer';
@@ -347,6 +348,7 @@ function MapContent(props: ConceMapProps) {
       <CyclewaysLayer enabled={layers.cycleways} retryKey={layerRetryKeys.cycleways} loadStatus={layerLoad.cycleways} />
       <SpeedsLayer enabled={layers.speeds} retryKey={layerRetryKeys.speeds} loadStatus={layerLoad.speeds} />
       <SchoolsLayer enabled={layers.schools} retryKey={layerRetryKeys.schools} loadStatus={layerLoad.schools} />
+      <HealthLayer enabled={layers.health} retryKey={layerRetryKeys.health} loadStatus={layerLoad.health} />
       <FutureProjectsLayer
         enabled={layers.future}
         selectedId={selectedProjectId}

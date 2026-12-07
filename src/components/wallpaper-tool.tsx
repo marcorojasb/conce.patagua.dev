@@ -662,8 +662,9 @@ async function loadGreenspace(bbox: [[number, number], [number, number]]) {
 }
 
 async function loadSchools(bbox: [[number, number], [number, number]]) {
-  const mod = await import('@/data/schools.generated');
-  return mod.SCHOOLS.flatMap((s) =>
+  const [osm, mineduc] = await Promise.all([import('@/data/schools.generated'), import('@/data/school-directory.generated')]);
+  const places = [...mineduc.OFFICIAL_SCHOOLS.map((s) => ({ kind: 'school' as const, lat: s.lat, lng: s.lng })), ...osm.SCHOOLS];
+  return places.flatMap((s) =>
     pointInBbox(s.lat, s.lng, bbox)
       ? [{
       lat: s.lat,

@@ -4,7 +4,7 @@
 // paleta del mapa base y de las capas, y las escalas de datos. La marca, los pictogramas y el mapa de
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Info } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
@@ -21,6 +21,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { POI_LABEL } from '@/components/map/pin-html';
+import { tooltipRows, type MapTooltipContent } from '@/components/map/tooltip-content';
 import { FUTURE_MODE_LABEL, type FutureProjectMode } from '@/data/future-projects';
 import {
   COVERAGE_BINS,
@@ -60,6 +61,16 @@ function Specimen({ name, rule, children, className }: { name: string; rule: Rea
   );
 }
 
+/** El globo del mapa con su contenido real (tooltip-content.ts), fuera del mapa. */
+function MapGlobe({ content }: { content: MapTooltipContent }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const key = JSON.stringify(content);
+  useLayoutEffect(() => {
+    ref.current?.replaceChildren(...tooltipRows(JSON.parse(key) as MapTooltipContent));
+  }, [key]);
+  return <div ref={ref} className="map-tooltip map-tooltip-sample" />;
+}
+
 function Swatch({ hex, label, note }: { hex: string; label: string; note?: string }) {
   return (
     <li className="flex items-center gap-2.5 py-1.5">
@@ -75,8 +86,8 @@ function Swatch({ hex, label, note }: { hex: string; label: string; note?: strin
 // Copia de SCHOOL_KIND_LABEL (schools-layer.tsx importa Leaflet, que el wiki no carga).
 const SCHOOL_LABEL: Record<SchoolKindColor, string> = {
   kindergarten: 'Jardín infantil',
-  school: 'Colegio',
-  college: 'Liceo / técnico',
+  school: 'Colegio o liceo',
+  college: 'Instituto o CFT',
   university: 'Universidad',
 };
 
@@ -378,7 +389,7 @@ export default function SistemaGraficoInterfaz() {
           <div className="grid place-items-start">
             <div className="surface-tooltip">
               <div className="font-medium">Tooltip</div>
-              <div className="text-muted-foreground">Una o dos líneas, 12 px.</div>
+              <div className="text-muted-foreground">Una o dos líneas, 12 px. El del mapa, hasta tres.</div>
             </div>
           </div>
         </div>
@@ -459,6 +470,64 @@ export default function SistemaGraficoInterfaz() {
             <RouteBadge code="L1" color="#0284c7" />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />
+          </Specimen>
+
+          <Specimen
+            name="Globo del mapa"
+            className="items-start gap-3"
+            rule={
+              <>
+                Lo que se toca o se señala en el mapa. Tres niveles, de lo más a lo menos importante: la línea
+                principal en negrita con su marca delante (la insignia de la línea, la muestra del tramo o el
+                pictograma del paradero), una fila del medio a 12 px (el estado del dato, con su pictograma) y una
+                última a 11 px en el color secundario. En una micro, el destino va como «a Concepción», con la «a»
+                liviana y en gris, y sus atributos como símbolos con nombre. No pasa de 18 rem de ancho y, en una
+                micro, de tres filas: si algo no cabe, se acorta el texto.
+              </>
+            }
+          >
+            <MapGlobe
+              content={{
+                mark: { kind: 'route', code: '201', color: '#0f766e' },
+                primary: 'Concepción',
+                to: true,
+                universalAccess: true,
+                middle: { text: 'GPS hace 50 s', tone: 'live', note: 'estimada ~1,1 km adelante' },
+                secondary: 'Patente PRUE57',
+              }}
+            />
+            <MapGlobe
+              content={{
+                mark: { kind: 'route', code: '24F', color: '#1d4ed8' },
+                primary: 'Candelaria',
+                to: true,
+                middle: { text: 'GPS hace 4 min', tone: 'stale' },
+                secondary: 'Patente PRUE53',
+              }}
+            />
+            <MapGlobe
+              content={{
+                mark: { kind: 'route', code: '30E', color: '#0d7215' },
+                primary: 'Penco Chico',
+                to: true,
+                middle: { text: 'Estimada según el programa', tone: 'estimate' },
+              }}
+            />
+            <MapGlobe
+              content={{
+                mark: { kind: 'swatch', color: SEVERITY_COLOR[theme][2] },
+                primary: '17 km/h',
+                aside: '6 micros en la última hora',
+                middle: { text: 'Freire esq Castellon → Freire esq. Caupolicán' },
+              }}
+            />
+            <MapGlobe
+              content={{
+                mark: { kind: 'pictogram', id: 'paradero' },
+                primary: 'Av. Los Carrera esq Av. Paicavi',
+                secondary: 'Paradero · ver llegadas',
+              }}
+            />
           </Specimen>
 
           <Specimen

@@ -295,7 +295,7 @@ export default function SistemaGraficoPiezas() {
               El bloque de la línea: el código en mono a 120 px y, a su lado, el nombre del recorrido, sobre el
               color de la insignia del visor.
             </li>
-            <li>Un renglón por sentido, con su insignia y el destino.</li>
+            <li>Un renglón por sentido, con su insignia y «a Santa Juana»: la «a» en 400 y gris, el destino en 600.</li>
             <li>
               El trazado de un sentido sobre un mapa mínimo para ubicarlo, no para orientarse calle a calle: tierra,
               mar, lagunas y ríos con los colores del mapa base claro, límites comunales punteados y algunos nombres
@@ -387,8 +387,8 @@ export default function SistemaGraficoPiezas() {
               px enteros. Su margen blanco es el papel: nada a menos de cuatro módulos. Al lado, qué hacer con él.
             </li>
             <li>
-              Los recorridos que se detienen, con la insignia del letrero de la micro y hacia dónde siguen, o
-              «termina aquí». Si no caben en un renglón cada uno, van en dos columnas; si tampoco, solo las
+              Los recorridos que se detienen, con la insignia del letrero de la micro y hacia dónde siguen («a
+              Santa Juana», como en el visor), o «termina aquí». Si no caben en un renglón cada uno, van en dos columnas; si tampoco, solo las
               insignias, con «+N» para las que no entran.
             </li>
             <li>Al pie, el enlace a la ficha y la fuente.</li>

@@ -6,6 +6,7 @@ import {
   coverageBin,
   FUTURE_PROJECT_COLOR,
   MAP_THEME,
+  HEALTH_COLOR,
   POI_COLOR,
   RECHARGE_COLOR,
   RURAL_COLOR,
@@ -61,8 +62,9 @@ describe('colores de lugares y educación', () => {
       kindergarten: '#f59e0b',
       school: '#dc2626',
       recharge: '#059669',
+      health: '#db2777',
     };
-    for (const [key, color] of [...Object.entries(POI_COLOR), ...Object.entries(SCHOOL_COLOR), ['recharge', RECHARGE_COLOR]]) {
+    for (const [key, color] of [...Object.entries(POI_COLOR), ...Object.entries(SCHOOL_COLOR), ['recharge', RECHARGE_COLOR], ['health', HEALTH_COLOR]]) {
       expect(color, key).toBe(displayRouteColor(origin[key], 'light'));
       expect(readableTextOn(color), key).toBe('#fff');
     }
