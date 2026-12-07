@@ -354,6 +354,17 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
         `stop code «${code}» finds Paicaví esq. Martínez de Rosas first`,
       );
     }
+    // Siglas, b por v y lo que se pide de la tarjeta (estudio de usuarios, 7-dic-2026).
+    await input.fill('ubb');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Universidad del Bío-Bío' }).first(), '«ubb» finds Universidad del Bío-Bío');
+    await input.fill('paicabi');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: /Paicavi/ }).first(), '«paicabi» finds Paicaví stops');
+    await input.fill('tne');
+    await visible(
+      page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Herramientas' }) }).getByText('Tarjeta BusApp'),
+      '«tne» offers the BusApp card tool',
+    );
+    await visible(page.locator('[cmdk-item]').filter({ hasText: /BusPay/ }).first(), '«tne» finds the BusPay article');
     await input.fill('clinica biobio');
     await visible(page.locator('[cmdk-group-heading]', { hasText: 'Lugares' }), 'palette places for "clinica biobio"');
     await page.locator('[cmdk-item]').filter({ hasText: 'Clínica Biobío' }).first().click();
@@ -708,7 +719,7 @@ async function row201(page: Page, section: string): Promise<string> {
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
 
-step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj', async () => {
+step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj; con la 201 en vivo, una sola hora por salida', async () => {
   // 20150: de lunes a viernes la 201 (con sus buses con acceso universal) va por la lista del operador (sale de Santa Juana 06:30–22:01).
   await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
     const strip = page.locator('section[aria-label="Programa por hora"]');
@@ -735,6 +746,42 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
     if (!next.includes('sale de aquí')) fail(`Expected «sale de aquí» at the 201 terminal: ${next}`);
     if (next.includes('lista del operador')) fail(`The 201 row repeats its source: ${next}`);
+  });
+  // 20101 (Plaza de Armas de Santa Juana), miércoles 10:30: la lista dice que
+  // la próxima sale a las 10:40, pero la 201 que espera en la cabecera sale a
+  // las 10:45. Es la misma micro: el horario pasa a la de las 11:01.
+  const clock = '2026-11-25T10:30:00-03:00';
+  const nowMs = new Date(clock).valueOf();
+  await withSession({ clock }, async ({ page }) => {
+    const waiting = {
+      routeId: '9001',
+      tripId: '201_I_L_1045',
+      route: '201',
+      direction: 'I',
+      epochTime: nowMs / 1000 + 8 * 60,
+      timeLabel: '7 a 9 min',
+      realtime: true,
+      resourceId: -1,
+      isElectric: false,
+      distanceLabel: '1.00Km',
+      distance: 1000,
+      latitude: -37.05,
+      longitude: -72.937,
+      events: [],
+      licensePlate: 'PRUE92',
+      machineId: '00000000-0000-4000-8000-000000000000',
+    };
+    await page.route('**/api/stop-arrivals**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ fetchedAt: nowMs, data: { events: [], alerts: [], routeInfo: [], predictions: [waiting] } }),
+      }),
+    );
+    await goto(page, '/?stop=gtfs-stop-20101');
+    await visible(page.locator('section[aria-label="Llegadas en vivo"]').getByText('sale 10:45'), '201 waiting at the terminal, leaving 10:45');
+    const next = await row201(page, 'Próximas pasadas según el horario');
+    if (!next.includes('sale de Santa Juana 11:01')) fail(`With the 10:45 201 live, the schedule should move on to 11:01: ${next}`);
   });
 });
 
@@ -3708,6 +3755,20 @@ step('A6 riel del mapa: «Centrar Gran Concepción» y «Mostrar mi ubicación»
   }),
 );
 
+step('A7 teclado: el primer Tab ofrece «Saltar al mapa» y el siguiente cae en los controles del mapa, no en la barra lateral', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    await visible(page.locator(DATA.microsControl).first(), 'micros control');
+    await page.locator('body').focus();
+    await page.keyboard.press('Tab');
+    const first = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+    if (first !== 'Saltar al mapa') fail(`First Tab lands on «${first}», not on the skip link.`);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const inMain = await page.evaluate(() => !!document.activeElement?.closest('main') && !document.activeElement.closest('aside'));
+    if (!inMain) fail('After the skip link, Tab does not land inside the map.');
+  }),
+);
+
 step('U1 táctil: tras tocar un terminal o un lugar, el dedo encima no deja el marcador agrandado', () =>
   withSession({ mobile: true, url: '/?terminales=1&pois=1' }, async ({ page }) => {
     for (const [selector, param, label] of [
@@ -3935,7 +3996,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

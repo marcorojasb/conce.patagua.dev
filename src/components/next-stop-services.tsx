@@ -8,12 +8,15 @@ import {
   formatServiceClock,
   getLastStopServices,
   getNextStopServices,
+  liveCoverage,
   type LastStopServices,
   type NextStopService,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
+import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
+import { liveStopCode, liveView } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
 interface Props {
@@ -28,6 +31,11 @@ interface Props {
    * regla de las 20:00 de «Últimas de hoy» se vuelve a mirar.
    */
   now: number;
+  /**
+   * Llegadas en vivo de la ficha: una salida de la lista que ya está arriba
+   * (la misma micro, en camino o en la cabecera) no se repite con otra hora.
+   */
+  live?: LiveArrivalsSnapshot;
 }
 
 /** "ahora", "en 12 min", "en 1 h 05 min". */
@@ -38,14 +46,17 @@ function formatWait(minutesUntil: number): string {
   return `en ${Math.floor(minutesUntil / 60)} h${minutes ? ` ${String(minutes).padStart(2, '0')} min` : ''}`;
 }
 
-export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
+export function NextStopServicesBlock({ stopId, routes, windows, now, live }: Props) {
   const ready = !windows.loading && !windows.error;
   const stopWindows = windows.windows;
   const state = useMemo(() => {
     if (!ready) return null;
-    const input = { stopId, routes, windows: stopWindows, now: new Date(now) };
+    // Solo lo que el bloque en vivo muestra de este paradero (en vivo o con el dato viejo destacado).
+    const view = live && live.stopCode === liveStopCode(stopId) ? liveView(live.state, now, live.loading) : null;
+    const shown = view && (view.kind === 'live' || view.kind === 'stale') ? liveCoverage(view.arrivals, routes) : undefined;
+    const input = { stopId, routes, windows: stopWindows, now: new Date(now), live: shown };
     return { snapshot: getNextStopServices(input), lasts: getLastStopServices(input) };
-  }, [ready, stopId, routes, stopWindows, now]);
+  }, [ready, stopId, routes, stopWindows, now, live]);
 
   const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));

@@ -4,7 +4,7 @@
 // queda montado y conserva lo escrito.
 
 import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
@@ -28,11 +28,13 @@ import {
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
+import { openPanel } from '@/hooks/use-view-state';
 import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
 import { stopCode } from '@/lib/stop-lines';
+import { PANEL_LABELS } from '@/lib/view-state';
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
-import type { HeaderProps } from '@/types/ui-contracts';
+import type { HeaderProps, PanelId } from '@/types/ui-contracts';
 import { TerminalPictogram } from '@/components/brand/pictogram';
 import { POI_CATEGORY_ICON, POI_CATEGORY_LABEL } from '@/components/poi-detail-sheet';
 import { POIS } from '@/data/pois.generated';
@@ -75,6 +77,36 @@ interface Place {
   label: string;
   Icon: ComponentType<{ className?: string }>;
 }
+
+interface Tool {
+  panel: PanelId;
+  /** Lo que se busca: nombre y palabras con que la gente pide la herramienta. */
+  name: string;
+  title: string;
+  detail: string;
+  Icon: ComponentType<{ className?: string }>;
+}
+
+// «tarjeta», «recarga», «tne» o «adulto mayor» no encontraban nada: la
+// tarjeta y el planificador solo se abrían desde su botón. Mismos íconos
+// que la columna de herramientas (floating-tools-panel).
+const TOOLS: Tool[] = [
+  {
+    panel: 'card',
+    name: 'tarjeta busapp buspay saldo recarga recargar pago pagar pasaje tarifa precio tne estudiante adulto mayor persona mayor',
+    title: PANEL_LABELS.card,
+    detail: 'Saldo, recarga y tarifas',
+    Icon: CreditCard,
+  },
+  {
+    panel: 'planner',
+    name: 'planificador como llego ir viajar viaje desde hasta combinar',
+    title: PANEL_LABELS.planner,
+    detail: 'Qué micros van de A a B',
+    Icon: RouteIcon,
+  },
+];
+const MAX_TOOL_QUERY = 3;
 
 const PLACES: Place[] = [
   ...POIS.map((p) => ({ kind: 'poi' as const, id: p.id, name: p.name, label: POI_CATEGORY_LABEL[p.category], Icon: POI_CATEGORY_ICON[p.category] })),
@@ -137,6 +169,7 @@ export default function CommandPalette({
   // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").
   const placeMatches = useMemo(() => (query.trim() ? searchStops(PLACES, query).slice(0, MAX_PLACES) : []), [query]);
   const moreStops = allStopMatches.length - stopMatches.length;
+  const toolMatches = useMemo(() => (q.length >= MAX_TOOL_QUERY ? searchStops(TOOLS, query) : []), [q, query]);
   const wikiMatches = useMemo(
     () =>
       ARTICLES.filter(
@@ -144,7 +177,8 @@ export default function CommandPalette({
           !q ||
           fold(a.title).includes(q) ||
           fold(a.summary).includes(q) ||
-          fold(a.slug).includes(q),
+          fold(a.slug).includes(q) ||
+          a.keywords?.some((k) => k.startsWith(q) || q.includes(k)),
       ),
     [q],
   );
@@ -189,6 +223,7 @@ export default function CommandPalette({
       </Button>
       <CommandList className="min-h-0 max-sm:max-h-none max-sm:flex-1">
         {routeMatches.length === 0 &&
+          toolMatches.length === 0 &&
           placeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
@@ -197,6 +232,27 @@ export default function CommandPalette({
               <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
             </CommandEmpty>
           )}
+        {toolMatches.length > 0 && (
+          <CommandGroup heading="Herramientas">
+            {toolMatches.map((t) => (
+              <CommandItem
+                key={t.panel}
+                value={`tool-${t.panel}`}
+                onSelect={() => {
+                  pick();
+                  openPanel(t.panel);
+                }}
+                className="items-start"
+              >
+                <t.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-medium">{t.title}</span>
+                  <span className="truncate text-[11px] text-muted-foreground">{t.detail}</span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         {routeMatches.length > 0 && (
           <CommandGroup heading="Recorridos">
             {routeMatches.map((r) => {

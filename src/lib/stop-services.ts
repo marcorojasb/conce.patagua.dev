@@ -33,11 +33,20 @@
 // Las tres preguntas (la próxima, la última y a qué horas hay servicio)
 // recorren las fuentes con eachStopPass: cambia solo con qué pasada se queda
 // cada una.
+//
+// Una sola hora por salida: si la ficha ya muestra en vivo una micro de un
+// recorrido y sentido (`live`, de liveCoverage), las salidas de hora fija de
+// la lista o del itinerario que son esa misma micro no se repiten con otra
+// hora y la fila pasa a la siguiente. En Santa Juana el GPS decía «en
+// cabecera, sale 12:20» y la lista, «sale de Santa Juana 12:10»: dos horas
+// para la misma 201. Las filas «cada ~N min» de la ventana no dan hora y no
+// cambian.
 
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, type StaticServiceDay } from '@/data/static-service-patterns';
 import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
 import { expandFrequencyWindow } from '@/realtime/static-service-schedules';
+import { indexLiveServices, type LiveArrival } from '@/realtime/live-arrivals';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { distanceMeters } from '@/lib/geo';
 import type { Route, RouteDirection, ScheduledTrip, Stop } from '@/types/transport';
@@ -84,6 +93,68 @@ export interface StopServicesInput {
 }
 
 type ServiceFields = Omit<NextStopService, 'scheduledMin' | 'minutesUntil'>;
+
+/**
+ * Micros en vivo de un recorrido y sentido, en ms Unix: la salida más tardía
+ * de las que esperan en la cabecera y la llegada más tardía de las que vienen
+ * en camino (null si no hay de esa clase).
+ */
+export interface LiveTrips {
+  departs: number | null;
+  arrives: number | null;
+}
+
+/** Por la clave de eachStopPass (`routeId|headsign`). */
+export type LiveCoverage = ReadonlyMap<string, LiveTrips>;
+
+/**
+ * Holgura: una salida de la lista hasta 5 min más tarde que la micro en vivo
+ * es la misma micro (la 201 sale cada 15 a 30 min).
+ */
+export const SAME_TRIP_MIN = 5;
+
+/** Las micros que muestra el bloque en vivo, por recorrido y sentido del paradero. */
+export function liveCoverage(
+  arrivals: readonly Pick<LiveArrival, 'route' | 'arrivalAt' | 'departsAt'>[],
+  routes: readonly Route[],
+): Map<string, LiveTrips> {
+  const services = indexLiveServices(routes);
+  const coverage = new Map<string, LiveTrips>();
+  const later = (a: number | null, b: number) => (a == null ? b : Math.max(a, b));
+  for (const arrival of arrivals) {
+    const match = services.get(arrival.route);
+    if (!match) continue;
+    const key = `${match.route.id}|${match.direction.headsign}`;
+    const trips = coverage.get(key) ?? { departs: null, arrives: null };
+    // Con salida programada, `arrivalAt` no vale (ver LiveArrival).
+    if (arrival.departsAt != null) trips.departs = later(trips.departs, arrival.departsAt);
+    else trips.arrives = later(trips.arrives, arrival.arrivalAt);
+    coverage.set(key, trips);
+  }
+  return coverage;
+}
+
+/**
+ * Si una pasada de hora fija ya la muestra el bloque en vivo: llega antes que
+ * la última micro en camino, o sale de la cabecera antes que la última que
+ * espera allí (con SAME_TRIP_MIN de holgura). `pass` y `nowMin`, en minutos
+ * del mismo día que `nowMs`.
+ */
+function shownLive(
+  live: LiveCoverage | undefined,
+  key: string,
+  pass: number,
+  fields: ServiceFields,
+  nowMin: number,
+  nowMs: number,
+): boolean {
+  if (!live || fields.source === 'gtfs-window') return false;
+  const trips = live.get(key);
+  if (!trips) return false;
+  const until = (ms: number) => nowMin + (ms - nowMs) / 60_000 + SAME_TRIP_MIN;
+  if (trips.arrives != null && pass <= until(trips.arrives)) return true;
+  return trips.departs != null && (fields.origin?.departureMin ?? pass) <= until(trips.departs);
+}
 
 export function formatServiceClock(totalMin: number): string {
   const wrapped = ((Math.floor(totalMin) % DAY_MIN) + DAY_MIN) % DAY_MIN;
@@ -332,7 +403,7 @@ export interface LastStopServices {
  * 201) o el último tren del itinerario EFE. Fuera de la
  * cabecera, las de la lista y del itinerario se interpolan y llevan `origin`.
  */
-export function getLastStopServices(input: StopServicesInput & { now: Date }): LastStopServices {
+export function getLastStopServices(input: StopServicesInput & { now: Date; live?: LiveCoverage }): LastStopServices {
   const clock = chileClock(input.now);
   // Minutos desde la medianoche del día de servicio: de madrugada pasan de 1440.
   const shift = clock.minutes < SERVICE_DAY_START_MIN ? DAY_MIN : 0;
@@ -347,6 +418,8 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
     // Las de después de las 04:00 del día siguiente ya son de mañana.
     (_first, last) => (last < DAY_MIN + SERVICE_DAY_START_MIN ? [last] : []),
     (key, pass, fields) => {
+      // La última que ya muestra el bloque en vivo no se repite aquí con otra hora.
+      if (shownLive(input.live, key, pass, fields, nowMin, input.now.getTime())) return;
       const current = latest.get(key);
       if (current && current.scheduledMin + shift >= pass) return;
       // De la ventana solo se ofrece su «last»: con una sola pasada en el día, eachStopPass la marca 'first'.
@@ -366,7 +439,7 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
 }
 
 /** La próxima pasada de cada recorrido y sentido, por la clave de `eachStopPass`. */
-function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, NextStopService> {
+function nextPassesByKey(input: StopServicesInput & { now: Date; live?: LiveCoverage }): Map<string, NextStopService> {
   const { day, minutes: nowMin } = chileClock(input.now);
   const earliest = new Map<string, NextStopService>();
   eachStopPass(
@@ -379,7 +452,7 @@ function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, 
       return next === null ? [] : [next];
     },
     (key, pass, fields) => {
-      if (pass < nowMin) return;
+      if (pass < nowMin || shownLive(input.live, key, pass, fields, nowMin, input.now.getTime())) return;
       const current = earliest.get(key);
       if (current && current.scheduledMin <= pass) return;
       earliest.set(key, { ...fields, scheduledMin: pass, minutesUntil: Math.max(0, Math.round(pass - nowMin)) });
@@ -388,7 +461,9 @@ function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, 
   return earliest;
 }
 
-export function getNextStopServices(input: StopServicesInput & { now: Date; limit?: number }): StopServiceSnapshot {
+export function getNextStopServices(
+  input: StopServicesInput & { now: Date; limit?: number; live?: LiveCoverage },
+): StopServiceSnapshot {
   const services = [...nextPassesByKey(input).values()];
   services.sort((a, b) => a.scheduledMin - b.scheduledMin || a.routeId.localeCompare(b.routeId));
   return { services: services.slice(0, input.limit ?? 8), generatedAt: input.now };
