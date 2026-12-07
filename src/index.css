@@ -97,6 +97,30 @@
     @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
+
+  /* Dos toques seguidos sobre un control (la «x» de una ficha) amplían la
+     página en el iPhone. manipulation deja desplazar y ampliar con los dedos,
+     sin el zoom del doble toque. :where() no suma especificidad: un
+     touch-none o touch-pan-x puesto a mano sigue mandando. El mapa maneja
+     sus toques (touch-action: none en su contenedor). */
+  :where(
+      a[href],
+      button,
+      input,
+      select,
+      textarea,
+      label,
+      summary,
+      [role='button'],
+      [role='tab'],
+      [role='switch'],
+      [role='option'],
+      [role='checkbox'],
+      [role='radio'],
+      [role^='menuitem']
+    ):where(:not(.leaflet-container *)) {
+    touch-action: manipulation;
+  }
 }
 
 /* Movimiento reducido: entradas, transiciones y desplazamientos suaves pasan
