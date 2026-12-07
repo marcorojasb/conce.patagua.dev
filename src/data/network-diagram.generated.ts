@@ -97,45 +97,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "centro|paicavi-bonilla",
-      "codes": [
-        "10AN",
-        "10BO",
-        "10CP",
-        "10DM",
-        "10JL",
-        "10TK",
-        "11C",
-        "11EQ",
-        "11FR",
-        "11M",
-        "13GS",
-        "14HT",
-        "16HK",
-        "16IV",
-        "20JL",
-        "20TM",
-        "20VA",
-        "20ZW",
-        "30NC",
-        "40GN",
-        "41QV",
-        "42FW",
-        "50SU",
-        "50YP",
-        "70KH",
-        "80H",
-        "80J",
-        "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z",
-        "B02"
-      ]
-    },
-    {
-      "edge": "paicavi-bonilla|trebol",
+      "edge": "centro|trebol",
       "codes": [
         "10AN",
         "10BO",
@@ -625,6 +587,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       "paths": [
         [
           "santa-juana",
+          "patagual",
           "san-pedro",
           "lorenzo-arenas",
           "centro"

@@ -110,11 +110,13 @@ export default function PlanoRedGranConcepcion() {
           </>,
           <>
             Es esquemático: las líneas van solo en horizontal, vertical o a 45 grados y las distancias no están a
-            escala. La costa y el río Biobío están como referencia, con los puentes que cruzan las micros: el Juan
-            Pablo II (interurbanos a Santa Juana y Lota) y el Llacolén (micros urbanas a San Pedro).
+            escala. La costa y el río Biobío están como referencia, con sus cinco puentes numerados en el agua
+            y, en una clave, quiénes cruzan cada uno: el Juan Pablo II los interurbanos a Santa Juana y Lota, el
+            ferroviario la L2 y el Llacolén las micros urbanas a San Pedro.
           </>,
           <>
-            El Mall Plaza Trébol y el aeropuerto Carriel Sur son lugares clave, con los tramos que llegan a cada uno.
+            El Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto Carriel Sur son lugares clave,
+            con los tramos que llegan a cada uno; el 201 a Santa Juana para en Patagual.
             En gris y cursiva van otras referencias para ubicarse, como el terminal de buses de Collao o la
             Universidad de Concepción.
           </>,

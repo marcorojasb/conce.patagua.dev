@@ -18,7 +18,7 @@ export const DIAGRAM_UNIT = 14;
 export const TOP = 10;
 export const BOTTOM = 111;
 /** Esquina de arriba a la izquierda de la leyenda, en tierra al este de Hualqui. */
-export const LEGEND: GridPoint = [62, 68];
+export const LEGEND: GridPoint = [62.5, 68];
 /** Insignias L1 y L2 sobre la línea, lejos de las estaciones. */
 export const BIOTREN_BADGES: ReadonlyArray<{ line: 'L1' | 'L2'; xy: GridPoint }> = [
   { line: 'L1', xy: [30, 31] },
@@ -45,16 +45,16 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Concepción
   { id: 'centro', name: 'Concepción\ncentro', at: [-36.827, -73.0505], radius: 550, xy: [50, 58], label: 'se', labelOffset: [0.3, 0.3] },
   { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [33, 49], label: 'e' },
-  { id: 'paicavi-bonilla', name: 'Paicaví', at: [-36.7985, -73.0645], radius: 300, xy: [50, 50], label: 'sw', labelOffset: [-0.5, 0.5] },
   { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's', labelOffset: [-0.6, 0] },
   { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [60, 58], label: 'n' },
   { id: 'camino-penco', name: 'Camino a Penco', at: [-36.793, -73.0252], radius: 350, xy: [56, 52], label: 'e', junction: true },
   { id: 'nonguen', name: 'Nonguén', at: [-36.84, -73.012], radius: 500, xy: [63, 65], label: 'e' },
   { id: 'palomares', name: 'Palomares', at: [-36.82, -72.99], radius: 700, xy: [68, 58], label: 'e' },
-  // Autopista: el Trébol (paraderos por la Autopista y por Jorge Alessandri) y
-  // el aeropuerto, donde las micros llegan a la rotonda de su acceso.
-  { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [46, 46], label: 'sw' },
-  { id: 'aeropuerto', name: 'Aeropuerto\nCarriel Sur', at: [-36.779, -73.059], radius: 350, xy: [53, 46], label: 'n' },
+  // Autopista: el Trébol (paraderos por la Autopista y por Jorge Alessandri)
+  // queda al norte del centro, por Paicaví, y el aeropuerto al norte del
+  // Trébol, junto a la bahía: las micros llegan a la rotonda de su acceso.
+  { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [42, 45], label: 'sw' },
+  { id: 'aeropuerto', name: 'Aeropuerto\nCarriel Sur', at: [-36.779, -73.059], radius: 350, xy: [46, 41], label: 'n' },
   // Talcahuano y Hualpén
   { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e' },
   { id: 'higueras', name: 'Higueras', at: [-36.741, -73.099], radius: 400, xy: [33, 36], label: 'e' },
@@ -81,6 +81,8 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   { id: 'lomas-coloradas', name: 'Lomas Coloradas', at: [-36.882, -73.139], radius: 600, xy: [20, 75.5], label: 'e' },
   { id: 'coronel', name: 'Coronel', at: [-37.025, -73.15], radius: 1200, xy: [20, 98.5], label: 'e' },
   { id: 'lota', name: 'Lota', at: [-37.088, -73.16], radius: 1200, xy: [20, 106], label: 'w' },
+  // Camino a Santa Juana: el 201 para en Patagual, por la Ruta de la Madera.
+  { id: 'patagual', name: 'Patagual', at: [-37.0093, -72.9878], radius: 400, xy: [33, 97], label: 'ne' },
   { id: 'santa-juana', name: 'Santa Juana', at: [-37.174, -72.938], radius: 1500, xy: [47, 105], label: 's' },
 ];
 
@@ -99,8 +101,9 @@ export const EXTRA_EDGES: readonly string[] = ['talcahuano|tumbes', 'hualpencill
  */
 export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'centro|lorenzo-arenas': [[42, 58]],
-  'condores|trebol': [[40, 40]],
-  'aeropuerto|centro': [[53, 52], [50, 55]],
+  'condores|trebol': [[37, 40]],
+  'centro|trebol': [[42, 50]],
+  'aeropuerto|centro': [[50, 41]],
   'collao|nonguen': [[63, 61]],
   'colon-hualpen|lorenzo-arenas': [[29, 45]],
   'colon-hualpen|condores': [[29, 42], [31, 42]],
@@ -112,7 +115,8 @@ export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'hualqui|leonera': [[41, 90]],
   'lorenzo-arenas|san-pedro': [[33, 53], [25, 53], [25, 64]],
   'diagonal|lorenzo-arenas': [[25, 64], [25, 53], [33, 53]],
-  'san-pedro|santa-juana': [[31, 66], [31, 95], [41, 105]],
+  'patagual|san-pedro': [[31, 95], [31, 66]],
+  'patagual|santa-juana': [[41, 105]],
   'san-vicente|talcahuano': [[31, 27]],
 };
 
@@ -187,8 +191,20 @@ export interface WaterLayout {
   /** Río Biobío: línea central y ancho en unidades. */
   river: { line: readonly GridPoint[]; width: number };
   labels: ReadonlyArray<{ text: string; xy: GridPoint; rotate?: number }>;
-  /** Puentes con nombre, centrados sobre el agua junto a su cruce. */
-  bridges: ReadonlyArray<{ text: string; xy: GridPoint; rotate?: number }>;
+  /** Los puentes sobre el Biobío, de la desembocadura hacia arriba. */
+  bridges: readonly BridgeLayout[];
+}
+
+export interface BridgeLayout {
+  name: string;
+  /** Quiénes lo cruzan, para la clave de puentes (puede ir en dos líneas). */
+  crossing: string;
+  /** Centro del cruce, sobre el eje del río. */
+  xy: GridPoint;
+  /** Cómo corre el río en el cruce: el tablero va de orilla a orilla, atravesado. */
+  river: 'h' | 'v';
+  /** Centro del número, en el agua al lado del cruce (no encima de las líneas que lo cruzan). */
+  marker: GridPoint;
 }
 
 export const WATER: WaterLayout = {
@@ -210,9 +226,10 @@ export const WATER: WaterLayout = {
     [
       [36, 10],
       [64, 10],
-      [64, 38],
-      [61, 41],
-      [42, 41],
+      [64, 39],
+      [60, 43],
+      [56, 43],
+      [50, 37],
       [38, 37],
       [36, 35],
     ],
@@ -240,13 +257,17 @@ export const WATER: WaterLayout = {
   ],
   // Por dónde cruzan el río los recorridos, según sus trazados del GTFS y los
   // puentes de OpenStreetMap: los interurbanos 201, 302 y 304 por el Juan
-  // Pablo II; las micros urbanas de Concepción a San Pedro por Llacolén (y de
-  // vuelta muchas por el Bicentenario). La L2 va por el puente ferroviario, sin
-  // rótulo: la estación Juan Pablo II queda en la punta sur del puente que
-  // lleva su nombre, no en el cruce del tren.
+  // Pablo II; las micros urbanas de Concepción a San Pedro por Llacolén (la
+  // 24TR vuelve por el Bicentenario); la L2 por el ferroviario. El Industrial
+  // abrió en septiembre de 2025, después de la versión del GTFS. Cada cruce va
+  // donde el plano dibuja ese cruce (la L2, el tramo del centro a San Pedro y
+  // los interurbanos), en el orden real del río.
   bridges: [
-    { text: 'Puente Juan Pablo II', xy: [18.6, 56] },
-    { text: 'Puente Llacolén', xy: [33.5, 69.2], rotate: -90 },
+    { name: 'Industrial', crossing: 'abrió en 2025', xy: [15, 56], river: 'h', marker: [13.6, 56] },
+    { name: 'Juan Pablo II', crossing: '201, 302, 304\ny la 23AQ', xy: [25, 56], river: 'h', marker: [23.4, 56] },
+    { name: 'Ferroviario', crossing: 'Biotrén L2', xy: [33.5, 61], river: 'v', marker: [33.5, 59.6] },
+    { name: 'Llacolén', crossing: '18 recorridos', xy: [33.5, 64], river: 'v', marker: [33.5, 65.5] },
+    { name: 'Bicentenario', crossing: '23CH y 24TR', xy: [33.5, 69], river: 'v', marker: [33.5, 70.4] },
   ],
 };
 
@@ -263,6 +284,9 @@ export const LANDMARKS: ReadonlyArray<{ text: string; xy: GridPoint; anchor?: 's
   { text: 'Península\nde Hualpén', xy: [13.5, 50.5] },
 ];
 
+/** Clave de los puentes: su título va a la altura del primero de la leyenda, entre la L1 y la leyenda. */
+export const BRIDGE_KEY: GridPoint = [50.3, 68];
+
 /** Flecha del norte, en el mar (centro de la flecha). */
 export const NORTH_ARROW: GridPoint = [4, 15];
 
@@ -270,7 +294,8 @@ export const NORTH_ARROW: GridPoint = [4, 15];
 export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number }> = [
   { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.36 },
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
-  { edge: 'condores|trebol', text: 'Autopista', t: 0.5 },
+  { edge: 'condores|trebol', text: 'Autopista', t: 0.33 },
+  { edge: 'centro|trebol', text: 'Paicaví', t: 0.5 },
   { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.55 },
   { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
   { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },

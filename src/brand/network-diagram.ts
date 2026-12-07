@@ -22,6 +22,7 @@ import {
   EDGE_BENDS,
   BIOTREN_BADGES,
   BOTTOM,
+  BRIDGE_KEY,
   INTERCHANGES,
   LANDMARKS,
   LEGEND,
@@ -311,16 +312,57 @@ function waterSvg(): string {
       return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: l.rotate });
     })
     .join('');
-  // Centrados en el ancho del río: la línea base va un poco más allá del centro.
-  const lift = DIAGRAM_MIN_TEXT * 0.36;
-  const bridges = WATER.bridges
+  // Tablero de cada puente: de orilla a orilla, atravesado al río y debajo de las líneas que lo cruzan.
+  const span = WATER.river.width * U + 2 * BRIDGE_DECK_OVERHANG;
+  const decks = WATER.bridges
     .map((b) => {
       const [x, y] = at(b.xy);
-      const [bx, by] = b.rotate ? [x + lift, y] : [x, y + lift];
-      return text(bx, by, b.text, { size: DIAGRAM_MIN_TEXT, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: b.rotate });
+      const [w, h] = b.river === 'h' ? [BRIDGE_DECK, span] : [span, BRIDGE_DECK];
+      return `<rect x="${fmt(x - w / 2)}" y="${fmt(y - h / 2)}" width="${fmt(w)}" height="${fmt(h)}" fill="${PAPER}" stroke="${PIPE_EDGE}" stroke-width="${PIPE_CASING}"/>`;
     })
     .join('');
-  return `<g aria-hidden="true">${sea}${river}${labels}${bridges}</g>`;
+  return `<g aria-hidden="true">${sea}${river}${labels}${decks}</g>`;
+}
+
+const BRIDGE_DECK = 6;
+const BRIDGE_DECK_OVERHANG = 4;
+const BRIDGE_MARKER_R = 10;
+
+/** Número de un puente: un disco del color de los rótulos del agua. */
+function bridgeMarker(x: number, y: number, n: number): string {
+  return (
+    `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${BRIDGE_MARKER_R}" fill="${SHARE_MAP_COLORS.waterLabel}" stroke="${PAPER}" stroke-width="1.5"/>` +
+    text(x, y + DIAGRAM_MIN_TEXT * 0.36, String(n), { size: DIAGRAM_MIN_TEXT, weight: 700, fill: PAPER, anchor: 'middle' })
+  );
+}
+
+/** Los números de los puentes, en el agua junto a cada cruce, encima de las líneas. */
+function bridgeMarkersSvg(): string {
+  return WATER.bridges
+    .map((b, i) => {
+      const [x, y] = at(b.marker);
+      scene?.discs.push({ what: `puente ${b.name}`, at: [x, y], r: BRIDGE_MARKER_R });
+      return bridgeMarker(x, y, i + 1);
+    })
+    .join('');
+}
+
+/** Clave de los puentes: número, nombre y quiénes lo cruzan. */
+function bridgeKeySvg(): string {
+  const [x0, y0] = at(BRIDGE_KEY);
+  const lh = DIAGRAM_MIN_TEXT * 1.15;
+  // Mismo título y ritmo que la leyenda.
+  const parts = [text(x0, y0, 'Puentes', { size: 18, weight: 700, halo: PAPER })];
+  let y = y0 + 30;
+  WATER.bridges.forEach((b, i) => {
+    parts.push(
+      bridgeMarker(x0 + BRIDGE_MARKER_R, y - 6, i + 1),
+      text(x0 + 2 * BRIDGE_MARKER_R + 6, y, b.name, { size: DIAGRAM_MIN_TEXT, weight: 700, halo: PAPER }),
+      text(x0 + 2 * BRIDGE_MARKER_R + 6, y + lh, b.crossing, { size: DIAGRAM_MIN_TEXT, fill: MUTED, halo: PAPER }),
+    );
+    y += lh * (1 + b.crossing.split('\n').length) + 6;
+  });
+  return `<g>${parts.join('')}</g>`;
 }
 
 function corridorsSvg(data: NetworkDiagramData): string {
@@ -725,8 +767,10 @@ export function networkDiagramSvg(data: NetworkDiagramData): string {
     biotrenSvg(data) +
     `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
     biotrenBadgesSvg() +
+    bridgeMarkersSvg() +
     streetLabelsSvg() +
     landmarksSvg() +
+    bridgeKeySvg() +
     northArrowSvg() +
     stationsSvg(data) +
     nodesSvg(data) +
