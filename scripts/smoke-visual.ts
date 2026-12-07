@@ -114,8 +114,13 @@ const STATES: State[] = [
   { id: '201-horarios', url: '/?route=201&tab=horarios', ready: surfaceReady(/kupos\.cl/) },
   { id: 'l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceReady(/EFE/) },
   {
-    id: 'paradero-en-vivo',
+    id: 'paradero-horario',
     url: '/?stop=gtfs-stop-37477',
+    ready: (page) => page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 }),
+  },
+  {
+    id: 'paradero-en-vivo',
+    url: '/?stop=gtfs-stop-37477&micros=gps',
     ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }),
   },
   {

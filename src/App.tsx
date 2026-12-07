@@ -262,7 +262,6 @@ export default function App() {
   const onClearOperatingFilter = useCallback(() => setPrefs({ onlyOperating: false }), [setPrefs]);
   const onModeChange = useCallback((micros: MicrosMode) => setPrefs({ micros }), [setPrefs]);
   const onScopeChange = useCallback((scope: SimulationScope) => setPrefs({ scope }), [setPrefs]);
-  const onShowGpsOnMap = useCallback(() => setPrefs({ micros: 'gps' }), [setPrefs]);
   const onToggleTool = useCallback((tool: ToolId) => togglePanel(tool), [togglePanel]);
   const onOpenPlanner = useCallback(() => openPanel('planner'), [openPanel]);
   const onOpenSources = useCallback(() => openPanel('sources'), [openPanel]);
@@ -540,7 +539,7 @@ export default function App() {
         onRefineRoute={refineRoute}
         onSetLineVisible={onSetLineVisible}
         onShowOperatorRoutes={onShowOperatorRoutes}
-        onShowGpsOnMap={onShowGpsOnMap}
+        onMicrosChange={onModeChange}
         onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
