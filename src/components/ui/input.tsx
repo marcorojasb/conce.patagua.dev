@@ -9,7 +9,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       ref={ref}
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors md:h-9',
+        // Con el dedo, 16 px: con menos, el iPhone amplía la página al tocar el campo.
+        'flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors coarse:text-base md:h-9',
         'placeholder:text-muted-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
