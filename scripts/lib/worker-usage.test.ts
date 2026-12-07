@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overThreshold, summarize, usageMarkdown, usageSql } from './worker-usage.ts';
+import { summarize, usageMarkdown, usageSql } from './worker-usage.ts';
 
 const rows = [
   { day: '2026-12-08', route: '/api/stop-arrivals', cache: 'hit', calls: '30000', avg_ms: '5' },
@@ -22,10 +22,6 @@ describe('resumen de llamadas al Worker', () => {
     expect(today.cacheHitShare).toBeCloseTo(0.75);
     expect(today.routes[0]).toEqual({ route: '/api/stop-arrivals', calls: 40_000, avgMs: 78.75 });
     expect(summarize(rows)[1].cacheHitShare).toBeNull();
-  });
-
-  it('avisa desde el 70 % del tope', () => {
-    expect(overThreshold(summarize(rows)).map((d) => d.day)).toEqual(['2026-12-08']);
   });
 
   it('la consulta pide solo el dataset del contador y un número de días', () => {

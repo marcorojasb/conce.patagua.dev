@@ -4,8 +4,6 @@
 
 /** Tope diario de llamadas al Worker en el plan gratis. */
 export const DAILY_LIMIT = 100_000;
-/** Desde aquí `npm run usage -- --alert` termina con error (y el workflow avisa). */
-export const ALERT_SHARE = 0.7;
 
 export const DATASET = 'conce_uso';
 
@@ -69,11 +67,6 @@ export function summarize(rows: readonly UsageRow[]): DayUsage[] {
           .sort((a, b) => b.calls - a.calls),
       };
     });
-}
-
-/** Días que pasan del umbral de aviso. */
-export function overThreshold(days: readonly DayUsage[], share = ALERT_SHARE): DayUsage[] {
-  return days.filter((d) => d.share >= share);
 }
 
 const pct = (x: number) => `${(x * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })} %`;
