@@ -38,7 +38,7 @@ export const CENTRO_ZONE: readonly LatLng[] = [
 export const CENTRO_INSET = {
   at: [1150, 780] as const,
   size: [500, 560] as const,
-  center: [-36.8274, -73.0515] as LatLng,
+  center: [-36.8272, -73.0528] as LatLng,
   ptPerKm: 200,
 };
 
@@ -55,29 +55,71 @@ export const CENTRO_STREET_LABELS: ReadonlyArray<{ road: string; text: string; n
   { road: 'Avenida Los Carrera', text: 'Los Carrera', near: [-36.82356, -73.05245] },
   { road: 'Maipú', text: 'Maipú', near: [-36.82676, -73.05715] },
   { road: 'Freire', text: 'Freire', near: [-36.82693, -73.0545] },
-  { road: 'Barros Arana', text: 'Barros Arana', near: [-36.82865, -73.05555] },
   { road: "O'Higgins", text: "O'Higgins", near: [-36.82498, -73.04358] },
-  { road: 'San Martín', text: 'San Martín', near: [-36.82808, -73.048] },
+  { road: 'San Martín', text: 'San Martín', near: [-36.8312, -73.0555] },
   { road: 'Avenida Chacabuco', text: 'Chacabuco', near: [-36.83268, -73.05307] },
   { road: 'Avenida Arturo Prat', text: 'Prat', near: [-36.83253, -73.05718] },
   { road: 'Rengo', text: 'Rengo', near: [-36.83037, -73.05049] },
-  { road: 'Castellón', text: 'Castellón', near: [-36.82383, -73.0483] },
-  { road: 'Tucapel', text: 'Tucapel', near: [-36.82777, -73.04424] },
+  { road: 'Castellón', text: 'Castellón', near: [-36.8288, -73.0451] },
   { road: 'Orompello', text: 'Orompello', near: [-36.82222, -73.04613] },
   { road: 'Avenida Paicaví', text: 'Paicaví', near: [-36.8185, -73.045] },
-  { road: 'Avenida Pedro de Valdivia', text: 'Pedro de Valdivia', near: [-36.8392, -73.0546] },
-  { road: 'Costanera', text: 'Costanera', near: [-36.8335, -73.0625] },
+  { road: 'Costanera', text: 'Costanera', near: [-36.8362, -73.0648] },
 ];
 
 /** Referencias del recuadro (sin disco), en su lugar real. */
 export const CENTRO_LANDMARKS: ReadonlyArray<{ text: string; at: LatLng }> = [
-  { text: 'Plaza de la\nIndependencia', at: [-36.8271, -73.0501] },
-  { text: 'Universidad de\nConcepción', at: [-36.8306, -73.042] },
+  { text: 'Universidad de\nConcepción', at: [-36.8335, -73.0432] },
 ];
 
-/** Corredores: grilla y radio en puntos (ver network-map-flow.ts). */
-export const FLOW_CELL = 5;
-export const FLOW_RADIUS = 7;
+/**
+ * Corredores: grilla en puntos y radio en km reales (ver network-map-flow.ts).
+ * El radio junta un par de calles de un sentido (Freire y Maipú, a una cuadra)
+ * pero no calles distintas: lejos del centro la lupa achica, y un radio fijo en
+ * puntos juntaba calles de a un recorrido en un corredor que no existe.
+ */
+export const FLOW_CELL = 3;
+export const FLOW_RADIUS_KM = 0.12;
+/**
+ * Radio (km reales, con piso de 4 puntos) en que los trazados de calles vecinas
+ * paralelas se juntan en una sola línea antes de contar: el corredor se dibuja
+ * por donde va, sin calcar cada cuadra.
+ */
+export const BUNDLE_RADIUS_KM = 0.3;
+
+/**
+ * Cuánto se enderezan los trazados, en puntos: el plano va sobre la ciudad
+ * pero no calca cada cuadra ni cada curva (Holanda: «un poco menos realista»).
+ */
+export const MAP_STRAIGHTEN = 6;
+
+/**
+ * Calles de fondo: todas las autopistas y rutas, y de las avenidas solo las
+ * que ordenan la ciudad (las que se nombran en el plano y las que llevan a
+ * cada comuna). El resto de las «primarias» de OSM dibujaba cada barrio.
+ */
+export const MAP_AVENUES: ReadonlySet<string> = new Set([
+  'Avenida 21 de Mayo',
+  'Avenida Arturo Prat',
+  'Avenida Blanco Encalada',
+  'Avenida Cardenal Raúl Silva Henríquez',
+  'Avenida Chacabuco',
+  'Avenida Colón',
+  'Avenida Cristóbal Colón',
+  'Avenida Costanera',
+  'Avenida Gran Bretaña',
+  'Avenida Ignacio Collao',
+  'Avenida Juan Antonio Ríos',
+  'Avenida Los Carrera',
+  'Avenida Paicaví',
+  'Avenida Pedro de Valdivia',
+  'Camino a Chiguayante',
+  'Camino a Lirquén',
+  'Michimalonco',
+  'Puente Bicentenario Presidente Patricio Aylwin',
+  'Puente Llacolén',
+  'Roosevelt',
+  'Ruta 150',
+]);
 
 export type LabelSide = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
 
@@ -106,7 +148,7 @@ export const MAP_PLACE_LABELS: Record<string, { side: LabelSide; dx?: number; dy
   chiguayante: { side: 'e' },
   leonera: { side: 'e' },
   hualqui: { side: 'e' },
-  'san-pedro': { side: 's' },
+  'san-pedro': { side: 's', dy: 16 },
   diagonal: { side: 'n' },
   michaihue: { side: 'w' },
   'san-pedro-costa': { side: 'e' },
@@ -140,7 +182,7 @@ export const MAP_STREET_LABELS: ReadonlyArray<{ road: string; text: string; near
 export const MAP_BRIDGES: ReadonlyArray<{ name: string; crossing: string; at: LatLng }> = [
   { name: 'Industrial', crossing: 'abrió en 2025', at: [-36.8234, -73.1355] },
   { name: 'Juan Pablo II', crossing: '201, 302, 304 y la 23AQ', at: [-36.8239, -73.0919] },
-  { name: 'Ferroviario', crossing: 'Biotrén L2', at: [-36.8318, -73.0765] },
+  { name: 'Ferroviario', crossing: 'Biotrén L2', at: [-36.8306, -73.0816] },
   { name: 'Llacolén', crossing: '18 recorridos', at: [-36.8341, -73.0787] },
   { name: 'Bicentenario', crossing: '23CH y 24TR', at: [-36.8403, -73.0705] },
 ];

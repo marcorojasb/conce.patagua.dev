@@ -29,9 +29,11 @@ import {
   MAP_SIZE,
   MAP_STREET_LABELS,
   MAP_TOP,
+  MAP_AVENUES,
+  MAP_STRAIGHTEN,
   type LabelSide,
 } from '../data/network-map-layout.ts';
-import { insetProjector, lensProjector, lensScaleAt, offsetLine, simplifyPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
+import { insetProjector, lensProjector, lensScaleAt, offsetLine, simplifyPoints, smoothPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
@@ -122,7 +124,9 @@ const fmt = (n: number) => String(Math.round(n * 10) / 10);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pathOf = (pts: ReadonlyArray<readonly [number, number]>, close = false) =>
   pts.map(([x, y], i) => `${i ? 'L' : 'M'}${fmt(x)} ${fmt(y)}`).join('') + (close ? 'Z' : '');
-const pathLL = (pts: ReadonlyArray<LatLng>, close = false) => pathOf(pts.map(project), close);
+/** Una línea enderezada: tramos rectos (Douglas-Peucker a `k` puntos) con las esquinas redondeadas. */
+const straight = (pts: readonly Point[], k = MAP_STRAIGHTEN, closed = false) => smoothPoints(simplifyPoints(pts, k), 2, closed);
+const lengthOf = (pts: readonly Point[]) => pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
 
 // --- Escena: lo dibujado, para ubicar rótulos y revisar choques ---------------
 
@@ -284,22 +288,68 @@ function sideAnchor(p: Point, side: LabelSide, content: string, gap: number, siz
 
 const SIDES: LabelSide[] = ['e', 'w', 'n', 's', 'ne', 'se', 'nw', 'sw'];
 
+/** Cuánto molesta pisar algo: otro rótulo o una calle con nombre mucho, una línea algo, un corredor poco. */
+function hitCost(what: string): number {
+  if (what.startsWith('rótulo') || what.startsWith('calle')) return 10;
+  if (what.startsWith('corredor') || what === 'centro') return 1;
+  return 6;
+}
+
 /**
  * Rótulo de un punto: prueba el lado pedido y después los demás, y se queda
- * con el primero que no pisa nada (o el que menos pisa).
+ * con el que menos molesta (el primero que no pisa nada). Con `bounds`, un
+ * lado que se sale del marco no sirve.
  */
-function placeLabel(p: Point, prefer: LabelSide, content: string, gap: number, o: TextOptions, own: string[] = []): string {
-  let best: { side: LabelSide; hits: number } | null = null;
-  for (const side of [prefer, ...SIDES.filter((s) => s !== prefer)]) {
-    const a = sideAnchor(p, side, content, gap, o.size);
-    const hits = textBoxes(a.x, a.y, content, { ...o, anchor: a.anchor })
-      .flatMap((b) => occupancy.hits(b, 2, (w) => own.includes(w)))
-      .filter((w, i, all) => all.indexOf(w) === i).length;
-    if (!best || hits < best.hits) best = { side, hits };
-    if (hits === 0) break;
+function placeLabel(
+  p: Point,
+  prefer: LabelSide,
+  content: string,
+  gap: number,
+  o: TextOptions,
+  own: string[] = [],
+  bounds?: { x0: number; y0: number; x1: number; y1: number },
+): string {
+  // Pegado al disco por el lado pedido y después los demás; si todo choca, en
+  // dos líneas o un poco más lejos.
+  const words = content.split(' ');
+  const wrapped = !content.includes('\n') && words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')].join('\n') : null;
+  let best: { side: LabelSide; gap: number; text: string; cost: number } | null = null;
+  search: for (const [k, far] of [1, 1.8, 2.6].entries()) {
+    for (const text of wrapped ? [content, wrapped] : [content]) {
+      const extra = k * 1.5 + (text === content ? 0 : 1.5);
+      for (const side of [prefer, ...SIDES.filter((s) => s !== prefer)]) {
+        const a = sideAnchor(p, side, text, gap * far, o.size);
+        const boxes = textBoxes(a.x, a.y, text, { ...o, anchor: a.anchor });
+        const out = bounds && boxes.some((b) => b.x0 < bounds.x0 || b.x1 > bounds.x1 || b.y0 < bounds.y0 || b.y1 > bounds.y1);
+        const hits = new Set(boxes.flatMap((b) => occupancy.hits(b, 2, (w) => own.includes(w))));
+        const cost = (out ? 1000 : 0) + [...hits].reduce((sum, w) => sum + hitCost(w), 0) + extra;
+        if (!best || cost < best.cost) best = { side, gap: gap * far, text, cost };
+        if (cost === extra) break search;
+      }
+    }
   }
-  const a = sideAnchor(p, best!.side, content, gap, o.size);
-  return label(a.x, a.y, content, { ...o, anchor: a.anchor });
+  const a = sideAnchor(p, best!.side, best!.text, best!.gap, o.size);
+  return label(a.x, a.y, best!.text, { ...o, anchor: a.anchor });
+}
+
+/**
+ * Rótulo sin disco (una bahía, una referencia): va donde está o se corre de a
+ * poco hasta donde no pise nada; se queda con lo que menos moleste.
+ */
+function freeLabel(x: number, y: number, content: string, o: TextOptions): string {
+  let best: { x: number; y: number; cost: number } | null = null;
+  for (let ring = 0; ring <= 5; ring++) {
+    for (let i = 0; i < Math.max(1, ring * 8); i++) {
+      const t = (i / Math.max(1, ring * 8)) * Math.PI * 2;
+      const [cx, cy] = [x + Math.cos(t) * ring * 12, y + Math.sin(t) * ring * 9];
+      const boxes = textBoxes(cx, cy, content, o);
+      const hits = new Set(boxes.flatMap((b) => occupancy.hits(b, 2)));
+      const cost = [...hits].reduce((sum, w) => sum + hitCost(w), 0) + ring * 0.8;
+      if (!best || cost < best.cost) best = { x: cx, y: cy, cost };
+    }
+    if (best && best.cost <= ring * 0.8) break;
+  }
+  return label(best!.x, best!.y, content, o);
 }
 
 // --- Fondo -------------------------------------------------------------------
@@ -309,9 +359,21 @@ function clipDef(): string {
 }
 
 function waterSvg(g: ShareGeography): string {
-  const sea = g.sea.map((r) => pathLL(r, true)).join('');
-  const islands = g.islands.map((r) => pathLL(r, true)).join('');
-  const water = g.water.map((rings) => `<path d="${rings.map((r) => pathLL(r, true)).join('')}" fill-rule="evenodd"/>`).join('');
+  // La costa y el río también enderezados: la forma de la bahía, sin cada roca.
+  const ring = (r: ReadonlyArray<LatLng>, minArea = 0) => {
+    const raw = r.map(project);
+    if (Math.abs(raw.reduce((a, p, i) => a + p[0] * raw[(i + 1) % raw.length][1] - raw[(i + 1) % raw.length][0] * p[1], 0) / 2) < minArea) return '';
+    const pts = straight(raw, MAP_STRAIGHTEN * 0.8, true);
+    return pts.length > 2 ? pathOf(pts, true) : '';
+  };
+  const sea = g.sea.map((r) => ring(r)).join('');
+  const islands = g.islands.map((r) => ring(r)).join('');
+  // Sin lagunas ni humedales chicos: quedan el Biobío, el Andalién y las lagunas grandes.
+  const water = g.water
+    .map((rings) => (ring(rings[0], 120) ? rings.map((r, i) => ring(r, i === 0 ? 120 : 40)).join('') : ''))
+    .filter(Boolean)
+    .map((d) => `<path d="${d}" fill-rule="evenodd"/>`)
+    .join('');
   return `<g fill="${WATER}"><path d="${sea}"/>${water}</g><path d="${islands}" fill="${LAND}"/>`;
 }
 
@@ -322,8 +384,9 @@ function roadsSvg(roads: readonly NetworkMapRoad[]): string {
   for (const kind of order) {
     const s = ROAD_STYLE[kind];
     const d = roads
-      .filter((r) => r.kind === kind)
-      .flatMap((r) => r.lines.map((l) => pathOf(simplifyPoints(l.map(project), 0.4))))
+      .filter((r) => r.kind === kind && (kind === 'motorway' || kind === 'trunk' || MAP_AVENUES.has(r.name)))
+      .flatMap((r) => r.lines.map((l) => l.map(project)).filter((l) => lengthOf(l) > 25))
+      .map((l) => pathOf(straight(l)))
       .join('');
     casing.push(`<path d="${d}" stroke="${s.casing}" stroke-width="${s.width + 2}"/>`);
     fill.push(`<path d="${d}" stroke="${PAPER}" stroke-width="${s.width}"/>`);
@@ -375,10 +438,63 @@ function interurbanSvg(interurban: Interurban): string {
   );
 }
 
+/**
+ * La vía enderezada con las estaciones encima: se corta en cada estación y
+ * cada tramo se endereza aparte, así la estación queda sobre la línea.
+ */
+const trackCache = new WeakMap<NetworkMapData, Partial<Record<'L1' | 'L2', { points: Point[]; at: Map<string, Point> }>>>();
+
+function stationTrack(data: NetworkMapData, line: 'L1' | 'L2'): { points: Point[]; at: Map<string, Point> } {
+  const cache = trackCache.get(data) ?? {};
+  trackCache.set(data, cache);
+  return (cache[line] ??= buildStationTrack(data, line));
+}
+
+function buildStationTrack(data: NetworkMapData, line: 'L1' | 'L2'): { points: Point[]; at: Map<string, Point> } {
+  const track = densifyPts(data.biotren.track[line].map(project), 2);
+  const cuts = data.biotren[line]
+    .map((s) => {
+      const p = project(s.at);
+      let best = 0;
+      for (let i = 1; i < track.length; i++) if (Math.hypot(track[i][0] - p[0], track[i][1] - p[1]) < Math.hypot(track[best][0] - p[0], track[best][1] - p[1])) best = i;
+      return { name: s.name, i: best };
+    })
+    .sort((a, b) => a.i - b.i);
+  const at = new Map<string, Point>();
+  const points: Point[] = [];
+  let from = 0;
+  for (const c of [...cuts, { name: '', i: track.length - 1 }]) {
+    if (c.i <= from && points.length) {
+      if (c.name) at.set(c.name, track[from]);
+      continue;
+    }
+    const piece = straight(track.slice(from, c.i + 1), MAP_STRAIGHTEN * 0.7);
+    points.push(...(points.length ? piece.slice(1) : piece));
+    if (c.name) at.set(c.name, track[c.i]);
+    from = c.i;
+  }
+  return { points, at };
+}
+
+function densifyPts(points: readonly Point[], step: number): Point[] {
+  const out: Point[] = points.length ? [points[0]] : [];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  return out;
+}
+
+/** Dónde va cada estación: sobre su vía enderezada (la de la L1 si está en las dos). */
+function stationPoint(data: NetworkMapData, name: string, fallback: LatLng): Point {
+  return stationTrack(data, 'L1').at.get(name) ?? stationTrack(data, 'L2').at.get(name) ?? project(fallback);
+}
+
 function biotrenSvg(data: NetworkMapData): string {
   return (['L1', 'L2'] as const)
     .map((line) => {
-      const points = simplifyPoints(data.biotren.track[line].map(project), 0.5);
+      const points = stationTrack(data, line).points;
       addStroke({ what: `Biotrén ${line}`, points, width: BIOTREN_WIDTH });
       const d = pathOf(points);
       return (
@@ -393,6 +509,8 @@ const STATION_LABEL_TEXT: Record<string, string> = {
   'Cardenal Raúl Silva Henríquez': 'Cardenal Raúl\nSilva Henríquez',
   'Mercado de Talcahuano': 'Mercado de\nTalcahuano',
   'UTF Santa María': 'UTF Santa María',
+  // Junto al lugar «Concepción centro»: que se lea que es la estación.
+  Concepción: 'Estación Concepción',
 };
 
 function stationsDiscs(data: NetworkMapData): string {
@@ -402,7 +520,7 @@ function stationsDiscs(data: NetworkMapData): string {
     for (const s of data.biotren[line]) {
       if (seen.has(s.name)) continue;
       seen.add(s.name);
-      const p = project(s.at);
+      const p = stationPoint(data, s.name, s.at);
       const shared = data.biotren.L1.some((x) => x.name === s.name) && data.biotren.L2.some((x) => x.name === s.name);
       addDisc(s.name, p, shared ? 10 : 6.25);
       out.push(
@@ -422,13 +540,13 @@ const STATION_SIDE: Record<string, LabelSide> = {
   'Los Cóndores': 'w',
   'UTF Santa María': 'e',
   'Lorenzo Arenas': 'w',
-  Concepción: 'sw',
+  Concepción: 'w',
   Chiguayante: 'w',
   'Pedro Medina': 'w',
   Manquimávida: 'w',
   'La Leonera': 'w',
   Hualqui: 'n',
-  'Juan Pablo II': 's',
+  'Juan Pablo II': 'nw',
   'Diagonal Bío-Bío': 'n',
 };
 
@@ -446,7 +564,7 @@ function stationLabels(data: NetworkMapData): string {
     for (const s of data.biotren[line]) {
       if (seen.has(s.name)) continue;
       seen.add(s.name);
-      const p = project(s.at);
+      const p = stationPoint(data, s.name, s.at);
       out.push(placeLabel(p, STATION_SIDE[s.name] ?? 'w', STATION_LABEL_TEXT[s.name] ?? s.name, 10, { size: MAP_MIN_TEXT, halo: PAPER }, [s.name]));
     }
   }
@@ -543,7 +661,7 @@ function waterLabelsSvg(g: ShareGeography): string {
   for (const p of g.places) {
     if (p.kind !== 'bay' || !WANTED[p.name]) continue;
     const [x, y] = project(p.at);
-    out.push(label(x, y, WANTED[p.name], { size: 20, italic: true, weight: 500, fill: WATER_LABEL, anchor: 'middle' }));
+    out.push(freeLabel(x, y, WANTED[p.name], { size: 20, italic: true, weight: 500, fill: WATER_LABEL, anchor: 'middle' }));
   }
   const [ox, oy] = project([-36.95, -73.25]);
   out.push(textSvg(ox, oy, 'Océano Pacífico', { size: 22, italic: true, weight: 500, fill: WATER_LABEL, anchor: 'middle', rotate: -90 }));
@@ -589,7 +707,7 @@ function neighbourhoodsSvg(g: ShareGeography): string {
 function landmarksSvg(): string {
   return MAP_LANDMARKS.map((l) => {
     const [x, y] = project(l.at);
-    return label(x, y, l.text, { size: MAP_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
+    return freeLabel(x, y, l.text, { size: MAP_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
   }).join('');
 }
 
@@ -647,6 +765,21 @@ function insetAlong(streets: readonly NetworkMapStreet[], name: string, near: La
   return alongLines(lines.map((l) => l.map(projectInset)), projectInset(near), len);
 }
 
+/** Cuánto molesta un rótulo de calle (girado, sobre su eje): lo que pisa y si se sale del marco. */
+function streetLabelCost(at: { mid: Point; angle: number }, len: number, size: number, bounds: { x0: number; y0: number; x1: number; y1: number }): number {
+  const r = (at.angle * Math.PI) / 180;
+  const [ux, uy] = [Math.cos(r), Math.sin(r)];
+  const hits = new Set<string>();
+  let out = false;
+  for (let t = -len / 2; t <= len / 2 + 0.1; t += 4) {
+    const [x, y] = [at.mid[0] + ux * t, at.mid[1] + uy * t];
+    const h = size * 0.45;
+    if (x - h < bounds.x0 || x + h > bounds.x1 || y - h < bounds.y0 || y + h > bounds.y1) out = true;
+    for (const w of occupancy.hits({ text: '', x0: x - h, y0: y - h, x1: x + h, y1: y + h }, 1)) hits.add(w);
+  }
+  return (out ? 1000 : 0) + [...hits].reduce((sum, w) => sum + hitCost(w), 0);
+}
+
 function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly NetworkMapStreet[]): string {
   const [x0, y0] = CENTRO_INSET.at;
   const [w, h] = CENTRO_INSET.size;
@@ -671,7 +804,16 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
   const rail = (['L1', 'L2'] as const)
     .map((line) => {
       const points = data.biotren.track[line].map(projectInset);
-      addStroke({ what: `Biotrén ${line} (centro)`, points, width: BIOTREN_WIDTH + 2 });
+      // La vía sigue fuera del marco (recortada al dibujar): a la escena entra solo lo de adentro.
+      const within = ([x, y]: Point) => x >= x0 - 20 && x <= x0 + w + 20 && y >= y0 - 20 && y <= y0 + h + 20;
+      let run: Point[] = [];
+      for (const p of [...points, null]) {
+        if (p && within(p)) run.push(p);
+        else {
+          if (run.length > 1) addStroke({ what: `Biotrén ${line} (centro)`, points: run, width: BIOTREN_WIDTH + 2 });
+          run = [];
+        }
+      }
       const d = pathOf(points);
       return (
         `<path d="${d}" fill="none" stroke="${PAPER}" stroke-width="${BIOTREN_WIDTH + 5}" stroke-linecap="round" stroke-linejoin="round"/>` +
@@ -687,24 +829,51 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
     discs.push(`<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="9.5" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`);
   }
   const labels: string[] = [];
+  const frame = { x0: x0 + 6, y0: y0 + 6, x1: x0 + w - 6, y1: y0 + h - 40 };
+  // Primero los lugares (la plaza es el lugar clave «Concepción centro»; la estación, la
+  // combinación de las dos líneas) y las referencias; las calles los esquivan después.
+  const plaza = DIAGRAM_NODES.find((n) => n.id === 'centro');
+  if (plaza) {
+    const p = projectInset(plaza.at);
+    addDisc('plaza (centro)', p, 8);
+    discs.push(`<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`);
+    labels.push(placeLabel(p, 'w', 'Plaza de la\nIndependencia', 12, { size: 17, weight: 600, halo: PAPER }, ['plaza (centro)'], frame));
+  }
+  if (conce) labels.push(placeLabel(projectInset(conce.at), 'e', 'Estación\nConcepción', 13, { size: 17, weight: 600, halo: PAPER }, ['Concepción (centro)'], frame));
+  for (const l of CENTRO_LANDMARKS) {
+    const [x, y] = projectInset(l.at);
+    labels.push(label(x, y, l.text, { size: MAP_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER }));
+  }
+  // La escala, abajo a la derecha, también se esquiva; las calles pueden llegar hasta el borde de abajo.
+  const bar = CENTRO_INSET.ptPerKm * 0.2;
+  occupancy.addBox({ text: 'escala del recuadro', x0: x0 + w - 24 - bar, y0: y0 + h - 46, x1: x0 + w - 8, y1: y0 + h - 8 });
+  const streetFrame = { ...frame, y1: y0 + h - 6 };
   for (const { road, text, near } of CENTRO_STREET_LABELS) {
     const size = MAP_MIN_TEXT;
     const len = textWidth(text, size, 500);
-    const at = insetAlong(streets, road, near, len);
-    if (!at) throw new Error(`Plano sobre la ciudad: no está la calle ${road} en el centro`);
+    const first = insetAlong(streets, road, near, len);
+    if (!first) throw new Error(`Plano sobre la ciudad: no está la calle ${road} en el centro`);
+    // Corre el rótulo a lo largo de su calle hasta un tramo libre y dentro del marco.
+    const r0 = (first.angle * Math.PI) / 180;
+    let best: { at: { mid: Point; angle: number }; cost: number } | null = null;
+    for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+      const target: Point = [first.mid[0] + Math.cos(r0) * k * 16, first.mid[1] + Math.sin(r0) * k * 16];
+      const at = k === 0 ? first : alongLines(streets.filter((s) => s.name === road).flatMap((s) => s.lines.map((l) => l.map(projectInset))), target, len);
+      if (!at) continue;
+      const cost = streetLabelCost(at, len, size, streetFrame) + Math.abs(k) * 0.3;
+      if (!best || cost < best.cost) best = { at, cost };
+    }
+    const at = best!.at;
     const r = (at.angle * Math.PI) / 180;
     const [x, y] = [at.mid[0] - Math.sin(r) * size * 0.35, at.mid[1] + Math.cos(r) * size * 0.35];
+    const [ux, uy] = [Math.cos(r), Math.sin(r)];
+    addStroke({ what: `calle ${text} (centro)`, points: [[at.mid[0] - (ux * len) / 2, at.mid[1] - (uy * len) / 2], [at.mid[0] + (ux * len) / 2, at.mid[1] + (uy * len) / 2]], width: size });
     labels.push(textSvg(x, y, text, { size, italic: true, weight: 500, fill: MUTED, anchor: 'middle', rotate: at.angle, halo: PAPER }));
   }
-  for (const l of CENTRO_LANDMARKS) {
-    const [x, y] = projectInset(l.at);
-    labels.push(label(x, y, l.text, { size: MAP_MIN_TEXT, italic: true, fill: INK, weight: 600, anchor: 'middle', halo: PAPER }));
-  }
-  const [rx, ry] = projectInset([-36.8395, -73.0625]);
+  const [rx, ry] = projectInset([-36.8384, -73.0612]);
   labels.push(textSvg(rx, ry, 'Río Biobío', { size: 18, italic: true, weight: 500, fill: WATER_LABEL, anchor: 'middle', rotate: -35 }));
   scene?.labels.push(box);
   occupancy.addBox(box);
-  const bar = CENTRO_INSET.ptPerKm * 0.2;
   return (
     `<clipPath id="centro"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10"/></clipPath>` +
     `<g clip-path="url(#centro)"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${LAND}"/>` +
@@ -930,7 +1099,8 @@ export function networkMapSvg({ data, geography, roads, centroStreets }: Network
     placeDiscs() +
     '</g>';
   const legend = legendSvg(data) + bridgeKeySvg() + insetSvg(data, geography, centroStreets);
-  const labels = streetLabelsSvg(roads) + landmarksSvg() + placeLabels() + stationLabels(data) + waterLabelsSvg(geography) + neighbourhoodsSvg(geography);
+  // Primero lo que tiene lugar fijo (calles) y lo que nombra un disco; después lo que se puede correr.
+  const labels = streetLabelsSvg(roads) + placeLabels() + stationLabels(data) + landmarksSvg() + waterLabelsSvg(geography) + neighbourhoodsSvg(geography);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(networkMapAlt(data))}" font-family='${SANS}'>` +
     `<defs>${clipDef()}</defs>` +

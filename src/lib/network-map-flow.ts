@@ -60,6 +60,18 @@ export function lensScaleAt(lens: MapLens, km: number): { radial: number; across
   };
 }
 
+/**
+ * Cuántos puntos del afiche mide `km` reales en un punto del afiche, en el
+ * sentido del radio (el que más se achica). Con un piso de `min` puntos.
+ */
+export function lensLength(lens: MapLens, km: number, min = 0): (p: Point) => number {
+  return ([x, y]) => {
+    const rPt = Math.hypot(x - lens.origin[0], y - lens.origin[1]);
+    const rKm = lens.r0Km * Math.sinh(rPt / (lens.ptPerKm * lens.r0Km));
+    return Math.max(min, km * lensScaleAt(lens, rKm).radial);
+  };
+}
+
 // --- Líneas -------------------------------------------------------------------
 
 const dist = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -148,6 +160,111 @@ export function offsetLine(points: readonly Point[], offset: number): Point[] {
   });
 }
 
+/**
+ * Junta los trazados que van por la misma calle (o por un par de calles de un
+ * sentido): cada punto se corre hacia el promedio de los trazados que pasan a
+ * menos de `radius` en la misma dirección, y cada trazado pesa uno aunque
+ * tenga muchos puntos ahí. Las calles que se cruzan no se tiran entre sí. Con
+ * unas pocas vueltas, un corredor queda como una sola línea y un desvío se
+ * separa en una curva suave, en vez de un tramo doble que tiembla.
+ */
+export function bundleLines(
+  lines: readonly (readonly Point[])[],
+  o: { radius: number | ((p: Point) => number); step: number; iterations?: number; strength?: number; smooth?: number },
+): Point[][] {
+  const radiusAt = typeof o.radius === 'number' ? () => o.radius as number : o.radius;
+  let cur = lines.map((l) => densify(l, o.step));
+  const strength = o.strength ?? 0.6;
+  const radii = cur.map((l) => l.map(radiusAt));
+  const G = radii.reduce((m, l) => l.reduce((a, r) => Math.max(a, r), m), 4);
+  // Por cada trazado vecino basta su punto más cercano: se busca entre uno de cada dos.
+  const bestD = new Float64Array(cur.length);
+  const bestX = new Float64Array(cur.length);
+  const bestY = new Float64Array(cur.length);
+  const stamp = new Int32Array(cur.length).fill(-1);
+  const touched: number[] = [];
+  for (let it = 0; it < (o.iterations ?? 3); it++) {
+    const dirs = cur.map((l) =>
+      l.map((_, i) => {
+        const [a, b] = [l[Math.max(0, i - 2)], l[Math.min(l.length - 1, i + 2)]];
+        const len = dist(a, b) || 1;
+        return [(b[0] - a[0]) / len, (b[1] - a[1]) / len] as Point;
+      }),
+    );
+    const grid = new Map<number, number[]>();
+    const cellKey = (gx: number, gy: number) => gx * 100003 + gy;
+    cur.forEach((l, li) => {
+      for (let i = 0; i < l.length; i += 2) {
+        const k = cellKey(Math.floor(l[i][0] / G), Math.floor(l[i][1] / G));
+        let cell = grid.get(k);
+        if (!cell) grid.set(k, (cell = []));
+        cell.push(li, i);
+      }
+    });
+    let id = 0;
+    cur = cur.map((l, li) => {
+      const moved = l.map((p, i) => {
+        id++;
+        if (i === 0 || i === l.length - 1) return p;
+        const r = radii[li][i];
+        const r2 = r * r;
+        const [dx0, dy0] = dirs[li][i];
+        const gx = Math.floor(p[0] / G);
+        const gy = Math.floor(p[1] / G);
+        touched.length = 0;
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const cell = grid.get(cellKey(gx + ox, gy + oy));
+            if (!cell) continue;
+            for (let c = 0; c < cell.length; c += 2) {
+              const mj = cell[c];
+              if (mj === li) continue;
+              const q = cur[mj][cell[c + 1]];
+              const ex = q[0] - p[0];
+              const ey = q[1] - p[1];
+              const e2 = ex * ex + ey * ey;
+              if (e2 > r2) continue;
+              if (stamp[mj] === id && e2 >= bestD[mj]) continue;
+              const dq = dirs[mj][cell[c + 1]];
+              if (Math.abs(dx0 * dq[0] + dy0 * dq[1]) < 0.85) continue;
+              if (stamp[mj] !== id) {
+                stamp[mj] = id;
+                touched.push(mj);
+              }
+              bestD[mj] = e2;
+              bestX[mj] = q[0];
+              bestY[mj] = q[1];
+            }
+          }
+        }
+        if (touched.length === 0) return p;
+        let [sx, sy] = p;
+        for (const mj of touched) {
+          sx += bestX[mj];
+          sy += bestY[mj];
+        }
+        const n = touched.length + 1;
+        return [p[0] + (sx / n - p[0]) * strength, p[1] + (sy / n - p[1]) * strength] as Point;
+      });
+      // Un paso de suavizado a lo largo del trazado, para que el tirón no deje dientes.
+      return moved.map((p, i) =>
+        i === 0 || i === moved.length - 1 ? p : ([(moved[i - 1][0] + 2 * p[0] + moved[i + 1][0]) / 4, (moved[i - 1][1] + 2 * p[1] + moved[i + 1][1]) / 4] as Point),
+      );
+    });
+  }
+  // Al final, el mismo suavizado para todos: los trazados ya juntos siguen juntos.
+  return cur.map((l) => smoothAlong(l, o.smooth ?? 0));
+}
+
+/** Suavizado 1-2-1 a lo largo de una línea, `iterations` veces; las puntas no se mueven. */
+export function smoothAlong(points: readonly Point[], iterations: number): Point[] {
+  let cur = points.slice();
+  for (let it = 0; it < iterations; it++) {
+    cur = cur.map((p, i) => (i === 0 || i === cur.length - 1 ? p : ([(cur[i - 1][0] + 2 * p[0] + cur[i + 1][0]) / 4, (cur[i - 1][1] + 2 * p[1] + cur[i + 1][1]) / 4] as Point)));
+  }
+  return cur;
+}
+
 // --- Corredores ---------------------------------------------------------------
 
 export interface FlowInput {
@@ -158,10 +275,13 @@ export interface FlowInput {
 
 export interface FlowOptions {
   cell: number;
-  radius: number;
+  /** Radio (puntos) en que dos trazados cuentan como la misma calle; puede variar con el lugar. */
+  radius: number | ((p: Point) => number);
   minRoutes: number;
   /** Ancho por cantidad de recorridos: de más a menos, como PIPE_TIERS. */
   tiers: ReadonlyArray<{ min: number }>;
+  /** Cómo queda cada tramo dibujado (por omisión, simplificado a medio punto). */
+  finish?: (points: Point[]) => Point[];
 }
 
 export interface FlowStroke {
@@ -203,14 +323,16 @@ export function corridorFlow(inputs: readonly FlowInput[], o: FlowOptions): Flow
     }
   }
   // Recorridos distintos a menos de `radius` de cada casilla.
-  const r = Math.ceil(o.radius / o.cell);
+  const radiusAt = typeof o.radius === 'number' ? () => o.radius as number : o.radius;
   const count = new Map<string, number>();
   for (const k of cellCodes.keys()) {
     const [ix, iy] = parseKey(k);
+    const radius = radiusAt([ix * o.cell, iy * o.cell]);
+    const r = Math.ceil(radius / o.cell);
     const near = new Set<string>();
     for (let dx = -r; dx <= r; dx++) {
       for (let dy = -r; dy <= r; dy++) {
-        if (Math.hypot(dx, dy) * o.cell > o.radius) continue;
+        if (Math.hypot(dx, dy) * o.cell > radius) continue;
         const codes = cellCodes.get(keyOf(ix + dx, iy + dy));
         if (codes) for (const c of codes) near.add(c);
       }
@@ -223,7 +345,6 @@ export function corridorFlow(inputs: readonly FlowInput[], o: FlowOptions): Flow
   // ±(radius + cell) a lo largo del trazado: así una calle que cruza un
   // corredor ancho no se ensancha en el cruce. Lo que otro trazado ya dibujó
   // con el mismo ancho (misma casilla, mismo paso) no se repite.
-  const window = Math.ceil((o.radius + o.cell) / step);
   const drawn = new Set<string>();
   const strokes: FlowStroke[] = [];
   for (const input of inputs) {
@@ -231,6 +352,7 @@ export function corridorFlow(inputs: readonly FlowInput[], o: FlowOptions): Flow
     const cells = pts.map(cellOf);
     const raw = cells.map((k) => count.get(k) ?? 0);
     const tiers = raw.map((_, i) => {
+      const window = Math.ceil((radiusAt(pts[i]) + o.cell) / step);
       let n = Infinity;
       for (let j = Math.max(0, i - window); j <= Math.min(raw.length - 1, i + window); j++) n = Math.min(n, raw[j]);
       return tierOf(n);
@@ -238,7 +360,7 @@ export function corridorFlow(inputs: readonly FlowInput[], o: FlowOptions): Flow
     let run: Point[] = [];
     let runTier = -1;
     const flush = () => {
-      if (run.length >= 2 && runTier >= 0) strokes.push({ tier: runTier, points: simplifyPoints(run, 0.5) });
+      if (run.length >= 2 && runTier >= 0) strokes.push({ tier: runTier, points: o.finish ? o.finish(run) : simplifyPoints(run, 0.5) });
       run = [];
     };
     for (let i = 0; i < pts.length; i++) {
