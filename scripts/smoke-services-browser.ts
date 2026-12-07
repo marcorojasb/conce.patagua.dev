@@ -2229,7 +2229,7 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
 // que lleva a su sección sin sumar historial, «Véase también» y migas que
 // cambian de página sin recargar, fuentes citadas al pie y el buscador del
 // índice, que abre el primer resultado con Enter.
-step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie y buscador', () =>
+step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie, portada y buscador', () =>
   withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
@@ -2270,6 +2270,23 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
     await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
     await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+
+    // La portada como la de un wiki: el plano al lado del artículo destacado y «¿Sabías que…?».
+    const plan = page.locator('#plano-de-la-red').getByRole('link', { name: /^Plano esquemático de la red de transporte público/ });
+    await visible(plan, 'network plan on the home page');
+    if ((await plan.getAttribute('href')) !== '/wiki/plano-red-gran-concepcion') fail('The home plan does not lead to its article.');
+    const [planBox, featuredBox] = await Promise.all(
+      ['#plano-de-la-red', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
+    );
+    if (!(planBox.left > featuredBox.right && planBox.top < featuredBox.bottom)) fail('The plan is not beside the featured article at 1440 px.');
+    await visible(page.locator('#articulo-destacado').getByRole('link', { name: 'Leer el artículo' }), 'featured article');
+    if ((await page.locator('#sabias-que li').count()) !== 5) fail('Expected five «¿Sabías que…?» on the home page.');
+    await page.getByRole('navigation', { name: 'Índice del wiki' }).getByRole('link', { name: 'Cambios recientes' }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#cambios-recientes', 'Expected «Cambios recientes» on the home page');
+    await page.waitForFunction(() => {
+      const top = document.getElementById('cambios-recientes')?.getBoundingClientRect().top ?? -1;
+      return top >= 0 && top < 200;
+    }, undefined, { timeout: 5_000 }).catch(() => fail('«Cambios recientes» in the index did not scroll the home page to that box.'));
 
     // El del índice lateral (la portada tiene otro, más grande, después).
     const search = page.getByRole('searchbox', { name: 'Buscar en el wiki' }).first();

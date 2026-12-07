@@ -7,7 +7,7 @@
 // un artículo nuevo las tiene sin escribir nada aparte.
 
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, History, Pencil } from 'lucide-react';
 import { Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/utils';
 import { ArticleTitle, readableDate } from './article-context';
@@ -256,6 +256,16 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
         <span className="whitespace-nowrap">Actualizado el {readableDate(article.updated)}</span>
         <span aria-hidden>·</span>
         <EditLink slug={article.slug} />
+        <span aria-hidden>·</span>
+        <a
+          href={`${REPO_BASE}/commits/main/src/wiki/articles/${article.slug}.tsx`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
+        >
+          <History className="size-3" aria-hidden />
+          Historial
+        </a>
       </div>
     </header>
   );

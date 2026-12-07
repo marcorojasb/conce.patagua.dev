@@ -22,7 +22,11 @@ export const wikiPath = (slug: string | null) => (slug ? `/wiki/${slug}` : '/wik
 /** Abre un artículo (o la portada) con un ancla opcional, «#tarifas». */
 export function navigateTo(slug: string | null, hash = ''): void {
   const url = `${wikiPath(slug)}${hash}`;
-  if (window.location.pathname + window.location.hash === url) return;
+  if (window.location.pathname + window.location.hash === url) {
+    // Ya está ahí: con ancla (el índice a «Cambios recientes») vuelve a bajar a ella, sin sumar historial.
+    if (hash) window.dispatchEvent(new PopStateEvent('popstate'));
+    return;
+  }
   window.history.pushState({ wikiDepth: wikiDepth() + 1 }, '', url);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
