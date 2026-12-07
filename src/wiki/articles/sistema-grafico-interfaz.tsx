@@ -404,6 +404,12 @@ export default function SistemaGraficoInterfaz() {
             En el teléfono, todo lo que se toca mide 40 px o más de alto (
             <code className="font-mono">min-h-touch</code>, botones de 40 px); en el escritorio, 32 a 36 px.
           </li>
+          <li>
+            Con el dedo, los campos de texto van en 16 px (<code className="font-mono">coarse:text-base</code>): con
+            menos, el iPhone amplía la página al tocarlos y la deja así. Fuera del mapa, dos toques seguidos no
+            amplían la página (<code className="font-mono">touch-action: manipulation</code> en todo) y, al cerrar
+            el teclado, la página vuelve a su lugar. El zoom con dos dedos nunca se quita.
+          </li>
           <li>La opción elegida se nota por forma y peso (fondo claro, sombra y negrita), no solo por color.</li>
         </ul>
         <div className="flex flex-wrap items-center gap-2">
