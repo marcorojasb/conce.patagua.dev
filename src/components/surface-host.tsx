@@ -93,7 +93,18 @@ function focusOn(selection: Selection): () => void {
 export function SurfaceHost(props: SurfaceHostProps) {
   // Las fichas leen ROUTES/STOPS, que crecen al llegar el chunk GTFS.
   useRoutesVersion();
-  return <LazyBoundary onError={props.onError}>{renderSurface(props)}</LazyBoundary>;
+  return (
+    <LazyBoundary onError={props.onError} resetKey={surfaceKey(props)}>
+      {renderSurface(props)}
+    </LazyBoundary>
+  );
+}
+
+/** Qué superficie se muestra: un panel o la ficha de una selección. */
+function surfaceKey({ panel, selection }: SurfaceHostProps): string {
+  if (panel) return `panel:${panel}`;
+  if (!selection) return '';
+  return `${selection.kind}:${'id' in selection ? selection.id : ''}`;
 }
 
 function renderSurface({

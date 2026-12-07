@@ -334,7 +334,7 @@ export interface MapHintsProps {
   /** Puntos A/B del planificador en el mapa con el planificador cerrado: "Ver" o "Quitar". */
   plannerPoints?: { onOpen: () => void; onClear: () => void } | null;
   notice: MapNotice | null;
-  onDismissNotice: () => void;
+  onDismissNotice: (id: number) => void;
 }
 
 export interface MapLayerControlProps {

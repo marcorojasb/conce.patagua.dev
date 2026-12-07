@@ -45,7 +45,8 @@ function useNotices() {
       return kept[0]?.text === text ? [notice, ...rest] : [...rest, notice];
     });
   }, []);
-  const dismiss = useCallback(() => setQueue((q) => q.slice(1)), []);
+  // Con el id del que se cerró: si el de 8 s ya se fue y llegó otro, no se lo lleva.
+  const dismiss = useCallback((id: number) => setQueue((q) => (q[0]?.id === id ? q.slice(1) : q)), []);
   const current = queue[0] ?? null;
   useEffect(() => {
     if (!current) return undefined;

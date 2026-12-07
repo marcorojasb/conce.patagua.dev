@@ -16,6 +16,8 @@
     "smoke": "node --experimental-strip-types --no-warnings scripts/smoke-dev.ts",
     "smoke:services": "node --experimental-strip-types --no-warnings scripts/smoke-services-browser.ts",
     "smoke:visual": "node --experimental-strip-types --no-warnings scripts/smoke-visual.ts",
+    "smoke:touch": "node --experimental-strip-types --no-warnings scripts/smoke-touch.ts",
+    "smoke:touch-ui": "node --experimental-strip-types --no-warnings scripts/smoke-touch-ui.ts",
     "bench:map": "node --experimental-strip-types --no-warnings scripts/bench-map.ts",
     "check": "npm run typecheck && npm run test && npm run data:validate && npm run maplinks:validate && npm run build && npm run bundle:budget && npm run smoke",
     "check:full": "npm run check && npm run smoke:services && npm run smoke:visual",

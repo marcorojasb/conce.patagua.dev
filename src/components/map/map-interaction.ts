@@ -9,28 +9,63 @@
 //   `leaflet-interactive`), la micro gana solo con el radio del mouse, el de
 //   la insignia. Si no, tocar un tramo de velocidad abría la micro de al lado
 //   (20 px son ~380 m con zoom 13) y su globo se veía un instante.
-// - Puntero sobre una micro: el tooltip compartido, una vez por cuadro.
-// Los marcadores DOM, los popups y los controles se manejan solos: sus clics
-// se ignoran aquí. Un clic tras arrastrar más de 6 px no cuenta.
+// - Puntero sobre una micro: el tooltip compartido, una vez por cuadro. Al
+//   elegirla queda su globo (con el dedo hasta tocar otro lugar del mapa) y la
+//   sigue mientras avanza; se cierra si deja de dibujarse por más de un momento
+//   (VEHICLE_GONE_GRACE_MS).
+// - Salir del mapa: Leaflet no avisa el 'mouseout' del mapa cuando el puntero
+//   sale desde el canvas compartido (que casi lo cubre todo), y el globo de una
+//   micro o de un parque quedaba pegado al irse a un panel. Se avisa aquí.
+// - Toque contra arrastre: el mismo umbral que el arrastre del mapa de Leaflet
+//   (suma de |dx| y |dy|), más holgado con el dedo. Con los 3 px de Leaflet, un
+//   dedo que se corría 4 px movía el mapa y el toque no abría nada (el globo sí
+//   aparecía, por el mouseover emulado).
+// Los marcadores DOM, los popups, los controles y el globo se manejan solos:
+// sus clics se ignoran aquí.
 
 import L from 'leaflet';
-import { hideMapTooltip, setMapTooltipEnabled, showMapTooltip } from '@/components/map/map-tooltip';
+import {
+  hideMapTooltip,
+  initMapTooltip,
+  leaveMapTooltip,
+  mapTooltipKey,
+  moveMapTooltip,
+  setMapTooltipEnabled,
+  showMapTooltip,
+} from '@/components/map/map-tooltip';
+import type { DrawnVehicle } from '@/components/map/vehicle-canvas-layer';
 import { VEHICLE_SECONDARY } from '@/lib/vehicle-labels';
 import type { LatLng, MapVehicle } from '@/types/ui-contracts';
 
-const IGNORED_TARGETS = '.leaflet-marker-pane, .leaflet-popup-pane, .leaflet-control-container';
-const CLICK_SLOP_PX = 6;
+const IGNORED_TARGETS = '.leaflet-marker-pane, .leaflet-popup-pane, .leaflet-tooltip-pane, .leaflet-control-container';
+/** Movimiento (|dx| + |dy|, px) desde el que un toque o clic es un arrastre. */
+export const TAP_SLOP_PX = { touch: 10, mouse: 3 } as const;
+/**
+ * Una micro que deja de dibujarse un momento no cierra su globo: al elegir una
+ * micro que se veía por la ficha de un paradero, sale de las llegadas del
+ * paradero y vuelve con las de su línea cuando llegan (un segundo o menos), con
+ * el mismo id. Si no vuelve en este tiempo, se cierra.
+ */
+export const VEHICLE_GONE_GRACE_MS = 3000;
 
 export interface MapInteractionHandlers {
   onPick: (point: LatLng) => void;
   /** La micro bajo el punto; `touch` agranda el radio (vehicle-hit-grid.ts). */
   hitVehicle: (containerPoint: L.Point, touch: boolean) => MapVehicle | null;
+  /** Dónde quedó dibujada una micro en el último cuadro (null: no se dibujó). */
+  drawnVehicle: (id: string) => DrawnVehicle | null;
   onSelectVehicle: (vehicle: MapVehicle) => void;
 }
 
 export interface MapInteraction {
   setPicking: (picking: boolean) => void;
+  /** Tras cada cuadro de micros: el globo de una micro la sigue o se cierra si ya no está. */
+  followVehicleTooltip: () => void;
   detach: () => void;
+}
+
+interface DraggableInternals {
+  _draggable?: { options: { clickTolerance: number } };
 }
 
 export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandlers): MapInteraction {
@@ -48,13 +83,33 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    down = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' || e.pointerType === 'pen' };
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    down = { x: e.clientX, y: e.clientY, touch };
+    // El arrastre del mapa empieza con el mismo umbral (corre antes que el de
+    // Leaflet: captura en el contenedor y pointerdown antes que touchstart).
+    const draggable = (map.dragging as unknown as DraggableInternals)._draggable;
+    if (draggable) draggable.options.clickTolerance = touch ? TAP_SLOP_PX.touch : TAP_SLOP_PX.mouse;
+  };
+
+  const showVehicle = (vehicle: MapVehicle) => {
+    const drawn = handlers.drawnVehicle(vehicle.id);
+    showMapTooltip(
+      map,
+      drawn ? [drawn.lat, drawn.lng] : [vehicle.lat, vehicle.lng],
+      vehicle.tooltip,
+      VEHICLE_SECONDARY[vehicle.kind],
+      'vehicle',
+      { key: vehicle.id, onTap: () => handlers.onSelectVehicle(vehicle) },
+    );
   };
 
   const onClick = (e: MouseEvent) => {
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest(IGNORED_TARGETS)) return;
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) return;
+    if (down) {
+      const moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+      if (moved >= (down.touch ? TAP_SLOP_PX.touch : TAP_SLOP_PX.mouse)) return;
+    }
     if (picking) {
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -66,14 +121,14 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     const vehicle = handlers.hitVehicle(map.mouseEventToContainerPoint(e), down?.touch === true && !overFeature);
     if (!vehicle) return;
     e.stopImmediatePropagation();
-    // Se abre la ficha: fuera el globo, también el del trazado de abajo. Con el
-    // dedo, el mousemove emulado del mismo toque dejó un cuadro pendiente que lo
-    // volvería a abrir sobre la ficha.
+    // Queda el globo de la micro elegida, en lugar del del trazado de abajo. El
+    // mousemove emulado del mismo toque dejó un cuadro pendiente que, con el
+    // radio del mouse, podría no verla y cerrarlo: se cancela.
     if (hoverFrame) cancelAnimationFrame(hoverFrame);
     hoverFrame = 0;
     lastMove = null;
-    hideMapTooltip(map);
     handlers.onSelectVehicle(vehicle);
+    showVehicle(vehicle);
   };
 
   const hover = () => {
@@ -82,11 +137,8 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     if (!e || picking) return;
     const vehicle = handlers.hitVehicle(e.containerPoint, false);
     setOverVehicle(vehicle != null);
-    if (vehicle) {
-      showMapTooltip(map, [vehicle.lat, vehicle.lng], vehicle.tooltip, VEHICLE_SECONDARY[vehicle.kind], 'vehicle');
-    } else {
-      hideMapTooltip(map, 'vehicle');
-    }
+    if (vehicle) showVehicle(vehicle);
+    else leaveMapTooltip(map, 'vehicle');
   };
 
   const onMouseMove = (e: L.LeafletMouseEvent) => {
@@ -97,15 +149,55 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
   const onMouseOut = () => {
     lastMove = null;
     setOverVehicle(false);
-    hideMapTooltip(map, 'vehicle');
+    leaveMapTooltip(map, 'vehicle');
   };
 
+  const onLeaveContainer = (e: MouseEvent) => {
+    const to = e.relatedTarget;
+    if (to instanceof Node && container.contains(to)) return;
+    // Solo desde lo que Leaflet no escucha (el canvas de vectores lo marca así);
+    // desde lo demás ya avisa él.
+    const silenced = (e.target as { _leaflet_disable_events?: boolean } | null)?._leaflet_disable_events === true;
+    if (silenced) map.fire('mouseout', { originalEvent: e });
+  };
+
+  initMapTooltip(map);
   container.addEventListener('pointerdown', onPointerDown, true);
   container.addEventListener('click', onClick, true);
+  container.addEventListener('mouseout', onLeaveContainer);
   map.on('mousemove', onMouseMove);
   map.on('mouseout', onMouseOut);
 
+  let gone: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  const clearGone = () => {
+    if (gone) clearTimeout(gone.timer);
+    gone = null;
+  };
+  const followVehicleTooltip = () => {
+    const key = mapTooltipKey(map);
+    if (key === null) {
+      clearGone();
+      return;
+    }
+    const drawn = handlers.drawnVehicle(key);
+    if (drawn) {
+      clearGone();
+      moveMapTooltip(map, key, [drawn.lat, drawn.lng], drawn.vehicle.tooltip, VEHICLE_SECONDARY[drawn.vehicle.kind]);
+      return;
+    }
+    if (gone?.key === key) return;
+    clearGone();
+    gone = {
+      key,
+      timer: setTimeout(() => {
+        gone = null;
+        if (mapTooltipKey(map) === key && !handlers.drawnVehicle(key)) hideMapTooltip(map, 'vehicle');
+      }, VEHICLE_GONE_GRACE_MS),
+    };
+  };
+
   return {
+    followVehicleTooltip,
     setPicking(next) {
       if (next === picking) return;
       picking = next;
@@ -115,8 +207,12 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     },
     detach() {
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
+      clearGone();
+      // Sin la capa de micros (apagadas u otra fuente), el globo de una no tiene a quién seguir.
+      hideMapTooltip(map, 'vehicle');
       container.removeEventListener('pointerdown', onPointerDown, true);
       container.removeEventListener('click', onClick, true);
+      container.removeEventListener('mouseout', onLeaveContainer);
       map.off('mousemove', onMouseMove);
       map.off('mouseout', onMouseOut);
       container.classList.remove('is-picking', 'is-over-vehicle');

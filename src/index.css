@@ -558,6 +558,12 @@
   line-height: 1.35;
   white-space: nowrap;
 }
+/* Con el dedo el globo se puede tocar (map-tooltip.ts): repite el toque de lo
+   que señala, o no hace nada, pero no lo atraviesa. Con el mouse sigue sin
+   eventos, como todo tooltip de Leaflet. */
+.leaflet-tooltip.map-tooltip-wrap.is-tappable {
+  pointer-events: auto;
+}
 .leaflet-tooltip-top.map-tooltip-wrap::before {
   border-top-color: hsl(var(--popover));
 }

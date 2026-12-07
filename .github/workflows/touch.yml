@@ -1,0 +1,48 @@
+# Toques y clics en el mapa y fuera de él (scripts/smoke-touch.ts y
+# smoke-touch-ui.ts), un motor por trabajo: WebKit (Safari y Chrome en el
+# iPhone), Chromium (Android y escritorio) y Firefox. Solo cuando cambia algo
+# que puede tocarlos (no la wiki, los datos generados ni la documentación), y
+# un push nuevo al PR cancela la corrida anterior.
+name: Toques
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - '!src/wiki/**'
+      - '!src/data/*.generated.ts'
+      - 'scripts/smoke-touch*.ts'
+      - 'scripts/lib/**'
+      - 'index.html'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - '.github/workflows/touch.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: touch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run smoke:touch -- --browsers=${{ matrix.engine }} --require-all
+      - run: npm run smoke:touch-ui -- --browsers=${{ matrix.engine }} --require-all
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-touch-${{ matrix.engine }}
+          path: .cache/smoke-touch/

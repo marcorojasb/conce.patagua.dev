@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import L from 'leaflet';
+import { bindMapTooltip, initMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { hitCanvas } from '@/components/map/canvas-hit';
+
+let cleanup: Array<() => void> = [];
+afterEach(() => {
+  for (const run of cleanup) run();
+  cleanup = [];
+  vi.useRealTimers();
+});
+
+function setup() {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const map = L.map(container).setView([-36.82, -73.05], 13);
+  const layer = L.marker([-36.82, -73.05]).addTo(map);
+  bindMapTooltip(layer, map, () => ({ primary: 'Paradero Plaza', secondary: 'Paradero · ver llegadas' }));
+  cleanup.push(() => {
+    map.remove();
+    container.remove();
+  });
+  const pointer = (type: 'pointerdown' | 'pointermove', pointerType: 'touch' | 'mouse') => {
+    const e = new Event(type, { bubbles: true });
+    Object.defineProperty(e, 'pointerType', { value: pointerType });
+    container.dispatchEvent(e);
+  };
+  const at = { latlng: L.latLng(-36.82, -73.05) };
+  return {
+    map,
+    layer,
+    pointer,
+    /** Lo que el navegador emula en un toque: pointerdown, mouseover (si no estaba encima), clic. */
+    tap(hovered: boolean) {
+      pointer('pointerdown', 'touch');
+      if (!hovered) layer.fire('mouseover', at);
+      map.fire('preclick', at);
+      layer.fire('click', at);
+    },
+    globe: () => container.querySelector('.map-tooltip-wrap')?.textContent ?? null,
+  };
+}
+
+describe('globo compartido con el dedo', () => {
+  it('el mouseout que emula Chrome en Android justo después del clic no lo cierra', () => {
+    const { layer, tap, globe } = setup();
+    tap(false);
+    layer.fire('mouseout');
+    expect(globe()).toContain('Paradero Plaza');
+  });
+
+  it('un segundo toque sobre lo mismo (sin mouseover nuevo) lo deja abierto', () => {
+    const { tap, globe } = setup();
+    tap(false);
+    tap(true);
+    expect(globe()).toContain('Paradero Plaza');
+  });
+
+  it('tocar otro lugar del mapa lo cierra', () => {
+    const { map, pointer, tap, globe } = setup();
+    tap(false);
+    pointer('pointerdown', 'touch');
+    map.fire('preclick', { latlng: L.latLng(-36.83, -73.06) });
+    expect(globe()).toBeNull();
+  });
+
+  it('se puede tocar, y repite el clic de lo señalado', () => {
+    const { map, layer, tap } = setup();
+    const clicks = vi.fn();
+    layer.on('click', clicks);
+    tap(false);
+    const el = map.getContainer().querySelector('.map-tooltip-wrap')!;
+    expect(el.classList.contains('is-tappable')).toBe(true);
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(clicks).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('globo compartido con el dedo, sin nada que hacer', () => {
+  it('se puede tocar igual: el toque no lo atraviesa hacia el mapa', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    initMapTooltip(map);
+    const down = new Event('pointerdown', { bubbles: true });
+    Object.defineProperty(down, 'pointerType', { value: 'touch' });
+    container.dispatchEvent(down);
+    showMapTooltip(map, [-36.82, -73.05], 'Parque Ecuador', 'Parque · 9,1 ha');
+    const preclicks = vi.fn();
+    map.on('preclick', preclicks);
+    const el = container.querySelector('.map-tooltip-wrap')!;
+    expect(el.classList.contains('is-tappable')).toBe(true);
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(preclicks).not.toHaveBeenCalled();
+    expect(container.querySelector('.map-tooltip-wrap')?.textContent).toContain('Parque Ecuador');
+  });
+});
+
+describe('globo compartido con el mouse', () => {
+  it('se abre al pasar y se cierra al salir', () => {
+    const { layer, globe } = setup();
+    layer.fire('mouseover', { latlng: L.latLng(-36.82, -73.05) });
+    expect(globe()).toContain('Paradero Plaza');
+    expect(document.querySelector('.map-tooltip-wrap')!.classList.contains('is-tappable')).toBe(false);
+    layer.fire('mouseout');
+    expect(globe()).toBeNull();
+  });
+
+  it('un mouse que se mueve después de un toque vuelve a cerrar al salir', () => {
+    const { layer, pointer, tap, globe } = setup();
+    tap(false);
+    pointer('pointermove', 'mouse');
+    layer.fire('mouseout');
+    expect(globe()).toBeNull();
+  });
+});
+
+describe('canvas compartido: hover de Leaflet cada 32 ms', () => {
+  interface HoverInternals {
+    _handleMouseHover(e: MouseEvent, p: L.Point): void;
+    _handleMouseOut(e: MouseEvent): void;
+  }
+  function fakeRenderer() {
+    const proto = Object.getPrototypeOf(hitCanvas({})) as HoverInternals;
+    const moves: MouseEvent[] = [];
+    const self = Object.assign(Object.create(proto) as HoverInternals, {
+      _map: {},
+      _drawFirst: null,
+      _hoveredLayer: null,
+      _mouseHoverThrottled: false,
+      _container: document.createElement('canvas'),
+      _fireEvent: () => {},
+      _onMouseMove: (e: MouseEvent) => moves.push(e),
+    });
+    return { self, moves };
+  }
+
+  it('el último movimiento descartado se atiende al terminar la espera', () => {
+    vi.useFakeTimers();
+    const { self, moves } = fakeRenderer();
+    const first = new MouseEvent('mousemove', { clientX: 1 });
+    const last = new MouseEvent('mousemove', { clientX: 9 });
+    self._handleMouseHover(first, L.point(1, 0));
+    self._handleMouseHover(new MouseEvent('mousemove', { clientX: 5 }), L.point(5, 0));
+    self._handleMouseHover(last, L.point(9, 0));
+    expect(moves).toEqual([]);
+    vi.advanceTimersByTime(32);
+    expect(moves).toEqual([last]);
+  });
+
+  it('si el puntero salió del canvas, no se atiende nada pendiente', () => {
+    vi.useFakeTimers();
+    const { self, moves } = fakeRenderer();
+    self._handleMouseHover(new MouseEvent('mousemove'), L.point(1, 0));
+    self._handleMouseHover(new MouseEvent('mousemove'), L.point(2, 0));
+    self._handleMouseOut(new MouseEvent('mouseout'));
+    vi.advanceTimersByTime(32);
+    expect(moves).toEqual([]);
+  });
+});

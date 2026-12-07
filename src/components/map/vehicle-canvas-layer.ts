@@ -57,6 +57,12 @@ import type { MapFocus, MapVehicle, VehicleFeed } from '@/types/ui-contracts';
 import type { Theme } from '@/types/transport';
 
 export const VEHICLE_PANE = 'vehiclePane';
+
+export interface DrawnVehicle {
+  vehicle: MapVehicle;
+  lat: number;
+  lng: number;
+}
 const VEHICLE_PANE_Z = '450';
 const INTERPOLATE_MIN_ZOOM = 16;
 const INTERPOLATE_MS = 1000;
@@ -109,6 +115,10 @@ export class VehicleCanvasLayer extends L.Canvas {
   private interpolation: Interpolation | null = null;
   /** Posición dibujada por id (GPS desde zoom 16, para interpolar desde ahí). */
   private drawnAt = new Map<string, { lat: number; lng: number }>();
+  /** Las micros dibujadas en el último cuadro, donde quedaron (con la interpolación aplicada). */
+  private drawn = new Map<string, DrawnVehicle>();
+  /** Después de cada cuadro dibujado (el globo de una micro la sigue). */
+  onDrawn: (() => void) | null = null;
   private readonly grid = new VehicleHitGrid<MapVehicle>();
   /** Nivel de detalle del último dibujo: decide el radio de toque. */
   private drawnLod: VehicleLod = 'icon';
@@ -277,6 +287,11 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.drawNow();
   }
 
+  /** Una micro dibujada en el último cuadro y dónde quedó; null si no se dibujó (fuera de vista, oculta o ya no está). */
+  drawnVehicle(id: string): DrawnVehicle | null {
+    return this.drawn.get(id) ?? null;
+  }
+
   /** La micro dibujada bajo un punto del contenedor del mapa (insignia o lengüeta) o, si no, la más cercana dentro del radio de toque. */
   hitTest(containerPoint: L.Point, touch: boolean): MapVehicle | null {
     const map = this.internals._map;
@@ -391,6 +406,7 @@ export class VehicleCanvasLayer extends L.Canvas {
       east: bounds.getEast(),
     });
     const items: DrawItem[] = [];
+    const drawn = new Map<string, DrawnVehicle>();
     const drawnAt = trackPositions ? new Map<string, { lat: number; lng: number }>() : this.drawnAt;
     if (!trackPositions) drawnAt.clear();
     const approach = this.focus ? null : this.approach;
@@ -410,10 +426,12 @@ export class VehicleCanvasLayer extends L.Canvas {
         lng = from.lng + (lng - from.lng) * t;
       }
       if (trackPositions) drawnAt.set(vehicle.id, { lat, lng });
+      drawn.set(vehicle.id, { vehicle, lat, lng });
       const p = map.latLngToLayerPoint([lat, lng]);
       items.push({ vehicle, emphasis, x: p.x, y: p.y });
     }
     this.drawnAt = drawnAt;
+    this.drawn = drawn;
     const sorted = sortForDraw(items);
     this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
     const diameter = vehicleDiameterForZoom(zoom);
@@ -440,5 +458,6 @@ export class VehicleCanvasLayer extends L.Canvas {
       if (approach) canvas.dataset.coming = comingStat;
       else delete canvas.dataset.coming;
     }
+    this.onDrawn?.();
   }
 }

@@ -30,6 +30,7 @@ import { ParaderosLayer } from '@/components/paraderos-layer';
 import { RechargeLayer } from '@/components/recharge-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
 import { SpeedsLayer } from '@/components/speeds-layer';
+import { hitCanvas } from '@/components/map/canvas-hit';
 import { MapMarkers, NearbyStopPins, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
@@ -232,11 +233,14 @@ function Vehicles({
     const interaction = attachMapInteraction(map, {
       onPick: (point) => actions.current.onPick(point),
       hitVehicle: (point, touch) => layer.hitTest(point, touch),
+      drawnVehicle: (id) => layer.drawnVehicle(id),
       onSelectVehicle: (vehicle) =>
         actions.current.onSelect({ kind: 'vehicle', routeId: vehicle.routeId, directionId: vehicle.directionId }),
     });
+    layer.onDrawn = interaction.followVehicleTooltip;
     interactionRef.current = interaction;
     return () => {
+      layer.onDrawn = null;
       interaction.detach();
       layer.remove();
       interactionRef.current = null;
@@ -355,7 +359,8 @@ function canvasTolerance(): number {
 }
 
 export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
-  const [renderer] = useState(() => L.canvas({ tolerance: canvasTolerance() }));
+  // Lo dibujado bajo el dedo gana sobre lo de más arriba (canvas-hit.ts).
+  const [renderer] = useState(() => hitCanvas({ tolerance: canvasTolerance() }));
   return (
     <MapContainer
       center={MAP_CENTER}

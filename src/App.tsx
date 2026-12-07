@@ -307,6 +307,13 @@ export default function App() {
     else openOverlay('sidebar');
   }, [isDesktop, openOverlay]);
 
+  // La ficha no cargó (sin red, o un despliegue nuevo que main.tsx no pudo
+  // recargar): se cierra, pero diciéndolo, no como si se cerrara sola.
+  const onSurfaceError = useCallback(() => {
+    closeSurface();
+    pushNotice('No se pudo abrir: revisa la conexión y vuelve a intentar');
+  }, [closeSurface, pushNotice]);
+
   const chrome = useMemo<SurfaceChrome>(
     () => ({
       onClose: closeSurface,
@@ -517,7 +524,7 @@ export default function App() {
         onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
-        onError={closeSurface}
+        onError={onSurfaceError}
         futureTraceError={layers.futureTraceError}
         onRetryFutureTrace={layers.onRetryFutureTrace}
       />

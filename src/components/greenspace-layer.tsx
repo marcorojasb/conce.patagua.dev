@@ -18,7 +18,7 @@ import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { GreenKind, GreenSpace } from '@/data/greenspace.generated';
 import type { LayerStatusControls } from '@/hooks/use-layer-status';
-import { hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import {
   mercatorU,
   mercatorV,
@@ -119,12 +119,14 @@ class GreenspaceCanvasLayer extends L.Canvas {
     }
     map.on('mousemove', this.onMove);
     map.on('mouseout', this.onOut);
+    map.on('click', this.onClick);
     return this;
   }
 
   onRemove(map: L.Map): this {
     map.off('mousemove', this.onMove);
     map.off('mouseout', this.onOut);
+    map.off('click', this.onClick);
     if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame);
     this.onOut();
     super.onRemove(map);
@@ -181,10 +183,19 @@ class GreenspaceCanvasLayer extends L.Canvas {
     if (!this.hoverFrame) this.hoverFrame = requestAnimationFrame(this.hover);
   };
 
+  // Con el dedo, el clic del toque vuelve a buscar el área: el globo de otra
+  // cosa (una micro) tapaba el del mouseover emulado y el clic lo cerró.
+  private readonly onClick = (e: L.LeafletMouseEvent) => {
+    const map = this.internals._map;
+    if (!map || !mapTouchActive(map)) return;
+    this.lastMove = e;
+    this.hover();
+  };
+
   private readonly onOut = () => {
     this.lastMove = null;
     const map = this.internals._map;
-    if (this.showing && map) hideMapTooltip(map, 'feature');
+    if (this.showing && map) leaveMapTooltip(map, 'feature');
     this.showing = false;
   };
 
@@ -205,7 +216,7 @@ class GreenspaceCanvasLayer extends L.Canvas {
     }
     const i = polygonAt(this.data.packed, this.data.grid, mercatorU(e.latlng.lng), mercatorV(e.latlng.lat));
     if (i < 0) {
-      if (this.showing) hideMapTooltip(map, 'feature');
+      if (this.showing) leaveMapTooltip(map, 'feature');
       this.showing = false;
       return;
     }
