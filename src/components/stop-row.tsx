@@ -1,0 +1,93 @@
+// Fila de paradero del sistema gráfico (manual: /wiki/sistema-grafico-interfaz,
+// «Filas de paradero y de línea»): el pictograma de lo que es (paradero,
+// estación, terminal), el nombre, el código y lo que queda a pie, y debajo
+// las líneas que se detienen. Compacta, las insignias en un renglón; completa,
+// una línea por renglón con su sentido y, si viene, su llegada. La misma en
+// Cerca de ti, la ficha de un lugar, el buscador, el planificador y el wiki.
+
+import type { ReactNode } from 'react';
+import type { PictogramId } from '@/brand/pictograms';
+import { Pictogram } from '@/components/brand/pictogram';
+import { ArrivalTime, LineLabel, type LineArrival, type LineIdentity } from '@/components/line-row';
+import { RouteBadge } from '@/components/route-badge';
+import { ListRow } from '@/components/ui/list';
+import { walkLabel } from '@/lib/nearby';
+import { cn } from '@/lib/utils';
+
+export type StopKind = 'paradero' | 'estacion' | 'terminal';
+
+const KIND_PICTOGRAM: Record<StopKind, PictogramId> = { paradero: 'paradero', estacion: 'biotren', terminal: 'terminal' };
+
+export interface StopLine extends LineIdentity {
+  arrival?: LineArrival;
+}
+
+interface StopRowProps {
+  name: string;
+  /** Código en mono (P37477). */
+  code?: string;
+  kind?: StopKind;
+  /** Metros en línea recta: «250 m · 4 min a pie». */
+  meters?: number;
+  lines?: readonly StopLine[];
+  /** Compacta: insignias en un renglón. Completa: una línea por renglón, con su sentido y su llegada. */
+  density?: 'compact' | 'full';
+  /** En la compacta, cuántas insignias antes de «+N». */
+  maxBadges?: number;
+  trailing?: ReactNode;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function StopRow({
+  name,
+  code,
+  kind = 'paradero',
+  meters,
+  lines = [],
+  density = 'compact',
+  maxBadges = 6,
+  trailing,
+  onClick,
+  className,
+  ...data
+}: StopRowProps) {
+  const badges = lines.slice(0, maxBadges);
+  const more = lines.length - badges.length;
+  return (
+    <ListRow onClick={onClick} className={cn('items-start', className)} {...data}>
+      <Pictogram kind={KIND_PICTOGRAM[kind]} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium leading-5">{name}</span>
+          {(code != null || meters != null) && (
+            <span className="block truncate text-[12px] leading-4 tabular-nums text-muted-foreground">
+              {code && <span className="font-mono">{code}</span>}
+              {code && meters != null && ' · '}
+              {meters != null && walkLabel(meters)}
+            </span>
+          )}
+        </span>
+        {lines.length > 0 &&
+          (density === 'compact' ? (
+            <span className="flex flex-wrap items-center gap-1">
+              {badges.map((line) => (
+                <RouteBadge key={line.code} code={line.code} color={line.color} size="sm" />
+              ))}
+              {more > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">+{more}</span>}
+            </span>
+          ) : (
+            <span className="flex flex-col gap-1 text-[13px]">
+              {lines.map((line) => (
+                <span key={line.code} className="flex min-w-0 items-center gap-2">
+                  <LineLabel code={line.code} color={line.color} destination={line.destination} name={line.name} size="sm" className="flex-1" />
+                  {line.arrival && <ArrivalTime {...line.arrival} className="text-[13px]" />}
+                </span>
+              ))}
+            </span>
+          ))}
+      </span>
+      {trailing}
+    </ListRow>
+  );
+}

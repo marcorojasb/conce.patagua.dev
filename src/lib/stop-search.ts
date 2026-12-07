@@ -67,3 +67,33 @@ export function stopLineCodes(stopId: string, routes: readonly Pick<Route, 'code
   });
   return [...new Set(codes)];
 }
+
+/** Una línea que se detiene en el paradero, como la dibujan StopRow y LineLabel. */
+export interface StopLineRef {
+  routeId: string;
+  code: string;
+  color: string;
+  /** Destino del sentido que pasa; sin él si pasan los dos o el paradero es el final. */
+  destination?: string;
+}
+
+/**
+ * Las líneas del paradero con el mismo letrero que stopLineCodes (el del
+ * sentido si pasa uno solo) y su destino, una vez cada letrero.
+ */
+export function stopLineRefs(
+  stopId: string,
+  routes: readonly Pick<Route, 'id' | 'code' | 'color' | 'directions'>[],
+): StopLineRef[] {
+  const refs = new Map<string, StopLineRef>();
+  for (const route of routes) {
+    const serving = (route.directions ?? []).filter((d) => d.stops.some((stop) => stop.id === stopId));
+    const only = serving.length === 1 ? serving[0] : null;
+    const code = only ? directionCode(route, only.directionId) : routePillCode(route);
+    if (refs.has(code)) continue;
+    const ends = only != null && only.stops[only.stops.length - 1]?.id === stopId;
+    const destination = only && !ends ? (only.destination ?? only.headsign) : undefined;
+    refs.set(code, { routeId: route.id, code, color: route.color, ...(destination ? { destination } : {}) });
+  }
+  return [...refs.values()];
+}

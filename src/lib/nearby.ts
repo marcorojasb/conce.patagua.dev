@@ -96,3 +96,9 @@ export function dismissNearby(): void {
 export function walkingMinutes(meters: number): number {
   return Math.max(1, Math.ceil(meters / WALK_M_PER_MIN));
 }
+
+/** «250 m · 4 min a pie» (redondeado a 10 m; desde 1 km, «1,2 km»), en línea recta. */
+export function walkLabel(meters: number): string {
+  const distance = meters < 1_000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1_000).toFixed(1).replace('.', ',')} km`;
+  return `${distance} · ${walkingMinutes(meters)} min a pie`;
+}
