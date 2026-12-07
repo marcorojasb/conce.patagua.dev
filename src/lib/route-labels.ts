@@ -33,13 +33,13 @@ export function routeShortName(route: Pick<Route, 'code' | 'name' | 'directions'
 }
 
 /**
- * Lo que dice el letrero en cada sentido: "10A hacia Centinela, 10N hacia
- * Los Bloques". null si ningún sentido trae destino (Biotrén).
+ * Lo que dice el letrero en cada sentido: "10A a Centinela, 10N a Los
+ * Bloques". null si ningún sentido trae destino (Biotrén).
  */
 export function routeDirectionsLabel(route: Pick<Route, 'code' | 'directions'>): string | null {
   const parts = directionsInOrder(route)
     .filter((d) => d.destination)
-    .map((d) => `${d.variant ?? route.code} hacia ${d.destination}`);
+    .map((d) => `${d.variant ?? route.code} a ${d.destination}`);
   return parts.length > 0 ? parts.join(', ') : null;
 }
 

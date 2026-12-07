@@ -1,5 +1,5 @@
-import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { DirectionView } from '@/components/route-detail/schedule-data';
 import { cn } from '@/lib/utils';
@@ -34,27 +34,27 @@ export function DirectionGroup({
             <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
               <RouteBadge code={d.code} color={route.color} />
               {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
-              <span data-destination className="max-w-full truncate text-[11px] font-normal leading-tight">
-                {d.destination}
-              </span>
+              <ToDestination destination={d.destination} className="max-w-full text-[11px] leading-tight" />
             </span>
           ),
-          // Sin `name`: el nombre sale del texto visible («30E Penco Chico»), que
-          // es como lo nombra quien maneja por voz (WCAG 2.5.3). El «hacia» va en el title.
-          title: `${d.code} hacia ${d.destination}`,
+          // Sin `name`: el nombre sale del texto visible («30E a Penco Chico»), que
+          // es como lo nombra quien maneja por voz (WCAG 2.5.3). El title lo
+          // repite entero para cuando el destino no cabe.
+          title: `${d.code} a ${d.destination}`,
         })),
       ]}
       // Una sola fila: «Ambos» a su ancho y cada sentido en dos líneas, la
-      // insignia arriba y el destino abajo a todo el ancho del segmento. En
+      // insignia arriba y «a destino» abajo a todo el ancho del segmento. En
       // dos filas el selector ocupaba ~75 px de la hoja y, con el destino al
-      // lado de la insignia, este quedaba en 5–7 letras ("Higuer…"). En la
-      // elegida el destino va en --control-selected-muted, como un meta.
-      className="shrink-0 max-md:[&>button]:min-h-11 [&>button:first-child]:flex-none [&>button:first-child]:px-3 [&>button[aria-pressed=true]_[data-destination]]:text-control-selected-muted"
+      // lado de la insignia, este quedaba en 5–7 letras ("Higuer…"). El
+      // destino lleva el peso del segmento (negrita en el elegido) y la «a»,
+      // el peso normal.
+      className="shrink-0 max-md:[&>button]:min-h-11 [&>button:first-child]:flex-none [&>button:first-child]:px-3"
     />
   );
 }
 
-/** Letrero de un sentido: código de ese sentido ("30E") y destino. */
+/** Letrero de un sentido: código de ese sentido ("30E") y «a Penco Chico». */
 export function DirectionSign({
   route,
   direction,
@@ -66,10 +66,8 @@ export function DirectionSign({
 }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <RouteBadge code={direction.code} color={route.color} />
-      {/* currentColor atenuado: se lee también dentro de un sentido elegido (invertido). */}
-      <ArrowRight className="size-3.5 shrink-0 opacity-60" aria-label="hacia" />
-      <span className="truncate">{direction.destination}</span>
+      <RouteBadge code={direction.code} color={route.color} />{' '}
+      <ToDestination destination={direction.destination} />
     </span>
   );
 }

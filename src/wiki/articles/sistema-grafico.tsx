@@ -18,6 +18,7 @@ import {
   terminalPinHtml,
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
 import { cn } from '@/lib/utils';
 import {
@@ -621,7 +622,7 @@ export default function SistemaGrafico() {
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
           <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
           <div className="text-[14px]">
-            <span className="font-mono text-[13px]">10A</span> Vía Láctea → Centinela ·{' '}
+            <span className="font-mono text-[13px]">10A</span> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
           </div>
           <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
@@ -795,6 +796,15 @@ export default function SistemaGrafico() {
             ['Frases', 'Completas y en oración. Sin signos de exclamación, sin mayúsculas para destacar.'],
             ['Origen del dato', 'Siempre dicho: «según horario», «en vivo», «según el operador».'],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
+            [
+              'Sentido',
+              <>
+                Junto a la insignia, como en un letrero: <span className="font-mono text-[13px]">201</span>{' '}
+                <ToDestination destination="Santa Juana" className="font-medium" />. La «a» va en peso normal y gris
+                secundario, el destino en el peso del renglón, y no lleva flecha. Dentro de una frase se dice
+                «hacia»: «Paraderos hacia Santa Juana».
+              </>,
+            ],
           ]}
         />
       </Section>

@@ -6,6 +6,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -207,7 +208,7 @@ function TripRow({
       >
         <RouteBadge code={directionCode(route, trip.directionId)} color={route.color} />
         {/* El resumen puede ir en dos líneas: las paradas no se cortan detrás de la tarifa. */}
-        <ListRowText title={`hacia ${trip.destination}`}>
+        <ListRowText title={<ToDestination destination={trip.destination} />}>
           <span className="min-w-0">{tripSummary(trip)}</span>
         </ListRowText>
         {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}

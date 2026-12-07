@@ -626,10 +626,8 @@ function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: numbe
   let y = top + blockH + 36;
   for (const d of card.directions.slice(0, 2)) {
     const bw = paintBadge(ctx, { code: d.code, color: card.line.color }, PAD, y, 64, 38);
-    setFont(ctx, 44, 600);
-    ctx.fillStyle = INK;
     ctx.textBaseline = 'middle';
-    ctx.fillText(ellipsize(measure, `hacia ${d.headsign}`, W - PAD * 2 - bw - 24), PAD + bw + 24, y + 32);
+    paintToDestination(ctx, d.headsign, PAD + bw + 24, y + 32, 44, W - PAD * 2 - bw - 24);
     ctx.textBaseline = 'top';
     y += 64 + 16;
   }
@@ -767,18 +765,19 @@ function paintQr(ctx: Ctx, modules: boolean[][], x: number, y: number, unit: num
   });
 }
 
-/** Flecha «hacia», como en la ficha del paradero: `size` px de lado, centrada en `cy`. */
-function paintArrow(ctx: Ctx, x: number, cy: number, size: number): void {
-  const k = size / 24;
-  ctx.save();
-  ctx.translate(x, cy - size / 2);
-  ctx.scale(k, k);
-  ctx.strokeStyle = MUTED;
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(new Path2D('M5 12h14M12 5l7 7-7 7'));
-  ctx.restore();
+/**
+ * «a Santa Juana» desde `x`, como en el visor (ToDestination): la «a» en 400 y
+ * gris, el destino en 600 y tinta, cortado a `maxWidth` en total.
+ */
+function paintToDestination(ctx: Ctx, destination: string, x: number, y: number, size: number, maxWidth: number): void {
+  const measure = (s: string) => ctx.measureText(s).width;
+  setFont(ctx, size, 400);
+  ctx.fillStyle = MUTED;
+  ctx.fillText('a', x, y);
+  const lead = measure('a ');
+  setFont(ctx, size, 600);
+  ctx.fillStyle = INK;
+  ctx.fillText(ellipsize(measure, destination, maxWidth - lead), x + lead, y);
 }
 
 function badgeWidth(ctx: Ctx, code: string, height: number, size: number): number {
@@ -786,7 +785,7 @@ function badgeWidth(ctx: Ctx, code: string, height: number, size: number): numbe
   return Math.max(ctx.measureText(code).width + Math.round(height * 0.28) * 2, height * 1.6);
 }
 
-/** Insignia y, a su derecha desde `textX`, la flecha y el destino o «termina aquí». */
+/** Insignia y, a su derecha desde `textX`, «a destino» o «termina aquí». */
 function paintStopRow(ctx: Ctx, line: StopShareLine, x: number, textX: number, right: number, y: number, h: number, badge: number, text: number): void {
   const measure = (s: string) => ctx.measureText(s).width;
   paintBadge(ctx, line, x, y, h, badge);
@@ -797,11 +796,7 @@ function paintStopRow(ctx: Ctx, line: StopShareLine, x: number, textX: number, r
     ctx.fillStyle = MUTED;
     ctx.fillText(ellipsize(measure, 'termina aquí', right - textX), textX, cy);
   } else if (line.destination) {
-    const arrow = Math.round(text * 0.85);
-    paintArrow(ctx, textX, cy, arrow);
-    setFont(ctx, text, 600);
-    ctx.fillStyle = INK;
-    ctx.fillText(ellipsize(measure, line.destination, right - textX - arrow - 12), textX + arrow + 12, cy);
+    paintToDestination(ctx, line.destination, textX, cy, text, right - textX);
   } else if (line.name) {
     setFont(ctx, text, 600);
     ctx.fillStyle = INK;
@@ -1033,7 +1028,7 @@ export function shareCardAlt(card: ShareCard): string {
   const parts: string[] = [];
   if (card.kind === 'linea') {
     parts.push(`Línea ${card.line.code}, ${card.name}.`);
-    if (card.directions.length) parts.push(`${card.directions.map((d) => `${d.code} hacia ${d.headsign}`).join('; ')}.`);
+    if (card.directions.length) parts.push(`${card.directions.map((d) => `${d.code} a ${d.headsign}`).join('; ')}.`);
     for (const f of card.facts.slice(0, 3)) parts.push(`${f.label}: ${f.value}.`);
   } else if (card.kind === 'paradero') {
     parts.push(`${card.station ? 'Estación Biotrén' : 'Paradero'}${card.code ? ` ${card.code}` : ''}, ${card.name}.`);
@@ -1041,7 +1036,7 @@ export function shareCardAlt(card: ShareCard): string {
     const lines =
       card.lines.length <= 12
         ? card.lines
-            .map((l) => (l.ends ? `${l.code} termina aquí` : l.destination ? `${l.code} hacia ${l.destination}` : l.name ? `${l.code}, ${l.name}` : l.code))
+            .map((l) => (l.ends ? `${l.code} termina aquí` : l.destination ? `${l.code} a ${l.destination}` : l.name ? `${l.code}, ${l.name}` : l.code))
             .join('; ')
         : card.lines.map((l) => l.code).join(', ');
     if (lines) parts.push(`${card.station ? 'Líneas' : 'Recorridos'} que pasan: ${lines}.`);

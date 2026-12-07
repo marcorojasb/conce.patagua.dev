@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -89,9 +89,8 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
                   color={route?.color ?? '#71717a'}
                 />
                 <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-1 text-sm font-medium">
-                    <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-                    <span className="truncate">{service.destination}</span>
+                  <div className="flex min-w-0 text-sm font-medium">
+                    <ToDestination destination={service.destination} />
                   </div>
                   {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
                   <div className="text-[11px] leading-snug text-muted-foreground">
@@ -191,12 +190,7 @@ function LastServicesSection({
               <ListRow key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}>
                 <RouteBadge code={service.variant ?? route?.code ?? service.routeId} color={route?.color ?? '#71717a'} />
                 <ListRowText
-                  title={
-                    <span className="flex min-w-0 items-center gap-1">
-                      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-                      <span className="truncate">{service.destination}</span>
-                    </span>
-                  }
+                  title={<ToDestination destination={service.destination} />}
                 >
                   {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
                   <span>{lastServiceDetail(service, route?.type)}</span>

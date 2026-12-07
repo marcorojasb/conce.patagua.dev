@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { AccessSymbol } from '@/components/access-symbol';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -49,10 +50,8 @@ function formatDistance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-/** "hacia Leonera" si el sentido calza con el visor; si no, "ida"/"regreso". */
-function towards(match: LiveServiceMatch | undefined, direction: LiveDirection | null): string {
-  const destination = match?.direction.destination;
-  if (destination) return `hacia ${destination}`;
+/** Sin un sentido que calce con el visor (y su destino): "Sentido ida"/"regreso". */
+function directionFallback(direction: LiveDirection | null): string {
   return direction ? `Sentido ${DIRECTION_LABEL[direction]}` : 'Sentido no informado';
 }
 
@@ -211,7 +210,7 @@ function TrackedLiveArrivals({
                   />
                   <span className="min-w-0 text-muted-foreground">
                     {match?.direction.destination
-                      ? `${towards(match, note.direction)} · `
+                      ? `a ${match.direction.destination} · `
                       : note.direction
                         ? `${DIRECTION_LABEL[note.direction]} · `
                         : ''}
@@ -272,7 +271,11 @@ function ArrivalRow({
       <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-medium">{towards(match, arrival.direction)}</span>
+          {match?.direction.destination ? (
+            <ToDestination destination={match.direction.destination} className="text-sm font-medium" />
+          ) : (
+            <span className="truncate text-sm font-medium">{directionFallback(arrival.direction)}</span>
+          )}
           {arrival.universalAccess && <AccessSymbol />}
           {arrival.electric && <ElectricSymbol />}
         </div>

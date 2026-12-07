@@ -128,6 +128,25 @@
     @apply rounded-md border bg-popover px-2 py-1 text-[12px] text-popover-foreground shadow-md;
   }
 
+  /* La «a» de «a Santa Juana» (ToDestination): peso normal y gris secundario.
+     muted-foreground cumple AA sobre la ficha, no sobre un gris: en un
+     segmento no elegido (sobre el riel) y en la fila elegida de la paleta toma
+     el color del texto, y la distingue solo el peso; en el segmento elegido,
+     el secundario de esa opción. */
+  .to-word {
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  [aria-pressed='false'] .to-word,
+  [aria-checked='false'] .to-word,
+  [aria-selected='true'] .to-word {
+    color: inherit;
+  }
+  [aria-pressed='true'] .to-word,
+  [aria-checked='true'] .to-word {
+    color: hsl(var(--control-selected-muted));
+  }
+
   .focus-ring:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px hsl(var(--background)),
