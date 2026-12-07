@@ -13,6 +13,8 @@ export interface NetworkEntryState {
   dim: boolean;
   /** Solo con un único recorrido en foco y un sentido elegido: se dibuja ese sentido. */
   directionId: DirectionId | null;
+  /** De contexto (MapFocus.context): fino y sin paradas. */
+  context?: true;
 }
 
 export interface NetworkState {
@@ -59,6 +61,11 @@ export function planNetworkState(
   };
   for (const id of networkIds) push(id);
   for (const id of focusIds) push(id);
+  for (const id of focus?.context ?? []) {
+    if (entries.has(id) || !exists(id)) continue;
+    order.push(id);
+    entries.set(id, { focus: false, dim: false, directionId: null, context: true });
+  }
   return { theme, order, entries };
 }
 
@@ -79,6 +86,14 @@ export function planNetworkDiff(prev: NetworkState | null, next: NetworkState): 
     if (!before) {
       diff.add.push(id);
       if (after.focus) diff.focusChanged = true;
+      continue;
+    }
+    // Entrar o salir del contexto cambia sus paradas (el de contexto no las
+    // tiene): se recrea.
+    if (!!before.context !== !!after.context) {
+      diff.remove.push(id);
+      diff.add.push(id);
+      if (before.focus || after.focus) diff.focusChanged = true;
       continue;
     }
     if (before.directionId !== after.directionId) diff.reshape.push(id);
@@ -103,8 +118,16 @@ const NORMAL: Record<Theme, RouteStyle> = {
   dark: { casing: { weight: 7, opacity: MAP_THEME.dark.casingAlpha }, line: { weight: 4, opacity: 0.82 }, stopOpacity: 1 },
 };
 
-export function routeStyleFor(state: Pick<NetworkEntryState, 'focus' | 'dim'>, theme: Theme): RouteStyle {
+// Las líneas que pasan por un paradero sin estar en tu mapa: la mitad de
+// ancho que la red, para que se lean como referencia y no como líneas elegidas.
+const CONTEXT: Record<Theme, RouteStyle> = {
+  light: { casing: { weight: 4, opacity: MAP_THEME.light.casingAlpha }, line: { weight: 2, opacity: 0.9 }, stopOpacity: 0 },
+  dark: { casing: { weight: 4, opacity: MAP_THEME.dark.casingAlpha }, line: { weight: 2, opacity: 0.9 }, stopOpacity: 0 },
+};
+
+export function routeStyleFor(state: Pick<NetworkEntryState, 'focus' | 'dim' | 'context'>, theme: Theme): RouteStyle {
   if (state.focus) return FOCUS;
+  if (state.context) return CONTEXT[theme];
   return state.dim ? DIMMED : NORMAL[theme];
 }
 
