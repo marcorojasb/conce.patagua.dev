@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchStops, searchWords, stopLineCodes, stopLineRefs } from './stop-search';
+import { searchStops, searchWords, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -56,23 +56,6 @@ describe('searchStops', () => {
   });
 });
 
-describe('stopLineCodes', () => {
-  const direction = (directionId: 0 | 1, variant: string, stopIds: string[]) =>
-    ({ directionId, variant, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<Route['directions']>[number];
-  const route10 = { code: '10AN', directions: [direction(0, '10A', ['norte', 'cabecera']), direction(1, '10N', ['sur', 'cabecera'])] };
-  const route30 = { code: '30QE', directions: [direction(0, '30Q', ['norte']), direction(1, '30E', ['sur'])] };
-
-  it('da el letrero del sentido que se detiene: distingue las dos veredas', () => {
-    expect(stopLineCodes('norte', [route10, route30])).toEqual(['10A', '30Q']);
-    expect(stopLineCodes('sur', [route10, route30])).toEqual(['10N', '30E']);
-  });
-
-  it('da el de la línea si se detienen los dos sentidos o no cargaron', () => {
-    expect(stopLineCodes('cabecera', [route10])).toEqual(['10A/N']);
-    expect(stopLineCodes('norte', [{ code: '201', directions: undefined }])).toEqual(['201']);
-  });
-});
-
 describe('stopLineRefs', () => {
   const direction = (directionId: 0 | 1, variant: string, destination: string, stopIds: string[]) =>
     ({ directionId, variant, destination, headsign: destination, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<
@@ -90,13 +73,16 @@ describe('stopLineRefs', () => {
     expect(stopLineRefs('sur', [route10])).toEqual([{ routeId: 'r10', code: '10N', color: '#b10086', destination: 'Vía Láctea' }]);
   });
 
-  it('sin destino si se detienen los dos sentidos o el paradero es el final', () => {
+  it('sin destino si se detienen los dos sentidos; en el final, «termina aquí»', () => {
     expect(stopLineRefs('cabecera', [route10])).toEqual([{ routeId: 'r10', code: '10A/N', color: '#b10086' }]);
-    expect(stopLineRefs('final-a', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086' }]);
+    expect(stopLineRefs('final-a', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086', ends: true }]);
   });
 
-  it('cada letrero una vez y con los mismos códigos que stopLineCodes', () => {
+  it('cada letrero una vez; el de la línea si los sentidos no cargaron', () => {
     const twice = [route10, { ...route10, id: 'r10-copia' }];
-    expect(stopLineRefs('norte', twice).map((r) => r.code)).toEqual(stopLineCodes('norte', twice));
+    expect(stopLineRefs('norte', twice).map((r) => r.code)).toEqual(['10A']);
+    expect(stopLineRefs('norte', [{ id: 'r201', code: '201', color: '#0f766e', directions: undefined }])).toEqual([
+      { routeId: 'r201', code: '201', color: '#0f766e' },
+    ]);
   });
 });

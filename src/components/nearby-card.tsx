@@ -14,6 +14,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { AccessSymbol } from '@/components/access-symbol';
+import { StopRow } from '@/components/stop-row';
+import { List } from '@/components/ui/list';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
@@ -29,7 +31,8 @@ import {
   type LiveArrival,
 } from '@/realtime/live-arrivals';
 import { getMyLocation, setMyLocationFollow, subscribeMyLocation } from '@/lib/my-location';
-import { dismissNearby, getNearby, NEARBY_RADIUS_M, subscribeNearby, walkingMinutes } from '@/lib/nearby';
+import { dismissNearby, getNearby, NEARBY_RADIUS_M, subscribeNearby, walkLabel } from '@/lib/nearby';
+import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { loadRechargeData, rechargeDataNow, tidyAddress, type RechargeData } from '@/lib/recharge-points';
 import { cn } from '@/lib/utils';
@@ -42,11 +45,6 @@ const RECHARGE_RADIUS_M = 3_000;
 const LINES_SHOWN = 3;
 const TIMES_PER_LINE = 2;
 const NEUTRAL_COLOR = '#71717a';
-
-function walk(meters: number): string {
-  const rounded = meters < 1_000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1_000).toFixed(1).replace('.', ',')} km`;
-  return `${rounded} · ${walkingMinutes(meters)} min a pie`;
-}
 
 function round5(value: number): number {
   return Math.round(value * 1e5) / 1e5;
@@ -127,24 +125,23 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
           <p className="px-2 pb-1 text-muted-foreground">No hay paraderos a {NEARBY_RADIUS_M} m o menos.</p>
         ) : (
           // En el teléfono, dos paraderos: la tarjeta no tapa medio mapa.
-          <ul className="max-sm:[&>li:nth-child(3)]:hidden">
+          <List className="px-2 max-sm:[&>li:nth-child(3)]:hidden">
             {nearby.stops.map(({ item, meters }, index) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className={ROW}
-                  onClick={() => {
-                    setMyLocationFollow(false);
-                    onSelectStop(item.id);
-                  }}
-                >
-                  <span className="block w-full truncate font-medium">{item.name ?? 'Paradero'}</span>
-                  <span className="block text-[12px] tabular-nums text-muted-foreground">{walk(meters)}</span>
-                </button>
-                {index === 0 && liveHere && <NearbyArrivals live={live} />}
-              </li>
+              <StopRow
+                key={item.id}
+                name={item.name ?? 'Paradero'}
+                code={stopCode(item.id)}
+                meters={meters}
+                lines={linesAtStop(item.id)}
+                maxBadges={5}
+                onClick={() => {
+                  setMyLocationFollow(false);
+                  onSelectStop(item.id);
+                }}
+                after={index === 0 && liveHere ? <NearbyArrivals live={live} /> : undefined}
+              />
             ))}
-          </ul>
+          </List>
         )}
         {rechargeHit && (
           <div className="mt-1 border-t pt-1">
@@ -159,7 +156,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
             >
               <span className="block w-full truncate font-medium">Recarga BusApp · {rechargeHit.item.label}</span>
               <span className="block w-full truncate text-[12px] tabular-nums text-muted-foreground">
-                {walk(rechargeHit.meters)}
+                {walkLabel(rechargeHit.meters)}
                 {rechargeHit.item.sellsCard ? ' · vende la tarjeta' : ''}
               </span>
             </button>
@@ -230,7 +227,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
     const showsEstimate = passes.some((p) => !p.departure && !p.arrival.realtime);
     return (
       <div
-        className="flex items-start gap-2 px-2 pb-1.5 text-[12px] leading-6"
+        className="flex items-start gap-2 pb-1.5 pl-6 text-[12px] leading-6"
         data-nearby-live={view.kind}
         aria-label="Próximas micros en este paradero"
       >
@@ -290,7 +287,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
           : null;
   if (!text) return null;
   return (
-    <p className="px-2 pb-1.5 text-[12px] text-muted-foreground" data-nearby-live={view.kind}>
+    <p className="pb-1.5 pl-6 text-[12px] text-muted-foreground" data-nearby-live={view.kind}>
       {text}
     </p>
   );

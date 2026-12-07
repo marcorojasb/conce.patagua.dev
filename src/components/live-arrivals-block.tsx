@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
+import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -30,7 +30,6 @@ import {
   type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
 import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
-import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
@@ -272,51 +271,41 @@ function ArrivalRow({
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
   ].filter(Boolean);
+  const destination = match?.direction.destination;
   return (
-    <li
-      className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
+    <LineRow
+      code={liveServiceLabel(arrival.route, match)}
+      color={match?.route.color ?? NEUTRAL_COLOR}
+      destination={destination}
+      name={destination ? undefined : directionFallback(arrival.direction)}
+      marks={
+        arrival.universalAccess || arrival.electric ? (
+          <>
+            {arrival.universalAccess && <AccessSymbol />}
+            {arrival.electric && <ElectricSymbol />}
+          </>
+        ) : undefined
+      }
+      detail={
+        // Sin GPS va primero y nunca se corta: es lo que distingue la fila. La
+        // patente puede bajar a otra línea, pero no se pierde en pantallas angostas.
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
+          {departure && (
+            <StatusChip
+              tone="muted"
+              title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
+            >
+              en cabecera
+            </StatusChip>
+          )}
+          <span>{details.length > 0 ? details.join(' · ') : 'sin distancia informada'}</span>
+        </span>
+      }
+      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
-    >
-      <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          {match?.direction.destination ? (
-            <ToDestination destination={match.direction.destination} className="text-sm font-medium" />
-          ) : (
-            <span className="truncate text-sm font-medium">{directionFallback(arrival.direction)}</span>
-          )}
-          {arrival.universalAccess && <AccessSymbol />}
-          {arrival.electric && <ElectricSymbol />}
-        </div>
-        {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
-        {(!arrival.realtime || departure) && (
-          <div className="mt-0.5 flex flex-wrap gap-1">
-            {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
-            {departure && (
-              <StatusChip
-                tone="muted"
-                title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
-              >
-                en cabecera
-              </StatusChip>
-            )}
-          </div>
-        )}
-        {/* Puede ocupar dos líneas: la patente no se pierde en pantallas angostas. */}
-        <div className="text-[11px] leading-snug text-muted-foreground">
-          {details.length > 0 ? details.join(' · ') : 'sin distancia informada'}
-        </div>
-      </div>
-      <div
-        className={cn(
-          'text-right text-[15px] font-semibold tabular-nums',
-          arrival.realtime && !stale && !departure ? 'text-live' : 'text-foreground',
-        )}
-      >
-        {departure ?? (minutes === 0 ? 'llegando' : `${minutes} min`)}
-      </div>
-    </li>
+    />
   );
 }

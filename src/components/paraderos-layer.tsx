@@ -18,6 +18,7 @@ import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
+import { linesAtStop } from '@/lib/stop-lines';
 import { paraderoMarkerStyle } from '@/components/map/map-paint';
 import { PARADEROS_SHOWN_EVENT } from '@/components/map/route-network-layer';
 import type { MapActions } from '@/components/map/map-markers';
@@ -67,6 +68,7 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
       bindMapTooltip(marker, map, () => ({
         mark: { kind: 'pictogram', id: 'paradero' },
         primary: p.name ?? 'Paradero',
+        lines: linesAtStop(p.id),
         secondary: 'Paradero · ver llegadas',
         at: [p.lat, p.lng],
       }));

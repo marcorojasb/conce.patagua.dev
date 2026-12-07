@@ -12,6 +12,7 @@ import {
   PendingBanner,
   Section,
   ServiceCode,
+  ServiceSign,
   SourceLink,
   VerifiedBanner,
 } from './_components';
@@ -33,13 +34,14 @@ const ZONES: Array<[string, string, string]> = [
   ['Biobús', 'B0 (B01, B02)', 'Única unidad con micros naranjas; sin letras por sentido'],
 ];
 
-const EXAMPLES: Array<[string, string, string, string]> = [
-  ['10AN', 'Vía Láctea', '10A → Centinela', '10N → Los Bloques'],
-  ['14ZU', 'Chiguayante Sur', '14Z → Term. Collao', '14U → Los Altos'],
-  ['24MF', 'San Remo', '24M → Los Fresnos', '24F → Candelaria'],
-  ['30QE', 'Ruta Las Playas', '30Q → Higueras', '30E → Penco Chico'],
-  ['80H', 'Las Galaxias', 'sin sentido 0', '80H → Hualqui'],
-  ['B02', 'Biobús', 'B02 → Casino Marina del Sol', 'B02 → Centro Concepción'],
+type Sign = [code: string, destination: string] | null;
+const EXAMPLES: Array<[string, string, Sign, Sign]> = [
+  ['10AN', 'Vía Láctea', ['10A', 'Centinela'], ['10N', 'Los Bloques']],
+  ['14ZU', 'Chiguayante Sur', ['14Z', 'Term. Collao'], ['14U', 'Los Altos']],
+  ['24MF', 'San Remo', ['24M', 'Los Fresnos'], ['24F', 'Candelaria']],
+  ['30QE', 'Ruta Las Playas', ['30Q', 'Higueras'], ['30E', 'Penco Chico']],
+  ['80H', 'Las Galaxias', null, ['80H', 'Hualqui']],
+  ['B02', 'Biobús', ['B02', 'Casino Marina del Sol'], ['B02', 'Centro Concepción']],
 ];
 
 export default function MicrosUrbanasGranConcepcion() {
@@ -148,8 +150,11 @@ export default function MicrosUrbanasGranConcepcion() {
                 <ServiceCode>{code}</ServiceCode>
               </td>
               <td className="px-3 py-2">{company}</td>
-              <td className="px-3 py-2">{dir0}</td>
-              <td className="px-3 py-2">{dir1}</td>
+              {[dir0, dir1].map((sign, i) => (
+                <td key={i} className="px-3 py-2">
+                  {sign ? <ServiceSign code={sign[0]} destination={sign[1]} /> : <span className="text-muted-foreground">sin sentido 0</span>}
+                </td>
+              ))}
             </tr>
           ))}
         </DataTable>

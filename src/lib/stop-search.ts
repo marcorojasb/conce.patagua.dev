@@ -55,19 +55,6 @@ export function searchStops<T extends Searchable>(stops: readonly T[], query: st
   return scored.sort((a, b) => a.score - b.score || a.index - b.index).map((s) => s.stop);
 }
 
-/**
- * Letreros que se detienen en el paradero: el del sentido si pasa uno solo
- * ("10A" en una vereda, "10N" en la del frente), el de la línea si pasan los
- * dos o los sentidos no cargaron. Distingue los paraderos con el mismo nombre.
- */
-export function stopLineCodes(stopId: string, routes: readonly Pick<Route, 'code' | 'directions'>[]): string[] {
-  const codes = routes.map((route) => {
-    const serving = (route.directions ?? []).filter((d) => d.stops.some((stop) => stop.id === stopId));
-    return serving.length === 1 ? directionCode(route, serving[0].directionId) : routePillCode(route);
-  });
-  return [...new Set(codes)];
-}
-
 /** Una línea que se detiene en el paradero, como la dibujan StopRow y LineLabel. */
 export interface StopLineRef {
   routeId: string;
@@ -75,11 +62,15 @@ export interface StopLineRef {
   color: string;
   /** Destino del sentido que pasa; sin él si pasan los dos o el paradero es el final. */
   destination?: string;
+  /** El único sentido que pasa termina aquí. */
+  ends?: true;
 }
 
 /**
- * Las líneas del paradero con el mismo letrero que stopLineCodes (el del
- * sentido si pasa uno solo) y su destino, una vez cada letrero.
+ * Las líneas que se detienen en el paradero, una vez cada letrero: el del
+ * sentido si pasa uno solo ("10A" en una vereda, "10N" en la del frente, así
+ * se distinguen los paraderos con el mismo nombre) con su destino, y el de la
+ * línea si pasan los dos o los sentidos no cargaron.
  */
 export function stopLineRefs(
   stopId: string,
@@ -93,7 +84,13 @@ export function stopLineRefs(
     if (refs.has(code)) continue;
     const ends = only != null && only.stops[only.stops.length - 1]?.id === stopId;
     const destination = only && !ends ? (only.destination ?? only.headsign) : undefined;
-    refs.set(code, { routeId: route.id, code, color: route.color, ...(destination ? { destination } : {}) });
+    refs.set(code, {
+      routeId: route.id,
+      code,
+      color: route.color,
+      ...(destination ? { destination } : {}),
+      ...(ends ? { ends: true as const } : {}),
+    });
   }
   return [...refs.values()];
 }

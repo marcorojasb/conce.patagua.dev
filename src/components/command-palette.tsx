@@ -7,8 +7,8 @@ import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'r
 import { BookOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
+import { LineLabel } from '@/components/line-row';
+import { StopRowContent } from '@/components/stop-row';
 import {
   CommandDialog,
   CommandEmpty,
@@ -28,11 +28,12 @@ import {
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
-import { searchStops, stopLineCodes } from '@/lib/stop-search';
+import { searchStops, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
+import { stopCode } from '@/lib/stop-lines';
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
-import { Pictogram, TerminalPictogram } from '@/components/brand/pictogram';
+import { TerminalPictogram } from '@/components/brand/pictogram';
 import { POI_CATEGORY_ICON, POI_CATEGORY_LABEL } from '@/components/poi-detail-sheet';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -206,12 +207,13 @@ export default function CommandPalette({
                     else onSelectRoute(r.id);
                   }}
                 >
-                  <RouteBadge code={hit ? directionCode(r, hit.directionId) : routePillCode(r)} color={r.color} />
-                  {hit ? (
-                    <ToDestination destination={hit.destination ?? hit.headsign} className="font-medium" />
-                  ) : (
-                    <span className="truncate">{routeShortName(r)}</span>
-                  )}
+                  <LineLabel
+                    code={hit ? directionCode(r, hit.directionId) : routePillCode(r)}
+                    color={r.color}
+                    destination={hit ? (hit.destination ?? hit.headsign) : undefined}
+                    name={hit ? undefined : routeShortName(r)}
+                    className={hit ? 'flex-1 font-medium' : 'flex-1'}
+                  />
                   <CommandShortcut>{kindLabel(r)}</CommandShortcut>
                 </CommandItem>
               );
@@ -251,13 +253,9 @@ export default function CommandPalette({
                 }}
                 className="items-start"
               >
-                <Pictogram kind="paradero" className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
-                {/* Nombre en hasta dos líneas y debajo el código y los letreros que se detienen:
-                    los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="line-clamp-2 font-medium">{s.name}</span>
-                  <StopLines stop={s} />
-                </span>
+                {/* La fila de paradero: el código y, debajo, los letreros que se detienen.
+                    Los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
+                <StopRowContent name={s.name} code={stopCode(s.id)} lines={stopLines(s)} />
               </CommandItem>
             ))}
             {moreStops > 0 && (
@@ -299,16 +297,13 @@ export default function CommandPalette({
   );
 }
 
-/** «37477 · 10A · 11Q · 30Q»: el código del GTFS y los letreros que se detienen. */
-function StopLines({ stop }: { stop: StopWithRoutes }) {
-  const code = /^gtfs-stop-(.+)$/.exec(stop.id)?.[1];
+/** Los letreros que se detienen en el paradero, con su color y sentido. */
+function stopLines(stop: StopWithRoutes): StopLineRef[] {
   const routes = stop.routes.flatMap((id) => {
     const route = ROUTES_BY_ID.get(id);
     return route ? [route] : [];
   });
-  const parts = [...(code ? [code] : []), ...stopLineCodes(stop.id, routes)];
-  if (parts.length === 0) return null;
-  return <span className="truncate font-mono text-[11px] text-muted-foreground">{parts.join(' · ')}</span>;
+  return stopLineRefs(stop.id, routes);
 }
 
 /** La tecla y la acción a la vista; el lector de pantalla oye la frase (↑↓ y ↵ no se leen bien). */

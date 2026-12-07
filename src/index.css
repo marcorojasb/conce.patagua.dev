@@ -677,6 +677,20 @@
 .map-tooltip-electric path {
   fill: hsl(var(--popover));
 }
+/* Las líneas de un paradero: sus insignias en una fila, como la fila de
+   paradero compacta (StopRow), y «+N» si no caben. */
+.map-tooltip-lines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+}
+.map-tooltip-more {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .map-tooltip-middle {
   display: flex;
   align-items: flex-start;

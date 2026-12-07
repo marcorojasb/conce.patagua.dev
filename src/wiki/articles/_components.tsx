@@ -8,10 +8,11 @@
 
 import { createContext, Fragment, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, CircleCheck } from 'lucide-react';
+import { RouteBadge } from '@/components/route-badge';
+import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
 import { curatedRouteColor } from '@/data/route-identity';
-import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
 import { PrintEdition } from '@/wiki/print-edition';
 
@@ -142,24 +143,26 @@ export function IssueNotice({ title, children }: { title: ReactNode; children: R
 }
 
 /**
- * Código de servicio con la forma de RouteBadge del visor (mono, ancho mínimo
- * que alinea la columna). Biotrén e interurbanos llevan su color de identidad,
- * el mismo de su píldora en el visor (route-identity.ts, sin cargar el GTFS);
- * las urbanas quedan neutras.
+ * Código de servicio: la insignia del visor (RouteBadge). Biotrén e
+ * interurbanos llevan su color de identidad, el mismo de su píldora en el
+ * visor (route-identity.ts, sin cargar el GTFS); las urbanas quedan neutras,
+ * con la misma forma.
  */
 export function ServiceCode({ children }: { children: ReactNode }) {
   const color = typeof children === 'string' ? curatedRouteColor(children) : null;
+  if (color && typeof children === 'string') return <RouteBadge code={children} color={color} />;
   return (
-    <span
-      className={cn(
-        'inline-flex min-w-[3.25rem] shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums',
-        color
-          ? 'bg-[var(--route)] text-[color:var(--route-fg)] dark:bg-[var(--route-dark)] dark:text-[color:var(--route-fg-dark)]'
-          : 'bg-muted text-foreground',
-      )}
-      style={color ? routeColorVars(color) : undefined}
-    >
+    <span className="inline-flex min-w-[3.625rem] shrink-0 items-center justify-center rounded-md border border-transparent bg-muted px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-foreground">
       {children}
+    </span>
+  );
+}
+
+/** Un sentido como en el visor (fila de línea): la insignia y «a destino». */
+export function ServiceSign({ code, destination }: { code: string; destination: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <ServiceCode>{code}</ServiceCode> <ToDestination destination={destination} className="font-medium" />
     </span>
   );
 }

@@ -67,7 +67,8 @@ export function RowsSection() {
             '2. Sentido',
             <>
               «<span className="to-word">a</span> Centinela»: la «a» liviana y en gris, el destino en el peso del
-              renglón. Sin sentido, el nombre corto de la línea.
+              renglón. Si el sentido termina en ese paradero, «termina aquí» en gris. Sin sentido, el nombre corto de
+              la línea.
             </>,
           ],
           ['3. Detalle', 'Opcional, a 12 px y en gris: tipo, operador, distancia o de dónde sale el dato.'],
@@ -106,9 +107,22 @@ export function RowsSection() {
               }
               onClick={() => {}}
             />
+            <LineRow
+              code="30E"
+              color="#0d7215"
+              ends
+              detail={<Detail>Ruta Las Playas</Detail>}
+              trailing={
+                <>
+                  <StatusDot on label="Operando ahora" />
+                  {chevron}
+                </>
+              }
+              onClick={() => {}}
+            />
           </List>
         </Sample>
-        <Sample label="Con tiempo real: las llegadas del paradero. En vivo en verde; sin GPS, con «~».">
+        <Sample label="Con tiempo real o con horario: las llegadas y las próximas pasadas del paradero. En vivo en verde; sin GPS, con «~».">
           <List>
             <LineRow code="10A" color="#b10086" destination="Centinela" detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
             <LineRow code="30Q" color="#0d7215" destination="Penco Chico" detail="estimada por la fuente" arrival={{ minutes: 7, live: false }} />
@@ -130,7 +144,7 @@ export function RowsSection() {
         items={[
           ['1. Pictograma', 'Lo que es: paradero, estación del Biotrén o terminal. En gris, a 16 px.'],
           ['2. Nombre', 'Como lo trae la fuente pero sin mayúsculas sostenidas, a 14 px y en peso medio. Se corta al final.'],
-          ['3. Código y distancia', '«P37477 · 250 m · 4 min a pie», en línea recta. El código en mono.'],
+          ['3. Código y distancia', '«37477 · 250 m · 4 min a pie», en línea recta. El código en mono; sin ubicación, solo el código.'],
           [
             '4. Líneas',
             'Compacta: las insignias pequeñas en un renglón, hasta 6 y «+N». Completa: una línea por renglón con su sentido y, si hay, su llegada.',
@@ -138,15 +152,15 @@ export function RowsSection() {
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Compacta: paraderos cerca de un lugar, Cerca de ti y el buscador.">
+        <Sample label="Compacta: Cerca de ti y el buscador. En el globo del mapa, las mismas insignias bajo el nombre.">
           <List>
-            <StopRow name="Av. Collao esq Chiloé" code="P37477" meters={247} lines={COLLAO} onClick={() => {}} />
-            <StopRow name="Av. Collao esq Las Golondrinas" code="P37481" meters={430} lines={MANY} onClick={() => {}} />
+            <StopRow name="Av. Collao esq Chiloé" code="37477" meters={247} lines={COLLAO} onClick={() => {}} />
+            <StopRow name="Av. Collao esq Las Golondrinas" code="37481" meters={430} lines={MANY} onClick={() => {}} />
           </List>
         </Sample>
-        <Sample label="Completa, con tiempo real: el paradero más cercano en Cerca de ti.">
+        <Sample label="Completa, con tiempo real: cuando importa hacia dónde va cada línea y cuándo pasa (paraderos cerca de un lugar).">
           <List>
-            <StopRow name="Av. Collao esq Chiloé" code="P37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
+            <StopRow name="Av. Collao esq Chiloé" code="37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
           </List>
         </Sample>
         <Sample label="Estación y sin distancia: paso del planificador, resultado del buscador.">
@@ -177,7 +191,7 @@ export function RowsSection() {
       </ul>
       <div className="dark rounded-md border bg-background px-3 py-1 text-foreground">
         <List>
-          <StopRow name="Av. Collao esq Chiloé" code="P37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
+          <StopRow name="Av. Collao esq Chiloé" code="37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
           <LineRow code="10A" color="#b10086" destination="Centinela" detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
         </List>
       </div>
@@ -186,15 +200,21 @@ export function RowsSection() {
       <h3 className="pt-2 text-[14px] font-semibold">Dónde va cada una</h3>
       <DataTable columns={['Lugar', 'Fila']}>
         {[
-          ['Ficha del paradero', 'Línea con llegada (en vivo) y línea con sentido, detalle y chevron (recorridos que pasan).'],
-          ['Ficha del recorrido', 'Línea con sentido en el selector; paraderos del recorrido con nombre y código.'],
+          [
+            'Ficha del paradero',
+            'Recorridos que pasan: línea con sentido (o «termina aquí»), tipo y operador, y chevron. Llegadas en vivo, próximas pasadas y últimas de hoy: línea con sentido, detalle y la hora a la derecha.',
+          ],
+          [
+            'Ficha del recorrido',
+            'El sentido como insignia y «a destino», en el selector, la lista de paraderos y los horarios. La lista de paraderos es un trazado propio, sin insignias: casi todos combinan con otras líneas y las insignias en cada uno tapaban el orden.',
+          ],
           ['Ficha de un lugar', 'Paradero compacto con distancia; después, línea sin sentido con tipo y distancia.'],
-          ['Cerca de ti', 'Paradero compacto con distancia; el más cercano, completo con tiempo real.'],
-          ['Buscador', 'Línea compacta (insignia y sentido o nombre); paradero compacto sin distancia.'],
-          ['Planificador', 'Paradero de subida y de bajada; línea compacta con sentido en cada tramo.'],
-          ['Globo del mapa', 'La misma anatomía en una fila: insignia y «a destino», o pictograma y nombre del paradero.'],
-          ['Imágenes para compartir', 'La misma anatomía dibujada: insignia y «a destino», una línea por renglón.'],
-          ['Wiki', 'Línea compacta dentro del texto o de una tabla.'],
+          ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
+          ['Buscador', 'Línea compacta (insignia y sentido o nombre); paradero compacto con código e insignias, sin distancia.'],
+          ['Planificador', 'Cada viaje es una fila de línea: insignia, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],
+          ['Globo del mapa', 'Micro: insignia y «a destino». Paradero: pictograma y nombre, y debajo las insignias de sus líneas, hasta 6 y «+N».'],
+          ['Imágenes para compartir', 'La misma anatomía dibujada: insignia y «a destino» o «termina aquí», una línea por renglón.'],
+          ['Wiki', 'Los códigos con la insignia del visor; un sentido, con insignia y «a destino» (Micros urbanas, «Cómo se nombran»).'],
         ].map(([place, row]) => (
           <tr key={place}>
             <td className="px-3 py-2 font-medium">{place}</td>
