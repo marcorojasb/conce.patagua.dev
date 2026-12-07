@@ -1,5 +1,5 @@
 // Ruta relativa con extensión: scripts/validate-map-links.ts carga este archivo con Node, sin el alias "@/".
-import { BUS_LINES, INTERURBAN_NETWORKS, type BusLine } from '../data/bus-lines.ts';
+import { BADGE_NAME_BY_ROUTE, BADGE_NAMES, BUS_LINES, INTERURBAN_NETWORKS, type BusLine } from '../data/bus-lines.ts';
 import { routeCodeKey } from './route-code-key.ts';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
@@ -212,6 +212,33 @@ export const ROUTE_MODE_LABEL: Record<RouteMode, string> = { micro: 'Micro', int
 export function routeMode(route: Pick<Route, 'type' | 'network'>): RouteMode {
   if (route.type === 'biotren') return 'biotren';
   return isInterurban(route) ? 'interurbano' : 'micro';
+}
+
+/**
+ * Nombre de la línea que va bajo el código en la insignia, como lo dice la
+ * gente y la micro: urbanas, su empresa ("San Remo" en la 24M, "Vía Láctea"
+ * en la 10A; en la 50, la del letrero de cada recorrido), con los ajustes a
+ * mano de BADGE_NAMES ("Cóndor", no "Buses Cóndor"); interurbanos, su
+ * corredor ("Santa Juana", "Lota", "Tomé"; la 411, "Tomé – Dichato");
+ * Biotrén, "Biotrén". undefined si no se sabe (una urbana sin empresa en la
+ * tabla ni en el letrero).
+ */
+export function routeLineName(route: Pick<Route, 'code' | 'type' | 'operator' | 'network'>): string | undefined {
+  if (route.type === 'biotren') return 'Biotrén';
+  const own = BADGE_NAME_BY_ROUTE[routeCodeKey(route.code)];
+  if (own) return own;
+  if (isInterurban(route)) {
+    const corridor = INTERURBAN_NETWORKS.find((c) => c.network === route.network);
+    return corridor?.name ?? route.network?.replace(/^Interurbano\s+/, '');
+  }
+  const line = curatedLine(lineFamily(route.code));
+  const name =
+    line && !line.operatorPerRoute
+      ? line.name
+      : route.operator && route.operator !== 'Operador sin confirmar'
+        ? route.operator
+        : undefined;
+  return name && (BADGE_NAMES[name] ?? name);
 }
 
 /**

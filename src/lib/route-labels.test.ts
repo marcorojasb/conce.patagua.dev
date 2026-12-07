@@ -17,11 +17,12 @@ import {
   routeMatchScore,
   routeDirectionsLabel,
   routeGroupContext,
+  routeLineName,
   routePillCode,
   routeShortName,
   searchGroups,
 } from '@/lib/route-labels';
-import { BUS_LINES, interurbanOperator } from '@/data/bus-lines';
+import { BADGE_NAME_BY_ROUTE, BADGE_NAMES, BUS_LINES, interurbanOperator } from '@/data/bus-lines';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -335,6 +336,42 @@ describe('lineOperatorName', () => {
     // Interurbanos y líneas fuera de la tabla: el del letrero (o ninguno).
     expect(lineOperatorName('401', undefined)).toBeUndefined();
     expect(lineOperatorName('57YP', 'Denavi Sur')).toBe('Denavi Sur');
+  });
+});
+
+describe('routeLineName', () => {
+  const urban = (code: string, operator: string) => ({ code, type: 'micro' as const, operator, network: 'GTFS Gran Concepción' });
+  it('el nombre de la línea bajo el código: la empresa, el corredor o Biotrén', () => {
+    expect(routeLineName(urban('24MF', 'San Remo'))).toBe('San Remo');
+    // Sin «Buses», salvo donde separa dos líneas (22 de la 23, 32 de la 31).
+    expect(routeLineName(urban('65DQ', 'Buses Condor'))).toBe('Cóndor');
+    expect(routeLineName(urban('18PY', 'Buses Palomares'))).toBe('Palomares');
+    expect(routeLineName(urban('22XE', 'Buses San Pedro'))).toBe('Buses San Pedro');
+    expect(routeLineName(urban('23AQ', 'San Pedro del Mar'))).toBe('San Pedro del Mar');
+    expect(routeLineName(urban('31DF', 'Ruta del Mar'))).toBe('Ruta del Mar');
+    expect(routeLineName(urban('32EG', 'Ruta del Mar'))).toBe('Buses Ruta del Mar');
+    expect(routeLineName(urban('17AW', 'Expresos Chiguayante'))).toBe('Expreso Chiguayante');
+    // La 50 junta dos empresas: la de cada recorrido.
+    expect(routeLineName(urban('50YP', 'Denavi Sur'))).toBe('Denavi Sur');
+    expect(routeLineName(urban('50SU', 'Buses Campanil'))).toBe('Campanil');
+    expect(routeLineName({ code: '201', type: 'micro', operator: 'Transportes Santa Juana', network: 'Interurbano Santa Juana' })).toBe('Santa Juana');
+    expect(routeLineName({ code: '302', type: 'micro', operator: 'Operador sin confirmar', network: 'Interurbano Lota' })).toBe('Lota');
+    expect(routeLineName({ code: '401', type: 'micro', operator: 'Transportes Tomé', network: 'Interurbano Tomé' })).toBe('Tomé');
+    // La 411 es del corredor de Tomé y termina en Dichato.
+    expect(routeLineName({ code: '411', type: 'micro', operator: 'Transportes Tomé', network: 'Interurbano Tomé' })).toBe('Tomé – Dichato');
+    expect(routeLineName({ code: 'L1', type: 'biotren', operator: 'EFE Sur · Biotrén' })).toBe('Biotrén');
+    // Sin empresa conocida, sin nombre (no «Operador sin confirmar» en la insignia).
+    expect(routeLineName(urban('99X', 'Operador sin confirmar'))).toBeUndefined();
+  });
+
+  it('toda línea del GTFS tiene nombre', () => {
+    for (const r of GTFS) expect(routeLineName({ ...r, type: 'micro' }), r.code).toBeTruthy();
+  });
+
+  it('cada ajuste a mano corresponde a una línea o empresa que existe', () => {
+    const names = new Set(GTFS.map((r) => lineOperatorName(r.code, r.operator) ?? r.operator));
+    for (const name of Object.keys(BADGE_NAMES)) expect(names, name).toContain(name);
+    for (const code of Object.keys(BADGE_NAME_BY_ROUTE)) expect(GTFS.some((r) => r.code === code), code).toBe(true);
   });
 });
 

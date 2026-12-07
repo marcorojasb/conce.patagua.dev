@@ -145,7 +145,7 @@ export default function Privacidad() {
           />
         </DataTable>
         <p>
-          Las letras del sitio (Inter y JetBrains Mono) salen del mismo conce.patagua.dev: el navegador no se las pide a
+          Las letras del sitio (Inter, JetBrains Mono y Roboto Condensed) salen del mismo conce.patagua.dev: el navegador no se las pide a
           Google.
         </p>
       </Section>

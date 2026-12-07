@@ -752,8 +752,9 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
-  // La fila de línea separa la insignia y el sentido con un espacio que se lee: «201 a Concepción…» (no «a Santa Juana»).
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 a Concepción/ }).first();
+  // La fila de línea separa la insignia (código y nombre de la línea) y el sentido con un espacio que se lee:
+  // «201 Santa Juana a Concepción…» (no «a Santa Juana»).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 Santa Juana a Concepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
@@ -1847,6 +1848,67 @@ step('S22 ⌘K en un teléfono horizontal: la paleta no pasa del borde de abajo'
     if (!box.scrolls) fail('Palette list on an 844×390 phone does not scroll: it was not shortened to fit.');
   }),
 );
+
+// Todos los nombres de línea que puede llevar una insignia (routeLineName), más el del Biotrén.
+const { routeLineName } = await import('../src/lib/route-labels.ts');
+const LINE_NAMES = [
+  ...new Set([
+    'Biotrén',
+    ...GTFS_BUS_ROUTES.map((r) => routeLineName({ code: r.ref, type: 'bus', operator: r.operator, network: r.network })),
+  ]),
+].filter((name): name is string => !!name);
+
+/**
+ * Pone cada nombre de línea en una copia de la insignia real de `sample` (la
+ * letra y el CSS del visor, en la misma fila) y devuelve los que se cortan o
+ * pasan de `maxLines` renglones, y el ancho de la insignia.
+ */
+async function lineNamesThatDoNotFit(sample: Locator, maxLines: number): Promise<{ wrong: string[]; width: number }> {
+  return sample.evaluate(
+    async (span, { names, maxLines }) => {
+      // Con la letra de respaldo (más ancha) mientras carga, la medida no sirve.
+      await document.fonts.load('500 11px "Roboto Condensed"');
+      const badge = span.parentElement as HTMLElement;
+      const wrong: string[] = [];
+      for (const name of names) {
+        const copy = badge.cloneNode(true) as HTMLElement;
+        const text = copy.querySelector<HTMLElement>('[data-line-name]') as HTMLElement;
+        text.textContent = name;
+        badge.after(copy);
+        const lines = Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight));
+        const clipped = copy.scrollWidth > copy.clientWidth || copy.scrollHeight > copy.clientHeight;
+        if (clipped || lines > maxLines) wrong.push(`${name} (${lines} renglones${clipped ? ', cortado' : ''})`);
+        copy.remove();
+      }
+      return { wrong, width: Math.round(badge.getBoundingClientRect().width) };
+    },
+    { names: LINE_NAMES, maxLines },
+  );
+}
+
+step('S23 insignia con el nombre de la línea: cada nombre cabe entero; dos pisos en las fichas, un renglón en el buscador del computador', async () => {
+  if (LINE_NAMES.length < 30) fail(`Expected every line name, got ${LINE_NAMES.length}.`);
+  // La ficha mide 380 px en el computador y el ancho de la pantalla en el teléfono: fila angosta, dos pisos de 4,25 rem.
+  for (const mobile of [false, true]) {
+    await withSession({ mobile, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
+      const sample = page.locator('section[aria-label="Recorridos que pasan"] [data-line-name]').first();
+      await visible(sample, `named badge in "Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`);
+      const { wrong, width } = await lineNamesThatDoNotFit(sample, 2);
+      if (width !== 68) fail(`Named badge in the ${mobile ? 'phone' : 'desktop'} stop sheet is ${width} px wide (expected the 68 px two-floor form).`);
+      if (wrong.length) fail(`Line names that do not fit the two-floor badge (${mobile ? 'phone' : 'desktop'}): ${wrong.join(' | ')}`);
+    });
+  }
+  // En el buscador del computador la fila pasa de 28 rem: un renglón de 6,5 rem.
+  await withSession({ url: '/' }, async ({ page }) => {
+    await openPalette(page);
+    await page.getByPlaceholder(UI.searchPlaceholder).fill('24');
+    const sample = page.locator('[cmdk-item] [data-line-name]').first();
+    await visible(sample, 'named badge in the desktop palette');
+    const { wrong, width } = await lineNamesThatDoNotFit(sample, 1);
+    if (width !== 104) fail(`Named badge in the desktop palette is ${width} px wide (expected the 104 px one-line form).`);
+    if (wrong.length) fail(`Line names that do not fit the one-line badge: ${wrong.join(' | ')}`);
+  });
+});
 
 step('N4 elegir origen/destino: barra en el punto que se elige, cancelar, cerrar, captura y paso a B', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
@@ -4072,7 +4134,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S23 (S14d festivo), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
