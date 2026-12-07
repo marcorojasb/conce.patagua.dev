@@ -4,6 +4,7 @@
 // tienen GTFS: solo pins en src/data/interurban-corridors.ts.
 
 import { ArticleSummary, CollapsibleSection, DataTable, Section, SourceLink } from './_components';
+import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 export default function RecorridosInterurbanos() {
@@ -39,6 +40,19 @@ export default function RecorridosInterurbanos() {
           </>,
         ]}
       />
+
+      <Section title="Plano esquemático">
+        <p>
+          Los interurbanos del GTFS (201, 302 y 304, y la red a Tomé) por los lugares donde pasan, en un afiche para ver o imprimir. Con el Biotrén y las micros urbanas, en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+            plano de la red
+          </a>
+          .
+        </p>
+        <div className="max-w-[260px]">
+          <DiagramCard view="interurbanos" caption={false} />
+        </div>
+      </Section>
 
       <Section title="Servicios">
         <DataTable columns={['Servicio', 'Ruta', 'Operador', 'Ficha y mapa']}>

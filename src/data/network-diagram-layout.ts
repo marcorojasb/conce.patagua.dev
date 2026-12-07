@@ -35,6 +35,12 @@ export interface DiagramNodeLayout extends DiagramPlace {
   label: LabelSide;
   /** Corrimiento del rótulo, en unidades, cuando el lado solo no alcanza. */
   labelOffset?: GridPoint;
+  /**
+   * Lado del rótulo en el plano de un solo medio, si no es `label`: ahí el
+   * lugar se nombra solo (en la red lo nombra su estación) y lo que lo rodea
+   * cambia.
+   */
+  labelIn?: Partial<Record<'biotren' | 'urbanos' | 'interurbanos', LabelSide>>;
   /** Rótulo suelto en este punto (centrado), lejos de los tramos que salen del lugar. */
   labelAt?: GridPoint;
   /** Cruce sin rótulo ni disco: solo junta tramos. */
@@ -90,7 +96,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   },
   // Lorenzo Arenas y Hualpén quedan al poniente de la línea del tren, como
   // las calles por donde pasan las micros (Colón en Hualpén, 21 de Mayo).
-  { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [28, 49], label: 'e' },
+  { id: 'lorenzo-arenas', name: 'Lorenzo\nArenas', at: [-36.8093, -73.0722], radius: 300, xy: [28, 49], label: 'e' },
   { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [24, 45], label: 's' },
   { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [60, 58], label: 'n' },
   { id: 'camino-penco', name: 'Camino a Penco', at: [-36.793, -73.0252], radius: 350, xy: [56, 52], label: 'e', junction: true },
@@ -102,7 +108,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [42, 45], label: 'sw' },
   { id: 'aeropuerto', name: 'Aeropuerto\nCarriel Sur', at: [-36.779, -73.059], radius: 350, xy: [46, 41], label: 'n' },
   // Talcahuano y Hualpén
-  { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e' },
+  { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e', labelIn: { urbanos: 'nw' } },
   { id: 'higueras', name: 'Higueras', at: [-36.741, -73.099], radius: 400, xy: [33, 36], label: 'e' },
   { id: 'talcahuano', name: 'Talcahuano', at: [-36.716, -73.113], radius: 500, xy: [33, 29], label: 'e' },
   { id: 'san-vicente', name: 'San Vicente', at: [-36.721, -73.135], radius: 600, xy: [24, 27], label: 'n' },
@@ -117,16 +123,16 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Chiguayante y Hualqui
   // Pedro de Valdivia va pegada a la línea del tren por el oriente y la cruza
   // en Chiguayante: de ahí a La Leonera las micros van entre la línea y el río.
-  { id: 'chiguayante', name: 'Chiguayante', at: [-36.917, -73.0285], radius: 500, xy: [37, 77], label: 'e' },
-  { id: 'leonera', name: 'La Leonera', at: [-36.95, -73.013], radius: 500, xy: [37, 85], label: 'e' },
+  { id: 'chiguayante', name: 'Chiguayante', at: [-36.917, -73.0285], radius: 500, xy: [37, 77], label: 'e', labelIn: { urbanos: 'se' } },
+  { id: 'leonera', name: 'La Leonera', at: [-36.95, -73.013], radius: 500, xy: [37, 85], label: 'e', labelIn: { urbanos: 'ne' } },
   { id: 'hualqui', name: 'Hualqui', at: [-36.974, -72.933], radius: 800, xy: [53, 90], label: 'e' },
   // San Pedro de la Paz
   { id: 'san-pedro', name: 'San Pedro\nde la Paz', at: [-36.8392, -73.0905], radius: 350, xy: [29, 64], label: 's', labelAt: [26.4, 67] },
-  { id: 'diagonal', name: 'Diagonal Bío-Bío', at: [-36.837, -73.117], radius: 400, xy: [22, 64], label: 's' },
+  { id: 'diagonal', name: 'Diagonal Bío-Bío', at: [-36.837, -73.117], radius: 400, xy: [22, 64], label: 's', labelIn: { urbanos: 'n', interurbanos: 'w' } },
   { id: 'michaihue', name: 'Michaihue', at: [-36.844, -73.142], radius: 600, xy: [9, 64], label: 'n' },
   { id: 'san-pedro-costa', name: 'San Pedro\nde la Costa', at: [-36.856, -73.13], radius: 500, xy: [20, 71], label: 'se' },
   // Ruta 160
-  { id: 'lomas-coloradas', name: 'Lomas Coloradas', at: [-36.882, -73.139], radius: 600, xy: [20, 75.5], label: 'e' },
+  { id: 'lomas-coloradas', name: 'Lomas Coloradas', at: [-36.882, -73.139], radius: 600, xy: [20, 75.5], label: 'e', labelIn: { interurbanos: 'w' } },
   { id: 'coronel', name: 'Coronel', at: [-37.025, -73.15], radius: 1200, xy: [20, 98.5], label: 'e' },
   { id: 'lota', name: 'Lota', at: [-37.088, -73.16], radius: 1200, xy: [20, 106], label: 'w' },
   // Camino a Santa Juana: el 201 va por la Ruta de la Madera, por la orilla
@@ -326,9 +332,10 @@ export const WATER: WaterLayout = {
  * pasan): rótulos en cursiva gris, sin disco. `anchor` como en SVG; sin él,
  * centrado.
  */
-export const LANDMARKS: ReadonlyArray<{ text: string; xy: GridPoint; anchor?: 'start' | 'middle' }> = [
+export const LANDMARKS: ReadonlyArray<{ text: string; xy: GridPoint; anchor?: 'start' | 'middle'; near?: string }> = [
   // El terminal de buses interurbanos queda en Collao, junto al estadio.
-  { text: 'Terminal de buses', xy: [62.4, 56.3], anchor: 'start' },
+  // Junto a Collao: en el plano del Biotrén, sin micros, no va.
+  { text: 'Terminal de buses', xy: [62.4, 56.3], anchor: 'start', near: 'collao' },
   { text: 'Universidad de\nConcepción', xy: [56.6, 64.6] },
   { text: 'Península\nde Tumbes', xy: [29.5, 19] },
   { text: 'Península\nde Hualpén', xy: [13.5, 50.5] },

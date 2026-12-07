@@ -20,6 +20,7 @@ import {
   Timeline,
   VerifiedBanner,
 } from './_components';
+import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
@@ -114,6 +115,19 @@ export default function Biotren() {
           },
         ]}
       />
+
+      <Section title="Plano esquemático">
+        <p>
+          Las dos líneas con todas sus estaciones, sobre la costa y el río, en un afiche para ver o imprimir. Con las micros y los interurbanos, en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+            plano de la red
+          </a>
+          .
+        </p>
+        <div className="max-w-[260px]">
+          <DiagramCard view="biotren" caption={false} />
+        </div>
+      </Section>
 
       <Section title="Horario oficial y trenes en el mapa">
         <p>

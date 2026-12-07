@@ -7,10 +7,10 @@ import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
 import { networkDiagramParts } from '@/lib/network-diagram-edges';
 import { BRAND_COLORS } from './isotipo';
-import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramScene, networkDiagramSvg, type DiagramBox } from './network-diagram';
+import { DIAGRAM_MIN_TEXT, DIAGRAM_VIEWS, diagramFiles, networkDiagramScene, networkDiagramSvg, type DiagramBox, type DiagramView } from './network-diagram';
 import { WORDMARK_CONCE } from './wordmark';
 
-const scene = networkDiagramScene(NETWORK_DIAGRAM);
+const VIEWS = Object.keys(DIAGRAM_VIEWS) as DiagramView[];
 
 describe('plano esquemático de la red: datos', () => {
   it('el generado es lo que sale hoy del GTFS (si no: npm run diagram:build)', () => {
@@ -30,13 +30,34 @@ describe('plano esquemático de la red: datos', () => {
     for (const name of [...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]) expect(BIOTREN_STATIONS[name], name).toBeDefined();
   });
 
-  it('public/plano tiene el SVG de los datos de hoy (si no: npm run diagram:build)', () => {
-    const file = readFileSync(join(process.cwd(), 'public', NETWORK_DIAGRAM_FILES.svg), 'utf8');
-    expect(file).toBe(networkDiagramSvg(NETWORK_DIAGRAM) + '\n');
+  it.each(VIEWS)('public/plano tiene el SVG de los datos de hoy: %s (si no: npm run diagram:build)', (view) => {
+    const file = readFileSync(join(process.cwd(), 'public', diagramFiles(view).svg), 'utf8');
+    expect(file).toBe(networkDiagramSvg(NETWORK_DIAGRAM, view) + '\n');
   });
 });
 
-describe('plano esquemático de la red: dibujo', () => {
+describe('planos por medio de transporte: cada uno muestra solo lo suyo', () => {
+  const whats = (view: DiagramView) => new Set(networkDiagramScene(NETWORK_DIAGRAM, view).strokes.map((s) => s.what.split(' ')[0]));
+  it('Biotrén: las dos líneas, sin micros ni interurbanos', () => {
+    const w = whats('biotren');
+    expect(w.has('Biotrén')).toBe(true);
+    for (const other of ['tramo', 'interurbano', 'combinación', 'rótulo']) expect(w.has(other), other).toBe(false);
+  });
+  it('micros urbanas: los tramos, sin Biotrén ni interurbanos', () => {
+    const w = whats('urbanos');
+    expect(w.has('tramo')).toBe(true);
+    for (const other of ['Biotrén', 'interurbano', 'combinación']) expect(w.has(other), other).toBe(false);
+  });
+  it('interurbanos: sus líneas, sin Biotrén ni micros urbanas', () => {
+    const w = whats('interurbanos');
+    expect(w.has('interurbano')).toBe(true);
+    for (const other of ['Biotrén', 'tramo', 'combinación']) expect(w.has(other), other).toBe(false);
+  });
+});
+
+describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
+  const scene = networkDiagramScene(NETWORK_DIAGRAM, view);
+
   it('todos los trazos van a 0, 45 o 90 grados', () => {
     for (const stroke of scene.strokes) {
       for (let i = 1; i < stroke.points.length; i++) {
@@ -106,8 +127,9 @@ describe('plano esquemático de la red: dibujo', () => {
       side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 ? 0 : Math.min(near(a, c, d), near(b, c, d), near(c, a, b), near(d, a, b));
     const hits: string[] = [];
     for (const { edge, text } of STREET_LABELS) {
+      // Cada plano nombra solo las calles de lo que dibuja.
       const label = scene.strokes.find((s) => s.what === `rótulo ${text}`);
-      expect(label, text).toBeDefined();
+      if (view === 'red') expect(label, text).toBeDefined();
       if (!label) continue;
       const [a, b] = label.points;
       for (const stroke of scene.strokes) {
@@ -121,15 +143,15 @@ describe('plano esquemático de la red: dibujo', () => {
   });
 
   it(`ningún texto bajo ${DIAGRAM_MIN_TEXT} puntos (11 px con el plano a 820 px de ancho)`, () => {
-    const sizes = [...networkDiagramSvg(NETWORK_DIAGRAM).matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const sizes = [...networkDiagramSvg(NETWORK_DIAGRAM, view).matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
     expect(sizes.length).toBeGreaterThan(50);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(DIAGRAM_MIN_TEXT);
   });
 
   it('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa', () => {
-    const svg = networkDiagramSvg(NETWORK_DIAGRAM);
+    const svg = networkDiagramSvg(NETWORK_DIAGRAM, view);
     expect(svg).toContain('Visor ciudadano');
-    expect(svg).toContain('Fuente: GTFS oficial de la DTPR');
+    expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS oficial de la DTPR');
     expect(svg).toContain('OpenStreetMap');
     expect(svg).toContain(WORDMARK_CONCE.d);
     for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());
