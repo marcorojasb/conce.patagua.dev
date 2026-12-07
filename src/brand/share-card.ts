@@ -1,5 +1,5 @@
 // Piezas para compartir en redes (manual: /wiki/sistema-grafico-piezas): la
-// pieza de una línea y el aviso, dibujadas en un lienzo de 1080 px de ancho
+// pieza de una línea, la de un paradero y el aviso, dibujadas en un lienzo de 1080 px de ancho
 // con la marca, la letra y los colores del visor. Lo que toda pieza cumple, y
 // prueba share-card.test.ts: el logotipo y «Visor ciudadano» arriba, la
 // fuente abajo (sin fuente no se dibuja), y ningún texto bajo 34 px, unos
@@ -13,6 +13,7 @@
 // los colores del mapa base claro; cuando va, la fuente suma
 // «mapa © OpenStreetMap».
 
+import encodeQR from 'qr';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
@@ -75,7 +76,30 @@ export interface NoticeShareCard {
   source: string;
 }
 
-export type ShareCard = LineShareCard | NoticeShareCard;
+export interface StopShareLine extends ShareLine {
+  /** Hacia dónde sigue desde el paradero. */
+  destination?: string;
+  /** El sentido termina en este paradero. */
+  ends?: boolean;
+  /** Nombre del recorrido, para el que no tiene sentidos (Biotrén): va sin flecha. */
+  name?: string;
+}
+
+export interface StopShareCard {
+  kind: 'paradero';
+  /** Estación del Biotrén en vez de paradero de micros. */
+  station?: boolean;
+  /** Código del paradero en el GTFS («37506»); las estaciones no tienen. */
+  code?: string;
+  name: string;
+  /** Una por línea y sentido que se detiene aquí, en el orden de la pieza. */
+  lines: StopShareLine[];
+  /** La ficha en el visor, sin «https://»: el QR lleva la dirección entera. */
+  link: string;
+  source: string;
+}
+
+export type ShareCard = LineShareCard | NoticeShareCard | StopShareCard;
 
 /** [lat, lng] */
 export type SharePoint = readonly [number, number];
@@ -100,6 +124,10 @@ export interface ShareGeography {
 /** Lo que cubrió el mapa de la pieza, [sur, oeste, norte, este], y si llevó geografía. */
 export interface ShareCardLayout {
   map?: { bounds: readonly [number, number, number, number]; geography: boolean };
+  /** Dónde quedó el QR de la pieza de un paradero, en px del lienzo, y sus módulos por lado. */
+  qr?: { x: number; y: number; size: number; modules: number };
+  /** Cómo cupieron las líneas del paradero: con destino en una o dos columnas, o solo insignias. */
+  stopLines?: { mode: 'rows' | 'columns' | 'badges'; shown: number };
 }
 
 const W = SHARE_WIDTH;
@@ -705,6 +733,190 @@ function paintNoticeBody(ctx: Ctx, card: NoticeShareCard, top: number, bottom: n
   for (const lines of blocks) y += fillLines(ctx, lines, PAD, y, 58) + 18;
 }
 
+// ── Pieza de un paradero ───────────────────────────────────────────────────
+// Para compartir o imprimir: el nombre, las líneas que se detienen y un QR a
+// la ficha del paradero en el visor, que es la que dice cuándo pasan. Nada que
+// cambie con el día (horas, frecuencias) ni que salga del programa
+// (accesibilidad, eléctricas). No imita el letrero de paradero: papel blanco,
+// la marca del visor arriba, el código chico en mono y ninguna placa de color.
+
+/** Lado del QR, en px del lienzo: el módulo se redondea a px enteros. */
+const QR_TARGET = 252;
+
+/** Módulos del QR, `true` el oscuro, sin el margen (que pone la pieza). Corrección media (15 %). */
+export function shareQrModules(url: string): boolean[][] {
+  return encodeQR(url, 'raw', { ecc: 'medium', border: 1 })
+    .slice(1, -1)
+    .map((row) => row.slice(1, -1));
+}
+
+/** QR en tinta sobre el papel, un rectángulo por tramo de módulos oscuros seguidos. */
+function paintQr(ctx: Ctx, modules: boolean[][], x: number, y: number, unit: number): void {
+  ctx.fillStyle = INK;
+  modules.forEach((row, r) => {
+    let c = 0;
+    while (c < row.length) {
+      if (!row[c]) {
+        c++;
+        continue;
+      }
+      const start = c;
+      while (c < row.length && row[c]) c++;
+      ctx.fillRect(x + start * unit, y + r * unit, (c - start) * unit, unit);
+    }
+  });
+}
+
+/** Flecha «hacia», como en la ficha del paradero: `size` px de lado, centrada en `cy`. */
+function paintArrow(ctx: Ctx, x: number, cy: number, size: number): void {
+  const k = size / 24;
+  ctx.save();
+  ctx.translate(x, cy - size / 2);
+  ctx.scale(k, k);
+  ctx.strokeStyle = MUTED;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M5 12h14M12 5l7 7-7 7'));
+  ctx.restore();
+}
+
+function badgeWidth(ctx: Ctx, code: string, height: number, size: number): number {
+  setFont(ctx, size, 500, MONO);
+  return Math.max(ctx.measureText(code).width + Math.round(height * 0.28) * 2, height * 1.6);
+}
+
+/** Insignia y, a su derecha desde `textX`, la flecha y el destino o «termina aquí». */
+function paintStopRow(ctx: Ctx, line: StopShareLine, x: number, textX: number, right: number, y: number, h: number, badge: number, text: number): void {
+  const measure = (s: string) => ctx.measureText(s).width;
+  paintBadge(ctx, line, x, y, h, badge);
+  const cy = y + h / 2;
+  ctx.textBaseline = 'middle';
+  if (line.ends) {
+    setFont(ctx, text, 400);
+    ctx.fillStyle = MUTED;
+    ctx.fillText(ellipsize(measure, 'termina aquí', right - textX), textX, cy);
+  } else if (line.destination) {
+    const arrow = Math.round(text * 0.85);
+    paintArrow(ctx, textX, cy, arrow);
+    setFont(ctx, text, 600);
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(measure, line.destination, right - textX - arrow - 12), textX + arrow + 12, cy);
+  } else if (line.name) {
+    setFont(ctx, text, 600);
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(measure, line.name, right - textX), textX, cy);
+  }
+  ctx.textBaseline = 'top';
+}
+
+/**
+ * Las líneas en el alto que queda: con su destino en una columna si caben,
+ * en dos si no, y si tampoco, solo las insignias en filas, con «+N» para las
+ * que no entran.
+ */
+function paintStopLines(ctx: Ctx, lines: StopShareLine[], top: number, height: number): NonNullable<ShareCardLayout['stopLines']> {
+  const left = PAD;
+  const right = W - PAD;
+  const fit = (row: number, gap: number) => Math.max(0, Math.floor((height + gap) / (row + gap)));
+
+  const rows = fit(64, 16);
+  if (lines.length <= rows) {
+    const textX = left + Math.max(...lines.map((l) => badgeWidth(ctx, l.code, 64, 38))) + 24;
+    lines.forEach((line, i) => paintStopRow(ctx, line, left, textX, right, top + i * 80, 64, 38, 42));
+    return { mode: 'rows', shown: lines.length };
+  }
+
+  const perColumn = fit(56, 14);
+  if (lines.length <= perColumn * 2) {
+    const gap = 40;
+    const colW = (right - left - gap) / 2;
+    const textX = Math.max(...lines.map((l) => badgeWidth(ctx, l.code, 56, 34))) + 16;
+    const inFirst = Math.ceil(lines.length / 2);
+    lines.forEach((line, i) => {
+      const col = i < inFirst ? 0 : 1;
+      const x = left + col * (colW + gap);
+      paintStopRow(ctx, line, x, x + textX, x + colW, top + (i - col * inFirst) * 70, 56, 34, 36);
+    });
+    return { mode: 'columns', shown: lines.length };
+  }
+
+  // Solo insignias: las que caben en las filas que hay; si sobran, «+N» al final.
+  const h = 64;
+  const gap = 14;
+  const maxRows = fit(h, gap);
+  const codes = [...new Map(lines.map((l) => [l.code, l])).values()];
+  const placed: Array<{ line: ShareLine; x: number; row: number; w: number }> = [];
+  let x = left;
+  let row = 0;
+  for (const line of codes) {
+    const w = badgeWidth(ctx, line.code, h, 38);
+    if (x > left && x + w > right) {
+      row += 1;
+      x = left;
+    }
+    if (row >= maxRows) break;
+    placed.push({ line, x, row, w });
+    x += w + gap;
+  }
+  let rest = codes.length - placed.length;
+  if (rest > 0) {
+    const moreW = (n: number) => badgeWidth(ctx, `+${n}`, h, 38);
+    while (placed.length > 0 && placed[placed.length - 1].x + placed[placed.length - 1].w + gap + moreW(rest + 1) > right) {
+      placed.pop();
+      rest += 1;
+    }
+    const last = placed.at(-1);
+    const sameRow = last && last.row === maxRows - 1;
+    placed.push({ line: { code: `+${rest}`, color: PANEL }, x: sameRow ? last.x + last.w + gap : left, row: maxRows - 1, w: moreW(rest) });
+  }
+  for (const p of placed) paintBadge(ctx, p.line, p.x, top + p.row * (h + gap), h, 38);
+  return { mode: 'badges', shown: codes.length - rest };
+}
+
+function paintStopBody(ctx: Ctx, card: StopShareCard, top: number, bottom: number): ShareCardLayout {
+  const measure = (s: string) => ctx.measureText(s).width;
+  // El QR arriba a la derecha, al ras del margen: el papel alrededor es su margen blanco.
+  const modules = shareQrModules(`https://${card.link}`);
+  const unit = Math.floor(QR_TARGET / modules.length);
+  const qrSize = unit * modules.length;
+  const qrX = W - PAD - qrSize;
+  paintQr(ctx, modules, qrX, top, unit);
+  const colW = qrX - 4 * unit - 24 - PAD;
+
+  // A la izquierda: el pictograma, «Paradero» y su código; el nombre, y qué hacer con el QR.
+  paintPictogram(ctx, card.station ? 'biotren' : 'paradero', PAD - 4, top - 2, 48, INK);
+  const kind = card.station ? 'Estación Biotrén' : 'Paradero';
+  setFont(ctx, 36, 600);
+  ctx.fillStyle = MUTED;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(kind, PAD + 60, top + 22);
+  if (card.code) {
+    const kindW = measure(kind);
+    setFont(ctx, 36, 500, MONO);
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(measure, card.code, colW - 60 - kindW - 16), PAD + 60 + kindW + 16, top + 22);
+  }
+  ctx.textBaseline = 'top';
+  let y = top + 44 + 32;
+  setFont(ctx, 60, 700);
+  ctx.fillStyle = INK;
+  y += fillLines(ctx, wrapLines(measure, card.name, colW, 3), PAD, y, 70) + 20;
+  setFont(ctx, SHARE_MIN_TEXT, 400);
+  ctx.fillStyle = MUTED;
+  const scan = card.station ? 'Escanea para ver los próximos trenes.' : 'Escanea para ver las próximas micros.';
+  y += fillLines(ctx, wrapLines(measure, scan, colW, 2), PAD, y, 44);
+
+  const layout: ShareCardLayout = { qr: { x: qrX, y: top, size: qrSize, modules: modules.length } };
+  if (card.lines.length === 0) return layout;
+  y = Math.max(y, top + qrSize) + 56;
+  setFont(ctx, SHARE_MIN_TEXT, 600);
+  ctx.fillStyle = MUTED;
+  ctx.fillText(card.station ? 'Líneas que pasan' : 'Recorridos que pasan', PAD, y);
+  y += SHARE_MIN_TEXT + 24;
+  return { ...layout, stopLines: paintStopLines(ctx, card.lines, y, bottom - 40 - y) };
+}
+
 export function shareCardSize(format: ShareFormat): { width: number; height: number } {
   return { width: W, height: SHARE_FORMATS[format].height };
 }
@@ -730,7 +942,9 @@ export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 
   ctx.textBaseline = 'top';
   const contentTop = paintHeader(ctx, top) + 56;
   const footerTop = paintFooter(ctx, height - bottom, card.link, cardSource(card));
-  const layout = card.kind === 'linea' ? paintLineBody(ctx, card, contentTop, footerTop) : {};
+  let layout: ShareCardLayout = {};
+  if (card.kind === 'linea') layout = paintLineBody(ctx, card, contentTop, footerTop);
+  if (card.kind === 'paradero') layout = paintStopBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'aviso') paintNoticeBody(ctx, card, contentTop, footerTop);
   ctx.restore();
   return layout;
@@ -821,6 +1035,17 @@ export function shareCardAlt(card: ShareCard): string {
     parts.push(`Línea ${card.line.code}, ${card.name}.`);
     if (card.directions.length) parts.push(`${card.directions.map((d) => `${d.code} hacia ${d.headsign}`).join('; ')}.`);
     for (const f of card.facts.slice(0, 3)) parts.push(`${f.label}: ${f.value}.`);
+  } else if (card.kind === 'paradero') {
+    parts.push(`${card.station ? 'Estación Biotrén' : 'Paradero'}${card.code ? ` ${card.code}` : ''}, ${card.name}.`);
+    // Con muchas líneas, solo los códigos: el destino de cada una está en la ficha.
+    const lines =
+      card.lines.length <= 12
+        ? card.lines
+            .map((l) => (l.ends ? `${l.code} termina aquí` : l.destination ? `${l.code} hacia ${l.destination}` : l.name ? `${l.code}, ${l.name}` : l.code))
+            .join('; ')
+        : card.lines.map((l) => l.code).join(', ');
+    if (lines) parts.push(`${card.station ? 'Líneas' : 'Recorridos'} que pasan: ${lines}.`);
+    parts.push(`Código QR a ${card.link}.`);
   } else {
     const codes = card.lines.map((l) => l.code).join(', ');
     parts.push(`Aviso del ${card.date}${codes ? ` para ${card.lines.length > 1 ? 'las líneas' : 'la línea'} ${codes}` : ''}: ${card.title}.`);
@@ -855,7 +1080,13 @@ export async function renderShareCard(card: ShareCard, format: ShareFormat = 'fe
 }
 
 export function shareCardFileName(card: ShareCard, format: ShareFormat): string {
-  const slug = (card.kind === 'linea' ? `linea-${card.line.code}` : `aviso-${card.title}`)
+  const slug = (
+    card.kind === 'linea'
+      ? `linea-${card.line.code}`
+      : card.kind === 'paradero'
+        ? `${card.station ? 'estacion' : 'paradero'}-${card.code ?? card.name}`
+        : `aviso-${card.title}`
+  )
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()

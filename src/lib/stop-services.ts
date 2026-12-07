@@ -114,6 +114,13 @@ export function endsAt(stops: readonly Stop[], stopId: string): boolean {
   return stops.length > 1 && stops[stops.length - 1].id === stopId;
 }
 
+/** Sentidos del recorrido que se detienen en el paradero (los dos en cabeceras y tramos compartidos). */
+export function directionsServing(route: Route, stopId: string): RouteDirection[] {
+  return (route.directions ?? [])
+    .filter((d) => d.stops.some((stop) => stop.id === stopId))
+    .sort((a, b) => a.directionId - b.directionId);
+}
+
 function scheduleKeyOf(routeId: string, direction: RouteDirection): string {
   return `${routeId}#${direction.directionId}`;
 }
