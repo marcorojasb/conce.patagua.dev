@@ -251,6 +251,17 @@ export default function GtfsGranConcepcion() {
               muestra 101 recorridos.
             </li>
             <li>
+              <strong>Líneas que el GTFS no trae en un paradero.</strong> Hay líneas que pasan por la puerta de un paradero
+              y paran ahí sin que el GTFS lo tenga en su lista, sobre todo en el centro de Concepción y en Talcahuano. El
+              script suma 330 de esos casos (143 paraderos, 74 líneas) desde una lista revisada el{' '}
+              <span className="whitespace-nowrap">7 dic 2026</span> (
+              <code className="font-mono">src/data/stop-line-additions.ts</code>). Cada una cumplió todo esto: la fuente en
+              vivo la anunció con micros ya en camino (no las que esperan para salir), el GPS de las micros la ve pasar por
+              ese tramo, el trazado del GTFS pasa a menos de 60 m por el mismo lado de la calle, y no queda cerca de una
+              cabecera ni es un expreso que se salta paraderos. Entran en el orden del trazado, nunca como cabecera, con el
+              horario estimado entre el paradero anterior y el siguiente, y la ficha las marca como «sumadas».
+            </li>
+            <li>
               <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
               tramo (<code className="font-mono">scripts/lib/simplify.ts</code>), y polilínea codificada a 5 decimales en el
               archivo generado.
@@ -338,6 +349,12 @@ export default function GtfsGranConcepcion() {
           <li>
             <strong>Paraderos lejos de su trazado.</strong> En sentido 1, los paraderos 39514 (63FH, 63LB) y 40344 (70F)
             quedan a más de 100 m de su shape. El script los reporta en cada sincronización.
+          </li>
+          <li>
+            <strong>Paraderos sin todas sus líneas.</strong> El GTFS no le da a cada línea todos los paraderos en que para
+            hoy. El visor suma las que comprobó (ver «Pipeline de sincronización»). No suma las que la fuente en vivo anuncia en un
+            paradero que el trazado del GTFS no toca, porque la línea cambió de calle (130 casos en la revisión del{' '}
+            <span className="whitespace-nowrap">7 dic 2026</span>): eso espera un trazado nuevo.
           </li>
           <li>
             <strong>Letreros cruzados.</strong> En 02AD y 02KP el letrero de cada sentido trae la letra del otro; en 23BS, también
@@ -459,6 +476,12 @@ export default function GtfsGranConcepcion() {
               date: '24-nov-2026',
               event: 'El visor reemplaza el feed 2019 por el GTFS oficial DTPR, con sincronización diaria. Los interurbanos 201, 401, 411 y 421 dejan de dibujarse desde OpenStreetMap.',
               source: { href: `${REPO}/scripts/sync-gtfs-official.ts`, label: 'sync-gtfs-official.ts' },
+            },
+            {
+              date: '7-dic-2026',
+              event:
+                'La 201 suma los paraderos propios de la 201-AU (Los Pinares) y el visor suma 330 líneas a paraderos que el GTFS no les da, comprobadas con la fuente en vivo y el GPS de las micros.',
+              source: { href: `${REPO}/src/data/stop-line-additions.ts`, label: 'stop-line-additions.ts' },
             },
           ]}
         />

@@ -258,6 +258,8 @@ describe('mergeStopPatterns', () => {
     expect(merge.stops).toEqual([0, 1, 2, 3, 4]);
     expect(merge.added).toEqual([1, 3]);
     expect(merge.offPath).toEqual([]);
+    // ~890 m entre uno y otro.
+    expect(merge.along.map((m) => Math.round(m / 10) * 10)).toEqual([0, 890, 1780, 2670, 3560]);
   });
 
   it('entre dos paraderos comunes, ordena también contra los que solo tiene la principal', () => {
@@ -306,6 +308,8 @@ describe('mergeStopPatterns', () => {
 
   it('sin otras secuencias devuelve la principal tal cual', () => {
     const where = (i: number) => onStreet(-73.0 + i * 0.01);
-    expect(mergeStopPatterns([0, 1, 2], [], street, where, 100)).toEqual({ stops: [0, 1, 2], added: [], offPath: [] });
+    const merge = mergeStopPatterns([0, 1, 2], [], street, where, 100);
+    expect(merge).toMatchObject({ stops: [0, 1, 2], added: [], offPath: [] });
+    expect(merge.along).toHaveLength(3);
   });
 });
