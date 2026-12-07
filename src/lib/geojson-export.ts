@@ -10,7 +10,7 @@ import { GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { CoverageCell } from '@/types/transport';
-import { coverageBin } from '@/lib/map-theme';
+import { COVERAGE_STEP_DEG, coverageBin } from '@/lib/map-theme';
 
 export type ExportLayer =
   | 'routes-visible'
@@ -20,7 +20,7 @@ export type ExportLayer =
   | 'centros'
   | 'cobertura';
 
-const COVERAGE_HALF_STEP = 0.0015; // matches the 0.003° generator step
+const COVERAGE_HALF_STEP = COVERAGE_STEP_DEG / 2;
 
 interface BuildOptions {
   visibleRouteIds: string[];

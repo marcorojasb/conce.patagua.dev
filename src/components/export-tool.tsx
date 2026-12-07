@@ -63,9 +63,9 @@ const EXPORT_ROWS: ExportRow[] = [
   {
     key: 'cobertura',
     label: MAP_LAYER_BY_KEY.coverage.label,
-    // Sin conteo fijo: la grilla se regenera con los paraderos del GTFS
-    // (8.943 celdas con el feed 2025, ~2,4 MB exportadas).
-    detail: 'Celdas de ~330 m a menos de 3 km de un paradero · ~2,4 MB sin comprimir',
+    // Sin conteo fijo: la grilla se regenera con los paraderos y la red
+    // peatonal (11.112 celdas en dic 2026, ~3 MB exportadas).
+    detail: 'Celdas de ~170 m con calles, a menos de 3 km caminando de un paradero · ~3 MB sin comprimir',
     defaultChecked: false,
   },
 ];

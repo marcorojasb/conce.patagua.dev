@@ -97,8 +97,8 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   coverage: {
     param: 'cobertura',
     label: 'Distancia al paradero',
-    detail: 'En línea recta al paradero más cercano',
-    source: 'paraderos del GTFS',
+    detail: 'Caminando por calles y veredas, no en línea recta',
+    source: 'OpenStreetMap y GTFS',
     load: 'coverage',
     loadingText: 'Cargando grilla…',
   },
