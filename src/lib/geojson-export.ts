@@ -10,6 +10,7 @@ import { GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { CoverageCell } from '@/types/transport';
+import { coverageBin } from '@/lib/map-theme';
 
 export type ExportLayer =
   | 'routes-visible'
@@ -148,16 +149,7 @@ export function buildExport(
         properties: {
           layer: 'cobertura',
           distanceMeters: distance,
-          bucket:
-            distance <= 200
-              ? 'excelente'
-              : distance <= 400
-                ? 'buena'
-                : distance <= 600
-                  ? 'marginal'
-                  : distance <= 1000
-                    ? 'pobre'
-                    : 'muy-pobre',
+          bucket: coverageBin(distance).bucket,
         },
       });
     }

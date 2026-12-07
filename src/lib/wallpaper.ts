@@ -19,7 +19,15 @@
 // forma (el lugar es un pin con aro y pictograma, el establecimiento un punto).
 
 import { paintVehicleDot, paintVehicleSymbol } from '@/components/map/map-paint';
-import { MAP_SAMPLE_INK, MAP_THEME, POI_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
+import {
+  COVERAGE_OPACITY,
+  MAP_SAMPLE_INK,
+  MAP_THEME,
+  POI_COLOR,
+  SCHOOL_COLOR,
+  SEVERITY_COLOR,
+  type SeverityLevel,
+} from '@/lib/map-theme';
 import { displayRouteColor, inkRouteColor } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
 
@@ -48,7 +56,8 @@ export interface WallpaperRoute {
 export interface WallpaperCoverageCell {
   lat: number;
   lng: number;
-  bucket: 'excelente' | 'buena' | 'marginal' | 'pobre' | 'muy-pobre';
+  /** Paso de la escala de severidad (coverageBin en map-theme.ts). */
+  level: SeverityLevel;
 }
 
 export interface WallpaperPoint {
@@ -132,13 +141,6 @@ export interface WallpaperFrameOptions {
   zoomDelta: number;
 }
 
-const COVERAGE_COLOR: Record<WallpaperCoverageCell['bucket'], string> = {
-  excelente: 'rgba(34, 197, 94, 0.55)',
-  buena: 'rgba(132, 204, 22, 0.5)',
-  marginal: 'rgba(234, 179, 8, 0.45)',
-  pobre: 'rgba(249, 115, 22, 0.45)',
-  'muy-pobre': 'rgba(239, 68, 68, 0.45)',
-};
 const COVERAGE_HALF_STEP = 0.0015; // matches the coverage grid generator
 
 // Insignia de micro: Ø18 en una imagen de 1280 px (el mapa la pinta de Ø20 a
@@ -280,7 +282,7 @@ export function buildWallpaperLegend(
   }
   if (input.paraderos) items.push({ label: 'Paraderos', color: ink, kind: 'dot' });
   if (input.terminales) items.push({ label: 'Terminales', color: ink, kind: 'square' });
-  if (input.cobertura) items.push({ label: 'Cobertura territorial', color: '#facc15', kind: 'polygon' });
+  if (input.cobertura) items.push({ label: 'Cobertura territorial', color: SEVERITY_COLOR[theme][2], kind: 'polygon' });
   if (input.cycleways) items.push({ label: 'Ciclovías', color: c.cycleway, kind: 'line' });
   if (input.greenspace) items.push({ label: 'Áreas verdes', color: '#22c55e', kind: 'polygon' });
   if (input.schools) items.push({ label: 'Educación', color: SCHOOL_COLOR.school, kind: 'dot' });
@@ -480,13 +482,18 @@ export async function buildWallpaper(cfg: WallpaperConfig): Promise<Blob> {
   }
 
   // Coverage cells under the routes so routes stay legible on top.
+  // Los pasos de la escala de severidad, a la misma opacidad que en el mapa.
   if (coverageCells && coverageCells.length > 0) {
+    const colors = SEVERITY_COLOR[renderTheme];
+    ctx.save();
+    ctx.globalAlpha = COVERAGE_OPACITY;
     for (const cell of coverageCells) {
       const [x1, y1] = toCanvas(cell.lat + COVERAGE_HALF_STEP, cell.lng - COVERAGE_HALF_STEP);
       const [x2, y2] = toCanvas(cell.lat - COVERAGE_HALF_STEP, cell.lng + COVERAGE_HALF_STEP);
-      ctx.fillStyle = COVERAGE_COLOR[cell.bucket];
+      ctx.fillStyle = colors[cell.level];
       ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
     }
+    ctx.restore();
   }
 
   // Routes — stroked polylines, scaled-up weight so they're crisp at print res.
