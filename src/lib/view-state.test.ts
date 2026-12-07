@@ -107,8 +107,8 @@ describe('parseView y serializeView', () => {
     const search = serializeView(state, serializeCtx);
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
-        // En el orden del panel Capas (map-layers.ts).
-        '&paraderos=1&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
+        // En el orden del panel Capas (map-layers.ts); Paraderos viene encendida y no se escribe.
+        '&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);
@@ -135,6 +135,22 @@ describe('parseView y serializeView', () => {
     expect(serializeView(coverageAll, serializeCtx)).toBe('?cobertura=1');
     expect(read('?cobertura=1').state).toEqual(coverageAll);
     expect(read('?micros=off').state.prefs.micros).toBe('off');
+  });
+
+  it('Paraderos viene encendida: `paraderos=0` la apaga y sin parámetro queda encendida', () => {
+    expect(DEFAULT_LAYERS.paraderos).toBe(true);
+    expect(read('').state.prefs.layers.paraderos).toBe(true);
+    // Enlaces de antes, cuando venía apagada: siguen abriendo con Paraderos.
+    expect(read('?paraderos=1').state.prefs.layers.paraderos).toBe(true);
+    expect(read('?velocidad=1').state.prefs.layers).toEqual({ ...DEFAULT_LAYERS, speeds: true });
+    const off = view({}, { layers: { ...DEFAULT_LAYERS, paraderos: false } });
+    expect(serializeView(off, serializeCtx)).toBe('?paraderos=0');
+    expect(read('?paraderos=0').state).toEqual(off);
+    const offWithRoute = view({ selection: route30 }, { layers: { ...DEFAULT_LAYERS, paraderos: false, traffic: true } });
+    expect(serializeView(offWithRoute, serializeCtx)).toBe('?route=30QE&paraderos=0&trafico=1');
+    expect(read('?route=30QE&paraderos=0&trafico=1').state).toEqual(offWithRoute);
+    // Apagarla es una preferencia más: se ajusta la misma entrada.
+    expect(historyOpFor(view(), off)).toBe('replace');
   });
 
   it('omite los valores por defecto', () => {
@@ -335,7 +351,7 @@ describe('historyOpFor', () => {
     expect(
       historyOpFor(routeOpen, {
         ...routeOpen,
-        prefs: { ...routeOpen.prefs, layers: { ...DEFAULT_LAYERS, paraderos: true } },
+        prefs: { ...routeOpen.prefs, layers: { ...DEFAULT_LAYERS, paraderos: false } },
       }),
     ).toBe('replace');
     expect(historyOpFor(base, view({}, { lines: [] }))).toBe('replace');

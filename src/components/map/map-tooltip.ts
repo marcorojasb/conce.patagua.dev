@@ -60,6 +60,10 @@ interface TooltipState {
   openedByTouch: boolean;
   key: string | null;
   onTap: (() => void) | null;
+  /** Un dedo apoyado sobre el globo: sus nodos no se rehacen hasta que se levanta. */
+  pressed: boolean;
+  /** Lo que llegó para mostrar mientras el dedo estaba apoyado. */
+  pending: MapTooltipContent | null;
 }
 
 const states = new WeakMap<L.Map, TooltipState>();
@@ -87,6 +91,8 @@ function stateFor(map: L.Map): TooltipState {
     openedByTouch: false,
     key: null,
     onTap: null,
+    pressed: false,
+    pending: null,
   };
   map.getContainer().addEventListener(
     'pointerdown',
@@ -129,6 +135,28 @@ function stateFor(map: L.Map): TooltipState {
   for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'mouseover', 'mousemove', 'mouseout']) {
     map.getContainer().addEventListener(type, onGlobeEvent, true);
   }
+  // Un dedo que empieza sobre el globo: los touchmove van al nodo donde empezó
+  // el toque y, si ese nodo sale del documento (el globo de una micro se rehace
+  // cuando cambia su texto: «hace N s», «~190 m adelante»), no llegan al mapa y
+  // el arrastre se corta a medio camino (Chrome en Android).
+  // Mientras el dedo está apoyado el contenido nuevo espera (setContent).
+  map.getContainer().addEventListener(
+    'touchstart',
+    (e) => {
+      const el = tooltip.getElement();
+      created.pressed = !!el && e.target instanceof Node && el.contains(e.target);
+    },
+    { capture: true, passive: true },
+  );
+  for (const type of ['touchend', 'touchcancel']) {
+    map.getContainer().addEventListener(
+      type,
+      (e) => {
+        if ((e as TouchEvent).touches.length === 0) releaseGlobe(created);
+      },
+      { capture: true, passive: true },
+    );
+  }
   states.set(map, created);
   return created;
 }
@@ -138,7 +166,19 @@ function setContent(state: TooltipState, content: MapTooltipContent, source: Too
   state.content.dataset.source = source;
   if (state.shown === shown) return;
   state.shown = shown;
+  if (state.pressed) {
+    state.pending = content;
+    return;
+  }
   state.content.replaceChildren(...tooltipRows(content));
+}
+
+/** El dedo se levantó (o el globo se cerró): muestra lo que quedó esperando. */
+function releaseGlobe(state: TooltipState): void {
+  state.pressed = false;
+  if (!state.pending) return;
+  state.content.replaceChildren(...tooltipRows(state.pending));
+  state.pending = null;
 }
 
 export function showMapTooltip(
@@ -209,6 +249,8 @@ export function hideMapTooltip(map: L.Map, source?: TooltipSource): void {
   const state = states.get(map);
   if (!state || state.source === null) return;
   if (source && state.source !== source) return;
+  // Sacarlo del mapa saca también el nodo tocado: el touchend ya no llega al contenedor.
+  releaseGlobe(state);
   state.source = null;
   state.key = null;
   state.onTap = null;

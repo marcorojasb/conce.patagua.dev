@@ -11,7 +11,7 @@
 // de alto): abierta con todo tapaba el doble de mapa que la del original y,
 // en modo GPS, justo las micros de la vista inicial.
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
@@ -59,6 +59,7 @@ import { blendOver } from '@/lib/color-vision';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
+import { belowParaderosZoom, subscribeMapViewport } from '@/lib/map-viewport';
 import { MAP_LAYERS, type MapLayerKey } from '@/lib/map-layers';
 import { formatServiceClock } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
@@ -428,6 +429,9 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
   // El aro de la parada es el de la línea que se pinta encima: la muestra usa
   // la última del orden de pintado (o la gris de ejemplo sin líneas).
   const top = routes.at(-1);
+  // La capa Paraderos viene encendida pero no dibuja nada lejos (bajo zoom 14):
+  // su punto entra a la leyenda cuando se ve en el mapa.
+  const paraderosFar = useSyncExternalStore(subscribeMapViewport, belowParaderosZoom, belowParaderosZoom);
 
   return (
     <section
@@ -488,7 +492,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           {biotren && (
             <Row swatch={<StopSwatch station color={displayRouteColor(biotren.color, theme)} />}>Estación del Biotrén</Row>
           )}
-          {layers.paraderos && (
+          {layers.paraderos && !paraderosFar && (
             <Row swatch={<StopSwatch layer />} data-legend-symbol="paradero-layer">
               Paradero de la capa Paraderos
             </Row>

@@ -1972,8 +1972,9 @@ step('N6 Capas no toca la selección; Escape y Atrás cierran solo Capas', () =>
     await surfaceWith(page, /30Q\/E/, 'route sheet');
     const dialog = await capas(page);
     if (param(new URL(page.url()), 'route') !== '30QE') fail('Opening Capas changed the route in the URL.');
+    // Paraderos viene encendida: tocarla la apaga y el enlace lo dice.
     await dialog.getByRole('switch', { name: UI.layerStops }).click();
-    await waitForUrl(page, (u) => param(u, 'paraderos') === '1', 'Expected paraderos=1');
+    await waitForUrl(page, (u) => param(u, 'paraderos') === '0', 'Expected paraderos=0');
     await surfaceWith(page, /30Q\/E/, 'route sheet stays while toggling a layer');
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
@@ -1984,7 +1985,7 @@ step('N6 Capas no toca la selección; Escape y Atrás cierran solo Capas', () =>
     await page.goBack();
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Back closes Capas');
     await surfaceWith(page, /30Q\/E/, 'route sheet stays after Back on Capas');
-    if (param(new URL(page.url()), 'paraderos') !== '1') fail('Back undid a layer toggle.');
+    if (param(new URL(page.url()), 'paraderos') !== '0') fail('Back undid a layer toggle.');
     // Recargar con Capas abierta: Capas no vuelve y el primer Atrás no cae en la misma pantalla.
     await capas(page);
     await page.reload({ waitUntil: 'load' });
@@ -2507,9 +2508,20 @@ step('N13 enlaces inválidos avisan y se limpian; aviso de zoom de paraderos', a
     });
   }
   await withSession({}, async ({ page }) => {
-    await goto(page, '/?paraderos=1');
+    // Paraderos viene encendida: al abrir no hay aviso; sale al encenderla a mano en Capas.
+    await goto(page, '/');
     const chip = page.getByText('Acércate para ver paraderos');
-    await visible(chip, 'paraderos zoom chip at the initial zoom');
+    await wait(1_000);
+    if ((await chip.count()) > 0) fail('The paraderos zoom chip shows on landing, where the layer is on by default.');
+    const dialog = await capas(page);
+    const toggle = dialog.getByRole('switch', { name: UI.layerStops });
+    await toggle.click();
+    await waitForUrl(page, (u) => param(u, 'paraderos') === '0', 'Expected paraderos=0 after turning it off');
+    await toggle.click();
+    await waitForUrl(page, (u) => !u.searchParams.has('paraderos'), 'Expected no paraderos param once it is back on');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: UI.layers }), 'Capas closed');
+    await visible(chip, 'paraderos zoom chip at the initial zoom after turning the layer on');
     await page.getByRole('button', { name: 'Acercar', exact: true }).click();
     await gone(chip, 'chip hides after zooming in');
   });

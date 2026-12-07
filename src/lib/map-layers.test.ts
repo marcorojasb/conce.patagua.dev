@@ -45,7 +45,9 @@ describe('registro de capas del mapa', () => {
   });
 
   it('cuenta las capas prendidas sin contar el umbral', () => {
-    expect(enabledLayerCount(DEFAULT_LAYERS)).toBe(0);
-    expect(enabledLayerCount({ ...DEFAULT_LAYERS, coverage: true, coverageThreshold: 'underserved', traffic: true })).toBe(2);
+    // Paraderos viene encendida.
+    expect(enabledLayerCount(DEFAULT_LAYERS)).toBe(1);
+    expect(MAP_LAYERS.filter((layer) => layer.onByDefault).map((layer) => layer.key)).toEqual(['paraderos']);
+    expect(enabledLayerCount({ ...DEFAULT_LAYERS, coverage: true, coverageThreshold: 'underserved', traffic: true })).toBe(3);
   });
 });

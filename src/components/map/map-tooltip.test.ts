@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
-import { bindMapTooltip, initMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { bindMapTooltip, hideMapTooltip, initMapTooltip, moveMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
 import type { MapTooltipContent } from '@/components/map/tooltip-content';
 import { hitCanvas } from '@/components/map/canvas-hit';
 
@@ -99,6 +99,52 @@ describe('globo compartido con el dedo, sin nada que hacer', () => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(preclicks).not.toHaveBeenCalled();
     expect(container.querySelector('.map-tooltip-wrap')?.textContent).toContain('Parque Ecuador');
+  });
+});
+
+describe('globo de una micro que cambia con un dedo apoyado encima', () => {
+  function micro() {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    initMapTooltip(map);
+    const content = (age: number): MapTooltipContent => ({ primary: '201 a Concepción', middle: { text: `GPS hace ${age} s` } });
+    showMapTooltip(map, [-36.82, -73.05], content(40), 'vehicle', { key: 'bus-1' });
+    const touch = (type: 'touchstart' | 'touchend', target: EventTarget) => {
+      const e = new Event(type, { bubbles: true });
+      Object.defineProperty(e, 'touches', { value: type === 'touchstart' ? [{}] : [] });
+      target.dispatchEvent(e);
+    };
+    const globe = () => container.querySelector('.map-tooltip')!;
+    return { map, container, content, touch, globe };
+  }
+
+  // Los touchmove van al nodo donde empezó el toque: fuera del documento no
+  // llegan al mapa y el arrastre que empezó sobre el globo se cortaba.
+  it('no rehace sus nodos hasta que el dedo se levanta', () => {
+    const { map, content, touch, globe } = micro();
+    const touched = globe().querySelector('.map-tooltip-middle-text')!;
+    touch('touchstart', touched);
+    moveMapTooltip(map, 'bus-1', [-36.821, -73.05], content(41));
+    expect(touched.isConnected).toBe(true);
+    expect(globe().textContent).toContain('GPS hace 40 s');
+    touch('touchend', touched);
+    expect(globe().textContent).toContain('GPS hace 41 s');
+  });
+
+  it('un toque fuera del globo no lo detiene, y cerrarlo con el dedo encima no lo deja trabado', () => {
+    const { map, container, content, touch, globe } = micro();
+    touch('touchstart', container);
+    moveMapTooltip(map, 'bus-1', [-36.821, -73.05], content(41));
+    expect(globe().textContent).toContain('GPS hace 41 s');
+    touch('touchstart', globe().firstElementChild!);
+    hideMapTooltip(map);
+    showMapTooltip(map, [-36.82, -73.05], content(42), 'vehicle', { key: 'bus-1' });
+    expect(globe().textContent).toContain('GPS hace 42 s');
   });
 });
 
