@@ -164,8 +164,9 @@ describe('mapa de la pieza de una línea', () => {
     expect(texts.some((t) => t.text === 'Fuente: datos de ejemplo; mapa © OpenStreetMap.')).toBe(true);
     const names = texts.map((t) => t.text);
     expect(names).toContain('Villa de ejemplo');
-    // Un lugar que ya nombra un extremo no se repite.
-    expect(names.filter((n) => n === 'Costanera')).toHaveLength(1);
+    // Un lugar que ya nombra un extremo no se repite: «Costanera» va en el
+    // renglón del sentido («a Costanera») y en el extremo del trazado, nada más.
+    expect(names.filter((n) => n === 'Costanera')).toHaveLength(2);
     for (const t of texts) expect(t.size, t.text).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
   });
 
@@ -283,7 +284,7 @@ describe('shareCardAlt y nombre de archivo', () => {
     expect(alt).toContain('Fuente: datos de ejemplo.');
     expect(alt).toContain('conce.patagua.dev, visor ciudadano.');
     expect(alt).not.toContain('no oficial');
-    expect(shareCardAlt(LINE)).toContain('Línea EJ, Recorrido de ejemplo. EJ1 hacia Plaza; EJ2 hacia Costanera.');
+    expect(shareCardAlt(LINE)).toContain('Línea EJ, Recorrido de ejemplo. EJ1 a Plaza; EJ2 a Costanera.');
   });
 
   it('nombre de archivo sin tildes ni espacios', () => {

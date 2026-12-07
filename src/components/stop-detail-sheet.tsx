@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Accessibility,
-  ArrowRight,
   ChevronRight,
   ExternalLink,
   Footprints,
@@ -23,6 +22,7 @@ import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-butto
 import { NextStopServicesBlock } from '@/components/next-stop-services';
 import { RouteBadge } from '@/components/route-badge';
 import { stopShareCard } from '@/components/stop-share-card';
+import { ToDestination } from '@/components/to-destination';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
@@ -374,10 +374,7 @@ function RouteRow({
           ) : ends ? (
             <span className="font-normal text-muted-foreground">termina aquí</span>
           ) : (
-            <span className="flex min-w-0 items-center gap-1">
-              <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-label="hacia" />
-              <span className="truncate">{direction.destination ?? direction.headsign}</span>
-            </span>
+            <ToDestination destination={direction.destination ?? direction.headsign} />
           )
         }
       >
