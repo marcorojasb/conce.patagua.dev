@@ -158,7 +158,7 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 | `sync:biotren-track` | Overpass (`railway=rail`) + Dijkstra | `biotren-track.generated.ts` |
 | `sync:terminals` | Overpass (`amenity=bus_station`, y los depósitos `industrial=depot` de `network=TPMC`: los recintos de las empresas de micros) | `terminals.generated.ts` |
 | `sync:gtfs` | GTFS oficial de la DTPR (`granconcepcion.zip` en dtpr.gob.cl), luego corre `sync:coverage` | `gtfs-stops.generated.ts` (+ `GTFS_CONCEPCION_SOURCE`), `gtfs-bus-routes.generated.ts` (con ambos sentidos), `gtfs-concepcion.generated.ts` (barrel), `gtfs-schedule.generated.ts`, `gtfs-stop-frequency.generated.ts`, `gtfs-stop-services.generated.ts` |
-| `sync:coverage` | `gtfs-stops.generated.ts` | `coverage.generated.ts` (grilla de cobertura) |
+| `sync:coverage` | `gtfs-stops.generated.ts`, estaciones del Biotrén y la red peatonal de OSM (Overpass) | `coverage.generated.ts` (Distancia al paradero: metros caminando por calles y veredas; se rehace si cambian los paraderos o cada 30 días, `-- --force` siempre) |
 | `sync:pois` | Overpass | `pois.generated.ts` |
 | `sync:wikidata` | SPARQL de Wikidata (Q-ids ya presentes en `biotren.generated.ts`) | `wikidata.generated.ts` |
 | `sync:cycleways` | Overpass | `cycleways.generated.ts` |

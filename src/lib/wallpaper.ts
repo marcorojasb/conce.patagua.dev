@@ -21,6 +21,7 @@
 import { paintVehicleDot, paintVehicleSymbol } from '@/components/map/map-paint';
 import {
   COVERAGE_OPACITY,
+  COVERAGE_STEP_DEG,
   MAP_SAMPLE_INK,
   MAP_THEME,
   POI_COLOR,
@@ -142,7 +143,7 @@ export interface WallpaperFrameOptions {
   zoomDelta: number;
 }
 
-const COVERAGE_HALF_STEP = 0.0015; // matches the coverage grid generator
+const COVERAGE_HALF_STEP = COVERAGE_STEP_DEG / 2;
 
 // Insignia de micro: Ø18 en una imagen de 1280 px (el mapa la pinta de Ø20 a
 // zoom 13). Más chica que 10 px no se lee y va el punto del mapa de lejos.

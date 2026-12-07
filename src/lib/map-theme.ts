@@ -199,6 +199,9 @@ export const COVERAGE_BINS: readonly CoverageBin[] = [
   { min: 1000, max: Infinity, level: 4, bucket: 'muy-pobre', label: '> 1 km' },
 ];
 
+/** Paso de la grilla de Distancia al paradero (scripts/extract-coverage-grid.ts), en grados: ~170 × 130 m. */
+export const COVERAGE_STEP_DEG = 0.0015;
+
 /** Con el umbral "mal servidas" solo se dibujan las celdas desde esta distancia. */
 export const UNDERSERVED_MIN_M = 600;
 
