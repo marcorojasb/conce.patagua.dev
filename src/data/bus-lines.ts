@@ -108,8 +108,8 @@ export const BUS_LINES: readonly BusLine[] = [
  * línea, ajustado a mano para que se lea como se dice: sin «Buses» delante,
  * salvo donde separa dos líneas (Buses San Pedro, la 22, de San Pedro del
  * Mar, la 23; Buses Ruta del Mar, la 32, de Ruta del Mar, la 31), y la 17
- * como «Expreso Chiguayante», como también la escribe la prensa. Por nombre
- * de la línea o, en la 50, de la empresa de cada recorrido.
+ * como «Expreso Chiguayante». Por nombre de la línea o, en la 50, de la
+ * empresa de cada recorrido.
  */
 export const BADGE_NAMES: Readonly<Record<string, string>> = {
   'Expresos Chiguayante': 'Expreso Chiguayante',
