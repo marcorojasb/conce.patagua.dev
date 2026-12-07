@@ -78,7 +78,7 @@ No editar directamente los `*.generated.ts` en `src/data/` — si un dataset nec
 
 ## Wiki: legibilidad y radar X
 
-- Plantilla en capas: `FactStrip` → `ArticleSummary` → `NewsPulse` → secciones → `CollapsibleSection` (ver `src/wiki/articles/_components.tsx` y piloto `biotren.tsx`).
+- Plantilla en capas: `FactStrip` (la ficha, a la derecha desde lg) → `ArticleSummary` → `NewsPulse` → secciones → `CollapsibleSection` (ver `src/wiki/articles/_components.tsx` y piloto `biotren.tsx`). La página (`src/wiki/article-page.tsx`) pone migas, tabla de contenidos, «Véase también» y «Fuentes citadas»: la tabla sale de los títulos con `data-toc` (`Section` y compañía) y las fuentes de cada `SourceLink`, así que un artículo nuevo no las escribe. «Véase también» va en `src/wiki/related.ts` (una fila vale en los dos sentidos) y la categoría en `section` de `articles.ts` (`SECTIONS` da nombre, orden y descripción en la portada). Los enlaces `/wiki/…` del artículo cambian de página sin recargar. Letra de lectura en `.wiki-body` (`src/index.css`).
 - Actualizar con señales de X: skill `.agents/skills/wiki-x-research/SKILL.md`, queries en `docs/wiki-research-queries.md`, bitácoras en `docs/research/`. **X no es fuente primaria.**
 
 ## Notas pendientes / no verificado

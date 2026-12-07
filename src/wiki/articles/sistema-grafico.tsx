@@ -615,6 +615,10 @@ export default function SistemaGrafico() {
             ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
             ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
+            [
+              'Lectura (wiki)',
+              'El texto de un artículo va a 16 px en el teléfono y 15 px en pantallas anchas, con interlínea amplia y renglones de hasta 760 px; títulos de sección a 20 px con filete. La ficha, las tablas y las notas siguen en 12 a 14 px.',
+            ],
             ['Cifras', 'Tabulares solo donde se alinean en columna o cambian en vivo (minutos, horas de salida).'],
             ['Fechas', '«25 nov 2026» para leer; «28 feb» en rótulos cortos; «28-02-2027» en datos técnicos.'],
           ]}

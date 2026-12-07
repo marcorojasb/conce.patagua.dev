@@ -3,60 +3,24 @@
 // a routing library yet. State changes via history.pushState; back/forward
 // works because we listen to popstate.
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ArrowLeft, ExternalLink, List, Pencil, X } from 'lucide-react';
+import { ArrowLeft, List, X } from 'lucide-react';
 import { AppHeader } from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Notice } from '@/components/ui/notice';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { SectionLabel } from '@/components/ui/section-label';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
-import { ARTICLES, findArticle, SECTION_LABELS, type ArticleMeta } from './articles';
+import { ArticlePage, REPO_BASE } from './article-page';
+import { articlesIn, findArticle, SECTIONS } from './articles';
+import { followWikiLink, getSlugFromPath, isPlainClick, navigateTo, wikiDepth, wikiPath } from './navigation';
+import { WikiHome } from './wiki-home';
+import { WikiSearch } from './wiki-search';
 
-const REPO_BASE = 'https://github.com/marcorojasb/conce.patagua.dev';
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
-
-function getSlugFromPath(path: string): string | null {
-  const match = path.match(/^\/wiki\/?([^/?#]+)?/);
-  if (!match) return null;
-  return match[1] ?? null;
-}
-
-/** Artículos abiertos dentro del wiki desde que se entró (en `history.state`). */
-function wikiDepth(): number {
-  const state: unknown = window.history.state;
-  const depth = state && typeof state === 'object' ? (state as { wikiDepth?: unknown }).wikiDepth : undefined;
-  return typeof depth === 'number' && depth > 0 ? depth : 0;
-}
-
-const wikiPath = (slug: string | null) => (slug ? `/wiki/${slug}` : '/wiki');
-
-function navigateTo(slug: string | null): void {
-  const url = wikiPath(slug);
-  if (window.location.pathname === url) return;
-  window.history.pushState({ wikiDepth: wikiDepth() + 1 }, '', url);
-  window.dispatchEvent(new PopStateEvent('popstate'));
-}
-
-/**
- * Enlace del índice: el clic simple cambia de artículo sin recargar, para que
- * `wikiDepth` siga en el historial y la flecha vuelva al visor.
- */
-function followWikiLink(event: MouseEvent<HTMLAnchorElement>, go: () => void): void {
-  if (!isPlainClick(event)) return;
-  event.preventDefault();
-  go();
-}
-
-/** Clic simple: con un modificador o la rueda, el enlace hace lo de siempre (otra pestaña, otra ventana). */
-function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
 
 // Si se llegó desde el visor (misma web, fuera de /wiki), la flecha vuelve a
 // esa misma entrada del historial, con la ficha que estaba abierta, aunque se
@@ -89,6 +53,13 @@ export default function WikiApp() {
     document.title = title;
   }, [title]);
 
+  const mainRef = useRef<HTMLDivElement>(null);
+  const scroller = useCallback(
+    () => mainRef.current?.querySelector<HTMLElement>('[data-radix-scroll-area-viewport]') ?? null,
+    [],
+  );
+  useScrollOnNavigate(slug, scroller);
+
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
       <AppHeader
@@ -117,31 +88,32 @@ export default function WikiApp() {
       </AppHeader>
 
       <div className="relative flex min-h-0 flex-1">
-        <aside className="hidden w-[280px] shrink-0 border-r md:flex md:flex-col">
+        <aside className="hidden w-[272px] shrink-0 border-r md:flex md:flex-col">
           <ScrollArea className="flex-1">
-            <WikiNav slug={slug} onSelect={navigateTo} />
+            <div className="p-3">
+              <WikiSearch onSelect={(next) => navigateTo(next)}>
+                <WikiNav slug={slug} onSelect={navigateTo} />
+              </WikiSearch>
+            </div>
           </ScrollArea>
         </aside>
 
-        <main className="relative min-w-0 flex-1">
+        <main ref={mainRef} className="relative min-w-0 flex-1">
           <ScrollArea className="h-full">
-            <div className="mx-auto max-w-[760px] px-4 py-6 md:px-8 md:py-10">
-              {article ? (
-                <article className="prose-wiki">
-                  <ArticleHeader article={article} />
-                  <Suspense fallback={<Notice>Cargando contenido…</Notice>}>
-                    <article.Component />
-                  </Suspense>
-                </article>
-              ) : (
-                <WikiHome onSelect={navigateTo} />
-              )}
-            </div>
+            {article ? <ArticlePage key={article.slug} article={article} scroller={scroller} /> : <WikiHome />}
           </ScrollArea>
         </main>
       </div>
     </div>
   );
+}
+
+/** Otro artículo parte arriba (si trae ancla, la página la busca al cargar). */
+function useScrollOnNavigate(slug: string | null, scroller: () => HTMLElement | null): void {
+  useEffect(() => {
+    const viewport = scroller();
+    if (viewport && !window.location.hash) viewport.scrollTop = 0;
+  }, [slug, scroller]);
 }
 
 function subscribeToHistory(onStoreChange: () => void): () => void {
@@ -160,32 +132,29 @@ function WikiNav({
   slug: string | null;
   onSelect: (slug: string | null) => void;
 }) {
-  const grouped = ARTICLES.reduce<Record<string, ArticleMeta[]>>((acc, a) => {
-    (acc[a.section] = acc[a.section] ?? []).push(a);
-    return acc;
-  }, {});
-
   return (
-    <nav aria-label="Índice del wiki" className="space-y-4 p-4">
+    <nav aria-label="Índice del wiki" className="mt-3 space-y-4">
       <NavLink target={null} current={slug === null} onSelect={onSelect}>
         Portada
       </NavLink>
-      {Object.entries(grouped).map(([section, items]) => (
-        <div key={section}>
-          <SectionLabel className="mb-0 px-3 pb-1.5">
-            {SECTION_LABELS[section as ArticleMeta['section']]}
-          </SectionLabel>
-          <ul className="space-y-0.5">
-            {items.map((a) => (
-              <li key={a.slug}>
-                <NavLink target={a.slug} current={a.slug === slug} onSelect={onSelect}>
-                  {a.title}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {SECTIONS.map((section) => {
+        const items = articlesIn(section.id);
+        if (items.length === 0) return null;
+        return (
+          <div key={section.id}>
+            <div className="px-3 pb-1 text-[12px] font-semibold text-muted-foreground">{section.label}</div>
+            <ul className="space-y-px">
+              {items.map((a) => (
+                <li key={a.slug}>
+                  <NavLink target={a.slug} current={a.slug === slug} onSelect={onSelect}>
+                    {a.title}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -207,8 +176,8 @@ function NavLink({
       href={wikiPath(target)}
       onClick={(event) => followWikiLink(event, () => onSelect(target))}
       className={cn(
-        'block rounded-md px-3 py-2.5 text-sm leading-snug transition-colors focus-ring md:py-2',
-        current ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
+        'block rounded-md px-3 py-2.5 text-[14px] leading-snug transition-colors focus-ring md:py-1.5 md:text-[13px]',
+        current ? 'bg-accent font-medium text-accent-foreground' : 'hover:bg-accent/50',
       )}
       aria-current={current ? 'page' : undefined}
     >
@@ -257,99 +226,23 @@ function IndexSheet({ slug }: { slug: string | null }) {
             </Button>
           </DialogPrimitive.Close>
         </div>
-        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <WikiNav
-            slug={slug}
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+          <WikiSearch
             onSelect={(next) => {
               setOpenOn(null);
               navigateTo(next);
             }}
-          />
+          >
+            <WikiNav
+              slug={slug}
+              onSelect={(next) => {
+                setOpenOn(null);
+                navigateTo(next);
+              }}
+            />
+          </WikiSearch>
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function ArticleHeader({ article }: { article: ArticleMeta }) {
-  return (
-    <header className="mb-6 border-b pb-4">
-      <SectionLabel>{SECTION_LABELS[article.section]}</SectionLabel>
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{article.title}</h1>
-      <p className="mt-1.5 text-sm text-muted-foreground">{article.summary}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-        <span>Actualizado: {article.updated}</span>
-        <span aria-hidden>·</span>
-        <a
-          href={`${REPO_BASE}/edit/main/src/wiki/articles/${article.slug}.tsx`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-10 items-center gap-1 rounded-sm focus-ring hover:text-foreground hover:underline md:min-h-0"
-        >
-          <Pencil className="size-3" aria-hidden />
-          Editar en GitHub
-        </a>
-      </div>
-    </header>
-  );
-}
-
-function WikiHome({ onSelect }: { onSelect: (slug: string | null) => void }) {
-  return (
-    <div className="space-y-6">
-      <header>
-        <SectionLabel>Bienvenida</SectionLabel>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-          El wiki de conce.patagua.dev
-        </h1>
-        <p className="mt-2 text-base text-muted-foreground">
-          Conocimiento contribuido sobre el transporte público, la planificación
-          urbana y los servicios del Gran Concepción. Empezamos por lo que el
-          GTFS oficial deja afuera (los corredores privados a Florida y Yumbel,
-          el resto de los troncales Coronel–Lota, los colectivos y el Biotrén)
-          y crecemos hacia ser el centro de verdad regional.
-        </p>
-      </header>
-
-      <section className="rounded-md border bg-card p-4">
-        <h2 className="mb-2 text-[13px] font-semibold">
-          Qué hay acá
-        </h2>
-        <ul className="space-y-2">
-          {ARTICLES.map((a) => (
-            <li key={a.slug}>
-              <button
-                type="button"
-                onClick={() => onSelect(a.slug)}
-                className="group block w-full rounded-md p-2 text-left transition-colors hover:bg-accent/50 focus-ring"
-              >
-                <div className="text-sm font-medium group-hover:underline">{a.title}</div>
-                <div className="text-[12px] leading-snug text-muted-foreground">
-                  {a.summary}
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <Notice className="leading-relaxed">
-        <p>
-          Este wiki es <strong>contribuido</strong>, no oficial. Los artículos
-          se editan via pull requests en{' '}
-          <a
-            href={`${REPO_BASE}/tree/main/src/wiki/articles`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-sm underline underline-offset-2 focus-ring hover:text-foreground"
-          >
-            github.com/marcorojasb/conce.patagua.dev/tree/main/src/wiki/articles
-            <ExternalLink className="ml-1 inline size-3" aria-hidden />
-          </a>
-          . Cada artículo cita sus fuentes. Cuando una fuente oficial cambia,
-          actualizamos el artículo.
-        </p>
-      </Notice>
-    </div>
   );
 }
