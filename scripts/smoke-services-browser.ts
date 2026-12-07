@@ -414,15 +414,29 @@ step('S4 "Operando ahora" por fila según el horario oficial', () =>
   }),
 );
 
+step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea recta, dichas una vez', () =>
+  withSession({ url: '/?panel=fuentes' }, async ({ page }) => {
+    const terms = page.locator('section[aria-label="Condiciones de uso"]');
+    await visible(terms, '«Condiciones de uso» in Fuentes de datos');
+    const text = await terms.innerText();
+    for (const needle of [/Transapp/, /no oficial/, /en línea recta/, /no cuántas micros pasan/]) {
+      if (!needle.test(text)) fail(`«Condiciones de uso» does not say ${needle}.`);
+    }
+  }),
+);
+
 step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
   withSession({ url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
     await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'stop next services');
-    await waitForBody(page, /GTFS oficial DTPR|programa publicado/, 'programmed stop services source copy');
     await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
     // «a» y el destino con mayúscula: no «a 211 m».
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
-    await waitForBody(page, /fuente no oficial/, 'live arrivals source disclaimer');
+    // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
+    const sheetText = await surface(page).first().innerText();
+    if (/no oficial|Transapp|Según el programa|en línea recta/i.test(sheetText)) {
+      fail('Stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
+    }
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
     await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
@@ -504,8 +518,11 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     if (rows[0].minutes < 21 * 60) fail(`A last service that already passed is listed: ${rows[0].text}`);
     const unsorted = rows.findIndex((row, i) => i > 0 && row.minutes < rows[i - 1].minutes);
     if (unsorted > 0) fail(`"Últimas de hoy" not sorted by time: ${rows[unsorted - 1].text} before ${rows[unsorted].text}`);
-    const unlabelled = rows.filter((row) => Number.isNaN(row.minutes) || !/según el programa|lista del operador|itinerario EFE/.test(row.text));
-    if (unlabelled.length > 0) fail(`Rows without a source: ${unlabelled.map((r) => r.text).join(' | ')}`);
+    // Cada fila con su hora; la fuente se dice una vez, en Condiciones de uso, no en cada fila.
+    const untimed = rows.filter((row) => Number.isNaN(row.minutes));
+    if (untimed.length > 0) fail(`Rows without a time: ${untimed.map((r) => r.text).join(' | ')}`);
+    const sourced = rows.filter((row) => /según el programa|lista del operador|itinerario EFE/.test(row.text));
+    if (sourced.length > 0) fail(`Rows repeat the source: ${sourced.map((r) => r.text).join(' | ')}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
@@ -523,7 +540,7 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 01:00');
     const text = await section.innerText();
-    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2} \(según el programa\)\./.test(text)) {
+    if (!/Por aquí ya pasó la última programada de todas las líneas; la próxima pasa (mañana )?a las \d{2}:\d{2}\./.test(text)) {
       fail(`Unexpected text after the last service: ${text}`);
     }
   });
@@ -561,8 +578,8 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
     const rows = page.locator('section[aria-label="Últimas de hoy"] li');
     await visible(rows.first(), '"Últimas de hoy" at Lomas Coloradas at 21:00');
     const texts = await rows.evaluateAll((items) => items.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()));
-    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2} · itinerario EFE/.test(text))) {
-      fail(`Expected interpolated last trains with their departure and source: ${texts.join(' | ')}`);
+    if (!texts.some((text) => /sale de (Coronel|Concepción) \d{2}:\d{2}/.test(text))) {
+      fail(`Expected interpolated last trains with their departure: ${texts.join(' | ')}`);
     }
     const missing = await unlabelledInterpolated(page);
     if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
@@ -572,8 +589,8 @@ step('P2 Biotrén en Lomas Coloradas: pasadas interpoladas con «aprox.» y, tra
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at Lomas Coloradas at 01:00');
     const text = (await section.innerText()).replace(/\s+/g, ' ');
-    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2} · itinerario EFE\)\./.test(text)) {
-      fail(`The next train after the last one lacks "aprox.", its departure or its source: ${text}`);
+    if (!/la próxima pasa aprox\. a las \d{2}:\d{2} \(sale de Coronel \d{2}:\d{2}\)\./.test(text)) {
+      fail(`The next train after the last one lacks "aprox." or its departure: ${text}`);
     }
     const missing = await unlabelledInterpolated(page);
     if (missing.length > 0) fail(`Interpolated passes without "aprox.": ${missing.join(' | ')}`);
@@ -672,10 +689,13 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
   });
-  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas» y lo dice.
+  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas».
+  // De dónde sale se dice una vez, en Condiciones de uso: la tira no lleva pie de fuente.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
-    await visible(section.getByText(/hoy en la 201, la lista del operador/), '201 operator list note at 20101 on Monday');
+    await visible(section.locator('ol li').first(), '"Programa por hora" strip at 20101 on Monday');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (/Según el programa|lista del operador|no cuántas micros/i.test(text)) fail(`The strip at 20101 repeats the source: ${text}`);
   });
 });
 
@@ -712,7 +732,8 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     const next = await row201(page, 'Próximas pasadas según el horario');
     const last = await row201(page, 'Últimas de hoy');
     if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
-    if (!next.includes('sale de aquí · lista del operador')) fail(`Expected the source at the 201 terminal: ${next}`);
+    if (!next.includes('sale de aquí')) fail(`Expected «sale de aquí» at the 201 terminal: ${next}`);
+    if (next.includes('lista del operador')) fail(`The 201 row repeats its source: ${next}`);
   });
 });
 
@@ -1227,12 +1248,12 @@ step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tabl
 
 step('S16 paradero de enfrente: 20318 (hacia Concepción) lleva al 20317 (hacia Santa Juana) y Atrás vuelve', () =>
   withSession({ url: '/?stop=gtfs-stop-20318' }, async ({ page }) => {
-    const front = page.getByRole('button', { name: /Al frente: Camino el Patagual Santa Juana/ });
+    const front = page.getByRole('button', { name: /Al frente: Camino El Patagual Santa Juana/ });
     await visible(front, '"Al frente" row on stop 20318');
     await waitForBody(page, /en el otro sentido, hacia Santa Juana · a \d+ m/, 'opposite stop says where its buses go');
     await front.click();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20317', 'Expected ?stop=gtfs-stop-20317 after "Al frente"');
-    await visible(page.getByRole('button', { name: /Al frente: Camino el Patagual hacia concepción/ }), '20317 points back to 20318');
+    await visible(page.getByRole('button', { name: /Al frente: Camino El Patagual hacia Concepción/ }), '20317 points back to 20318');
     await page.goBack();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20318', 'Back returns to 20318 in one step');
   }),

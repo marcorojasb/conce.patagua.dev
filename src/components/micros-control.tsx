@@ -375,7 +375,6 @@ function GpsStatus({
           {open && (
             <>
               <GpsStatusList id={detailId} lines={gps.lines} />
-              <p>Posiciones de Transapp/DTPR · fuente no oficial</p>
             </>
           )}
         </>

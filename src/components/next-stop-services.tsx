@@ -84,14 +84,13 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
-                // Sin cortar: la fuente va al final y no puede quedar oculta.
-                detail={<span>{nextServiceDetail(service, route?.type)}</span>}
+                detail={nextServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">
                     {projected ? (
                       <>
-                        <div className="text-sm font-semibold tabular-nums">~{service.headwayMin} min</div>
-                        <div className="text-[11px] text-muted-foreground">entre pasadas</div>
+                        {/* Cada cuánto pasa, no cuánto falta: «cada ~5 min» no se lee como una espera. */}
+                        <div className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</div>
                       </>
                     ) : (
                       <>
@@ -108,11 +107,6 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
             );
           })}
         </List>
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-          Según el programa publicado (GTFS de la DTPR, itinerario de EFE y, salvo en festivo, la
-          lista del operador en la 201), no el GPS. Con la línea en servicio va cada cuánto pasa, no
-          una hora exacta; las marcadas aprox. se calculan desde la salida de la cabecera.
-        </p>
       </>
     );
   }
@@ -171,7 +165,7 @@ function LastServicesSection({
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
         <p className="text-[12px] leading-snug tabular-nums text-muted-foreground">
-          {afterLastSentence(next, next ? routeById.get(next.routeId)?.type : undefined)}
+          {afterLastSentence(next)}
         </p>
       ) : (
         <List className="-mt-1">
@@ -183,8 +177,7 @@ function LastServicesSection({
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
-                // Sin cortar: la fuente va al final y no puede quedar oculta.
-                detail={<span>{lastServiceDetail(service, route?.type)}</span>}
+                detail={lastServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">
                     <PassClock service={service} />

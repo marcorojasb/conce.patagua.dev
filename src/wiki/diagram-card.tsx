@@ -1,23 +1,24 @@
 // Tarjeta de un plano esquemático por medio de transporte (/plano/*.svg):
 // la miniatura abre el PNG grande y al pie van las descargas. La usan el
 // artículo del plano de la red y los de cada medio (Biotrén, micros urbanas,
-// interurbanos). Enlaza los archivos publicados en public/plano/, sin cargar
-// el dibujo ni los datos del plano.
+// interurbanos, buses rurales). Enlaza los archivos publicados en
+// public/plano/, sin cargar el dibujo ni los datos del plano.
 
-import { DIAGRAM_VIEWS, diagramFiles, type DiagramView } from '@/brand/network-diagram-files';
+import { POSTERS, diagramFiles, type PosterId } from '@/brand/network-diagram-files';
 
 const LINK = 'underline underline-offset-2';
 
-const ALT: Record<DiagramView, string> = {
+const ALT: Record<PosterId, string> = {
   red: 'Plano esquemático de la red de transporte público del Gran Concepción: Biotrén, micros urbanas e interurbanos.',
   biotren: 'Plano esquemático del Biotrén: líneas L1 y L2 con todas sus estaciones, sobre la costa y el río Biobío.',
   urbanos: 'Plano esquemático de las micros urbanas: los corredores entre lugares clave, más anchos mientras más recorridos llevan.',
   interurbanos: 'Plano esquemático de los interurbanos a Santa Juana, Lota, Tomé, Lirquén y Dichato, por los lugares donde pasan.',
+  rurales: 'Plano esquemático de los siete buses rurales subsidiados de la provincia de Concepción, con las localidades que une cada uno.',
 };
 
-export function DiagramCard({ view, caption = true }: { view: DiagramView; caption?: boolean }) {
+export function DiagramCard({ view, caption = true }: { view: PosterId; caption?: boolean }) {
   const files = diagramFiles(view);
-  const { label } = DIAGRAM_VIEWS[view];
+  const { label } = POSTERS[view];
   return (
     <figure className="space-y-1.5">
       {/* El afiche va siempre en papel, también en el tema oscuro. */}

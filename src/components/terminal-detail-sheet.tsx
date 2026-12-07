@@ -2,7 +2,6 @@ import { Crosshair, ExternalLink } from 'lucide-react';
 import { TerminalPictogram } from '@/components/brand/pictogram';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Notice } from '@/components/ui/notice';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { WikiLinkButton } from '@/components/wiki-link';
@@ -65,10 +64,6 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus, onPlanFrom, onP
         </Row>
       </dl>
 
-      <Notice>
-        Datos extraídos de OpenStreetMap. La cobertura depende de los aportes
-        de la comunidad; algunos nodos aún no publican operador verificable.
-      </Notice>
     </FloatingInfoPanel>
   );
 }

@@ -244,9 +244,6 @@ function TrackedLiveArrivals({
         )}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        GPS de las micros vía Transapp/DTPR (fuente no oficial); distancias en línea recta.
-      </p>
     </section>
   );
 }
@@ -267,7 +264,6 @@ function ArrivalRow({
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
   const details = [
-    match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
     arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
   ].filter(Boolean);

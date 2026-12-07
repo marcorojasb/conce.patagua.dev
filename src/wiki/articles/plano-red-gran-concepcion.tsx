@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramSvg } from '@/brand/network-diagram';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
-import { MODE_VIEWS } from '@/brand/network-diagram-files';
+import { MODE_POSTERS } from '@/brand/network-diagram-files';
 import { DiagramCard } from '@/wiki/diagram-card';
 import {
   ArticleSummary,
@@ -156,10 +156,12 @@ export default function PlanoRedGranConcepcion() {
       <Section title="Por medio de transporte">
         <p>
           El mismo plano, con un solo medio a la vez: el Biotrén con todas sus estaciones, los corredores de micros
-          urbanas y los interurbanos. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
+          urbanas y los interurbanos. Los buses rurales subsidiados van en un plano aparte, de toda la provincia
+          (de Caleta Chome a Florida y Espigado), con las localidades que une cada servicio según sus bases de
+          licitación. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
         </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {MODE_VIEWS.map((view) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {MODE_POSTERS.map((view) => (
             <DiagramCard key={view} view={view} />
           ))}
         </div>
