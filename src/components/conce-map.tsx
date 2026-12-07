@@ -28,6 +28,7 @@ import { GreenspaceLayer } from '@/components/greenspace-layer';
 import { InterurbanCorridorsLayer } from '@/components/interurban-corridors-layer';
 import { ParaderosLayer } from '@/components/paraderos-layer';
 import { RechargeLayer } from '@/components/recharge-layer';
+import { RuralServicesLayer } from '@/components/rural-services-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
 import { SpeedsLayer } from '@/components/speeds-layer';
 import { hitCanvas } from '@/components/map/canvas-hit';
@@ -328,6 +329,7 @@ function MapContent(props: ConceMapProps) {
   const selectedStopId = selection?.kind === 'stop' ? selection.id : null;
   const selectedCorridorId = selection?.kind === 'corridor' ? selection.id : null;
   const selectedProjectId = selection?.kind === 'project' ? selection.id : null;
+  const selectedRuralCode = selection?.kind === 'rural' ? selection.id : null;
 
   return (
     <>
@@ -350,6 +352,13 @@ function MapContent(props: ConceMapProps) {
         selectedId={selectedProjectId}
         retryKey={layerRetryKeys.future}
         loadStatus={layerLoad.future}
+        actions={actions}
+      />
+      <RuralServicesLayer
+        enabled={layers.rural}
+        selectedCode={selectedRuralCode}
+        retryKey={layerRetryKeys.rural}
+        loadStatus={layerLoad.rural}
         actions={actions}
       />
       <RouteNetwork networkRouteIds={networkRouteIds} focus={focus} theme={theme} actions={actions} />

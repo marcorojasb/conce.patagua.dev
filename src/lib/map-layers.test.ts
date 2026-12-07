@@ -24,6 +24,7 @@ describe('registro de capas del mapa', () => {
       future: 'futuros',
       traffic: 'trafico',
       speeds: 'velocidad',
+      rural: 'rurales',
     });
   });
 
@@ -39,7 +40,7 @@ describe('registro de capas del mapa', () => {
 
   it('toda capa que se descarga dice qué está cargando', () => {
     for (const layer of MAP_LAYERS.filter((l) => l.load)) expect(layer.loadingText, layer.key).toBeTruthy();
-    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'recharge', 'schools', 'speeds']);
+    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'recharge', 'rural', 'schools', 'speeds']);
   });
 
   it('cuenta las capas prendidas sin contar el umbral', () => {

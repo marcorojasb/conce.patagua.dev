@@ -128,7 +128,7 @@ export function wikiUrl(slug: string): string {
  * `src/lib/view-state.ts` al cargar el visor y lo convierte en selección.
  */
 export function mapFocusUrl(
-  kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project',
+  kind: 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project' | 'rural',
   id: string,
 ): string {
   return `/?focus=${kind}:${encodeURIComponent(id)}`;

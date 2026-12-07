@@ -8,6 +8,7 @@ import {
   MAP_THEME,
   POI_COLOR,
   RECHARGE_COLOR,
+  RURAL_COLOR,
   SCHOOL_COLOR,
   SEVERITY_COLOR,
   SPEED_COLOR,
@@ -94,6 +95,10 @@ describe('colores de los tramos futuros, de Tráfico y de la velocidad de las mi
     const colors = Object.values(FUTURE_PROJECT_COLOR[theme]);
     expect(new Set(colors).size).toBe(colors.length);
     for (const color of colors) expect(contrast(color, MAP_THEME[theme].land), color).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('los buses rurales se leen sobre la tierra del tema %s (≥ 4,5:1)', (theme) => {
+    expect(contrast(RURAL_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['light', 'dark'] as const)('Tráfico toma pasos de la escala de severidad y la calle cortada se lee sobre la tierra del tema %s', (theme) => {

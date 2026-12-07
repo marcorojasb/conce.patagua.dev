@@ -306,7 +306,7 @@ export const MAP_PROBE_SCRIPT = `(() => {
   function selection() {
     const p = new URLSearchParams(location.search);
     const out = {};
-    for (const k of ['route', 'dir', 'stop', 'paradero', 'terminal', 'poi', 'corredor', 'proyecto', 'panel']) if (p.get(k) !== null) out[k] = p.get(k);
+    for (const k of ['route', 'dir', 'stop', 'paradero', 'terminal', 'poi', 'corredor', 'proyecto', 'rural', 'panel']) if (p.get(k) !== null) out[k] = p.get(k);
     return out;
   }
   function center() { const c = map.getCenter(); return { lat: c.lat, lng: c.lng, zoom: map.getZoom() }; }
@@ -393,7 +393,7 @@ export interface Sheet {
   snap: string;
 }
 
-export type Selection = Partial<Record<'route' | 'dir' | 'stop' | 'paradero' | 'terminal' | 'poi' | 'corredor' | 'proyecto' | 'panel', string>>;
+export type Selection = Partial<Record<'route' | 'dir' | 'stop' | 'paradero' | 'terminal' | 'poi' | 'corredor' | 'proyecto' | 'rural' | 'panel', string>>;
 
 /** Qué tapa el globo y la micro (null: a la vista). */
 export interface InView {

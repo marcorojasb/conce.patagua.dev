@@ -46,6 +46,8 @@ import {
   FUTURE_LINE,
   futureLineColor,
   MAP_THEME,
+  RURAL_COLOR,
+  RURAL_LINE,
   SEVERITY_COLOR,
   SPEED_COLOR,
   TRAFFIC_COLOR,
@@ -491,6 +493,23 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               data-legend-symbol="corridor"
             >
               Corredor sin recorrido oficial (sin GTFS)
+            </Row>
+          )}
+          {layers.rural && (
+            <Row
+              swatch={
+                <LineSwatch
+                  color={RURAL_COLOR[theme]}
+                  dash={RURAL_LINE.dash}
+                  weight={RURAL_LINE.weight}
+                  cap="round"
+                  casing={false}
+                  width={32}
+                />
+              }
+              data-legend-symbol="rural"
+            >
+              Bus rural subsidiado <span className="text-muted-foreground">(trazado aproximado)</span>
             </Row>
           )}
           {layers.future &&

@@ -13,6 +13,7 @@
 import { register } from 'node:module';
 import type { Browser, Locator, Page } from 'playwright';
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
+import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
@@ -1743,7 +1744,7 @@ step('N6 Capas no toca la selección; Escape y Atrás cierran solo Capas', () =>
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
     await surfaceWith(page, /30Q\/E/, 'route sheet stays after Escape on Capas');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
-    if (focused !== 'Capas del mapa') fail(`Closing Capas should return focus to its button, focus is on ${focused}`);
+    if (!focused?.startsWith('Capas del mapa')) fail(`Closing Capas should return focus to its button, focus is on ${focused}`);
     await capas(page);
     await page.goBack();
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Back closes Capas');
@@ -2933,6 +2934,46 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
   }),
 );
 
+const RURAL = RURAL_SERVICE_BY_CODE.get('CTR0402')!;
+
+step('RU1 buses rurales: capa con replace, leyenda, ficha con Atrás y focus del wiki', () =>
+  withSession({}, async ({ page }) => {
+    const geometryRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/rural-routes/.test(request.url())) geometryRequests.push(request.url());
+    });
+    await goto(page, '/?lineas=&micros=off');
+    await wait(1_000);
+    if (geometryRequests.length > 0) fail('The rural routes loaded with the layer off.');
+    const dialog = await capas(page);
+    const length = await page.evaluate(() => history.length);
+    await dialog.getByRole('switch', { name: UI.layerRural }).click();
+    await waitForUrl(page, (u) => param(u, 'rurales') === '1', 'Expected rurales=1 after the switch');
+    if ((await page.evaluate(() => history.length)) !== length) fail('Turning on Buses rurales pushed a history entry.');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
+    await visible(page.locator('[data-legend-symbol="rural"]'), 'legend row for the rural layer');
+    if (geometryRequests.length === 0) fail('The rural routes never loaded with the layer on.');
+
+    await goto(page, `/?lineas=&micros=off&rurales=1&rural=${RURAL.code}`);
+    await surfaceWith(page, /Bus rural subsidiado/, 'rural sheet opens from ?rural=');
+    await surfaceWith(page, /Persona natural/, 'rural sheet hides the name of a natural-person operator');
+    await visible(page.getByRole('link', { name: /Ver en el wiki/i }), 'rural sheet links to the wiki');
+    await page.goBack();
+    await noSurface(page, 'Back closes the rural sheet');
+    await waitForUrl(page, (u) => !u.searchParams.has('rural') && param(u, 'rurales') === '1', 'Back keeps rurales=1');
+
+    // Un <MapLink rural> del wiki: ?focus=rural:<código> abre la ficha y sale de la URL.
+    await goto(page, `/?lineas=&micros=off&focus=rural:${RURAL.code}`);
+    await surfaceWith(page, new RegExp(literal(RURAL.name)), 'rural sheet from ?focus=rural:');
+    await waitForUrl(
+      page,
+      (u) => param(u, 'rural') === RURAL.code && !u.searchParams.has('focus') && !u.searchParams.has('rurales'),
+      'Expected ?rural= instead of focus=, with the layer off',
+    );
+  }),
+);
+
 /** Luminancia relativa (WCAG) de un color computado: "rgb(82, 82, 91)". */
 function luminance(color: string): number {
   const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((c) => {
@@ -3722,7 +3763,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

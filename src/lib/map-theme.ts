@@ -113,6 +113,12 @@ export const FUTURE_PROJECT_COLOR: Record<Theme, Record<FutureProjectMode, strin
   dark: { tren: '#e3b3d2', corredor: '#a9cfe0', vialidad: '#e0cc9a', bus: '#b5d6ad' },
 };
 
+// Buses rurales subsidiados: sin GTFS ni recorrido oficial, van en el neutro
+// de los corredores interurbanos (zinc-600 en claro, zinc-300 en oscuro, más de
+// 4,5:1 contra la tierra), con un punteado fino que dice «aproximado».
+export const RURAL_COLOR: Record<Theme, string> = { light: '#52525b', dark: '#d4d4d8' };
+export const RURAL_LINE = { weight: 3, selectedWeight: 4.5, dash: '1 6' } as const;
+
 /** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
 export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
 

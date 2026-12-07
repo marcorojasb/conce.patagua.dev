@@ -7,6 +7,7 @@ import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
+import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
@@ -83,6 +84,14 @@ function buildSources(): Source[] {
         'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un respaldo oficial verificable, leído en la fuente primaria: un acto (licitación publicada en el Diario Oficial, adjudicación, contrato, decreto, RS o RCA) o un documento del organismo sin número de acto a la vista, y la ficha dice cuál de los dos es. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto o documento, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
       count: `${FUTURE_PROJECTS.length.toLocaleString('es-CL')} ${FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos'}`,
       license: 'Organismos y prensa citados en cada ficha · trazados de OSM bajo ODbL',
+    },
+    {
+      title: 'Buses rurales subsidiados · licitaciones de la DTPR',
+      detail:
+        'Capa "Buses rurales subsidiados": los servicios rurales que el MTT licita en la provincia de Concepción, que no están en el GTFS. Localidades, salidas por día y tarifas máximas salen de las bases de cada licitación (anexo 4) y el operador y el subsidio, del decreto de adjudicación, todo leído en el portal de licitaciones de la DTPR; son el mínimo del contrato, no un horario publicado por el operador. Cuando el operador es una persona natural la ficha dice «Persona natural» y cita el decreto, sin el nombre. Las bases nombran localidades, no paraderos: el trazado sigue los caminos de OpenStreetMap entre ellas y es aproximado, salvo donde OSM ya tiene el recorrido.',
+      count: `${RURAL_SERVICES.length} servicios`,
+      link: { href: DTPR_TENDERS_URL, label: 'DTPR · Consulta de licitaciones' },
+      license: 'Información pública de la DTPR · trazados de OSM bajo ODbL',
     },
     {
       title: 'OpenStreetMap · Overpass API',

@@ -536,6 +536,8 @@ export default function App() {
         onError={onSurfaceError}
         futureTraceError={layers.futureTraceError}
         onRetryFutureTrace={layers.onRetryFutureTrace}
+        ruralTraceError={layers.ruralTraceError}
+        onRetryRuralTrace={layers.onRetryRuralTrace}
       />
     </div>
   );

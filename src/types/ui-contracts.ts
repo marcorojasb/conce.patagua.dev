@@ -35,7 +35,9 @@ export type Selection =
   | { kind: 'terminal'; id: string }
   | { kind: 'poi'; id: string }
   | { kind: 'corridor'; id: string }
-  | { kind: 'project'; id: string };
+  | { kind: 'project'; id: string }
+  /** Bus rural subsidiado, por su código de licitación (`CTR0402`). */
+  | { kind: 'rural'; id: string };
 
 export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
 export type PanelId = ToolId | 'sources';
@@ -70,6 +72,8 @@ export interface MapLayersState {
   traffic: boolean;
   /** Velocidad de las micros por tramo en la última hora (recolector propio, GPS). */
   speeds: boolean;
+  /** Buses rurales subsidiados (licitaciones de la DTPR), con trazado aproximado. */
+  rural: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -191,7 +195,15 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future' | 'speeds';
+export type LoadableLayer =
+  | 'coverage'
+  | 'cycleways'
+  | 'greenspace'
+  | 'schools'
+  | 'recharge'
+  | 'future'
+  | 'speeds'
+  | 'rural';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -200,6 +212,7 @@ export type MapTarget =
   | { kind: 'poi'; id: string }
   | { kind: 'corridor'; id: string }
   | { kind: 'project'; id: string }
+  | { kind: 'rural'; id: string }
   | { kind: 'vehicle'; routeId: string; directionId: DirectionId | null }
   /** Un pin A o B del planificador: abre el planificador. */
   | { kind: 'planner' };
@@ -467,6 +480,15 @@ export interface FutureProjectSheetProps {
   projectId: string;
   onFocus: () => void;
   /** No cargó la geometría de la capa: la ficha lo dice aunque Capas tenga la capa apagada. */
+  traceError: boolean;
+  onRetryTrace: () => void;
+}
+
+export interface RuralServiceSheetProps {
+  chrome: SurfaceChrome;
+  code: string;
+  onFocus: () => void;
+  /** No cargó el trazado: la ficha lo dice aunque Capas tenga la capa apagada. */
   traceError: boolean;
   onRetryTrace: () => void;
 }
