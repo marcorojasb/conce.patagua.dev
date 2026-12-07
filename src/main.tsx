@@ -6,6 +6,7 @@ import './index.css';
 
 const App = lazy(() => import('./App'));
 const WikiApp = lazy(() => import('./wiki/wiki-app'));
+const ManualPrint = lazy(() => import('./wiki/manual-print'));
 
 window.addEventListener('vite:preloadError', (event) => onChunkPreloadError(event));
 
@@ -18,6 +19,11 @@ if (!rootElement) throw new Error('Root element not found');
 // uses regular <a href="/"> / <a href="/wiki">, full reload is fine
 // because they're independent products.
 function pickApp(): ReactNode {
+  // Edición impresa del manual de normas gráficas, de la que sale su PDF
+  // (scripts/build-manual-pdf.ts): sin cabecera ni índice del wiki.
+  if (window.location.pathname.replace(/\/$/, '') === '/wiki/sistema-grafico/imprimir') {
+    return <ManualPrint />;
+  }
   if (window.location.pathname.startsWith('/wiki')) {
     return <WikiApp />;
   }

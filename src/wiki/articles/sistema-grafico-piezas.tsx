@@ -316,7 +316,7 @@ export default function SistemaGraficoPiezas() {
         </blockquote>
       </Section>
 
-      <CollapsibleSection title="Cómo se arma una pieza en el código">
+      <CollapsibleSection title="Cómo se arma una pieza en el código" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             <code className="font-mono">paintShareCard(ctx, pieza, formato)</code> dibuja en un lienzo de{' '}

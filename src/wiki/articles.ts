@@ -227,3 +227,10 @@ export const SECTION_LABELS: Record<ArticleMeta['section'], string> = {
   fuentes: 'Fuentes y datos',
   metodologia: 'Sobre este wiki',
 };
+
+/**
+ * Partes del manual de normas gráficas, en el orden del índice: la portada
+ * (`sistema-grafico`) y cada `sistema-grafico-<tema>`. Una parte nueva entra
+ * sola a la edición impresa y al PDF (src/wiki/manual-print.tsx).
+ */
+export const MANUAL_PARTS = ARTICLES.filter((a) => a.slug === 'sistema-grafico' || a.slug.startsWith('sistema-grafico-'));
