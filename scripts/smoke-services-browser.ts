@@ -433,8 +433,9 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     // «a» y el destino con mayúscula: no «a 211 m».
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
     // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
+    // «según el programa» en minúscula sí va: es el rótulo del dato en cada fila de Próximas pasadas.
     const sheetText = await surface(page).first().innerText();
-    if (/no oficial|Transapp|Según el programa|en línea recta/i.test(sheetText)) {
+    if (/no oficial|Transapp|en línea recta/i.test(sheetText) || /Según el programa/.test(sheetText)) {
       fail('Stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
     }
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
@@ -3838,6 +3839,37 @@ step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS
   }),
 );
 
+step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud y Educación tienen ficha', async () => {
+  await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    const stops = sheet.locator(DATA.placeStops);
+    const routes = sheet.locator(DATA.placeRoutes);
+    await visible(stops.getByRole('button').first(), 'nearby stop rows in the place sheet');
+    await visible(routes.getByRole('button').first(), 'route rows in the place sheet');
+    const order = await sheet.evaluate((el, [stopsSel, routesSel]) => {
+      const s = el.querySelector(stopsSel);
+      const r = el.querySelector(routesSel);
+      return s && r ? s.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
+    }, [DATA.placeStops, DATA.placeRoutes] as const);
+    if (!order) fail('«Paraderos cerca» must come before «Recorridos que paran cerca».');
+    const firstStop = (await stops.getByRole('button').first().innerText()).replace(/\s+/g, ' ');
+    if (!/\d+ min a pie/.test(firstStop)) fail(`Nearby stop row without walking time: ${firstStop}`);
+    await stops.getByRole('button').first().click();
+    await visible(page.locator('[data-surface]').getByText('Paradero', { exact: true }).first(), 'a nearby stop opens its stop sheet');
+  });
+  // Por enlace, sin la capa: carga el dato, dibuja su pin y la ficha dice qué es. El toque al punto de
+  // la capa lo prueban los casos «colegio» y «salud» de smoke:touch.
+  await withSession({ url: '/?poi=minsal-118319' }, async ({ page }) => {
+    await surfaceWith(page, /Centro de Salud Familiar San Pedro de La Costa/, 'health place sheet from a link');
+    await surfaceWith(page, /Salud · CESFAM/, 'health place eyebrow');
+    await visible(surface(page).first().locator(DATA.placeStops).getByRole('button').first(), 'nearby stops of a health place');
+    const pin = page.locator(DATA.selectedPlace);
+    await visible(pin, 'selected place pin on the map');
+    await page.keyboard.press('Escape');
+    await gone(pin, 'pin of the closed place sheet');
+  });
+});
+
 step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descargar datos; teclas del buscador con nombre', async () => {
   const counts: string[] = [];
   const countIn = async (scope: Locator, label: string) => {
@@ -3903,7 +3935,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

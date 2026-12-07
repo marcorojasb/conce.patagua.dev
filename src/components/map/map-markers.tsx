@@ -17,7 +17,10 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
 import { categorize } from '@/hooks/use-air-quality';
+import { usePlace } from '@/hooks/use-place';
+import { HEALTH_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
 import {
+  layerPlacePinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   POI_LABEL,
@@ -237,6 +240,28 @@ export const NearbyStopPins = memo(function NearbyStopPins({
   );
 });
 
+/** El establecimiento de Salud o Educación con la ficha abierta (los centros de atracción tienen su pin). */
+function SelectedPlaceMarker({ placeId }: { placeId: string }) {
+  const { place } = usePlace(placeId);
+  if (!place || place.source === 'poi') return null;
+  const icon =
+    place.source === 'health'
+      ? layerPlaceIcon('health', HEALTH_COLOR)
+      : layerPlaceIcon('education', SCHOOL_COLOR[place.source === 'school' ? 'school' : place.education.kind]);
+  return <StaticMarker lat={place.lat} lng={place.lng} icon={icon} zIndexOffset={500} />;
+}
+
+function layerPlaceIcon(kind: 'health' | 'education', color: string): L.DivIcon {
+  return cachedIcon(`place|${kind}|${color}`, () =>
+    L.divIcon({
+      className: 'poi-marker-wrap',
+      html: layerPlacePinHtml(kind, color),
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }),
+  );
+}
+
 /** Paradero abierto: siempre marcado, aunque ninguno de sus recorridos esté en el mapa. */
 function SelectedStopMarker({ stopId }: { stopId: string }) {
   const stop = STOPS.find((s) => s.id === stopId) ?? GTFS_STOPS.find((p) => p.id === stopId);
@@ -382,6 +407,7 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
       ))}
       {layers.airQuality && <AirQualityMarkers stations={airQuality} actions={actions} />}
       {selection?.kind === 'stop' && <SelectedStopMarker stopId={selection.id} />}
+      {selectedPoi && <SelectedPlaceMarker key={selectedPoi} placeId={selectedPoi} />}
       <PlannerPins a={planner.a} b={planner.b} midpoint={planner.midpoint} actions={actions} />
     </>
   );

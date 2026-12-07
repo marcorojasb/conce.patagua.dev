@@ -91,6 +91,10 @@ export const DATA = {
   plannerPass: '[data-planner-pass]',
   plannerNext: '[data-planner-next]',
   plannerOpposite: '[data-planner-opposite]',
+  /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
+  placeStops: '[data-place-stops]',
+  placeRoutes: '[data-place-routes]',
+  selectedPlace: '[data-selected-place]',
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',

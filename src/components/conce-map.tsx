@@ -347,8 +347,8 @@ function MapContent(props: ConceMapProps) {
       <GreenspaceLayer enabled={layers.greenspace} retryKey={layerRetryKeys.greenspace} loadStatus={layerLoad.greenspace} />
       <CyclewaysLayer enabled={layers.cycleways} retryKey={layerRetryKeys.cycleways} loadStatus={layerLoad.cycleways} />
       <SpeedsLayer enabled={layers.speeds} retryKey={layerRetryKeys.speeds} loadStatus={layerLoad.speeds} />
-      <SchoolsLayer enabled={layers.schools} retryKey={layerRetryKeys.schools} loadStatus={layerLoad.schools} />
-      <HealthLayer enabled={layers.health} retryKey={layerRetryKeys.health} loadStatus={layerLoad.health} />
+      <SchoolsLayer enabled={layers.schools} retryKey={layerRetryKeys.schools} loadStatus={layerLoad.schools} actions={actions} />
+      <HealthLayer enabled={layers.health} retryKey={layerRetryKeys.health} loadStatus={layerLoad.health} actions={actions} />
       <FutureProjectsLayer
         enabled={layers.future}
         selectedId={selectedProjectId}

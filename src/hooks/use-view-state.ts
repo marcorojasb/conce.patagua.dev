@@ -23,8 +23,8 @@ import {
   microRoutesReady,
   useRoutesVersion,
 } from '@/data/routes';
-import { POIS } from '@/data/pois.generated';
 import { RURAL_SERVICE_BY_CODE, ruralServiceBounds } from '@/data/rural-services';
+import { mayBePlace, placeNow } from '@/lib/places';
 import { TERMINALS } from '@/data/terminals.generated';
 import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
 import { distanceMeters } from '@/lib/geo';
@@ -90,7 +90,7 @@ function resolveCtx(): ResolveContext {
     },
     stopExists: (id) => stopById(id) != null,
     terminalExists: (id) => TERMINALS.some((t) => t.id === id),
-    poiExists: (id) => POIS.some((p) => p.id === id),
+    poiExists: mayBePlace,
     corridorExists: (id) => CORRIDOR_BY_ID.has(id),
     projectExists: (id) => FUTURE_PROJECT_BY_ID.has(id),
     ruralExists: (code) => RURAL_SERVICE_BY_CODE.has(code),
@@ -110,7 +110,7 @@ export const SURFACE_LABELS: SurfaceLabels = {
   },
   stop: (id) => stopById(id)?.name ?? null,
   terminal: (id) => TERMINALS.find((t) => t.id === id)?.name ?? null,
-  poi: (id) => POIS.find((p) => p.id === id)?.name ?? null,
+  poi: (id) => placeNow(id)?.name ?? null,
   corridor: (id) => CORRIDOR_BY_ID.get(id)?.title ?? null,
   project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
   rural: (code) => (RURAL_SERVICE_BY_CODE.has(code) ? `Bus rural ${code}` : null),
@@ -148,8 +148,9 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
       return terminal ? { kind: 'point', lat: terminal.lat, lng: terminal.lng, zoom: 16 } : null;
     }
     case 'poi': {
-      const poi = POIS.find((p) => p.id === selection.id);
-      return poi ? { kind: 'point', lat: poi.lat, lng: poi.lng, zoom: 16 } : null;
+      // Uno de Salud o Educación sin su capa cargada: la ficha centra al cargarlo.
+      const place = placeNow(selection.id);
+      return place ? { kind: 'point', lat: place.lat, lng: place.lng, zoom: 16 } : null;
     }
     case 'corridor': {
       const corridor = CORRIDOR_BY_ID.get(selection.id);

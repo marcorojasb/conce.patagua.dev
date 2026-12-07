@@ -1,15 +1,18 @@
 // Capa «Salud»: hospitales y clínicas, urgencias de atención primaria (SAPU y
 // SAR) y atención primaria (CESFAM, CECOSF y postas rurales) del listado
 // oficial del Minsal (scripts/fetch-health.ts). Puntos en el único canvas del
-// mapa con el globo compartido, como Educación; el dato baja al prenderla.
+// mapa con el globo compartido, como Educación; el dato baja al prenderla. Un
+// toque abre la ficha de lugar (paraderos y recorridos cerca).
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { HealthKind, HealthPlace } from '@/data/health.generated';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { HEALTH_COLOR } from '@/lib/map-theme';
+import { loadHealthPlaces } from '@/lib/places';
+import type { MapActions } from '@/components/map/map-markers';
 
 export const HEALTH_KIND_LABEL: Record<HealthKind, string> = {
   hospital: 'Hospital o clínica',
@@ -20,15 +23,6 @@ export const HEALTH_KIND_LABEL: Record<HealthKind, string> = {
 export const HEALTH_KINDS: readonly HealthKind[] = ['hospital', 'urgency', 'primary'];
 
 let dataCache: readonly HealthPlace[] | null = null;
-let dataPromise: Promise<readonly HealthPlace[]> | null = null;
-function loadHealth(): Promise<readonly HealthPlace[]> {
-  if (dataCache) return Promise.resolve(dataCache);
-  dataPromise ??= import('@/data/health.generated').then((mod) => {
-    dataCache = mod.HEALTH_PLACES;
-    return dataCache;
-  });
-  return dataPromise;
-}
 
 /** Punto de un establecimiento (mapa y leyenda): un solo color, el tamaño dice el grupo. */
 export function healthMarkerStyle(kind: HealthKind): {
@@ -47,21 +41,20 @@ export function healthMarkerStyle(kind: HealthKind): {
   };
 }
 
-/** Segunda línea del globo: tipo, si atiende urgencias, público o privado y dirección. */
+/** Segunda línea del globo: tipo, si atiende urgencias y público o privado; la dirección va en la ficha, que abre el toque. */
 export function healthTooltipDetail(place: HealthPlace): string {
   const type = place.emergency ? `${place.type} con urgencia` : place.type;
-  const owner = place.public ? 'público' : 'privado';
-  const where = [place.address, place.commune].filter(Boolean).join(', ');
-  return [type, owner, where].filter(Boolean).join(' · ');
+  return `${type} · ${place.public ? 'público' : 'privado'} · ver paraderos cerca`;
 }
 
 interface Props {
   enabled: boolean;
   retryKey: number;
   loadStatus: LayerStatusControls;
+  actions: RefObject<MapActions>;
 }
 
-export function HealthLayer({ enabled, retryKey, loadStatus }: Props) {
+export function HealthLayer({ enabled, retryKey, loadStatus, actions }: Props) {
   const map = useMap();
 
   useEffect(() => {
@@ -75,6 +68,7 @@ export function HealthLayer({ enabled, retryKey, loadStatus }: Props) {
       const ordered = [...items].sort((a, b) => HEALTH_KINDS.indexOf(b.kind) - HEALTH_KINDS.indexOf(a.kind));
       for (const place of ordered) {
         const marker = L.circleMarker([place.lat, place.lng], healthMarkerStyle(place.kind));
+        marker.on('click', () => actions.current.onSelect({ kind: 'poi', id: place.id }));
         bindMapTooltip(marker, map, () => ({
           primary: place.name,
           secondary: healthTooltipDetail(place),
@@ -90,10 +84,12 @@ export function HealthLayer({ enabled, retryKey, loadStatus }: Props) {
       draw(dataCache);
     } else {
       loadStatus.start();
-      void loadHealth()
-        .then(draw)
+      void loadHealthPlaces()
+        .then((items) => {
+          dataCache = items;
+          draw(items);
+        })
         .catch((err) => {
-          dataPromise = null;
           if (!cancelled) loadStatus.fail(err, 'No se pudo cargar salud');
         });
     }
@@ -105,7 +101,7 @@ export function HealthLayer({ enabled, retryKey, loadStatus }: Props) {
       });
       group.remove();
     };
-  }, [enabled, map, loadStatus, retryKey]);
+  }, [enabled, map, loadStatus, retryKey, actions]);
 
   return null;
 }
