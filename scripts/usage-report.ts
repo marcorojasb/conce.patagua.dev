@@ -1,19 +1,16 @@
 // Llamadas al Worker por día, del contador `USO` (Workers Analytics Engine).
 //
-//   CLOUDFLARE_ACCOUNT_ID=… CF_ANALYTICS_TOKEN=… npm run usage [-- --days=14] [-- --alert]
+//   CLOUDFLARE_ACCOUNT_ID=… CF_ANALYTICS_TOKEN=… npm run usage [-- --days=14]
 //
 // El token se crea en el panel de Cloudflare (Mi perfil › Tokens de API) con un
-// solo permiso: Cuenta › Account Analytics › Read. Con --alert termina con
-// error si algún día pasó el 70 % del tope de 100.000 llamadas; el workflow
-// usage.yml lo corre cada día y GitHub avisa por correo cuando falla.
-// En GitHub Actions el resumen queda también en la página de la corrida.
+// solo permiso: Cuenta › Account Analytics › Read. Se corre a mano: no hay
+// aviso automático, porque en el plan gratis pasar el tope solo deja al Worker
+// sin responder hasta las 00:00 UTC (no cobra).
 
-import { appendFileSync } from 'node:fs';
-import { ALERT_SHARE, overThreshold, summarize, usageMarkdown, usageSql, type UsageRow } from './lib/worker-usage.ts';
+import { summarize, usageMarkdown, usageSql, type UsageRow } from './lib/worker-usage.ts';
 
 const args = process.argv.slice(2);
 const days = Number(args.find((a) => a.startsWith('--days='))?.split('=')[1] ?? 7);
-const alert = args.includes('--alert');
 const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
 const token = process.env.CF_ANALYTICS_TOKEN?.trim();
 
@@ -39,15 +36,4 @@ if (!res.ok) {
 }
 
 const rows = (JSON.parse(text) as { data?: UsageRow[] }).data ?? [];
-const summary = summarize(rows);
-const markdown = usageMarkdown(summary);
-console.log(markdown);
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Llamadas al Worker\n\n${markdown}`);
-
-const over = overThreshold(summary);
-if (alert && over.length > 0) {
-  console.error(
-    `Pasó el ${ALERT_SHARE * 100} % del tope diario: ${over.map((d) => `${d.day} (${d.calls.toLocaleString('es-CL')})`).join(', ')}.`,
-  );
-  process.exit(1);
-}
+console.log(usageMarkdown(summarize(rows)));

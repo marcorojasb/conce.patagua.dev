@@ -75,8 +75,8 @@ export default function Privacidad() {
           />
         </DataTable>
         <p>
-          El conteo de llamadas sirve para una sola cosa: ver cuánto queda del tope diario y qué lo gasta. Si un día pasa el
-          70 %, llega un aviso a quien mantiene el sitio. El detalle técnico está en el{' '}
+          El conteo de llamadas sirve para una sola cosa: ver cuánto queda del tope diario y qué lo gasta. El detalle
+          técnico está en el{' '}
           <SourceLink href={`${REPO}#uso-del-worker-y-visitas`}>README del repositorio</SourceLink>.
         </p>
       </Section>
