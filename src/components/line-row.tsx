@@ -75,7 +75,8 @@ export function ArrivalTime({ minutes, live, stale, label, className }: LineArri
       title={label != null ? 'Espera en la cabecera' : live ? (stale ? 'Con GPS, dato viejo' : 'En vivo, con GPS') : 'Estimada por la fuente, sin GPS'}
     >
       {estimate && <span aria-hidden>~</span>}
-      {label ?? (minutes <= 0 ? 'llegando' : `${minutes} min`)}
+      {/* Con un dato viejo no se sabe si llega o ya pasó: «debía llegar», no «llegando». */}
+      {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
       {label == null && <span className="sr-only">{live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}</span>}
     </span>
   );

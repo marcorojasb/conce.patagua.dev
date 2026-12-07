@@ -148,5 +148,13 @@ export function useLiveArrivals(stopCode: string | null): LiveArrivalsSnapshot {
     return stop;
   }, [stopCode]);
 
+  // Al volver la señal se consulta ya: tras varias fallas seguidas el próximo
+  // intento podía estar hasta 5 min más allá.
+  useEffect(() => {
+    if (!stopCode) return;
+    window.addEventListener('online', retryLiveArrivals);
+    return () => window.removeEventListener('online', retryLiveArrivals);
+  }, [stopCode]);
+
   return current.stopCode === stopCode ? current : IDLE;
 }
