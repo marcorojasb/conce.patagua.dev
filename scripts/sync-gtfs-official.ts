@@ -61,6 +61,7 @@ import {
   type TripWindowAccumulator,
 } from './lib/gtfs-transform.ts';
 import { serviceSpansFromTrips } from '../src/lib/operating-hours.ts';
+import { STOP_LINE_ADDITIONS } from '../src/data/stop-line-additions.ts';
 import type {
   BusRoute,
   BusRouteDirection,
@@ -356,6 +357,37 @@ const farStops: string[] = [];
 const addedStops: string[] = [];
 const offPathStops: string[] = [];
 
+// Líneas que paran donde el GTFS no las trae (src/data/stop-line-additions.ts),
+// por recorrido y sentido.
+const additionsByDirection = new Map<string, number[]>();
+const unknownAdditions: string[] = [];
+for (const [stopId, ref, directionId] of STOP_LINE_ADDITIONS) {
+  const idx = stopIndex.get(stopId);
+  if (idx === undefined) {
+    unknownAdditions.push(`${stopId} (${ref} sentido ${directionId}): el paradero no está en el feed`);
+    continue;
+  }
+  const key = `${ref}#${directionId}`;
+  const list = additionsByDirection.get(key) ?? [];
+  list.push(idx);
+  additionsByDirection.set(key, list);
+}
+const usedAdditions = new Set<string>();
+const alreadyListed: string[] = [];
+const offPathAdditions: string[] = [];
+const endAdditions: string[] = [];
+/** Paraderos sumados, con lo que hace falta para estimarles el horario (sección 6). */
+interface ExtraStopPlacement {
+  routeId: string;
+  headsigns: ReadonlySet<string>;
+  stopIdx: number;
+  previous: number | null;
+  next: number | null;
+  /** 0..1 entre `previous` y `next`, por metros del trazado. */
+  fraction: number;
+}
+const extraPlacements: ExtraStopPlacement[] = [];
+
 function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[]): BusRouteDirection | null {
   const patternCounts = new Map<string, number>();
   const patterns = new Map<TripInfo, string>();
@@ -411,7 +443,53 @@ function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[])
   if (merge.offPath.length > 0) {
     offPathStops.push(`${route.ref} sentido ${directionId}: ${merge.offPath.map(describe).join(', ')}`);
   }
-  const stopIdxs = merge.stops;
+  // Las líneas que paran donde el GTFS no las trae: cada una se ubica sola
+  // contra todo el trazado del sentido.
+  const directionKey = `${route.ref}#${directionId}`;
+  const wanted = additionsByDirection.get(directionKey) ?? [];
+  if (wanted.length > 0) usedAdditions.add(directionKey);
+  const listed = new Set(merge.stops);
+  for (const idx of wanted) if (listed.has(idx)) alreadyListed.push(`${describe(idx)} en ${route.ref} sentido ${directionId}`);
+  const extras = mergeStopPatterns(
+    merge.stops,
+    wanted.filter((idx) => !listed.has(idx)).map((idx) => [idx]),
+    rawPath,
+    (idx) => [paraderos[idx].lat, paraderos[idx].lng],
+    FAR_STOP_METERS,
+  );
+  for (const idx of extras.offPath) offPathAdditions.push(`${describe(idx)} en ${route.ref} sentido ${directionId}`);
+  // Nunca una cabecera nueva: si cae antes del primero o después del último
+  // paradero del GTFS (el trazado puede seguir hasta un depósito), no entra.
+  const extraSet = new Set(extras.added);
+  const ends = [extras.stops[0], extras.stops[extras.stops.length - 1]].filter((idx) => extraSet.has(idx));
+  for (const idx of ends) {
+    endAdditions.push(`${describe(idx)} en ${route.ref} sentido ${directionId}`);
+    extraSet.delete(idx);
+  }
+  const keep = extras.stops.map((idx) => !ends.includes(idx));
+  const stopIdxs = extras.stops.filter((_, i) => keep[i]);
+  const stopAlong = extras.along.filter((_, i) => keep[i]);
+  if (extraSet.size > 0) {
+    const headsigns = new Set(trips.map((trip) => trip.headsign));
+    const anchor = (from: number, step: 1 | -1) => {
+      for (let i = from; i >= 0 && i < stopIdxs.length; i += step) if (!extraSet.has(stopIdxs[i])) return i;
+      return null;
+    };
+    stopIdxs.forEach((idx, i) => {
+      if (!extraSet.has(idx)) return;
+      const before = anchor(i - 1, -1);
+      const after = anchor(i + 1, 1);
+      const span = before !== null && after !== null ? stopAlong[after] - stopAlong[before] : 0;
+      extraPlacements.push({
+        routeId: route.routeId,
+        headsigns,
+        stopIdx: idx,
+        previous: before === null ? null : stopIdxs[before],
+        next: after === null ? null : stopIdxs[after],
+        fraction: span > 0 ? (stopAlong[i] - stopAlong[before!]) / span : 0,
+      });
+    });
+  }
 
   const headsign = mostCommonKey(headsignCounts) ?? '';
   const { variant, destination } = parseHeadsign(headsign);
@@ -422,6 +500,7 @@ function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[])
     ...(destination ? { destination } : {}),
     path: simplifyMeters(rawPath, SIMPLIFY_TOLERANCE_M).map(([lat, lng]) => [round7(lat), round7(lng)]),
     stopIds: stopIdxs.map((idx) => paraderos[idx].id),
+    ...(extraSet.size > 0 ? { extraStopIds: stopIdxs.filter((idx) => extraSet.has(idx)).map((idx) => paraderos[idx].id) } : {}),
   };
 }
 
@@ -543,6 +622,43 @@ for (const [group, perService] of passGroups) {
     list.push([routeKey(routeId), headsign, day, ...window]);
     stopWindows.set(stopId, list);
   }
+}
+
+// Paraderos sumados (stop-line-additions.ts): el GTFS no les da hora, así que
+// sus ventanas se estiman entre las del paradero anterior y el siguiente del
+// sentido, en proporción a los metros del trazado (sin siguiente, las del
+// anterior tal cual). Sus pasadas por hora salen de esas ventanas, repartidas
+// parejo entre la primera y la última.
+let estimatedWindows = 0;
+for (const placement of extraPlacements) {
+  const routeId = routeKey(placement.routeId);
+  const windowsAt = (idx: number | null) =>
+    idx === null
+      ? []
+      : (stopWindows.get(paraderos[idx].id) ?? []).filter(
+          ([id, headsign]) => id === routeId && placement.headsigns.has(headsign),
+        );
+  const before = windowsAt(placement.previous);
+  const base = before.length > 0 ? before : windowsAt(placement.next);
+  const after = before.length > 0 ? windowsAt(placement.next) : [];
+  const lerp = (a: number, b: number) => Math.round(a + placement.fraction * (b - a));
+  const stopId = paraderos[placement.stopIdx].id;
+  const list = stopWindows.get(stopId) ?? [];
+  const counts = stopFrequency.get(stopId) ?? new Array<number>(7 * 24).fill(0);
+  for (const [id, headsign, day, first, last, headway, count] of base) {
+    if (list.some((w) => w[0] === id && w[1] === headsign && w[2] === day)) continue;
+    const match = after.find((w) => w[1] === headsign && w[2] === day);
+    const from = match ? lerp(first, match[3]) : first;
+    const to = match ? Math.max(from, lerp(last, match[4])) : last;
+    list.push([id, headsign, day, from, to, headway, count]);
+    estimatedWindows += 1;
+    for (let k = 0; k < count; k++) {
+      const minute = count > 1 ? from + (k * (to - from)) / (count - 1) : from;
+      counts[day * 24 + (Math.floor(minute / 60) % 24)] += 1;
+    }
+  }
+  if (list.length > 0) stopWindows.set(stopId, list);
+  if (counts.some((value) => value > 0)) stopFrequency.set(stopId, counts);
 }
 for (const list of stopWindows.values()) list.sort(compareStopServiceWindows);
 
@@ -744,6 +860,27 @@ if (addedStops.length > 0) {
 if (offPathStops.length > 0) {
   console.log(`  ! paraderos de secuencias menos comunes a más de ${FAR_STOP_METERS} m del trazado (no entran):`);
   for (const line of offPathStops) console.log(`    ${line}`);
+}
+const extraCount = routes.reduce(
+  (sum, route) => sum + route.directions.reduce((n, d) => n + (d.extraStopIds?.length ?? 0), 0),
+  0,
+);
+console.log(
+  `  líneas sumadas donde el GTFS no las trae (stop-line-additions.ts): ${extraCount} de ${STOP_LINE_ADDITIONS.length}` +
+    ` · ventanas estimadas: ${estimatedWindows}`,
+);
+const unusedAdditions = [...additionsByDirection.keys()].filter((key) => !usedAdditions.has(key));
+const additionWarnings: Array<[string, string[]]> = [
+  ['la lista nombra un paradero que el feed no trae', unknownAdditions],
+  ['la lista nombra un recorrido o sentido que el feed no trae', unusedAdditions],
+  ['el GTFS ya las trae (se pueden sacar de la lista)', alreadyListed],
+  [`a más de ${FAR_STOP_METERS} m del trazado de su sentido (no entran)`, offPathAdditions],
+  ['antes del primer o después del último paradero del sentido (no entran)', endAdditions],
+];
+for (const [label, lines] of additionWarnings) {
+  if (lines.length === 0) continue;
+  console.log(`  ! líneas sumadas: ${label}:`);
+  for (const line of lines) console.log(`    ${line}`);
 }
 console.log(`  stop_times: ${stopTimeRows.toLocaleString('en-US')} filas · ventanas por paradero: ${totalWindows.toLocaleString('en-US')}`);
 console.log('Archivos:');

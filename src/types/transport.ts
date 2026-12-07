@@ -51,6 +51,8 @@ export interface RouteDirection {
   destination?: string;
   path: LatLngTuple[];
   stops: Stop[];
+  /** Paraderos de `stops` que el GTFS no trae para el sentido (ver BusRouteDirection). */
+  extraStopIds?: readonly string[];
 }
 
 /**
@@ -230,6 +232,11 @@ export interface BusRouteDirection {
   path: LatLngTuple[];
   /** Paraderos del patrón de paradas más frecuente del sentido. */
   stopIds: string[];
+  /**
+   * Los de `stopIds` que el GTFS no trae para el sentido y se suman porque la
+   * línea para ahí hoy (src/data/stop-line-additions.ts).
+   */
+  extraStopIds?: string[];
 }
 
 export type PoiCategory = 'hospital' | 'university' | 'college' | 'mall';
