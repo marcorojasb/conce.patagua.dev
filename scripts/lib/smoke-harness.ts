@@ -257,13 +257,43 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     if (msg.type() === 'error') session.errors.push(msg.text());
   });
   page.on('pageerror', (err) => session.errors.push(err.message));
+  trackRequests(page);
   // Una entrada previa en el historial: un Atrás que saca del visor se nota.
   await page.goto('about:blank');
   if (options.url !== undefined) await gotoApp(page, baseUrl, options.url);
   return session;
 }
 
+/** Consultas de cada página que todavía no terminan y las que fallaron (para decir qué pasó). */
+const requestLog = new WeakMap<Page, { pending: Map<string, number>; failed: string[] }>();
+
+function trackRequests(page: Page): void {
+  const log = { pending: new Map<string, number>(), failed: [] as string[] };
+  requestLog.set(page, log);
+  page.on('request', (r) => log.pending.set(r.url(), Date.now()));
+  page.on('requestfinished', (r) => log.pending.delete(r.url()));
+  page.on('requestfailed', (r) => {
+    log.pending.delete(r.url());
+    log.failed.push(`${r.url()} (${r.failure()?.errorText ?? 'falló'})`);
+  });
+}
+
 export async function gotoApp(page: Page, baseUrl: string, path: string): Promise<void> {
   await page.goto(`${baseUrl}${path}`, { waitUntil: 'load' });
-  await page.locator('.leaflet-container').waitFor({ timeout: 20_000 });
+  try {
+    await page.locator('.leaflet-container').waitFor({ timeout: 20_000 });
+  } catch (err) {
+    // Lo que sirve para saber por qué: el estado del documento y lo que sigue esperando.
+    const doc = await page
+      .evaluate(() => `${document.readyState}, #root «${(document.getElementById('root')?.textContent ?? '').trim().slice(0, 80)}»`)
+      .catch(() => 'sin respuesta');
+    const now = Date.now();
+    const log = requestLog.get(page);
+    const waiting = [...(log?.pending ?? new Map<string, number>()).entries()]
+      .map(([url, at]) => `${url.replace(baseUrl, '')} (${Math.round((now - at) / 1000)} s)`)
+      .slice(0, 6);
+    const failed = (log?.failed ?? []).map((f) => f.replace(baseUrl, '')).slice(-4);
+    const why = `documento ${doc}; consultas sin terminar: ${waiting.length ? waiting.join(', ') : 'ninguna'}; fallidas: ${failed.length ? failed.join(', ') : 'ninguna'}`;
+    throw new Error(`el visor no dibujó el mapa en 20 s (${why})`, { cause: err });
+  }
 }
