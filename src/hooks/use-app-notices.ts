@@ -16,6 +16,7 @@ const INVALID_NOUN: Record<InvalidRef['kind'], string> = {
   poi: 'el lugar',
   corridor: 'el corredor',
   project: 'el proyecto',
+  rural: 'el bus rural',
   lines: '',
 };
 

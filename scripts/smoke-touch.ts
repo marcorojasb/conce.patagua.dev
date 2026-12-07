@@ -23,7 +23,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import type { Browser, Page } from 'playwright';
-import { MAP_THEME, RECHARGE_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
+import { MAP_THEME, RECHARGE_COLOR, RURAL_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
 import { MAP_PROBE_SCRIPT, probe, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
@@ -53,6 +53,7 @@ const lower = (xs: readonly string[]) => xs.map((x) => x.toLowerCase());
 const SPEEDS = lower([...SPEED_COLOR.light, ...SPEED_COLOR.dark]);
 const CYCLEWAYS = lower([MAP_THEME.light.cycleway, MAP_THEME.dark.cycleway]);
 const SCHOOLS = lower(Object.values(SCHOOL_COLOR));
+const RURALS = lower(Object.values(RURAL_COLOR));
 /** Líneas con micros en los fixtures (Horario y GPS), la 201 incluida. */
 const LINES = 'lineas=30QE,24MF,401,421,L1,302,gtfs-route-949';
 
@@ -87,7 +88,9 @@ const ELEMENTS: ElementCase[] = [
   { name: 'terminal', layer: 'lineas=&micros=off&terminales=1', spec: { pick: 'marker', zoom: 15, iconClass: 'terminal-marker-wrap' }, expect: 'sheet', globe: /Terminal · ver detalles/, ci: true },
   { name: 'lugar (POI)', layer: 'lineas=&micros=off&pois=1', spec: { pick: 'marker', zoom: 16, iconClass: 'poi-marker-wrap' }, expect: 'sheet', globe: /ver cómo llegar/, ci: false },
   { name: 'corredor interurbano', layer: 'lineas=&micros=off&corredores=1', spec: { pick: 'marker', zoom: 13, iconClass: 'interurban-pin-wrap' }, expect: 'sheet', globe: /ver el corredor/, ci: false },
-  { name: 'proyecto futuro', layer: 'lineas=&micros=off&futuros=1', spec: { pick: 'line', zoom: 14, dashed: true }, expect: 'sheet', globe: /Proyecto|ver la ficha/, ci: true },
+  // Al sur de Santa Juana: lejos de las micros de los contextos (la 302 de Lota pasa por donde el CTR0402).
+  { name: 'bus rural', layer: 'lineas=&micros=off&rurales=1', spec: { pick: 'line', zoom: 13, colors: RURALS, dashed: true, near: [-37.3, -72.93] }, expect: 'sheet', globe: /Bus rural .*ver la ficha/, ci: false },
+  { name: 'proyecto futuro', layer: 'lineas=&micros=off&futuros=1', spec: { pick: 'line', zoom: 14, dashed: true, notColors: RURALS }, expect: 'sheet', globe: /Proyecto|ver la ficha/, ci: true },
   { name: 'pin del planificador', layer: 'lineas=&micros=off&a=-36.82700,-73.05000', spec: { pick: 'marker', zoom: 15, iconClass: 'planner-pin-wrap' }, expect: 'sheet', globe: /Ver el planificador/, ci: false },
 ];
 
@@ -95,7 +98,7 @@ const ELEMENTS: ElementCase[] = [
 const CONTEXTS = [
   { id: 'solo', extra: '' },
   { id: 'velocidad', extra: `${LINES}&micros=gps&velocidad=1` },
-  { id: 'todo', extra: `${LINES}&micros=gps&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&futuros=1` },
+  { id: 'todo', extra: `${LINES}&micros=gps&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&rurales=1&futuros=1` },
 ] as const;
 
 function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {
@@ -112,7 +115,7 @@ function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {
 
 // ── Lo que se espera de un globo y una selección ────────────────────────────
 
-const SELECTION_KEYS = ['route', 'stop', 'paradero', 'terminal', 'poi', 'corredor', 'proyecto', 'panel'] as const;
+const SELECTION_KEYS = ['route', 'stop', 'paradero', 'terminal', 'poi', 'corredor', 'proyecto', 'rural', 'panel'] as const;
 
 function selectionOf(sel: Selection): string {
   return SELECTION_KEYS.filter((k) => sel[k] !== undefined)
@@ -134,6 +137,7 @@ function expectedSelection(g: Globe): { key: (typeof SELECTION_KEYS)[number]; ch
   if (secondary.endsWith('· ver cómo llegar')) return { key: 'poi', check: (sel) => sel.poi !== undefined };
   if (secondary.endsWith('· ver el corredor')) return { key: 'corredor', check: (sel) => sel.corredor !== undefined };
   if (secondary.startsWith('Proyecto ·')) return { key: 'proyecto', check: (sel) => sel.proyecto !== undefined };
+  if (secondary.startsWith('Bus rural ')) return { key: 'rural', check: (sel) => sel.rural !== undefined };
   if (secondary === 'Ver el planificador') return { key: 'panel', check: (sel) => sel.panel !== undefined };
   return null;
 }

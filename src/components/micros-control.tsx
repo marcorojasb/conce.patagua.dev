@@ -32,7 +32,7 @@ import type { GpsLineStatus, GpsModeView, MicrosControlProps, MicrosMode, Simula
 
 const AGE_TICK_MS = 5_000;
 
-/** Bajo 380 px la elegida va sin su muestra: así la cuenta ("5 GPS · 1/5 líneas") no se corta a 360 px. */
+/** Bajo 380 px la elegida va sin su muestra: así la cuenta ("15 GPS · hace 10 min") no se corta a 360 px. */
 const NARROW_QUERY = '(max-width: 379px)';
 
 // El detalle por línea arranca abierto en escritorio y plegado en móvil; en
@@ -279,12 +279,15 @@ function GpsStatus({
       const age = gps.fetchedAt != null ? ` · ${formatAge(Math.max(0, now - gps.fetchedAt))}` : '';
       // Sin líneas con GPS propias, las micros son del paradero abierto: no se cuentan líneas.
       const { liveLines } = headline;
+      // Si faltan líneas, cuántas no transmiten («1 línea sin GPS»), no una
+      // fracción que no dice de qué. Sin «ahora»: con la hora del dato al lado,
+      // la línea no cabía en una fila y el control tapaba más mapa (G15).
       const linesText =
         liveLines === 0
           ? ''
           : liveLines === queried
             ? ` · ${plural(liveLines, 'línea', 'líneas')}`
-            : ` · ${liveLines} de ${plural(queried, 'línea', 'líneas')}`;
+            : ` · ${plural(queried - liveLines, 'línea', 'líneas')} sin GPS`;
       line = (
         <StatusLine
           state="gps-live"

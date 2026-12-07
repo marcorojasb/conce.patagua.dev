@@ -38,7 +38,7 @@ const TOOL_META: Record<ToolId, { label: string; description: string; Icon: type
     Icon: Gauge,
   },
   export: {
-    label: 'Exportar GeoJSON',
+    label: 'Descargar datos',
     description: 'Descarga capas en un archivo GeoJSON para QGIS, Python o R.',
     Icon: Download,
   },

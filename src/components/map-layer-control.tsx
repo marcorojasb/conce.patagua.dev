@@ -18,9 +18,9 @@ import {
   ImageDown,
   Layers2,
   Loader2,
-  Map as MapIcon,
   Route as RouteIcon,
   RotateCcw,
+  Scan,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -57,7 +57,7 @@ const TOOLS: ToolButton[] = [
   { id: 'card', label: 'Tarjeta BusApp', Icon: CreditCard },
   { id: 'operators', label: 'Operadores', Icon: Building2 },
   { id: 'quality', label: 'Calidad de datos', Icon: Gauge },
-  { id: 'export', label: 'Exportar GeoJSON', Icon: Download },
+  { id: 'export', label: 'Descargar datos', Icon: Download },
   { id: 'wallpaper', label: 'Fondo de pantalla', Icon: ImageDown },
 ];
 
@@ -388,7 +388,8 @@ export function MapLayerControl({
         <div className={GROUP_CLASS}>
           <Tooltip content="Centrar Gran Concepción" side="left">
             <Button type="button" variant="ghost" size="icon" onClick={onRecenter} aria-label="Centrar Gran Concepción" className={cn(BTN_CLASS, 'rounded-t-lg')}>
-              <MapIcon />
+              {/* Cuatro esquinas: encuadrar el área. Un mapa doblado se leía como «ver el mapa». */}
+              <Scan />
             </Button>
           </Tooltip>
 
@@ -401,7 +402,9 @@ export function MapLayerControl({
               onClick={() => onLayersOpenChange(!layersOpen)}
               aria-expanded={layersOpen}
               aria-controls={layersOpen ? popoverId : undefined}
-              aria-label="Capas del mapa"
+              // El número del aro va también en el nombre: quien usa un lector
+              // de pantalla o dicta «Capas del mapa 2» oye y dice lo que se ve.
+              aria-label={enabledCount > 0 ? `Capas del mapa: ${enabledCount} ${enabledCount === 1 ? 'encendida' : 'encendidas'}` : 'Capas del mapa'}
               className={cn(BTN_CLASS, 'relative', layersOpen && BTN_ON)}
             >
               <Layers2 />

@@ -16,7 +16,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { paraderoMarkerStyle } from '@/components/map/map-paint';
 import { PARADEROS_SHOWN_EVENT } from '@/components/map/route-network-layer';

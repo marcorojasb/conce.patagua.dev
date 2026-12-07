@@ -5,8 +5,10 @@
 // El troncal diurno es PRIVADO: cuatro operadores (Delsal, Nueva
 // Libertadores, Biocosta, Trinidad) sin decreto único. Desde 2025 hay
 // servicios subsidiados para tramos rurales. Sin GTFS: el visor solo tiene
-// pins en src/data/interurban-corridors.ts.
-// Hechos cotejados el 2026-11-25 (ficha DTPR Biobío 2026, junio).
+// pins en src/data/interurban-corridors.ts; los subsidiados (CTR0345 y
+// CTA0691) están en la capa de buses rurales (src/data/rural-services.ts).
+// Hechos cotejados el 2026-11-25 (ficha DTPR Biobío 2026, junio); los
+// subsidiados, el 2026-12-07 con las bases y decretos de la DTPR.
 
 import {
   ArticleSummary,
@@ -31,9 +33,10 @@ export default function ConcepcionFlorida() {
       <VerifiedBanner>
         <strong>Verificado parcialmente.</strong> Operadores, flota (~40
         buses, SEREMI 2024), hitos 2024-2025 y servicios subsidiados: con
-        fuente. <strong>Pendientes</strong>: tabla horaria, tarifas por
-        operador y estado de la licitación del servicio nocturno; no hay datos
-        posteriores a mayo de 2026 en fuente abierta.
+        fuente. Los dos contratos subsidiados (nocturno y zona norte), con sus
+        bases y decretos. <strong>Pendientes</strong>: tabla horaria y
+        tarifas de los privados; no hay datos posteriores a mayo de 2026 en
+        fuente abierta.
       </VerifiedBanner>
 
       <FactStrip
@@ -63,10 +66,12 @@ export default function ConcepcionFlorida() {
             desde el 31-may-2026.
           </>,
           <>
-            Desde 2025 se sumaron servicios subsidiados: zona norte de Florida
-            (oct-2025), Rahuil y Poñén-Roa. La ficha DTPR 2026 lista además
-            los contratos CTR0345 (Florida ↔ Concepción y Puente Seis-Roa ↔
-            Concepción) y CTA0691 (Rahuil Alto ↔ Florida).
+            Hay dos contratos subsidiados: el <strong>CTR0345</strong>, con el
+            nocturno Florida ↔ Concepción (desde sept. 2022) y el Puente
+            Seis–Roa ↔ Concepción de martes y jueves, y el{' '}
+            <strong>CTA0691</strong> Rahuil Alto ↔ Florida, la «zona norte»
+            (desde oct. 2025). Fichas en{' '}
+            <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">buses rurales subsidiados</a>.
           </>,
           <>
             No está en el{' '}
@@ -149,34 +154,58 @@ export default function ConcepcionFlorida() {
           Trinidad como cuarto, que probablemente sirve ramales rurales dentro
           de Florida y no cuenta en la mesa del troncal.
         </p>
-        <p className="text-[13px] font-medium">Servicios subsidiados (desde 2025)</p>
+        <p className="text-[13px] font-medium">Servicios subsidiados</p>
         <p>
           En vez de licitar un reemplazo único (como la 201), el MTT agregó
-          capas subsidiadas y dejó el troncal diurno en manos privadas:
+          contratos rurales subsidiados y dejó el troncal diurno en manos
+          privadas. Son dos, y sus bases y decretos están en el portal de
+          licitaciones de la DTPR:
         </p>
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>
-            <strong>Zona norte de Florida</strong> (desde oct-2025): contrato
-            de transporte aislado, 10 servicios a la semana, tarifa $400 a
-            $1.500 según destino, $63.720.000 de inversión MTT a 36 meses.
-            Operador no publicado.
+            <strong>Nocturno Florida ↔ Concepción</strong> (CTR0345, ruta 2):
+            de lunes a viernes sale de Florida a las 20:00 y 20:45 y de
+            Concepción a las 21:45 y 22:30; sábado y domingo, de Florida a las
+            14:00 y 20:00 y de Concepción a las 15:30 y 21:30. Pasa por
+            Villamavida, Constanza, San Ignacio y El Triángulo; tarifa máxima
+            $1.030 desde Florida. Se sumó al contrato anterior el 26-09-2022:
+            el anuncio de marzo de 2025 (salidas 18:30 y 22:30) no dice si era
+            una salida nueva o el mismo servicio.{' '}
+            <MapLink rural="CTR0345">Ver en el mapa →</MapLink>
           </li>
           <li>
-            <strong>Nocturno Concepción ↔ Florida</strong>: salidas 18:30 y
-            22:30, anunciado por el SEREMI Patricio Fierro para abril 2025. El
-            alcalde dijo en marzo 2025 que la licitación ya estaba cerrada;
-            no encontré en fuente abierta fecha de inicio, operador ni decreto.
+            <strong>Puente Seis–Poñén–Roa ↔ Concepción</strong> (CTR0345, ruta
+            1): martes y jueves, ida a las 08:30 y vuelta a las 18:00; es el
+            «Poñén-Roa» de los anuncios de 2025. El contrato vigente se
+            adjudicó el 27-01-2026 a una persona natural por $4.200.000 al mes
+            (D.Ex. 96/2026); la fecha de inicio no está publicada.
           </li>
           <li>
-            <strong>Rahuil ↔ Florida urbano</strong> (desde abr-2025) y{' '}
-            <strong>Poñén-Roa</strong> (martes y jueves): conectividad rural.
-            La ficha DTPR 2026 lista el CTA0691 (Rahuil Alto ↔ Florida) y el
-            CTR0345 (Florida ↔ Concepción y Puente Seis-Roa ↔ Concepción), sin
-            operador; no dice cuál contrato es cuál servicio de arriba.
+            <strong>Zona norte: Rahuil Alto ↔ Florida</strong> (CTA0691):
+            corre desde octubre de 2025, de lunes a viernes, con salida de
+            Rahuil Alto a las 07:00 y vuelta desde Florida a las 17:00 (los 10
+            servicios a la semana del anuncio). Pasa por Granerillo, Roa,
+            Trecacura y Manco; tarifa máxima de $400 a $1.500 según el tramo.
+            Lo opera Transportes Hugo Loyola Valderrama EIRL (D.Ex.
+            3491/2025), por $1.770.000 al mes durante 36 meses: los
+            $63.720.000 que anunció la municipalidad. El servicio Rahuil
+            anunciado en marzo de 2025 calza con este contrato (bases de enero
+            de 2025).{' '}
+            <MapLink rural="CTA0691">Ver en el mapa →</MapLink>
           </li>
         </ul>
+        <p className="text-[12px] text-muted-foreground">
+          Horarios y tarifas son los de las bases de la licitación, el mínimo
+          que exige el contrato; los festivos corren como el día de la semana.
+          Detalle en{' '}
+          <a href="/wiki/servicios-rurales-subsidiados#ctr0345" className="underline underline-offset-2">CTR0345</a>{' '}
+          y{' '}
+          <a href="/wiki/servicios-rurales-subsidiados#cta0691" className="underline underline-offset-2">CTA0691</a>.
+        </p>
         <Sources>
           <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026)</SourceLink>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=22752771">DTPR · D.Ex. 96/2026, adjudicación CTR0345</SourceLink>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=22408836">DTPR · D.Ex. 3491/2025, adjudicación CTA0691</SourceLink>
           <SourceLink href="https://muniflorida.cl/florida-cuenta-con-nuevo-servicio-de-transporte-rural/">Municipalidad de Florida · Nuevo servicio rural</SourceLink>
           <SourceLink href="https://www.soychile.cl/concepcion/sociedad/2025/10/31/927147/transprote-publico-rural-biobio.html">Soychile · 31-oct-2025</SourceLink>
           <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2025/03/28/en-abril-comienza-nuevo-recorrido-nocturno-desde-concepcion-a-florida.html">Diario Concepción · 28-mar-2025, nocturno</SourceLink>
@@ -195,7 +224,7 @@ export default function ConcepcionFlorida() {
           items={[
             ['Lunes a viernes', 'Buena en hora punta según usuarios; sin tabla oficial.'],
             ['Fin de semana y festivos', 'Muy baja y con esperas largas en Colo-Colo (dirigentes vecinales, jul-2024).'],
-            ['Primer y último despacho', 'No publicados. El nocturno subsidiado extendería salidas hasta las 22:30.'],
+            ['Primer y último despacho', 'No publicados por los privados. El nocturno subsidiado sale de Concepción a las 21:45 y 22:30 de lunes a viernes, y a las 15:30 y 21:30 el fin de semana.'],
             ['Tiempo real', 'No hay. La integración a la app Red Regional se comprometió en jul-2024 y no se verificó después.'],
           ]}
         />
@@ -210,8 +239,9 @@ export default function ConcepcionFlorida() {
         <PendingBanner>
           <strong>Pendiente.</strong> Ningún operador publica tarifas 2026 en
           fuente abierta (revisión del 25-nov-2026). Rangos de agregadores, no
-          oficiales: $1.700-$2.500 el viaje directo Concepción-Florida y
-          $400-$1.500 el subsidiado de la zona norte. La gratuidad de adultos
+          oficiales: $1.700-$2.500 el viaje directo Concepción-Florida. Los
+          subsidiados sí tienen tarifa máxima en sus bases: $1.030 el nocturno
+          desde Florida y $400 a $1.500 la zona norte. La gratuidad de adultos
           mayores y personas con discapacidad solo es obligatoria en servicios
           subsidiados; los privados aplican TNE (33 %). En la región, la
           rebaja de adulto mayor es de 50 % en todos los buses (DTPR 2026).
@@ -289,6 +319,7 @@ export default function ConcepcionFlorida() {
         <Timeline
           items={[
             { date: '12-dic-2019', event: 'Se habilita el enlace Florida ↔ Ruta del Itata (-30 min).' },
+            { date: '26-sep-2022', event: 'El nocturno Florida ↔ Concepción se suma como ruta 2 del contrato subsidiado CTR0345.' },
             { date: '14-mar-2024', event: 'Pelea entre conductores en Colo-Colo.' },
             { date: '27-jul-2024', event: 'Mesa MTT-operadores (40 buses); acuerdo de tecnología y app.' },
             { date: '5-sep-2024', event: 'MOP anuncia la pavimentación Florida-Copiulemu.' },
@@ -301,8 +332,10 @@ export default function ConcepcionFlorida() {
               },
             },
             { date: '28-mar-2025', event: 'Anuncio del nocturno y de los servicios Rahuil y Poñén-Roa.' },
+            { date: '5-ago-2025', event: 'Se adjudica el CTA0691 Rahuil Alto ↔ Florida (D.Ex. 3491/2025).' },
             { date: 'Oct-2025', event: 'Inauguración del servicio rural de la zona norte ($63,72 millones, 36 meses).' },
             { date: '31-oct-2025', event: 'Biobío llega a 29 servicios subvencionados rurales.' },
+            { date: '27-ene-2026', event: 'Se adjudica el nuevo contrato CTR0345 (nocturno y Puente Seis–Roa) a una persona natural.' },
           ]}
         />
       </CollapsibleSection>
@@ -323,8 +356,8 @@ export default function ConcepcionFlorida() {
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Razón social, RUT y N° RNTPP de los 4 operadores.</li>
           <li>Horarios completos y tarifas oficiales 2026 por operador.</li>
-          <li>Inicio, operador y decreto del servicio nocturno.</li>
-          <li>Localidades exactas de la zona norte cubiertas por el contrato.</li>
+          <li>Fecha de inicio del contrato CTR0345 adjudicado en enero de 2026.</li>
+          <li>Paraderos de los servicios subsidiados: las bases nombran localidades, no paradas.</li>
           <li>Cumplimiento del acuerdo de tecnología (GPS, cámaras, app).</li>
           <li>Demanda diaria (no hay encuesta O/D pública 2020+).</li>
         </ul>

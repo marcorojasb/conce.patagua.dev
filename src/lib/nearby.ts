@@ -6,7 +6,7 @@
 //
 // Como la ubicación, nada de esto sale del equipo ni va a la URL.
 
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { getMyLocation, inGranConcepcion, subscribeMyLocation } from '@/lib/my-location';
 import { nearestPoints } from '@/lib/nearest-stop';
 import type { LatLng } from '@/types/ui-contracts';

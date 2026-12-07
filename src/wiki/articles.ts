@@ -65,9 +65,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'subsidio-ley-20378',
     title: 'Subsidio Nacional al Transporte Público (Ley 20.378)',
     summary:
-      'La ley que financia el transporte público fuera de Santiago y qué paga en el Gran Concepción: perímetros, la Ruta 201 y los servicios subsidiados de Florida.',
+      'La ley que financia el transporte público fuera de Santiago y qué paga en el Gran Concepción: perímetros, la Ruta 201 y los buses rurales licitados de la provincia.',
     section: 'estructural',
-    updated: '2026-11-25',
+    updated: '2026-12-07',
     Component: lazy(() => import('./articles/subsidio-ley-20378')),
   },
   {
@@ -85,16 +85,25 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El servicio rural subsidiado entre Santa Juana y Concepción: quién lo opera, cuánto cuesta, cómo se ve en el visor y qué falta para el pago electrónico.',
     section: 'interurbanos',
-    updated: '2026-12-02',
+    updated: '2026-12-07',
     Component: lazy(() => import('./articles/ruta-201-santa-juana')),
+  },
+  {
+    slug: 'servicios-rurales-subsidiados',
+    title: 'Buses rurales subsidiados de la provincia de Concepción',
+    summary:
+      'Los siete servicios rurales que licita el MTT en la provincia, de Lota–El Patagual–Santa Juana a Caleta Chome: recorridos, horarios, tarifas máximas, operadores y contratos.',
+    section: 'interurbanos',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/servicios-rurales-subsidiados')),
   },
   {
     slug: 'concepcion-florida',
     title: 'Concepción ↔ Florida · corredor de El Pimentón',
     summary:
-      'Cómo se viaja entre Concepción y Florida por privados, sin contrato del MTT que obligue a mejorar frecuencias, y qué servicios subsidiados se han sumado desde 2025.',
+      'Cómo se viaja entre Concepción y Florida por privados, sin contrato del MTT que obligue a mejorar frecuencias, y los dos contratos subsidiados que lo complementan: el nocturno y la zona norte.',
     section: 'interurbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-07',
     Component: lazy(() => import('./articles/concepcion-florida')),
   },
   {

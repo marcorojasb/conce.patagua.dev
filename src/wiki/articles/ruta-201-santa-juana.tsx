@@ -311,6 +311,15 @@ export default function Ruta201SantaJuana() {
             Estación Intermodal Concepción →
           </MapLink>
         </p>
+        <p className="text-[13px]">
+          No es el único bus subsidiado que llega a Santa Juana: el{' '}
+          <strong>CTR0402</strong> viene de Lota y Coronel y también pasa por
+          El Patagual, y el CTR0237 y el CTR0238 traen a los sectores rurales
+          de la comuna. Horarios y contratos en{' '}
+          <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">buses rurales subsidiados</a>
+          {' · '}
+          <MapLink rural="CTR0402">Ver el CTR0402 en el mapa →</MapLink>
+        </p>
         <Sources>
           <SourceLink href="https://sabes.cl/2024/07/16/nuevo-transporte-publico-concepcion-santa-juana-esta-operativo-revisa-horarios-y-valores/">Sabes.cl 16-jul-2024, Trazado calle por calle</SourceLink>
           <SourceLink href="https://dprbiobio.dpr.gob.cl/2024/07/22/santa-juana-cuenta-con-nuevo-sistema-de-transporte-publico-licitado-y-renovada-flota-de-buses/">DPR Biobío 22-jul-2024, Hitos intermedios</SourceLink>

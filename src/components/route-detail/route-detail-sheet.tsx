@@ -1,4 +1,4 @@
-import { Clock, Crosshair, EyeOff, Github, Plus, Share2 } from 'lucide-react';
+import { Clock, Crosshair, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
@@ -259,7 +259,8 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         title="Reportar un problema con este recorrido"
       >
         <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
-          <Github className="size-[18px]" aria-hidden />
+          {/* Una bandera, no el logo de GitHub: se reporta un problema, no se visita un repositorio. */}
+          <Flag className="size-[18px]" aria-hidden />
           <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
         </a>
       </Button>

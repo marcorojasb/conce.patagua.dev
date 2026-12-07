@@ -10,7 +10,6 @@
 // aquí y en un grupo, y su componente en conce-map.tsx.
 
 // Rutas relativas con extensión: view-state.ts lo importa y los smokes lo corren con Node.
-import { TRAFFIC_MIN_MAP_ZOOM } from './traffic-tiles.ts';
 import type { LoadableLayer, MapLayerControlProps, MapLayersState } from '@/types/ui-contracts';
 
 export type MapLayerKey = Exclude<keyof MapLayersState, 'coverageThreshold'>;
@@ -47,7 +46,8 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   paraderos: {
     param: 'paraderos',
     label: 'Paraderos',
-    detail: (c) => `${count(c.paraderos)} con llegadas en vivo, desde zoom 14`,
+    // Aparecen desde zoom 14 (paraderos-layer.tsx); el número no le dice nada a quien usa el mapa.
+    detail: (c) => `${count(c.paraderos)} con llegadas en vivo; se ven al acercar el mapa`,
     source: 'GTFS de la DTPR',
   },
   terminals: {
@@ -61,6 +61,14 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     label: 'Corredores interurbanos',
     detail: 'Florida y Yumbel, sin recorrido oficial',
     source: 'recopilación propia',
+  },
+  rural: {
+    param: 'rurales',
+    label: 'Buses rurales subsidiados',
+    detail: '7 servicios licitados, trazado aproximado',
+    source: 'licitaciones de la DTPR',
+    load: 'rural',
+    loadingText: 'Cargando trazados…',
   },
   future: {
     param: 'futuros',
@@ -81,7 +89,8 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   traffic: {
     param: 'trafico',
     label: 'Tráfico',
-    detail: `Calles más lentas que lo normal, desde zoom ${TRAFFIC_MIN_MAP_ZOOM}`,
+    // Desde el zoom TRAFFIC_MIN_MAP_ZOOM (traffic-tiles.ts), dicho sin el número.
+    detail: 'Calles más lentas que lo normal; se ven al acercar el mapa',
     source: 'TomTom, cada 5 min',
     legendTitle: 'Tráfico (TomTom)',
   },
@@ -152,7 +161,7 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
 
 /** Grupos del panel Capas, en orden; cada capa está en uno solo. */
 export const MAP_LAYER_GROUPS: readonly MapLayerGroup[] = [
-  { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'future'] },
+  { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'rural', 'future'] },
   { id: 'street', title: 'Ahora en la calle', layers: ['speeds', 'traffic', 'airQuality'] },
   { id: 'access', title: 'Acceso', layers: ['coverage', 'recharge', 'cycleways'] },
   { id: 'places', title: 'Destinos', layers: ['health', 'schools', 'pois', 'greenspace'] },

@@ -4,7 +4,7 @@
 // cuando cambia su largo. Los paraderos sueltos del GTFS (sin recorrido) no
 // cambian.
 
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { STOPS } from '@/data/routes';
 import type { StopWithRoutes } from '@/types/transport';
 
