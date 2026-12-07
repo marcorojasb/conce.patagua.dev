@@ -103,16 +103,18 @@ export function gpsMeta(gps: GpsModeView, now: number = Date.now()): GpsMeta {
       const partial = headline.liveLines > 0 && headline.liveLines < total;
       const age = gps.fetchedAt != null ? Math.max(0, now - gps.fetchedAt) : 0;
       const staleNote = gps.stale > 0 ? `${gps.stale.toLocaleString('es-CL')} con dato viejo` : '';
-      const linesNote = partial ? `${headline.liveLines} de ${plural(total, 'línea', 'líneas')} con GPS` : '';
+      // «1 línea sin GPS ahora»: lo que falta, no una fracción («1/2 líneas»)
+      // que no dice de qué. No cabe en la segunda línea del teléfono: va en el
+      // aviso y en la línea de estado.
+      const linesNote = partial ? `${plural(total - headline.liveLines, 'línea', 'líneas')} sin GPS ahora` : '';
       const notes = (...parts: string[]) => parts.filter(Boolean).join(' · ');
       if (age >= 60_000) {
         return { text: `${count} GPS · ${formatAge(age)}`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
       }
-      if (partial) {
-        return { text: `${count} GPS · ${headline.liveLines}/${total} líneas`, note: notes(linesNote, staleNote), stale: gps.stale > 0 };
+      if (gps.stale > 0) {
+        return { text: `${count} GPS · ${plural(gps.stale, 'viejo', 'viejos')}`, note: notes(linesNote, staleNote), stale: true };
       }
-      if (gps.stale > 0) return { text: `${count} GPS · ${plural(gps.stale, 'viejo', 'viejos')}`, note: staleNote, stale: true };
-      return short(`${count} con GPS`);
+      return { text: `${count} con GPS`, note: linesNote, stale: false };
     }
     case 'loading':
       return short('buscando…');

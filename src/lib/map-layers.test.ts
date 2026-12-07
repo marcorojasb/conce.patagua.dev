@@ -36,7 +36,7 @@ describe('registro de capas del mapa', () => {
       expect(layerDetail(layer, counts).length, layer.key).toBeGreaterThan(0);
       expect(layer.source.length, layer.key).toBeGreaterThan(0);
     }
-    expect(layerDetail(MAP_LAYERS[0], counts)).toBe('2.239 con llegadas en vivo, desde zoom 14');
+    expect(layerDetail(MAP_LAYERS[0], counts)).toBe('2.239 con llegadas en vivo; se ven al acercar el mapa');
   });
 
   it('toda capa que se descarga dice qué está cargando', () => {

@@ -15,13 +15,16 @@ import type { Browser, Locator, Page } from 'playwright';
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
-import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
+import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
+import { tidyStopName } from '../src/lib/stop-name.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
 import { DATA, UI, UI_DIALOG } from './lib/ui-contract.ts';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 5175);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+/** Los paraderos con el nombre que muestra la interfaz (src/data/gtfs-stops.ts). */
+const GTFS_STOPS = SOURCE_STOPS.map((stop) => (stop.name ? { ...stop, name: tidyStopName(stop.name) } : stop));
 const ONLY = (process.env.SMOKE_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
 const NIGHT = '2026-05-18T02:30:00-04:00';
@@ -891,6 +894,22 @@ step('S13 GPS en vivo vence con el reloj (modo GPS)', () =>
         fail(`Expected the live block to be "down" 11 min after a failure, got "${state}"`);
       });
     await waitForCanvas(page, (d) => d.gps === '0' && d.estimated === '0', 'no GPS vehicles after the data expired');
+  }),
+);
+
+step('S13b fuente en vivo caída: «Reintentar ahora» consulta sin esperar el minuto', () =>
+  withSession({}, async (session) => {
+    const { page } = session;
+    session.setLiveUp(false);
+    await goto(page, '/?stop=gtfs-stop-37477');
+    const down = page.locator('[data-live-state="down"]');
+    await visible(down, 'live block "down" while the source fails', 15_000);
+    const queries = session.liveStops.length;
+    session.setLiveUp(true);
+    await down.getByRole('button', { name: UI.retryLive }).click();
+    // El próximo intento solo sería en 1 min: «live» antes de eso es el reintento.
+    await visible(page.locator('[data-live-state="live"]'), 'live block back right after «Reintentar ahora»', 5_000);
+    if (session.liveStops.length <= queries) fail('«Reintentar ahora» did not query the source again.');
   }),
 );
 
@@ -3699,7 +3718,7 @@ step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS
   }),
 );
 
-step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Exportar; teclas del buscador con nombre', async () => {
+step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descargar datos; teclas del buscador con nombre', async () => {
   const counts: string[] = [];
   const countIn = async (scope: Locator, label: string) => {
     await visible(scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first(), `route count in ${label}`);
@@ -3742,7 +3761,7 @@ step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Exportar
     const size = await detail.first().evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     if (size.scroll > size.client) fail(`At 280 px the route count spills out of its tile: ${size.scroll} px in ${size.client} px.`);
   });
-  await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Exportar'));
+  await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Descargar datos'));
   const numbers = new Set(counts.map((c) => c.split(': ')[1]));
   if (numbers.size !== 1 || counts.length !== 3) fail(`Route counts differ: ${counts.join(' · ')}.`);
 });

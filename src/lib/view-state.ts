@@ -473,7 +473,7 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   card: 'Tarjeta BusApp',
   operators: 'Operadores',
   quality: 'Calidad de datos',
-  export: 'Exportar GeoJSON',
+  export: 'Descargar datos',
   wallpaper: 'Fondo de pantalla',
   sources: 'Fuentes de datos',
 };

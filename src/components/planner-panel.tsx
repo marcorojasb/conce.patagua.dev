@@ -7,7 +7,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
