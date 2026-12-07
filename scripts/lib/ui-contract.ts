@@ -23,6 +23,7 @@ export const UI = {
   welcome: 'Cómo empezar',
   layerStops: 'Paraderos',
   layerFuture: 'Tramos futuros',
+  layerRural: 'Buses rurales subsidiados',
   layerCoverage: 'Distancia al paradero',
   layerGreen: 'Áreas verdes',
   layerTraffic: 'Tráfico',

@@ -62,6 +62,14 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     detail: 'Florida y Yumbel, sin recorrido oficial',
     source: 'recopilación propia',
   },
+  rural: {
+    param: 'rurales',
+    label: 'Buses rurales subsidiados',
+    detail: '7 servicios licitados, trazado aproximado',
+    source: 'licitaciones de la DTPR',
+    load: 'rural',
+    loadingText: 'Cargando trazados…',
+  },
   future: {
     param: 'futuros',
     label: 'Tramos futuros',
@@ -152,7 +160,7 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
 
 /** Grupos del panel Capas, en orden; cada capa está en uno solo. */
 export const MAP_LAYER_GROUPS: readonly MapLayerGroup[] = [
-  { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'future'] },
+  { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'rural', 'future'] },
   { id: 'street', title: 'Ahora en la calle', layers: ['speeds', 'traffic', 'airQuality'] },
   { id: 'access', title: 'Acceso', layers: ['coverage', 'recharge', 'cycleways'] },
   { id: 'places', title: 'Destinos', layers: ['health', 'schools', 'pois', 'greenspace'] },

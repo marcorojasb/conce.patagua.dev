@@ -401,7 +401,9 @@ export function MapLayerControl({
               onClick={() => onLayersOpenChange(!layersOpen)}
               aria-expanded={layersOpen}
               aria-controls={layersOpen ? popoverId : undefined}
-              aria-label="Capas del mapa"
+              // El número del aro va también en el nombre: quien usa un lector
+              // de pantalla o dicta «Capas del mapa 2» oye y dice lo que se ve.
+              aria-label={enabledCount > 0 ? `Capas del mapa: ${enabledCount} ${enabledCount === 1 ? 'encendida' : 'encendidas'}` : 'Capas del mapa'}
               className={cn(BTN_CLASS, 'relative', layersOpen && BTN_ON)}
             >
               <Layers2 />

@@ -24,6 +24,7 @@ import {
   useRoutesVersion,
 } from '@/data/routes';
 import { POIS } from '@/data/pois.generated';
+import { RURAL_SERVICE_BY_CODE, ruralServiceBounds } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
 import { distanceMeters } from '@/lib/geo';
@@ -92,6 +93,7 @@ function resolveCtx(): ResolveContext {
     poiExists: (id) => POIS.some((p) => p.id === id),
     corridorExists: (id) => CORRIDOR_BY_ID.has(id),
     projectExists: (id) => FUTURE_PROJECT_BY_ID.has(id),
+    ruralExists: (code) => RURAL_SERVICE_BY_CODE.has(code),
     routesReady: microRoutesReady,
   };
 }
@@ -111,6 +113,7 @@ export const SURFACE_LABELS: SurfaceLabels = {
   poi: (id) => POIS.find((p) => p.id === id)?.name ?? null,
   corridor: (id) => CORRIDOR_BY_ID.get(id)?.title ?? null,
   project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
+  rural: (code) => (RURAL_SERVICE_BY_CODE.has(code) ? `Bus rural ${code}` : null),
 };
 
 /** En el título la línea va con lo que es («Recorrido 30Q/E», «Biotrén L1»); el "← …" queda con el código. */
@@ -159,6 +162,11 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
       // El encuadre viene con los datos: centrar no espera el chunk de la geometría.
       const project = FUTURE_PROJECT_BY_ID.get(selection.id);
       return project ? { kind: 'bounds', path: [...project.bounds] } : null;
+    }
+    case 'rural': {
+      // Como el proyecto: encuadra con las localidades, sin esperar el chunk del trazado.
+      const service = RURAL_SERVICE_BY_CODE.get(selection.id);
+      return service ? { kind: 'bounds', path: ruralServiceBounds(service) } : null;
     }
   }
 }
