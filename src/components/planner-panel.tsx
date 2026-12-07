@@ -13,7 +13,7 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
-import { routeFare, type Fare } from '@/lib/fares';
+import { URBAN_FARES, formatClp, routeFare, type Fare } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
@@ -118,7 +118,9 @@ export function PlannerPanel({
                   <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
                 )}
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                  Pasaje adulto de una micro, sin transbordo: si combinas, pagas cada una.
+                  Pasaje adulto de una micro. En las urbanas, estudiante con TNE{' '}
+                  {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
+                  {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo: si combinas, pagas cada una.
                 </p>
               </>
             )}
