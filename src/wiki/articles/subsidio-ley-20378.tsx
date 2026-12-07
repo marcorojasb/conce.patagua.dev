@@ -58,7 +58,8 @@ export default function SubsidioLey20378() {
           </>,
           <>
             En el Gran Concepción paga el PE 2024, el PE de Tomé, la licitación
-            de la Ruta 201 Santa Juana y las capas subsidiadas de Florida.
+            de la Ruta 201 Santa Juana y siete buses rurales licitados, dos de
+            ellos en Florida.
           </>,
           <>
             No es la Ley 21.659 (Seguridad Privada). BusPay es un contrato de
@@ -104,9 +105,11 @@ export default function SubsidioLey20378() {
             <td className="px-3 py-2">Operativa desde 15-jul-2024.</td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-medium">Capas Florida</td>
-            <td className="px-3 py-2">Zona norte, Rahuil, Poñén-Roa y servicio nocturno, bajo art. 4°.</td>
-            <td className="px-3 py-2">Desde oct-2025. Sin licitar el corredor troncal.</td>
+            <td className="px-3 py-2 font-medium">
+              <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">Buses rurales licitados</a>
+            </td>
+            <td className="px-3 py-2">Siete contratos en la provincia, de Lota–El Patagual–Santa Juana a Caleta Chome–Talcahuano, entre $1,77 y $5,94 millones al mes cada uno. En Florida son el nocturno a Concepción y Puente Seis–Roa (CTR0345) y la zona norte, Rahuil Alto (CTA0691).</td>
+            <td className="px-3 py-2">Dos corriendo y cuatro adjudicados en 2025-2026; uno sin operador confirmado. El troncal Concepción–Florida sigue sin licitar.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Renovación de flota</td>
@@ -285,7 +288,7 @@ export default function SubsidioLey20378() {
             { date: '1-ene-2024', event: 'Entra en vigor el PE Gran Concepción 2024, con polinomio de ajuste sobre el subsidio.', source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' } },
             { date: '2024-2025', event: 'Tercera prórroga según fuentes secundarias (sin cotejar, incluida su vigencia).' },
             { date: 'feb-2025', event: 'Segundo ajuste polinómico del PE: tarifa adulto a $580.', source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/02/14/anuncian-alza-en-las-tarifas-del-transporte-publico-en-el-gran-concepcion-y-tome.html', label: 'Diario Concepción · 14-feb-2025' } },
-            { date: 'oct-2025', event: 'SEREMITT anuncia la capa subsidiada Concepción ↔ Florida zona norte (art. 4°).' },
+            { date: 'oct-2025', event: 'Empieza el bus rural subsidiado de la zona norte de Florida (CTA0691, Rahuil Alto ↔ Florida).' },
             { date: '28-ene-2026', event: 'Adjudicación de BusPay (~$750 millones/año). Contrato de recaudación; su fuente de pago no consta.', source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' } },
           ]}
         />
@@ -317,7 +320,7 @@ export default function SubsidioLey20378() {
         <p className="text-[13px]">
           El visor no muestra dinero, pero casi todo lo que se ve depende
           de esta ley: los buses del PE 2024, los servicios 401, 411 y 421
-          de Tomé, la Ruta 201 y las capas de Florida. Biotrén (EFE) no se
+          de Tomé, la Ruta 201 y la capa de buses rurales subsidiados. Biotrén (EFE) no se
           financia con esta ley. Los corredores privados (Yumbel, El Pimentón)
           no reciben subsidio.
         </p>
@@ -329,7 +332,8 @@ export default function SubsidioLey20378() {
           <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Perímetro de Exclusión del Gran Concepción 2024</a>: el régimen mayor financiado con el subsidio operacional.</li>
           <li><a href="/wiki/perimetro-exclusion-tome" className="underline underline-offset-2">Perímetro de Exclusión de Tomé</a>: segundo régimen subsidiado.</li>
           <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Concepción ↔ Santa Juana</a>: caso de art. 4°.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: capas subsidiadas sin licitar el troncal.</li>
+          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: dos contratos rurales subsidiados sin licitar el troncal.</li>
+          <li><a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">Buses rurales subsidiados</a>: los siete contratos de la provincia, con horarios, tarifas y decretos.</li>
           <li><a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>: pago electrónico en los buses subsidiados.</li>
           <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses bajo subsidio.</li>
           <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: servicios licitados según art. 4°.</li>

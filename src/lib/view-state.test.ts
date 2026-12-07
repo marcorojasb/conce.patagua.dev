@@ -45,6 +45,7 @@ function resolveCtx(routesReady = true): ResolveContext {
     poiExists: (id) => id === 'osm-node-1',
     corridorExists: (id) => id === 'concepcion-florida',
     projectExists: (id) => id === 'biotren-extension-coronel-lota',
+    ruralExists: (code) => code === 'CTR0402',
     routesReady,
   };
 }
@@ -98,6 +99,7 @@ describe('parseView y serializeView', () => {
           future: true,
           traffic: true,
           speeds: true,
+          rural: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
@@ -106,7 +108,7 @@ describe('parseView y serializeView', () => {
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
         // En el orden del panel Capas (map-layers.ts).
-        '&paraderos=1&terminales=1&corredores=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
+        '&paraderos=1&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);
@@ -163,6 +165,17 @@ describe('parseView y serializeView', () => {
     // La capa es preferencia (replace); abrir el proyecto, una entrada nueva.
     expect(historyOpFor(view(), layer)).toBe('replace');
     expect(historyOpFor(layer, { ...layer, selection: project })).toBe('push');
+  });
+
+  it('un bus rural: ?rural=<código>, en mayúsculas, y la capa rurales=1', () => {
+    const rural: Selection = { kind: 'rural', id: 'CTR0402' };
+    expect(read('?rural=CTR0402').state.selection).toEqual(rural);
+    expect(read('?rural=ctr0402').state.selection).toEqual(rural);
+    expect(serializeView(view({ selection: rural }), serializeCtx)).toBe('?rural=CTR0402');
+    const layer = view({}, { layers: { ...DEFAULT_LAYERS, rural: true } });
+    expect(serializeView(layer, serializeCtx)).toBe('?rurales=1');
+    expect(read('?rurales=1').state).toEqual(layer);
+    expect(historyOpFor(layer, { ...layer, selection: rural })).toBe('push');
   });
 
   it('lineas vacío es ninguna y sin el parámetro es el conjunto por defecto', () => {
@@ -264,6 +277,7 @@ describe('resolveView', () => {
       ['?focus=corridor:x', 'corridor', 'x'],
       ['?proyecto=x', 'project', 'x'],
       ['?focus=project:x', 'project', 'x'],
+      ['?rural=x', 'rural', 'X'],
     ] as const) {
       const { state, invalid } = read(search);
       expect(state.selection).toBeNull();
@@ -387,6 +401,7 @@ describe('surfaceLabel', () => {
     poi: () => 'Hospital Regional',
     corridor: () => 'Concepción ↔ Florida',
     project: () => 'Biotrén a Lota (extensión de la L2 desde Coronel)',
+    rural: () => 'Bus rural CTR0402',
   };
 
   it('nombra lo que está a la vista: el panel tapa a la selección', () => {
@@ -410,6 +425,7 @@ describe('documentTitle', () => {
     poi: () => null,
     corridor: () => null,
     project: () => null,
+    rural: () => null,
   };
 
   it('es el mismo <title> de index.html', () => {

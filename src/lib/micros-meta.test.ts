@@ -147,12 +147,12 @@ describe('gpsMeta', () => {
     expect(text(view({ lines: [line('live', 5)], vehicles: 5, stale: 2 }))).toBe('5 GPS · 2 viejos');
   });
 
-  it('dice cuántas de las líneas consultadas tienen GPS (las que la fuente no sigue no cuentan), y el dato viejo va en el aviso', () => {
+  it('dice en el aviso cuántas de las líneas consultadas no tienen GPS (las que la fuente no sigue no cuentan)', () => {
     const lines = [line('live', 5), line('no-gps'), line('untracked'), line('omitted')];
-    expect(text(view({ lines, vehicles: 5 }))).toBe('5 GPS · 1/2 líneas');
+    expect(gpsMeta(view({ lines, vehicles: 5 }), NOW)).toEqual({ text: '5 con GPS', note: '1 línea sin GPS ahora', stale: false });
     expect(gpsMeta(view({ lines, vehicles: 5, stale: 1 }), NOW)).toEqual({
-      text: '5 GPS · 1/2 líneas',
-      note: '1 de 2 líneas con GPS · 1 con dato viejo',
+      text: '5 GPS · 1 viejo',
+      note: '1 línea sin GPS ahora · 1 con dato viejo',
       stale: true,
     });
   });
@@ -161,7 +161,7 @@ describe('gpsMeta', () => {
     const lines = [line('live', 5), line('no-gps')];
     expect(gpsMeta(view({ lines, vehicles: 5, stale: 1 }), 150_000)).toEqual({
       text: '5 GPS · hace 2 min',
-      note: '1 de 2 líneas con GPS · 1 con dato viejo',
+      note: '1 línea sin GPS ahora · 1 con dato viejo',
       stale: true,
     });
     expect(text(view({ lines: [line('live', 5)], vehicles: 5 }), 59_000)).toBe('5 con GPS');
@@ -169,7 +169,7 @@ describe('gpsMeta', () => {
 
   it('queda corta (≤ 19 letras; el smoke G13 comprueba que no se corte a 360 px)', () => {
     const lines = [line('live', 12), line('no-gps'), line('untracked'), line('live', 3)];
-    expect(text(view({ lines, vehicles: 15, stale: 2 }))).toBe('15 GPS · 2/3 líneas');
+    expect(text(view({ lines, vehicles: 15, stale: 2 }))).toBe('15 GPS · 2 viejos');
     expect(text(view({ lines, vehicles: 15 }), 600_000)).toBe('15 GPS · hace 10 min');
     expect(text(view({ lines, vehicles: 15, stale: 2 })).length).toBeLessThanOrEqual(19);
   });

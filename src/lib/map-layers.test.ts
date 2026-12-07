@@ -25,6 +25,7 @@ describe('registro de capas del mapa', () => {
       future: 'futuros',
       traffic: 'trafico',
       speeds: 'velocidad',
+      rural: 'rurales',
     });
   });
 
@@ -35,12 +36,12 @@ describe('registro de capas del mapa', () => {
       expect(layerDetail(layer, counts).length, layer.key).toBeGreaterThan(0);
       expect(layer.source.length, layer.key).toBeGreaterThan(0);
     }
-    expect(layerDetail(MAP_LAYERS[0], counts)).toBe('2.239 con llegadas en vivo, desde zoom 14');
+    expect(layerDetail(MAP_LAYERS[0], counts)).toBe('2.239 con llegadas en vivo; se ven al acercar el mapa');
   });
 
   it('toda capa que se descarga dice qué está cargando', () => {
     for (const layer of MAP_LAYERS.filter((l) => l.load)) expect(layer.loadingText, layer.key).toBeTruthy();
-    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'health', 'recharge', 'schools', 'speeds']);
+    expect([...LOADABLE_LAYERS].sort()).toEqual(['coverage', 'cycleways', 'future', 'greenspace', 'health', 'recharge', 'rural', 'schools', 'speeds']);
   });
 
   it('cuenta las capas prendidas sin contar el umbral', () => {

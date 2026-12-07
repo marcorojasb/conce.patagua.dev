@@ -118,6 +118,18 @@ async function poll(stopCode: string): Promise<void> {
   }
 }
 
+/**
+ * «Reintentar ahora» de la fuente caída: consulta ya el paradero abierto, sin
+ * esperar el próximo intento (1 o 5 min). Si ya hay una consulta en curso, no
+ * hace nada; el ritmo sigue contando las fallas.
+ */
+export function retryLiveArrivals(): void {
+  const stopCode = snapshot.stopCode;
+  if (!stopCode || inFlight) return;
+  clearTimer();
+  void poll(stopCode);
+}
+
 function start(stopCode: string): void {
   clearTimer();
   inFlight?.abort();

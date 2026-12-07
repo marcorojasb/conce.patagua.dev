@@ -13,6 +13,7 @@ import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generate
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { FUTURE_PROJECTS } from '../src/data/future-projects.ts';
+import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { CORRIDOR_BY_ID, INTERURBAN_CORRIDORS } from '../src/data/interurban-corridors.ts';
 import { routeCodeKey } from '../src/lib/route-labels.ts';
 import { POIS } from '../src/data/pois.generated.ts';
@@ -61,7 +62,7 @@ const articleSlugs = new Set(
 
 // --- Scan MapLink usages in article TSX ------------------------------------
 
-type MapLinkKind = 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project';
+type MapLinkKind = 'route' | 'corridor' | 'terminal' | 'stop' | 'poi' | 'project' | 'rural';
 
 interface MapLinkHit {
   file: string;
@@ -79,7 +80,7 @@ function scanArticleFile(filePath: string, relative: string): MapLinkHit[] {
   while ((tagMatch = tagRe.exec(text)) !== null) {
     const attrs = tagMatch[1] ?? '';
     const line = text.slice(0, tagMatch.index).split('\n').length;
-    const propRe = /\b(route|corridor|terminal|stop|poi|project)=["']([^"']+)["']/g;
+    const propRe = /\b(route|corridor|terminal|stop|poi|project|rural)=["']([^"']+)["']/g;
     let propMatch: RegExpExecArray | null;
     let found = false;
     while ((propMatch = propRe.exec(attrs)) !== null) {
@@ -91,8 +92,11 @@ function scanArticleFile(filePath: string, relative: string): MapLinkHit[] {
         line,
       });
     }
+    // rural={service.code}: las fichas del artículo de buses rurales recorren
+    // RURAL_SERVICES, así que el código siempre existe (y no hay literal que leer).
+    if (!found && /\brural=\{\s*service\.code\s*\}/.test(attrs)) found = true;
     if (!found) {
-      fail(`${relative}:${line}: <MapLink> without route/corridor/terminal/stop/poi/project prop`);
+      fail(`${relative}:${line}: <MapLink> without route/corridor/terminal/stop/poi/project/rural prop`);
     }
   }
   return hits;
@@ -151,6 +155,11 @@ for (const hit of allHits) {
     case 'project':
       if (!projectIds.has(hit.id)) {
         fail(`${label}: project id not found in future-projects.ts`);
+      }
+      break;
+    case 'rural':
+      if (!RURAL_SERVICE_BY_CODE.has(hit.id)) {
+        fail(`${label}: rural service code not found in rural-services.ts`);
       }
       break;
   }

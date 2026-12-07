@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
-import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
+import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
   LIVE_CLOCK_TICK_MS,
@@ -191,6 +191,17 @@ function TrackedLiveArrivals({
             Fuente en vivo caída o sin respuesta. Se reintenta sola
             {live.state.failures >= 3 ? ' cada 5 min' : ' en 1 min'}; mientras tanto, guíate por
             el horario.
+            {/* Sin esperar el próximo intento: quien acaba de recuperar la señal no sabe cuánto falta. */}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2 flex bg-background"
+              disabled={live.loading}
+              onClick={retryLiveArrivals}
+            >
+              {live.loading ? 'Reintentando…' : 'Reintentar ahora'}
+            </Button>
           </Notice>
         )}
 

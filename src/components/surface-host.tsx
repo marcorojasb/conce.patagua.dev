@@ -46,6 +46,9 @@ const CorridorDetailSheet = lazy(() =>
 const FutureProjectSheet = lazy(() =>
   import('@/components/future-project-sheet').then((m) => ({ default: m.FutureProjectSheet })),
 );
+const RuralServiceSheet = lazy(() =>
+  import('@/components/rural-service-sheet').then((m) => ({ default: m.RuralServiceSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -77,6 +80,9 @@ interface SurfaceHostProps {
   /** Falló la geometría de Tramos futuros (la ficha del proyecto lo avisa). */
   futureTraceError: boolean;
   onRetryFutureTrace: () => void;
+  /** Falló el trazado de los buses rurales (la ficha del servicio lo avisa). */
+  ruralTraceError: boolean;
+  onRetryRuralTrace: () => void;
 }
 
 function selectRoute(onSelect: SurfaceHostProps['onSelect']) {
@@ -126,6 +132,8 @@ function renderSurface({
   onPlanTo,
   futureTraceError,
   onRetryFutureTrace,
+  ruralTraceError,
+  onRetryRuralTrace,
 }: SurfaceHostProps) {
   if (panel === 'sources') return <DataSourcesSheet chrome={chrome} />;
   if (panel) {
@@ -231,6 +239,17 @@ function renderSurface({
           onFocus={focusOn(selection)}
           traceError={futureTraceError}
           onRetryTrace={onRetryFutureTrace}
+        />
+      );
+    case 'rural':
+      return (
+        <RuralServiceSheet
+          key={selection.id}
+          chrome={chrome}
+          code={selection.id}
+          onFocus={focusOn(selection)}
+          traceError={ruralTraceError}
+          onRetryTrace={onRetryRuralTrace}
         />
       );
   }

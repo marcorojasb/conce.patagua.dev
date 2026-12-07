@@ -17,7 +17,7 @@ import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useAppNotices } from '@/hooks/use-app-notices';
@@ -536,6 +536,8 @@ export default function App() {
         onError={onSurfaceError}
         futureTraceError={layers.futureTraceError}
         onRetryFutureTrace={layers.onRetryFutureTrace}
+        ruralTraceError={layers.ruralTraceError}
+        onRetryRuralTrace={layers.onRetryRuralTrace}
       />
     </div>
   );
