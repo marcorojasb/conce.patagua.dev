@@ -9,7 +9,6 @@
 
 import { lazy } from 'react';
 import { LazyBoundary } from '@/components/lazy-boundary';
-import { POIS } from '@/data/pois.generated';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
@@ -214,14 +213,14 @@ function renderSurface({
       );
     }
     case 'poi': {
-      const poi = POIS.find((p) => p.id === selection.id);
-      if (!poi) return null;
+      // Los de Salud y Educación pueden llegar por enlace sin su capa: la ficha los carga.
       return (
         <PoiDetailSheet
-          key={poi.id}
+          key={selection.id}
           chrome={chrome}
-          poi={poi}
+          placeId={selection.id}
           onFocus={focusOn(selection)}
+          onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
           onSelectRoute={(id) => onSelect({ kind: 'route', id, dir: null, tab: 'info' }, 'list')}
           onPlanFrom={onPlanFrom}
           onPlanTo={onPlanTo}

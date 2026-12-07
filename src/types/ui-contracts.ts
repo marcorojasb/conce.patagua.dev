@@ -16,7 +16,6 @@ import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
-  Poi,
   Route,
   StopWithRoutes,
   Terminal,
@@ -471,8 +470,10 @@ export interface TerminalDetailSheetProps {
 
 export interface PoiDetailSheetProps {
   chrome: SurfaceChrome;
-  poi: Poi;
+  /** Centro de atracción o establecimiento de Salud o Educación (src/lib/places.ts). */
+  placeId: string;
   onFocus: () => void;
+  onSelectStop: (id: string) => void;
   onSelectRoute: (id: string) => void;
   /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con el lugar como A o B. */
   onPlanFrom: (point: LatLng) => void;

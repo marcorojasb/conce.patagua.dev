@@ -39,6 +39,16 @@ export function poiPinHtml(category: PoiCategory, active: boolean): string {
   return `<div class="poi-marker${active ? ' is-active' : ''}" style="--poi-bg:${POI_COLOR[category]};--poi-fg:#fff">${POI_SVG[category]}</div>`;
 }
 
+/**
+ * Establecimiento elegido de Salud o Educación (la ficha de lugar abierta): el
+ * pin de un lugar en el color de su punto en la capa, así se ve aunque la
+ * capa esté apagada.
+ */
+export function layerPlacePinHtml(icon: 'health' | 'education', color: string): string {
+  const svg = icon === 'health' ? POI_SVG.hospital : POI_SVG.university;
+  return `<div class="poi-marker is-active" data-selected-place style="--poi-bg:${color};--poi-fg:#fff">${svg}</div>`;
+}
+
 /** Centro de recarga de la tarjeta: placa (esquinas redondeadas) con el pictograma «recarga». */
 export function rechargeCenterPinHtml(): string {
   return `<div class="poi-marker" data-recharge-center style="--poi-bg:${RECHARGE_COLOR};--poi-fg:#fff;border-radius:6px">${pictogramSvg('recarga')}</div>`;
