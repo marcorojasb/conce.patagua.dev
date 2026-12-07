@@ -2,7 +2,7 @@
 // el GTFS qué tramos se dibujan y cuántos recorridos urbanos lleva cada uno
 // (src/lib/network-diagram-edges.ts), escribe
 // src/data/network-diagram.generated.ts y publica el afiche en public/plano/:
-// SVG, PNG (2 px por punto) y PDF A2. El trazado es de
+// SVG, PNG (2 px por punto) y PDF A2, en papel y en oscuro. El trazado es de
 // src/data/network-diagram-layout.ts. Correrlo después de cambiar el trazado,
 // el dibujo (src/brand/network-diagram.ts) o el GTFS: network-diagram.test.ts
 // falla si el generado o el SVG quedaron atrás (el PNG y el PDF se revisan a
@@ -34,6 +34,7 @@ register(
 );
 const { DIAGRAM_VIEWS, diagramFiles, networkDiagramSvg } = await import('../src/brand/network-diagram.ts');
 const { ruralDiagramSvg } = await import('../src/brand/rural-diagram.ts');
+const { POSTER_THEMES } = await import('../src/brand/network-diagram-files.ts');
 type View = keyof typeof DIAGRAM_VIEWS;
 const VIEWS = Object.keys(DIAGRAM_VIEWS) as View[];
 
@@ -73,13 +74,16 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = ${JSON.stringify(data, null, 
 `,
 );
 
-// Un afiche por vista: la red entera y uno por medio de transporte.
+// Un afiche por vista (la red entera y uno por medio de transporte) y,
+// aparte, el de los buses rurales (su propio trazado, con los datos de
+// rural-services.ts); cada uno en papel y en oscuro.
 mkdirSync(dirname(publicPath(diagramFiles('red').svg)), { recursive: true });
-// Los planos de la red y, aparte, el de los buses rurales (su propio trazado, con los datos de rural-services.ts).
-const svgs = new Map<View | 'rurales', string>(VIEWS.map((v) => [v, networkDiagramSvg(data, v) + '\n']));
-svgs.set('rurales', ruralDiagramSvg() + '\n');
-for (const [v, svg] of svgs) writeFileSync(publicPath(diagramFiles(v).svg), svg);
-console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${[...svgs.keys()].map((v) => diagramFiles(v).svg).join(', ')}`);
+const posters: Array<{ files: ReturnType<typeof diagramFiles>; svg: string }> = POSTER_THEMES.flatMap((theme) => [
+  ...VIEWS.map((v) => ({ files: diagramFiles(v, theme), svg: networkDiagramSvg(data, v, theme) + '\n' })),
+  { files: diagramFiles('rurales', theme), svg: ruralDiagramSvg(theme) + '\n' },
+]);
+for (const { files, svg } of posters) writeFileSync(publicPath(files.svg), svg);
+console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${posters.map((p) => p.files.svg).join(', ')}`);
 
 if (!process.argv.includes('--svg')) {
   const require = createRequire(import.meta.url);
@@ -101,8 +105,7 @@ if (!process.argv.includes('--svg')) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: DIAGRAM_SIZE.width, height: DIAGRAM_SIZE.height }, deviceScaleFactor: 2 });
-    for (const [v, svg] of svgs) {
-      const files = diagramFiles(v);
+    for (const { files, svg } of posters) {
       const html = `<!doctype html><html><head><meta charset="utf-8">
 <style>${fontFaces}@page{size:420mm 594mm;margin:0}html,body{margin:0}svg{display:block;width:100%;height:auto}</style></head><body>${svg}</body></html>`;
       await page.setContent(html, { waitUntil: 'load' });

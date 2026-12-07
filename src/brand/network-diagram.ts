@@ -36,13 +36,18 @@ import {
   INK,
   MUTED,
   PAPER,
+  PIPE_EDGE,
+  PIPE_FILL,
   SANS,
   U,
   W,
+  WATER_COLOR,
+  WATER_LABEL_COLOR,
   activeScene,
   badge,
   captureScene,
   esc,
+  lineColor,
   fmt,
   northArrow,
   offsetPolyline,
@@ -52,13 +57,14 @@ import {
   sideLabel,
   text,
   textWidth,
+  withDiagramTheme,
   type DiagramBox,
   type DiagramScene,
   type DiagramStroke,
+  type DiagramTheme,
   type Segment,
   type TextOptions,
 } from './diagram-kit.ts';
-import { SHARE_MAP_COLORS } from './share-card.ts';
 import { DIAGRAM_VIEWS, diagramFiles, type DiagramView } from './network-diagram-files.ts';
 
 export { DIAGRAM_VIEWS, diagramFiles, type DiagramView };
@@ -128,8 +134,6 @@ function visibleEdges(data: NetworkDiagramData): Set<string> {
   return edges;
 }
 
-const PIPE_FILL = '#d4d4d8';
-const PIPE_EDGE = '#71717a';
 const PIPE_CASING = 1.25;
 const INTERURBAN_WIDTH = 5;
 const BIOTREN_WIDTH = 7;
@@ -151,7 +155,14 @@ const NETWORK_ORDER = ['Interurbano Santa Juana', 'Interurbano Lota', 'Interurba
 
 /** Color de una red interurbana: el de su primer código (la familia de color dice el corredor). */
 function networkColor(codes: readonly string[]): string {
-  return INTERURBAN_IDENTITY[codes[0]] ?? MUTED;
+  const color = INTERURBAN_IDENTITY[codes[0]];
+  return color ? lineColor(color) : MUTED;
+}
+
+/** Color de un código interurbano en el tema que se dibuja. */
+function interurbanColor(code: string): string {
+  const color = INTERURBAN_IDENTITY[code];
+  return color ? lineColor(color) : MUTED;
 }
 
 const at = (p: GridPoint): [number, number] => [p[0] * U, p[1] * U];
@@ -267,12 +278,12 @@ function pushStroke(what: string, points: Array<[number, number]>, width: number
 // --- Piezas ------------------------------------------------------------------
 
 function waterSvg(): string {
-  const sea = WATER.sea.map((poly) => `<path d="${pathOf(poly.map(at))}Z" fill="${SHARE_MAP_COLORS.water}"/>`).join('');
-  const river = `<path d="${pathOf(WATER.river.line.map(at))}" fill="none" stroke="${SHARE_MAP_COLORS.water}" stroke-width="${fmt(WATER.river.width * U)}" stroke-linejoin="round"/>`;
+  const sea = WATER.sea.map((poly) => `<path d="${pathOf(poly.map(at))}Z" fill="${WATER_COLOR}"/>`).join('');
+  const river = `<path d="${pathOf(WATER.river.line.map(at))}" fill="none" stroke="${WATER_COLOR}" stroke-width="${fmt(WATER.river.width * U)}" stroke-linejoin="round"/>`;
   const labels = WATER.labels
     .map((l) => {
       const [x, y] = at(l.xy);
-      return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: l.rotate });
+      return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: WATER_LABEL_COLOR, anchor: 'middle', rotate: l.rotate });
     })
     .join('');
   // Tablero de cada puente: de orilla a orilla, atravesado al río y debajo de las líneas que lo cruzan.
@@ -314,7 +325,7 @@ function areasSvg(nodes: Set<string>): string {
 /** Número de un puente: un disco del color de los rótulos del agua. */
 function bridgeMarker(x: number, y: number, n: number): string {
   return (
-    `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${BRIDGE_MARKER_R}" fill="${SHARE_MAP_COLORS.waterLabel}" stroke="${PAPER}" stroke-width="1.5"/>` +
+    `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${BRIDGE_MARKER_R}" fill="${WATER_LABEL_COLOR}" stroke="${PAPER}" stroke-width="1.5"/>` +
     text(x, y + DIAGRAM_MIN_TEXT * 0.36, String(n), { size: DIAGRAM_MIN_TEXT, weight: 700, fill: PAPER, anchor: 'middle' })
   );
 }
@@ -436,7 +447,7 @@ function biotrenSvg(data: NetworkDiagramData): string {
     .map((line) => {
       const points = biotrenGridPoints(data.biotren[line]).map(at);
       activeScene()?.strokes.push({ what: `Biotrén ${line}`, points, width: BIOTREN_WIDTH });
-      return `<path d="${pathOf(points)}" fill="none" stroke="${BIOTREN_IDENTITY[line]}" stroke-width="${BIOTREN_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return `<path d="${pathOf(points)}" fill="none" stroke="${lineColor(BIOTREN_IDENTITY[line])}" stroke-width="${BIOTREN_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>`;
     })
     .join('');
 }
@@ -517,7 +528,7 @@ function stationsSvg(data: NetworkDiagramData): string {
       discs.push(
         shared
           ? `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="8.5" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`
-          : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY[line]}" stroke-width="2.5"/>`,
+          : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY[line])}" stroke-width="2.5"/>`,
       );
       // En la red, la estación de un área (Concepción) la nombra el área; solo, va como ciudad.
       const area = INTERCHANGES.find((c) => c.station === name && node(c.node).area);
@@ -591,12 +602,12 @@ function legendSvg(data: NetworkDiagramData): string {
     heading('Biotrén');
     for (const line of ['L1', 'L2'] as const) {
       const stations = data.biotren[line];
-      const b = badge(x0, y - 6, line, BIOTREN_IDENTITY[line]);
+      const b = badge(x0, y - 6, line, lineColor(BIOTREN_IDENTITY[line]));
       parts.push(b.svg, text(x0 + 50, y, `${stations[0]} a\n${stations[stations.length - 1]}`, { size: DIAGRAM_MIN_TEXT }));
       y += row + DIAGRAM_MIN_TEXT * 1.15;
     }
     parts.push(
-      `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
+      `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY.L1)}" stroke-width="2.5"/>`,
       text(sampleX, y, 'Estación', { size: DIAGRAM_MIN_TEXT }),
     );
     y += row;
@@ -604,7 +615,7 @@ function legendSvg(data: NetworkDiagramData): string {
       parts.push(
         `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>`,
         `<path d="M${fmt(x0 + 4)} ${fmt(y - 6)}h28" stroke="${PAPER}" stroke-width="5" stroke-linecap="round"/>`,
-        `<circle cx="${fmt(x0 + 4)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${BIOTREN_IDENTITY.L1}" stroke-width="2.5"/>`,
+        `<circle cx="${fmt(x0 + 4)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY.L1)}" stroke-width="2.5"/>`,
         `<circle cx="${fmt(x0 + 32)}" cy="${fmt(y - 6)}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`,
         text(sampleX, y, 'Combinación con micros', { size: DIAGRAM_MIN_TEXT }),
       );
@@ -642,7 +653,7 @@ function legendSvg(data: NetworkDiagramData): string {
   for (const net of sortedNetworks(data)) {
     let x = x0;
     for (const code of net.codes) {
-      const b = badge(x, y - 6, code, INTERURBAN_IDENTITY[code] ?? MUTED);
+      const b = badge(x, y - 6, code, interurbanColor(code));
       parts.push(b.svg);
       x += b.width + 6;
     }
@@ -719,7 +730,7 @@ function terminiSvg(data: NetworkDiagramData): string {
       let x = n.label.includes('w') ? p[0] - 12 - total : n.label.includes('e') ? p[0] + 12 : p[0] - total / 2;
       const y = p[1] + below;
       t.codes.forEach((code, i) => {
-        const b = badge(x, y, code, INTERURBAN_IDENTITY[code] ?? MUTED);
+        const b = badge(x, y, code, interurbanColor(code));
         out.push(b.svg);
         activeScene()?.labels.push({ text: code, x0: x, y0: y - 12, x1: x + b.width, y1: y + 12 });
         x += widths[i] + 5;
@@ -735,7 +746,7 @@ function biotrenBadgesSvg(): string {
   return BIOTREN_BADGES.map(({ line, xy }) => {
     const [x, y] = at(xy);
     const w = 2 * DIAGRAM_MIN_TEXT * 0.6 + DIAGRAM_MIN_TEXT * 0.9;
-    return badge(x - w / 2, y, line, BIOTREN_IDENTITY[line]).svg;
+    return badge(x - w / 2, y, line, lineColor(BIOTREN_IDENTITY[line])).svg;
   }).join('');
 }
 
@@ -759,7 +770,12 @@ export function networkDiagramScene(data: NetworkDiagramData, v: DiagramView = '
   return captureScene(() => networkDiagramSvg(data, v));
 }
 
-export function networkDiagramSvg(all: NetworkDiagramData, v: DiagramView = 'red'): string {
+/** El afiche de una vista, en papel (`light`) o sobre tinta (`dark`). */
+export function networkDiagramSvg(all: NetworkDiagramData, v: DiagramView = 'red', theme: DiagramTheme = 'light'): string {
+  return withDiagramTheme(theme, () => drawNetworkDiagram(all, v));
+}
+
+function drawNetworkDiagram(all: NetworkDiagramData, v: DiagramView): string {
   view = v;
   try {
     const data = viewData(all);

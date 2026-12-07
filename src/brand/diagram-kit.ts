@@ -4,18 +4,121 @@
 // las pruebas usan para revisar que ningún rótulo pise otro ni una línea.
 
 import { BOTTOM, DIAGRAM_SIZE, DIAGRAM_UNIT, TOP, type LabelSide } from '../data/network-diagram-layout.ts';
+import { displayRouteColor } from '../lib/route-colors.ts';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
-import { isotipoParts, logotipoLayout } from './logo.ts';
+import { isotipoParts, logotipoLayout, type BrandTone } from './logo.ts';
+import { SHARE_MAP_COLORS } from './share-card.ts';
 import { WORDMARK_CONCE, WORDMARK_DOMAIN } from './wordmark.ts';
 
 export const U = DIAGRAM_UNIT;
 export const { width: W, height: H } = DIAGRAM_SIZE;
 export const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
 export const MONO = '"JetBrains Mono", ui-monospace, monospace';
-export const INK = BRAND_COLORS.tinta;
-export const PAPER = BRAND_COLORS.papel;
-export const MUTED = '#52525b';
+
+// --- Tema: papel u oscuro ------------------------------------------------------
+
+/**
+ * Tema del afiche: `light` en papel, para imprimir y para el tema claro del
+ * sitio; `dark` sobre tinta, para el tema oscuro. Mismo dibujo, otros colores.
+ */
+export type DiagramTheme = 'light' | 'dark';
+
+export interface DiagramPalette {
+  /** Texto, bordes de discos y combinaciones. */
+  ink: string;
+  /** Fondo, halos de los rótulos y relleno de los discos. */
+  paper: string;
+  /** Texto secundario, referencias en cursiva y flecha del norte. */
+  muted: string;
+  /** Filete sobre el pie. */
+  rule: string;
+  water: string;
+  waterLabel: string;
+  /** Tubos de las micros urbanas: relleno y borde. */
+  pipeFill: string;
+  pipeEdge: string;
+  /** Versión del logotipo en la cabecera. */
+  logo: BrandTone;
+}
+
+/**
+ * Colores de cada tema, del sistema gráfico: tinta y papel de la marca, los
+ * grises zinc de la interfaz (texto secundario y bordes de su tema) y el agua
+ * del mapa base de cada tema (src/lib/basemap-style.ts; una prueba lo vigila).
+ */
+export const DIAGRAM_PALETTES: Record<DiagramTheme, DiagramPalette> = {
+  light: {
+    ink: BRAND_COLORS.tinta,
+    paper: BRAND_COLORS.papel,
+    muted: '#52525b',
+    rule: '#e4e4e7',
+    water: SHARE_MAP_COLORS.water,
+    waterLabel: SHARE_MAP_COLORS.waterLabel,
+    pipeFill: '#d4d4d8',
+    pipeEdge: '#71717a',
+    logo: 'positivo',
+  },
+  dark: {
+    ink: BRAND_COLORS.papel,
+    paper: BRAND_COLORS.tinta,
+    muted: '#a1a1aa',
+    rule: '#27272a',
+    water: '#35383d',
+    waterLabel: '#9fb2bf',
+    pipeFill: '#52525b',
+    pipeEdge: '#a1a1aa',
+    logo: 'negativo',
+  },
+};
+
+let theme: DiagramTheme = 'light';
+
+// Los colores del tema que se está dibujando (withDiagramTheme los cambia).
+export let INK = DIAGRAM_PALETTES.light.ink;
+export let PAPER = DIAGRAM_PALETTES.light.paper;
+export let MUTED = DIAGRAM_PALETTES.light.muted;
+export let WATER_COLOR = DIAGRAM_PALETTES.light.water;
+export let WATER_LABEL_COLOR = DIAGRAM_PALETTES.light.waterLabel;
+export let PIPE_FILL = DIAGRAM_PALETTES.light.pipeFill;
+export let PIPE_EDGE = DIAGRAM_PALETTES.light.pipeEdge;
+
+function applyTheme(t: DiagramTheme): void {
+  const p = DIAGRAM_PALETTES[t];
+  theme = t;
+  INK = p.ink;
+  PAPER = p.paper;
+  MUTED = p.muted;
+  WATER_COLOR = p.water;
+  WATER_LABEL_COLOR = p.waterLabel;
+  PIPE_FILL = p.pipeFill;
+  PIPE_EDGE = p.pipeEdge;
+}
+
+/** Dibuja con los colores de un tema (y vuelve al de antes). */
+export function withDiagramTheme<T>(t: DiagramTheme, draw: () => T): T {
+  const before = theme;
+  applyTheme(t);
+  try {
+    return draw();
+  } finally {
+    applyTheme(before);
+  }
+}
+
+export function diagramTheme(): DiagramTheme {
+  return theme;
+}
+
+/**
+ * Color de una línea en el tema que se dibuja: el de papel tal cual, o en
+ * oscuro el que le da el visor (src/lib/route-colors.ts: Biotrén e
+ * interurbanos curados, el resto con luminosidad fija). `dark` lo fija a mano.
+ */
+export function lineColor(light: string, dark?: string): string {
+  return theme === 'dark' ? (dark ?? displayRouteColor(light, 'dark')) : light;
+}
+
 /** Texto más chico del afiche, en puntos: a 820 px de ancho en pantalla son 11 px. */
 export const DIAGRAM_MIN_TEXT = 16;
 
@@ -205,12 +308,13 @@ export function badge(x: number, y: number, code: string, color: string, size = 
 /** Cabecera del afiche: título, subtítulo y la marca con «Visor ciudadano». */
 export function posterHeader(title: string, subtitle: string): string {
   const x0 = 3 * U;
-  const l = logotipoLayout({ tone: 'positivo', domain: true });
+  const tone = DIAGRAM_PALETTES[theme].logo;
+  const l = logotipoLayout({ tone, domain: true });
   const h = 30;
   const sc = h / l.height;
   const lx = W - x0 - l.width * sc;
   const ly = 30;
-  const iso = isotipoParts('positivo')
+  const iso = isotipoParts(tone)
     .map((p) => `<path fill="${p.fill}" d="${p.d}"/>`)
     .join('');
   const logo =
@@ -233,7 +337,7 @@ export function posterFooter(content: string): string {
   const y = (BOTTOM + 2) * U;
   return (
     `<rect y="${fmt(BOTTOM * U)}" width="${W}" height="${fmt(H - BOTTOM * U)}" fill="${PAPER}"/>` +
-    `<path d="M${3 * U} ${fmt(BOTTOM * U + 4)}H${W - 3 * U}" stroke="#e4e4e7" stroke-width="1.5"/>` +
+    `<path d="M${3 * U} ${fmt(BOTTOM * U + 4)}H${W - 3 * U}" stroke="${DIAGRAM_PALETTES[theme].rule}" stroke-width="1.5"/>` +
     text(3 * U, y, content, { size: DIAGRAM_MIN_TEXT, fill: MUTED })
   );
 }

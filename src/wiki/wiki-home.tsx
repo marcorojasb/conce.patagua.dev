@@ -8,6 +8,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { diagramFiles, MODE_POSTERS, POSTERS, type PosterId } from '@/brand/network-diagram-files';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import { ARTICLES, articlesIn, findArticle, SECTION_LABELS, SECTIONS, type ArticleMeta } from './articles';
 import { ArticleLink, goToSection, REPO_BASE } from './article-page';
@@ -276,20 +277,21 @@ function CategoriesBox({ className }: { className?: string }) {
 /**
  * El plano esquemático de la red, que lleva a su artículo, y los planos de
  * cada medio. Son los afiches publicados en public/plano/ (SVG livianos, sin
- * cargar el dibujo ni sus datos), siempre en papel, también en el tema oscuro.
+ * cargar el dibujo ni sus datos), en papel o sobre tinta según el tema.
  * Entre sm y xl el plano va al lado del texto; desde xl, en su columna, arriba.
  */
 function NetworkPlanBox({ className }: { className?: string }) {
+  const theme = useCurrentTheme();
   const plan = diagramFiles('red');
   return (
     <PortalBox id="plano-de-la-red" title="Plano de la red" className={className}>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] sm:gap-6 xl:grid-cols-1 xl:gap-4">
         <WikiLink
           slug={PLAN_SLUG}
-          className="block self-start overflow-hidden rounded-md border bg-white transition-shadow focus-ring hover:shadow-md"
+          className="block self-start overflow-hidden rounded-md border bg-white transition-shadow focus-ring hover:shadow-md dark:bg-background"
         >
           <img
-            src={plan.svg}
+            src={diagramFiles('red', theme).svg}
             alt="Plano esquemático de la red de transporte público del Gran Concepción: Biotrén, micros urbanas e interurbanos."
             width={1190}
             height={1684}
@@ -335,11 +337,12 @@ function NetworkPlanBox({ className }: { className?: string }) {
 }
 
 function ModePlan({ view, slug }: { view: PosterId; slug: string }) {
+  const theme = useCurrentTheme();
   return (
     <WikiLink slug={slug} hash={MODE_PLAN_ANCHOR} className="group block rounded-md focus-ring">
-      <span className="block overflow-hidden rounded-md border bg-white transition-shadow group-hover:shadow-md">
+      <span className="block overflow-hidden rounded-md border bg-white transition-shadow group-hover:shadow-md dark:bg-background">
         <img
-          src={diagramFiles(view).svg}
+          src={diagramFiles(view, theme).svg}
           alt=""
           width={1190}
           height={1684}
