@@ -24,17 +24,17 @@ Revisado en el código del visor:
 Dos pruebas independientes:
 
 1. **Historia del recolector de velocidad** (propio y privado), 6 y 7 dic 2026 (~70 ciclos de 15 min, domingo en la tarde y lunes en la mañana). Guarda el avance de cada micro en metros sobre el trazado del GTFS de su servicio, solo si iba a menos de 60 m de ese trazado (no guarda coordenadas). Con eso se cuenta qué micros cruzaron el punto del paradero y qué tramos de cada trazado nunca recorrió nadie.
-2. **GPS en vivo del visor** (`/api/route-vehicles`, la misma fuente), muestreado cada 45 s durante 35 min el 7 dic (12:46 a 13:21), para 16 servicios de la zona.
+2. **GPS en vivo del visor** (`/api/route-vehicles`, la misma fuente), muestreado cada 45 s durante 35 min el 7 dic (12:47 a 13:22), para 16 servicios de la zona.
 
 | Línea | ¿El GTFS la hace parar aquí? | Fuente en vivo | Historia GPS (6 y 7 dic) | GPS en vivo (35 min, 7 dic) | Conclusión |
 |---|---|---|---|---|---|
-| 44A | Sí | La anuncia | Cruzaron el punto 12 de las 19 micros del lunes y 9 de 13 del domingo | La más cercana iba a 107 m, en camino | **Pasa** |
+| 44A | Sí | La anuncia | Cruzaron el punto 12 de las 19 micros del lunes y 9 de 13 del domingo | La más cercana iba a 85 m, en camino | **Pasa** |
 | 44E | No: su trazado pasa a 6 m, pero su paradero más cercano está a 500 m | La anuncia | 8 de 17 el lunes, 7 de 13 el domingo | Una pasó a 27 m | **Pasa**. Al GTFS le falta la parada |
 | B02 | Sí | La anuncia | Domingo 4 de 4; lunes 1 de 13: ese día la mayoría dejó su trazado unos 3 km antes | En el sentido contrario, dos pasaron a 7 y 18 m | **Pasa**, aunque en día hábil pocas B02 llegan hasta aquí |
-| 60K | Sí | No la anuncia | 0 de 13 micros cada día. Su trazado queda vacío del km 21,5 al 24: Tierras Coloradas, Rotonda Aeropuerto, Thomas Jefferson School, Clínica Biobío | 10 micros, ninguna a menos de 500 m: cruzan por dentro de la población, al este | **No pasa**. Error del GTFS |
+| 60K | Sí | No la anuncia | 0 de 13 micros cada día. Su trazado queda vacío del km 21,5 al 24: Tierras Coloradas, Rotonda Aeropuerto, Thomas Jefferson School, Clínica Biobío | 12 micros, ninguna a menos de 500 m: cruzan por dentro de la población, al este | **No pasa**. Error del GTFS |
 | 60M (60ZM) | No: su trazado pasa a 1,6 km | La anuncia | Su propio trazado queda vacío 1 km (Janequeo, entre Juan de Dios Rivera y Ventus) | Pasó a 57 m; la 60Z, la misma línea de vuelta, a 73 m | **Pasa**: hace hoy el tramo que el GTFS le da a la 60K |
-| 63G (63IG) | No: su trazado pasa a 2,4 km | La anuncia (y la 63I con un aviso) | Los últimos 5,3 km de su trazado, vacíos; la 63I, de vuelta, deja vacíos los km 1 a 4 | Pasó a 11 m; la 63I, a 103 m | **Pasa**: cambió de recorrido |
-| 30Z | No está en el GTFS | La anuncia | No se mide: sin trazado en el GTFS | Pasó a 72 m | **Pasa**. Es una de las 11 líneas que la fuente sigue y el GTFS no tiene |
+| 63G (63IG) | No: su trazado pasa a 2,4 km | La anuncia (y la 63I con un aviso) | Los últimos 5,3 km de su trazado, vacíos; la 63I, de vuelta, deja vacíos los km 1 a 4 | Dos pasaron a 11 y 37 m; la 63I, a 103 m | **Pasa**: cambió de recorrido |
+| 30Z | No está en el GTFS | La anuncia | No se mide: sin trazado en el GTFS | Tres pasaron a 45, 48 y 72 m | **Pasa**. Es una de las 11 líneas que la fuente sigue y el GTFS no tiene |
 
 
 
