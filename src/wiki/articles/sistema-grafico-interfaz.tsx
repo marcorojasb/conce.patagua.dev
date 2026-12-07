@@ -510,7 +510,7 @@ export default function SistemaGraficoInterfaz() {
         </div>
       </Section>
 
-      <CollapsibleSection title="Cómo agregar un componente">
+      <CollapsibleSection title="Cómo agregar un componente" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             Antes de crear uno, busca en <code className="font-mono">src/components/ui</code>: casi siempre ya hay
