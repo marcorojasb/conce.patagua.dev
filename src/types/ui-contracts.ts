@@ -400,6 +400,8 @@ export interface HeaderProps {
   /** Con la variante buscada ("30E") llega su sentido. */
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   onSelectStop: (id: string) => void;
+  /** Un centro de atracción o una terminal elegidos en el buscador. */
+  onSelectPlace: (place: { kind: 'poi' | 'terminal'; id: string }) => void;
   commandOpen: boolean;
   onCommandOpenChange: (open: boolean) => void;
 }
@@ -439,6 +441,9 @@ export interface TerminalDetailSheetProps {
   chrome: SurfaceChrome;
   terminal: Terminal;
   onFocus: () => void;
+  /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con la terminal como A o B. */
+  onPlanFrom: (point: LatLng) => void;
+  onPlanTo: (point: LatLng) => void;
 }
 
 export interface PoiDetailSheetProps {
@@ -446,6 +451,9 @@ export interface PoiDetailSheetProps {
   poi: Poi;
   onFocus: () => void;
   onSelectRoute: (id: string) => void;
+  /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con el lugar como A o B. */
+  onPlanFrom: (point: LatLng) => void;
+  onPlanTo: (point: LatLng) => void;
 }
 
 export interface CorridorDetailSheetProps {

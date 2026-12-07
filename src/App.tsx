@@ -178,6 +178,10 @@ export default function App() {
     (id: string) => selectAndHideWelcome({ kind: 'stop', id }, 'list'),
     [selectAndHideWelcome],
   );
+  const onSelectPlaceFromList = useCallback(
+    (place: { kind: 'poi' | 'terminal'; id: string }) => selectAndHideWelcome(place, 'list'),
+    [selectAndHideWelcome],
+  );
   const onMapSelect = useCallback(
     (target: MapTarget) => {
       if (target.kind === 'planner') {
@@ -377,6 +381,7 @@ export default function App() {
         onToggleSidebar={onToggleSidebar}
         onSelectRoute={onSelectRouteFromList}
         onSelectStop={onSelectStopFromList}
+        onSelectPlace={onSelectPlaceFromList}
         commandOpen={commandOpen}
         onCommandOpenChange={setCommandOpen}
       />

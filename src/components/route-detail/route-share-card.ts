@@ -74,7 +74,7 @@ export interface RouteLinkPreview {
 
 /**
  * Texto de la vista previa del enlace `conce.patagua.dev/?route=…`, con la
- * misma pieza que el botón «Imagen para compartir» (paintLinkPreview la
+ * misma pieza que la imagen del botón «Compartir» (paintLinkPreview la
  * dibuja apaisada). Los sentidos y las cifras van aquí, no en la imagen.
  */
 export function routeLinkPreview(route: Route, now: Date): RouteLinkPreview {

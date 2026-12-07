@@ -11,6 +11,7 @@ import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
 import { distanceMeters } from '@/lib/geo';
@@ -18,14 +19,14 @@ import { routePillCode, routeShortName } from '@/lib/route-labels';
 import type { Poi, PoiCategory, Route } from '@/types/transport';
 import type { PoiDetailSheetProps } from '@/types/ui-contracts';
 
-const CATEGORY_LABEL: Record<PoiCategory, string> = {
+export const POI_CATEGORY_LABEL: Record<PoiCategory, string> = {
   hospital: 'Hospital',
   university: 'Universidad',
   college: 'Centro de formación',
   mall: 'Mall / centro comercial',
 };
 
-const CATEGORY_ICON: Record<PoiCategory, typeof HeartPulse> = {
+export const POI_CATEGORY_ICON: Record<PoiCategory, typeof HeartPulse> = {
   hospital: HeartPulse,
   university: GraduationCap,
   college: GraduationCap,
@@ -51,7 +52,7 @@ function nearbyRoutes(poi: Poi): Array<{ route: Route; minDistance: number }> {
   return matches;
 }
 
-export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetailSheetProps) {
+export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute, onPlanFrom, onPlanTo }: PoiDetailSheetProps) {
   // `ROUTES` se muta in-place al llegar el chunk de micros: sin la versión en
   // las deps, la lista de recorridos cercanos se queda con lo del primer paint.
   const routesVersion = useRoutesVersion();
@@ -59,7 +60,7 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
     void routesVersion;
     return nearbyRoutes(poi);
   }, [poi, routesVersion]);
-  const CategoryIcon = CATEGORY_ICON[poi.category];
+  const CategoryIcon = POI_CATEGORY_ICON[poi.category];
   const osmUrl = `https://www.openstreetmap.org/${poi.osmType}/${poi.osmId}`;
 
   return (
@@ -69,7 +70,7 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
       eyebrow={
         <>
           <CategoryIcon className="size-3.5" />
-          <span>Centro de atracción · {CATEGORY_LABEL[poi.category]}</span>
+          <span>Centro de atracción · {POI_CATEGORY_LABEL[poi.category]}</span>
         </>
       }
       description={
@@ -78,7 +79,8 @@ export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute }: PoiDetai
         </span>
       }
       actions={
-        <div className="flex flex-wrap gap-1.5">
+        <div className={PLACE_ACTIONS_ROW}>
+          <PlanHereButtons point={poi} place="este lugar" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
           <Button size="sm" variant="outline" onClick={onFocus}>
             <Crosshair className="size-3.5" />
             Centrar en el mapa

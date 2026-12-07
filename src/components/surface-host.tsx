@@ -194,7 +194,16 @@ function renderSurface({
     case 'terminal': {
       const terminal = TERMINALS.find((t) => t.id === selection.id);
       if (!terminal) return null;
-      return <TerminalDetailSheet key={terminal.id} chrome={chrome} terminal={terminal} onFocus={focusOn(selection)} />;
+      return (
+        <TerminalDetailSheet
+          key={terminal.id}
+          chrome={chrome}
+          terminal={terminal}
+          onFocus={focusOn(selection)}
+          onPlanFrom={onPlanFrom}
+          onPlanTo={onPlanTo}
+        />
+      );
     }
     case 'poi': {
       const poi = POIS.find((p) => p.id === selection.id);
@@ -206,6 +215,8 @@ function renderSurface({
           poi={poi}
           onFocus={focusOn(selection)}
           onSelectRoute={(id) => onSelect({ kind: 'route', id, dir: null, tab: 'info' }, 'list')}
+          onPlanFrom={onPlanFrom}
+          onPlanTo={onPlanTo}
         />
       );
     }
