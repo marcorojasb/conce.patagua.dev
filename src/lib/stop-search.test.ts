@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchStops, searchWords, stopLineCodes } from './stop-search';
+import { searchStops, searchWords, stopLineCodes, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -70,5 +70,33 @@ describe('stopLineCodes', () => {
   it('da el de la línea si se detienen los dos sentidos o no cargaron', () => {
     expect(stopLineCodes('cabecera', [route10])).toEqual(['10A/N']);
     expect(stopLineCodes('norte', [{ code: '201', directions: undefined }])).toEqual(['201']);
+  });
+});
+
+describe('stopLineRefs', () => {
+  const direction = (directionId: 0 | 1, variant: string, destination: string, stopIds: string[]) =>
+    ({ directionId, variant, destination, headsign: destination, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<
+      Route['directions']
+    >[number];
+  const route10 = {
+    id: 'r10',
+    code: '10AN',
+    color: '#b10086',
+    directions: [direction(0, '10A', 'Centinela', ['norte', 'cabecera', 'final-a']), direction(1, '10N', 'Vía Láctea', ['sur', 'cabecera'])],
+  };
+
+  it('da el letrero, el color y el destino del sentido que se detiene', () => {
+    expect(stopLineRefs('norte', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086', destination: 'Centinela' }]);
+    expect(stopLineRefs('sur', [route10])).toEqual([{ routeId: 'r10', code: '10N', color: '#b10086', destination: 'Vía Láctea' }]);
+  });
+
+  it('sin destino si se detienen los dos sentidos o el paradero es el final', () => {
+    expect(stopLineRefs('cabecera', [route10])).toEqual([{ routeId: 'r10', code: '10A/N', color: '#b10086' }]);
+    expect(stopLineRefs('final-a', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086' }]);
+  });
+
+  it('cada letrero una vez y con los mismos códigos que stopLineCodes', () => {
+    const twice = [route10, { ...route10, id: 'r10-copia' }];
+    expect(stopLineRefs('norte', twice).map((r) => r.code)).toEqual(stopLineCodes('norte', twice));
   });
 });

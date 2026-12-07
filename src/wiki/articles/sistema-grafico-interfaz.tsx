@@ -11,7 +11,9 @@ import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { List, ListRow, ListRowText } from '@/components/ui/list';
+import { List } from '@/components/ui/list';
+import { LineRow } from '@/components/line-row';
+import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -45,6 +47,7 @@ import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+import { RowsSection } from './_rows-manual';
 
 const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
@@ -558,10 +561,10 @@ export default function SistemaGraficoInterfaz() {
             rule="Junto al destino de una llegada en vivo, nunca en una estimación. Cada uno lleva su nombre para lectores de pantalla."
           >
             <span className="flex items-center gap-1.5 text-sm font-medium">
-              hacia Higueras <AccessSymbol />
+              <ToDestination destination="Higueras" /> <AccessSymbol />
             </span>
             <span className="flex items-center gap-1.5 text-sm font-medium">
-              hacia Lirquén <ElectricSymbol />
+              <ToDestination destination="Lirquén" /> <ElectricSymbol />
             </span>
           </Specimen>
 
@@ -610,18 +613,8 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <List>
-              <ListRow onClick={() => {}}>
-                <RouteBadge code="62H" color="#1d4ed8" />
-                <ListRowText title="hacia Lirquén">ida · a 211 m · patente PRUE20</ListRowText>
-                <span className="font-semibold tabular-nums text-live">1 min</span>
-              </ListRow>
-              <ListRow>
-                <RouteBadge code="30Q" color="#0d7215" />
-                <ListRowText title="hacia Higueras">
-                  <StatusChip tone="estimate">estimado, sin GPS</StatusChip>
-                </ListRowText>
-                <span className="font-semibold tabular-nums">6 min</span>
-              </ListRow>
+              <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="ida · a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
+              <LineRow code="30Q" color="#0d7215" destination="Higueras" detail={<StatusChip tone="estimate">estimado, sin GPS</StatusChip>} arrival={{ minutes: 6, live: false }} />
             </List>
           </Specimen>
 
@@ -681,6 +674,8 @@ export default function SistemaGraficoInterfaz() {
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
         </ol>
       </Section>
+
+      <RowsSection />
 
       <Section title="Mapa base y capas">
         <p>

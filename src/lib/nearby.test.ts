@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dismissNearby, getNearby, subscribeNearby } from './nearby';
+import { dismissNearby, getNearby, subscribeNearby, walkLabel } from './nearby';
 import { startMyLocation, stopMyLocation } from './my-location';
 
 // Plaza de la Independencia, Concepción.
@@ -76,5 +76,13 @@ describe('nearby', () => {
     startMyLocation();
     fake.emit(PLAZA.latitude, PLAZA.longitude);
     expect(getNearby()).not.toBeNull();
+  });
+});
+
+describe('walkLabel', () => {
+  it('redondea a 10 m, pasa a km desde 1 km y suma los minutos a pie', () => {
+    expect(walkLabel(247)).toBe('250 m · 4 min a pie');
+    expect(walkLabel(12)).toBe('10 m · 1 min a pie');
+    expect(walkLabel(1_240)).toMatch(/^1,2 km · \d+ min a pie$/);
   });
 });
