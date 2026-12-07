@@ -7,13 +7,15 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
+import { POIS } from '@/data/pois.generated';
+import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { routeFare, type Fare } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
-import { nearestStop } from '@/lib/nearest-stop';
+import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
 import { directionCode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -26,8 +28,6 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
-/** Hasta dónde un paradero sirve para nombrar el punto ("Cerca de …"). */
-const NAME_RADIUS_M = 300;
 const MAX_LISTED = 10;
 
 export function PlannerPanel({
@@ -325,15 +325,8 @@ function useNextPass(trip: PlannedTrip): string {
   }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
-/** "Cerca de {paradero} · 120 m"; sin paradero a 300 m, las coordenadas (detail null). */
-function describePoint(point: LatLng): { label: string; detail: string | null } {
-  const near = nearestStop(point, GTFS_STOPS, NAME_RADIUS_M);
-  const coords = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
-  if (!near?.stop.name) return { label: coords, detail: null };
-  // Sobre el mismo paradero (p. ej. "Salir desde aquí") la distancia no aporta.
-  const meters = Math.round(near.meters);
-  return { label: meters < 10 ? `Cerca de ${near.stop.name}` : `Cerca de ${near.stop.name} · ${meters} m`, detail: coords };
-}
+/** Centros de atracción y terminales: nombran A o B cuando están más cerca que un paradero. */
+const PLACES = [...POIS, ...TERMINALS];
 
 function PointRow({
   target,
@@ -352,7 +345,7 @@ function PointRow({
 }) {
   const isOrigin = target === 'a';
   const noun = isOrigin ? 'origen' : 'destino';
-  const described = useMemo(() => (point ? describePoint(point) : null), [point]);
+  const described = useMemo(() => (point ? describePoint(point, GTFS_STOPS, PLACES) : null), [point]);
   return (
     <div
       className={cn(

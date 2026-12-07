@@ -28,6 +28,15 @@ describe('planNetworkState', () => {
     expect(two.entries.get('a')?.directionId).toBeNull();
   });
 
+  it('las de contexto van al final, finas y sin atenuar la red', () => {
+    const state = planNetworkState(['a'], { routeIds: [], directionId: null, context: ['a', 'c', 'x'] }, 'light', (id) => id !== 'x');
+    expect(state.order).toEqual(['a', 'c']);
+    expect(state.entries.get('a')).toEqual({ focus: false, dim: false, directionId: null });
+    expect(state.entries.get('c')).toEqual({ focus: false, dim: false, directionId: null, context: true });
+    const thin = routeStyleFor(state.entries.get('c')!, 'light');
+    expect(thin.line.weight).toBeLessThan(routeStyleFor(state.entries.get('a')!, 'light').line.weight);
+  });
+
   it('deja fuera lo que todavía no cargó, sin repetir ids', () => {
     const state = planNetworkState(['a', 'x', 'a'], null, 'light', (id) => id !== 'x');
     expect(state.order).toEqual(['a']);
@@ -74,6 +83,13 @@ describe('planNetworkDiff', () => {
     const focused = planNetworkState(['a'], { routeIds: ['z'], directionId: null }, 'light', all);
     expect(planNetworkDiff(base, focused)).toMatchObject({ add: ['z'], restyle: ['a'], focusChanged: true });
     expect(planNetworkDiff(focused, base)).toMatchObject({ remove: ['z'], restyle: ['a'], focusChanged: true });
+  });
+
+  it('una de contexto que pasa a la red se recrea (gana sus paradas)', () => {
+    const context = planNetworkState([], { routeIds: [], directionId: null, context: ['c'] }, 'light', all);
+    const network = planNetworkState(['c'], null, 'light', all);
+    expect(planNetworkDiff(context, network)).toMatchObject({ add: ['c'], remove: ['c'], restyle: [] });
+    expect(planNetworkDiff(network, context)).toMatchObject({ add: ['c'], remove: ['c'], restyle: [] });
   });
 
   it('cambiar el tema reestiliza todo', () => {

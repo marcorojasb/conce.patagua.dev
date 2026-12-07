@@ -76,9 +76,9 @@ interface NavSnapshot {
 
 export { findStop };
 
-function stopById(id: string): { name: string; lat: number; lng: number; onRoute: boolean } | null {
+function stopById(id: string): { name: string; lat: number; lng: number } | null {
   const stop = findStop(id);
-  return stop ? { name: stop.name, lat: stop.lat, lng: stop.lng, onRoute: stop.routes.length > 0 } : null;
+  return stop ? { name: stop.name, lat: stop.lat, lng: stop.lng } : null;
 }
 
 function resolveCtx(): ResolveContext {
@@ -135,7 +135,10 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
     }
     case 'stop': {
       const stop = stopById(selection.id);
-      return stop ? { kind: 'point', lat: stop.lat, lng: stop.lng, zoom: stop.onRoute ? 16 : 17 } : null;
+      // A 15 se ve por dónde siguen sus líneas: a 16, con la hoja encima en el
+      // teléfono, quedaban unos 300 m de calles. Igual para todo paradero: al
+      // llegar por un enlace sus líneas todavía no cargan (antes iba a 17).
+      return stop ? { kind: 'point', lat: stop.lat, lng: stop.lng, zoom: 15 } : null;
     }
     case 'terminal': {
       const terminal = TERMINALS.find((t) => t.id === selection.id);
