@@ -124,9 +124,12 @@ export default function Ruta201SantaJuana() {
         <p>
           La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa
           del 28-feb-2025; su calendario venció el 31-dic-2025, pero es la
-          última publicación) como dos recorridos con el mismo trazado y los
-          mismos paraderos. El visor las junta en uno, la 201, porque la 201
-          AU son los buses de la 201 con acceso universal. La rotula
+          última publicación) como dos recorridos con el mismo trazado. Los
+          paraderos no son los mismos: la 201 AU tiene algunos que la 201 no
+          (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de
+          Lautaro), y al revés. El visor las junta en uno, la 201, porque la
+          201 AU son los buses de la 201 con acceso universal, y le da los
+          paraderos de las dos que quedan sobre el trazado. La rotula
           «Interurbano Santa Juana» y toma del GTFS el trazado y los
           paraderos por sentido. Las salidas no:
           el GTFS trae un programa a intervalo fijo, no un itinerario. Salvo en
@@ -193,8 +196,9 @@ export default function Ruta201SantaJuana() {
           </div>
         </div>
         <p className="text-[12px] text-muted-foreground">
-          Mismo trazado y mismos paraderos: en el visor son un solo recorrido,
-          la 201 (buscar «201 AU» lleva a ella).
+          Mismo trazado, con algunos paraderos que solo tiene una de las dos:
+          en el visor son un solo recorrido, la 201, con los paraderos de
+          ambas (buscar «201 AU» lleva a ella).
         </p>
         <Sources>
           <SourceLink href="https://www.elconquistadorconcepcion.cl/2024/07/17/inauguran-nuevo-servicio-de-transporte-publico-que-conectara-concepcion-y-santa-juana-beneficiara-a-mas-de-14-mil-personas/">El Conquistador 17-jul-2024</SourceLink>

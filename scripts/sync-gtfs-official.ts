@@ -47,6 +47,7 @@ import {
   finishTripWindow,
   formatGtfsDate,
   mostCommonKey,
+  mergeStopPatterns,
   correctTripHeadsign,
   MERGED_ROUTE_REFS,
   mergedTripHeadsign,
@@ -332,7 +333,8 @@ for await (const row of readGtfsTable(zip.path, entries, 'stop_times.txt')) {
 console.log(`  → ${stopTimeRows.toLocaleString('en-US')} filas`);
 
 // ---------------------------------------------------------------------------
-// 4. Recorridos: un sentido por direction_id con su patrón más común
+// 4. Recorridos: un sentido por direction_id con su patrón más común (más
+//    los paraderos de los otros patrones que quedan sobre su trazado)
 // ---------------------------------------------------------------------------
 
 function tripPattern(trip: TripInfo): number[] {
@@ -351,6 +353,8 @@ for (const trip of tripById.values()) {
 }
 
 const farStops: string[] = [];
+const addedStops: string[] = [];
+const offPathStops: string[] = [];
 
 function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[]): BusRouteDirection | null {
   const patternCounts = new Map<string, number>();
@@ -362,7 +366,7 @@ function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[])
   }
   const pattern = mostCommonKey(patternCounts);
   if (!pattern) return null;
-  const stopIdxs = pattern.split(',').map(Number);
+  const mainStops = pattern.split(',').map(Number);
 
   const shapeCounts = new Map<string, number>();
   const headsignCounts = new Map<string, number>();
@@ -374,10 +378,10 @@ function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[])
   const rawPath: LatLngTuple[] =
     shape.length > 1
       ? shape.map(([, lat, lng]) => [lat, lng])
-      : stopIdxs.map((idx) => [paraderos[idx].lat, paraderos[idx].lng]);
+      : mainStops.map((idx) => [paraderos[idx].lat, paraderos[idx].lng]);
   if (rawPath.length < 2) return null;
   if (shape.length > 1) {
-    for (const idx of new Set(stopIdxs)) {
+    for (const idx of new Set(mainStops)) {
       const stop: LatLngTuple = [paraderos[idx].lat, paraderos[idx].lng];
       let distance = Infinity;
       for (let i = 1; i < rawPath.length; i++) {
@@ -388,6 +392,26 @@ function buildDirection(route: RouteInfo, directionId: 0 | 1, trips: TripInfo[])
       }
     }
   }
+
+  // Los paraderos de las otras secuencias que quedan sobre el trazado también
+  // son del sentido (hoy, los de la 201-AU en la 201).
+  const otherPatterns = [...patternCounts]
+    .filter(([key]) => key !== pattern)
+    .sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))
+    .map(([key]) => key.split(',').map(Number));
+  const merge = mergeStopPatterns(
+    mainStops,
+    otherPatterns,
+    rawPath,
+    (idx) => [paraderos[idx].lat, paraderos[idx].lng],
+    FAR_STOP_METERS,
+  );
+  const describe = (idx: number) => `${paraderos[idx].sourceId} ${paraderos[idx].name}`;
+  if (merge.added.length > 0) addedStops.push(`${route.ref} sentido ${directionId}: ${merge.added.map(describe).join(', ')}`);
+  if (merge.offPath.length > 0) {
+    offPathStops.push(`${route.ref} sentido ${directionId}: ${merge.offPath.map(describe).join(', ')}`);
+  }
+  const stopIdxs = merge.stops;
 
   const headsign = mostCommonKey(headsignCounts) ?? '';
   const { variant, destination } = parseHeadsign(headsign);
@@ -712,6 +736,14 @@ for (const [count, label] of anomalies) if (count > 0) console.log(`  ! ${count.
 if (farStops.length > 0) {
   console.log(`  ! paraderos a más de ${FAR_STOP_METERS} m del trazado de su sentido (defecto del feed):`);
   for (const line of farStops) console.log(`    ${line}`);
+}
+if (addedStops.length > 0) {
+  console.log('  paraderos de secuencias menos comunes que entran a su sentido:');
+  for (const line of addedStops) console.log(`    ${line}`);
+}
+if (offPathStops.length > 0) {
+  console.log(`  ! paraderos de secuencias menos comunes a más de ${FAR_STOP_METERS} m del trazado (no entran):`);
+  for (const line of offPathStops) console.log(`    ${line}`);
 }
 console.log(`  stop_times: ${stopTimeRows.toLocaleString('en-US')} filas · ventanas por paradero: ${totalWindows.toLocaleString('en-US')}`);
 console.log('Archivos:');

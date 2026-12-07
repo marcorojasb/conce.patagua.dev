@@ -238,13 +238,17 @@ export default function GtfsGranConcepcion() {
               y no lo vuelve a bajar si no cambió.
             </li>
             <li>
-              <strong>Sentidos.</strong> La secuencia de paraderos más común por <code className="font-mono">direction_id</code>.
+              <strong>Sentidos.</strong> La secuencia de paraderos más común por <code className="font-mono">direction_id</code>,
+              más los paraderos de las otras secuencias que quedan sobre su trazado (hoy solo pasa en la 201, ver abajo).
               El letrero da la variante (10A, 10N) y el destino. Se corrigen los letreros cruzados (ver Limitaciones).
             </li>
             <li>
               <strong>La 201-AU va con la 201.</strong> No es otro recorrido: son los buses de la 201 con acceso universal,
-              con el mismo trazado y los mismos paraderos. El script junta sus viajes con los de la 201, y el visor muestra
-              101 recorridos.
+              con el mismo trazado. Los paraderos no son los mismos: la 201-AU para en algunos que la 201 no tiene (Los
+              Pinares, Palco, Km 42,8…) y la 201 en otros. El script junta sus viajes con los de la 201 y le suma esos
+              paraderos donde el trazado pasa por ellos; sin eso quedaban sin ningún recorrido y no salían en el buscador.
+              Los dos de la 201-AU en Av. Gral. Bonilla quedan a más de 200 m del trazado de la 201 y no entran. El visor
+              muestra 101 recorridos.
             </li>
             <li>
               <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
