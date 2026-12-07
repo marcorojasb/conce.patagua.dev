@@ -191,9 +191,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'sistema-grafico-interfaz',
     title: 'Sistema gráfico · interfaz',
     summary:
-      'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; y la paleta del mapa base y de las capas.',
+      'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'metodologia',
-    updated: '2026-12-05',
+    updated: '2026-12-07',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {

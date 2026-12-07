@@ -15,7 +15,6 @@ import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
-import { COVERAGE_BINS, UNDERSERVED_MIN_M } from '@/components/coverage-layer';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
@@ -41,7 +40,19 @@ import { categorize } from '@/hooks/use-air-quality';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { chileClock } from '@/lib/chile-time';
-import { FUTURE_LINE, futureLineColor, MAP_THEME, SPEED_COLOR, TRAFFIC_COLOR, type TrafficLevel } from '@/lib/map-theme';
+import {
+  COVERAGE_BINS,
+  COVERAGE_OPACITY,
+  FUTURE_LINE,
+  futureLineColor,
+  MAP_THEME,
+  SEVERITY_COLOR,
+  SPEED_COLOR,
+  TRAFFIC_COLOR,
+  UNDERSERVED_MIN_M,
+  type TrafficLevel,
+} from '@/lib/map-theme';
+import { blendOver } from '@/lib/color-vision';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
@@ -58,8 +69,14 @@ const BIOTREN_IDS = new Set(['bt-l1', 'bt-l2']);
 const LINES_MAX = 6;
 const POI_CATEGORIES: PoiCategory[] = ['hospital', 'university', 'college', 'mall'];
 const SCHOOL_KINDS: SchoolKind[] = ['kindergarten', 'school', 'college', 'university'];
-/** Un valor de PM2,5 por tramo de la escala (categorize): buena, regular, alerta, preemergencia, emergencia. */
-const AIR_SAMPLES = [25, 60, 90, 130, 200];
+/** Un valor de PM2,5 por tramo de la escala (categorize) y su rango: buena, regular, alerta, preemergencia, emergencia. */
+const AIR_SAMPLES: Array<[number, string]> = [
+  [25, 'hasta 50'],
+  [60, '51 a 79'],
+  [90, '80 a 109'],
+  [130, '110 a 169'],
+  [200, '170 o más'],
+];
 /** Niveles de la capa Tráfico, de más lento a menos (a flujo normal no se pinta). */
 const TRAFFIC_ROWS: Array<[TrafficLevel, string]> = [
   ['jammed', 'Muy lento o detenido'],
@@ -370,7 +387,15 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               {coverageBins.map((bin) => (
                 <Row
                   key={bin.label}
-                  swatch={<span aria-hidden className="h-3 w-5 shrink-0 rounded-sm opacity-80" style={{ background: bin.color }} />}
+                  swatch={
+                    <span
+                      aria-hidden
+                      className="h-3 w-5 shrink-0 rounded-sm"
+                      // El color mezclado con la tierra, como se ve en el mapa.
+                      style={{ background: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY) }}
+                    />
+                  }
+                  data-legend-symbol={`coverage-${bin.level}`}
                 >
                   {bin.label}
                 </Row>
@@ -433,17 +458,21 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             </Row>
           )}
           {layers.airQuality && (
-            <Row
-              swatch={
-                <span aria-hidden className="flex gap-px">
-                  {AIR_SAMPLES.map((pm) => (
-                    <span key={pm} className="size-1.5 rounded-full" style={{ background: categorize(pm).color }} />
-                  ))}
-                </span>
-              }
-            >
-              Calidad del aire (PM2,5): de buena a emergencia
-            </Row>
+            <>
+              <GroupTitle>Calidad del aire (PM2,5, µg/m³)</GroupTitle>
+              {AIR_SAMPLES.map(([pm, range]) => {
+                const category = categorize(pm);
+                return (
+                  <Row
+                    key={category.level}
+                    swatch={<span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: category.color }} />}
+                    data-legend-symbol={`air-${category.level}`}
+                  >
+                    {category.label} <span className="text-muted-foreground">· {range}</span>
+                  </Row>
+                );
+              })}
+            </>
           )}
           {layers.traffic && (
             <>
