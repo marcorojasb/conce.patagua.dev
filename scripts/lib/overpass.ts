@@ -54,7 +54,10 @@ export interface OverpassResponse<E = unknown> {
  * datos: una lista vacía es un espejo sin datos de Chile o degradado, y se
  * pasa al siguiente. Cada falla queda en el log de Actions.
  */
-export async function overpass<E = unknown>(query: string): Promise<OverpassResponse<E>> {
+export async function overpass<E = unknown>(
+  query: string,
+  { timeoutSec = 30 }: { timeoutSec?: number } = {},
+): Promise<OverpassResponse<E>> {
   const encoded = encodeURIComponent(query);
   const failures: string[] = [];
   for (const mirror of OVERPASS_MIRRORS) {
@@ -62,7 +65,7 @@ export async function overpass<E = unknown>(query: string): Promise<OverpassResp
     try {
       console.log(`  → ${host}`);
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- Overpass mirrors are fallbacks; querying all public mirrors in parallel is wasteful and can trip rate limits.
-      const body = await curlGet(`${mirror}?data=${encoded}`);
+      const body = await curlGet(`${mirror}?data=${encoded}`, timeoutSec);
       let parsed: OverpassResponse<E> & { remark?: string };
       try {
         parsed = JSON.parse(body) as OverpassResponse<E> & { remark?: string };
