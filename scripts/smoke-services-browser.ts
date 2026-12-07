@@ -437,9 +437,16 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     if (/no oficial|Transapp|Según el programa|en línea recta/i.test(sheetText)) {
       fail('Stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
     }
-    await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
+    // Una fila por línea y sentido: la próxima y, debajo de sus minutos, las que siguen.
+    const liveRows = page.locator('[data-live-state="live"] li[data-realtime]');
+    if ((await liveRows.count()) !== 2) fail(`Expected one live row per line and direction (62H, 30Q), got ${await liveRows.count()}.`);
+    // La 62H que sigue (PRUE21) viene sin GPS: «~» como en los minutos de la fila.
+    await visible(liveRows.filter({ hasText: '62H' }).locator('[data-later-passes]').filter({ hasText: /^luego ~\d+ min sin GPS$/ }), '62H later pass without GPS');
     // PRUE50 espera en la cabecera: su hora de salida, no los 8 min que le da la fuente.
-    await waitForBody(page, /en cabecera[\s\S]*sale \d{2}:\d{2}/, 'bus waiting at its terminal shows its departure');
+    await visible(
+      liveRows.filter({ hasText: '30Q' }).locator('[data-later-passes]').filter({ hasText: /^luego sale \d{2}:\d{2} y \d+ min$/ }),
+      'bus waiting at its terminal shows its departure among the later passes',
+    );
     // Recorridos que pasan: filas <li> de una lista dividida por líneas, sin una tarjeta con borde por fila.
     const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
     await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" rows');

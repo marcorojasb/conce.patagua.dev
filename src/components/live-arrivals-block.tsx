@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
-import { LineRow } from '@/components/line-row';
+import { ArrivalTime, LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -17,6 +17,7 @@ import {
   STALE_AFTER_MS,
   departureLabel,
   formatAge,
+  groupArrivals,
   indexLiveServices,
   isUniversalAccessService,
   liveServiceLabel,
@@ -25,6 +26,7 @@ import {
   onlyUntrackedLines,
   servicesWithoutGps,
   UNIVERSAL_ACCESS_LABEL,
+  type ArrivalGroup,
   type LiveArrival,
   type LiveDirection,
   type LiveServiceMatch,
@@ -44,6 +46,8 @@ interface Props {
 }
 
 const NEUTRAL_COLOR = '#71717a';
+/** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
+const LATER_SHOWN = 2;
 
 function formatDistance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
@@ -92,6 +96,13 @@ function TrackedLiveArrivals({
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  // Una fila por línea y sentido: en un paradero grande la fuente anuncia
+  // hasta ~30 micros (27 en Rotonda Aeropuerto, la 60M seis veces). La 201 y
+  // la 201 AU de un sentido calzan con el mismo sentido del visor: van juntas.
+  const groups = groupArrivals(view.arrivals, (arrival) => {
+    const match = services.get(arrival.route);
+    return match ? `${match.route.id}#${match.direction.directionId}` : `${arrival.route}|${arrival.direction ?? ''}`;
+  });
   const ageIsOld = view.ageMs != null && view.ageMs > STALE_AFTER_MS;
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
@@ -128,11 +139,11 @@ function TrackedLiveArrivals({
 
         {(view.kind === 'live' || view.kind === 'stale') && (
           <ul className="-mt-1 divide-y">
-            {view.arrivals.map((arrival) => (
+            {groups.map((group) => (
               <ArrivalRow
-                key={`${arrival.route}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? ''}`}
-                arrival={arrival}
-                match={services.get(arrival.route)}
+                key={`${group.next.route}-${group.next.direction ?? ''}`}
+                group={group}
+                match={services.get(group.next.route)}
                 now={now}
                 stale={view.kind === 'stale'}
               />
@@ -248,17 +259,22 @@ function TrackedLiveArrivals({
   );
 }
 
+/**
+ * La próxima micro de una línea y sentido, con su distancia y patente, y a la
+ * derecha sus minutos y, debajo, los de las que la siguen.
+ */
 function ArrivalRow({
-  arrival,
+  group,
   match,
   now,
   stale,
 }: {
-  arrival: LiveArrival;
+  group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
   now: number;
   stale: boolean;
 }) {
+  const arrival = group.next;
   const minutes = minutesUntil(arrival, now);
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
@@ -298,10 +314,68 @@ function ArrivalRow({
           <span>{details.length > 0 ? details.join(' · ') : 'sin distancia informada'}</span>
         </span>
       }
-      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
+      arrival={group.later.length === 0 ? { minutes, live: arrival.realtime, stale, label: departure ?? undefined } : undefined}
+      trailing={
+        group.later.length > 0 ? (
+          <div className="max-w-[7.5rem] shrink-0 text-right">
+            <ArrivalTime minutes={minutes} live={arrival.realtime} stale={stale} label={departure ?? undefined} className="block text-[15px]" />
+            <LaterPasses later={group.later} now={now} />
+          </div>
+        ) : undefined
+      }
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
     />
   );
 }
+
+/**
+ * «luego 11 y ~18 min»: las micros que siguen a la próxima en la misma línea
+ * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS y una que
+ * espera en la cabecera va con su hora de salida («luego sale 13:40»), no con
+ * los minutos que le da la fuente. El símbolo marca las de acceso universal.
+ */
+function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: number }) {
+  const passes = later.slice(0, LATER_SHOWN).map((arrival) => {
+    const departure = departureLabel(arrival, now);
+    const minutes = minutesUntil(arrival, now);
+    return { arrival, departure, minutes: departure == null && minutes > 0 ? minutes : null };
+  });
+  return (
+    <div className="text-[11px] leading-snug tabular-nums text-muted-foreground" data-later-passes>
+      luego{' '}
+        {passes.map(({ arrival, departure, minutes }, i) => {
+          const next = passes[i + 1];
+          const previous = passes[i - 1];
+          const separator = i === 0 ? '' : i === passes.length - 1 ? ' y ' : ', ';
+          let text: string;
+          if (minutes != null) {
+            // «11 y 18 min»: la unidad va al final de cada tramo de minutos.
+            text = `${minutes}${next?.minutes != null ? '' : ' min'}`;
+          } else if (departure != null) {
+            // «sale 13:40 y 14:00»: «sale» una vez.
+            text = previous?.departure?.startsWith('sale ') && departure.startsWith('sale ') ? departure.slice(5) : departure;
+          } else {
+            text = 'llegando';
+          }
+          const estimate = minutes != null && !arrival.realtime;
+          return (
+            <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
+              {separator}
+              {estimate && <span aria-hidden>~</span>}
+              {text}
+              {estimate && <span className="sr-only"> sin GPS</span>}
+              {arrival.universalAccess && (
+                <>
+                  {' '}
+                  <AccessSymbol className="inline-block size-3 align-[-2px]" />
+                </>
+              )}
+            </span>
+          );
+        })}
+    </div>
+  );
+}
+
