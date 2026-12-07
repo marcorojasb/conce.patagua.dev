@@ -40,6 +40,12 @@ export interface ShareLine {
   code: string;
   /** Fondo de la insignia: el color de la píldora del visor en tema claro. */
   color: string;
+  /**
+   * Nombre de la línea (routeLineName: «San Remo»), bajo el código en el
+   * bloque de la pieza de una línea y de su vista previa, en Roboto Condensed
+   * como en la insignia del visor.
+   */
+  name?: string;
 }
 
 export interface LineShareCard {
@@ -134,6 +140,8 @@ const W = SHARE_WIDTH;
 const PAD = 72;
 const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
+/** Solo el nombre de la línea bajo el código, como en la insignia del visor. */
+const CONDENSED = '"Roboto Condensed", Inter, ui-sans-serif, sans-serif';
 const INK = BRAND_COLORS.tinta;
 const PAPER = BRAND_COLORS.papel;
 const MUTED = BRAND_COLORS.dominio;
@@ -607,21 +615,29 @@ function paintFactsRow(ctx: Ctx, facts: LineShareCard['facts'], x: number, y: nu
 function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: number): ShareCardLayout {
   const measure = (s: string) => ctx.measureText(s).width;
   const inner = W - PAD * 2 - 88;
-  // Bloque de la línea: el código grande y, a su derecha, el nombre del recorrido.
+  // Bloque de la línea: el código grande con el nombre de la línea debajo,
+  // como en la insignia, y a su derecha el nombre del recorrido.
   setFont(ctx, 120, 500, MONO);
   const code = ellipsize(measure, card.line.code, inner * 0.55);
   const codeW = measure(code);
+  setFont(ctx, 52, 500, CONDENSED);
+  const lineName = card.line.name ? ellipsize(measure, card.line.name, inner * 0.55) : '';
+  const colW = Math.max(codeW, lineName ? measure(lineName) : 0);
   setFont(ctx, 48, 600);
-  const nameLines = wrapLines(measure, card.name, inner - codeW - 40, 2);
-  const blockH = 44 + 120 + 44;
+  const nameLines = wrapLines(measure, card.name, inner - colW - 40, 2);
+  const blockH = lineName ? 40 + 120 + 8 + 60 + 36 : 44 + 120 + 44;
   ctx.fillStyle = card.line.color;
   roundRect(ctx, PAD, top, W - PAD * 2, blockH, 24);
   ctx.fill();
   ctx.fillStyle = readableTextOn(card.line.color);
   setFont(ctx, 120, 500, MONO);
-  ctx.fillText(code, PAD + 44, top + 44);
+  ctx.fillText(code, PAD + 44, top + (lineName ? 40 : 44));
+  if (lineName) {
+    setFont(ctx, 52, 500, CONDENSED);
+    ctx.fillText(lineName, PAD + 44, top + 40 + 120 + 8);
+  }
   setFont(ctx, 48, 600);
-  fillLines(ctx, nameLines, PAD + 44 + codeW + 40, top + blockH / 2 - (nameLines.length * 58) / 2 + 4, 58);
+  fillLines(ctx, nameLines, PAD + 44 + colW + 40, top + blockH / 2 - (nameLines.length * 58) / 2 + 4, 58);
 
   let y = top + blockH + 36;
   for (const d of card.directions.slice(0, 2)) {
@@ -999,18 +1015,30 @@ export function paintLinkPreview(ctx: Ctx, card: LineShareCard): ShareCardLayout
 
   const top = M + logoH + 28;
   const pad = 32;
-  const codeSize = 96;
+  // Con el nombre de la línea bajo el código (como en la insignia), el código
+  // baja de 96 a 72 px y el bloque deja 28 px arriba y abajo: así el nombre
+  // del recorrido sigue cabiendo en dos renglones.
+  const lineName = card.line.name;
+  const codeSize = lineName ? 72 : 96;
+  const padY = lineName ? 28 : pad;
+  const routeSize = lineName ? 40 : 42;
+  const nameLh = lineName ? 46 : 50;
   ctx.fillStyle = card.line.color;
   roundRect(ctx, M, top, PREVIEW_COL, bottom - top, 24);
   ctx.fill();
   ctx.fillStyle = readableTextOn(card.line.color);
   setFont(ctx, codeSize, 500, MONO);
-  ctx.fillText(ellipsize(measure, card.line.code, PREVIEW_COL - pad * 2), M + pad, top + pad - 6);
-  setFont(ctx, 42, 600);
-  const nameLh = 50;
-  const nameRoom = bottom - pad - (top + pad + codeSize + 8);
-  const nameLines = wrapLines(measure, card.name, PREVIEW_COL - pad * 2, Math.max(1, Math.floor((nameRoom + nameLh - 42) / nameLh)));
-  fillLines(ctx, nameLines, M + pad, bottom - pad - 42 - (nameLines.length - 1) * nameLh, nameLh);
+  ctx.fillText(ellipsize(measure, card.line.code, PREVIEW_COL - pad * 2), M + pad, top + padY - (lineName ? 4 : 6));
+  let below = top + padY + codeSize + 8;
+  if (lineName) {
+    setFont(ctx, 40, 500, CONDENSED);
+    ctx.fillText(ellipsize(measure, lineName, PREVIEW_COL - pad * 2), M + pad, top + padY + codeSize);
+    below = top + padY + codeSize + 52;
+  }
+  setFont(ctx, routeSize, 600);
+  const nameRoom = bottom - padY - below;
+  const nameLines = wrapLines(measure, card.name, PREVIEW_COL - pad * 2, Math.max(1, Math.floor((nameRoom + nameLh - routeSize) / nameLh)));
+  fillLines(ctx, nameLines, M + pad, bottom - padY - routeSize - (nameLines.length - 1) * nameLh, nameLh);
 
   // A la derecha, el mapa desde el margen de arriba hasta la raya.
   const x = M + PREVIEW_COL + 28;
@@ -1027,7 +1055,7 @@ export function paintLinkPreview(ctx: Ctx, card: LineShareCard): ShareCardLayout
 export function shareCardAlt(card: ShareCard): string {
   const parts: string[] = [];
   if (card.kind === 'linea') {
-    parts.push(`Línea ${card.line.code}, ${card.name}.`);
+    parts.push(`Línea ${card.line.code}${card.line.name ? ` (${card.line.name})` : ''}, ${card.name}.`);
     if (card.directions.length) parts.push(`${card.directions.map((d) => `${d.code} a ${d.headsign}`).join('; ')}.`);
     for (const f of card.facts.slice(0, 3)) parts.push(`${f.label}: ${f.value}.`);
   } else if (card.kind === 'paradero') {
@@ -1055,7 +1083,7 @@ export function shareCardAlt(card: ShareCard): string {
 export async function loadShareFonts(): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
   await Promise.all(
-    ['400 42px Inter', '500 34px Inter', '600 44px Inter', '700 76px Inter', '500 52px "JetBrains Mono"'].map((f) =>
+    ['400 42px Inter', '500 34px Inter', '600 44px Inter', '700 76px Inter', '500 52px "JetBrains Mono"', '500 52px "Roboto Condensed"'].map((f) =>
       document.fonts.load(f).catch(() => []),
     ),
   );

@@ -17,7 +17,7 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
-import { directionCode } from '@/lib/route-labels';
+import { directionCode, routeLineName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
@@ -212,6 +212,7 @@ function TripRow({
           code={directionCode(route, trip.directionId)}
           color={route.color}
           destination={trip.destination}
+          lineName={routeLineName(route)}
           detail={<span className="min-w-0">{tripSummary(trip)}</span>}
           trailing={
             <>
@@ -281,9 +282,10 @@ function TripPass({
       <div className="flex flex-wrap gap-2">
         {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
         <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
-          <Pictogram kind={live ? 'en-vivo' : route.type === 'biotren' ? 'biotren' : 'paradero'} className="size-3.5 shrink-0" />
+          {/* La ficha abre en la vista del modo del mapa (Horario o GPS en vivo): el botón no promete una. */}
+          <Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} className="size-3.5 shrink-0" />
           <span className="truncate">
-            {live ? `Llegadas en vivo en ${board.name}` : `Ver ${route.type === 'biotren' ? 'la estación' : 'el paradero'} ${board.name}`}
+            Ver {route.type === 'biotren' ? 'la estación' : 'el paradero'} {board.name}
           </span>
         </Button>
         {/* La isla sobre el mapa sigue las micros de la subida al cerrar el planificador. */}

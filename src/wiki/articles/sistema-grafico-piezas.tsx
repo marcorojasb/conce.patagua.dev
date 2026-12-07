@@ -41,7 +41,7 @@ const EXAMPLE_PATH = Array.from({ length: 48 }, (_, i) => {
 
 const EXAMPLE_LINE: LineShareCard = {
   kind: 'linea',
-  line: { code: 'EJ', color: '#6d28d9' },
+  line: { code: 'EJ', color: '#6d28d9', name: 'Línea de ejemplo' },
   name: 'Recorrido de ejemplo',
   directions: [
     { code: 'EJ1', headsign: 'Terminal de ejemplo' },
@@ -259,7 +259,7 @@ export default function SistemaGraficoPiezas() {
             negro según el fondo). El turquesa queda solo en el isotipo.
           </li>
           <li>
-            Usa Inter y, para los códigos, JetBrains Mono. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
+            Usa Inter; para los códigos, JetBrains Mono, y para el nombre de la línea, Roboto Condensed. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
             {SHARE_WIDTH}: unos 11 px cuando un teléfono la muestra a 360 px de ancho.
           </li>
           <li>Corta con «…» el texto que no cabe; nunca lo achica. Un aviso largo se resume y lleva el enlace.</li>
@@ -292,8 +292,9 @@ export default function SistemaGraficoPiezas() {
           <ol className="ml-5 list-decimal space-y-1.5">
             <li>Arriba, el logotipo corto a color y «{SHARE_TAGLINE}».</li>
             <li>
-              El bloque de la línea: el código en mono a 120 px y, a su lado, el nombre del recorrido, sobre el
-              color de la insignia del visor.
+              El bloque de la línea: el código en mono a 120 px con el nombre de la línea debajo (Roboto
+              Condensed a 52 px, como en la insignia) y, a su lado, el nombre del recorrido, sobre el color de la
+              insignia del visor.
             </li>
             <li>Un renglón por sentido, con su insignia y «a Santa Juana»: la «a» en 400 y gris, el destino en 600.</li>
             <li>
@@ -330,7 +331,11 @@ export default function SistemaGraficoPiezas() {
         </p>
         <ol className="ml-5 list-decimal space-y-1.5">
           <li>Arriba a la izquierda, el logotipo corto y «{SHARE_TAGLINE}».</li>
-          <li>Debajo, el bloque de la línea: el código en mono arriba y el nombre del recorrido abajo.</li>
+          <li>
+            Debajo, el bloque de la línea: el código en mono arriba con el nombre de la línea debajo, y el nombre del
+            recorrido abajo. Con el nombre de la línea, el código va a 72 px para que el del recorrido siga cabiendo en
+            dos renglones.
+          </li>
           <li>
             A la derecha, el mapa casi cuadrado, con las mismas reglas de la pieza. Si con el trazado al centro el
             recuadro se saldría del mapa, el encuadre se corre hacia adentro sin cortar el trazado.

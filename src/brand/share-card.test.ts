@@ -87,9 +87,14 @@ const NOTICE: NoticeShareCard = {
   source: 'datos de ejemplo',
 };
 
+/** La misma línea con el nombre con que se conoce (routeLineName), bajo el código. */
+const NAMED_LINE: LineShareCard = { ...LINE, line: { ...LINE.line, name: 'Expreso Chiguayante' } };
+
 const CASES: Array<[string, ShareCard, ShareFormat]> = [
   ['línea, publicación', LINE, 'feed'],
   ['línea, historia', LINE, 'historia'],
+  ['línea con nombre, publicación', NAMED_LINE, 'feed'],
+  ['línea con nombre, historia', NAMED_LINE, 'historia'],
   ['aviso, publicación', NOTICE, 'feed'],
   ['aviso, historia', NOTICE, 'historia'],
 ];
@@ -232,6 +237,19 @@ describe('vista previa del enlace', () => {
       const sourceTop = texts.find((t) => t.text.startsWith('Fuente: '))?.y ?? 0;
       expect((name.at(-1)?.y ?? 0) + 42).toBeLessThan(sourceTop - 24);
     }
+  });
+
+  it('con el nombre de la línea: va bajo el código y el del recorrido sigue cabiendo en dos renglones', () => {
+    // Fuente en dos renglones: el bloque de la línea queda en su alto más bajo.
+    const { ctx, texts } = fakeCtx();
+    paintLinkPreview(ctx, { ...NAMED_LINE, name: 'Los Fresnos ↔ Candelaria de ejemplo', source: 'una fuente larga '.repeat(6) });
+    const code = texts.find((t) => t.text === 'EJ');
+    const lineName = texts.find((t) => t.text === 'Expreso Chiguayante');
+    const name = texts.filter((t) => t.size === 40 && t !== lineName);
+    expect(lineName?.size).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
+    expect(lineName?.y).toBeGreaterThan((code?.y ?? 0) + (code?.size ?? 0) - 8);
+    expect(name.map((t) => t.text)).toEqual(['Los Fresnos ↔', 'Candelaria de ejemplo']);
+    expect(name[0].y).toBeGreaterThan((lineName?.y ?? 0) + (lineName?.size ?? 0));
   });
 
   it('sin fuente no dibuja', () => {

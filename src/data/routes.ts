@@ -181,6 +181,7 @@ function busRouteToRoute(b: BusRoute): Route {
       destination: d.destination,
       path: densifyPath(d.path, ROAD_MAX_SEGMENT_METERS),
       stops: resolveStops(d.stopIds),
+      ...(d.extraStopIds ? { extraStopIds: d.extraStopIds } : {}),
     }),
   );
   // Un paradero que solo toca el regreso también es del recorrido: la ficha

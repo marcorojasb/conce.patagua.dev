@@ -83,7 +83,8 @@ export function StopsTab({
             {route.directions?.length === 1 && 'El GTFS oficial publica un solo sentido. '}
             Toca {place} para ver su ficha.
           </p>
-          <StopList route={route} stops={stops} onSelectStop={onSelectStop} />
+          <ExtraStopsNote count={direction?.extraStopIds?.length ?? 0} />
+          <StopList route={route} stops={stops} extra={direction?.extraStopIds} onSelectStop={onSelectStop} />
         </section>
       )}
     </div>
@@ -123,13 +124,36 @@ function DirectionStops({
           </span>
         </span>
       </summary>
-      <StopList route={route} stops={direction.stops} onSelectStop={onSelectStop} />
+      <ExtraStopsNote count={direction.extraStopIds?.length ?? 0} />
+      <StopList route={route} stops={direction.stops} extra={direction.extraStopIds} onSelectStop={onSelectStop} />
     </details>
   );
 }
 
+/** Paraderos que el GTFS no le da al sentido y se suman (src/data/stop-line-additions.ts). */
+function ExtraStopsNote({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
+      {count === 1 ? 'Un paradero sumado: no viene' : `${count} paraderos sumados: no vienen`} en el GTFS oficial, pero
+      la fuente en vivo anuncia la línea ahí y el GPS de las micros la ve pasar.
+    </p>
+  );
+}
+
 /** Paraderos en orden, unidos por la línea del recorrido. */
-function StopList({ route, stops, onSelectStop }: { route: Route; stops: Stop[]; onSelectStop: (id: string) => void }) {
+function StopList({
+  route,
+  stops,
+  extra,
+  onSelectStop,
+}: {
+  route: Route;
+  stops: Stop[];
+  /** Los que el GTFS no trae: «sumado» bajo el nombre. */
+  extra?: readonly string[];
+  onSelectStop: (id: string) => void;
+}) {
   const last = stops.length - 1;
   return (
     <ol style={routeColorVars(route.color)}>
@@ -163,6 +187,9 @@ function StopList({ route, stops, onSelectStop }: { route: Route; stops: Stop[];
                 <span className={cn('block text-sm leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
                   {stop.name}
                 </span>
+                {extra?.includes(stop.id) && (
+                  <span className="block text-[11px] text-muted-foreground">sumado, no viene en el GTFS</span>
+                )}
               </span>
               <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {i + 1}

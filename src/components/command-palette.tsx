@@ -7,7 +7,7 @@ import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'r
 import { BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { LineLabel } from '@/components/line-row';
+import { LINE_ROW_CONTAINER, LineLabel } from '@/components/line-row';
 import { StopRowContent } from '@/components/stop-row';
 import {
   CommandDialog,
@@ -25,6 +25,7 @@ import {
   isInterurban,
   rankRoutes,
   routeCodeKey,
+  routeLineName,
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
@@ -261,6 +262,7 @@ export default function CommandPalette({
                 <CommandItem
                   key={r.id}
                   value={r.id}
+                  className={LINE_ROW_CONTAINER}
                   onSelect={() => {
                     pick();
                     if (hit) onSelectRoute(r.id, hit.directionId);
@@ -272,6 +274,7 @@ export default function CommandPalette({
                     color={r.color}
                     destination={hit ? (hit.destination ?? hit.headsign) : undefined}
                     name={hit ? undefined : routeShortName(r)}
+                    lineName={routeLineName(r)}
                     className={hit ? 'flex-1 font-medium' : 'flex-1'}
                   />
                   <CommandShortcut>{kindLabel(r)}</CommandShortcut>

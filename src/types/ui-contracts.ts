@@ -449,8 +449,8 @@ export interface StopDetailSheetProps {
   stop: StopWithRoutes;
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
-  /** "Ver en el mapa con GPS en vivo": pasa el mapa a modo GPS. */
-  onShowGpsOnMap: () => void;
+  /** Pestañas «Horario» / «GPS en vivo» de la ficha: cambian el modo de las micros en el mapa. */
+  onMicrosChange: (mode: 'schedule' | 'gps') => void;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   /** "Al frente": abre el paradero del sentido contrario. */
   onSelectStop: (id: string) => void;

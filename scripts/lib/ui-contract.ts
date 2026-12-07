@@ -35,6 +35,8 @@ export const UI = {
   microsStatus: 'Estado de las micros',
   modeSchedule: 'Horario',
   modeGps: 'GPS en vivo',
+  /** Pestañas de la ficha del paradero (role=tab, con los nombres de modeSchedule y modeGps). */
+  stopView: 'Próximas micros según',
   scopeMine: 'Mis líneas',
   scopeNetwork: 'Toda la red',
   hideMicros: 'Ocultar micros',
@@ -95,6 +97,8 @@ export const DATA = {
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',
   selectedPlace: '[data-selected-place]',
+  /** Pestañas Horario / GPS en vivo de la ficha del paradero. */
+  stopView: '[data-stop-view]',
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',
