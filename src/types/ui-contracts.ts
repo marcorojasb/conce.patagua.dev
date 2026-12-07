@@ -178,7 +178,7 @@ export interface VehicleTooltip {
   status: string;
   /** Lo que precisa el estado, apagado: «estimada ~210 m adelante», «en cabecera, sale 19:00». */
   note?: string;
-  /** Última fila, chica y apagada: atributos, patente y fuente. */
+  /** Última fila, chica y apagada: la patente. */
   detail?: string;
 }
 

@@ -3,7 +3,7 @@
 // (VehicleTooltip, armado en src/components/map/map-interaction.ts):
 //   [24F] a Hualpén ♿ (los atributos del bus, como símbolos con su nombre)
 //   (en vivo) GPS hace 20 s · estimada ~210 m adelante
-//   Patente PRUE51 · Transapp/DTPR, no oficial
+//   Patente PRUE51
 // y la estimada: «[24F] a Hualpén» / «(reloj) Estimada según el programa». El reloj
 // es el pictograma «Según horario» (nunca GPS) y la de GPS lleva el de en vivo.
 // Las formas (estimada redonda y punteada; con GPS cuadrada con anillo verde,
@@ -52,9 +52,6 @@ export function aheadLabel(meters: number): string {
   return `~${(Math.round(meters / 100) / 10).toLocaleString('es-CL')} km`;
 }
 
-/** Fuente de las micros con GPS, al final de su globo. */
-export const GPS_SOURCE = 'Transapp/DTPR, no oficial';
-
 /** Globo de una micro con GPS (edad null: sin hora del GPS, no se inventa una). */
 export function gpsTooltip(vehicle: {
   destination: string | null;
@@ -72,7 +69,9 @@ export function gpsTooltip(vehicle: {
     destination: vehicle.destination,
     status: vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`,
     ...(note.length ? { note: note.join(' · ') } : {}),
-    detail: vehicle.plate ? `Patente ${vehicle.plate} · ${GPS_SOURCE}` : GPS_SOURCE,
+    // La fuente (Transapp/DTPR, no oficial) no va en el globo: la dicen el
+    // control «Micros en el mapa», la ficha del paradero y Fuentes de datos.
+    ...(vehicle.plate ? { detail: `Patente ${vehicle.plate}` } : {}),
   };
 }
 

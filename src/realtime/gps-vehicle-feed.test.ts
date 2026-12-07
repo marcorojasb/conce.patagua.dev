@@ -98,7 +98,7 @@ describe('buildGpsMapVehicles', () => {
     expect(vehicles.every((v) => v.routeId === r24.id && v.color === r24.color)).toBe(true);
     const f = vehicles.find((v) => v.id === '24F:R#PRUE51')!;
     expect(f).toMatchObject({ directionId: 1, code: '24F', bearing: 239, stale: false, lat: -36.8221, lng: -73.0478 });
-    expect(f.tooltip).toEqual({ destination: expect.any(String), status: 'GPS hace 20 s', detail: 'Patente PRUE51 · Transapp/DTPR, no oficial' });
+    expect(f.tooltip).toEqual({ destination: expect.any(String), status: 'GPS hace 20 s', detail: 'Patente PRUE51' });
     expect(vehicles.find((v) => v.id === '24M:I#PRUE55')).toMatchObject({ directionId: 0, code: '24M' });
   });
 
@@ -108,7 +108,7 @@ describe('buildGpsMapVehicles', () => {
     const vehicles = buildGpsMapVehicles(input(r201, state, NOW));
     expect(vehicles).toHaveLength(1);
     expect(vehicles[0]).toMatchObject({ id: '201AUI:I#PRUE57', routeId: byCode('201').id, directionId: 0, code: '201', universalAccess: true });
-    expect(vehicles[0].tooltip).toMatchObject({ status: 'GPS hace 30 s', detail: 'Patente PRUE57 · Transapp/DTPR, no oficial' });
+    expect(vehicles[0].tooltip).toMatchObject({ status: 'GPS hace 30 s', detail: 'Patente PRUE57' });
 
     const { state: s24 } = polled(lines, NOW);
     const byId = new Map(buildGpsMapVehicles(input(lines, s24, NOW)).map((v) => [v.id, v]));
@@ -200,7 +200,7 @@ describe('buildGpsMapVehicles', () => {
         arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE50', departsAt: NOW + 15 * 60_000 })],
       }),
     ).find((v) => v.id === '30E:R#PRUE50');
-    expect(waiting?.tooltip).toMatchObject({ status: 'GPS hace 10 s', note: 'en cabecera, sale 13:11', detail: 'Patente PRUE50 · Transapp/DTPR, no oficial' });
+    expect(waiting?.tooltip).toMatchObject({ status: 'GPS hace 10 s', note: 'en cabecera, sale 13:11', detail: 'Patente PRUE50' });
 
     // Si el dato del paradero es más viejo, se queda la posición de /api/route-vehicles.
     const older = buildGpsMapVehicles(input(lines, state, NOW, { ...stop, ageMs: 60_000 }));
@@ -252,7 +252,7 @@ describe('buildGpsMapVehicles', () => {
     expect(f.trail!.length).toBeGreaterThanOrEqual(2);
     expect(f.trail!.at(-1)![0]).toBeCloseTo(f.lat, 9);
     expect(f.trail!.at(-1)![1]).toBeCloseTo(f.lng, 9);
-    expect(f.tooltip).toMatchObject({ status: 'GPS hace 40 s', note: 'estimada ~210 m adelante', detail: 'Patente PRUE52 · Transapp/DTPR, no oficial' });
+    expect(f.tooltip).toMatchObject({ status: 'GPS hace 40 s', note: 'estimada ~210 m adelante', detail: 'Patente PRUE52' });
     // PRUE53 (4 min, vieja): avanza solo lo de 2 min y sigue marcada como vieja.
     const old = moved.get('24F:R#PRUE53')!;
     expect(old.stale).toBe(true);

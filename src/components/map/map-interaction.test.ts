@@ -15,7 +15,7 @@ const NEARBY = {
   code: '30',
   color: '#0ea5e9',
   stale: false,
-  tooltip: { destination: 'Centro', status: 'GPS hace 20 s', detail: 'Transapp/DTPR, no oficial' },
+  tooltip: { destination: 'Centro', status: 'GPS hace 20 s', detail: 'Patente PRUE20' },
 } as unknown as MapVehicle;
 
 let cleanup: Array<() => void> = [];
@@ -153,7 +153,7 @@ describe('globo de una micro', () => {
       universalAccess: true,
       electric: true,
       middle: { text: 'GPS hace 20 s', tone: 'live' },
-      secondary: 'Transapp/DTPR, no oficial',
+      secondary: 'Patente PRUE20',
     });
     expect(vehicleTooltipContent({ ...base, stale: true }).middle?.tone).toBe('stale');
   });

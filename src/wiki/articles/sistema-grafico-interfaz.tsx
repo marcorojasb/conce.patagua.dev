@@ -493,7 +493,7 @@ export default function SistemaGraficoInterfaz() {
                 to: true,
                 universalAccess: true,
                 middle: { text: 'GPS hace 50 s', tone: 'live', note: 'estimada ~1,1 km adelante' },
-                secondary: 'Patente PRUE57 · Transapp/DTPR, no oficial',
+                secondary: 'Patente PRUE57',
               }}
             />
             <MapGlobe
@@ -502,7 +502,7 @@ export default function SistemaGraficoInterfaz() {
                 primary: 'Candelaria',
                 to: true,
                 middle: { text: 'GPS hace 4 min', tone: 'stale' },
-                secondary: 'Patente PRUE53 · Transapp/DTPR, no oficial',
+                secondary: 'Patente PRUE53',
               }}
             />
             <MapGlobe

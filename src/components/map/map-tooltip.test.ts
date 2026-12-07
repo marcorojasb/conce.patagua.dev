@@ -186,7 +186,7 @@ describe('contenido del globo, por filas', () => {
       to: true,
       universalAccess: true,
       middle: { text: 'GPS hace 50 s', tone: 'live', note: 'estimada ~1,1 km más adelante' },
-      secondary: 'Patente TLWX98 · Transapp/DTPR, no oficial',
+      secondary: 'Patente TLWX98',
     });
     const rows = [...el.children];
     expect(rows.map((r) => r.className)).toEqual(['map-tooltip-primary', 'map-tooltip-middle', 'map-tooltip-secondary']);
@@ -197,7 +197,7 @@ describe('contenido del globo, por filas', () => {
     expect(rows[0].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Acceso universal');
     expect((rows[1] as HTMLElement).dataset.tone).toBe('live');
     expect(text(rows[1])).toBe('GPS hace 50 s · estimada ~1,1 km más adelante');
-    expect(text(rows[2])).toBe('Patente TLWX98 · Transapp/DTPR, no oficial');
+    expect(text(rows[2])).toBe('Patente TLWX98');
   });
 
   it('los nombres van como texto, nunca como HTML', () => {

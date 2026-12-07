@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   aheadLabel,
   estimateTooltip,
-  GPS_SOURCE,
   gpsTooltip,
   nearbyPassLabel,
   simulationVehicleLabels,
@@ -26,16 +25,16 @@ const R401 = {
 const L1 = { id: 'bt-l1', code: 'L1' } as unknown as Route;
 
 describe('textos del globo de una micro', () => {
-  it('GPS: destino, edad del dato y al final patente y fuente', () => {
+  it('GPS: destino, edad del dato y al final la patente', () => {
     expect(gpsTooltip({ destination: 'Hualpén', ageMs: 20_000, plate: 'PRUE51' })).toEqual({
       destination: 'Hualpén',
       status: 'GPS hace 20 s',
-      detail: `Patente PRUE51 · ${GPS_SOURCE}`,
+      detail: 'Patente PRUE51',
     });
+    // Sin patente no hay última fila: la fuente no va en el globo.
     expect(gpsTooltip({ destination: 'Hualpén', ageMs: 4 * 60_000, plate: null })).toEqual({
       destination: 'Hualpén',
       status: 'GPS hace 4 min',
-      detail: 'Transapp/DTPR, no oficial',
     });
     expect(gpsTooltip({ destination: null, ageMs: 3_000, plate: null }).status).toBe('GPS recién');
     // Sin hora del GPS no se inventa una edad.
