@@ -216,8 +216,14 @@ export function parseView(search: string, historyState: unknown): RawView {
   const cobertura = p.get('cobertura');
   const coverageThreshold: CoverageThreshold = cobertura === 'mal' ? 'underserved' : 'all';
   const layers: MapLayersState = { ...DEFAULT_LAYERS, coverageThreshold };
-  // Distancia al paradero lleva el umbral en el valor: `cobertura=mal` es solo las zonas mal servidas.
-  for (const { key, param } of MAP_LAYERS) layers[key] = key === 'coverage' ? cobertura === '1' || cobertura === 'mal' : p.get(param) === '1';
+  // `=1` la enciende, `=0` apaga una que viene encendida (Paraderos) y sin el
+  // parámetro queda como al abrir. Distancia al paradero lleva el umbral en el
+  // valor: `cobertura=mal` es solo las zonas mal servidas.
+  for (const { key, param } of MAP_LAYERS) {
+    const value = p.get(param);
+    if (key === 'coverage') layers.coverage = value === '1' || value === 'mal';
+    else if (value === '1' || value === '0') layers[key] = value === '1';
+  }
 
   const prefs: ViewPrefs = {
     lines: parseLines(p.get('lineas')),
@@ -364,9 +370,11 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   if (prefs.onlyOperating) parts.push(['activos', '1']);
   if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
   if (prefs.scope === 'all') parts.push(['red', '1']);
+  // Solo lo que difiere de como abre el visor: un enlace sin capas abre con Paraderos.
   for (const { key, param } of MAP_LAYERS) {
-    if (!prefs.layers[key]) continue;
-    parts.push([param, key === 'coverage' && prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
+    if (prefs.layers[key] === DEFAULT_LAYERS[key]) continue;
+    if (!prefs.layers[key]) parts.push([param, '0']);
+    else parts.push([param, key === 'coverage' && prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
   }
   if (prefs.planner.a) parts.push(['a', formatPoint(prefs.planner.a)]);
   if (prefs.planner.b) parts.push(['b', formatPoint(prefs.planner.b)]);

@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { Clock, Crosshair, Route as RouteIcon, X, ZoomIn } from 'lucide-react';
-import { getMapZoom, subscribeMapViewport } from '@/lib/map-viewport';
+import { belowParaderosZoom, subscribeMapViewport } from '@/lib/map-viewport';
 import { cn } from '@/lib/utils';
 import type { MapHintsProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
@@ -44,15 +44,6 @@ function useAnnounce(regionRef: RefObject<HTMLDivElement | null>, key: string | 
   }, [regionRef, key, text]);
 }
 
-/** Desde este zoom la capa de paraderos se dibuja. */
-const PARADEROS_MIN_ZOOM = 14;
-
-// Selector: solo cambia al cruzar el umbral, así un arrastre o un zoom que no
-// lo cruza no vuelve a dibujar los avisos.
-function belowParaderosZoom(): boolean {
-  const zoom = getMapZoom();
-  return zoom != null && zoom < PARADEROS_MIN_ZOOM;
-}
 
 // Las acciones miden 40 px de alto en el teléfono (32 en escritorio) y se
 // comen el relleno vertical del aviso con -my-1.5: el toque es grande y el

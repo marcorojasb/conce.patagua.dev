@@ -153,8 +153,14 @@ export default function App() {
 
   // ── Capas ─────────────────────────────────────────────────────────────────
   const layers = useMapLayerStatuses(prefs.layers.airQuality);
+  // Paraderos viene encendida: el aviso de acercar el mapa para verlos sale
+  // solo si alguien la encendió en Capas, no en cada visita a toda la ciudad.
+  const [paraderosTurnedOn, setParaderosTurnedOn] = useState(false);
   const onLayersChange = useCallback(
-    (patch: Partial<MapLayersState>) => setPrefs((p) => ({ layers: { ...p.layers, ...patch } })),
+    (patch: Partial<MapLayersState>) => {
+      if (patch.paraderos === true) setParaderosTurnedOn(true);
+      setPrefs((p) => ({ layers: { ...p.layers, ...patch } }));
+    },
     [setPrefs],
   );
   const onLayersOpenChange = useCallback(
@@ -350,8 +356,8 @@ export default function App() {
     [prefs.onlyOperating, hiddenIds.size, onClearOperatingFilter],
   );
   const paraderosHint = useMemo(
-    () => (prefs.layers.paraderos ? { onZoomIn: onParaderosZoomIn } : null),
-    [prefs.layers.paraderos, onParaderosZoomIn],
+    () => (prefs.layers.paraderos && paraderosTurnedOn ? { onZoomIn: onParaderosZoomIn } : null),
+    [prefs.layers.paraderos, paraderosTurnedOn, onParaderosZoomIn],
   );
   // A/B del planificador con el planificador cerrado: los pines siguen en el
   // mapa (y en el enlace) hasta que se quitan; el aviso dice de qué son.

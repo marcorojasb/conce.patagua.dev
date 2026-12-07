@@ -356,7 +356,7 @@ export interface MapNotice {
 export interface MapHintsProps {
   /** Chip "Operando ahora · N ocultas · Quitar"; null sin el filtro. */
   operatingFilter: { hiddenCount: number; onClear: () => void } | null;
-  /** Capa de paraderos encendida: el chip se ve solo bajo zoom 14 (lo lee de map-viewport). */
+  /** Capa de paraderos encendida a mano en Capas: el chip se ve solo bajo zoom 14 (lo lee de map-viewport). */
   paraderosZoom: { onZoomIn: () => void } | null;
   pick: { target: 'a' | 'b'; onCancel: () => void } | null;
   /** Puntos A/B del planificador en el mapa con el planificador cerrado: "Ver" o "Quitar". */

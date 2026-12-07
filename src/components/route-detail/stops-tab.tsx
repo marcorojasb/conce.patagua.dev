@@ -68,7 +68,7 @@ export function StopsTab({
         <Notice icon={<Info />}>
           Este recorrido viene de OpenStreetMap sin lista de paraderos. Largo total:{' '}
           <span className="font-semibold text-foreground">{formatKm(km)}</span>.
-          Activa la capa de paraderos para ver los puntos cercanos.
+          Los paraderos cercanos se ven al acercar el mapa (capa Paraderos).
         </Notice>
       ) : (
         <section>
