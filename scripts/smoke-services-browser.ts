@@ -673,8 +673,8 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
-  // textContent pega la insignia y el sentido: «201a Concepción…» (no «a Santa Juana»).
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201a Concepción/ }).first();
+  // La fila de línea separa la insignia y el sentido con un espacio que se lee: «201 a Concepción…» (no «a Santa Juana»).
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 a Concepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
