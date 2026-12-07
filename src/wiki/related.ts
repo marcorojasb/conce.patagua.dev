@@ -1,0 +1,48 @@
+// «Véase también» de cada artículo: pares de temas que se leen juntos. Cada
+// fila vale en los dos sentidos (si A lleva a B, B lleva a A), así que un
+// artículo nuevo se suma con una sola fila. Lo que no está acá lo cubren los
+// demás artículos de su categoría, al pie de cada artículo.
+
+import { ARTICLES, findArticle, type ArticleMeta } from './articles';
+
+const SEE_ALSO: Array<[string, string[]]> = [
+  ['seremitt-dtpr-biobio', ['perimetro-exclusion-gran-concepcion-2024', 'subsidio-ley-20378', 'gtfs-gran-concepcion', 'corredores-transporte-publico-mop-biobio']],
+  ['perimetro-exclusion-gran-concepcion-2024', ['perimetro-exclusion-tome', 'buspay', 'micros-urbanas-gran-concepcion', 'subsidio-ley-20378']],
+  ['perimetro-exclusion-tome', ['concepcion-tome', 'buspay']],
+  ['buspay', ['ruta-201-santa-juana', 'micros-urbanas-gran-concepcion', 'taxis-colectivos-gran-concepcion']],
+  ['corredores-transporte-publico-mop-biobio', ['concepcion-coronel-lota', 'concepcion-tome', 'biotren-extensiones-proyectos']],
+  ['subsidio-ley-20378', ['ruta-201-santa-juana', 'concepcion-florida']],
+  ['recorridos-interurbanos', ['ruta-201-santa-juana', 'concepcion-tome', 'concepcion-coronel-lota', 'concepcion-florida', 'concepcion-yumbel', 'gtfs-gran-concepcion']],
+  ['ruta-201-santa-juana', ['gtfs-gran-concepcion']],
+  ['concepcion-florida', ['concepcion-yumbel']],
+  ['concepcion-tome', ['biotren-extensiones-proyectos']],
+  ['concepcion-coronel-lota', ['biotren', 'biotren-extensiones-proyectos']],
+  ['micros-urbanas-gran-concepcion', ['gtfs-gran-concepcion', 'taxis-colectivos-gran-concepcion']],
+  ['biotren', ['biotren-extensiones-proyectos', 'openstreetmap-fuente-visor']],
+  ['gtfs-gran-concepcion', ['openstreetmap-fuente-visor']],
+  ['sistema-grafico', ['sistema-grafico-interfaz', 'sistema-grafico-piezas']],
+  ['sistema-grafico-piezas', ['editor-de-avisos']],
+  ['sobre-este-wiki', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor']],
+];
+
+/** Todos los slugs que nombra la tabla, para la prueba. */
+export const SEE_ALSO_SLUGS = [...new Set(SEE_ALSO.flatMap(([slug, others]) => [slug, ...others]))];
+
+/** Hasta `limit` artículos relacionados, en el orden de la tabla. */
+export function relatedArticles(slug: string, limit = 6): ArticleMeta[] {
+  const out: string[] = [];
+  for (const [from, to] of SEE_ALSO) {
+    if (from === slug) out.push(...to);
+    else if (to.includes(slug)) out.push(from);
+  }
+  return [...new Set(out)]
+    .map((s) => findArticle(s))
+    .filter((a): a is ArticleMeta => a !== null)
+    .slice(0, limit);
+}
+
+/** Los demás artículos de su categoría que no están ya entre los relacionados. */
+export function sameSectionArticles(article: ArticleMeta, exclude: ArticleMeta[]): ArticleMeta[] {
+  const skip = new Set([article.slug, ...exclude.map((a) => a.slug)]);
+  return ARTICLES.filter((a) => a.section === article.section && !skip.has(a.slug));
+}

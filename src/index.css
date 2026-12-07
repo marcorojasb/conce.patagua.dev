@@ -752,7 +752,41 @@
    consistent vertical spacing and measure without touching per-article
    classes. Scoped to .prose-wiki so it only affects wiki article bodies. */
 .prose-wiki {
-  max-width: 68ch;
+  max-width: 760px;
+}
+
+/* Letra de lectura de un artículo (src/wiki/article-page.tsx): el cuerpo a
+   16 px en el teléfono y 15 px desde md, con interlínea amplia. Las fichas,
+   tablas y notas de cada artículo siguen en sus 12 a 14 px. Cada artículo
+   abre con su propio <div className="… text-[14px] …">: esta regla pesa más
+   que esa clase, así no hay que tocar los artículos. */
+.wiki-body > div {
+  font-size: 16px;
+  line-height: 1.7;
+}
+@media (min-width: 768px) {
+  .wiki-body > div {
+    font-size: 15px;
+  }
+}
+.wiki-body :where(p, li) {
+  text-wrap: pretty;
+}
+
+/* Ficha del artículo (FactStrip): desde lg va a la derecha y el texto la
+   rodea. Las secciones que quedan a su lado se angostan (flow-root) en vez
+   de pasar con su filete por debajo de la ficha; el pie la despeja (clear). */
+@media (min-width: 1024px) {
+  .wiki-body .wiki-infobox {
+    float: right;
+    clear: right;
+    width: 300px;
+    margin-left: 1.75rem;
+    margin-bottom: 1rem;
+  }
+  .wiki-body > div > :is(section, details) {
+    display: flow-root;
+  }
 }
 .prose-wiki :where(p, ul, ol, table, dl, blockquote) {
   line-height: 1.6;

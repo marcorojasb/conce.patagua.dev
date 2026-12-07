@@ -2036,7 +2036,7 @@ step('N12b un <MapLink> del wiki: Atrás vuelve al artículo en un paso', () =>
 // clave-valor van apilados y cada <MapLink> mide 40 px para el dedo.
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
 
-step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la línea y título', () =>
+step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la ficha ni la línea y título', () =>
   withSession({ mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
     await waitForTitle(page, (t) => t === WIKI_TITLE, 'Expected the wiki home title');
@@ -2102,24 +2102,29 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
       });
     });
     if (small.length > 0) fail(`${small.length} wiki links are under 40×40 px: ${small.slice(0, 3).join(' | ')}`);
-    // ...sin agrandar lo que los rodea: los chips de «Hechos vigentes» miden lo
-    // mismo con o sin enlace y el texto del enlace va en la línea base de su
-    // etiqueta; las líneas de un párrafo con enlaces van al mismo paso.
-    const chips = await page.getByRole('group', { name: 'Hechos vigentes' }).evaluate((group) => {
+    // ...sin agrandar lo que los rodea: en la ficha, la fila de un enlace mide
+    // lo mismo que una fila de una línea y el texto del enlace va en la línea
+    // base de su rótulo; las líneas de un párrafo con enlaces van al mismo paso.
+    const rows = await page.getByRole('complementary', { name: UI.wikiInfobox }).evaluate((box) => {
       const bottom = (node: Node | null) => {
         if (!node) return NaN;
         const range = document.createRange();
         range.selectNodeContents(node);
         return range.getBoundingClientRect().bottom;
       };
-      return [...group.querySelectorAll(':scope > div > div')].flatMap((chip) => {
-        const height = chip.getBoundingClientRect().height;
-        const link = chip.querySelector('a');
-        const offset = link ? Math.abs(bottom(chip.firstElementChild!.firstChild) - bottom(link.querySelector('span')?.lastChild ?? null)) : 0;
-        return height > 29 || offset > 1 ? [`${chip.textContent} (${Math.round(height)} px, ${offset.toFixed(1)} px off)`] : [];
+      const all = [...box.querySelectorAll('tbody tr')];
+      const single = Math.min(...all.filter((row) => !row.querySelector('a')).map((row) => row.getBoundingClientRect().height));
+      return all.flatMap((row) => {
+        const link = row.querySelector('a[href^="/?focus="]');
+        if (!link) return [];
+        const height = row.getBoundingClientRect().height;
+        const offset = Math.abs(bottom(row.querySelector('th')?.firstChild ?? null) - bottom(link.querySelector('span')?.lastChild ?? null));
+        return height > single + 1 || offset > 1
+          ? [`${row.textContent} (${Math.round(height)} px, una línea ${Math.round(single)} px, ${offset.toFixed(1)} px off)`]
+          : [];
       });
     });
-    if (chips.length > 0) fail(`Fact chips grew or lost their baseline: ${chips.join(' | ')}`);
+    if (rows.length > 0) fail(`Infobox rows with a map link grew or lost their baseline: ${rows.join(' | ')}`);
     const uneven = await page.evaluate(() =>
       [...new Set([...document.querySelectorAll('article a[href^="/?focus="]')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
         if (!block) return [];
@@ -2159,6 +2164,62 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
     await page.goBack();
     await waitForUrl(page, (u) => u.pathname === '/wiki/biotren', 'Expected Back to return to /wiki/biotren');
     await gone(sheet, 'index sheet after Back');
+  }),
+);
+
+// Escritorio: el artículo como en un wiki. Tabla de contenidos a la derecha
+// que lleva a su sección sin sumar historial, «Véase también» y migas que
+// cambian de página sin recargar, fuentes citadas al pie y el buscador del
+// índice, que abre el primer resultado con Enter.
+step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie y buscador', () =>
+  withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
+    await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
+    await page.evaluate(() => Object.assign(window, { __sameDocument: true }));
+    const viewport = page.locator('main [data-radix-scroll-area-viewport]').first();
+
+    const contents = page.getByRole('complementary', { name: 'En esta página' });
+    await visible(contents, 'table of contents beside the article');
+    const length = await page.evaluate(() => history.length);
+    await contents.getByRole('link', { name: 'Tarifas vigentes 2026' }).click();
+    await waitForUrl(page, (u) => u.hash === '#tarifas-vigentes-2026', 'Expected the section anchor in the URL');
+    await page.waitForFunction(() => {
+      const top = document.getElementById('tarifas-vigentes-2026')?.getBoundingClientRect().top ?? -1;
+      return top >= 0 && top < 200;
+    }, undefined, { timeout: 5_000 }).catch(() => fail('The table of contents did not bring «Tarifas vigentes 2026» to the top.'));
+    if ((await page.evaluate(() => history.length)) !== length) fail('Jumping to a section added history entries.');
+    await visible(contents.locator('a[aria-current="location"]', { hasText: 'Tarifas vigentes 2026' }), 'current section marked in the table of contents');
+
+    // Plegada: la tabla de contenidos la abre.
+    const folded = await page.locator('details[data-toc]').first().getAttribute('id');
+    if (folded) {
+      await contents.locator(`a[href="#${folded}"]`).click();
+      if (!(await page.locator(`details#${folded}`).evaluate((el) => (el as HTMLDetailsElement).open))) fail(`The table of contents did not open «${folded}».`);
+    }
+
+    const cited = page.getByRole('region', { name: 'Fuentes citadas' });
+    if ((await cited.getByRole('link').count()) < 5) fail('Expected at least 5 sources cited at the foot of the Biotrén article.');
+    const hrefs = await cited.getByRole('link').evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href));
+    if (new Set(hrefs).size !== hrefs.length) fail('A source is cited twice at the foot.');
+
+    const seeAlso = page.getByRole('region', { name: 'Véase también' });
+    await seeAlso.getByRole('link', { name: /^Biotrén · extensiones/ }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren-extensiones-proyectos' && u.hash === '', 'Expected the related article');
+    await waitForTitle(page, (t) => t.startsWith('Biotrén · extensiones'), 'Expected the related article in the title');
+    if ((await viewport.evaluate((el) => el.scrollTop)) > 0) fail('The related article did not open at the top.');
+    if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a related article reloaded the page.');
+
+    await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
+    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+
+    // El del índice lateral (la portada tiene otro, más grande, después).
+    const search = page.getByRole('searchbox', { name: 'Buscar en el wiki' }).first();
+    await search.fill('lirquen');
+    await visible(page.getByRole('link', { name: /^Biotrén · extensiones/ }).first(), 'search result without accents');
+    await search.press('Enter');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren-extensiones-proyectos', 'Expected Enter to open the first result');
+    if (!(await page.evaluate(() => '__sameDocument' in window))) fail('The search reloaded the page.');
   }),
 );
 
@@ -3723,7 +3784,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N15, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A6, future F1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U5, services S1–S22 (S14d festivo), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
