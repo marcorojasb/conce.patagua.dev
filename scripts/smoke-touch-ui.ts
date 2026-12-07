@@ -37,8 +37,13 @@ interface Run {
 }
 
 async function tapOn(run: Run, locator: Locator): Promise<void> {
+  // En pantallas bajas (iPhone SE, apaisado) la lista de capas se desplaza:
+  // la persona la desliza antes de tocar.
+  await locator.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
   const box = await locator.boundingBox();
+  const view = run.c.page.viewportSize();
   if (!box) throw new Error('el elemento no está en pantalla');
+  if (view && (box.y + box.height / 2 > view.height || box.x + box.width / 2 > view.width)) throw new Error('el elemento queda fuera de la pantalla');
   await tap(run.c, box.x + box.width / 2, box.y + box.height / 2);
 }
 
@@ -240,6 +245,7 @@ const SCENARIOS: Scenario[] = [
       const { page } = run.c;
       if (!(await stays(run, sheet(run), 'la ficha'))) return;
       run.session.setLiveUp(false);
+      const offlineFrom = run.session.errors.length;
       await page.context().setOffline(true);
       await wait(35_000);
       const open = await sheet(run).isVisible().catch(() => false);
@@ -248,6 +254,10 @@ const SCENARIOS: Scenario[] = [
       await page.context().setOffline(false);
       run.session.setLiveUp(true);
       await wait(1500);
+      // Sin conexión cada motor anota en la consola las cargas que fallan
+      // (WebKit: «internal error»); los demás errores siguen contando.
+      const offline = run.session.errors.splice(offlineFrom);
+      run.session.errors.push(...offline.filter((e) => !/^Failed to load resource/.test(e)));
       if (!(await sheet(run).isVisible().catch(() => false))) run.fail('la ficha se cerró al volver la conexión');
     },
   },
