@@ -284,8 +284,18 @@ export async function gotoApp(page: Page, baseUrl: string, path: string): Promis
     await page.locator('.leaflet-container').waitFor({ timeout: 20_000 });
   } catch (err) {
     // Lo que sirve para saber por qué: el estado del documento y lo que sigue esperando.
+    const asked = Date.now();
     const doc = await page
-      .evaluate(() => `${document.readyState}, #root «${(document.getElementById('root')?.textContent ?? '').trim().slice(0, 80)}»`)
+      .evaluate(() => {
+        const maps = [...document.querySelectorAll('.leaflet-container')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return `${Math.round(r.width)}×${Math.round(r.height)} ${getComputedStyle(el).visibility}`;
+        });
+        const main = document.querySelector('main')?.getBoundingClientRect();
+        const root = (document.getElementById('root')?.textContent ?? '').trim().slice(0, 60);
+        return `${document.readyState}, mapa: ${maps.length ? maps.join(' / ') : 'no está'}, <main> ${main ? `${Math.round(main.width)}×${Math.round(main.height)}` : 'no está'}, #root «${root}»`;
+      })
+      .then((d) => `${d}, respondió en ${Date.now() - asked} ms`)
       .catch(() => 'sin respuesta');
     const now = Date.now();
     const log = requestLog.get(page);
