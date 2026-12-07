@@ -393,14 +393,14 @@ export function Sidebar({
 
               {sections.biotren.length > 0 && (
                 <section aria-label="Biotrén">
-                  <SectionLabel aside={sections.biotren.length}>Biotrén</SectionLabel>
+                  <SectionLabel icon={<Pictogram kind="biotren" />} aside={sections.biotren.length}>Biotrén</SectionLabel>
                   <div className="space-y-0.5">{sections.biotren.map((route) => routeRow(route, route.operator))}</div>
                 </section>
               )}
 
               {sections.interurban.length > 0 && (
                 <section aria-label="Interurbanos">
-                  <SectionLabel aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}>
+                  <SectionLabel icon={<Pictogram kind="interurbano" />} aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}>
                     Interurbanos
                   </SectionLabel>
                   <div className="space-y-0.5">{sections.interurban.map(groupRows)}</div>
@@ -409,7 +409,7 @@ export function Sidebar({
 
               {sections.micro.length > 0 && (
                 <section aria-label="Micros urbanas">
-                  <SectionLabel aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
+                  <SectionLabel icon={<Pictogram kind="micro" />} aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
                     Micros urbanas
                   </SectionLabel>
                   <div className="space-y-0.5">{sections.micro.map(groupRows)}</div>

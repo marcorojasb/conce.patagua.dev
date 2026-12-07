@@ -26,6 +26,7 @@ import {
   rankRoutes,
   routeCodeKey,
   routePillCode,
+  routeMode,
   routeShortName,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
@@ -278,7 +279,10 @@ export default function CommandPalette({
                     name={hit ? undefined : routeShortName(r)}
                     className={hit ? 'flex-1 font-medium' : 'flex-1'}
                   />
-                  <CommandShortcut>{kindLabel(r)}</CommandShortcut>
+                  <CommandShortcut className="flex shrink-0 items-center gap-1">
+                    <Pictogram kind={routeMode(r)} className="size-3.5" />
+                    {kindLabel(r)}
+                  </CommandShortcut>
                 </CommandItem>
               );
             })}

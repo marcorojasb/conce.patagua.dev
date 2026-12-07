@@ -10,21 +10,30 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  CarFront,
   CircleHelp,
+  Construction,
   CreditCard,
   Download,
   Ellipsis,
   Gauge,
+  GraduationCap,
+  HeartPulse,
   ImageDown,
+  Landmark,
   Layers2,
   Loader2,
   Route as RouteIcon,
   RotateCcw,
   Scan,
+  Timer,
+  Trees,
+  Wind,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -109,6 +118,27 @@ function loadState(
   return status[layer.load];
 }
 
+// Ícono de cada capa en el panel: el pictograma propio si es de transporte
+// (paradero, terminal, bus interurbano, a pie, recarga, bicicleta) y el mismo
+// Lucide del pin del mapa para lugares y servicios (Salud, Educación…).
+const LAYER_ICON: Record<MapLayerDef['key'], ReactNode> = {
+  paraderos: <Pictogram kind="paradero" />,
+  terminals: <Pictogram kind="terminal" />,
+  corridors: <Pictogram kind="interurbano" />,
+  rural: <Pictogram kind="interurbano" />,
+  future: <Construction />,
+  speeds: <Timer />,
+  traffic: <CarFront />,
+  airQuality: <Wind />,
+  coverage: <Pictogram kind="peaton" />,
+  recharge: <Pictogram kind="recarga" />,
+  cycleways: <Pictogram kind="bicicleta" />,
+  health: <HeartPulse />,
+  pois: <Landmark />,
+  schools: <GraduationCap />,
+  greenspace: <Trees />,
+};
+
 function LayerRow({
   layer,
   counts,
@@ -130,6 +160,9 @@ function LayerRow({
   return (
     <div data-layer={layer.key}>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
+        <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+          {LAYER_ICON[layer.key]}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium leading-tight">{layer.label}</span>
           <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>

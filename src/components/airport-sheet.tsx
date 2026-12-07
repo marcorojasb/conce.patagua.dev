@@ -88,7 +88,7 @@ export function AirportSheet({
       }
     >
       <section aria-label="Paradero de micros del aeropuerto" data-airport-stop>
-        <SectionLabel>Paradero de micros</SectionLabel>
+        <SectionLabel icon={<Pictogram kind="paradero" />}>Paradero de micros</SectionLabel>
         <List className="-mt-1">
           <StopRow
             name={stop.name ?? 'Rotonda Aeropuerto Carriel Sur'}
@@ -100,7 +100,9 @@ export function AirportSheet({
       </section>
 
       <section aria-label="Micros que pasan por el paradero" data-airport-lines>
-        <SectionLabel aside={`GPS, ${CHECKED}`}>Micros que pasan</SectionLabel>
+        <SectionLabel icon={<Pictogram kind="micro" />} aside={`GPS, ${CHECKED}`}>
+          Micros que pasan
+        </SectionLabel>
         <List className="-mt-1">
           {lines.map(({ service, code, color, destination, name, routeId }) => (
             <LineRow

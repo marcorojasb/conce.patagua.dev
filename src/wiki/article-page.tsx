@@ -8,9 +8,11 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, History, Pencil } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/utils';
 import { ArticleTitle, readableDate } from './article-context';
+import { ARTICLE_PICTOGRAM } from './article-pictograms';
 import { SECTION_LABELS, type ArticleMeta } from './articles';
 import { followArticleLinks, followWikiLink, navigateTo, replaceHash, wikiPath } from './navigation';
 import { relatedArticles, sameSectionArticles } from './related';
@@ -389,13 +391,17 @@ function ArticleFooter({
 
 /** Fila que lleva a un artículo: título y, si se pide, su resumen. */
 export function ArticleLink({ article, withSummary = false }: { article: ArticleMeta; withSummary?: boolean }) {
+  const pictogram = ARTICLE_PICTOGRAM[article.slug];
   return (
     <a
       href={wikiPath(article.slug)}
       onClick={(event) => followWikiLink(event, () => navigateTo(article.slug))}
       className="group block rounded-sm py-2.5 focus-ring"
     >
-      <span className="block text-[15px] font-medium leading-snug group-hover:underline">{article.title}</span>
+      <span className="flex items-baseline gap-1.5 text-[15px] font-medium leading-snug">
+        {pictogram && <Pictogram kind={pictogram} className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground" />}
+        <span className="group-hover:underline">{article.title}</span>
+      </span>
       {withSummary && (
         <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">{article.summary}</span>
       )}

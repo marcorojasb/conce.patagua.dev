@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   children: ReactNode;
-  /** Ícono antes del texto: solo cuando dice un estado (p. ej. "en vivo"), no de adorno. */
+  /** Ícono antes del texto: solo cuando dice algo (el medio, el tipo de lugar o un estado como "en vivo"), no de adorno. */
   icon?: ReactNode;
   /** Dato a la derecha (conteo, hora, estado). */
   aside?: ReactNode;

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, List, X } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { AppHeader } from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -15,6 +16,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import { ArticlePage, REPO_BASE } from './article-page';
+import { ARTICLE_PICTOGRAM } from './article-pictograms';
 import { ARTICLES, articlesIn, findArticle, SECTIONS } from './articles';
 import { followWikiLink, getSlugFromPath, isPlainClick, navigateTo, wikiDepth, wikiPath } from './navigation';
 import { WikiHome } from './wiki-home';
@@ -171,7 +173,7 @@ function WikiNav({
               {items.map((a) => (
                 <li key={a.slug}>
                   <NavLink target={a.slug} current={a.slug === slug} onSelect={onSelect}>
-                    {a.title}
+                    <ArticleTitleWithPictogram slug={a.slug} title={a.title} />
                   </NavLink>
                 </li>
               ))}
@@ -187,6 +189,18 @@ const NAV_LINK =
   'block rounded-md px-3 py-2.5 text-[14px] leading-snug transition-colors focus-ring hover:bg-accent/50 md:py-1.5 md:text-[13px]';
 
 /** Enlace real: se abre en otra pestaña con el menú o un modificador. */
+/** Título de un artículo en el índice, con el pictograma de su medio si lo tiene. */
+function ArticleTitleWithPictogram({ slug, title }: { slug: string; title: string }) {
+  const pictogram = ARTICLE_PICTOGRAM[slug];
+  if (!pictogram) return title;
+  return (
+    <span className="flex items-baseline gap-1.5">
+      <Pictogram kind={pictogram} className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground" />
+      <span>{title}</span>
+    </span>
+  );
+}
+
 function NavLink({
   target,
   current,

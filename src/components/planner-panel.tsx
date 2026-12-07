@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, Locate, LocateFixed, MapPin, X } from 'lucide-react';
+import { ChevronDown, Clock, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -18,7 +18,7 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
-import { directionCode } from '@/lib/route-labels';
+import { directionCode, routeMode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
@@ -213,7 +213,12 @@ function TripRow({
           code={directionCode(route, trip.directionId)}
           color={route.color}
           destination={trip.destination}
-          detail={<span className="min-w-0">{tripSummary(trip)}</span>}
+          detail={
+            <span className="min-w-0">
+              <Pictogram kind={routeMode(route)} className="mr-1 inline size-3 align-[-1px]" />
+              {tripSummary(trip)}
+            </span>
+          }
           trailing={
             <>
               {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
@@ -264,18 +269,18 @@ function TripPass({
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={route.id}>
       <dl className="divide-y text-sm">
-        <PassRow label="Sube en">
+        <PassRow label="Sube en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>
           {board.name}
           <span className="block text-[12px] text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
         </PassRow>
-        <PassRow label="Baja en">{alight.name}</PassRow>
-        <PassRow label="Trayecto">
+        <PassRow label="Baja en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>{alight.name}</PassRow>
+        <PassRow label="Trayecto" icon={<Pictogram kind={routeMode(route)} />}>
           {stops} · {formatKm(trip.km)}
         </PassRow>
-        <PassRow label="Próxima">
+        <PassRow label="Próxima" icon={<Clock />}>
           <span data-planner-next>{next}</span>
         </PassRow>
-        <PassRow label="Tarifa">
+        <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
           {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
         </PassRow>
       </dl>
@@ -308,10 +313,13 @@ function TripPass({
   );
 }
 
-function PassRow({ label, children }: { label: string; children: ReactNode }) {
+function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="shrink-0 text-[12px] text-muted-foreground">{label}</dt>
+      <dt className="flex shrink-0 items-center gap-1 self-start pt-px text-[12px] text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0">
+        {icon}
+        {label}
+      </dt>
       <dd className="min-w-0 text-right text-[13px] tabular-nums">{children}</dd>
     </div>
   );
