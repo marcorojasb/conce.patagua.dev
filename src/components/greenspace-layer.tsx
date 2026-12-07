@@ -17,7 +17,7 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { GreenKind, GreenSpace } from '@/data/greenspace.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import {
   mercatorU,

@@ -21,7 +21,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import {

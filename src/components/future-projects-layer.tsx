@@ -20,7 +20,7 @@ import {
 } from '@/data/future-projects';
 import type { MapActions } from '@/components/map/map-markers';
 import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { FUTURE_LINE, futureLineColor, MAP_THEME } from '@/lib/map-theme';
 

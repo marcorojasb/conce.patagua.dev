@@ -5,7 +5,7 @@
 // Cells with no paradero within 3 km are dropped (cuts ocean + rural noise).
 //
 // Output is a flat array of [lat, lng, distanceMeters] tuples, consumed by
-// the "Cobertura territorial" layer in conce-map.
+// the "Distancia al paradero" layer in conce-map.
 //
 // Run: npm run sync:coverage
 

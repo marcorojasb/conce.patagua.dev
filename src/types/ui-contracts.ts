@@ -6,7 +6,7 @@
 
 import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
-import type { LayerLoadStatus, LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { TripPlan } from '@/lib/planner';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
