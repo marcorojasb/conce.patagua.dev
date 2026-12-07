@@ -18,6 +18,8 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { VehicleSwatch } from '@/components/map/map-swatches';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
@@ -69,7 +71,7 @@ export function StopDetailSheet({
   stop,
   live,
   micros,
-  onShowGpsOnMap,
+  onMicrosChange,
   onSelectRoute,
   onSelectStop,
   onPlanFrom,
@@ -101,7 +103,11 @@ export function StopDetailSheet({
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
   // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
-  const followable = !!liveStopCode(stop.id) && routes.length > 0 && !onlyUntrackedLines(routes);
+  const liveTracked = !!liveStopCode(stop.id) && !onlyUntrackedLines(routes);
+  const followable = liveTracked && routes.length > 0;
+  // La ficha muestra lo mismo que el mapa: con «Horario», el programa; con
+  // «GPS en vivo», las llegadas de la fuente en vivo. Sin mezclar las dos.
+  const view: 'schedule' | 'gps' = micros === 'gps' ? 'gps' : 'schedule';
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === stop.id;
   const hasRoutes = stop.routes.length > 0;
@@ -109,6 +115,16 @@ export function StopDetailSheet({
   const wikidata = stop.wikidata ? BIOTREN_WIKIDATA[stop.wikidata] : undefined;
   const hasAbout = !!wikidata && !!(wikidata.openedYear || wikidata.imageUrl || wikidata.wikipediaEs);
   const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
+  const scheduleProps: ScheduleViewProps = {
+    stopId: stop.id,
+    routes,
+    hasRoutes,
+    windows,
+    now,
+    hourly: frequency.hourly,
+    hourlyLoading: frequency.loading,
+    showEmptyHourly: !!freqStopId && hasRoutes,
+  };
 
   return (
     <FloatingInfoPanel
@@ -164,34 +180,38 @@ export function StopDetailSheet({
       {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
 
-      {/* Todo paradero GTFS tiene bloque: si sus líneas no se siguen en vivo, App no consulta y el bloque lo dice. */}
-      {liveStopCode(stop.id) && (
-        <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={onShowGpsOnMap} />
-      )}
-
-      {hasRoutes ? (
-        <>
-          <NextStopServicesBlock stopId={stop.id} routes={routes} windows={windows} now={now} live={live} />
-          <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
-        </>
+      {liveTracked ? (
+        // Las pestañas son el mismo interruptor que «Micros en el mapa»: cambiar
+        // de pestaña cambia también qué micros dibuja el mapa.
+        <Tabs value={view} onValueChange={(next) => onMicrosChange(next === 'gps' ? 'gps' : 'schedule')}>
+          <TabsList aria-label="Próximas micros según" className="grid w-full grid-cols-2" data-stop-view>
+            <TabsTrigger value="schedule" className="gap-1.5">
+              <VehicleSwatch kind="estimate" size={14} />
+              Horario
+            </TabsTrigger>
+            <TabsTrigger value="gps" className="gap-1.5">
+              <VehicleSwatch kind="gps" size={14} />
+              GPS en vivo
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="schedule" className="space-y-6">
+            <ScheduleView {...scheduleProps} />
+          </TabsContent>
+          <TabsContent value="gps">
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+          </TabsContent>
+        </Tabs>
       ) : (
-        <Notice icon={<Info />}>
-          Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
-          de paraderos (GTFS), pero no en los viajes que usamos para dibujar los recorridos, así
-          que no podemos decir qué líneas se detienen aquí ni a qué hora. Igual puedes salir desde
-          aquí o llegar hasta aquí con el planificador.
-        </Notice>
+        <>
+          {/* Paradero con solo líneas que la fuente no sigue (302/304): en GPS, el aviso y luego el horario. */}
+          {liveStopCode(stop.id) && view === 'gps' && (
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+          )}
+          <ScheduleView {...scheduleProps} />
+        </>
       )}
 
-      <FrequencyBlock
-        stopId={stop.id}
-        routes={routes}
-        hourly={frequency.hourly}
-        loading={frequency.loading}
-        showEmpty={!!freqStopId && hasRoutes}
-        windows={windows}
-        now={now}
-      />
+      {hasRoutes && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
 
       {hasAbout && wikidata && (
         <section aria-label="Sobre la estación">
@@ -233,6 +253,44 @@ export function StopDetailSheet({
         </Suspense>
       )}
     </FloatingInfoPanel>
+  );
+}
+
+interface ScheduleViewProps {
+  stopId: string;
+  routes: Route[];
+  hasRoutes: boolean;
+  windows: StopWindowsState;
+  now: number;
+  hourly: number[] | null;
+  hourlyLoading: boolean;
+  showEmptyHourly: boolean;
+}
+
+/** La vista «Horario»: próximas pasadas y últimas de hoy, y el programa por hora. Solo el programa: nada de la fuente en vivo. */
+function ScheduleView({ stopId, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+  return (
+    <>
+      {hasRoutes ? (
+        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} />
+      ) : (
+        <Notice icon={<Info />}>
+          Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
+          de paraderos (GTFS), pero no en los viajes que usamos para dibujar los recorridos, así
+          que no podemos decir qué líneas se detienen aquí ni a qué hora. Igual puedes salir desde
+          aquí o llegar hasta aquí con el planificador.
+        </Notice>
+      )}
+      <FrequencyBlock
+        stopId={stopId}
+        routes={routes}
+        hourly={hourly}
+        loading={hourlyLoading}
+        showEmpty={showEmptyHourly}
+        windows={windows}
+        now={now}
+      />
+    </>
   );
 }
 

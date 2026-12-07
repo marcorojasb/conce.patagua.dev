@@ -217,8 +217,10 @@ export default function MicrosUrbanasGranConcepcion() {
             línea sin micros dice «sin GPS ahora».
           </li>
           <li>
-            <strong>Llegadas en vivo.</strong> Al abrir un paradero, la ficha lista las
-            micros que vienen, con minutos y distancia. La fuente es la app de
+            <strong>Llegadas en vivo.</strong> Al abrir un paradero en modo GPS en vivo
+            (o en su pestaña «GPS en vivo»), la ficha lista las micros que vienen, con
+            minutos y distancia. En modo Horario muestra las próximas pasadas del
+            programa. La fuente es la app de
             Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso.
             Si no está activada en el servidor, el visor lo dice.
           </li>
