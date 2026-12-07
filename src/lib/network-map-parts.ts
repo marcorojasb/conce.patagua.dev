@@ -4,9 +4,9 @@
 // wiki lee solo el resultado (network-map.generated.ts).
 
 import { MIN_CORRIDOR_ROUTES } from '../data/network-diagram-layout.ts';
-import { CENTRO_FLOW_CELL, CENTRO_FLOW_RADIUS, CENTRO_INSET, CENTRO_ZONE, BUNDLE_RADIUS_KM, FLOW_CELL, FLOW_RADIUS_KM, MAP_LENS, MAP_STRAIGHTEN } from '../data/network-map-layout.ts';
+import { BUNDLE_RADIUS_KM, CENTRO_FLOW_CELL, CENTRO_FLOW_RADIUS, CENTRO_INSET, CENTRO_ZONE, FLOW_CELL, FLOW_RADIUS_KM, MAP_GRAPH, MAP_LENS, MAP_STRAIGHTEN } from '../data/network-map-layout.ts';
 import { PIPE_TIERS } from '../brand/network-diagram.ts';
-import { bundleLines, corridorFlow, densify, insetProjector, lensLength, lensProjector, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from './network-map-flow.ts';
+import { bundleLines, corridorGraph, densify, insetProjector, lensLength, lensProjector, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from './network-map-flow.ts';
 
 export interface MapRouteInput {
   code: string;
@@ -122,21 +122,18 @@ function partsFor(routes: readonly MapRouteInput[], project: (p: LatLng) => Poin
   // Enderezado: los trazados de un mismo corredor se juntan en una línea y se simplifican.
   // Se suaviza igual a todos (sin Douglas-Peucker por trazado, que elige vértices
   // distintos en cada uno y deja bordes con dientes donde se superponen).
-  const bundled = k
-    ? bundleLines(
-        traces.map((t) => simplifyPoints(t.points, 0.8)),
-        { radius: style.bundle ?? style.radius, step: 1.5, iterations: 5, strength: 0.7, smooth: Math.round(k * k * 1.5) },
-      )
-    : traces.map((t) => t.points);
-  const tubes = corridorFlow(
+  // En el recuadro (sin enderezar) solo se juntan los trazados de una misma calle.
+  const bundled = bundleLines(
+    traces.map((t) => simplifyPoints(t.points, k ? 0.8 : 0.4)),
+    k
+      ? { radius: style.bundle ?? style.radius, step: 1.5, iterations: 5, strength: 0.7, smooth: Math.round(k * k * 1.5) }
+      : { radius: style.radius, step: 1, iterations: 4, strength: 0.7, smooth: 2 },
+  );
+  // Los corredores como red: un ancho por tramo entre cruces. En el plano los tramos van
+  // rectos a 0°, 45° o 90°; en el recuadro, rectos por su calle (el damero va girado).
+  const tubes = corridorGraph(
     traces.map((t, i) => ({ code: t.code, points: bundled[i] })),
-    {
-      cell: style.cell,
-      radius: style.radius,
-      minRoutes: MIN_CORRIDOR_ROUTES,
-      tiers: PIPE_TIERS,
-      finish: k ? (pts) => simplifyPoints(pts, 0.25) : undefined,
-    },
+    k ? { ...MAP_GRAPH, minRoutes: MIN_CORRIDOR_ROUTES, tiers: PIPE_TIERS } : { cell: style.cell, tolerance: 1.5, fillet: 4, minRun: 30, minRoutes: MIN_CORRIDOR_ROUTES, tiers: PIPE_TIERS },
   ).map((s) => ({ tier: s.tier, points: simplifyPoints(s.points, 0.3).map(round) }));
   const networks = new Map<string, { codes: string[]; lines: Point[][] }>();
   for (const route of style.noInterurban ? [] : routes.filter(isInterurban)) {
@@ -158,6 +155,17 @@ function partsFor(routes: readonly MapRouteInput[], project: (p: LatLng) => Poin
         ).map(round);
         if (line.length > 1 && line.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0) > 40) net.lines.push(line);
       }
+    }
+  }
+  // Enderezado: cada red interurbana como una red de tramos rectos (los recorridos de la
+  // red que van juntos son una sola línea).
+  if (k) {
+    for (const net of networks.values()) {
+      const lines = bundleLines(net.lines, { radius: 8, step: 1.5, iterations: 5, strength: 0.7 });
+      net.lines = corridorGraph(
+        lines.map((points) => ({ code: 'red', points })),
+        { ...MAP_GRAPH, fillet: MAP_GRAPH.fillet * 2, minRoutes: 1, tiers: [{ min: 1 }], minRun: 0, dropDetours: 240 },
+      ).map((s) => simplifyPoints(s.points, 0.3).map(round));
     }
   }
   return { urbanRoutes: urban.length, tubes, interurban: [...networks].map(([network, n]) => ({ network, codes: n.codes, lines: n.lines })) };

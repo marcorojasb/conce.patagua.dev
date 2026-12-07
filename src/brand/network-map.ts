@@ -30,10 +30,11 @@ import {
   MAP_STREET_LABELS,
   MAP_TOP,
   MAP_AVENUES,
+  MAP_GRAPH,
   MAP_STRAIGHTEN,
   type LabelSide,
 } from '../data/network-map-layout.ts';
-import { insetProjector, lensProjector, lensScaleAt, offsetLine, simplifyPoints, smoothPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
+import { filletCorners, insetProjector, lensProjector, lensScaleAt, octilinear, offsetLine, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
@@ -113,6 +114,9 @@ const ROAD_STYLE: Record<NetworkMapRoad['kind'], { width: number; casing: string
   primary: { width: 3.5, casing: '#c4c4ca' },
   secondary: { width: 2.5, casing: '#cfcfd4' },
 };
+
+/** Los corredores, más angostos que en el esquemático: en la ciudad un tubo de 20 puntos tapaba barrios enteros. */
+const PIPE_SCALE = 0.75;
 
 const NETWORK_ORDER = ['Interurbano Santa Juana', 'Interurbano Lota', 'Interurbano Tomé'];
 /** Corrimiento de cada red interurbana, para que dos que comparten calle vayan lado a lado. */
@@ -401,7 +405,7 @@ function tubesSvg(tubes: Tubes): string {
   const casing: string[] = [];
   const fill: string[] = [];
   for (const t of byTier) {
-    const w = PIPE_TIERS[t.tier].width;
+    const w = PIPE_TIERS[t.tier].width * PIPE_SCALE;
     const d = pathOf(t.points);
     addStroke({ what: `corredor ${PIPE_TIERS[t.tier].label}`, points: t.points.slice(), width: w + 2 * PIPE_CASING });
     casing.push(`<path d="${d}" stroke-width="${fmt(w + 2 * PIPE_CASING)}"/>`);
@@ -468,7 +472,7 @@ function buildStationTrack(data: NetworkMapData, line: 'L1' | 'L2'): { points: P
       if (c.name) at.set(c.name, track[from]);
       continue;
     }
-    const piece = straight(track.slice(from, c.i + 1), MAP_STRAIGHTEN * 0.7);
+    const piece = filletCorners(octilinear(smoothAlong(track.slice(from, c.i + 1), 20), MAP_GRAPH.tolerance * 0.8), MAP_GRAPH.fillet);
     points.push(...(points.length ? piece.slice(1) : piece));
     if (c.name) at.set(c.name, track[c.i]);
     from = c.i;
@@ -980,7 +984,7 @@ function legendSvg(data: NetworkMapData): string {
   parts.push(textSvg(x, y, 'Recorridos que usan la calle', { size: MAP_MIN_TEXT, fill: MUTED }));
   y += row + 2;
   for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
-    parts.push(pipeSample(x + 6, y - 6, 32, t.width), textSvg(sampleX, y, t.label, { size: MAP_MIN_TEXT }));
+    parts.push(pipeSample(x + 6, y - 6, 32, t.width * PIPE_SCALE), textSvg(sampleX, y, t.label, { size: MAP_MIN_TEXT }));
     y += row;
   }
   parts.push(

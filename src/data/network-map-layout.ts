@@ -93,6 +93,13 @@ export const BUNDLE_RADIUS_KM = 0.3;
 export const MAP_STRAIGHTEN = 6;
 
 /**
+ * Red de tramos rectos (Holanda: «más diagramático»): grilla del grafo, cuánto
+ * se puede alejar un tramo recto de la calle, radio de las esquinas y tramo más
+ * corto con un ancho propio, todo en puntos.
+ */
+export const MAP_GRAPH = { cell: 5, tolerance: 8, fillet: 14, minRun: 40 } as const;
+
+/**
  * Calles de fondo: todas las autopistas y rutas, y de las avenidas solo las
  * que ordenan la ciudad (las que se nombran en el plano y las que llevan a
  * cada comuna). El resto de las «primarias» de OSM dibujaba cada barrio.
