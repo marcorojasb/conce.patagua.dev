@@ -14,16 +14,37 @@ import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
 import { curatedRouteColor } from '@/data/route-identity';
 import { cn } from '@/lib/utils';
+import { anchorId, ArticleTitle, readableDate } from '@/wiki/article-context';
 import { PrintEdition } from '@/wiki/print-edition';
 
 // Título de la sección que envuelve a una tabla: nombra su zona de desplazamiento.
 const SectionTitle = createContext<string | null>(null);
 
+/**
+ * Título de sección del artículo, con filete abajo como en un wiki. Con
+ * `data-toc` entra a la tabla de contenidos (src/wiki/article-page.tsx) y su
+ * ancla es el título: /wiki/biotren#tarifas-vigentes-2026.
+ */
+export function SectionHeading({ title, className }: { title: string; className?: string }) {
+  return (
+    <h2
+      id={anchorId(title)}
+      data-toc={title}
+      className={cn(
+        'scroll-mt-4 border-b pb-1.5 text-[19px] font-semibold leading-snug tracking-tight md:text-[20px]',
+        className,
+      )}
+    >
+      {title}
+    </h2>
+  );
+}
+
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2">
-      <h2 className="mt-4 text-base font-semibold tracking-tight">{title}</h2>
-      <div className="space-y-2">
+    <section className="space-y-3 pt-4">
+      <SectionHeading title={title} />
+      <div className="space-y-3">
         <SectionTitle value={title}>{children}</SectionTitle>
       </div>
     </section>
@@ -38,9 +59,9 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
         // columnas de 140 px el valor quedaba en la mitad del ancho.
         <div
           key={key}
-          className={cn('grid grid-cols-1 gap-0.5 px-3 py-2 text-[13px] sm:grid-cols-[140px_1fr] sm:gap-3', i > 0 && 'border-t')}
+          className={cn('grid grid-cols-1 gap-0.5 px-3 py-2 text-[14px] leading-normal sm:grid-cols-[150px_1fr] sm:gap-3', i > 0 && 'border-t')}
         >
-          <dt className="text-[12px] text-muted-foreground">
+          <dt className="text-[13px] text-muted-foreground">
             {key}
           </dt>
           <dd>{value}</dd>
@@ -50,12 +71,14 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   );
 }
 
+/** Enlace a una fuente: además de citarse donde va, entra a «Fuentes citadas» al pie del artículo. */
 export function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      data-source=""
       className="rounded-sm underline underline-offset-2 focus-ring hover:text-foreground"
     >
       {children}
@@ -72,11 +95,13 @@ const SOURCE_ROWS = 'flex flex-col items-start max-md:-mb-2 max-md:[&>a]:min-h-1
 // Nota al pie de sección, no un landmark de página: un artículo encadena hasta
 // 12 <Sources> y como <aside> producía 12 landmarks "Fuentes citadas" iguales,
 // que en el listado de landmarks de un lector de pantalla no aportan nada.
+// Sin caja: una nota chica bajo un filete corto, para que no compita con el
+// texto. La lista completa, numerada, va al pie del artículo.
 export function Sources({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-      <span className="font-semibold text-foreground">Fuentes</span>
-      <div className={cn(SOURCE_ROWS, 'mt-1 gap-0.5 max-md:mt-0 max-md:gap-0')}>{children}</div>
+    <div className="mt-3 border-l-2 pl-3 text-[12px] leading-relaxed text-muted-foreground">
+      <span className="font-medium text-foreground">Fuentes</span>
+      <div className={cn(SOURCE_ROWS, 'mt-0.5 gap-0.5 max-md:mt-0 max-md:gap-0')}>{children}</div>
     </div>
   );
 }
@@ -97,7 +122,7 @@ export function Timeline({
           <div className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {item.date}
           </div>
-          <div className="text-[13px] leading-snug">
+          <div className="text-[14px] leading-normal">
             {item.event}
             {item.source && (
               <>
@@ -169,12 +194,19 @@ export function ServiceSign({ code, destination }: { code: string; destination: 
 
 // --- Capas de lectura (fichas legibles en 60 s) -----------------------------
 // Plantilla canónica de artículo:
-//   banners → FactStrip → ArticleSummary → NewsPulse → secciones clave
-//   → CollapsibleSection(historia | pendientes | bibliografía)
+//   banners → FactStrip (la ficha) → ArticleSummary → NewsPulse → secciones
+//   clave → CollapsibleSection(historia | pendientes | bibliografía)
+// La cabecera, la tabla de contenidos, «Véase también» y «Fuentes citadas»
+// los pone el wiki (src/wiki/article-page.tsx): un artículo no los repite.
 
 export type FactItem = { label: string; value: ReactNode };
 
-/** Chips de hechos vigentes (tarifa, operador, vigencia…). Máx. ~6. */
+/**
+ * Ficha del artículo, como la de un wiki: una tabla de hechos vigentes
+ * (operador, tarifa, flota, desde cuándo…) encabezada por el título del
+ * artículo. En pantallas anchas va a la derecha y el texto la rodea
+ * (.wiki-infobox en index.css); en el teléfono y en papel, a todo el ancho.
+ */
 export function FactStrip({
   items,
   snapshot,
@@ -183,32 +215,30 @@ export function FactStrip({
   /** Fecha ISO o legible del último cotejo de hechos vigentes. */
   snapshot?: string;
 }) {
+  const title = use(ArticleTitle);
   return (
-    // role="group" para que el aria-label sea válido: un <div> pelado no tiene
-    // rol y aria-label está prohibido ahí.
-    <div className="space-y-1.5" role="group" aria-label="Hechos vigentes">
-      {/* items-start: un chip de dos líneas no estira a los de su fila. */}
-      <div className="flex flex-wrap items-start gap-1.5">
-        {items.map((item) => (
-          <div
-            key={item.label}
-            className="inline-flex max-w-full items-baseline gap-1.5 rounded-md border bg-card px-2 py-1 leading-snug"
-          >
-            <span className="shrink-0 text-[12px] text-muted-foreground">
-              {item.label}
-            </span>
-            <span className="min-w-0 text-[13px] font-semibold tabular-nums text-foreground">
-              {item.value}
-            </span>
-          </div>
-        ))}
-      </div>
+    <aside aria-label="Ficha" className="wiki-infobox overflow-hidden rounded-md border bg-card text-[13px] leading-snug">
+      <table className="w-full border-collapse">
+        <caption className="bg-muted/60 px-3 py-2 text-left text-[14px] font-semibold leading-snug">
+          {title ?? 'Ficha'}
+        </caption>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.label} className="border-t align-baseline">
+              <th scope="row" className="w-[42%] py-1.5 pl-3 pr-2 text-left font-normal text-muted-foreground">
+                {item.label}
+              </th>
+              <td className="py-1.5 pr-3 font-medium">{item.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {snapshot && (
-        <p className="text-[11px] text-muted-foreground">
-          Hechos cotejados · {snapshot}
+        <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+          Datos cotejados el <span className="whitespace-nowrap">{readableDate(snapshot)}</span>
         </p>
       )}
-    </div>
+    </aside>
   );
 }
 
@@ -222,8 +252,8 @@ export function ArticleSummary({
 }) {
   return (
     <section className="space-y-2" aria-label={title}>
-      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-      <ul className="ml-5 list-disc space-y-1 text-[13px] leading-snug">
+      <SectionHeading title={title} />
+      <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
         {bullets.map((b, i) => (
           // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- Lista corta y estática por artículo: los bullets son ReactNode sin id y el orden nunca cambia ni se filtra.
           <li key={i}>{b}</li>
@@ -253,20 +283,18 @@ export function NewsPulse({
 }) {
   if (items.length === 0) return null;
   return (
-    <section className="space-y-2" aria-label={title}>
-      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-      <ul className="space-y-2">
+    <section className="space-y-2 pt-2" aria-label={title}>
+      <SectionHeading title={title} />
+      {/* Filas separadas por líneas, no una tarjeta por novedad. */}
+      <ul className="divide-y">
         {items.map((item) => (
-          <li
-            key={`${item.date}-${item.title}`}
-            className="rounded-md border bg-card px-3 py-2"
-          >
-            <div className="text-[12px] text-muted-foreground tabular-nums">
+          <li key={`${item.date}-${item.title}`} className="py-2.5">
+            <div className="text-[12px] text-muted-foreground">
               {item.date}
             </div>
-            <div className="text-[13px] font-medium leading-snug">{item.title}</div>
+            <div className="text-[15px] font-medium leading-snug">{item.title}</div>
             {item.detail && (
-              <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
+              <p className="mt-0.5 text-[13px] leading-normal text-muted-foreground">
                 {item.detail}
               </p>
             )}
@@ -301,24 +329,27 @@ export function CollapsibleSection({
   // `defaultOpen` in this TS lib version.
   const [open, setOpen] = useState(defaultOpen);
   if (printing) return printable ? <Section title={title}>{children}</Section> : null;
+  // Una sección más del artículo, plegada: el mismo título con filete, con
+  // una flecha que dice que se abre. Entra a la tabla de contenidos, que la
+  // abre al elegirla.
   return (
     <details
-      className="group rounded-md border bg-card open:pb-3"
+      id={anchorId(title)}
+      data-toc={title}
+      className="group scroll-mt-4 pt-2"
       open={open}
       onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
     >
-      <summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-semibold tracking-tight marker:content-none [&::-webkit-details-marker]:hidden">
-        <span className="inline-flex items-center gap-2">
-          <span
-            aria-hidden
-            className={`inline-block text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
-          >
-            ›
-          </span>
-          {title}
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-sm border-b pb-1.5 text-[17px] font-semibold leading-snug tracking-tight focus-ring marker:content-none hover:text-foreground/80 md:text-[18px] [&::-webkit-details-marker]:hidden">
+        <span
+          aria-hidden
+          className={cn('inline-block w-3 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+        >
+          ›
         </span>
+        {title}
       </summary>
-      <div className="space-y-2 border-t px-3 pt-3 text-[14px] leading-relaxed">
+      <div className="space-y-3 pt-3">
         <SectionTitle value={title}>{children}</SectionTitle>
       </div>
     </details>

@@ -8,11 +8,17 @@ export interface ArticleMeta {
   title: string;
   summary: string;
   /** Section grouping in the index — keeps related articles together. */
-  section: 'estructural' | 'interurbanos' | 'urbanos' | 'fuentes' | 'metodologia';
+  section: 'estructural' | 'interurbanos' | 'urbanos' | 'fuentes' | 'marca' | 'metodologia';
   /** Last edited date for the "actualizado" hint in the article header. */
   updated: string;
   /** Lazy-load the article body. */
   Component: LazyExoticComponent<ComponentType>;
+  /**
+   * Body with a figure that needs the full column (a poster): the side table of
+   * contents waits until 2xl, so between xl and 2xl the contents stay folded
+   * under the title and the figure gets the column's whole width.
+   */
+  wide?: boolean;
 }
 
 export const ARTICLES: ArticleMeta[] = [
@@ -143,6 +149,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/micros-urbanas-gran-concepcion')),
   },
   {
+    slug: 'plano-red-gran-concepcion',
+    title: 'Plano esquemático de la red',
+    summary:
+      'La red del Gran Concepción en una hoja: Biotrén, los corredores con más micros urbanas e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS. Para ver en línea o descargar en PDF, PNG y SVG.',
+    section: 'urbanos',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/plano-red-gran-concepcion')),
+    wide: true,
+  },
+  {
     slug: 'biotren',
     title: 'Biotrén',
     summary:
@@ -192,8 +208,8 @@ export const ARTICLES: ArticleMeta[] = [
     title: 'Sistema gráfico del visor',
     summary:
       'El manual de normas gráficas de conce.patagua.dev: la marca «C de recorrido», colores, letra, los pictogramas propios de transporte, cómo se dibujan micros y paraderos, y los archivos para descargar.',
-    section: 'metodologia',
-    updated: '2026-12-05',
+    section: 'marca',
+    updated: '2026-12-07',
     Component: lazy(() => import('./articles/sistema-grafico')),
   },
   {
@@ -201,7 +217,7 @@ export const ARTICLES: ArticleMeta[] = [
     title: 'Sistema gráfico · interfaz',
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
-    section: 'metodologia',
+    section: 'marca',
     updated: '2026-12-07',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
@@ -210,7 +226,7 @@ export const ARTICLES: ArticleMeta[] = [
     title: 'Sistema gráfico · piezas para compartir',
     summary:
       'Tercera parte del manual: la pieza de una línea y el aviso para redes, cómo se arman, qué llevan siempre para no parecer oficiales, sus formatos y su texto alternativo.',
-    section: 'metodologia',
+    section: 'marca',
     updated: '2026-12-05',
     Component: lazy(() => import('./articles/sistema-grafico-piezas')),
   },
@@ -228,7 +244,7 @@ export const ARTICLES: ArticleMeta[] = [
     title: 'Editor de avisos',
     summary:
       'Arma la pieza de aviso del manual para publicar en redes: título, líneas afectadas, vigencia y fuente, con vista previa en vivo, texto alternativo y descarga en PNG.',
-    section: 'metodologia',
+    section: 'marca',
     updated: '2026-12-07',
     Component: lazy(() => import('./articles/editor-de-avisos')),
   },
@@ -238,13 +254,53 @@ export function findArticle(slug: string): ArticleMeta | null {
   return ARTICLES.find((a) => a.slug === slug) ?? null;
 }
 
-export const SECTION_LABELS: Record<ArticleMeta['section'], string> = {
-  estructural: 'Régimen estructural',
-  interurbanos: 'Recorridos interurbanos',
-  urbanos: 'Modos urbanos',
-  fuentes: 'Fuentes y datos',
-  metodologia: 'Sobre este wiki',
-};
+/**
+ * Categorías del wiki, en el orden de la portada y del índice. El nombre dice
+ * de qué trata en palabras de quien viaja (no «régimen estructural»); la
+ * descripción va bajo el nombre en la portada.
+ */
+export const SECTIONS: Array<{ id: ArticleMeta['section']; label: string; description: string }> = [
+  {
+    id: 'estructural',
+    label: 'Reglas, contratos y pago',
+    description: 'Quién decide el transporte en el Biobío, bajo qué contratos corren las micros, quién las paga y cómo se paga el pasaje.',
+  },
+  {
+    id: 'urbanos',
+    label: 'Micros, tren y colectivos',
+    description: 'Cómo se mueve el Gran Concepción por dentro: las micros urbanas, el Biotrén y los taxis colectivos.',
+  },
+  {
+    id: 'interurbanos',
+    label: 'Recorridos interurbanos',
+    description: 'Los buses entre Concepción y las comunas vecinas: quién los opera, cuánto cuestan y qué muestra el visor.',
+  },
+  {
+    id: 'fuentes',
+    label: 'Fuentes de datos',
+    description: 'De dónde salen los datos del visor, qué tan al día están y cómo se corrigen.',
+  },
+  {
+    id: 'marca',
+    label: 'Sistema gráfico',
+    description: 'La marca, la interfaz y las piezas para compartir, con el editor de avisos para redes.',
+  },
+  {
+    id: 'metodologia',
+    label: 'Sobre este wiki',
+    description: 'Qué es este wiki, cómo se escribe y el glosario de siglas.',
+  },
+];
+
+export const SECTION_LABELS = Object.fromEntries(SECTIONS.map((s) => [s.id, s.label])) as Record<
+  ArticleMeta['section'],
+  string
+>;
+
+/** Artículos de una categoría, en el orden del registro. */
+export function articlesIn(section: ArticleMeta['section']): ArticleMeta[] {
+  return ARTICLES.filter((a) => a.section === section);
+}
 
 /**
  * Partes del manual de normas gráficas, en el orden del índice: la portada

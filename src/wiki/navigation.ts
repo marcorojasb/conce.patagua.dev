@@ -1,0 +1,68 @@
+// Navegación del wiki sin recargar la página: cada artículo abierto suma uno a
+// `wikiDepth` en `history.state`, para que la flecha de la cabecera sepa
+// cuántos pasos atrás está el visor (backToVisor, wiki-app.tsx).
+
+import type { MouseEvent } from 'react';
+
+export function getSlugFromPath(path: string): string | null {
+  const match = path.match(/^\/wiki\/?([^/?#]+)?/);
+  if (!match) return null;
+  return match[1] ?? null;
+}
+
+/** Artículos abiertos dentro del wiki desde que se entró (en `history.state`). */
+export function wikiDepth(): number {
+  const state: unknown = window.history.state;
+  const depth = state && typeof state === 'object' ? (state as { wikiDepth?: unknown }).wikiDepth : undefined;
+  return typeof depth === 'number' && depth > 0 ? depth : 0;
+}
+
+export const wikiPath = (slug: string | null) => (slug ? `/wiki/${slug}` : '/wiki');
+
+/** Abre un artículo (o la portada) con un ancla opcional, «#tarifas». */
+export function navigateTo(slug: string | null, hash = ''): void {
+  const url = `${wikiPath(slug)}${hash}`;
+  if (window.location.pathname + window.location.hash === url) return;
+  window.history.pushState({ wikiDepth: wikiDepth() + 1 }, '', url);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/**
+ * Ancla de una sección del artículo que se lee: reemplaza la entrada, así
+ * saltar por la tabla de contenidos no llena el historial ni pierde `wikiDepth`.
+ */
+export function replaceHash(id: string): void {
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}#${id}`);
+}
+
+/** Clic simple: con un modificador o la rueda, el enlace hace lo de siempre (otra pestaña, otra ventana). */
+export function isPlainClick(event: MouseEvent<HTMLElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+/**
+ * Enlace del wiki: el clic simple cambia de artículo sin recargar, para que
+ * `wikiDepth` siga en el historial y la flecha vuelva al visor.
+ */
+export function followWikiLink(event: MouseEvent<HTMLAnchorElement>, go: () => void): void {
+  if (!isPlainClick(event)) return;
+  event.preventDefault();
+  go();
+}
+
+/**
+ * Los artículos enlazan a otros con un <a href="/wiki/…"> común: un clic
+ * simple en uno de esos, en cualquier parte del artículo, también cambia de
+ * artículo sin recargar.
+ */
+export function followArticleLinks(event: MouseEvent<HTMLElement>, goToAnchor: (id: string) => void): void {
+  if (event.defaultPrevented || !isPlainClick(event)) return;
+  const anchor = (event.target as Element).closest('a');
+  if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
+  const url = new URL(anchor.href, window.location.href);
+  if (url.origin !== window.location.origin || !/^\/wiki(\/[^/]+)?\/?$/.test(url.pathname)) return;
+  event.preventDefault();
+  // Un ancla del mismo artículo (#ctr0402) baja a esa parte, sin sumar historial.
+  if (url.pathname === window.location.pathname && url.hash) goToAnchor(decodeURIComponent(url.hash.slice(1)));
+  else navigateTo(getSlugFromPath(url.pathname), url.hash);
+}
