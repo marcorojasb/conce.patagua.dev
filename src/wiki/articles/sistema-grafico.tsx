@@ -221,6 +221,11 @@ function SampleRow({ sample, title, children }: { sample: ReactNode; title: stri
 }
 
 const DOWNLOADS: Array<{ href: string; label: string; note: string }> = [
+  {
+    href: '/brand/manual-sistema-grafico.pdf',
+    label: 'Manual completo en PDF',
+    note: 'Todas las partes de este manual en A4, para imprimir o presentar. Se rehace solo cuando el manual cambia.',
+  },
   { href: '/brand/logotipo-positivo.svg', label: 'Logotipo completo, positivo', note: 'Sobre fondos claros.' },
   { href: '/brand/logotipo-negativo.svg', label: 'Logotipo completo, negativo', note: 'Sobre fondos oscuros.' },
   { href: '/brand/logotipo-corto-positivo.svg', label: 'Logotipo corto, positivo', note: 'Solo «conce», para espacios chicos.' },
@@ -824,7 +829,7 @@ export default function SistemaGrafico() {
         </p>
       </Section>
 
-      <CollapsibleSection title="Cómo cambiar el sistema">
+      <CollapsibleSection title="Cómo cambiar el sistema" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             Todo sale de <code className="font-mono">src/brand/</code>: la geometría del isotipo (

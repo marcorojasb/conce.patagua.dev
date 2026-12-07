@@ -1,5 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  LINK_PREVIEW_HEIGHT,
+  LINK_PREVIEW_MARGIN,
+  LINK_PREVIEW_SIZE,
+  paintLinkPreview,
   paintShareCard,
   SHARE_TAGLINE,
   SHARE_FORMATS,
@@ -182,6 +186,69 @@ describe('mapa de la pieza de una línea', () => {
     const { ctx } = fakeCtx();
     const [south, west, north, east] = paintShareCard(ctx, LINE).map?.bounds ?? [0, 0, 0, 0];
     for (const [lat, lng] of LINE.path ?? []) {
+      expect(lat).toBeGreaterThan(south);
+      expect(lat).toBeLessThan(north);
+      expect(lng).toBeGreaterThan(west);
+      expect(lng).toBeLessThan(east);
+    }
+  });
+});
+
+describe('vista previa del enlace', () => {
+  it('1,91:1 a 1200 × 630, dibujada en el lienzo de 1080', () => {
+    expect(LINK_PREVIEW_SIZE).toEqual({ width: 1200, height: 630 });
+    expect(LINK_PREVIEW_HEIGHT).toBe(567);
+  });
+
+  it('marca, «Visor ciudadano», código, nombre, mapa y fuente; sin enlace, nada bajo 34 px y todo dentro del margen', () => {
+    const { ctx, texts } = fakeCtx();
+    const layout = paintLinkPreview(ctx, { ...LINE, geography: GEO });
+    const drawn = texts.map((t) => t.text);
+    expect(drawn).toContain(SHARE_TAGLINE);
+    expect(drawn).toContain('EJ');
+    expect(drawn).toContain('Recorrido de ejemplo');
+    expect(drawn.join(' ')).toContain('Fuente: datos de ejemplo; mapa © OpenStreetMap.');
+    expect(drawn.some((t) => t.includes('conce.patagua.dev/'))).toBe(false);
+    expect(layout.map?.geography).toBe(true);
+    const m = LINK_PREVIEW_MARGIN;
+    for (const t of texts) {
+      expect(t.size, t.text).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
+      expect(t.y, t.text).toBeGreaterThanOrEqual(m);
+      expect(t.y + t.size, t.text).toBeLessThanOrEqual(LINK_PREVIEW_HEIGHT - m);
+      expect(t.x, t.text).toBeLessThanOrEqual(SHARE_WIDTH - m);
+    }
+  });
+
+  it('un nombre largo va en los renglones que caben bajo el código, cortado con «…»', () => {
+    for (const source of ['corta', 'una fuente larga '.repeat(6)]) {
+      const { ctx, texts } = fakeCtx();
+      paintLinkPreview(ctx, { ...LINE, name: 'Nombre muy largo '.repeat(10), source });
+      const code = texts.find((t) => t.text === 'EJ');
+      const name = texts.filter((t) => t.size === 42);
+      expect(name.length, source).toBeGreaterThanOrEqual(2);
+      expect(name.at(-1)?.text.endsWith('…')).toBe(true);
+      expect(name[0].y).toBeGreaterThan((code?.y ?? 0) + (code?.size ?? 0));
+      const sourceTop = texts.find((t) => t.text.startsWith('Fuente: '))?.y ?? 0;
+      expect((name.at(-1)?.y ?? 0) + 42).toBeLessThan(sourceTop - 24);
+    }
+  });
+
+  it('sin fuente no dibuja', () => {
+    const { ctx } = fakeCtx();
+    expect(() => paintLinkPreview(ctx, { ...LINE, source: ' ' })).toThrow(/fuente/);
+  });
+
+  it('si el trazado al centro dejaría el recuadro fuera de la geografía, corre el encuadre hacia adentro', () => {
+    // Trazado alto y angosto pegado al borde este de la geografía: centrado, el recuadro casi cuadrado se saldría.
+    const path = [
+      [-36.75, -72.83],
+      [-36.95, -72.84],
+    ] as const;
+    const { ctx } = fakeCtx();
+    const layout = paintLinkPreview(ctx, { ...LINE, path, geography: GEO });
+    expect(layout.map?.geography).toBe(true);
+    const [south, west, north, east] = layout.map?.bounds ?? [0, 0, 0, 0];
+    for (const [lat, lng] of path) {
       expect(lat).toBeGreaterThan(south);
       expect(lat).toBeLessThan(north);
       expect(lng).toBeGreaterThan(west);

@@ -3,6 +3,8 @@
 // y lee el globo, la ficha y la selección. Solo con el servidor de desarrollo
 // (toma Leaflet del módulo de Vite).
 
+import type { Page } from 'playwright';
+
 /** Código para addInitScript: instala window.__probe (Leaflet y el mapa se toman en init()). */
 export const MAP_PROBE_SCRIPT = `(() => {
   const settle = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -287,7 +289,46 @@ export const MAP_PROBE_SCRIPT = `(() => {
 
   function hides(since) { return (window.__hides || []).filter((h) => h.t >= since); }
   function now() { return Math.round(performance.now()); }
-  window.__probe = { hides, now, init, findTarget, vehiclePoint, pointFor, emptyPoint, outsidePoint, topAt, globe, sheet, selection, center, centerOn: (lat, lng, zoom) => centerOn([lat, lng], zoom) };
+  /** Deja lat,lng en la fracción (fx, fy) del contenedor, sin animación. */
+  async function placeAt(lat, lng, zoom, fx, fy) {
+    map.stop();
+    if (map._animatingZoom) await new Promise((r) => map.once('zoomend', r));
+    const size = map.getSize();
+    const p = map.project([lat, lng], zoom).subtract([size.x * (fx - 0.5), size.y * (fy - 0.5)]);
+    map.setView(map.unproject(p, zoom), zoom, { animate: false });
+    await settle(700);
+  }
+  /** Qué tapa un punto de la pantalla (null: el mapa, a la vista). */
+  function hiddenBy(el) {
+    if (!el) return 'fuera de la pantalla';
+    if (el.closest('.leaflet-tooltip-pane')) return null;
+    if (el.closest('[data-surface]')) return 'la ficha';
+    if (el.closest('[data-map-overlay]')) return 'la columna de arriba';
+    if (el.closest('[data-map-rail], .leaflet-control-container')) return 'los botones del mapa';
+    if (!el.closest('.leaflet-container')) return el.tagName.toLowerCase();
+    return null;
+  }
+  /** El globo (sus esquinas y su centro) y la micro: qué los tapa, si algo. */
+  function inView(vehicleId) {
+    const out = { globeVisible: false, globe: null, vehicle: null };
+    const el = document.querySelector('.leaflet-tooltip.map-tooltip-wrap');
+    if (globe().visible && el) {
+      out.globeVisible = true;
+      const r = el.getBoundingClientRect();
+      const points = [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]];
+      for (const [x, y] of points) {
+        const at = document.elementFromPoint(x, y);
+        if (at && at.closest('.leaflet-tooltip-pane')) continue;
+        out.globe = hiddenBy(at) ?? 'otra capa del mapa';
+        break;
+      }
+    }
+    const p = vehiclePoint(vehicleId);
+    out.vehicle = p ? hiddenBy(document.elementFromPoint(p.x, p.y)) : 'no se dibuja';
+    return out;
+  }
+
+  window.__probe = { hides, now, init, findTarget, vehiclePoint, pointFor, emptyPoint, outsidePoint, topAt, globe, sheet, selection, center, placeAt, inView, centerOn: (lat, lng, zoom) => centerOn([lat, lng], zoom) };
 })();`;
 
 export interface TargetSpec {
@@ -328,3 +369,39 @@ export interface Sheet {
 }
 
 export type Selection = Partial<Record<'route' | 'dir' | 'stop' | 'paradero' | 'terminal' | 'poi' | 'corredor' | 'proyecto' | 'panel', string>>;
+
+/** Qué tapa el globo y la micro (null: a la vista). */
+export interface InView {
+  globeVisible: boolean;
+  globe: string | null;
+  vehicle: string | null;
+}
+
+type Probe = {
+  hides(since: number): { t: number; stack: string }[];
+  now(): number;
+  init(): Promise<string>;
+  findTarget(spec: TargetSpec): Promise<Target | null>;
+  vehiclePoint(id: string): { x: number; y: number } | null;
+  pointFor(lat: number, lng: number): { x: number; y: number };
+  emptyPoint(): { x: number; y: number } | null;
+  outsidePoint(): { x: number; y: number } | null;
+  topAt(x: number, y: number): string;
+  globe(): Globe;
+  sheet(): Sheet | null;
+  selection(): Selection;
+  center(): { lat: number; lng: number; zoom: number };
+  centerOn(lat: number, lng: number, zoom: number): Promise<void>;
+  placeAt(lat: number, lng: number, zoom: number, fx: number, fy: number): Promise<void>;
+  inView(vehicleId: string): InView;
+};
+
+/** Llama una función de la sonda (MAP_PROBE_SCRIPT) dentro de la página. */
+export const probe = <K extends keyof Probe>(page: Page, name: K, ...a: Parameters<Probe[K]>) =>
+  page.evaluate(
+    ([n, rest]) => {
+      const p = (window as never as { __probe: Record<string, (...x: unknown[]) => unknown> }).__probe;
+      return p[n as string](...(rest as unknown[]));
+    },
+    [name, a] as const,
+  ) as Promise<Awaited<ReturnType<Probe[K]>>>;
