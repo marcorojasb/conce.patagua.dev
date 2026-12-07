@@ -17,6 +17,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
+import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import {
@@ -354,6 +355,16 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
           ))}
         </ul>
       </li>
+    </>
+  ),
+  health: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      {HEALTH_KINDS.map((kind) => (
+        <Row key={kind} swatch={<CircleMarkerSwatch style={healthMarkerStyle(kind)} />} data-legend-symbol={`health-${kind}`}>
+          {HEALTH_KIND_LABEL[kind]}
+        </Row>
+      ))}
     </>
   ),
   schools: ({ title }) => (

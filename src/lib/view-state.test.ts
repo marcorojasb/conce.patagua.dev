@@ -92,6 +92,7 @@ describe('parseView y serializeView', () => {
           cycleways: true,
           greenspace: true,
           schools: true,
+          health: true,
           corridors: true,
           recharge: true,
           future: true,
@@ -105,7 +106,7 @@ describe('parseView y serializeView', () => {
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
         // En el orden del panel Capas (map-layers.ts).
-        '&paraderos=1&terminales=1&corredores=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&pois=1&educacion=1&verdes=1' +
+        '&paraderos=1&terminales=1&corredores=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);

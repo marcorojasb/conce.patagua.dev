@@ -7,6 +7,7 @@ import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
+import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
@@ -76,6 +77,14 @@ function buildSources(): Source[] {
       count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${formatIsoDate(chileDate(new Date(BUSAPP_SOURCE.fetchedAt)))}`,
       link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
       license: 'Información pública del operador · sin licencia de datos declarada',
+    },
+    {
+      title: 'Minsal · establecimientos de salud',
+      detail:
+        `Capa "Salud": hospitales y clínicas, urgencias de atención primaria (SAPU y SAR) y atención primaria (CESFAM, CECOSF y postas rurales) en funcionamiento, del listado oficial de establecimientos de salud del Minsal (versión ${HEALTH_SOURCE.version}) que publica el geoportal de la IDE de Chile. Se revisa cada noche y toma la versión más reciente. Quedan fuera laboratorios, vacunatorios, diálisis, centros dentales y el hospital penitenciario: la capa es para saber adónde ir a atenderse.`,
+      count: `${HEALTH_PLACES.filter((p) => p.kind === 'hospital').length} hospitales y clínicas · ${HEALTH_PLACES.filter((p) => p.kind === 'urgency').length} urgencias · ${HEALTH_PLACES.filter((p) => p.kind === 'primary').length} de atención primaria`,
+      link: { href: HEALTH_SOURCE.catalog, label: 'minsal.cl · catálogo de geodatos' },
+      license: 'Información pública del Minsal · sin licencia de datos declarada en el servicio',
     },
     {
       title: 'Tramos futuros · proyectos con respaldo oficial',

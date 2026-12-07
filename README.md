@@ -12,7 +12,7 @@ Visor open source del transporte público del Gran Concepción, Chile: Biotrén,
 
 ## Qué se ve al entrar
 
-- `conce.patagua.dev` (`/`) — el visor: mapa Leaflet con capas conmutables (Biotrén, buses urbanos GTFS, terminales, ciclovías, áreas verdes, colegios, POIs, calidad del aire, puntos de recarga BusApp), "Mi ubicación" con los paraderos cercanos y un planificador de viajes.
+- `conce.patagua.dev` (`/`) — el visor: mapa Leaflet con capas conmutables (Biotrén, buses urbanos GTFS, terminales, ciclovías, áreas verdes, colegios, salud, POIs, calidad del aire, puntos de recarga BusApp), "Mi ubicación" con los paraderos cercanos y un planificador de viajes.
 - `conce.patagua.dev/wiki` — el wiki: un sitio de artículos con navegación lateral por secciones, buscable por índice, sin mapa. Cada artículo puede enlazar de vuelta a una vista específica del visor (ver "Wiki ↔ visor" más abajo).
 
 Son dos productos distintos que comparten build, estilos (Tailwind/shadcn) y despliegue, pero no comparten pantalla ni estado: no hay forma de tener el mapa y un artículo abiertos a la vez, son rutas separadas.
@@ -167,7 +167,8 @@ Los datasets en `src/data/*.generated.ts` no se escriben a mano: se generan a pa
 | `sync:interurban-routes` | Overpass | `interurban-routes.generated.ts` (trazados OSM de 201/401/411/421 digitalizados a mano; el visor ya no los usa ni `sync:osm` los regenera: esos servicios vienen del GTFS oficial) |
 | `sync:share-geography` | Overpass (costa, `natural=water`, ríos con nombre, límites comunales, lugares y bahías) | `share-geography.generated.ts`: el mapa de las piezas para compartir (mar armado con la costa, simplificado a 25–80 m). A mano, no en `sync:osm`: cambia poco y pesa unos 20 MB de Overpass; `--cache=<carpeta>` relee las respuestas |
 | `sync:busapp` | API pública del buscador de [mibusapp.cl](https://mibusapp.cl/puntos-de-atencion/) (centros de atención, comercios de recarga y montos de recarga) | `busapp-points.generated.ts` (sin nombres de locales; deja fuera los de otras regiones, corrige longitudes con el signo cambiado y junta los duplicados en el mismo punto; falla sin escribir si llegan menos de 100 comercios) |
-| `sync:all` | — | `sync:osm` + `sync:busapp` + `sync:gtfs` (todos los anteriores) |
+| `sync:health` | WFS del geoportal de la IDE de Chile: establecimientos de salud del Minsal, la versión más reciente (`EstablecimientosdesaluddeChile<año>`) | `health.generated.ts` (capa Salud: hospitales y clínicas, SAPU y SAR, CESFAM, CECOSF y postas rurales vigentes; falla sin escribir si llegan menos de 60) |
+| `sync:all` | — | `sync:osm` + `sync:busapp` + `sync:health` + `sync:gtfs` (todos los anteriores) |
 
 `sync:gtfs` (`scripts/sync-gtfs-official.ts`) no necesita credenciales ni binarios del sistema: descarga el zip oficial y lo lee en streaming con Node (`stop_times.txt` pesa ~300 MB descomprimido). Detalles:
 

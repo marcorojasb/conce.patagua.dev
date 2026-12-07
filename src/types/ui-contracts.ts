@@ -61,6 +61,8 @@ export interface MapLayersState {
   cycleways: boolean;
   greenspace: boolean;
   schools: boolean;
+  /** Hospitales, urgencias y atención primaria (Minsal). */
+  health: boolean;
   corridors: boolean;
   /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
   recharge: boolean;
@@ -191,7 +193,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future' | 'speeds';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'health' | 'recharge' | 'future' | 'speeds';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
