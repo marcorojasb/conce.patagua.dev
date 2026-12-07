@@ -214,6 +214,15 @@ export const ARTICLES: ArticleMeta[] = [
     updated: '2026-12-04',
     Component: lazy(() => import('./articles/sobre-este-wiki')),
   },
+  {
+    slug: 'editor-de-avisos',
+    title: 'Editor de avisos',
+    summary:
+      'Arma la pieza de aviso del manual para publicar en redes: título, líneas afectadas, vigencia y fuente, con vista previa en vivo, texto alternativo y descarga en PNG.',
+    section: 'metodologia',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/editor-de-avisos')),
+  },
 ];
 
 export function findArticle(slug: string): ArticleMeta | null {
@@ -227,3 +236,10 @@ export const SECTION_LABELS: Record<ArticleMeta['section'], string> = {
   fuentes: 'Fuentes y datos',
   metodologia: 'Sobre este wiki',
 };
+
+/**
+ * Partes del manual de normas gráficas, en el orden del índice: la portada
+ * (`sistema-grafico`) y cada `sistema-grafico-<tema>`. Una parte nueva entra
+ * sola a la edición impresa y al PDF (src/wiki/manual-print.tsx).
+ */
+export const MANUAL_PARTS = ARTICLES.filter((a) => a.slug === 'sistema-grafico' || a.slug.startsWith('sistema-grafico-'));

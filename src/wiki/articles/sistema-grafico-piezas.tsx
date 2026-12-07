@@ -302,6 +302,13 @@ export default function SistemaGraficoPiezas() {
             <li>Al pie, el enlace con el detalle y la fuente: quién lo anunció y cuándo.</li>
           </ol>
         </div>
+        <p>
+          Para armar uno, el{' '}
+          <a href="/wiki/editor-de-avisos" className={LINK}>
+            editor de avisos
+          </a>{' '}
+          lo dibuja mientras se llena y lo descarga en PNG, con su texto alternativo.
+        </p>
       </Section>
 
       <Section title="Pieza de un paradero">
@@ -366,7 +373,7 @@ export default function SistemaGraficoPiezas() {
         </blockquote>
       </Section>
 
-      <CollapsibleSection title="Cómo se arma una pieza en el código">
+      <CollapsibleSection title="Cómo se arma una pieza en el código" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             <code className="font-mono">paintShareCard(ctx, pieza, formato)</code> dibuja en un lienzo de{' '}

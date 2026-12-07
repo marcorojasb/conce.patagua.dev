@@ -13,6 +13,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { curatedRouteColor } from '@/data/route-identity';
 import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
+import { PrintEdition } from '@/wiki/print-edition';
 
 // Título de la sección que envuelve a una tabla: nombra su zona de desplazamiento.
 const SectionTitle = createContext<string | null>(null);
@@ -284,14 +285,19 @@ export function CollapsibleSection({
   title,
   children,
   defaultOpen = false,
+  printable = true,
 }: {
   title: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** `false` para notas de programación (rutas del repo, comandos): no van en la edición impresa. */
+  printable?: boolean;
 }) {
+  const printing = use(PrintEdition);
   // Controlled open: React's DetailsHTMLAttributes has `open` but not
   // `defaultOpen` in this TS lib version.
   const [open, setOpen] = useState(defaultOpen);
+  if (printing) return printable ? <Section title={title}>{children}</Section> : null;
   return (
     <details
       className="group rounded-md border bg-card open:pb-3"

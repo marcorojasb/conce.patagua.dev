@@ -37,6 +37,7 @@
     "sync:busapp": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-busapp-points.ts",
     "sync:all": "npm run sync:osm && npm run sync:busapp && npm run sync:gtfs",
     "brand:build": "node --experimental-strip-types --no-warnings scripts/build-brand.ts",
+    "manual:pdf": "node --experimental-strip-types --no-warnings scripts/build-manual-pdf.ts",
     "doctor": "react-doctor"
   },
   "dependencies": {
