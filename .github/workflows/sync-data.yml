@@ -91,6 +91,22 @@ jobs:
           echo "::warning title=GTFS DTPR::Falló el sync del GTFS oficial; solo se suben los demás datos."
           git checkout -- 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts
 
+      - name: Rebuild the network diagram
+        # El plano esquemático (/wiki/plano-red-gran-concepcion) cuenta sus tramos
+        # con el GTFS y nombra las estaciones del Biotrén con OSM. Si sus datos
+        # cambian, se rehace el afiche entero (el PNG y el PDF piden Chromium); si
+        # no, nada cambia. Si falla (una estación nueva sin lugar en el trazado),
+        # network-diagram.test.ts deja los datos en data/auto-sync.
+        continue-on-error: true
+        run: |
+          npm run diagram:build -- --svg
+          if git diff --quiet -- src/data/network-diagram.generated.ts public/plano; then
+            echo "El plano esquemático no cambia."
+          else
+            npx playwright install --with-deps --only-shell chromium
+            npm run diagram:build
+          fi
+
       - name: Detect changes
         id: diff
         # Los scripts de OSM reescriben la fecha de la cabecera en cada corrida.
@@ -104,12 +120,12 @@ jobs:
               git checkout -- "$f"
             fi
           done
-          if [ -z "$(git status --porcelain -- src/data)" ]; then
+          if [ -z "$(git status --porcelain -- src/data public/plano)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Sin cambios en los datos." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git add -A -- src/data
+            git add -A -- src/data public/plano
             {
               echo '```'
               git diff --cached --stat
