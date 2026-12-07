@@ -17,11 +17,8 @@ import {
   BIOTREN_BENDS,
   BIOTREN_STATIONS,
   DIAGRAM_NODES,
-  DIAGRAM_SIZE,
-  DIAGRAM_UNIT,
   EDGE_BENDS,
   BIOTREN_BADGES,
-  BOTTOM,
   BRIDGE_KEY,
   INTERCHANGES,
   LANDMARKS,
@@ -29,17 +26,39 @@ import {
   MIN_CORRIDOR_ROUTES,
   NORTH_ARROW,
   STATION_LABEL_TEXT,
-  TOP,
   STREET_LABELS,
   WATER,
   type GridPoint,
-  type LabelSide,
 } from '../data/network-diagram-layout.ts';
-import { readableTextOn } from '../lib/utils.ts';
-import { BRAND_COLORS } from './isotipo.ts';
-import { isotipoParts, logotipoLayout } from './logo.ts';
+import {
+  DIAGRAM_MIN_TEXT,
+  H,
+  INK,
+  MUTED,
+  PAPER,
+  SANS,
+  U,
+  W,
+  activeScene,
+  badge,
+  captureScene,
+  esc,
+  fmt,
+  northArrow,
+  offsetPolyline,
+  pathOf,
+  posterFooter,
+  posterHeader,
+  sideLabel,
+  text,
+  textWidth,
+  type DiagramBox,
+  type DiagramScene,
+  type DiagramStroke,
+  type Segment,
+  type TextOptions,
+} from './diagram-kit.ts';
 import { SHARE_MAP_COLORS } from './share-card.ts';
-import { WORDMARK_CONCE, WORDMARK_DOMAIN } from './wordmark.ts';
 import { DIAGRAM_VIEWS, diagramFiles, type DiagramView } from './network-diagram-files.ts';
 
 export { DIAGRAM_VIEWS, diagramFiles, type DiagramView };
@@ -62,15 +81,7 @@ export interface NetworkDiagramData {
   biotren: { L1: readonly string[]; L2: readonly string[] };
 }
 
-const U = DIAGRAM_UNIT;
-const { width: W, height: H } = DIAGRAM_SIZE;
-const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
-const INK = BRAND_COLORS.tinta;
-const PAPER = BRAND_COLORS.papel;
-const MUTED = '#52525b';
-/** Texto más chico del afiche, en puntos: a 820 px de ancho en pantalla son 11 px. */
-export const DIAGRAM_MIN_TEXT = 16;
+export { DIAGRAM_MIN_TEXT, type DiagramBox, type DiagramStroke };
 
 /** Subtítulo de cada afiche, bajo el título (DIAGRAM_VIEWS). */
 const SUBTITLES: Record<DiagramView, string> = {
@@ -143,8 +154,6 @@ function networkColor(codes: readonly string[]): string {
   return INTERURBAN_IDENTITY[codes[0]] ?? MUTED;
 }
 
-const fmt = (n: number) => String(Math.round(n * 100) / 100);
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const at = (p: GridPoint): [number, number] => [p[0] * U, p[1] * U];
 
 const NODE_BY_ID = new Map(DIAGRAM_NODES.map((n) => [n.id, n]));
@@ -197,73 +206,7 @@ export function biotrenGridPoints(stations: readonly string[]): GridPoint[] {
   return points;
 }
 
-const pathOf = (points: ReadonlyArray<readonly [number, number]>) =>
-  points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${fmt(x)} ${fmt(y)}`).join('');
 
-interface Segment {
-  from: [number, number];
-  to: [number, number];
-  offset: number;
-}
-
-/**
- * Línea paralela a una serie de segmentos, cada uno corrido `offset` puntos a
- * su izquierda: las esquinas se juntan en la intersección; si dos segmentos
- * seguidos van en la misma dirección con distinto corrimiento, la línea da un
- * salto que tapa el disco del lugar.
- */
-function offsetPolyline(segments: Segment[]): Array<[number, number]> {
-  const shifted = segments.map(({ from, to, offset }) => {
-    const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-    const nx = -(to[1] - from[1]) / len;
-    const ny = (to[0] - from[0]) / len;
-    return {
-      a: [from[0] + nx * offset, from[1] + ny * offset] as [number, number],
-      b: [to[0] + nx * offset, to[1] + ny * offset] as [number, number],
-      d: [(to[0] - from[0]) / len, (to[1] - from[1]) / len] as [number, number],
-    };
-  });
-  const out: Array<[number, number]> = [shifted[0].a];
-  for (let i = 1; i < shifted.length; i++) {
-    const p = shifted[i - 1];
-    const q = shifted[i];
-    const cross = p.d[0] * q.d[1] - p.d[1] * q.d[0];
-    if (Math.abs(cross) < 1e-9) {
-      if (Math.hypot(p.b[0] - q.a[0], p.b[1] - q.a[1]) > 0.01) out.push(p.b, q.a);
-      continue;
-    }
-    const t = ((q.a[0] - p.a[0]) * q.d[1] - (q.a[1] - p.a[1]) * q.d[0]) / cross;
-    out.push([p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t]);
-  }
-  out.push(shifted[shifted.length - 1].b);
-  return out;
-}
-
-// --- Escena: lo que se dibuja, para revisar choques (network-diagram.test.ts) ---
-
-export interface DiagramBox {
-  text: string;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-export interface DiagramStroke {
-  what: string;
-  points: Array<[number, number]>;
-  width: number;
-}
-
-interface Scene {
-  labels: DiagramBox[];
-  strokes: DiagramStroke[];
-  discs: Array<{ what: string; at: [number, number]; r: number }>;
-  /** Borde de abajo de la leyenda: el pie no la puede tapar. */
-  legendBottom: number;
-}
-
-let scene: Scene | null = null;
 
 const AREAS = DIAGRAM_NODES.filter((n) => n.area).map((n) => n.area!.rect.map((v) => v * U) as [number, number, number, number]);
 
@@ -308,93 +251,18 @@ function outsideAreas(points: Array<[number, number]>): Array<Array<[number, num
   return pieces;
 }
 
+/** Borde de abajo de la leyenda, para la prueba que revisa que el pie no la tape. */
+function setLegendBottom(y: number) {
+  const scene = activeScene();
+  if (scene) scene.legendBottom = y;
+}
+
 function pushStroke(what: string, points: Array<[number, number]>, width: number) {
+  const scene = activeScene();
   if (!scene) return;
   for (const piece of outsideAreas(points)) scene.strokes.push({ what, points: piece, width });
 }
 
-// --- Texto -------------------------------------------------------------------
-
-/** Ancho aproximado de un texto en Inter (sin medir: el SVG se arma sin DOM). */
-function textWidth(text: string, size: number, weight = 400): number {
-  let em = 0;
-  for (const ch of text) {
-    if (ch === ' ') em += 0.26;
-    else if ('iljíI.,:;\'|!'.includes(ch)) em += 0.27;
-    else if ('mwMWÑ'.includes(ch)) em += 0.84;
-    else if (ch >= 'A' && ch <= 'Z') em += 0.68;
-    else if (/\d/.test(ch)) em += 0.6;
-    else em += 0.56;
-  }
-  return em * size * (weight >= 600 ? 1.05 : 1);
-}
-
-interface TextOptions {
-  size: number;
-  weight?: number;
-  fill?: string;
-  anchor?: 'start' | 'middle' | 'end';
-  italic?: boolean;
-  family?: string;
-  rotate?: number;
-  /** Halo del color del fondo detrás de las letras. */
-  halo?: string;
-}
-
-function text(x: number, y: number, content: string, o: TextOptions): string {
-  const lines = content.split('\n');
-  const lh = o.size * 1.15;
-  const attrs = [
-    `x="${fmt(x)}"`,
-    `y="${fmt(y)}"`,
-    `font-size="${o.size}"`,
-    o.weight && o.weight !== 400 ? `font-weight="${o.weight}"` : '',
-    o.italic ? 'font-style="italic"' : '',
-    o.anchor && o.anchor !== 'start' ? `text-anchor="${o.anchor}"` : '',
-    `fill="${o.fill ?? INK}"`,
-    o.family ? `font-family='${o.family}'` : '',
-    o.rotate ? `transform="rotate(${o.rotate} ${fmt(x)} ${fmt(y)})"` : '',
-    o.halo ? `stroke="${o.halo}" stroke-width="${fmt(o.size * 0.28)}" stroke-linejoin="round" paint-order="stroke"` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  if (scene && o.halo && !o.rotate) {
-    // Una caja por línea: un rótulo de dos líneas desiguales no ocupa el rectángulo entero.
-    lines.forEach((line, i) => {
-      const w = textWidth(line, o.size, o.weight);
-      const x0 = o.anchor === 'middle' ? x - w / 2 : o.anchor === 'end' ? x - w : x;
-      const base = y + lh * i;
-      scene?.labels.push({ text: content, x0, y0: base - o.size * 0.74, x1: x0 + w, y1: base + o.size * 0.22 });
-    });
-  }
-  if (scene && o.halo && o.rotate) {
-    // Un rótulo girado (nombre de calle) entra como un trazo del ancho de la letra, a lo largo de su línea.
-    const w = textWidth(content, o.size, o.weight);
-    const r = (o.rotate * Math.PI) / 180;
-    const [ux, uy] = [Math.cos(r), Math.sin(r)];
-    const start = o.anchor === 'middle' ? -w / 2 : o.anchor === 'end' ? -w : 0;
-    const [cx, cy] = [x + Math.sin(r) * o.size * 0.26, y - Math.cos(r) * o.size * 0.26];
-    const points: Array<[number, number]> = [start, start + w].map((d) => [cx + ux * d, cy + uy * d]);
-    scene.strokes.push({ what: `rótulo ${content}`, points, width: o.size });
-  }
-  if (lines.length === 1) return `<text ${attrs}>${esc(content)}</text>`;
-  return `<text ${attrs}>${lines.map((l, i) => `<tspan x="${fmt(x)}" dy="${i === 0 ? 0 : fmt(lh)}">${esc(l)}</tspan>`).join('')}</text>`;
-}
-
-/** Rótulo junto a un punto, del lado pedido; el texto de varias líneas crece hacia afuera. */
-function sideLabel(p: [number, number], side: LabelSide, content: string, gap: number, o: TextOptions): string {
-  const lines = content.split('\n').length;
-  const lh = o.size * 1.15;
-  const block = o.size * 0.72 + lh * (lines - 1);
-  const dx = side.includes('e') ? gap : side.includes('w') ? -gap : 0;
-  const anchor = side.includes('e') ? 'start' : side.includes('w') ? 'end' : 'middle';
-  let top: number;
-  if (side === 'n' || side === 'ne' || side === 'nw') top = p[1] - gap - block;
-  else if (side === 's' || side === 'se' || side === 'sw') top = p[1] + gap;
-  else top = p[1] - block / 2;
-  const diag = side.length === 2 ? gap * 0.3 : 0;
-  return text(p[0] + dx - (side.includes('w') ? diag : -diag) * (side.length === 2 ? 1 : 0), top + o.size * 0.72, content, { ...o, anchor });
-}
 
 // --- Piezas ------------------------------------------------------------------
 
@@ -433,7 +301,7 @@ function areasSvg(nodes: Set<string>): string {
     .map((n) => {
       const [x0, y0, x1, y1] = n.area!.rect.map((v) => v * U);
       const corners: Array<[number, number]> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
-      scene?.strokes.push({ what: `borde ${n.id}`, points: corners, width: 2.5 });
+      activeScene()?.strokes.push({ what: `borde ${n.id}`, points: corners, width: 2.5 });
       const streets = n.area!.streets.map((st) => {
         const [x, y] = at(st.xy);
         return text(x, y, st.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
@@ -456,7 +324,7 @@ function bridgeMarkersSvg(): string {
   return WATER.bridges
     .map((b, i) => {
       const [x, y] = at(b.marker);
-      scene?.discs.push({ what: `puente ${b.name}`, at: [x, y], r: BRIDGE_MARKER_R });
+      activeScene()?.discs.push({ what: `puente ${b.name}`, at: [x, y], r: BRIDGE_MARKER_R });
       return bridgeMarker(x, y, i + 1);
     })
     .join('');
@@ -567,7 +435,7 @@ function biotrenSvg(data: NetworkDiagramData): string {
   return (['L1', 'L2'] as const)
     .map((line) => {
       const points = biotrenGridPoints(data.biotren[line]).map(at);
-      scene?.strokes.push({ what: `Biotrén ${line}`, points, width: BIOTREN_WIDTH });
+      activeScene()?.strokes.push({ what: `Biotrén ${line}`, points, width: BIOTREN_WIDTH });
       return `<path d="${pathOf(points)}" fill="none" stroke="${BIOTREN_IDENTITY[line]}" stroke-width="${BIOTREN_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>`;
     })
     .join('');
@@ -618,7 +486,7 @@ function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
       labels.push(text(x, y, n.name, { ...placeStyle(n.id), anchor: 'middle' }));
       continue;
     }
-    scene?.discs.push({ what: n.id, at: p, r: 7.75 });
+    activeScene()?.discs.push({ what: n.id, at: p, r: 7.75 });
     discs.push(`<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="6.5" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>`);
     if (merged.has(n.id)) continue;
     if (n.labelAt) {
@@ -645,7 +513,7 @@ function stationsSvg(data: NetworkDiagramData): string {
       const s = station(name);
       const p = at(s.xy);
       const shared = data.biotren.L1.includes(name) && data.biotren.L2.includes(name);
-      scene?.discs.push({ what: name, at: p, r: shared ? 10 : 6.25 });
+      activeScene()?.discs.push({ what: name, at: p, r: shared ? 10 : 6.25 });
       discs.push(
         shared
           ? `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="8.5" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`
@@ -689,40 +557,9 @@ function streetLabelsSvg(data: NetworkDiagramData): string {
 }
 
 /** Insignia de un código, como la del visor: color de la línea y texto en mono. */
-function badge(x: number, y: number, code: string, color: string, size = DIAGRAM_MIN_TEXT): { svg: string; width: number } {
-  const w = code.length * size * 0.6 + size * 0.9;
-  const h = size * 1.45;
-  return {
-    width: w,
-    svg:
-      `<rect x="${fmt(x)}" y="${fmt(y - h / 2)}" width="${fmt(w)}" height="${fmt(h)}" rx="${fmt(h * 0.28)}" fill="${color}"/>` +
-      text(x + w / 2, y + size * 0.36, code, { size, weight: 500, fill: readableTextOn(color), anchor: 'middle', family: MONO }),
-  };
-}
 
 function header(): string {
-  const x0 = 3 * U;
-  const l = logotipoLayout({ tone: 'positivo', domain: true });
-  const h = 30;
-  const sc = h / l.height;
-  const lx = W - x0 - l.width * sc;
-  const ly = 30;
-  const iso = isotipoParts('positivo')
-    .map((p) => `<path fill="${p.fill}" d="${p.d}"/>`)
-    .join('');
-  const logo =
-    `<g transform="translate(${fmt(lx)} ${fmt(ly - l.top * sc)}) scale(${fmt(sc)})">` +
-    `<g transform="translate(${fmt(l.iso.x)} ${fmt(l.iso.y)}) scale(${fmt(l.iso.scale)})">${iso}</g>` +
-    `<path fill="${l.ink}" transform="translate(${fmt(l.textX)} 0)" d="${WORDMARK_CONCE.d}"/>` +
-    `<path fill="${l.muted}" transform="translate(${fmt(l.textX + WORDMARK_CONCE.width)} 0)" d="${WORDMARK_DOMAIN.d}"/>` +
-    '</g>';
-  return (
-    `<rect width="${W}" height="${fmt(TOP * U)}" fill="${PAPER}"/>` +
-    text(x0, 54, DIAGRAM_VIEWS[view].title, { size: 36, weight: 700 }) +
-    text(x0, 128, SUBTITLES[view], { size: 19, fill: MUTED }) +
-    logo +
-    text(W - x0, ly + h + 26, 'Visor ciudadano', { size: 18, fill: MUTED, anchor: 'end' })
-  );
+  return posterHeader(DIAGRAM_VIEWS[view].title, SUBTITLES[view]);
 }
 
 /** Muestra de un tubo de corredor, de `len` puntos. */
@@ -797,7 +634,7 @@ function legendSvg(data: NetworkDiagramData): string {
   }
 
   if (!showsInterurban()) {
-    if (scene) scene.legendBottom = y - row * 1.6 + DIAGRAM_MIN_TEXT * 0.3;
+    setLegendBottom(y - row * 1.6 + DIAGRAM_MIN_TEXT * 0.3);
     return parts.join('');
   }
   heading('Interurbanos');
@@ -823,7 +660,7 @@ function legendSvg(data: NetworkDiagramData): string {
     place();
     y += row * 1.25;
   }
-  if (scene) scene.legendBottom = y - row * 1.25 + DIAGRAM_MIN_TEXT * 0.3;
+  setLegendBottom(y - row * 1.25 + DIAGRAM_MIN_TEXT * 0.3);
   return parts.join('');
 }
 
@@ -852,12 +689,7 @@ function footerText(data: NetworkDiagramData, version: string): string {
 function footer(data: NetworkDiagramData): string {
   const s = data.source;
   const version = s.feedVersion.replace(/\D+/g, '').replace(/(\d{4})(\d{2})(\d{2})/, '$3-$2-$1');
-  const y = (BOTTOM + 2) * U;
-  return (
-    `<rect y="${fmt(BOTTOM * U)}" width="${W}" height="${fmt(H - BOTTOM * U)}" fill="${PAPER}"/>` +
-    `<path d="M${3 * U} ${fmt(BOTTOM * U + 4)}H${W - 3 * U}" stroke="#e4e4e7" stroke-width="1.5"/>` +
-    text(3 * U, y, footerText(data, version), { size: DIAGRAM_MIN_TEXT, fill: MUTED })
-  );
+  return posterFooter(footerText(data, version));
 }
 
 function landmarksSvg(nodes: Set<string>): string {
@@ -870,12 +702,7 @@ function landmarksSvg(nodes: Set<string>): string {
 /** Flecha del norte: el plano es esquemático, pero el norte va arriba. */
 function northArrowSvg(): string {
   const [x, y] = at(NORTH_ARROW);
-  const h = 1.6 * U;
-  return (
-    `<g aria-hidden="true"><path d="M${fmt(x)} ${fmt(y - h / 2)}L${fmt(x + 7)} ${fmt(y + h / 2)}L${fmt(x)} ${fmt(y + h / 2 - 6)}L${fmt(x - 7)} ${fmt(y + h / 2)}Z" fill="${MUTED}"/>` +
-    text(x, y - h / 2 - 6, 'N', { size: DIAGRAM_MIN_TEXT, weight: 700, fill: MUTED, anchor: 'middle' }) +
-    '</g>'
-  );
+  return northArrow(x, y);
 }
 
 /** Insignias de los códigos que terminan en cada lugar, bajo su rótulo. */
@@ -894,7 +721,7 @@ function terminiSvg(data: NetworkDiagramData): string {
       t.codes.forEach((code, i) => {
         const b = badge(x, y, code, INTERURBAN_IDENTITY[code] ?? MUTED);
         out.push(b.svg);
-        scene?.labels.push({ text: code, x0: x, y0: y - 12, x1: x + b.width, y1: y + 12 });
+        activeScene()?.labels.push({ text: code, x0: x, y0: y - 12, x1: x + b.width, y1: y + 12 });
         x += widths[i] + 5;
       });
     }
@@ -928,14 +755,8 @@ export function networkDiagramAlt(data: NetworkDiagramData, v: DiagramView = 're
 }
 
 /** Lo dibujado con su geometría: rótulos, trazos y discos (para las pruebas). */
-export function networkDiagramScene(data: NetworkDiagramData, v: DiagramView = 'red'): Scene {
-  scene = { labels: [], strokes: [], discs: [], legendBottom: 0 };
-  try {
-    networkDiagramSvg(data, v);
-    return scene;
-  } finally {
-    scene = null;
-  }
+export function networkDiagramScene(data: NetworkDiagramData, v: DiagramView = 'red'): DiagramScene {
+  return captureScene(() => networkDiagramSvg(data, v));
 }
 
 export function networkDiagramSvg(all: NetworkDiagramData, v: DiagramView = 'red'): string {

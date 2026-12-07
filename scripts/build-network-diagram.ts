@@ -33,6 +33,7 @@ register(
     }`)}`,
 );
 const { DIAGRAM_VIEWS, diagramFiles, networkDiagramSvg } = await import('../src/brand/network-diagram.ts');
+const { ruralDiagramSvg } = await import('../src/brand/rural-diagram.ts');
 type View = keyof typeof DIAGRAM_VIEWS;
 const VIEWS = Object.keys(DIAGRAM_VIEWS) as View[];
 
@@ -74,9 +75,11 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = ${JSON.stringify(data, null, 
 
 // Un afiche por vista: la red entera y uno por medio de transporte.
 mkdirSync(dirname(publicPath(diagramFiles('red').svg)), { recursive: true });
-const svgs = new Map(VIEWS.map((v) => [v, networkDiagramSvg(data, v) + '\n']));
+// Los planos de la red y, aparte, el de los buses rurales (su propio trazado, con los datos de rural-services.ts).
+const svgs = new Map<View | 'rurales', string>(VIEWS.map((v) => [v, networkDiagramSvg(data, v) + '\n']));
+svgs.set('rurales', ruralDiagramSvg() + '\n');
 for (const [v, svg] of svgs) writeFileSync(publicPath(diagramFiles(v).svg), svg);
-console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${VIEWS.map((v) => diagramFiles(v).svg).join(', ')}`);
+console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${[...svgs.keys()].map((v) => diagramFiles(v).svg).join(', ')}`);
 
 if (!process.argv.includes('--svg')) {
   const require = createRequire(import.meta.url);
