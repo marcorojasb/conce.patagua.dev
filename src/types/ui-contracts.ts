@@ -209,6 +209,12 @@ export interface MapFocus {
   routeIds: readonly string[];
   /** Con un solo recorrido y un sentido elegido: solo ese trazado, sus paradas y sus micros. */
   directionId: DirectionId | null;
+  /**
+   * Recorridos de contexto: los que pasan por el paradero abierto cuando
+   * ninguno está en tu mapa. Trazado fino, sin paradas ni micros, y sin
+   * atenuar el resto (no son foco).
+   */
+  context?: readonly string[];
 }
 
 export interface ConceMapProps {

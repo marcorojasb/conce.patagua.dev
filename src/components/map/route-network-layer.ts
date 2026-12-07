@@ -199,6 +199,9 @@ export class RouteNetworkLayer {
     this.paintRank.set(route.id, ++this.paintSeq);
     const entry: RouteEntry = { route, color, casing, line, state, stopIds: [] };
     this.routes.set(route.id, entry);
+    // Uno de contexto va sin paradas: con las 48 líneas de un paradero céntrico
+    // serían miles de puntos para una referencia.
+    if (state.context) return;
     for (const stop of stopsFor(route, state.directionId)) this.acquireStop(stop, route);
     entry.stopIds = stopsFor(route, state.directionId).map((s) => s.id);
   }

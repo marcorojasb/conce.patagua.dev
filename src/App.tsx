@@ -102,8 +102,12 @@ export default function App() {
     if (shownSelection?.kind === 'route') return { routeIds: [shownSelection.id], directionId: shownSelection.dir };
     if (shownSelection?.kind === 'stop') {
       const network = new Set(networkIds);
-      const routeIds = (findStop(shownSelection.id)?.routes ?? []).filter((id) => network.has(id));
-      return routeIds.length > 0 ? { routeIds, directionId: null } : null;
+      const serving = findStop(shownSelection.id)?.routes ?? [];
+      const routeIds = serving.filter((id) => network.has(id));
+      if (routeIds.length > 0) return { routeIds, directionId: null };
+      // Ninguna de sus líneas está en tu mapa: se dibujan finas, para que el
+      // paradero no quede como un punto entre calles vacías.
+      return serving.length > 0 ? { routeIds: [], directionId: null, context: serving } : null;
     }
     return null;
   }, [shownSelection, networkIds, routesVersion]);
