@@ -89,4 +89,6 @@ export const DATA = {
   plannerNext: '[data-planner-next]',
   plannerOpposite: '[data-planner-opposite]',
   vehicleCanvas: 'canvas.vehicle-canvas',
+  /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
+  keepInView: '[data-keep-in-view]',
 } as const;

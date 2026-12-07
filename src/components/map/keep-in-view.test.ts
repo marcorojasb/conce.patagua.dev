@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
-import { attachKeepInView, freeArea, revealShift, type Box } from '@/components/map/keep-in-view';
+import { attachKeepInView, freeArea, KEEP_IN_VIEW_ATTR, revealShift, type Box } from '@/components/map/keep-in-view';
 import { initMapTooltip } from '@/components/map/map-tooltip';
 
 const MAP: Box = { left: 0, top: 0, right: 390, bottom: 796 };
@@ -58,7 +58,7 @@ describe('attachKeepInView', () => {
     ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 
   /** Un mapa de teléfono (390 × 796) con la hoja abierta desde y = 300. */
-  function setup() {
+  function setup({ reduceMotion = true } = {}) {
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16));
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
     const container = document.createElement('div');
@@ -75,7 +75,7 @@ describe('attachKeepInView', () => {
     sheet.getBoundingClientRect = () => rect(8, 300, 374, 490);
     document.body.append(sheet);
     const panBy = vi.spyOn(map, 'panBy');
-    const keeper = attachKeepInView(map, () => true);
+    const keeper = attachKeepInView(map, () => reduceMotion);
     cleanup.push(() => {
       keeper.detach();
       map.remove();
@@ -87,7 +87,8 @@ describe('attachKeepInView', () => {
       Object.defineProperty(e, 'pointerType', { value: pointerType });
       container.dispatchEvent(e);
     };
-    return { keeper, panBy, down, sheet };
+    const mark = () => container.getAttribute(KEEP_IN_VIEW_ATTR);
+    return { keeper, panBy, down, sheet, map, mark };
   }
 
   const settle = () => new Promise((r) => setTimeout(r, 400));
@@ -143,11 +144,39 @@ describe('attachKeepInView', () => {
   });
 
   it('un toque nuevo mientras la ficha se acomoda gana', async () => {
-    const { keeper, panBy, down } = setup();
+    const { keeper, panBy, down, mark } = setup();
     down(200, 600);
     keeper.selected();
     down(100, 100);
+    expect(mark()).toBeNull();
     await settle();
     expect(panBy).not.toHaveBeenCalled();
+  });
+
+  it('marca el mapa mientras espera la ficha y hasta que termina de correrse', async () => {
+    const { keeper, panBy, down, map, mark } = setup({ reduceMotion: false });
+    down(200, 600);
+    keeper.selected();
+    expect(mark()).toBe('pending');
+    const moved = new Promise((r) => map.once('moveend', r));
+    await vi.waitFor(() => expect(panBy).toHaveBeenCalledTimes(1));
+    expect(mark()).toBe('panning');
+    await moved;
+    expect(mark()).toBeNull();
+  });
+
+  it('sin correr el mapa (o sin animación) la marca se va al terminar', async () => {
+    const { keeper, panBy, down, mark } = setup();
+    down(200, 200);
+    keeper.selected();
+    expect(mark()).toBe('pending');
+    await settle();
+    expect(panBy).not.toHaveBeenCalled();
+    expect(mark()).toBeNull();
+    down(200, 600);
+    keeper.selected();
+    await settle();
+    expect(panBy).toHaveBeenCalledTimes(1);
+    expect(mark()).toBeNull();
   });
 });
