@@ -62,7 +62,7 @@ export function WikiSearch({
           enterKeyHint="search"
           className={cn(
             'pr-9 [&::-webkit-search-cancel-button]:hidden',
-            large ? 'h-12 rounded-lg pl-10 text-base md:h-12' : 'pl-9',
+            large ? 'h-12 rounded-lg bg-background pl-10 text-base md:h-12' : 'pl-9',
           )}
         />
         {searching && (
