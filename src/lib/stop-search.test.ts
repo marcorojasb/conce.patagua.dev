@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { searchStops, searchWords, stopLineCodes } from './stop-search';
+import type { Route } from '@/types/transport';
+
+const STOPS = [
+  { name: 'Freire esq Anibal Pinto' },
+  { name: "O'Higgins esq. Salas" },
+  { name: 'Av. Collao esq Chiloe' },
+  { name: 'Bdo O Higgins esq La Plaza' },
+  { name: 'Plaza de Armas (Entre San Martín y Barros Arana)' },
+  { name: 'Mall Plaza Trebol hacia el Norte (Paradero Sur)' },
+];
+
+const names = (query: string) => searchStops(STOPS, query).map((s) => s.name);
+
+describe('searchWords', () => {
+  it('quita tildes, signos y mayúsculas y junta el apóstrofo', () => {
+    expect(searchWords("O'Higgins esq. Salas")).toEqual(['ohiggins', 'esq', 'salas']);
+    expect(searchWords('Martín')).toEqual(['martin']);
+  });
+
+  it('lleva las palabras largas a la abreviatura del GTFS', () => {
+    expect(searchWords('Avenida Collao esquina Chiloé')).toEqual(['av', 'collao', 'esq', 'chiloe']);
+  });
+});
+
+describe('searchStops', () => {
+  it('encuentra O’Higgins escrito sin apóstrofo', () => {
+    expect(names('ohiggins')).toEqual(["O'Higgins esq. Salas"]);
+  });
+
+  it('acepta las palabras en cualquier orden', () => {
+    expect(names("salas o'higgins")).toEqual(["O'Higgins esq. Salas"]);
+    expect(names('chiloe collao')).toEqual(['Av. Collao esq Chiloe']);
+  });
+
+  it('acepta «esquina» y «avenida» completas', () => {
+    expect(names('avenida collao esquina chiloe')).toEqual(['Av. Collao esq Chiloe']);
+  });
+
+  it('pone primero lo buscado seguido y al comienzo de una palabra', () => {
+    expect(names('plaza')).toEqual([
+      'Plaza de Armas (Entre San Martín y Barros Arana)',
+      'Bdo O Higgins esq La Plaza',
+      'Mall Plaza Trebol hacia el Norte (Paradero Sur)',
+    ]);
+  });
+
+  it('pide todas las palabras', () => {
+    expect(names('plaza armas')).toEqual(['Plaza de Armas (Entre San Martín y Barros Arana)']);
+    expect(names('plaza zzz')).toEqual([]);
+  });
+
+  it('no devuelve nada sin palabras', () => {
+    expect(names('  ·  ')).toEqual([]);
+  });
+});
+
+describe('stopLineCodes', () => {
+  const direction = (directionId: 0 | 1, variant: string, stopIds: string[]) =>
+    ({ directionId, variant, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<Route['directions']>[number];
+  const route10 = { code: '10AN', directions: [direction(0, '10A', ['norte', 'cabecera']), direction(1, '10N', ['sur', 'cabecera'])] };
+  const route30 = { code: '30QE', directions: [direction(0, '30Q', ['norte']), direction(1, '30E', ['sur'])] };
+
+  it('da el letrero del sentido que se detiene: distingue las dos veredas', () => {
+    expect(stopLineCodes('norte', [route10, route30])).toEqual(['10A', '30Q']);
+    expect(stopLineCodes('sur', [route10, route30])).toEqual(['10N', '30E']);
+  });
+
+  it('da el de la línea si se detienen los dos sentidos o no cargaron', () => {
+    expect(stopLineCodes('cabecera', [route10])).toEqual(['10A/N']);
+    expect(stopLineCodes('norte', [{ code: '201', directions: undefined }])).toEqual(['201']);
+  });
+});

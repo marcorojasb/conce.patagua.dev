@@ -1,9 +1,10 @@
 import { Clock, Crosshair, EyeOff, Github, Plus, Share2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { RouteBadge } from '@/components/route-badge';
+import { useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -106,13 +107,7 @@ export function RouteDetailSheet({
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
       actions={<RouteActions membership={membership} onFocusRoute={onFocusRoute} />}
     >
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          if (isRouteTab(value)) onTabChange(value);
-        }}
-        className="flex h-full min-h-0 flex-col px-5 pb-5 pt-4"
-      >
+      <SheetTabs value={tab} onValueChange={onTabChange}>
         {/* Zona fija: con la pestaña desplazada lleva un borde abajo (data-scrolled,
             de FloatingInfoPanel), justo donde se corta el contenido. */}
         <div
@@ -174,13 +169,49 @@ export function RouteDetailSheet({
             />
           </ScrollArea>
         </TabsContent>
-      </Tabs>
+      </SheetTabs>
       {shareCard && (
         <Suspense fallback={null}>
           <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
         </Suspense>
       )}
     </FloatingInfoPanel>
+  );
+}
+
+/**
+ * Pestañas de la ficha. En el teléfono, cambiar de pestaña (tocándola o desde
+ * «Sentidos» en Info) sube la hoja si el contenido no se vería: a media altura
+ * el encabezado, las pestañas y el sentido la llenan y el cambio no se notaba.
+ */
+function SheetTabs({
+  value,
+  onValueChange,
+  children,
+}: {
+  value: RouteTab;
+  onValueChange: (tab: RouteTab) => void;
+  children: ReactNode;
+}) {
+  const { reveal } = useSheet();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shownTab = useRef(value);
+  useEffect(() => {
+    if (shownTab.current === value) return;
+    shownTab.current = value;
+    reveal(rootRef.current?.querySelector('[role="tabpanel"][data-state="active"]') ?? null);
+  }, [value, reveal]);
+  return (
+    <Tabs
+      ref={rootRef}
+      value={value}
+      onValueChange={(next) => {
+        if (isRouteTab(next)) onValueChange(next);
+      }}
+      className="flex h-full min-h-0 flex-col px-5 pb-5 pt-4"
+    >
+      {children}
+    </Tabs>
   );
 }
 
