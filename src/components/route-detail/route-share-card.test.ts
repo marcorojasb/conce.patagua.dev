@@ -99,7 +99,7 @@ describe('vista previa del enlace de un recorrido', () => {
   it('título, descripción con sentidos y cifras, y texto alternativo', () => {
     const preview = routeLinkPreview(routeOf('30QE'), NOW);
     expect(preview.key).toBe('30QE');
-    expect(preview.title).toBe(`Línea ${routePillCode(routeOf('30QE'))} · ${preview.card.name}`);
+    expect(preview.title).toBe(`Línea ${routePillCode(routeOf('30QE'))} Ruta Las Playas · ${preview.card.name}`);
     expect(preview.description).toMatch(/^30[QE] hacia [^;]+; 30[QE] hacia .+\. Tarifa adulto: \$580 · Paraderos: \d+ · Largo: [\d,]+ km\. /);
     expect(preview.alt).toContain(preview.title);
     // La imagen no dibuja la tarifa: la fuente cita solo el trazado.
