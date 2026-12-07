@@ -997,6 +997,37 @@ step('S13b fuente en vivo caída: «Reintentar ahora» consulta sin esperar el m
   }),
 );
 
+step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal consulta ya', () =>
+  withSession({ playwrightClock: true }, async (session) => {
+    const { page } = session;
+    await goto(page, '/?stop=gtfs-stop-37477');
+    const block = page.locator('section[aria-label="Llegadas en vivo"]');
+    await visible(page.locator('[data-live-state="live"]'), 'live block before going offline', 15_000);
+    // El equipo pierde la red: la consulta siguiente falla y el navegador avisa «offline».
+    session.setLiveUp(false);
+    await page.context().setOffline(true);
+    await visible(block.locator('[data-offline]').or(page.locator('section[data-offline]')), 'offline state in the live block');
+    await page.clock.fastForward('05:00');
+    const text = (await block.innerText()).replace(/\s+/g, ' ');
+    if (!/sin conexión/i.test(text)) fail(`Offline, the live block should say «sin conexión»: ${text}`);
+    if (/Fuente en vivo caída|la fuente no entrega/.test(text)) fail(`Offline, the live block blames the source: ${text}`);
+    if (/\bllegando\b/.test(text)) fail(`Offline for 5 min, a row still says «llegando»: ${text}`);
+    if (await block.locator('.text-live').count()) fail('Offline, something in the live block is still green (en vivo).');
+    // Vuelve la señal: no espera el próximo intento (hasta 5 min tras varias
+    // fallas). El dato de ejemplo trae la hora del inicio de la sesión, así
+    // que tras los 5 min vuelve como «stale»: aquí vale que se consulte ya.
+    const queries = session.liveStops.length;
+    session.setLiveUp(true);
+    await page.context().setOffline(false);
+    await visible(page.locator('section[aria-label="Llegadas en vivo"]:not([data-offline])'), 'live block without «sin conexión» once the network returns', 5_000);
+    const deadline = Date.now() + 5_000;
+    while (session.liveStops.length <= queries && Date.now() < deadline) await page.waitForTimeout(100);
+    if (session.liveStops.length <= queries) fail('Coming back online did not query the source again.');
+    const state = await page.locator('section[aria-label="Llegadas en vivo"]').getAttribute('data-live-state');
+    if (state !== 'live' && state !== 'stale') fail(`Expected the arrivals back after the network returns, got "${state}"`);
+  }),
+);
+
 // El GTFS de la 201 trae 220 + 200 salidas cada 5 min (un programa, no un
 // itinerario); de lunes a viernes la ficha usa las 113 que vende el operador,
 // el sábado las 67 del sábado y el domingo las 41 del domingo. El programa

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useOnline } from '@/hooks/use-online';
 import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
@@ -34,6 +35,7 @@ import {
 import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
+import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
 interface Props {
@@ -89,6 +91,10 @@ function TrackedLiveArrivals({
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
   // muestra como cargando, nunca como "sin micros".
   const view = liveView(live.state, now, live.loading || live.stopCode == null);
+  // Sin red (el navegador lo sabe) el último dato se queda en pantalla: se
+  // dice por qué y sus horas dejan de verse en vivo aunque tenga menos de 2 min.
+  const online = useOnline();
+  const offline = !online && view.kind !== 'unconfigured';
   // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
   // este paradero: el calce se busca en toda la red, no solo en `routes`.
   const routesVersion = useRoutesVersion();
@@ -114,11 +120,15 @@ function TrackedLiveArrivals({
   const withPosition = onMap?.arrivals.length ?? 0;
 
   return (
-    <section aria-label="Llegadas en vivo" data-live-state={view.kind}>
+    <section aria-label="Llegadas en vivo" data-live-state={view.kind} data-offline={offline || undefined}>
       <SectionLabel
-        icon={<Pictogram kind="en-vivo" className="text-live" />}
+        icon={<Pictogram kind="en-vivo" className={cn(offline || view.kind === 'stale' ? 'text-muted-foreground' : 'text-live')} />}
         aside={
-          view.ageMs == null ? undefined : ageIsOld ? (
+          offline ? (
+            <StatusChip tone="stale" icon={<WifiOff className="size-3" />}>
+              sin conexión
+            </StatusChip>
+          ) : view.ageMs == null ? undefined : ageIsOld ? (
             <StatusChip tone="stale">{formatAge(view.ageMs)}</StatusChip>
           ) : (
             formatAge(view.ageMs)
@@ -129,7 +139,7 @@ function TrackedLiveArrivals({
       </SectionLabel>
 
       <div className="space-y-2">
-        {view.kind === 'loading' && (
+        {view.kind === 'loading' && !offline && (
           <div className="space-y-1.5" role="status" aria-label="Consultando llegadas en vivo">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-14 w-full rounded-md" />
@@ -145,13 +155,27 @@ function TrackedLiveArrivals({
                 group={group}
                 match={services.get(group.next.route)}
                 now={now}
-                stale={view.kind === 'stale'}
+                stale={view.kind === 'stale' || offline}
               />
             ))}
           </ul>
         )}
 
-        {view.kind === 'stale' && (
+        {offline && (
+          <Notice tone="warning" icon={<WifiOff />}>
+            {view.kind === 'live' || view.kind === 'stale' ? (
+              <>
+                Sin conexión: queda el último dato
+                {view.ageMs != null && view.ageMs >= 10_000 ? `, de ${formatAge(view.ageMs)},` : ''} y sus minutos
+                se descuentan desde entonces. Se actualiza solo cuando vuelva la señal.
+              </>
+            ) : (
+              <>Sin conexión. Se actualiza solo cuando vuelva la señal; mientras tanto, guíate por el horario.</>
+            )}
+          </Notice>
+        )}
+
+        {view.kind === 'stale' && !offline && (
           <Notice tone="warning">
             Dato viejo: la fuente no entrega nada nuevo desde {formatAge(view.ageMs ?? 0)}. Los
             minutos se descuentan desde entonces.
@@ -179,7 +203,7 @@ function TrackedLiveArrivals({
             </Button>
           ))}
 
-        {view.lastFailure && view.lastFailure !== 'unconfigured' && view.ageMs != null && (
+        {view.lastFailure && view.lastFailure !== 'unconfigured' && view.ageMs != null && !offline && (
           <p className="text-[11px] text-muted-foreground">
             La última consulta falló; se muestra el último dato recibido.
           </p>
@@ -196,7 +220,7 @@ function TrackedLiveArrivals({
           </Notice>
         )}
 
-        {view.kind === 'down' && (
+        {view.kind === 'down' && !offline && (
           <Notice tone="danger" icon={<WifiOff />}>
             Fuente en vivo caída o sin respuesta. Se reintenta sola
             {live.state.failures >= 3 ? ' cada 5 min' : ' en 1 min'}; mientras tanto, guíate por
