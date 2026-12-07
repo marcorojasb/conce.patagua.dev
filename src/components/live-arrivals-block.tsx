@@ -245,9 +245,6 @@ function TrackedLiveArrivals({
         )}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        GPS de las micros vía Transapp/DTPR (fuente no oficial); distancias en línea recta.
-      </p>
     </section>
   );
 }

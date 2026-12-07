@@ -13,11 +13,23 @@ export const DIAGRAM_VIEWS: Record<DiagramView, { file: string; title: string; l
   interurbanos: { file: 'interurbanos', title: 'Interurbanos\ndel Gran Concepción', label: 'Interurbanos' },
 };
 
+/**
+ * Todos los afiches publicados: las vistas del plano de la red y el de los
+ * buses rurales, que cubre la provincia y tiene su propio trazado
+ * (rural-diagram.ts).
+ */
+export type PosterId = DiagramView | 'rurales';
+
+export const POSTERS: Record<PosterId, { file: string; title: string; label: string }> = {
+  ...DIAGRAM_VIEWS,
+  rurales: { file: 'buses-rurales', title: 'Buses rurales subsidiados\nde la provincia de Concepción', label: 'Buses rurales' },
+};
+
 /** Los planos de un solo medio, en el orden en que se muestran. */
-export const MODE_VIEWS = ['biotren', 'urbanos', 'interurbanos'] as const satisfies readonly DiagramView[];
+export const MODE_POSTERS = ['biotren', 'urbanos', 'interurbanos', 'rurales'] as const satisfies readonly PosterId[];
 
 /** Los archivos publicados de un afiche, rutas en public/. */
-export function diagramFiles(view: DiagramView) {
-  const base = `/plano/${DIAGRAM_VIEWS[view].file}`;
+export function diagramFiles(id: PosterId) {
+  const base = `/plano/${POSTERS[id].file}`;
   return { svg: `${base}.svg`, png: `${base}.png`, pdf: `${base}.pdf` } as const;
 }
