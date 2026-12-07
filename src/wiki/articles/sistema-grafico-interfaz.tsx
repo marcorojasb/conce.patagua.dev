@@ -490,8 +490,9 @@ export default function SistemaGraficoInterfaz() {
                 principal en negrita con su marca delante (la insignia de la línea, la muestra del tramo o el
                 pictograma del paradero), una fila del medio a 12 px (el estado del dato, con su pictograma) y una
                 última a 11 px en el color secundario. En una micro, el destino va como «a Concepción», con la «a»
-                liviana y en gris, y sus atributos como símbolos con nombre. No pasa de 18 rem de ancho y, en una
-                micro, de tres filas: si algo no cabe, se acorta el texto.
+                liviana y en gris, y sus atributos como símbolos con nombre. En un paradero, la fila del medio son
+                las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N». No pasa
+                de 18 rem de ancho y, en una micro, de tres filas: si algo no cabe, se acorta el texto.
               </>
             }
           >
@@ -534,6 +535,15 @@ export default function SistemaGraficoInterfaz() {
               content={{
                 mark: { kind: 'pictogram', id: 'paradero' },
                 primary: 'Av. Los Carrera esq Av. Paicavi',
+                lines: [
+                  { code: '10A', color: '#b10086' },
+                  { code: '30Q', color: '#0d7215' },
+                  { code: '62H', color: '#1d4ed8' },
+                  { code: '13A', color: '#c2410c' },
+                  { code: '18Q', color: '#7e22ce' },
+                  { code: '41O', color: '#be123c' },
+                  { code: '57B', color: '#0e7490' },
+                ],
                 secondary: 'Paradero · ver llegadas',
               }}
             />

@@ -200,6 +200,15 @@ describe('contenido del globo, por filas', () => {
     expect(text(rows[2])).toBe('Patente TLWX98');
   });
 
+  it('paradero: las insignias de sus líneas en una fila y «+N» pasadas seis', () => {
+    const lines = ['10A', '11Q', '30Q', '62H', '70F', '72K', '80B', '90X'].map((code) => ({ code, color: '#0f766e' }));
+    const el = show({ mark: { kind: 'pictogram', id: 'paradero' }, primary: 'Av. Collao esq Chiloé', lines, secondary: 'Paradero · ver llegadas' });
+    const rows = [...el.children];
+    expect(rows.map((r) => r.className)).toEqual(['map-tooltip-primary', 'map-tooltip-lines', 'map-tooltip-secondary']);
+    expect(rows[1].querySelectorAll('.map-tooltip-badge')).toHaveLength(6);
+    expect(text(rows[1])).toBe('10A 11Q 30Q 62H 70F 72K +2');
+  });
+
   it('los nombres van como texto, nunca como HTML', () => {
     const el = show({ primary: '<img src=x onerror=alert(1)>', secondary: '<b>Paradero</b>' });
     expect(el.querySelector('img, b')).toBeNull();

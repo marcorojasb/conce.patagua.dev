@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
-import { List, ListRow, ListRowText } from '@/components/ui/list';
+import { LineRow } from '@/components/line-row';
+import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -72,7 +71,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
   } else {
     content = (
       <>
-        <ul className="-mt-1 divide-y">
+        <List className="-mt-1">
           {services.map((service) => {
             const route = routeById.get(service.routeId);
             // Dentro de una ventana la hora exacta sería una proyección
@@ -80,43 +79,34 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
             const projected =
               service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
             return (
-              <li
+              <LineRow
                 key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
-                className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
-              >
-                <RouteBadge
-                  code={service.variant ?? route?.code ?? service.routeId}
-                  color={route?.color ?? '#71717a'}
-                />
-                <div className="min-w-0">
-                  <div className="flex min-w-0 text-sm font-medium">
-                    <ToDestination destination={service.destination} />
+                code={service.variant ?? route?.code ?? service.routeId}
+                color={route?.color ?? '#71717a'}
+                destination={service.destination}
+                detail={nextServiceDetail(service) || undefined}
+                trailing={
+                  <div className="shrink-0 text-right">
+                    {projected ? (
+                      <>
+                        {/* Cada cuánto pasa, no cuánto falta: «cada ~5 min» no se lee como una espera. */}
+                        <div className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</div>
+                      </>
+                    ) : (
+                      <>
+                        <PassClock service={service} />
+                        <div className="text-[11px] tabular-nums text-muted-foreground">
+                          {/* Pasada la medianoche y a más de una hora, la primera de mañana. */}
+                          {service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil)}
+                        </div>
+                      </>
+                    )}
                   </div>
-                  {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
-                  <div className="text-[11px] leading-snug text-muted-foreground">
-                    {nextServiceDetail(service, route?.type)}
-                  </div>
-                </div>
-                <div className="text-right">
-                  {projected ? (
-                    <>
-                      <div className="text-sm font-semibold tabular-nums">~{service.headwayMin} min</div>
-                      <div className="text-[11px] text-muted-foreground">entre pasadas</div>
-                    </>
-                  ) : (
-                    <>
-                      <PassClock service={service} />
-                      <div className="text-[11px] tabular-nums text-muted-foreground">
-                        {/* Pasada la medianoche y a más de una hora, la primera de mañana. */}
-                        {service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil)}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </li>
+                }
+              />
             );
           })}
-        </ul>
+        </List>
       </>
     );
   }
@@ -175,26 +165,26 @@ function LastServicesSection({
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
         <p className="text-[12px] leading-snug tabular-nums text-muted-foreground">
-          {afterLastSentence(next, next ? routeById.get(next.routeId)?.type : undefined)}
+          {afterLastSentence(next)}
         </p>
       ) : (
         <List className="-mt-1">
           {rows.map((service) => {
             const route = routeById.get(service.routeId);
             return (
-              <ListRow key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}>
-                <RouteBadge code={service.variant ?? route?.code ?? service.routeId} color={route?.color ?? '#71717a'} />
-                <ListRowText
-                  title={<ToDestination destination={service.destination} />}
-                >
-                  {/* Sin cortar: la fuente va al final y no puede quedar oculta. */}
-                  <span>{lastServiceDetail(service, route?.type)}</span>
-                </ListRowText>
-                <div className="shrink-0 text-right">
-                  <PassClock service={service} />
-                  <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
-                </div>
-              </ListRow>
+              <LineRow
+                key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
+                code={service.variant ?? route?.code ?? service.routeId}
+                color={route?.color ?? '#71717a'}
+                destination={service.destination}
+                detail={lastServiceDetail(service) || undefined}
+                trailing={
+                  <div className="shrink-0 text-right">
+                    <PassClock service={service} />
+                    <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
+                  </div>
+                }
+              />
             );
           })}
         </List>

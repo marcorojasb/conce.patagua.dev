@@ -244,3 +244,16 @@ Cloudflare Workers, plan gratis (`wrangler.jsonc`). Un solo Worker, `conce-patag
 El sync diario de datos sigue en GitHub Actions (`.github/workflows/sync-data.yml`): sube los datos nuevos directo a `main` cuando pasa `npm run check`, y Cloudflare despliega ese push. No abre PR, así que no necesita "Allow GitHub Actions to create and approve pull requests" (apagado) ni secretos. No corre en Cloudflare porque los datos van dentro del build: un Cron Trigger del plan gratis tiene 10 ms de CPU y 128 MB, y regenerar los datos dentro de cada build de Workers Builds los dejaría fuera del repo y consultaría Overpass en cada push.
 
 Hasta el 5-12-2026 el sitio estuvo en Vercel; ese día `conce.patagua.dev` pasó al Worker y se borraron `vercel.json` y `.vercelignore`.
+
+## Uso del Worker y visitas
+
+Lo mínimo para saber si el sitio aguanta, sin datos de quien visita:
+
+- **Visitas**: Cloudflare Web Analytics, encendido en el panel del dominio (no está en el repo). Su script va a `/cdn-cgi/rum`, que Cloudflare atiende antes del Worker: no gasta llamadas. No usa cookies ni guarda la IP. En el visor cada ficha abierta cambia la URL y suma una «página vista» con ruta `/`: para contar personas, mirar **Visitas**, no páginas vistas.
+- **Llamadas al Worker**: cada llamada (`/api/*` y la portada `/`) deja un punto en Workers Analytics Engine, dataset `conce_uso` (binding `USO` en `wrangler.jsonc`, `recordUse` en `worker/index.ts`): la ruta sin la consulta (`/api/stop-arrivals`, `/`, `/?route=`, `/api/otra`), si salió de la caché (`hit`, `miss`, `none`), el código de respuesta y los milisegundos. Nada de IP, navegador, país, paradero ni línea pedida. Plan gratis: 100.000 puntos y 10.000 consultas al día; como es un punto por llamada, llega al tope recién cuando el Worker ya llegó al suyo.
+- **Informe**: `CLOUDFLARE_ACCOUNT_ID=… CF_ANALYTICS_TOKEN=… npm run usage` (`-- --days=14` para más días). Da por día UTC (Cloudflare reinicia el tope a las 00:00 UTC) las llamadas, qué parte del tope son, cuántas salieron de la caché y la ruta que más gasta. El token se crea en Mi perfil › Tokens de API con un solo permiso: Cuenta › Account Analytics › Read.
+- **Aviso al 70 %**: `.github/workflows/usage.yml` corre el informe a las 15:00 y 23:30 UTC con `--alert`; si un día pasó 70.000 llamadas, la corrida queda en rojo y GitHub avisa por correo. Necesita los secretos `CLOUDFLARE_ACCOUNT_ID` y `CF_ANALYTICS_TOKEN` del repo (Settings › Secrets and variables › Actions); sin ellos no hace nada.
+- **Registros**: `observability` guarda los errores y `console.log` del Worker, sin el registro por llamada (`invocation_logs: false`), que traía la consulta con sus cabeceras (IP, navegador) por 3 días.
+- **Letras**: Inter y JetBrains Mono salen del mismo sitio (`src/fonts.css`, de `inter-ui` y `@fontsource`), sin Google Fonts.
+
+Lo que el sitio guarda y a quién le habla está explicado para el público en `/wiki/privacidad`.

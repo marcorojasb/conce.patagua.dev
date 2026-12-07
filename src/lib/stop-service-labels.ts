@@ -1,8 +1,11 @@
 // Textos de las horas de la ficha de paradero, con la misma regla en
 // «Próximas pasadas», «Últimas de hoy» y la frase que queda cuando ya pasó la
-// última de todas las líneas: cada hora dice de dónde sale, y la que el visor
-// calcula (interpolada desde la cabecera o reconstruida desde una frecuencia)
-// va con «aprox.» y, si sale de otra parte, con la salida desde la cabecera.
+// última de todas las líneas: la hora que el visor calcula (interpolada desde
+// la cabecera o reconstruida desde una frecuencia) va con «aprox.» y, si sale
+// de otra parte, con la salida desde la cabecera. De qué fuente sale cada hora
+// no se repite en cada fila (pedido de Holanda, dic 2026): lo dice una vez
+// «Condiciones de uso», en Fuentes de datos; solo el pase del planificador,
+// que muestra una hora suelta, la nombra.
 //
 // «Programa por hora» dice a qué horas del día de servicio hay pasadas en el
 // programa, sin contarlas: el GTFS reparte cada recorrido a intervalo fijo y
@@ -24,23 +27,23 @@ function publishedSource(service: NextStopService, routeType: RouteTypeId | unde
 }
 
 /**
- * «sale de Coronel 05:55 · itinerario EFE», o en la cabecera «sale de aquí ·
- * itinerario EFE»: igual en «Próximas pasadas», «Últimas de hoy» y la frase
- * tras la última, con la hora (y su «aprox.») siempre aparte.
+ * «sale de Coronel 05:55», o en la cabecera «sale de aquí»: igual en
+ * «Próximas pasadas», «Últimas de hoy» y la frase tras la última, con la hora
+ * (y su «aprox.») siempre aparte.
  */
-function staticDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  const source = publishedSource(service, routeType);
-  if (!service.origin) return `sale de aquí · ${source}`;
-  return `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)} · ${source}`;
+function staticDetail(service: NextStopService): string {
+  if (!service.origin) return 'sale de aquí';
+  return `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)}`;
 }
 
 /** Segunda línea de «Próximas pasadas». */
-export function nextServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  if (service.source !== 'gtfs-window') return staticDetail(service, routeType);
+export function nextServiceDetail(service: NextStopService): string {
+  if (service.source !== 'gtfs-window') return staticDetail(service);
   const passes = service.passesInDay ?? 0;
   if (service.windowEdge === 'first') return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
   if (service.windowEdge === 'last') return 'última pasada del día';
-  return service.headwayMin ? 'en servicio · intervalo según el programa' : 'aprox.';
+  // En servicio, la fila dice «cada ~N min» a la derecha y no necesita más.
+  return service.headwayMin ? '' : 'aprox.';
 }
 
 /**
@@ -60,9 +63,9 @@ export function plannerNextLabel(service: NextStopService, routeType: RouteTypeI
   return `${clock} · ${publishedSource(service, routeType)}${isApproxPass(service) ? ', paso aprox.' : ''}`;
 }
 
-/** Segunda línea de «Últimas de hoy». */
-export function lastServiceDetail(service: NextStopService, routeType: RouteTypeId | undefined): string {
-  return service.source === 'gtfs-window' ? 'según el programa' : staticDetail(service, routeType);
+/** Segunda línea de «Últimas de hoy»: solo si sale de otra parte. */
+export function lastServiceDetail(service: NextStopService): string {
+  return service.source === 'gtfs-window' ? '' : staticDetail(service);
 }
 
 /**
@@ -70,15 +73,15 @@ export function lastServiceDetail(service: NextStopService, routeType: RouteType
  * «Próximas pasadas») rotulada como su fila: «aprox.», cabecera, fuente y
  * «mañana». Si la próxima es una proyección dentro de una ventana, sin hora.
  */
-export function afterLastSentence(next: NextStopService | null, routeType: RouteTypeId | undefined): string {
+export function afterLastSentence(next: NextStopService | null): string {
   const passed = 'Por aquí ya pasó la última programada de todas las líneas';
   if (!next || (next.source === 'gtfs-window' && !next.windowEdge)) return `${passed}.`;
   // Pasada la medianoche y a más de una hora, es la de mañana (igual que en la fila).
   const day = next.scheduledMin >= 1440 && next.minutesUntil >= 60 ? 'mañana ' : '';
   const clock = formatServiceClock(next.scheduledMin);
   const at = isApproxPass(next) ? `aprox. a las ${clock}` : `a las ${clock}`;
-  const detail = next.source === 'gtfs-window' ? 'según el programa' : staticDetail(next, routeType);
-  return `${passed}; la próxima pasa ${day}${at} (${detail}).`;
+  const detail = next.source === 'gtfs-window' ? '' : ` (${staticDetail(next)})`;
+  return `${passed}; la próxima pasa ${day}${at}${detail}.`;
 }
 
 const FIRST_SERVICE_HOUR = SERVICE_DAY_START_MIN / 60;

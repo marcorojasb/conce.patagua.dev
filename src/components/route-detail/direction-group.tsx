@@ -1,8 +1,8 @@
+import { LineLabel } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { DirectionView } from '@/components/route-detail/schedule-data';
-import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
@@ -54,7 +54,7 @@ export function DirectionGroup({
   );
 }
 
-/** Letrero de un sentido: código de ese sentido ("30E") y «a Penco Chico». */
+/** Letrero de un sentido: código de ese sentido ("30E") y «a Penco Chico», como la fila de línea. */
 export function DirectionSign({
   route,
   direction,
@@ -64,10 +64,5 @@ export function DirectionSign({
   direction: DirectionView;
   className?: string;
 }) {
-  return (
-    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <RouteBadge code={direction.code} color={route.color} />{' '}
-      <ToDestination destination={direction.destination} />
-    </span>
-  );
+  return <LineLabel code={direction.code} color={route.color} destination={direction.destination} className={className} />;
 }

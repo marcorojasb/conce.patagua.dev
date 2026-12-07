@@ -18,12 +18,26 @@ export interface LineIdentity {
   destination?: string;
   /** Sin sentido: el nombre corto del recorrido (routeShortName). */
   name?: string;
+  /** El sentido termina en este paradero: «termina aquí», en gris. */
+  ends?: boolean;
 }
 
 /** Minutos para que llegue: en vivo (GPS) o estimada por la fuente sin GPS. */
 export interface LineArrival {
   minutes: number;
   live: boolean;
+  /** Con GPS, pero de un dato viejo: sin el verde (y sin «~», que es «sin GPS»). */
+  stale?: boolean;
+  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32»). */
+  label?: string;
+}
+
+/** Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre. */
+function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>): ReactNode {
+  if (ends) return <span className="min-w-0 truncate font-normal text-muted-foreground">termina aquí</span>;
+  if (destination != null) return <ToDestination destination={destination} />;
+  if (name != null) return <span className="min-w-0 truncate">{name}</span>;
+  return null;
 }
 
 /**
@@ -37,17 +51,13 @@ export function LineLabel({
   color,
   destination,
   name,
+  ends,
   size = 'md',
   className,
 }: LineIdentity & { size?: 'sm' | 'md'; className?: string }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} size={size} />{' '}
-      {destination != null ? (
-        <ToDestination destination={destination} />
-      ) : (
-        name != null && <span className="min-w-0 truncate">{name}</span>
-      )}
+      <RouteBadge code={code} color={color} size={size} /> {lineTitle({ destination, name, ends })}
     </span>
   );
 }
@@ -56,40 +66,81 @@ export function LineLabel({
  * Minutos de una llegada, alineados a la derecha. En vivo van en verde; sin
  * GPS, con «~» delante: la diferencia no queda solo en el color.
  */
-export function ArrivalTime({ minutes, live, className }: LineArrival & { className?: string }) {
-  const text = minutes <= 0 ? 'llegando' : `${minutes} min`;
+export function ArrivalTime({ minutes, live, stale, label, className }: LineArrival & { className?: string }) {
+  const green = live && !stale && label == null;
+  const estimate = !live && label == null;
   return (
     <span
-      className={cn('shrink-0 text-right font-semibold tabular-nums', live ? 'text-live' : 'text-foreground', className)}
-      title={live ? 'En vivo, con GPS' : 'Estimada por la fuente, sin GPS'}
+      className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}
+      title={label != null ? 'Espera en la cabecera' : live ? (stale ? 'Con GPS, dato viejo' : 'En vivo, con GPS') : 'Estimada por la fuente, sin GPS'}
     >
-      {!live && <span aria-hidden>~</span>}
-      {text}
-      <span className="sr-only">{live ? ', en vivo' : ', estimada sin GPS'}</span>
+      {estimate && <span aria-hidden>~</span>}
+      {label ?? (minutes <= 0 ? 'llegando' : `${minutes} min`)}
+      {label == null && <span className="sr-only">{live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}</span>}
     </span>
   );
 }
 
-interface LineRowProps extends LineIdentity {
+interface LineRowContentProps extends LineIdentity {
   /** Segunda línea, a 12 px y en gris: tipo, operador, distancia, fuente. */
   detail?: ReactNode;
+  /** Símbolos tras el sentido (acceso universal, eléctrica). */
+  marks?: ReactNode;
   arrival?: LineArrival;
   /** A la derecha, si no es una llegada: una hora, un estado o el chevron. */
   trailing?: ReactNode;
+}
+
+/**
+ * Lo de adentro de una fila de línea, sin el contenedor: para un botón que
+ * no es una ListRow (el viaje del planificador, que despliega su pase).
+ */
+export function LineRowContent({ code, color, destination, name, ends, detail, marks, arrival, trailing }: LineRowContentProps) {
+  const title = lineTitle({ destination, name, ends });
+  return (
+    <>
+      <RouteBadge code={code} color={color} />{' '}
+      <ListRowText
+        title={
+          marks ? (
+            <span className="flex min-w-0 items-center gap-1.5">
+              {title}
+              {marks}
+            </span>
+          ) : (
+            title
+          )
+        }
+      >
+        {detail}
+      </ListRowText>
+      {arrival && <ArrivalTime {...arrival} className="text-[15px]" />}
+      {trailing}
+    </>
+  );
+}
+
+interface LineRowProps extends LineRowContentProps {
   onClick?: () => void;
   className?: string;
 }
 
-/** Fila de una List: botón con onClick, contenido sin él (ListRow). */
-export function LineRow({ code, color, destination, name, detail, arrival, trailing, onClick, className, ...data }: LineRowProps) {
-  const title =
-    destination != null ? <ToDestination destination={destination} /> : name != null ? name : null;
+/** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
+export function LineRow({ onClick, className, ...props }: LineRowProps) {
+  const { code, color, destination, name, ends, detail, marks, arrival, trailing, ...data } = props;
   return (
     <ListRow onClick={onClick} className={className} {...data}>
-      <RouteBadge code={code} color={color} />{' '}
-      <ListRowText title={title}>{detail}</ListRowText>
-      {arrival && <ArrivalTime {...arrival} className="text-[15px]" />}
-      {trailing}
+      <LineRowContent
+        code={code}
+        color={color}
+        destination={destination}
+        name={name}
+        ends={ends}
+        detail={detail}
+        marks={marks}
+        arrival={arrival}
+        trailing={trailing}
+      />
     </ListRow>
   );
 }

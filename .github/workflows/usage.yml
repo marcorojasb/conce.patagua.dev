@@ -1,0 +1,45 @@
+name: Uso del Worker
+
+# Llamadas al Worker de los últimos 7 días (contador `USO`, Workers Analytics
+# Engine). Si un día pasó el 70 % del tope de 100.000 llamadas del plan
+# gratis, la corrida queda en rojo y GitHub avisa por correo. Sin los secretos
+# CLOUDFLARE_ACCOUNT_ID y CF_ANALYTICS_TOKEN (README, «Uso del Worker») no hace
+# nada. No instala dependencias: el informe solo usa Node.
+
+on:
+  schedule:
+    # 15:00 y 23:30 UTC: a media tarde y poco antes de que Cloudflare reinicie
+    # el tope (00:00 UTC, 21:00 o 20:00 en Chile).
+    - cron: '0 15 * * *'
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revisar secretos
+        id: secrets
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
+        run: |
+          if [ -n "$ACCOUNT" ] && [ -n "$TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Faltan CLOUDFLARE_ACCOUNT_ID y CF_ANALYTICS_TOKEN: sin informe de uso."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ok == 'true'
+        with:
+          node-version: '24'
+      - name: Informe
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
+        run: npm run usage -- --alert

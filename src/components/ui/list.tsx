@@ -16,14 +16,24 @@ interface ListRowProps {
   children: ReactNode;
   onClick?: () => void;
   className?: string;
+  /** Bajo el botón, dentro del mismo <li>: lo que acompaña a la fila sin ser parte de su acción. */
+  after?: ReactNode;
 }
 
 /** Fila de una List. Los data-* que reciba pasan al botón o, sin acción, al <li>. */
-export function ListRow({ children, onClick, className, ...data }: ListRowProps) {
+export function ListRow({ children, onClick, className, after, ...data }: ListRowProps) {
   if (!onClick) {
+    if (after == null) {
+      return (
+        <li className={cn('flex items-center gap-2 py-2', className)} {...data}>
+          {children}
+        </li>
+      );
+    }
     return (
-      <li className={cn('flex items-center gap-2 py-2', className)} {...data}>
-        {children}
+      <li {...data}>
+        <div className={cn('flex items-center gap-2 py-2', className)}>{children}</div>
+        {after}
       </li>
     );
   }
@@ -41,6 +51,7 @@ export function ListRow({ children, onClick, className, ...data }: ListRowProps)
       >
         {children}
       </button>
+      {after}
     </li>
   );
 }

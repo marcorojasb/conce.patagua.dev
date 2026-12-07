@@ -28,7 +28,8 @@ import {
   terminalPinHtml,
   type PlannerPinLabel,
 } from '@/components/map/pin-html';
-import { walkingMinutes, type NearbyState } from '@/lib/nearby';
+import { walkingMinutes, walkLabel, type NearbyState } from '@/lib/nearby';
+import { linesAtStop } from '@/lib/stop-lines';
 import { hideMapTooltip, leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import type { RoutingResult } from '@/lib/routing';
 import type { LatLng, MapLayersState, MapTarget, Selection } from '@/types/ui-contracts';
@@ -151,7 +152,8 @@ export const PointMarker = memo(function PointMarker({
       if (actions.current.pick) return;
       // Un paradero (Cerca de ti) lleva su pictograma, como en las paradas de las líneas.
       const mark = kind === 'stop' ? ({ kind: 'pictogram', id: 'paradero' } as const) : undefined;
-      showMapTooltip(map, position, { primary: title, secondary: subtitle, mark }, 'feature', { onTap: open });
+      const lines = kind === 'stop' ? linesAtStop(id) : undefined;
+      showMapTooltip(map, position, { primary: title, secondary: subtitle, mark, lines }, 'feature', { onTap: open });
     };
     return {
       click: (e) => {
@@ -226,7 +228,7 @@ export const NearbyStopPins = memo(function NearbyStopPins({
             lng={stop.lng}
             icon={nearbyStopIcon(minutes)}
             title={stop.name ?? 'Paradero'}
-            subtitle={`Cerca de ti · ${minutes} min a pie · llegadas`}
+            subtitle={`Cerca de ti · ${walkLabel(meters)}`}
             kind="stop"
             id={stop.id}
             actions={actions}
