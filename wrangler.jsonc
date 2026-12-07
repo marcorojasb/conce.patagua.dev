@@ -42,12 +42,12 @@
   // con sus cabeceras (IP, navegador) por 3 días. Lo que hace falta para
   // escalar lo cuenta `USO`, abajo.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
-  // Un punto por llamada al Worker en Workers Analytics Engine (plan gratis:
-  // 100.000 puntos y 10.000 consultas al día): ruta, caché, código y
-  // milisegundos, sin IP ni navegador (recordUse en worker/index.ts). Se lee
-  // con `npm run usage` (README, «Uso del Worker»). El dataset se crea solo
-  // con el primer punto.
-  "analytics_engine_datasets": [{ "binding": "USO", "dataset": "conce_uso" }],
+  // El contador de uso (`USO`, recordUse en worker/index.ts) espera aquí: con
+  // el binding de Workers Analytics Engine el deploy de producción falló, y la
+  // cuenta tiene que activar Analytics Engine en el panel antes de volver a
+  // ponerlo. Mientras, el Worker funciona igual y no cuenta nada. Para
+  // activarlo, devolver:
+  //   "analytics_engine_datasets": [{ "binding": "USO", "dataset": "conce_uso" }],
   // Las ramas que no son main suben una versión de prueba con `wrangler
   // preview`, que exige este bloque. Vacío: la prueba usa lo de arriba, sin
   // variables ni secrets (sus llegadas en vivo responden 503 "no configurado").
