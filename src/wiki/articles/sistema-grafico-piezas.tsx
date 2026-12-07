@@ -286,6 +286,13 @@ export default function SistemaGraficoPiezas() {
             <li>Al pie, el enlace con el detalle y la fuente: quién lo anunció y cuándo.</li>
           </ol>
         </div>
+        <p>
+          Para armar uno, el{' '}
+          <a href="/wiki/editor-de-avisos" className={LINK}>
+            editor de avisos
+          </a>{' '}
+          lo dibuja mientras se llena y lo descarga en PNG, con su texto alternativo.
+        </p>
       </Section>
 
       <Section title="Formatos">

@@ -214,6 +214,15 @@ export const ARTICLES: ArticleMeta[] = [
     updated: '2026-12-04',
     Component: lazy(() => import('./articles/sobre-este-wiki')),
   },
+  {
+    slug: 'editor-de-avisos',
+    title: 'Editor de avisos',
+    summary:
+      'Arma la pieza de aviso del manual para publicar en redes: título, líneas afectadas, vigencia y fuente, con vista previa en vivo, texto alternativo y descarga en PNG.',
+    section: 'metodologia',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/editor-de-avisos')),
+  },
 ];
 
 export function findArticle(slug: string): ArticleMeta | null {
