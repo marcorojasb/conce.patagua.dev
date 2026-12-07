@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
-import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
+import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { paraderoMarkerStyle } from '@/components/map/map-paint';
 import { PARADEROS_SHOWN_EVENT } from '@/components/map/route-network-layer';
 import type { MapActions } from '@/components/map/map-markers';
@@ -63,10 +63,7 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
     const wanted = wantedRef.current;
     for (const p of GTFS_STOPS) {
       const marker = L.circleMarker([p.lat, p.lng], styleFor(p.id === wanted.selectedId, wanted.dim, wanted.theme));
-      marker.on('click', () => {
-        hideMapTooltip(map);
-        actions.current.onSelect({ kind: 'stop', id: p.id });
-      });
+      marker.on('click', () => actions.current.onSelect({ kind: 'stop', id: p.id }));
       bindMapTooltip(marker, map, () => ({
         primary: p.name ?? 'Paradero',
         secondary: 'Paradero · ver llegadas',

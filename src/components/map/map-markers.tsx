@@ -26,7 +26,7 @@ import {
   type PlannerPinLabel,
 } from '@/components/map/pin-html';
 import { walkingMinutes, type NearbyState } from '@/lib/nearby';
-import { hideMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { hideMapTooltip, leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import type { RoutingResult } from '@/lib/routing';
 import type { LatLng, MapLayersState, MapTarget, Selection } from '@/types/ui-contracts';
 import type { AirQualityStation, PoiCategory } from '@/types/transport';
@@ -136,25 +136,34 @@ export const PointMarker = memo(function PointMarker({
 }: PointMarkerProps) {
   const map = useMap();
   const position = useMemo<L.LatLngTuple>(() => [lat, lng], [lat, lng]);
-  const handlers = useMemo<L.LeafletEventHandlerFnMap>(
-    () => ({
+  const handlers = useMemo<L.LeafletEventHandlerFnMap>(() => {
+    // Abre su ficha; sin ficha (calidad del aire) no hace nada. El globo se
+    // queda: con el dedo es lo que muestra el toque (map-tooltip.ts).
+    const open = () => {
+      const current = actions.current;
+      if (kind === 'planner') current.onSelect({ kind });
+      else if (kind) current.onSelect({ kind, id });
+    };
+    const show = () => {
+      if (!actions.current.pick) showMapTooltip(map, position, title, subtitle, 'feature', { onTap: open });
+    };
+    return {
       click: (e) => {
         const current = actions.current;
-        // Sin ficha (calidad del aire) el clic no hace nada: el globo se queda,
-        // que en el teléfono es lo único que muestra el toque.
-        if (!current.pick && !kind) return;
-        hideMapTooltip(map);
-        if (current.pick) current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
-        else if (kind === 'planner') current.onSelect({ kind });
-        else if (kind) current.onSelect({ kind, id });
+        if (current.pick) {
+          hideMapTooltip(map);
+          current.onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
+          return;
+        }
+        // Un segundo toque sobre el mismo marcador no trae mouseover: el
+        // preclick de este clic cerró el globo y aquí vuelve.
+        if (mapTouchActive(map)) show();
+        open();
       },
-      mouseover: () => {
-        if (!actions.current.pick) showMapTooltip(map, position, title, subtitle);
-      },
-      mouseout: () => hideMapTooltip(map, 'feature'),
-    }),
-    [map, position, title, subtitle, kind, id, actions],
-  );
+      mouseover: show,
+      mouseout: () => leaveMapTooltip(map, 'feature'),
+    };
+  }, [map, position, title, subtitle, kind, id, actions]);
   return (
     <Marker position={position} icon={icon} eventHandlers={handlers} keyboard={false} zIndexOffset={zIndexOffset} />
   );

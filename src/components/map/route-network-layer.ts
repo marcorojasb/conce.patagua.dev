@@ -22,7 +22,7 @@ import L from 'leaflet';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { directionCode, routeShortName } from '@/lib/route-labels';
 import { displayRouteColor } from '@/lib/route-colors';
-import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
+import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { stopMarkerStyle } from '@/components/map/map-paint';
 import {
   FOCUS_STOPS_MIN_ZOOM,
@@ -182,11 +182,8 @@ export class RouteNetworkLayer {
       opacity: style.line.opacity,
       ...LINE_SHAPE,
     });
-    line.on('click', () => {
-      // En pantallas táctiles el toque también abre el tooltip: se cierra al elegir.
-      hideMapTooltip(this.map);
-      this.callbacks.onSelect({ kind: 'route', id: route.id });
-    });
+    // Su globo se queda (map-tooltip.ts): con el dedo es lo que muestra el toque.
+    line.on('click', () => this.callbacks.onSelect({ kind: 'route', id: route.id }));
     bindMapTooltip(
       line,
       this.map,
@@ -246,10 +243,7 @@ export class RouteNetworkLayer {
     let entry = this.stops.get(stop.id);
     if (!entry) {
       const marker = L.circleMarker([stop.lat, stop.lng], stopStyleForZoom(this.zoom));
-      marker.on('click', () => {
-        hideMapTooltip(this.map);
-        this.callbacks.onSelect({ kind: 'stop', id: stop.id });
-      });
+      marker.on('click', () => this.callbacks.onSelect({ kind: 'stop', id: stop.id }));
       bindMapTooltip(marker, this.map, () => ({
         primary: stop.name,
         secondary: 'Paradero · ver llegadas',

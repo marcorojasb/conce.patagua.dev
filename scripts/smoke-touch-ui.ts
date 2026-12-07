@@ -1,0 +1,384 @@
+// Matriz de toques fuera del mapa: capas, buscador con el teclado abierto,
+// fichas (pestañas, manija, rotación, Atrás y Adelante, sin conexión, segundo
+// plano) y una ficha que no carga. Busca lo mismo que smoke-touch.ts: algo que
+// se abre y se cierra solo, o un toque que cae en otra cosa. Mismos equipos y
+// toques (scripts/lib/touch-devices.ts), /api/* con fixtures.
+//
+//   npm run smoke:touch-ui                  # equipos principales de los tres motores
+//   npm run smoke:touch-ui -- --full        # más equipos y la espera sin conexión (35 s)
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Browser, Locator } from 'playwright';
+import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
+import { TOUCH_INPUT_SCRIPT } from './lib/touch-input.ts';
+import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
+import { DATA, UI } from './lib/ui-contract.ts';
+
+const args = new Map(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, '').split('=');
+    return [k, v ?? '1'] as const;
+  }),
+);
+const FULL = args.has('full');
+const ONLY = (args.get('only') ?? '').split(',').filter(Boolean);
+const BROWSERS = (args.get('browsers') ?? 'chromium,webkit,firefox').split(',');
+const DEVICE_FILTER = (args.get('devices') ?? '').split(',').filter(Boolean);
+const WORKERS = Number(args.get('workers') ?? 3);
+const PORT = Number(args.get('port') ?? 5297);
+const REPORT = args.get('report') ?? '.cache/smoke-touch/report-ui.md';
+
+interface Run {
+  c: Ctx;
+  session: Session;
+  base: string;
+  steps: string[];
+  fail: (msg: string) => void;
+}
+
+async function tapOn(run: Run, locator: Locator): Promise<void> {
+  // En pantallas bajas (iPhone SE, apaisado) la lista de capas se desplaza:
+  // la persona la desliza antes de tocar.
+  await locator.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+  const box = await locator.boundingBox();
+  const view = run.c.page.viewportSize();
+  if (!box) throw new Error('el elemento no está en pantalla');
+  if (view && (box.y + box.height / 2 > view.height || box.x + box.width / 2 > view.width)) throw new Error('el elemento queda fuera de la pantalla');
+  await tap(run.c, box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Aparece (hasta 3 s: un chunk que se carga) y sigue visible 0,1, 0,7 y 1,5 s después. */
+async function stays(run: Run, locator: Locator, what: string): Promise<boolean> {
+  const shown = await locator
+    .first()
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) {
+    run.fail(`${what} no se abrió`);
+    return false;
+  }
+  for (const [ms, label] of [
+    [100, '0,1'],
+    [600, '0,7'],
+    [800, '1,5'],
+  ] as const) {
+    await wait(ms);
+    if (!(await locator.isVisible().catch(() => false))) {
+      run.fail(`${what} se cerró solo (${label} s)`);
+      return false;
+    }
+  }
+  return true;
+}
+
+const sheet = (run: Run) => run.c.page.locator(DATA.surface).first();
+const param = (run: Run, key: string) => new URL(run.c.page.url()).searchParams.get(key);
+
+async function openRouteFromSearch(run: Run, query: string): Promise<boolean> {
+  const { page } = run.c;
+  await tapOn(run, page.locator(DATA.searchButton).first());
+  const input = page.getByPlaceholder(UI.searchPlaceholder);
+  if (!(await stays(run, input, 'el buscador'))) return false;
+  await input.focus();
+  await page.keyboard.type(query, { delay: 30 });
+  await wait(500);
+  const option = page.getByRole('option').first();
+  if (!(await option.isVisible().catch(() => false))) {
+    run.fail(`el buscador no muestra resultados para «${query}»`);
+    return false;
+  }
+  await tapOn(run, option);
+  await wait(800);
+  return sheet(run).isVisible();
+}
+
+interface Scenario {
+  name: string;
+  url: string;
+  /** Solo con hoja inferior (teléfono angosto) o solo con toque. */
+  needs?: 'sheet' | 'touch';
+  full?: boolean;
+  run: (run: Run) => Promise<void>;
+}
+
+const SCENARIOS: Scenario[] = [
+  {
+    name: 'capas: el panel se queda abierto y el interruptor no lo cierra',
+    url: '/?lineas=30QE',
+    run: async (run) => {
+      const { page } = run.c;
+      await tapOn(run, page.getByRole('button', { name: UI.layers }));
+      const dialog = page.getByRole('dialog', { name: UI.layers });
+      if (!(await stays(run, dialog, 'el panel de capas'))) return;
+      await tapOn(run, page.getByRole('switch', { name: UI.layerSpeeds }));
+      await wait(700);
+      run.steps.push(`velocidad=${param(run, 'velocidad')}`);
+      if (param(run, 'velocidad') !== '1') run.fail('el interruptor de Velocidad no prendió la capa');
+      await stays(run, dialog, 'el panel de capas tras el interruptor');
+    },
+  },
+  {
+    name: 'buscador con el teclado abierto: sigue abierto y abre la ficha',
+    url: '/?lineas=gtfs-route-949&micros=gps',
+    run: async (run) => {
+      const { page } = run.c;
+      await tapOn(run, page.locator(DATA.searchButton).first());
+      const input = page.getByPlaceholder(UI.searchPlaceholder);
+      if (!(await stays(run, input, 'el buscador'))) return;
+      // El teclado del teléfono achica la ventana visible.
+      const size = page.viewportSize()!;
+      if (run.c.device.input !== 'mouse') await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.55) });
+      await wait(600);
+      if (!(await input.isVisible())) run.fail('el buscador se cerró al abrirse el teclado');
+      await input.focus();
+      await page.keyboard.type('201', { delay: 30 });
+      await wait(500);
+      const option = page.getByRole('option').first();
+      if (!(await option.isVisible().catch(() => false))) {
+        run.fail('sin resultados para «201»');
+        return;
+      }
+      await tapOn(run, option);
+      if (run.c.device.input !== 'mouse') await page.setViewportSize(size);
+      await wait(400);
+      if (await stays(run, sheet(run), 'la ficha elegida en el buscador')) run.steps.push(`ficha «${await sheet(run).getAttribute('data-surface')}»`);
+    },
+  },
+  {
+    name: 'ficha: pestañas y manija sin que el toque pase al mapa',
+    url: '/?route=30QE&lineas=30QE',
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      await tapOn(run, page.getByRole('tab', { name: UI.tabRoute }));
+      await wait(700);
+      run.steps.push(`tab=${param(run, 'tab')}`);
+      if (param(run, 'tab') !== 'recorrido') run.fail('la pestaña Recorrido no se eligió');
+      if (await page.locator('.leaflet-tooltip.map-tooltip-wrap').isVisible().catch(() => false)) run.fail('el toque en la pestaña abrió un globo del mapa');
+      await stays(run, sheet(run), 'la ficha tras la pestaña');
+      if (run.c.device.sheet) {
+        const before = await sheet(run).getAttribute('data-snap');
+        await tapOn(run, page.getByRole('button', { name: UI.expandPanel }));
+        await wait(600);
+        const after = await sheet(run).getAttribute('data-snap');
+        run.steps.push(`manija: ${before} → ${after}`);
+        if (before === after) run.fail('tocar la manija no cambió la altura');
+        // Arrastre corto del dedo (menos de 40 px): ni cambia de altura ni cuenta
+        // como toque. Con el mouse sí es un clic (bajar y soltar sobre el botón).
+        const handle = page.getByRole('button', { name: UI.collapsePanel });
+        const box = await handle.boundingBox();
+        if (box && run.c.device.input !== 'mouse') {
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          await tap(run.c, x, y, { to: [x, y + 20] });
+          await wait(500);
+          const short = await sheet(run).getAttribute('data-snap');
+          run.steps.push(`arrastre corto: ${after} → ${short}`);
+          if (short !== after) run.fail(`un arrastre de 20 px cambió la altura (${after} → ${short})`);
+        }
+      }
+    },
+  },
+  {
+    name: 'ficha al girar el teléfono',
+    url: '/?route=30QE&lineas=30QE',
+    needs: 'touch',
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: size.height, height: size.width });
+      await wait(900);
+      run.steps.push(`apaisado: ficha ${await sheet(run).isVisible()} · route=${param(run, 'route')}`);
+      if (!(await sheet(run).isVisible()) || param(run, 'route') !== '30QE') run.fail('la ficha se cerró al girar');
+      await page.setViewportSize(size);
+      await wait(900);
+      if (!(await sheet(run).isVisible())) run.fail('la ficha se cerró al volver a vertical');
+    },
+  },
+  {
+    name: 'Atrás y Adelante',
+    url: '/?lineas=gtfs-route-949',
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await openRouteFromSearch(run, '201'))) return;
+      await page.goBack();
+      await wait(800);
+      const closed = !(await sheet(run).isVisible().catch(() => false));
+      run.steps.push(`Atrás: ficha ${closed ? 'cerrada' : 'abierta'} · ${new URL(page.url()).search}`);
+      if (!closed) run.fail('Atrás no cerró la ficha');
+      await page.goForward();
+      await wait(800);
+      if (!(await sheet(run).isVisible().catch(() => false))) run.fail('Adelante no volvió a abrir la ficha');
+      else await stays(run, sheet(run), 'la ficha tras Adelante');
+    },
+  },
+  {
+    name: 'segundo plano: la ficha sigue al volver',
+    url: '/?route=201&lineas=gtfs-route-949&micros=gps',
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await wait(3000);
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('pageshow'));
+        window.dispatchEvent(new Event('focus'));
+      });
+      await stays(run, sheet(run), 'la ficha al volver del segundo plano');
+    },
+  },
+  {
+    name: 'sin conexión 35 s con la ficha y las micros en vivo',
+    url: '/?route=201&lineas=gtfs-route-949&micros=gps',
+    full: true,
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      run.session.setLiveUp(false);
+      const offlineFrom = run.session.errors.length;
+      await page.context().setOffline(true);
+      await wait(35_000);
+      const open = await sheet(run).isVisible().catch(() => false);
+      run.steps.push(`sin conexión: ficha ${open ? 'abierta' : 'cerrada'}`);
+      if (!open) run.fail('la ficha se cerró sin conexión');
+      await page.context().setOffline(false);
+      run.session.setLiveUp(true);
+      await wait(1500);
+      // Sin conexión cada motor anota en la consola las cargas que fallan
+      // (WebKit: «internal error»); los demás errores siguen contando.
+      const offline = run.session.errors.splice(offlineFrom);
+      run.session.errors.push(...offline.filter((e) => !/^Failed to load resource/.test(e)));
+      if (!(await sheet(run).isVisible().catch(() => false))) run.fail('la ficha se cerró al volver la conexión');
+    },
+  },
+  {
+    name: 'una ficha que no carga se cierra avisando',
+    url: '/?lineas=gtfs-route-949',
+    run: async (run) => {
+      const { page } = run.c;
+      await page.route(/route-detail-sheet/, (r) => r.abort('failed'));
+      await tapOn(run, page.locator(DATA.searchButton).first());
+      const input = page.getByPlaceholder(UI.searchPlaceholder);
+      if (!(await stays(run, input, 'el buscador'))) return;
+      await input.focus();
+      await page.keyboard.type('201', { delay: 30 });
+      await wait(500);
+      const option = page.getByRole('option').first();
+      if (!(await option.isVisible().catch(() => false))) {
+        run.fail('sin resultados para «201»');
+        return;
+      }
+      await tapOn(run, option);
+      await page.locator('[data-map-notice]').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+      const notice = page.locator('[data-map-notice]');
+      const text = (await notice.textContent().catch(() => '')) ?? '';
+      run.steps.push(`aviso: «${text.trim()}» · ficha ${await sheet(run).isVisible().catch(() => false)}`);
+      if (!/No se pudo abrir/.test(text)) run.fail('la ficha que no cargó se cerró sin aviso');
+      // Las otras sesiones no deben arrastrar el error a la consola de la prueba.
+      run.session.errors.length = 0;
+    },
+  },
+];
+
+interface Result {
+  device: string;
+  scenario: string;
+  steps: string[];
+  failures: string[];
+  ms: number;
+}
+
+async function runScenario(browser: Browser, base: string, device: DeviceCase, scenario: Scenario): Promise<Result> {
+  const started = Date.now();
+  const result: Result = { device: device.label, scenario: scenario.name, steps: [], failures: [], ms: 0 };
+  const session = await openSession(browser, base, { device: device.context });
+  const run: Run = { c: { page: session.page, device }, session, base, steps: result.steps, fail: (m) => result.failures.push(m) };
+  try {
+    await session.page.addInitScript({ content: TOUCH_INPUT_SCRIPT });
+    await gotoApp(session.page, base, scenario.url);
+    await wait(2500);
+    await scenario.run(run);
+    const errors = session.errors.filter((e) => !/Failed to fetch dynamically imported module|route-detail-sheet|net::ERR_FAILED|Internet connection|network connection|NetworkError/i.test(e));
+    if (errors.length) result.failures.push(`consola: ${errors.slice(0, 3).join(' | ')}`);
+    if (session.unexpected.length) result.failures.push(`consultas sin fixture: ${session.unexpected.slice(0, 3).join(', ')}`);
+  } catch (err) {
+    result.failures.push(`error: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`);
+  } finally {
+    result.ms = Date.now() - started;
+    await session.close();
+  }
+  return result;
+}
+
+async function main() {
+  const external = args.get('base');
+  const server = external ? null : startDevServer(PORT);
+  const base = external ?? server!.baseUrl;
+  try {
+    if (server) await server.ready();
+    const jobs: Array<{ device: DeviceCase; scenario: Scenario }> = [];
+    for (const device of DEVICES) {
+      if (!BROWSERS.includes(device.engine)) continue;
+      if (DEVICE_FILTER.length && !DEVICE_FILTER.includes(device.id)) continue;
+      if (!FULL && !device.primary) continue;
+      for (const scenario of SCENARIOS) {
+        if (ONLY.length && !ONLY.some((o) => scenario.name.includes(o))) continue;
+        if (scenario.full && !FULL) continue;
+        if (scenario.needs === 'touch' && device.input === 'mouse') continue;
+        if (scenario.needs === 'sheet' && !device.sheet) continue;
+        jobs.push({ device, scenario });
+      }
+    }
+    const browsers = new Map<Engine, Browser>();
+    for (const engine of new Set(jobs.map((j) => j.device.engine))) {
+      const b = await launch(engine);
+      if (b) browsers.set(engine, b);
+      else if (args.has('require-all')) throw new Error(`Falta el navegador ${engine}`);
+    }
+    console.log(`Toques fuera del mapa: ${jobs.length} casos en ${[...browsers.keys()].join(', ')}`);
+    const results: Result[] = [];
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(WORKERS, jobs.length) }, async () => {
+        while (next < jobs.length) {
+          const job = jobs[next++];
+          const browser = browsers.get(job.device.engine);
+          if (!browser) continue;
+          const res = await runScenario(browser, base, job.device, job.scenario);
+          results.push(res);
+          console.log(`${res.failures.length ? 'FAIL' : 'ok  '} ${res.device} · ${res.scenario} (${(res.ms / 1000).toFixed(1)} s)`);
+          for (const f of res.failures) console.log(`       ${f}`);
+        }
+      }),
+    );
+    for (const b of browsers.values()) await b.close();
+    const dir = REPORT.split('/').slice(0, -1).join('/');
+    if (dir) mkdirSync(dir, { recursive: true });
+    const lines = ['# Toques fuera del mapa', '', '| Equipo | Caso | Resultado |', '| --- | --- | --- |'];
+    for (const r of results) lines.push(`| ${r.device} | ${r.scenario} | ${r.failures.length ? `**${r.failures.join('; ')}**` : 'OK'} |`);
+    lines.push('', '## Pasos', '');
+    for (const r of results) lines.push(`- ${r.device} · ${r.scenario}: ${r.steps.join(' · ') || '—'}`);
+    writeFileSync(REPORT, lines.join('\n'));
+    const failed = results.filter((r) => r.failures.length);
+    if (failed.length) {
+      console.error(`\nToques fuera del mapa: ${failed.length} de ${results.length} casos con fallas (informe en ${REPORT}).`);
+      process.exitCode = 1;
+    } else {
+      console.log(`\nToques fuera del mapa OK: ${results.length} casos (informe en ${REPORT}).`);
+    }
+  } finally {
+    server?.stop();
+  }
+}
+
+await main();

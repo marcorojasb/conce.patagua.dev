@@ -145,7 +145,7 @@ export function MapHints({
                 type="button"
                 onClick={() => {
                   notice.action?.run();
-                  onDismissNotice();
+                  onDismissNotice(notice.id);
                 }}
                 className={CHIP_ACTION}
               >
@@ -154,7 +154,7 @@ export function MapHints({
             )}
             <button
               type="button"
-              onClick={onDismissNotice}
+              onClick={() => onDismissNotice(notice.id)}
               aria-label="Cerrar aviso"
               className="-my-1.5 grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:size-8"
             >

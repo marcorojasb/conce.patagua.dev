@@ -89,6 +89,8 @@ export type VehiclesMode = 'fixtures' | 'empty' | 'unconfigured';
 export interface OpenOptions {
   url?: string;
   mobile?: boolean;
+  /** Equipo a emular (descriptor de Playwright u otro): manda sobre `mobile` y `viewport`. */
+  device?: BrowserContextOptions;
   viewport?: { width: number; height: number };
   clock?: string;
   /** El reloj no avanza (capturas comparables entre corridas). */
@@ -149,10 +151,14 @@ export const TRANSPARENT_PNG = Buffer.from(
 
 export async function openSession(browser: Browser, baseUrl: string, options: OpenOptions = {}): Promise<Session> {
   // Teléfono: el iPhone 13, o con `viewport` uno más angosto (360 × 740).
-  const contextOptions: BrowserContextOptions = options.mobile
-    ? { ...devices['iPhone 13'], ...(options.viewport ? { viewport: options.viewport, screen: options.viewport } : {}) }
-    : { viewport: options.viewport ?? { width: 1440, height: 900 } };
+  const contextOptions: BrowserContextOptions = options.device
+    ? { ...options.device }
+    : options.mobile
+      ? { ...devices['iPhone 13'], ...(options.viewport ? { viewport: options.viewport, screen: options.viewport } : {}) }
+      : { viewport: options.viewport ?? { width: 1440, height: 900 } };
   delete (contextOptions as { defaultBrowserType?: string }).defaultBrowserType;
+  // Firefox no emula teléfonos (isMobile): queda el tamaño, el toque y el agente.
+  if (browser.browserType().name() === 'firefox') delete contextOptions.isMobile;
   const geo = options.geolocation;
   const context = await browser.newContext({
     ...contextOptions,
