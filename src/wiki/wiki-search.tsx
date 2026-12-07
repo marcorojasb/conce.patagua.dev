@@ -61,8 +61,7 @@ export function WikiSearch({
           autoComplete="off"
           enterKeyHint="search"
           className={cn(
-            // 16 px con el dedo: con menos, el iPhone amplía la página al enfocar.
-            'pr-9 [&::-webkit-search-cancel-button]:hidden [@media(pointer:coarse)]:text-base',
+            'pr-9 [&::-webkit-search-cancel-button]:hidden',
             large ? 'h-12 rounded-lg pl-10 text-base md:h-12' : 'pl-9',
           )}
         />
