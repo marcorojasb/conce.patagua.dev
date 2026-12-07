@@ -309,7 +309,16 @@ function waterSvg(): string {
       return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: l.rotate });
     })
     .join('');
-  return `<g aria-hidden="true">${sea}${river}${labels}</g>`;
+  // Centrados en el ancho del río: la línea base va un poco más allá del centro.
+  const lift = DIAGRAM_MIN_TEXT * 0.36;
+  const bridges = WATER.bridges
+    .map((b) => {
+      const [x, y] = at(b.xy);
+      const [bx, by] = b.rotate ? [x + lift, y] : [x, y + lift];
+      return text(bx, by, b.text, { size: DIAGRAM_MIN_TEXT, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: b.rotate });
+    })
+    .join('');
+  return `<g aria-hidden="true">${sea}${river}${labels}${bridges}</g>`;
 }
 
 function corridorsSvg(data: NetworkDiagramData): string {

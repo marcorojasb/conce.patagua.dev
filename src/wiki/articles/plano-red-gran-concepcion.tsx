@@ -110,7 +110,8 @@ export default function PlanoRedGranConcepcion() {
           </>,
           <>
             Es esquemático: las líneas van solo en horizontal, vertical o a 45 grados y las distancias no están a
-            escala. La costa y el río Biobío están como referencia.
+            escala. La costa y el río Biobío están como referencia, con los puentes que cruzan las micros: el Juan
+            Pablo II (interurbanos a Santa Juana y Lota) y el Llacolén (micros urbanas a San Pedro).
           </>,
           <>
             Un tramo gris junta todas las micros urbanas que van de un lugar clave al siguiente; mientras más

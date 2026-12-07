@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '@/data/biotren.generated';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, TOP } from '@/data/network-diagram-layout';
+import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS, TOP } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
 import { networkDiagramParts } from '@/lib/network-diagram-edges';
 import { BRAND_COLORS } from './isotipo';
@@ -89,6 +89,33 @@ describe('plano esquemático de la red: dibujo', () => {
         const [x, y] = disc.at;
         if (x + disc.r > label.x0 && x - disc.r < label.x1 && y + disc.r > label.y0 && y - disc.r < label.y1) hits.push(`${label.text} / ${disc.what}`);
       }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('ningún nombre de calle pisa otra línea, tramo o disco que el suyo', () => {
+    // Distancia entre dos segmentos (0 si se cruzan).
+    const near = (p: number[], a: number[], b: number[]) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    const side = (o: number[], p: number[], q: number[]) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const gap = (a: number[], b: number[], c: number[], d: number[]) =>
+      side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 ? 0 : Math.min(near(a, c, d), near(b, c, d), near(c, a, b), near(d, a, b));
+    const hits: string[] = [];
+    for (const { edge, text } of STREET_LABELS) {
+      const label = scene.strokes.find((s) => s.what === `rótulo ${text}`);
+      expect(label, text).toBeDefined();
+      if (!label) continue;
+      const [a, b] = label.points;
+      for (const stroke of scene.strokes) {
+        if (stroke === label || stroke.what === `tramo ${edge}`) continue;
+        const d = Math.min(...stroke.points.slice(1).map((q, i) => gap(a, b, stroke.points[i], q)));
+        if (d < (label.width + stroke.width) / 2 + PAD) hits.push(`${text} / ${stroke.what}`);
+      }
+      for (const disc of scene.discs) if (near(disc.at, a, b) < label.width / 2 + disc.r + PAD) hits.push(`${text} / ${disc.what}`);
     }
     expect(hits).toEqual([]);
   });
