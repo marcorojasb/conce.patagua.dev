@@ -72,7 +72,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
     label: 's',
     labelAt: [46, 61.1],
     area: {
-      rect: [40.5, 57.5, 51.5, 65],
+      rect: [40.5, 56.8, 51.5, 65],
       ports: {
         'lorenzo-arenas': [42, 58],
         trebol: [50, 58],
@@ -88,8 +88,10 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
       streets: [{ text: 'Los Carrera', xy: [45.5, 59.2] }],
     },
   },
-  { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [33, 49], label: 'e' },
-  { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's', labelOffset: [-0.6, 0] },
+  // Lorenzo Arenas y Hualpén quedan al poniente de la línea del tren, como
+  // las calles por donde pasan las micros (Colón en Hualpén, 21 de Mayo).
+  { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [28, 49], label: 'e' },
+  { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [24, 45], label: 's' },
   { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [60, 58], label: 'n' },
   { id: 'camino-penco', name: 'Camino a Penco', at: [-36.793, -73.0252], radius: 350, xy: [56, 52], label: 'e', junction: true },
   { id: 'nonguen', name: 'Nonguén', at: [-36.84, -73.012], radius: 500, xy: [63, 65], label: 'e' },
@@ -105,7 +107,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   { id: 'talcahuano', name: 'Talcahuano', at: [-36.716, -73.113], radius: 500, xy: [33, 29], label: 'e' },
   { id: 'san-vicente', name: 'San Vicente', at: [-36.721, -73.135], radius: 600, xy: [24, 27], label: 'n' },
   { id: 'tumbes', name: 'Caleta\nTumbes', at: [-36.64, -73.1], radius: 900, xy: [33, 15], label: 'w' },
-  { id: 'hualpencillo', name: 'Hualpencillo', at: [-36.782, -73.111], radius: 500, xy: [20, 45], label: 'n' },
+  { id: 'hualpencillo', name: 'Hualpencillo', at: [-36.782, -73.111], radius: 500, xy: [19, 45], label: 'n' },
   { id: 'lenga', name: 'Caleta\nLenga', at: [-36.767, -73.17], radius: 700, xy: [11, 45], label: 'n' },
   // Penco y Tomé
   { id: 'penco', name: 'Penco', at: [-36.74, -72.993], radius: 600, xy: [62, 46], label: 'se' },
@@ -148,15 +150,18 @@ export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'centro|trebol': [[42, 50]],
   'aeropuerto|centro': [[50, 41]],
   'collao|nonguen': [[63, 61]],
-  'colon-hualpen|lorenzo-arenas': [[29, 45]],
-  'colon-hualpen|condores': [[29, 42], [31, 42]],
-  'hualpencillo|lorenzo-arenas': [[20, 49], [24, 53], [33, 53]],
+  'colon-hualpen|lorenzo-arenas': [[28, 45]],
+  'colon-hualpen|condores': [[26, 45], [29, 42], [31, 42]],
+  // 21 de Mayo va entre la línea del tren y el río, y cruza la línea recién
+  // antes de la estación Concepción para entrar al centro por Prat.
+  'centro|lorenzo-arenas': [[35, 58], [28, 51]],
+  'hualpencillo|lorenzo-arenas': [[19, 47], [21, 49]],
   'diagonal|san-pedro-costa': [[22, 69]],
   'michaihue|san-pedro-costa': [[9, 69], [11, 71]],
   'centro|chiguayante': [[47, 65]],
   'hualqui|leonera': [[41, 90]],
-  'lorenzo-arenas|san-pedro': [[33, 53], [25, 53], [25, 64]],
-  'diagonal|lorenzo-arenas': [[25, 64], [25, 53], [33, 53]],
+  'lorenzo-arenas|san-pedro': [[25, 52], [25, 64]],
+  'diagonal|lorenzo-arenas': [[25, 64], [25, 52]],
   'patagual|san-pedro': [[31, 95], [31, 66]],
   'patagual|santa-juana': [[41, 105]],
   'san-vicente|talcahuano': [[31, 27]],
@@ -174,7 +179,7 @@ export const BIOTREN_STATIONS: Record<string, BiotrenStationLayout> = {
   Higueras: { xy: [30, 36], label: 'w' },
   'Los Cóndores': { xy: [30, 40], label: 'w' },
   'UTF Santa María': { xy: [30, 44], label: 'e' },
-  'Lorenzo Arenas': { xy: [30, 49], label: 'w' },
+  'Lorenzo Arenas': { xy: [30, 49], label: 'e' },
   Concepción: { xy: [39, 61], label: 'ne' },
   Chiguayante: { xy: [39, 76], label: 'e' },
   'Pedro Medina': { xy: [39, 79], label: 'e' },
@@ -207,7 +212,7 @@ export const STATION_LABEL_TEXT: Record<string, string> = {
 
 /** Quiebres de cada línea del Biotrén entre dos estaciones seguidas (clave «A>B» en el orden de la línea). */
 export const BIOTREN_BENDS: Record<string, readonly GridPoint[]> = {
-  'Lorenzo Arenas>Concepción': [[30, 52]],
+  'Lorenzo Arenas>Concepción': [[30, 51], [39, 60]],
   'La Leonera>Hualqui': [[42, 88]],
   'Diagonal Bío-Bío>Alborada': [[21, 61], [17, 65]],
 };
@@ -278,16 +283,16 @@ export const WATER: WaterLayout = {
     ],
   ],
   river: {
-    // Codos a 45°: el de arriba deja la L1 en la orilla norte, sin pisar el río.
+    // Codos a 45°: el de arriba deja lugar a 21 de Mayo entre el río y la L1.
     line: [
       [50, 111],
       [50, 94],
       [48, 92],
-      [35.5, 92],
-      [33.5, 90],
-      [33.5, 58],
-      [31.5, 56],
-      [7, 56],
+      [35, 92],
+      [33, 90],
+      [33, 60],
+      [30, 57],
+      [7, 57],
     ],
     width: 2,
   },
@@ -296,7 +301,7 @@ export const WATER: WaterLayout = {
     { text: 'Bahía de\nConcepción', xy: [49.5, 18] },
     { text: 'Bahía de\nSan Vicente', xy: [10, 31] },
     { text: 'Golfo de\nArauco', xy: [6, 102] },
-    { text: 'Río Biobío', xy: [33.5, 84], rotate: -90 },
+    { text: 'Río Biobío', xy: [33, 84], rotate: -90 },
   ],
   // Por dónde cruzan el río los recorridos, según sus trazados del GTFS y los
   // puentes de OpenStreetMap: los interurbanos 201, 302 y 304 por el Juan
@@ -306,11 +311,11 @@ export const WATER: WaterLayout = {
   // donde el plano dibuja ese cruce (la L2, el tramo del centro a San Pedro y
   // los interurbanos), en el orden real del río.
   bridges: [
-    { name: 'Industrial', crossing: 'abrió en 2025', xy: [15, 56], river: 'h', marker: [13.6, 56] },
-    { name: 'Juan Pablo II', crossing: '201, 302, 304\ny la 23AQ', xy: [25, 56], river: 'h', marker: [23.4, 56] },
-    { name: 'Ferroviario', crossing: 'Biotrén L2', xy: [33.5, 61], river: 'v', marker: [33.5, 59.6] },
-    { name: 'Llacolén', crossing: '18 recorridos', xy: [33.5, 64], river: 'v', marker: [33.5, 65.5] },
-    { name: 'Bicentenario', crossing: '23CH y 24TR', xy: [33.5, 69], river: 'v', marker: [33.5, 70.4] },
+    { name: 'Industrial', crossing: 'abrió en 2025', xy: [15, 57], river: 'h', marker: [13.6, 57] },
+    { name: 'Juan Pablo II', crossing: '201, 302, 304\ny la 23AQ', xy: [25, 57], river: 'h', marker: [23.4, 57] },
+    { name: 'Ferroviario', crossing: 'Biotrén L2', xy: [33, 61], river: 'v', marker: [32.5, 59.5] },
+    { name: 'Llacolén', crossing: '18 recorridos', xy: [33, 64], river: 'v', marker: [33, 65.5] },
+    { name: 'Bicentenario', crossing: '23CH y 24TR', xy: [33, 69], river: 'v', marker: [33, 70.4] },
   ],
 };
 
@@ -348,7 +353,7 @@ export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: numb
   // calle: cruzan el sector Andalién por la Costanera Andalién y la rotonda
   // Bellavista; las 44 siguen por la avenida Andalién y las 60 salen a Paicaví.
   { edge: 'aeropuerto|centro', text: 'Andalién', t: 0.5 },
-  { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.55 },
+  { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.74, right: true },
   { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
   { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },
 ];

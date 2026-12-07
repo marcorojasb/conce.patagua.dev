@@ -397,7 +397,7 @@ function areasSvg(): string {
         const [x, y] = at(st.xy);
         return text(x, y, st.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
       });
-      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="12" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
+      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="8" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
     })
     .join('');
 }

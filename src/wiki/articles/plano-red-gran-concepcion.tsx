@@ -126,9 +126,9 @@ export default function PlanoRedGranConcepcion() {
           </>,
           <>
             El centro de Concepción no es un punto: va agrandado, como el damero entre Los Carrera, Prat, Chacabuco
-            y Paicaví, junto a la estación del Biotrén, y cada corredor entra por donde entra de verdad: 21 de Mayo
-            por el poniente, Paicaví, Collao y el camino a Penco por Los Carrera con Paicaví, y Llacolén y Pedro de
-            Valdivia por el sur.
+            y Paicaví, junto a la estación del Biotrén, y cada corredor entra por donde entra de verdad: 21 de Mayo,
+            que viene de Lorenzo Arenas entre la línea del tren y el río, por el poniente; Paicaví, Collao y el
+            camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el sur.
           </>,
           <>
             Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS oficial de la DTPR; la
