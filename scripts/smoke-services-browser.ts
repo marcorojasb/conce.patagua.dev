@@ -433,8 +433,9 @@ step('S5+G6 paradero con llegadas en vivo: GPS solo en modo GPS', () =>
     // «a» y el destino con mayúscula: no «a 211 m».
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
     // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
+    // «según el programa» en minúscula sí va: es el rótulo del dato en cada fila de Próximas pasadas.
     const sheetText = await surface(page).first().innerText();
-    if (/no oficial|Transapp|Según el programa|en línea recta/i.test(sheetText)) {
+    if (/no oficial|Transapp|en línea recta/i.test(sheetText) || /Según el programa/.test(sheetText)) {
       fail('Stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
     }
     await waitForBody(page, /estimado, sin GPS/, 'non-GPS prediction label');
