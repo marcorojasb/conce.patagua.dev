@@ -103,7 +103,8 @@ const CONTEXTS = [
 ] as const;
 
 function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {
-  if (ctx.id === 'solo') return `/?${el.layer}`;
+  // Paraderos viene encendida al abrir: «solo» la apaga, salvo que sea el elemento.
+  if (ctx.id === 'solo') return `/?${el.layer}${new URLSearchParams(el.layer).has('paraderos') ? '' : '&paraderos=0'}`;
   // Las capas del elemento ganan sobre las del contexto (mismo parámetro: el último).
   const params = new URLSearchParams(ctx.extra);
   for (const [k, v] of new URLSearchParams(el.layer)) {
