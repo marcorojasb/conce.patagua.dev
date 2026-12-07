@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
+import {
+  readSegments,
+  readSpeeds,
+  readStatus,
+  readUnseen,
+  sourceIdFingerprint,
+  speedRoutes,
+  type ServiceBinding,
+} from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -187,6 +195,53 @@ describe('worker/velocidad', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('sirve los paraderos donde el GPS no ve pasar una línea, con una hora de caché compartida', async () => {
+    const body = {
+      v: 1,
+      network: NETWORK,
+      generatedAt: '2026-12-07T16:30:00.000Z',
+      days: 7,
+      cycles: 120,
+      from: '2026-12-06T17:15:16.000Z',
+      to: '2026-12-07T16:15:16.000Z',
+      stops: { '4950739': [['60YK', 1]], '16027103': [['60YK', 1]] },
+    };
+    const binding = collector({ '/unseen': body });
+    const res = await speedRoutes(binding)['/api/gps-unseen'].GET!(new Request('https://x.test/api/gps-unseen'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    const { v: _v, ...expected } = body;
+    expect(await res.json()).toEqual(expected);
+    expect(binding.paths).toEqual(['/unseen']);
+  });
+
+  it('de la lista del GPS solo pasan paraderos, líneas y sentidos bien formados', () => {
+    const unseen = readUnseen({
+      network: NETWORK,
+      generatedAt: 'ayer',
+      days: 7,
+      cycles: 1.5,
+      vehicles: ['ABCD12'],
+      stops: {
+        '4950739': [['60YK', 1], ['60YK', 2], ['<b>', 0], [60, 0], ['02C-Y', 0, 'ABCD12'], ['02C-Y', 0]],
+        'paradero con espacios': [['60YK', 1]],
+        '38562': 'no es lista',
+        '38563': [],
+      },
+    });
+    expect(unseen).toEqual({
+      network: NETWORK,
+      generatedAt: null,
+      days: 7,
+      cycles: 0,
+      from: null,
+      to: null,
+      stops: { '4950739': [['60YK', 1], ['02C-Y', 0]] },
+    });
+    expect(readUnseen({ network: NETWORK })).toBeNull();
+    expect(readUnseen({ network: 'x', stops: {} })).toBeNull();
   });
 
   it('sin el binding responde 503 y si el recolector falla, 502 sin guardar', async () => {

@@ -7,6 +7,8 @@
 //   GET /api/speeds          km/h y micros medidas por tramo en la última hora
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
+//   GET /api/gps-unseen      paraderos donde el GTFS hace parar una línea que
+//                            el GPS no ve pasar (lista diaria, 7 días de GPS)
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -23,10 +25,15 @@ export type SpeedsError = 'unconfigured' | 'upstream';
 /** Segundos en la caché del Worker: el recolector cierra un ciclo cada 15 min. */
 const SPEEDS_SECONDS = 60;
 const SEGMENTS_SECONDS = 86_400;
+/** La lista de /unseen se rehace una vez al día. */
+const UNSEEN_SECONDS = 3_600;
 const TIMEOUT_MS = 5_000;
 // "<paradero>><paradero>", con el stop_id del GTFS.
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
 const VERSION = /^[0-9a-f]{6,40}$/;
+// stop_id y route_short_name del GTFS ("4950739", "60YK", "02C-Y").
+const STOP_ID = /^[0-9A-Za-z_-]{1,24}$/;
+const ROUTE_CODE = /^[0-9A-Za-z_-]{1,16}$/;
 const MAX_KMH = 120;
 // Motivo de una consulta fallida a la fuente, como lo cuenta el recolector.
 const FAILURE_REASON = /^(?:timeout|network|unreadable|other|http_\d{3})$/;
@@ -86,6 +93,24 @@ export interface HistoryStatus {
    */
   lastFlushAt: string | null;
   lastFlushError: string | null;
+}
+
+/**
+ * Sentidos de recorrido que el GTFS hace parar en un paradero y que el GPS de
+ * los últimos días no ve pasar: la línea va hoy por otra calle (desvío a mitad
+ * de recorrido; los cambios en las cabeceras, menos seguros, no vienen).
+ */
+export interface UnseenBody {
+  network: string;
+  /** Cuándo se rehízo la lista (ISO); null si todavía no hay. */
+  generatedAt: string | null;
+  days: number;
+  cycles: number;
+  /** Primer y último ciclo mirados (ISO). */
+  from: string | null;
+  to: string | null;
+  /** stop_id del GTFS → [route_short_name, direction_id][]. */
+  stops: Record<string, [string, 0 | 1][]>;
 }
 
 export interface SegmentsBody {
@@ -212,6 +237,31 @@ export function readSegments(raw: unknown): SegmentsBody | null {
   return { version: raw.version, segments };
 }
 
+export function readUnseen(raw: unknown): UnseenBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !isRecord(raw.stops)) return null;
+  const stops: Record<string, [string, 0 | 1][]> = {};
+  for (const [stopId, value] of Object.entries(raw.stops)) {
+    if (!STOP_ID.test(stopId) || !Array.isArray(value)) continue;
+    const entries: [string, 0 | 1][] = [];
+    for (const entry of value) {
+      if (!Array.isArray(entry) || entry.length !== 2) continue;
+      const [route, direction] = entry;
+      if (typeof route !== 'string' || !ROUTE_CODE.test(route) || (direction !== 0 && direction !== 1)) continue;
+      entries.push([route, direction]);
+    }
+    if (entries.length > 0) stops[stopId] = entries;
+  }
+  return {
+    network: raw.network,
+    generatedAt: isoOrNull(raw.generatedAt),
+    days: count(raw.days),
+    cycles: count(raw.cycles),
+    from: isoOrNull(raw.from),
+    to: isoOrNull(raw.to),
+    stops,
+  };
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -237,5 +287,6 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
+    '/api/gps-unseen': { GET: async () => fromCollector(binding, '/unseen', readUnseen, UNSEEN_SECONDS) },
   };
 }
