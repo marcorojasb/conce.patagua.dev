@@ -346,6 +346,14 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
     const input = await openPalette(page);
     await input.fill('salas ohiggins');
     await visible(page.locator('[cmdk-item]').filter({ hasText: "O'Higgins esq. Salas" }).first(), 'stop found without the apostrophe and in any order');
+    // El código que muestra la ficha («Código 38520») y el del letrero («P38520») llevan a ese paradero primero.
+    for (const code of ['38520', 'P38520']) {
+      await input.fill(code);
+      await visible(
+        page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Paraderos' }) }).locator('[cmdk-item]').first().filter({ hasText: 'Paicavi esq Martinez De Rosas' }),
+        `stop code «${code}» finds Paicaví esq. Martínez de Rosas first`,
+      );
+    }
     await input.fill('clinica biobio');
     await visible(page.locator('[cmdk-group-heading]', { hasText: 'Lugares' }), 'palette places for "clinica biobio"');
     await page.locator('[cmdk-item]').filter({ hasText: 'Clínica Biobío' }).first().click();
@@ -1947,6 +1955,19 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, Llegadas e
     );
   });
 });
+
+step('N16 planificador con el mapa de entrada: busca en todas las líneas, y «Solo las del mapa» vuelve al Biotrén e interurbanos', () =>
+  withSession({}, async ({ page }) => {
+    // Sin «lineas=» el mapa tiene las de entrada: antes respondía «Ninguno va» a un viaje de la 30Q/E.
+    await goto(page, plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''));
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await visible(planner.locator(DATA.plannerTrip).first(), 'trips with the default map lines');
+    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line by default');
+    await planner.getByRole('button', { name: 'Solo las del mapa' }).click();
+    await visible(planner.getByText(/Ninguno va de A a B en|de A a B · en (?!todas)/), 'pool back to the map lines');
+    await visible(planner.getByRole('button', { name: 'Buscar en todas' }), 'toggle to every line again');
+  }),
+);
 
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {

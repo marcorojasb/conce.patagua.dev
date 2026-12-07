@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchStops, searchWords, stopLineRefs } from './stop-search';
+import { searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -53,6 +53,43 @@ describe('searchStops', () => {
 
   it('no devuelve nada sin palabras', () => {
     expect(names('  ·  ')).toEqual([]);
+  });
+});
+
+describe('stopCodeQuery', () => {
+  it('lee el código como lo muestra la ficha o el letrero', () => {
+    expect(stopCodeQuery('38520')).toBe('38520');
+    expect(stopCodeQuery('P38520')).toBe('38520');
+    expect(stopCodeQuery('Código 38520')).toBe('38520');
+    expect(stopCodeQuery('cod. 38520')).toBe('38520');
+    expect(stopCodeQuery('paradero 38520')).toBe('38520');
+  });
+
+  it('no confunde un nombre o un número corto con un código', () => {
+    expect(stopCodeQuery('Freire 1200 esquina')).toBeNull();
+    expect(stopCodeQuery('12')).toBeNull();
+    expect(stopCodeQuery('collao')).toBeNull();
+  });
+});
+
+describe('searchStopsByCode', () => {
+  const CODED = [
+    { id: 'gtfs-stop-38520' },
+    { id: 'gtfs-stop-385201' },
+    { id: 'gtfs-stop-1385' },
+    { id: 'terminal-38520' },
+  ];
+  const ids = (query: string) => searchStopsByCode(CODED, query).map((s) => s.id);
+
+  it('pone primero el código exacto y luego los que empiezan igual', () => {
+    expect(ids('38520')).toEqual(['gtfs-stop-38520', 'gtfs-stop-385201']);
+    expect(ids('3852')).toEqual(['gtfs-stop-38520', 'gtfs-stop-385201']);
+  });
+
+  it('con tres cifras solo el exacto, y nada si no parece código', () => {
+    expect(ids('385')).toEqual([]);
+    expect(ids('Código 1385')).toEqual(['gtfs-stop-1385']);
+    expect(ids('freire')).toEqual([]);
   });
 });
 

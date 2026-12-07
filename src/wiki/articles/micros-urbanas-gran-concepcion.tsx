@@ -16,6 +16,7 @@ import {
   SourceLink,
   VerifiedBanner,
 } from './_components';
+import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 const LINK = 'underline underline-offset-2';
@@ -90,6 +91,19 @@ export default function MicrosUrbanasGranConcepcion() {
           </>,
         ]}
       />
+
+      <Section title="Plano esquemático">
+        <p>
+          Los corredores por donde pasan más micros urbanas, entre lugares clave y más anchos mientras más recorridos llevan, en un afiche para ver o imprimir. Con el Biotrén y los interurbanos, en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+            plano de la red
+          </a>
+          .
+        </p>
+        <div className="max-w-[260px]">
+          <DiagramCard view="urbanos" caption={false} />
+        </div>
+      </Section>
 
       <Section title="Qué son">
         <p>

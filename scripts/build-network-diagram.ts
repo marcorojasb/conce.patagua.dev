@@ -32,7 +32,9 @@ register(
       return next(${JSON.stringify(new URL('../src/', import.meta.url).href)} + specifier.slice(2) + '.ts', context);
     }`)}`,
 );
-const { NETWORK_DIAGRAM_FILES, networkDiagramSvg } = await import('../src/brand/network-diagram.ts');
+const { DIAGRAM_VIEWS, diagramFiles, networkDiagramSvg } = await import('../src/brand/network-diagram.ts');
+type View = keyof typeof DIAGRAM_VIEWS;
+const VIEWS = Object.keys(DIAGRAM_VIEWS) as View[];
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_DATA = resolve(__dirname, '../src/data/network-diagram.generated.ts');
@@ -70,10 +72,11 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = ${JSON.stringify(data, null, 
 `,
 );
 
-mkdirSync(dirname(publicPath(NETWORK_DIAGRAM_FILES.svg)), { recursive: true });
-const svg = networkDiagramSvg(data) + '\n';
-writeFileSync(publicPath(NETWORK_DIAGRAM_FILES.svg), svg);
-console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${NETWORK_DIAGRAM_FILES.svg}`);
+// Un afiche por vista: la red entera y uno por medio de transporte.
+mkdirSync(dirname(publicPath(diagramFiles('red').svg)), { recursive: true });
+const svgs = new Map(VIEWS.map((v) => [v, networkDiagramSvg(data, v) + '\n']));
+for (const [v, svg] of svgs) writeFileSync(publicPath(diagramFiles(v).svg), svg);
+console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${VIEWS.map((v) => diagramFiles(v).svg).join(', ')}`);
 
 if (!process.argv.includes('--svg')) {
   const require = createRequire(import.meta.url);
@@ -92,17 +95,20 @@ if (!process.argv.includes('--svg')) {
       `src:url(data:font/woff2;base64,${readFileSync(require.resolve(file)).toString('base64')}) format('woff2')}`,
   ).join('');
   const { chromium } = await import('playwright');
-  const html = `<!doctype html><html><head><meta charset="utf-8">
-<style>${fontFaces}@page{size:420mm 594mm;margin:0}html,body{margin:0}svg{display:block;width:100%;height:auto}</style></head><body>${svg}</body></html>`;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: DIAGRAM_SIZE.width, height: DIAGRAM_SIZE.height }, deviceScaleFactor: 2 });
-    await page.setContent(html, { waitUntil: 'load' });
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: publicPath(NETWORK_DIAGRAM_FILES.png), clip: { x: 0, y: 0, width: DIAGRAM_SIZE.width, height: DIAGRAM_SIZE.height } });
-    await page.pdf({ path: publicPath(NETWORK_DIAGRAM_FILES.pdf), width: '420mm', height: '594mm', printBackground: true });
+    for (const [v, svg] of svgs) {
+      const files = diagramFiles(v);
+      const html = `<!doctype html><html><head><meta charset="utf-8">
+<style>${fontFaces}@page{size:420mm 594mm;margin:0}html,body{margin:0}svg{display:block;width:100%;height:auto}</style></head><body>${svg}</body></html>`;
+      await page.setContent(html, { waitUntil: 'load' });
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: publicPath(files.png), clip: { x: 0, y: 0, width: DIAGRAM_SIZE.width, height: DIAGRAM_SIZE.height } });
+      await page.pdf({ path: publicPath(files.pdf), width: '420mm', height: '594mm', printBackground: true });
+      console.log(`${files.png} y ${files.pdf}`);
+    }
   } finally {
     await browser.close();
   }
-  console.log(`${NETWORK_DIAGRAM_FILES.png} y ${NETWORK_DIAGRAM_FILES.pdf}`);
 }

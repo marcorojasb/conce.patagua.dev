@@ -28,7 +28,7 @@ import {
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
-import { searchStops, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
+import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
 import { stopCode } from '@/lib/stop-lines';
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
@@ -127,7 +127,11 @@ export default function CommandPalette({
   // Sin importar signos ni el orden de las palabras ("salas ohiggins").
   const allStopMatches = useMemo(() => {
     void routesVersion;
-    return query.trim() ? searchStops(STOPS, query) : STOPS.slice(0, 6);
+    if (!query.trim()) return STOPS.slice(0, 6);
+    // El código de la ficha («38520», «P38520») antes que los nombres.
+    const byCode = searchStopsByCode(STOPS, query);
+    const byName = searchStops(STOPS, query).filter((stop) => !byCode.includes(stop));
+    return byCode.concat(byName);
   }, [query, routesVersion]);
   const stopMatches = allStopMatches.slice(0, MAX_STOPS);
   // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").

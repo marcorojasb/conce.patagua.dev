@@ -202,6 +202,7 @@ export default function App() {
     b: prefs.planner.b,
     overlay,
     networkIds,
+    defaultLines: isDefaultLines,
     routesVersion,
     onSelectRoute: onSelectRouteFromList,
     onSelectStop: onSelectStopFromList,
