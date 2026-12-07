@@ -17,7 +17,7 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
-import { directionCode } from '@/lib/route-labels';
+import { directionCode, routeLineName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
@@ -212,6 +212,7 @@ function TripRow({
           code={directionCode(route, trip.directionId)}
           color={route.color}
           destination={trip.destination}
+          lineName={routeLineName(route)}
           detail={<span className="min-w-0">{tripSummary(trip)}</span>}
           trailing={
             <>

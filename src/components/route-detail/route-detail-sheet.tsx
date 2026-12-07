@@ -17,7 +17,8 @@ import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
 import { ROUTE_TYPES } from '@/data/routes';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels';
+import { isInterurban, routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
@@ -83,6 +84,7 @@ export function RouteDetailSheet({
   };
 
   const TypeIcon = ROUTE_TYPES[route.type].Icon;
+  const lineName = routeLineName(route);
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
@@ -91,14 +93,15 @@ export function RouteDetailSheet({
       title={capitalize(routeShortName(route))}
       description={
         <>
-          {route.operator}
-          <MembershipChips onMap={membership.onMap} hiddenByFilter={membership.hiddenByFilter} />
+          {/* La empresa ya va en la insignia cuando es el nombre de la línea (urbanas). */}
+          {route.operator !== lineName && route.operator}
+          <MembershipChips onMap={membership.onMap} hiddenByFilter={membership.hiddenByFilter} first={route.operator === lineName} />
         </>
       }
       scroll={false}
       eyebrow={
         <div className="flex flex-wrap items-center gap-1.5">
-          <RouteBadge code={routePillCode(route)} color={route.color} />
+          <RouteBadge code={routePillCode(route)} color={route.color} name={lineName} />
           <TypeIcon />
           <span>{ROUTE_TYPES[route.type].label}</span>
           {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
@@ -216,10 +219,10 @@ function SheetTabs({
 }
 
 /** "No está en tu mapa" / "Fuera de horario ahora": por qué el mapa la dibuja como la dibuja. */
-function MembershipChips({ onMap, hiddenByFilter }: { onMap: boolean; hiddenByFilter: boolean }) {
+function MembershipChips({ onMap, hiddenByFilter, first }: { onMap: boolean; hiddenByFilter: boolean; first: boolean }) {
   if (onMap && !hiddenByFilter) return null;
   return (
-    <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
+    <span className={cn('inline-flex flex-wrap gap-1 align-middle', !first && 'ml-1.5')}>
       {!onMap && <StatusChip tone="dashed">No está en tu mapa</StatusChip>}
       {hiddenByFilter && (
         <StatusChip
