@@ -662,8 +662,7 @@ export default function SistemaGraficoInterfaz() {
         <p>
           Cuando una capa ordena algo de bien a mal (qué tan rápido van las micros, cuánto se frena una calle, qué tan
           lejos queda el paradero), usa una sola escala de severidad: cinco pasos de un arena apagado a un granate. Es
-          la misma en las tres capas, así lo que se aprende en una sirve en las otras. Los colores están en{' '}
-          <code className="font-mono">SEVERITY_COLOR</code> de <code className="font-mono">map-theme.ts</code>.
+          la misma en las tres capas, así lo que se aprende en una sirve en las otras.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <SeverityOnLand theme="light" />
@@ -736,9 +735,8 @@ export default function SistemaGraficoInterfaz() {
         <p>
           Cada escala se simula con las tres formas fuertes de daltonismo (Machado, Oliveira y Fernandes, 2009) y se
           mide en OKLab la distancia entre cada par de pasos, porque en el mapa un color se compara con todos los de la
-          leyenda. Las pruebas de{' '}
-          <code className="font-mono">map-theme.test.ts</code> fallan si un color nuevo baja de 0,05 en el trazo o de
-          0,04 en el relleno, en cualquiera de los dos temas. Estas son las muestras del tema que tienes puesto:
+          leyenda. Un color nuevo no entra si baja de 0,05 en el trazo o de 0,04 en el relleno, en cualquiera de los dos
+          temas. Estas son las muestras del tema que tienes puesto:
         </p>
         <SeverityVisions theme={theme} />
 
@@ -753,7 +751,31 @@ export default function SistemaGraficoInterfaz() {
         </p>
       </Section>
 
-      <CollapsibleSection title="Cómo agregar un componente">
+      <CollapsibleSection title="Cómo usar las escalas en el código" printable={false}>
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Los colores están en <code className="font-mono">SEVERITY_COLOR</code> de{' '}
+            <code className="font-mono">src/lib/map-theme.ts</code>, por tema. La velocidad los usa tal cual (
+            <code className="font-mono">SPEED_COLOR</code>).
+          </li>
+          <li>
+            Una capa con menos niveles declara qué paso usa cada uno, como{' '}
+            <code className="font-mono">TRAFFIC_SEVERITY</code>; no escribe colores propios.
+          </li>
+          <li>
+            La cobertura sale de <code className="font-mono">coverageBin(distancia)</code> y se pinta a{' '}
+            <code className="font-mono">COVERAGE_OPACITY</code>; la muestra de su leyenda es{' '}
+            <code className="font-mono">blendOver</code> sobre la tierra del tema.
+          </li>
+          <li>
+            Las pruebas están en <code className="font-mono">map-theme.test.ts</code>, con la simulación de{' '}
+            <code className="font-mono">src/lib/color-vision.ts</code>. Si cambia la tierra del mapa base, se vuelven a
+            correr.
+          </li>
+        </ul>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Cómo agregar un componente" printable={false}>
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             Antes de crear uno, busca en <code className="font-mono">src/components/ui</code>: casi siempre ya hay

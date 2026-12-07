@@ -1,8 +1,9 @@
 // Entrada del Worker de Cloudflare (wrangler.jsonc). Cloudflare sirve directo
 // el build de Vite (`dist/`, sin pasar por aquí y sin contar como consulta) y
-// solo llama a este archivo para `/api/*` (`assets.run_worker_first`). Las
-// rutas del visor que no son archivos, como `/wiki/...`, reciben `index.html`
-// (`not_found_handling: single-page-application`).
+// solo llama a este archivo para `/api/*` y para `/` (`assets.run_worker_first`):
+// en `/?route=…` pone en el HTML la vista previa del enlace de esa línea
+// (worker/link-preview.ts). Las rutas del visor que no son archivos, como
+// `/wiki/...`, reciben `index.html` (`not_found_handling: single-page-application`).
 //
 // Los handlers de api/ son los mismos que corren en `npm run dev`
 // (vite.config.ts): reciben un Request web estándar y leen TRANSAPP_PHONE_ID y
@@ -21,6 +22,7 @@ import * as cardBalance from '../api/card-balance.js';
 import * as routeVehicles from '../api/route-vehicles.js';
 import * as stopArrivals from '../api/stop-arrivals.js';
 import * as trafficTile from '../api/traffic-tile.js';
+import { handlePage } from './link-preview.js';
 import { speedRoutes, type ServiceBinding } from './velocidad.js';
 
 // Entrada interna para el recolector de velocidades (worker/source-identity.ts).
@@ -112,7 +114,8 @@ export async function handleApi(
 
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
-    if (new URL(request.url).pathname.startsWith('/api/')) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/')) {
       try {
         return await handleApi(request, ctx, { ...API_ROUTES, ...speedRoutes(env.VELOCIDAD) });
       } catch {
@@ -121,6 +124,10 @@ export default {
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
+    }
+    if (pathname === '/') {
+      // Si algo falla, la portada sin vista previa: el visor no depende de esto.
+      return handlePage(request, env.ASSETS).catch(() => env.ASSETS.fetch(request));
     }
     return env.ASSETS.fetch(request);
   },

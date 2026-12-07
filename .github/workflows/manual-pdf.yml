@@ -1,0 +1,104 @@
+# PDF del manual de normas gráficas (public/brand/manual-sistema-grafico.pdf),
+# impreso desde la edición impresa del wiki con `npm run manual:pdf`.
+#
+# En un PR que puede cambiar el manual: lo imprime y lo deja como artefacto
+# de la corrida, para mirarlo antes de juntar. En main: lo rehace después de
+# cada cambio y, si el PDF cambió, sube el commit directo a main con el
+# GITHUB_TOKEN (como el sync de datos; ese push no vuelve a disparar
+# workflows) y Cloudflare lo despliega. El script fija las fechas del PDF en
+# la de la edición: el mismo manual da el mismo archivo y no hay commit.
+name: Manual en PDF
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - '!public/brand/manual-sistema-grafico.pdf'
+      - 'index.html'
+      - 'tailwind.config.js'
+      - 'package-lock.json'
+      - 'scripts/build-manual-pdf.ts'
+      - '.github/workflows/manual-pdf.yml'
+  pull_request:
+    paths:
+      - 'src/wiki/**'
+      - 'src/brand/**'
+      - 'src/components/**'
+      - 'src/lib/**'
+      - 'src/index.css'
+      - 'public/brand/**'
+      - 'index.html'
+      - 'tailwind.config.js'
+      - 'scripts/build-manual-pdf.ts'
+      - '.github/workflows/manual-pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-pdf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run manual:pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-sistema-grafico
+          path: public/brand/manual-sistema-grafico.pdf
+          if-no-files-found: error
+      - name: Resumen
+        run: |
+          if git diff --quiet -- public/brand/manual-sistema-grafico.pdf; then
+            echo "El PDF del manual quedó igual al del repo." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "El PDF del manual cambió: está en los artefactos de esta corrida (manual-sistema-grafico)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    needs: pdf
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: manual-sistema-grafico
+          path: public/brand
+      - name: Subir a main si cambió
+        # Si main avanzó mientras corría, se rebasa el commit encima y se reintenta.
+        run: |
+          if git diff --quiet -- public/brand/manual-sistema-grafico.pdf; then
+            echo "El PDF del manual ya estaba al día." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          source=$(git rev-parse --short HEAD)
+          git add public/brand/manual-sistema-grafico.pdf
+          git commit -q -m 'manual: PDF del sistema gráfico al día (automático)' \
+            -m "Impreso por .github/workflows/manual-pdf.yml desde $source."
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "PDF del manual subido a main: $(git rev-parse --short HEAD)." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+          done
+          exit 1

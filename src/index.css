@@ -556,7 +556,14 @@
   padding: 4px 8px;
   font-size: 12px;
   line-height: 1.35;
-  white-space: nowrap;
+  /* El de una micro trae línea, sentido, GPS, distancia y patente: en una
+     línea medía ~650 px y en el teléfono se salía por los dos lados, bajo los
+     botones del mapa. Pasa a dos o tres líneas y cabe junto a la columna de
+     botones (~5,5 rem) también en 320 px. max-content: el nodo va en un panel
+     sin ancho y, sin eso, se angostaría a la palabra más larga. */
+  white-space: normal;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 6rem));
 }
 /* Con el dedo el globo se puede tocar (map-tooltip.ts): repite el toque de lo
    que señala, o no hace nada, pero no lo atraviesa. Con el mouse sigue sin
