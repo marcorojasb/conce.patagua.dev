@@ -6,12 +6,12 @@
 // programa del GTFS, y una imagen en redes dura más que eso. La geografía del
 // mapa la suma el diálogo, que se carga aparte.
 
-import type { LineShareCard } from '@/brand/share-card';
+import { SHARE_TAGLINE, type LineShareCard } from '@/brand/share-card';
 import { FEED_PROGRAM_DATE } from '@/components/route-detail/data-notes';
 import { formatKm, routeDirections } from '@/components/route-detail/schedule-data';
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
-import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeCodeKey, routePillCode, routeShortName } from '@/lib/route-labels';
 import { pillRouteColor } from '@/lib/route-colors';
 import type { Route } from '@/types/transport';
 
@@ -60,4 +60,58 @@ export function routeShareCard(route: Route, now: Date): LineShareCard {
     link: `${SHARE_SITE}/?route=${encodeURIComponent(route.code)}`,
     source: `${traceSource(route)}${hasFare ? `; ${fareSource(route)}` : ''}.`,
   };
+}
+
+/** Lo que muestra la vista previa del enlace de un recorrido (og:title, og:description, og:image:alt). */
+export interface RouteLinkPreview {
+  /** routeCodeKey del código: la llave del índice y el nombre de la imagen. */
+  key: string;
+  card: LineShareCard;
+  title: string;
+  description: string;
+  alt: string;
+}
+
+/**
+ * Texto de la vista previa del enlace `conce.patagua.dev/?route=…`, con la
+ * misma pieza que el botón «Imagen para compartir» (paintLinkPreview la
+ * dibuja apaisada). Los sentidos y las cifras van aquí, no en la imagen.
+ */
+export function routeLinkPreview(route: Route, now: Date): RouteLinkPreview {
+  const full = routeShareCard(route, now);
+  // La imagen no dibuja las cifras: si hay trazado, cita solo lo que muestra.
+  const card = full.path ? { ...full, source: `${traceSource(route)}.` } : full;
+  const title = `${route.type === 'biotren' ? 'Biotrén' : 'Línea'} ${card.line.code} · ${card.name}`;
+  const sameCode = card.directions.every((d) => d.code === card.line.code);
+  const directions = sameCode
+    ? card.directions.map((d, i) => `${i === 0 ? 'Hacia' : 'hacia'} ${d.headsign}`).join(' y ')
+    : card.directions.map((d) => `${d.code} hacia ${d.headsign}`).join('; ');
+  const facts = card.facts.map((f) => `${f.label}: ${f.value}`).join(' · ');
+  const description = [directions, facts, `Recorrido y horarios en el ${SHARE_TAGLINE.toLowerCase()} del Gran Concepción`]
+    .filter(Boolean)
+    .map((part) => `${part}.`)
+    .join(' ');
+  return {
+    key: routeCodeKey(route.code),
+    card,
+    title,
+    description,
+    alt: `${title}: su trazado sobre un mapa del Gran Concepción. Imagen de ${SHARE_SITE}, ${SHARE_TAGLINE.toLowerCase()}.`,
+  };
+}
+
+/**
+ * Lo que puede venir en `?route=` y a qué recorrido lleva, como findRoute
+ * (src/data/routes.ts): el id, la clave del código («30qe», «201-AU») y la
+ * de la variante de cada sentido («30Q»), si no es el código de otro. Llaves
+ * con routeCodeKey, salvo los ids, que van tal cual.
+ */
+export function routeLinkAliases(routes: readonly Route[]): Record<string, string> {
+  const aliases: Record<string, string> = {};
+  for (const route of routes) aliases[routeCodeKey(route.code)] ??= routeCodeKey(route.code);
+  for (const route of routes) {
+    aliases[route.id] = routeCodeKey(route.code);
+    for (const d of route.directions ?? []) if (d.variant) aliases[routeCodeKey(d.variant)] ??= routeCodeKey(route.code);
+  }
+  return aliases;
 }

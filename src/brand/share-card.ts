@@ -393,13 +393,28 @@ function paintMap(ctx: Ctx, card: LineShareCard, path: ReadonlyArray<SharePoint>
   const inner = { x: box.x + 56, y: box.y + 64, w: box.w - 112, h: box.h - 128 };
   // Una línea muy corta no se agranda más que unos 4 km de ancho de recuadro.
   const k = Math.min(inner.w / (maxX - minX || 1e-9), inner.h / (maxY - minY || 1e-9), (box.w / 4) * 111.32);
-  const ox = inner.x + (inner.w - (maxX - minX) * k) / 2;
-  const oy = inner.y + (inner.h - (maxY - minY) * k) / 2;
+  let ox = inner.x + (inner.w - (maxX - minX) * k) / 2;
+  let oy = inner.y + (inner.h - (maxY - minY) * k) / 2;
+  const geo = card.geography;
+  if (geo) {
+    // Un recuadro más ancho que alto (la vista previa del enlace) puede salirse
+    // de la geografía con el trazado al centro: se corre el encuadre hacia
+    // adentro, sin sacar el trazado del recuadro.
+    const slack = 28;
+    const [south, west, north, east] = geo.bbox;
+    const left = minX - (ox - box.x) / k;
+    const right = left + box.w / k;
+    const shiftX = right > east * cos0 ? right - east * cos0 : left < west * cos0 ? left - west * cos0 : 0;
+    ox = Math.min(Math.max(ox + shiftX * k, box.x + slack), box.x + box.w - slack - (maxX - minX) * k);
+    const topY = minY - (oy - box.y) / k;
+    const bottomY = topY + box.h / k;
+    const shiftY = bottomY > -south ? bottomY + south : topY < -north ? topY + north : 0;
+    oy = Math.min(Math.max(oy + shiftY * k, box.y + slack), box.y + box.h - slack - (maxY - minY) * k);
+  }
   const at = (p: SharePoint) => [ox + (p[1] * cos0 - minX) * k, oy + (-p[0] - minY) * k] as const;
   const latAt = (py: number) => -((py - oy) / k + minY);
   const lngAt = (px: number) => ((px - ox) / k + minX) / cos0;
   const bounds = [latAt(box.y + box.h), lngAt(box.x), latAt(box.y), lngAt(box.x + box.w)] as const;
-  const geo = card.geography;
   const covered =
     geo !== undefined && bounds[0] >= geo.bbox[0] && bounds[1] >= geo.bbox[1] && bounds[2] <= geo.bbox[2] && bounds[3] <= geo.bbox[3];
   if (covered) paintGeography(ctx, geo, at);
@@ -931,6 +946,84 @@ export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 
   if (card.kind === 'linea') layout = paintLineBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'paradero') layout = paintStopBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'aviso') paintNoticeBody(ctx, card, contentTop, footerTop);
+  ctx.restore();
+  return layout;
+}
+
+/**
+ * Vista previa del enlace de un recorrido (og:image): la imagen que muestran
+ * WhatsApp, Telegram, Facebook o X al pegar `conce.patagua.dev/?route=…`. Es
+ * la pieza de la línea apaisada, 1,91:1: arriba la marca, a la izquierda el
+ * bloque de la línea con su nombre, a la derecha el mapa y abajo la fuente.
+ * Los sentidos y las cifras van en el texto de la vista previa, y el enlace
+ * no va: la vista previa ya es el enlace. Se dibuja con las medidas del
+ * lienzo de 1080 (el mismo texto mínimo) y sale a 1200 × 630, el tamaño que
+ * piden esas redes. La rasteriza en el build scripts/build-link-previews.ts.
+ */
+export const LINK_PREVIEW_SIZE = { width: 1200, height: 630 } as const;
+/** Alto del lienzo de 1080 que sale a LINK_PREVIEW_SIZE (567). */
+export const LINK_PREVIEW_HEIGHT = Math.round((W * LINK_PREVIEW_SIZE.height) / LINK_PREVIEW_SIZE.width);
+export const LINK_PREVIEW_MARGIN = 44;
+/** Ancho de la columna de la marca y el bloque de la línea; el mapa usa el resto, casi cuadrado. */
+const PREVIEW_COL = 548;
+
+export function paintLinkPreview(ctx: Ctx, card: LineShareCard): ShareCardLayout {
+  if (!card.source.trim()) throw new Error('Una pieza para compartir siempre lleva su fuente.');
+  const H = LINK_PREVIEW_HEIGHT;
+  const M = LINK_PREVIEW_MARGIN;
+  const measure = (s: string) => ctx.measureText(s).width;
+  ctx.save();
+  ctx.scale(LINK_PREVIEW_SIZE.width / W, LINK_PREVIEW_SIZE.height / H);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  // La fuente, a todo el ancho y pegada al margen de abajo (el último renglón deja lugar a la «p» y la «g»).
+  setFont(ctx, SHARE_MIN_TEXT, 400);
+  const sourceLines = wrapLines(measure, `Fuente: ${cardSource(card)}.`, W - M * 2, 2);
+  const sourceLh = 44;
+  const sourceTop = H - M - 40 - (sourceLines.length - 1) * sourceLh;
+  ctx.fillStyle = MUTED;
+  fillLines(ctx, sourceLines, M, sourceTop, sourceLh);
+  const ruleY = sourceTop - 24;
+  ctx.fillStyle = RULE;
+  ctx.fillRect(M, ruleY - 2, W - M * 2, 2);
+  const bottom = ruleY - 26;
+
+  // Columna izquierda: la marca y, debajo, el bloque de la línea con el código arriba y el nombre abajo.
+  const logoH = 48;
+  paintLogotipo(ctx, M, M, logoH);
+  setFont(ctx, SHARE_MIN_TEXT, 500);
+  ctx.fillStyle = MUTED;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(SHARE_TAGLINE, M + PREVIEW_COL, M + logoH / 2);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const top = M + logoH + 28;
+  const pad = 32;
+  const codeSize = 96;
+  ctx.fillStyle = card.line.color;
+  roundRect(ctx, M, top, PREVIEW_COL, bottom - top, 24);
+  ctx.fill();
+  ctx.fillStyle = readableTextOn(card.line.color);
+  setFont(ctx, codeSize, 500, MONO);
+  ctx.fillText(ellipsize(measure, card.line.code, PREVIEW_COL - pad * 2), M + pad, top + pad - 6);
+  setFont(ctx, 42, 600);
+  const nameLh = 50;
+  const nameRoom = bottom - pad - (top + pad + codeSize + 8);
+  const nameLines = wrapLines(measure, card.name, PREVIEW_COL - pad * 2, Math.max(1, Math.floor((nameRoom + nameLh - 42) / nameLh)));
+  fillLines(ctx, nameLines, M + pad, bottom - pad - 42 - (nameLines.length - 1) * nameLh, nameLh);
+
+  // A la derecha, el mapa desde el margen de arriba hasta la raya.
+  const x = M + PREVIEW_COL + 28;
+  const box = { x, y: M, w: W - M - x, h: bottom - M };
+  const path = card.path && card.path.length > 1 ? card.path : null;
+  let layout: ShareCardLayout = {};
+  if (path) layout = { map: paintMap(ctx, card, path, box) };
+  else paintFacts(ctx, card.facts, box.x, box.y, box.w, box.h);
   ctx.restore();
   return layout;
 }

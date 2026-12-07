@@ -25,7 +25,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import type { Browser, Page } from 'playwright';
 import { MAP_THEME, RECHARGE_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
-import { MAP_PROBE_SCRIPT, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
+import { MAP_PROBE_SCRIPT, probe, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
 
@@ -140,30 +140,6 @@ function expectedSelection(g: Globe): { key: (typeof SELECTION_KEYS)[number]; ch
   return null;
 }
 
-type Probe = {
-  hides(since: number): { t: number; stack: string }[];
-  now(): number;
-  init(): Promise<string>;
-  findTarget(spec: TargetSpec): Promise<Target | null>;
-  vehiclePoint(id: string): { x: number; y: number } | null;
-  pointFor(lat: number, lng: number): { x: number; y: number };
-  emptyPoint(): { x: number; y: number } | null;
-  outsidePoint(): { x: number; y: number } | null;
-  topAt(x: number, y: number): string;
-  globe(): Globe;
-  sheet(): Sheet | null;
-  selection(): Selection;
-  center(): { lat: number; lng: number; zoom: number };
-  centerOn(lat: number, lng: number, zoom: number): Promise<void>;
-};
-const probe = <K extends keyof Probe>(page: Page, name: K, ...a: Parameters<Probe[K]>) =>
-  page.evaluate(
-    ([n, rest]) => {
-      const p = (window as never as { __probe: Record<string, (...x: unknown[]) => unknown> }).__probe;
-      return p[n as string](...(rest as unknown[]));
-    },
-    [name, a] as const,
-  ) as Promise<Awaited<ReturnType<Probe[K]>>>;
 
 // ── Un caso ─────────────────────────────────────────────────────────────────
 

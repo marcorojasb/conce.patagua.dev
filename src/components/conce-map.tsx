@@ -37,9 +37,11 @@ import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
 import { BasemapLayer, MAP_MAX_ZOOM } from '@/components/map/basemap-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
 import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
+import { attachKeepInView, type KeepInView } from '@/components/map/keep-in-view';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { setMapViewport } from '@/lib/map-viewport';
+import { selectionKey } from '@/lib/view-state';
 import type { Approach } from '@/lib/nearby-approach';
 import type { ConceMapProps, MapFocus, VehicleFeed } from '@/types/ui-contracts';
 import type { FlyToToken, Theme } from '@/types/transport';
@@ -104,6 +106,33 @@ function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfac
       cancelled = true;
     };
   }, [token, map]);
+  return null;
+}
+
+// Lo elegido con un toque o clic en el mapa no queda bajo su ficha
+// (keep-in-view.ts). Desde una lista o un enlace la selección llega con un
+// vuelo, que ya la encuadra.
+function KeepSelectionInView({ selection, flyTo }: { selection: ConceMapProps['selection']; flyTo: FlyToToken | null }) {
+  const map = useMap();
+  const keeper = useRef<KeepInView | null>(null);
+  useEffect(() => {
+    const attached = attachKeepInView(map, () => matchesMedia(REDUCED_MOTION_QUERY));
+    keeper.current = attached;
+    return () => {
+      attached.detach();
+      keeper.current = null;
+    };
+  }, [map]);
+  // Otra micro de la misma línea en el otro sentido también cambia la ficha.
+  const key = selection?.kind === 'route' ? `${selectionKey(selection)}:${selection.dir ?? ''}` : selectionKey(selection);
+  const flyKey = flyTo?.key ?? null;
+  const last = useRef({ key, flyKey });
+  useEffect(() => {
+    const prev = last.current;
+    last.current = { key, flyKey };
+    if (key === null || key === prev.key || flyKey !== prev.flyKey) return;
+    keeper.current?.selected();
+  }, [key, flyKey]);
   return null;
 }
 
@@ -305,6 +334,7 @@ function MapContent(props: ConceMapProps) {
       <MapViewportSync />
       <MapAutoResize />
       <FlyToOnToken token={flyTo} surfaceOpen={surfaceOpen} />
+      <KeepSelectionInView selection={selection} flyTo={flyTo} />
       <CoverageLayer
         enabled={layers.coverage}
         threshold={layers.coverageThreshold}
