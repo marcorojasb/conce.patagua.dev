@@ -160,6 +160,15 @@ export function showMapTooltip(
   state.tooltip.getElement()?.classList.toggle('is-tappable', state.touching);
 }
 
+/** El globo abierto: su nodo y el punto que señala (keep-in-view.ts lo deja a la vista), o null. */
+export function openMapTooltip(map: L.Map): { element: HTMLElement; latlng: L.LatLng } | null {
+  const state = states.get(map);
+  if (!state || state.source === null || !map.hasLayer(state.tooltip)) return null;
+  const element = state.tooltip.getElement();
+  const latlng = state.tooltip.getLatLng();
+  return element && latlng ? { element, latlng } : null;
+}
+
 /** La clave de lo que muestra el globo abierto (ver MapTooltipOwner), o null. */
 export function mapTooltipKey(map: L.Map): string | null {
   const state = states.get(map);

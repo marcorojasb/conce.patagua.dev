@@ -1,7 +1,8 @@
 // Matriz de toques fuera del mapa: capas, buscador con el teclado abierto,
 // fichas (pestañas, manija, rotación, Atrás y Adelante, sin conexión, segundo
-// plano) y una ficha que no carga. Busca lo mismo que smoke-touch.ts: algo que
-// se abre y se cierra solo, o un toque que cae en otra cosa. Mismos equipos y
+// plano), una ficha que no carga y la micro elegida, que no debe quedar bajo su
+// ficha. Busca lo mismo que smoke-touch.ts: algo que se abre y se cierra solo,
+// o un toque que cae en otra cosa. Mismos equipos y
 // toques (scripts/lib/touch-devices.ts), /api/* con fixtures.
 //
 //   npm run smoke:touch-ui                  # equipos principales de los tres motores
@@ -10,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Locator } from 'playwright';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
+import { MAP_PROBE_SCRIPT, probe } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
@@ -181,6 +183,87 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // La micro tocada queda donde se abre la ficha (abajo en el teléfono, a la
+    // derecha con el panel): el mapa se corre para que ella y su globo queden
+    // en lo que la ficha deja libre, también al minimizarla y volver a abrirla.
+    name: 'micro elegida: ella y su globo quedan a la vista junto a la ficha',
+    url: '/?lineas=gtfs-route-949&micros=gps',
+    run: async (run) => {
+      const { page } = run.c;
+      const initError = await probe(page, 'init');
+      if (initError) throw new Error(initError);
+      const target = await probe(page, 'findTarget', { pick: 'vehicle', zoom: 15 });
+      if (!target?.vehicleId) {
+        run.fail('no hay una micro en pantalla');
+        return;
+      }
+      const id = target.vehicleId;
+      const bottomSheet = page.viewportSize()!.width < 640;
+      const check = async (when: string, needGlobe: boolean) => {
+        const seen = await probe(page, 'inView', id);
+        run.steps.push(`${when}: micro ${seen.vehicle ?? 'a la vista'} · globo ${seen.globeVisible ? (seen.globe ?? 'a la vista') : 'no'}`);
+        if (seen.vehicle) run.fail(`${when}: la micro quedó tapada por ${seen.vehicle}`);
+        if (seen.globeVisible && seen.globe) run.fail(`${when}: el globo quedó tapado por ${seen.globe}`);
+        else if (needGlobe && !seen.globeVisible) run.fail(`${when}: no quedó el globo de la micro`);
+      };
+      await probe(page, 'placeAt', target.lat, target.lng, 15, bottomSheet ? 0.5 : 0.86, bottomSheet ? 0.86 : 0.55);
+      const p = await probe(page, 'vehiclePoint', id);
+      if (!p) {
+        run.fail('la micro no se dibuja donde se dejó');
+        return;
+      }
+      await tap(run.c, p.x, p.y);
+      if (!(await stays(run, sheet(run), 'la ficha de la micro'))) return;
+      await wait(800);
+      // En el iPad vertical la barra lateral y el panel dejan unos 60 px de mapa:
+      // no hay dónde correrla.
+      const room = await page.evaluate(() => {
+        const c = document.querySelector('.leaflet-container')!.getBoundingClientRect();
+        const f = document.querySelector('[data-surface]')!.getBoundingClientRect();
+        return Math.max(f.left - c.left, c.right - f.right, f.top - c.top, c.bottom - f.bottom);
+      });
+      if (room < 120) {
+        run.steps.push(`sin mapa libre junto a la ficha (${Math.round(room)} px)`);
+        return;
+      }
+      // Con el mouse el globo se va al salir de la micro (el puntero queda sobre el panel).
+      const touch = run.c.device.input !== 'mouse';
+      await check(`ficha ${(await sheet(run).getAttribute('data-snap')) ?? ''}`, touch);
+      if (!run.c.device.sheet || !bottomSheet) return;
+      // Minimizada, y la micro abajo: a la vista mientras la ficha está asomada.
+      const handle = page.getByRole('button', { name: UI.expandPanel });
+      const box = await handle.boundingBox();
+      if (!box) return;
+      await tap(run.c, box.x + box.width / 2, box.y + box.height / 2, { to: [box.x + box.width / 2, box.y + box.height / 2 + 120] });
+      await wait(900);
+      const snap = await sheet(run).getAttribute('data-snap');
+      if (snap !== 'peek') {
+        run.steps.push(`minimizar: quedó ${snap}`);
+        return;
+      }
+      const at = await probe(page, 'vehiclePoint', id);
+      const sheetTop = (await sheet(run).boundingBox())?.y ?? 0;
+      if (at && sheetTop > 0) {
+        const container = await page.locator('.leaflet-container').boundingBox();
+        if (container) {
+          const fy = (sheetTop - 40 - container.y) / container.height;
+          const center = await probe(page, 'center');
+          const ll = await page.evaluate(([x, y]) => {
+            const m = (window as never as { __map: { containerPointToLatLng(p: [number, number]): { lat: number; lng: number } } }).__map;
+            const r = document.querySelector('.leaflet-container')!.getBoundingClientRect();
+            return m.containerPointToLatLng([x - r.left, y - r.top]);
+          }, [at.x, at.y] as const);
+          await probe(page, 'placeAt', ll.lat, ll.lng, center.zoom, 0.5, fy);
+        }
+      }
+      await check('ficha minimizada, micro justo arriba', touch);
+      // Volver a abrirla tapa esa parte del mapa: el mapa se corre otra vez.
+      await tapOn(run, page.getByRole('button', { name: UI.expandPanel }));
+      await wait(1300);
+      await check(`ficha ${(await sheet(run).getAttribute('data-snap')) ?? ''} otra vez`, touch);
+    },
+  },
+  {
     name: 'ficha al girar el teléfono',
     url: '/?route=30QE&lineas=30QE',
     needs: 'touch',
@@ -305,6 +388,7 @@ async function runScenario(browser: Browser, base: string, device: DeviceCase, s
   const run: Run = { c: { page: session.page, device }, session, base, steps: result.steps, fail: (m) => result.failures.push(m) };
   try {
     await session.page.addInitScript({ content: TOUCH_INPUT_SCRIPT });
+    await session.page.addInitScript({ content: MAP_PROBE_SCRIPT });
     await gotoApp(session.page, base, scenario.url);
     await wait(2500);
     await scenario.run(run);
