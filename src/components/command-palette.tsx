@@ -1,9 +1,9 @@
 // Buscador ⌘K: recorridos (también por la variante de un sentido, "30E"),
-// paraderos y artículos del wiki. Se carga recién la primera vez que se abre
+// lugares (centros de atracción y terminales), paraderos y artículos del wiki. Se carga recién la primera vez que se abre
 // (cmdk y el diálogo de Radix no van en el chunk inicial del visor); después
 // queda montado y conserva lo escrito.
 
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { ArrowRight, BookOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -31,7 +31,10 @@ import { searchStops, stopLineCodes } from '@/lib/stop-search';
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
-import { Pictogram } from '@/components/brand/pictogram';
+import { Pictogram, TerminalPictogram } from '@/components/brand/pictogram';
+import { POI_CATEGORY_ICON, POI_CATEGORY_LABEL } from '@/components/poi-detail-sheet';
+import { POIS } from '@/data/pois.generated';
+import { TERMINALS } from '@/data/terminals.generated';
 
 /**
  * Sentido cuyo letrero es exactamente lo buscado ("30E" en la 30QE): el
@@ -60,8 +63,23 @@ const PALETTE_LAYOUT =
 
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;
+const MAX_PLACES = 5;
 
-type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop'> & {
+interface Place {
+  kind: 'poi' | 'terminal';
+  id: string;
+  name: string;
+  /** «Hospital», «Universidad», «Terminal». */
+  label: string;
+  Icon: ComponentType<{ className?: string }>;
+}
+
+const PLACES: Place[] = [
+  ...POIS.map((p) => ({ kind: 'poi' as const, id: p.id, name: p.name, label: POI_CATEGORY_LABEL[p.category], Icon: POI_CATEGORY_ICON[p.category] })),
+  ...TERMINALS.map((t) => ({ kind: 'terminal' as const, id: t.id, name: t.name, label: 'Terminal', Icon: TerminalPictogram })),
+];
+
+type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** El botón de la cabecera: adónde vuelve el foco si no había otro al abrir. */
@@ -73,6 +91,7 @@ export default function CommandPalette({
   onOpenChange,
   onSelectRoute,
   onSelectStop,
+  onSelectPlace,
   searchButtonRef,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -109,6 +128,8 @@ export default function CommandPalette({
     return query.trim() ? searchStops(STOPS, query) : STOPS.slice(0, 6);
   }, [query, routesVersion]);
   const stopMatches = allStopMatches.slice(0, MAX_STOPS);
+  // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").
+  const placeMatches = useMemo(() => (query.trim() ? searchStops(PLACES, query).slice(0, MAX_PLACES) : []), [query]);
   const moreStops = allStopMatches.length - stopMatches.length;
   const wikiMatches = useMemo(
     () =>
@@ -142,7 +163,7 @@ export default function CommandPalette({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="Buscar recorridos, paraderos…"
+        placeholder="Buscar recorridos, paraderos, lugares…"
         className="max-sm:pr-10"
       />
       {/* A pantalla completa no queda fondo que tocar para salir. El Enter
@@ -162,11 +183,12 @@ export default function CommandPalette({
       </Button>
       <CommandList className="min-h-0 max-sm:max-h-none max-sm:flex-1">
         {routeMatches.length === 0 &&
+          placeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
             <CommandEmpty>
               Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle o el nombre del paradero.</span>
+              <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
             </CommandEmpty>
           )}
         {routeMatches.length > 0 && (
@@ -196,6 +218,27 @@ export default function CommandPalette({
                 </CommandItem>
               );
             })}
+          </CommandGroup>
+        )}
+        {placeMatches.length > 0 && (
+          <CommandGroup heading="Lugares">
+            {placeMatches.map((p) => (
+              <CommandItem
+                key={p.id}
+                value={`${p.kind}-${p.id}`}
+                onSelect={() => {
+                  pick();
+                  onSelectPlace({ kind: p.kind, id: p.id });
+                }}
+                className="items-start"
+              >
+                <p.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="line-clamp-2 font-medium">{p.name}</span>
+                  <span className="truncate text-[11px] text-muted-foreground">{p.label}</span>
+                </span>
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
         {stopMatches.length > 0 && (

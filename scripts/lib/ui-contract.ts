@@ -8,7 +8,7 @@
 export const UI = {
   // Cabecera y barra
   search: 'Buscar recorrido o paradero',
-  searchPlaceholder: 'Buscar recorridos, paraderos…',
+  searchPlaceholder: 'Buscar recorridos, paraderos, lugares…',
   searchClose: 'Cerrar buscador',
   sidebar: 'Recorridos',
   sidebarToggle: 'Mostrar u ocultar barra lateral',
@@ -21,9 +21,9 @@ export const UI = {
   legendToggle: 'Leyenda',
   myLocation: 'Mostrar mi ubicación',
   welcome: 'Cómo empezar',
-  layerStops: 'Paraderos GTFS',
+  layerStops: 'Paraderos',
   layerFuture: 'Tramos futuros',
-  layerCoverage: 'Cobertura territorial',
+  layerCoverage: 'Distancia al paradero',
   layerGreen: 'Áreas verdes',
   layerTraffic: 'Tráfico',
   layerSpeeds: 'Velocidad de las micros',
@@ -53,6 +53,7 @@ export const UI = {
   // Planificador y lugares
   pickOrigin: 'Elegir origen',
   startHere: 'Salir desde aquí',
+  goHere: 'Ir hasta aquí',
   backToPlanner: 'Volver a Planificador',
   followStop: 'Seguir',
   followingStop: 'Siguiendo',
@@ -88,4 +89,6 @@ export const DATA = {
   plannerNext: '[data-planner-next]',
   plannerOpposite: '[data-planner-opposite]',
   vehicleCanvas: 'canvas.vehicle-canvas',
+  /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
+  keepInView: '[data-keep-in-view]',
 } as const;

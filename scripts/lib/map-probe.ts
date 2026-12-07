@@ -4,13 +4,16 @@
 // (toma Leaflet del módulo de Vite).
 
 import type { Page } from 'playwright';
+import { DATA } from './ui-contract.ts';
 
 /** Código para addInitScript: instala window.__probe (Leaflet y el mapa se toman en init()). */
 export const MAP_PROBE_SCRIPT = `(() => {
   const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+  const KEEP_IN_VIEW = ${JSON.stringify(DATA.keepInView)};
   let L = null;
   let map = null;
   let vehicles = null;
+  let moving = false;
   /** Dónde quedó dibujada una micro (sin drawnVehicle, versiones anteriores: su posición). */
   function drawnOf(id) {
     if (!vehicles) return null;
@@ -29,6 +32,8 @@ export const MAP_PROBE_SCRIPT = `(() => {
     L.Map.prototype.fire = orig;
     if (!map) return 'map not found';
     map.eachLayer((l) => { if (Array.isArray(l.vehicles) && typeof l.hitTest === 'function') vehicles = l; });
+    map.on('movestart', () => { moving = true; });
+    map.on('moveend', () => { moving = false; });
     window.__map = map;
     // Quién cerró el globo: la pila de cada removeLayer del tooltip compartido.
     window.__hides = [];
@@ -71,7 +76,26 @@ export const MAP_PROBE_SCRIPT = `(() => {
     // Bajo la cabecera y los controles de arriba.
     return { x: (x0 + x1) / 2 - r.left, y: y0 + (y1 - y0) * 0.45 - r.top };
   }
+  /**
+   * Espera a que el mapa se quede quieto: sin moverse ni hacer zoom y sin una
+   * corrida pendiente de keep-in-view.ts (DATA.keepInView), que lo corre
+   * después de un toque con la ficha abierta, a veces más de un segundo
+   * después. Apuntar antes es apuntar a un lugar que se va a correr: el toque
+   * caía en otra cosa (un paradero bajo la micro). Devuelve '' o, si no se
+   * aquieta en maxMs, qué lo seguía moviendo.
+   */
+  async function quiet(maxMs = 8000) {
+    const t0 = performance.now();
+    for (;;) {
+      const kept = document.querySelector(KEEP_IN_VIEW);
+      const why = kept ? 'keep-in-view (' + kept.dataset.keepInView + ')' : moving ? 'el mapa se mueve' : map._animatingZoom ? 'zoom animado' : '';
+      if (!why) return '';
+      if (performance.now() - t0 > maxMs) return why;
+      await settle(50);
+    }
+  }
   async function centerOn(latlng, zoom) {
+    await quiet();
     map.stop();
     if (map._animatingZoom) await new Promise((r) => map.once('zoomend', r));
     map.setView(latlng, zoom, { animate: false });
@@ -293,6 +317,7 @@ export const MAP_PROBE_SCRIPT = `(() => {
   function now() { return Math.round(performance.now()); }
   /** Deja lat,lng en la fracción (fx, fy) del contenedor, sin animación. */
   async function placeAt(lat, lng, zoom, fx, fy) {
+    await quiet();
     map.stop();
     if (map._animatingZoom) await new Promise((r) => map.once('zoomend', r));
     const size = map.getSize();
@@ -330,7 +355,7 @@ export const MAP_PROBE_SCRIPT = `(() => {
     return out;
   }
 
-  window.__probe = { hides, now, init, findTarget, vehiclePoint, pointFor, emptyPoint, outsidePoint, topAt, globe, sheet, selection, center, placeAt, inView, centerOn: (lat, lng, zoom) => centerOn([lat, lng], zoom) };
+  window.__probe = { hides, now, init, quiet, findTarget, vehiclePoint, pointFor, emptyPoint, outsidePoint, topAt, globe, sheet, selection, center, placeAt, inView, centerOn: (lat, lng, zoom) => centerOn([lat, lng], zoom) };
 })();`;
 
 export interface TargetSpec {
@@ -386,6 +411,8 @@ type Probe = {
   hides(since: number): { t: number; stack: string }[];
   now(): number;
   init(): Promise<string>;
+  /** '' cuando el mapa quedó quieto; si no se aquietó en maxMs, qué lo movía. */
+  quiet(maxMs?: number): Promise<string>;
   findTarget(spec: TargetSpec): Promise<Target | null>;
   vehiclePoint(id: string): { x: number; y: number } | null;
   pointFor(lat: number, lng: number): { x: number; y: number };

@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { Cycleway, CyclewayKind } from '@/data/cycleways.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { MAP_THEME } from '@/lib/map-theme';

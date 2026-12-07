@@ -12,6 +12,7 @@ import { GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useStickyState } from '@/hooks/use-sticky-state';
+import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { getMapViewport, type MapBounds } from '@/lib/map-viewport';
 import { coverageBin, SCHOOL_COLOR } from '@/lib/map-theme';
 import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulated-vehicles';
@@ -442,7 +443,7 @@ export default function WallpaperTool({
             onChange={setLayer('terminales')}
           />
           <LayerToggle
-            label="Cobertura territorial"
+            label={MAP_LAYER_BY_KEY.coverage.label}
             detail="Mapa de calor por distancia al paradero más cercano"
             checked={layers.cobertura}
             onChange={setLayer('cobertura')}

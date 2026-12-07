@@ -115,6 +115,7 @@ export function Header({
   onToggleSidebar,
   onSelectRoute,
   onSelectStop,
+  onSelectPlace,
   commandOpen,
   onCommandOpenChange,
 }: HeaderProps) {
@@ -188,6 +189,7 @@ export function Header({
             onOpenChange={setCommandOpen}
             onSelectRoute={onSelectRoute}
             onSelectStop={onSelectStop}
+            onSelectPlace={onSelectPlace}
             searchButtonRef={searchButtonRef}
           />
         </Suspense>

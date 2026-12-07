@@ -192,9 +192,20 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       if (isVehicle && target!.vehicleId) return (await probe(page, 'vehiclePoint', target!.vehicleId)) ?? target!;
       return probe(page, 'pointFor', target!.lat, target!.lng);
     };
+    // Tras un toque con la ficha abierta el visor corre el mapa para dejar a la
+    // vista lo tocado (keep-in-view.ts), a veces más de un segundo después en
+    // un equipo lento: se apunta cuando terminó, como la persona que espera a
+    // que el mapa se quede quieto. Si no, el mapa se corría bajo el dedo y el
+    // toque caía en otra cosa (un paradero bajo la micro).
+    const untilStill = async () => {
+      const moving = await probe(page, 'quiet');
+      if (moving) throw new Error(`el mapa no se quedó quieto en 8 s: ${moving}`);
+    };
     // Si la ficha abierta lo tapa (la tablet la pone a un lado, sobre el mapa),
     // se mueve el mapa como lo haría la persona: tocar la ficha no es tocarlo.
-    const here = async (): Promise<{ x: number; y: number }> => {
+    // Sin `settle` no se espera (el segundo toque de un doble toque).
+    const here = async ({ settle = true } = {}): Promise<{ x: number; y: number }> => {
+      if (settle) await untilStill();
       const p0 = await pointNow();
       const top = await probe(page, 'topAt', p0.x, p0.y);
       if (top === 'mapa' || top === 'globo') return p0;
@@ -269,6 +280,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       await page.mouse.click(p.x, p.y);
       const again = await watch('otro clic', true, before);
       if (strict && selectionOf(again.sel) !== selectionOf(before)) fail('otro clic', `cambió la selección: ${selectionOf(before)} → ${selectionOf(again.sel)}`);
+      await untilStill();
       const empty = await probe(page, 'emptyPoint');
       if (empty) {
         await page.mouse.move(empty.x, empty.y, { steps: 6 });
@@ -347,6 +359,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     }
 
     // 4. Tocar el globo: repite el toque de lo que señala; el globo se queda.
+    await untilStill();
     const g = await probe(page, 'globe');
     if (g.visible && g.x !== undefined && g.y !== undefined) {
       before = await probe(page, 'selection');
@@ -357,6 +370,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     }
 
     // 5. Tocar un lugar vacío: el globo se cierra y la ficha sigue.
+    await untilStill();
     const empty = await probe(page, 'emptyPoint');
     const sheetBefore = await probe(page, 'sheet');
     if (empty) {
@@ -434,6 +448,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     // 7b. Arrastre que empieza sobre el globo (toque nativo): mueve el mapa como
     // en cualquier otro lugar, sin tocar lo que señala.
     if (device.input === 'native') {
+      await untilStill();
       const onGlobe = await probe(page, 'globe');
       const onTop = onGlobe.visible && onGlobe.x !== undefined && onGlobe.y !== undefined ? await probe(page, 'topAt', onGlobe.x, onGlobe.y) : null;
       // Si un control de la app tapa el globo (la barra de arriba, las
@@ -461,7 +476,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     p = await here();
     await doTap(p.x, p.y);
     await wait(90);
-    p = await here();
+    p = await here({ settle: false });
     await doTap(p.x, p.y);
     await wait(500);
     const dbl = await probe(page, 'globe');
@@ -513,6 +528,7 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       result.covered = true;
     } else {
       fail('error', err instanceof Error ? err.message.split('\n')[0] : String(err));
+      if (session.errors.length) fail('consola', session.errors.slice(0, 3).join(' | '));
     }
   } finally {
     result.ms = Date.now() - started;

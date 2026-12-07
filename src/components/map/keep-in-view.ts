@@ -13,6 +13,12 @@
 //   la misma línea no cambia la ficha) y cuando la hoja cambia de altura.
 // Con el mouse el globo se va al salir de lo señalado: el mapa se corre solo
 // si el panel tapa el punto del clic (el puntero quedó sobre el panel).
+//
+// Esperar a la ficha puede tomar más de un segundo (la hoja anima su altura y
+// un equipo lento da pocos cuadros): mientras tanto, y hasta que termina de
+// correrse, el contenedor del mapa lleva `data-keep-in-view`. Las matrices de
+// toques lo esperan antes de apuntar a algo: si no, el mapa se corría bajo el
+// dedo después de apuntar y el toque caía en otra cosa.
 
 import L from 'leaflet';
 import { mapTouchActive, openMapTooltip } from '@/components/map/map-tooltip';
@@ -41,6 +47,9 @@ const CLICK_BOX = { side: 20, above: 70, below: 20 };
 const MIN_FREE_PX = { x: 120, y: 60 };
 
 const OBSTACLES = ['[data-surface]', '[data-map-overlay="top-left"]', '[data-map-rail]'];
+
+/** En el contenedor del mapa: `pending` esperando la ficha, `panning` mientras el mapa se corre. */
+export const KEEP_IN_VIEW_ATTR = 'data-keep-in-view';
 
 function boxArea(b: Box): number {
   return Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
@@ -102,10 +111,17 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
   let lastDown: { at: number; latlng: L.LatLng } | null = null;
   let frame = 0;
   let moving = false;
+  /** Cada corrida nueva (o cancelada) deja sin efecto el fin de la anterior. */
+  let run = 0;
 
   const cancel = () => {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    run += 1;
+    container.removeAttribute(KEEP_IN_VIEW_ATTR);
+  };
+  const finish = (token: number) => {
+    if (token === run) container.removeAttribute(KEEP_IN_VIEW_ATTR);
   };
 
   const toContainer = (r: DOMRect, origin: DOMRect): Box => ({
@@ -115,8 +131,9 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
     bottom: r.bottom - origin.top,
   });
 
-  const reveal = (clicked: L.LatLng | null) => {
-    if (moving || (map as unknown as { _animatingZoom?: boolean })._animatingZoom) return;
+  /** Corre el mapa si hace falta; true si quedó corriéndose (con animación). */
+  const reveal = (clicked: L.LatLng | null): boolean => {
+    if (moving || (map as unknown as { _animatingZoom?: boolean })._animatingZoom) return false;
     const rect = container.getBoundingClientRect();
     const obstacles: Box[] = [];
     for (const selector of OBSTACLES) {
@@ -124,15 +141,15 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
       if (r && r.width > 0 && r.height > 0) obstacles.push(toContainer(r, rect));
     }
     const free = freeArea({ left: 0, top: 0, right: rect.width, bottom: rect.height }, obstacles);
-    if (free.right - free.left < MIN_FREE_PX.x || free.bottom - free.top < MIN_FREE_PX.y) return;
+    if (free.right - free.left < MIN_FREE_PX.x || free.bottom - free.top < MIN_FREE_PX.y) return false;
     let box: Box;
     const globe = openMapTooltip(map);
     if (!mapTouchActive(map)) {
       // Con el mouse, solo si el panel tapa el punto del clic: correr el mapa
       // bajo un puntero quieto le saca lo señalado y su globo se va.
-      if (!clicked) return;
+      if (!clicked) return false;
       const at = map.latLngToContainerPoint(clicked);
-      if (at.x >= free.left && at.x <= free.right && at.y >= free.top && at.y <= free.bottom) return;
+      if (at.x >= free.left && at.x <= free.right && at.y >= free.top && at.y <= free.bottom) return false;
       box = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
     } else if (globe) {
       const at = map.latLngToContainerPoint(globe.latlng);
@@ -142,16 +159,20 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
       const at = map.latLngToContainerPoint(clicked);
       box = { left: at.x - CLICK_BOX.side, top: at.y - CLICK_BOX.above, right: at.x + CLICK_BOX.side, bottom: at.y + CLICK_BOX.below };
     } else {
-      return;
+      return false;
     }
     const shift = revealShift(free, box);
-    if (shift.x === 0 && shift.y === 0) return;
+    if (shift.x === 0 && shift.y === 0) return false;
     map.panBy([-shift.x, -shift.y], { animate: !reduceMotion(), duration: 0.3 });
+    // Sin animación (o un salto más grande que el mapa) ya terminó: moveend fue en el acto.
+    return moving;
   };
 
   /** Espera a que la ficha aparezca y deje de cambiar de tamaño, y corre el mapa. */
   const schedule = (clicked: L.LatLng | null) => {
     cancel();
+    const token = run;
+    container.setAttribute(KEEP_IN_VIEW_ATTR, 'pending');
     const started = performance.now();
     let shown = 0;
     let last = '';
@@ -163,6 +184,7 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
       if (!r) {
         // Sin ficha a la vista no hay nada que esquivar todavía.
         if (now - started < SURFACE_TIMEOUT_MS) frame = requestAnimationFrame(step);
+        else finish(token);
         return;
       }
       shown ||= now;
@@ -170,7 +192,12 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
       still = shape === last ? still + 1 : 0;
       last = shape;
       if ((still >= 3 && now - shown > 120) || now - shown > SETTLE_TIMEOUT_MS) {
-        reveal(clicked);
+        if (reveal(clicked)) {
+          container.setAttribute(KEEP_IN_VIEW_ATTR, 'panning');
+          map.once('moveend', () => finish(token));
+        } else {
+          finish(token);
+        }
         return;
       }
       frame = requestAnimationFrame(step);
