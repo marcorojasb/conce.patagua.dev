@@ -20,7 +20,7 @@ import { WikiLinkButton } from '@/components/wiki-link';
 import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
-const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
+const REPORT_URL = 'https://github.com/pataguadev/conce.patagua.dev/issues';
 
 // El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
 const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));

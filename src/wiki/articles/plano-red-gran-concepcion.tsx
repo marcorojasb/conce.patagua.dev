@@ -297,7 +297,7 @@ export default function PlanoRedGranConcepcion() {
         <SourceLink href="https://www.openstreetmap.org/copyright">
           OpenStreetMap · estaciones del Biotrén (© colaboradores de OpenStreetMap)
         </SourceLink>
-        <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
+        <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
           Trazado del plano · src/data/network-diagram-layout.ts
         </SourceLink>
       </Sources>

@@ -18,7 +18,7 @@ const OVERPASS_MIRRORS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 
-const UA = 'conce-patagua-dev/0.1 (https://github.com/marcorojasb/conce.patagua.dev)';
+const UA = 'conce-patagua-dev/0.1 (https://github.com/pataguadev/conce.patagua.dev)';
 
 /** GET con curl y el User-Agent del proyecto (lo usan también otros sync con APIs JSON). */
 export function curlGet(url: string, timeoutSec = 30): Promise<string> {

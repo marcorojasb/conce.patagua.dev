@@ -280,7 +280,7 @@ export default function OpenstreetmapFuenteVisor() {
         </ul>
         <p className="text-[12px] text-muted-foreground">
           ¿Información de campo sin saber dónde mapearla? Abre un issue o PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev">el repo del visor</SourceLink>.
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev">el repo del visor</SourceLink>.
         </p>
       </CollapsibleSection>
 
@@ -415,27 +415,27 @@ export default function OpenstreetmapFuenteVisor() {
           </li>
           <li>
             Scripts del repo:{' '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-biotren.ts">fetch-biotren</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-biotren.ts">fetch-biotren</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-biotren-track.ts">fetch-biotren-track</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-biotren-track.ts">fetch-biotren-track</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-interurban-routes.ts">fetch-interurban-routes (en desuso)</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-interurban-routes.ts">fetch-interurban-routes (en desuso)</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-terminals.ts">fetch-terminals</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-terminals.ts">fetch-terminals</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-pois.ts">fetch-pois</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-pois.ts">fetch-pois</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-cycleways.ts">fetch-cycleways</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-cycleways.ts">fetch-cycleways</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-greenspace.ts">fetch-greenspace</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-greenspace.ts">fetch-greenspace</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-schools.ts">fetch-schools</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-schools.ts">fetch-schools</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/fetch-wikidata.ts">fetch-wikidata</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/fetch-wikidata.ts">fetch-wikidata</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/lib/overpass.ts">lib/overpass</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/lib/overpass.ts">lib/overpass</SourceLink>
             {', '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/scripts/lib/simplify.ts">lib/simplify (RDP)</SourceLink>
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/scripts/lib/simplify.ts">lib/simplify (RDP)</SourceLink>
             .
           </li>
         </ul>

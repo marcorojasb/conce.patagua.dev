@@ -428,7 +428,7 @@ export function Sidebar({
               </a>
             </div>
             <a
-              href="https://github.com/marcorojasb/conce.patagua.dev"
+              href="https://github.com/pataguadev/conce.patagua.dev"
               target="_blank"
               rel="noopener noreferrer"
               className={FOOTER_LINK}

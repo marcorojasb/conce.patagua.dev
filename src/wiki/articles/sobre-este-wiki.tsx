@@ -258,12 +258,12 @@ export default function SobreEsteWiki() {
           Contenido del wiki bajo <strong>CC&nbsp;BY&nbsp;4.0</strong>. Código del
           visor y del wiki bajo la licencia abierta del repositorio:{' '}
           <a
-            href="https://github.com/marcorojasb/conce.patagua.dev"
+            href="https://github.com/pataguadev/conce.patagua.dev"
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-2"
           >
-            github.com/marcorojasb/conce.patagua.dev
+            github.com/pataguadev/conce.patagua.dev
           </a>
           .
         </p>

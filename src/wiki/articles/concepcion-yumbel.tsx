@@ -363,7 +363,7 @@ export default function ConcepcionYumbel() {
           Vías de cierre: Ley de Transparencia (municipalidad de Yumbel y DTPR
           Biobío), consulta SII y foto del cartel en cada terminal. Aportes por
           pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-yumbel.tsx">concepcion-yumbel.tsx</SourceLink>
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-yumbel.tsx">concepcion-yumbel.tsx</SourceLink>
           .
         </p>
       </CollapsibleSection>

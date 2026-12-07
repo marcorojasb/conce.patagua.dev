@@ -501,7 +501,7 @@ export default function PerimetroExclusionGranConcepcion2024() {
         <p className="text-[12px] text-muted-foreground">
           Vía principal: Ley de Transparencia a la DTPR Biobío y al MTT.
           Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/perimetro-exclusion-gran-concepcion-2024.tsx">
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/perimetro-exclusion-gran-concepcion-2024.tsx">
             GitHub
           </SourceLink>
           .

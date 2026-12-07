@@ -364,7 +364,7 @@ export default function ConcepcionFlorida() {
         <p className="text-[12px] text-muted-foreground">
           Vías de cierre: Ley de Transparencia a la DTPR Biobío, consulta SII y
           foto del cartel en Colo-Colo. Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-florida.tsx">concepcion-florida.tsx</SourceLink>
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-florida.tsx">concepcion-florida.tsx</SourceLink>
           .
         </p>
       </CollapsibleSection>

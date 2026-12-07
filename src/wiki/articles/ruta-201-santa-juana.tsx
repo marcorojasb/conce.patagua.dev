@@ -420,7 +420,7 @@ export default function Ruta201SantaJuana() {
         <p className="text-[12px] text-muted-foreground">
           ¿Tienes una foto del cartel de horarios de fin de semana, el tiempo
           de viaje observado o una tarifa pagada con fecha? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/ruta-201-santa-juana.tsx">ruta-201-santa-juana.tsx</SourceLink>
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/ruta-201-santa-juana.tsx">ruta-201-santa-juana.tsx</SourceLink>
           .
         </p>
       </CollapsibleSection>

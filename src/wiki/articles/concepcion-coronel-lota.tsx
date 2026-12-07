@@ -565,7 +565,7 @@ export default function ConcepcionCoronelLota() {
         <p className="mt-2 text-[12px]">
           ¿Tienes la Res. Ex. 457, el expediente de la licitación o fotos de
           carteles de horarios? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-coronel-lota.tsx">
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-coronel-lota.tsx">
             concepcion-coronel-lota.tsx
           </SourceLink>
           .

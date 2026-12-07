@@ -13,7 +13,7 @@ import type { HeaderProps } from '@/types/ui-contracts';
 // El buscador (cmdk + diálogo) se descarga la primera vez que se abre.
 const CommandPalette = lazy(() => import('@/components/command-palette'));
 
-const REPO_URL = 'https://github.com/marcorojasb/conce.patagua.dev';
+const REPO_URL = 'https://github.com/pataguadev/conce.patagua.dev';
 
 interface AppHeaderProps {
   /** A la izquierda de la marca: la barra lateral en el visor, volver en el wiki. */

@@ -397,8 +397,8 @@ export default function SeremittDtprBiobio() {
         </p>
         <p className="text-[13px]">
           Aportes: PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/seremitt-dtpr-biobio.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/seremitt-dtpr-biobio.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>

@@ -300,8 +300,8 @@ export default function BiotrenExtensionesProyectos() {
         <p className="text-[13px]">
           ¿Tienes bases de las consultorías o la carta Gantt actualizada?
           Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren-extensiones-proyectos.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/biotren-extensiones-proyectos.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>

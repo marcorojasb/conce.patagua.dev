@@ -658,7 +658,7 @@ export default function BusPay() {
         <p className="text-[12px]">
           Para aportar un dato (ID de licitación, razón social, reglas
           de transbordo):{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/buspay.tsx">
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/buspay.tsx">
             pull request en GitHub
           </SourceLink>
           .

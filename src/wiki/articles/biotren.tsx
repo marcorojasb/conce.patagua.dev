@@ -170,7 +170,7 @@ export default function Biotren() {
           <SourceLink href="https://www.efe.cl/itinerario-biotren/">
             EFE · Itinerario Biotrén (vigente desde 15-jul-2026)
           </SourceLink>
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/static-service-patterns.ts">
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/src/data/static-service-patterns.ts">
             Transcripción tren por tren · src/data/static-service-patterns.ts
           </SourceLink>
         </Sources>
@@ -482,8 +482,8 @@ export default function Biotren() {
         <p className="text-[13px]">
           ¿Tienes el cuadro tarifario Z1-Z10, la demanda 2025-2026 o la
           memoria anual de EFE? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/biotren.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>

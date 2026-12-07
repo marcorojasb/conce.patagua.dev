@@ -229,11 +229,11 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       <div className="text-[11px] text-muted-foreground">
         <a
           className="underline underline-offset-2 hover:text-foreground"
-          href="https://github.com/marcorojasb/conce.patagua.dev"
+          href="https://github.com/pataguadev/conce.patagua.dev"
           target="_blank"
           rel="noopener noreferrer"
         >
-          github.com/marcorojasb/conce.patagua.dev
+          github.com/pataguadev/conce.patagua.dev
         </a>
       </div>
     </FloatingInfoPanel>
