@@ -1,5 +1,5 @@
 // Tercera parte del manual de normas gráficas: las piezas para compartir en
-// redes (una por línea y el aviso). Las muestras se dibujan con el mismo
+// redes (una por línea, una por paradero y el aviso). Las muestras se dibujan con el mismo
 // código que las arma (src/brand/share-card.ts), con datos de ejemplo: sin
 // datos GTFS. El mapa de la pieza de línea usa la geografía de OpenStreetMap
 // de las piezas reales (src/data/share-geography.generated.ts).
@@ -18,6 +18,7 @@ import {
   type NoticeShareCard,
   type ShareCard,
   type ShareFormat,
+  type StopShareCard,
 } from '@/brand/share-card';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
@@ -67,6 +68,21 @@ const EXAMPLE_NOTICE: NoticeShareCard = {
   when: 'Desde el lunes 7 hasta el viernes 11 de diciembre',
   link: 'conce.patagua.dev/wiki',
   source: 'datos de ejemplo. En una pieza real: quién lo anunció (DTPR, Seremitt, operador o EFE) y cuándo.',
+};
+
+// Paradero inventado: su QR lleva a esta página, no a un paradero que no existe.
+const EXAMPLE_STOP: StopShareCard = {
+  kind: 'paradero',
+  code: '00000',
+  name: 'Avenida de ejemplo esq. Calle de ejemplo',
+  lines: [
+    { code: 'EJ1', color: '#6d28d9', destination: 'Terminal de ejemplo' },
+    { code: 'EJ3', color: '#0f766e', destination: 'Plaza de ejemplo' },
+    { code: 'EJ5', color: '#b45309', destination: 'Costanera de ejemplo' },
+    { code: 'EJ8', color: '#be123c', ends: true },
+  ],
+  link: 'conce.patagua.dev/wiki/sistema-grafico-piezas',
+  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
 };
 
 /** Muestras de los colores y trazos del mapa de la pieza. */
@@ -188,7 +204,7 @@ export default function SistemaGraficoPiezas() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            ): las piezas para publicar en redes, una por línea y otra para avisos.
+            ): las piezas para publicar en redes, una por línea, otra por paradero y otra para avisos.
           </>,
           <>
             Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
@@ -288,6 +304,39 @@ export default function SistemaGraficoPiezas() {
         </div>
       </Section>
 
+      <Section title="Pieza de un paradero">
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <SharePreview card={EXAMPLE_STOP} />
+            <figcaption className={CAPTION}>Publicación 4:5 con datos de ejemplo; su QR trae a esta página.</figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Logotipo y «{SHARE_TAGLINE}», como en toda pieza.</li>
+            <li>
+              El pictograma «paradero» (o «Biotrén» en una estación), la palabra y el código del GTFS en mono, chico:
+              la pieza nombra el paradero, no es su placa.
+            </li>
+            <li>El nombre del paradero, hasta tres renglones a 60 px.</li>
+            <li>
+              Arriba a la derecha, un QR en tinta a la ficha del paradero en el visor, de unos 230 px y con módulos de
+              px enteros. Su margen blanco es el papel: nada a menos de cuatro módulos. Al lado, qué hacer con él.
+            </li>
+            <li>
+              Los recorridos que se detienen, con la insignia del letrero de la micro y hacia dónde siguen, o
+              «termina aquí». Si no caben en un renglón cada uno, van en dos columnas; si tampoco, solo las
+              insignias, con «+N» para las que no entran.
+            </li>
+            <li>Al pie, el enlace a la ficha y la fuente.</li>
+          </ol>
+        </div>
+        <p>
+          Lleva solo lo que no cambia con el día: nada de horas, frecuencias ni llegadas, que están en la ficha a la que
+          lleva el QR. Tampoco marca acceso universal ni micros eléctricas, que solo dice la fuente en vivo. Es papel
+          blanco con la marca del visor, sin placa de color, franja ni número de paradero grande: no se confunde con el
+          letrero del paradero. En el visor la arma el botón «Imagen para compartir» de la ficha del paradero.
+        </p>
+      </Section>
+
       <Section title="Formatos">
         <KeyValueList
           items={[
@@ -301,6 +350,7 @@ export default function SistemaGraficoPiezas() {
         <div className="flex flex-wrap items-end gap-4">
           <StoryPreview card={EXAMPLE_NOTICE} />
           <StoryPreview card={EXAMPLE_LINE} />
+          <StoryPreview card={EXAMPLE_STOP} />
         </div>
         <p className={CAPTION}>Historias 9:16. Las franjas grises marcan lo que tapa la app.</p>
       </Section>

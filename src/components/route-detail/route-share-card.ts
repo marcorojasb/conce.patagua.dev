@@ -17,7 +17,8 @@ import type { Route } from '@/types/transport';
 
 export const SHARE_SITE = 'conce.patagua.dev';
 
-function traceSource(route: Route): string {
+/** De dónde sale el trazado (y los paraderos) de un recorrido. */
+export function traceSource(route: Route): string {
   if (route.type === 'biotren') return 'itinerario de EFE y OpenStreetMap';
   if (route.id.startsWith('gtfs-route-')) {
     return FEED_PROGRAM_DATE ? `GTFS de la DTPR del ${FEED_PROGRAM_DATE}` : 'GTFS de la DTPR';
