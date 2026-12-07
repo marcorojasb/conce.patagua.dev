@@ -136,7 +136,7 @@ async function checkFocusedField(run: Run, screen: string): Promise<void> {
   if (r.scale > 1.01) run.fail(`${screen} «${r.label}»: la página quedó ampliada (escala ${r.scale.toFixed(2)})`);
 }
 
-/** Cada campo a la vista, uno por uno; y que dos toques sobre un control no amplíen. */
+/** Cada campo a la vista, uno por uno; y que dos toques sobre un control o un texto no amplíen. */
 async function checkScreen(run: Run, screen: string): Promise<void> {
   const { page } = run.c;
   const fields = page.locator(TEXT_FIELDS).filter({ visible: true });
@@ -144,13 +144,20 @@ async function checkScreen(run: Run, screen: string): Promise<void> {
   for (let i = 0; i < count; i++) await focusWithoutZoom(run, fields.nth(i), screen);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const loose = await page.evaluate((selector) => {
+    // Cada control, y lo que hay bajo una grilla de puntos de toda la pantalla
+    // (el texto de una ficha, el fondo de un panel): dos toques ahí también amplían.
+    const targets = new Set<Element>([...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length));
+    for (let x = 0.1; x < 1; x += 0.2) for (let y = 0.05; y < 1; y += 0.1) {
+      const el = document.elementFromPoint(innerWidth * x, innerHeight * y);
+      if (el) targets.add(el);
+    }
     const out: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+    for (const el of targets) {
       // El mapa maneja sus propios toques (touch-action: none en su contenedor).
-      if (!el.getClientRects().length || el.closest('.leaflet-container')) continue;
+      if (el.closest('.leaflet-container')) continue;
       let guarded = false;
       // touch-action vale hasta el contenedor con desplazamiento más cercano.
-      for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+      for (let n: Element | null = el; n; n = n.parentElement) {
         const s = getComputedStyle(n);
         if (s.touchAction !== 'auto') {
           guarded = true;
@@ -162,8 +169,34 @@ async function checkScreen(run: Run, screen: string): Promise<void> {
     }
     return out;
   }, CONTROLS);
-  run.steps.push(`${screen}: ${count} campos, ${loose.length} controles sin touch-action`);
-  if (loose.length) run.fail(`${screen}: ${loose.length} controles que amplían la página con dos toques seguidos (${loose.slice(0, 4).map((l) => `«${l}»`).join(', ')}…)`);
+  run.steps.push(`${screen}: ${count} campos, ${loose.length} lugares sin touch-action`);
+  if (loose.length) run.fail(`${screen}: ${loose.length} lugares que amplían la página con dos toques seguidos (${loose.slice(0, 4).map((l) => `«${l}»`).join(', ')}…)`);
+}
+
+/**
+ * Al abrir el teclado Safari del iPhone deja el documento desplazable y lo
+ * corre para mostrar el campo; a veces queda corrido al cerrarlo, con la
+ * cabecera cortada. Aquí se simula con un relleno y se exige que al salir del
+ * campo vuelva a su lugar.
+ */
+async function checkScrollAfterKeyboard(run: Run, field: Locator, screen: string): Promise<void> {
+  await field.focus();
+  const r = await run.c.page.evaluate(async () => {
+    const filler = document.createElement('div');
+    filler.style.cssText = 'height:2000px;width:1px';
+    document.body.append(filler);
+    window.scrollTo(0, 150);
+    const moved = window.scrollY;
+    (document.activeElement as HTMLElement | null)?.blur();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const after = window.scrollY;
+    filler.remove();
+    window.scrollTo(0, 0);
+    return { moved, after };
+  });
+  run.steps.push(`${screen}: teclado ${r.moved} px → ${r.after} px al salir`);
+  if (!r.moved) run.fail(`${screen}: no se pudo simular la página corrida por el teclado`);
+  else if (r.after) run.fail(`${screen}: al cerrar el teclado la página quedó corrida ${r.after} px`);
 }
 
 interface Scenario {
@@ -220,7 +253,8 @@ const SCENARIOS: Scenario[] = [
   },
   {
     // Tocar un campo con letra menor a 16 px, o dos veces seguidas un botón (la
-    // «x» de una ficha o del buscador), deja la página ampliada en el iPhone.
+    // «x» de una ficha o del buscador) o un texto, deja la página ampliada en el
+    // iPhone; cerrar el teclado puede dejarla corrida.
     name: 'iPhone: ni los campos ni los botones amplían la página',
     url: '/',
     needs: 'ios',
@@ -236,7 +270,10 @@ const SCENARIOS: Scenario[] = [
 
       await tapOn(run, page.locator(DATA.searchButton).first());
       const search = page.getByPlaceholder(UI.searchPlaceholder);
-      if (await stays(run, search, 'el buscador')) await checkScreen(run, 'buscador');
+      if (await stays(run, search, 'el buscador')) {
+        await checkScreen(run, 'buscador');
+        await checkScrollAfterKeyboard(run, search, 'buscador');
+      }
       await page.keyboard.press('Escape');
       await wait(500);
 
@@ -259,6 +296,8 @@ const SCENARIOS: Scenario[] = [
         await gotoApp(page, run.base, url);
         await stays(run, sheet(run), screen);
         await checkScreen(run, screen);
+        // El campo de la tarjeta queda abajo, donde se abre el teclado.
+        if (url === '/?panel=tarjeta') await checkScrollAfterKeyboard(run, page.getByLabel('Número de la tarjeta'), screen);
       }
 
       await page.goto(`${run.base}/wiki/editor-de-avisos`);

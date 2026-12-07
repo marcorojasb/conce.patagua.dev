@@ -406,9 +406,9 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>
             Con el dedo, los campos de texto van en 16 px (<code className="font-mono">coarse:text-base</code>): con
-            menos, el iPhone amplía la página al tocarlos y la deja así. Los botones no se amplían con dos toques
-            seguidos (<code className="font-mono">touch-action: manipulation</code>). El zoom con dos dedos nunca se
-            quita.
+            menos, el iPhone amplía la página al tocarlos y la deja así. Fuera del mapa, dos toques seguidos no
+            amplían la página (<code className="font-mono">touch-action: manipulation</code> en todo) y, al cerrar
+            el teclado, la página vuelve a su lugar. El zoom con dos dedos nunca se quita.
           </li>
           <li>La opción elegida se nota por forma y peso (fondo claro, sombra y negrita), no solo por color.</li>
         </ul>
