@@ -195,8 +195,9 @@ function SeverityVisions({ theme }: { theme: Theme }) {
   const oldFilled = OLD_COVERAGE.map((hex) => blendOver(hex, land, 0.4));
   const oldDeutan = oldFilled.map((hex) => simulateColorVision(hex, 'deutan'));
   return (
+    // Cada bloque entero en una página del PDF.
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-      <div>
+      <div className="break-inside-avoid">
         <h3 className="text-[13px] font-semibold">Trazo, tema {THEME_NAME[theme]}</h3>
         <ul>
           {COLOR_VISIONS.map((vision) => (
@@ -209,7 +210,7 @@ function SeverityVisions({ theme }: { theme: Theme }) {
           ))}
         </ul>
       </div>
-      <div>
+      <div className="break-inside-avoid">
         <h3 className="text-[13px] font-semibold">Relleno de cobertura, tema {THEME_NAME[theme]}</h3>
         <ul>
           {COLOR_VISIONS.map((vision) => (
@@ -222,7 +223,7 @@ function SeverityVisions({ theme }: { theme: Theme }) {
           ))}
         </ul>
       </div>
-      <div className="sm:col-span-2">
+      <div className="break-inside-avoid sm:col-span-2">
         <h3 className="text-[13px] font-semibold">Lo que no: verde a rojo</h3>
         <ul>
           <VisionRow label="Cobertura de antes, deuteranopía" colors={oldDeutan} distance={minStepDistance(oldFilled, 'deutan')} />
