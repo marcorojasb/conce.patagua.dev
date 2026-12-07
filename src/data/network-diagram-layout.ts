@@ -45,12 +45,16 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Concepción
   { id: 'centro', name: 'Concepción\ncentro', at: [-36.827, -73.0505], radius: 550, xy: [50, 58], label: 'se', labelOffset: [0.3, 0.3] },
   { id: 'lorenzo-arenas', name: 'Lorenzo Arenas', at: [-36.8093, -73.0722], radius: 300, xy: [33, 49], label: 'e' },
-  { id: 'paicavi-bonilla', name: 'Paicaví', at: [-36.7985, -73.0645], radius: 300, xy: [50, 50], label: 'e' },
-  { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's' },
+  { id: 'paicavi-bonilla', name: 'Paicaví', at: [-36.7985, -73.0645], radius: 300, xy: [50, 50], label: 'sw', labelOffset: [-0.5, 0.5] },
+  { id: 'colon-hualpen', name: 'Hualpén', at: [-36.7905, -73.0876], radius: 350, xy: [26, 45], label: 's', labelOffset: [-0.6, 0] },
   { id: 'collao', name: 'Collao', at: [-36.818, -73.025], radius: 350, xy: [60, 58], label: 'n' },
   { id: 'camino-penco', name: 'Camino a Penco', at: [-36.793, -73.0252], radius: 350, xy: [56, 52], label: 'e', junction: true },
   { id: 'nonguen', name: 'Nonguén', at: [-36.84, -73.012], radius: 500, xy: [63, 65], label: 'e' },
   { id: 'palomares', name: 'Palomares', at: [-36.82, -72.99], radius: 700, xy: [68, 58], label: 'e' },
+  // Autopista: el Trébol (paraderos por la Autopista y por Jorge Alessandri) y
+  // el aeropuerto, donde las micros llegan a la rotonda de su acceso.
+  { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [46, 46], label: 'sw' },
+  { id: 'aeropuerto', name: 'Aeropuerto\nCarriel Sur', at: [-36.779, -73.059], radius: 350, xy: [53, 46], label: 'n' },
   // Talcahuano y Hualpén
   { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e' },
   { id: 'higueras', name: 'Higueras', at: [-36.741, -73.099], radius: 400, xy: [33, 36], label: 'e' },
@@ -95,7 +99,8 @@ export const EXTRA_EDGES: readonly string[] = ['talcahuano|tumbes', 'hualpencill
  */
 export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'centro|lorenzo-arenas': [[42, 58]],
-  'condores|paicavi-bonilla': [[40, 40]],
+  'condores|trebol': [[40, 40]],
+  'aeropuerto|centro': [[53, 52], [50, 55]],
   'collao|nonguen': [[63, 61]],
   'colon-hualpen|lorenzo-arenas': [[29, 45]],
   'colon-hualpen|condores': [[29, 42], [31, 42]],
@@ -205,9 +210,9 @@ export const WATER: WaterLayout = {
     [
       [36, 10],
       [64, 10],
-      [64, 40],
-      [60, 44],
-      [45, 44],
+      [64, 38],
+      [61, 41],
+      [42, 41],
       [38, 37],
       [36, 35],
     ],
@@ -229,6 +234,7 @@ export const WATER: WaterLayout = {
   labels: [
     { text: 'Océano Pacífico', xy: [3.5, 75], rotate: -90 },
     { text: 'Bahía de\nConcepción', xy: [49.5, 18] },
+    { text: 'Bahía de\nSan Vicente', xy: [10, 31] },
     { text: 'Golfo de\nArauco', xy: [6, 102] },
     { text: 'Río Biobío', xy: [33.5, 84], rotate: -90 },
   ],
@@ -244,11 +250,27 @@ export const WATER: WaterLayout = {
   ],
 };
 
+/**
+ * Referencias de la ciudad que no son lugares clave (no se mide qué micros
+ * pasan): rótulos en cursiva gris, sin disco. `anchor` como en SVG; sin él,
+ * centrado.
+ */
+export const LANDMARKS: ReadonlyArray<{ text: string; xy: GridPoint; anchor?: 'start' | 'middle' }> = [
+  // El terminal de buses interurbanos queda en Collao, junto al estadio.
+  { text: 'Terminal de buses', xy: [62.4, 56.3], anchor: 'start' },
+  { text: 'Universidad de\nConcepción', xy: [56, 64.4] },
+  { text: 'Península\nde Tumbes', xy: [29.5, 19] },
+  { text: 'Península\nde Hualpén', xy: [13.5, 50.5] },
+];
+
+/** Flecha del norte, en el mar (centro de la flecha). */
+export const NORTH_ARROW: GridPoint = [4, 15];
+
 /** Nombres de calles y rutas sobre un tramo (clave de edgeKey), a la altura `t` del tramo. */
 export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: number }> = [
   { edge: 'centro|chiguayante', text: 'Pedro de Valdivia', t: 0.36 },
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
-  { edge: 'condores|paicavi-bonilla', text: 'Autopista', t: 0.45 },
+  { edge: 'condores|trebol', text: 'Autopista', t: 0.5 },
   { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.55 },
   { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
   { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },

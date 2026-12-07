@@ -23,8 +23,10 @@ import {
   BIOTREN_BADGES,
   BOTTOM,
   INTERCHANGES,
+  LANDMARKS,
   LEGEND,
   MIN_CORRIDOR_ROUTES,
+  NORTH_ARROW,
   STATION_LABEL_TEXT,
   TOP,
   STREET_LABELS,
@@ -419,7 +421,7 @@ function interchangesSvg(): string {
   }).join('');
 }
 
-const CITY_IDS = new Set(['centro', 'talcahuano', 'penco', 'tome', 'chiguayante', 'hualqui', 'san-pedro', 'coronel', 'lota', 'santa-juana']);
+const CITY_IDS = new Set(['centro', 'talcahuano', 'colon-hualpen', 'penco', 'tome', 'chiguayante', 'hualqui', 'san-pedro', 'coronel', 'lota', 'santa-juana']);
 
 const sameName = (a: string, b: string) => a.replace(/\n/g, ' ').toLowerCase() === b.toLowerCase();
 
@@ -646,6 +648,24 @@ function footer(data: NetworkDiagramData): string {
   );
 }
 
+function landmarksSvg(): string {
+  return LANDMARKS.map((l) => {
+    const [x, y] = at(l.xy);
+    return text(x, y, l.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: l.anchor ?? 'middle', halo: PAPER });
+  }).join('');
+}
+
+/** Flecha del norte: el plano es esquemático, pero el norte va arriba. */
+function northArrowSvg(): string {
+  const [x, y] = at(NORTH_ARROW);
+  const h = 1.6 * U;
+  return (
+    `<g aria-hidden="true"><path d="M${fmt(x)} ${fmt(y - h / 2)}L${fmt(x + 7)} ${fmt(y + h / 2)}L${fmt(x)} ${fmt(y + h / 2 - 6)}L${fmt(x - 7)} ${fmt(y + h / 2)}Z" fill="${MUTED}"/>` +
+    text(x, y - h / 2 - 6, 'N', { size: DIAGRAM_MIN_TEXT, weight: 700, fill: MUTED, anchor: 'middle' }) +
+    '</g>'
+  );
+}
+
 /** Insignias de los códigos que terminan en cada lugar, bajo su rótulo. */
 function terminiSvg(data: NetworkDiagramData): string {
   const out: string[] = [];
@@ -706,6 +726,8 @@ export function networkDiagramSvg(data: NetworkDiagramData): string {
     `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
     biotrenBadgesSvg() +
     streetLabelsSvg() +
+    landmarksSvg() +
+    northArrowSvg() +
     stationsSvg(data) +
     nodesSvg(data) +
     terminiSvg(data) +

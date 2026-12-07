@@ -135,6 +135,44 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "paicavi-bonilla|trebol",
+      "codes": [
+        "10AN",
+        "10BO",
+        "10CP",
+        "10DM",
+        "10JL",
+        "10TK",
+        "11C",
+        "11EQ",
+        "11FR",
+        "11M",
+        "13GS",
+        "14HT",
+        "16HK",
+        "16IV",
+        "20JL",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "30NC",
+        "40GN",
+        "41QV",
+        "42FW",
+        "50SU",
+        "50YP",
+        "70KH",
+        "80H",
+        "80J",
+        "80J-Y",
+        "80K",
+        "80L",
+        "80Q",
+        "80Z",
+        "B02"
+      ]
+    },
+    {
       "edge": "centro|collao",
       "codes": [
         "14ZU",
@@ -207,7 +245,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "condores|paicavi-bonilla",
+      "edge": "condores|trebol",
       "codes": [
         "10AN",
         "10BO",
@@ -228,6 +266,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "20VA",
         "20ZW",
         "30NC",
+        "30QE",
         "50SU",
         "50YP",
         "70KH",
@@ -526,6 +565,16 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "aeropuerto|trebol",
+      "codes": [
+        "44AB",
+        "44EU",
+        "60XL",
+        "60YK",
+        "B02"
+      ]
+    },
+    {
       "edge": "hualqui|leonera",
       "codes": [
         "18PY",
@@ -543,6 +592,15 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "22JO",
         "23BS",
         "23NT"
+      ]
+    },
+    {
+      "edge": "aeropuerto|centro",
+      "codes": [
+        "44AB",
+        "44EU",
+        "60XL",
+        "60YK"
       ]
     },
     {

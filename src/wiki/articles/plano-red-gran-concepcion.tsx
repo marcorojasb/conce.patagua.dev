@@ -114,6 +114,11 @@ export default function PlanoRedGranConcepcion() {
             Pablo II (interurbanos a Santa Juana y Lota) y el Llacolén (micros urbanas a San Pedro).
           </>,
           <>
+            El Mall Plaza Trébol y el aeropuerto Carriel Sur son lugares clave, con los tramos que llegan a cada uno.
+            En gris y cursiva van otras referencias para ubicarse, como el terminal de buses de Collao o la
+            Universidad de Concepción.
+          </>,
+          <>
             Un tramo gris junta todas las micros urbanas que van de un lugar clave al siguiente; mientras más
             ancho, más recorridos lo hacen. El detalle de cada línea está en el visor.
           </>,
