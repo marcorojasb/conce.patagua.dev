@@ -155,6 +155,9 @@ export function Header({
       subtitle="Visor del Gran Concepción"
       repoUrl={REPO_URL}
       repoLabel="Repositorio en GitHub"
+      // En el teléfono el repositorio queda en el pie de la barra lateral («Código abierto»):
+      // con el ícono aquí, a 360 px la marca se cortaba en «conce.patagu…».
+      repoHiddenOnPhone
       theme={theme}
       onToggleTheme={onToggleTheme}
     >
