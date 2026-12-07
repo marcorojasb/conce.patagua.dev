@@ -295,7 +295,7 @@ export default function SistemaGraficoPiezas() {
               El bloque de la línea: el código en mono a 120 px y, a su lado, el nombre del recorrido, sobre el
               color de la insignia del visor.
             </li>
-            <li>Un renglón por sentido, con su insignia y el destino.</li>
+            <li>Un renglón por sentido, con su insignia y «a Santa Juana»: la «a» en 400 y gris, el destino en 600.</li>
             <li>
               El trazado de un sentido sobre un mapa mínimo para ubicarlo, no para orientarse calle a calle: tierra,
               mar, lagunas y ríos con los colores del mapa base claro, límites comunales punteados y algunos nombres
@@ -311,8 +311,8 @@ export default function SistemaGraficoPiezas() {
         </div>
         <MapRules />
         <p>
-          En el visor, el botón «Imagen para compartir» de la ficha de cada recorrido arma esta pieza con sus datos
-          reales, en publicación o historia, con el texto alternativo listo para copiar.
+          En el visor, el botón «Compartir» de la ficha de cada recorrido ofrece primero el enlace y después arma esta
+          pieza con sus datos reales, en publicación o historia, con el texto alternativo listo para copiar.
         </p>
       </Section>
 
@@ -387,8 +387,8 @@ export default function SistemaGraficoPiezas() {
               px enteros. Su margen blanco es el papel: nada a menos de cuatro módulos. Al lado, qué hacer con él.
             </li>
             <li>
-              Los recorridos que se detienen, con la insignia del letrero de la micro y hacia dónde siguen, o
-              «termina aquí». Si no caben en un renglón cada uno, van en dos columnas; si tampoco, solo las
+              Los recorridos que se detienen, con la insignia del letrero de la micro y hacia dónde siguen («a
+              Santa Juana», como en el visor), o «termina aquí». Si no caben en un renglón cada uno, van en dos columnas; si tampoco, solo las
               insignias, con «+N» para las que no entran.
             </li>
             <li>Al pie, el enlace a la ficha y la fuente.</li>
@@ -398,7 +398,7 @@ export default function SistemaGraficoPiezas() {
           Lleva solo lo que no cambia con el día: nada de horas, frecuencias ni llegadas, que están en la ficha a la que
           lleva el QR. Tampoco marca acceso universal ni micros eléctricas, que solo dice la fuente en vivo. Es papel
           blanco con la marca del visor, sin placa de color, franja ni número de paradero grande: no se confunde con el
-          letrero del paradero. En el visor la arma el botón «Imagen para compartir» de la ficha del paradero.
+          letrero del paradero. En el visor la arma el botón «Compartir» de la ficha del paradero, después del enlace.
         </p>
       </Section>
 
@@ -450,7 +450,7 @@ export default function SistemaGraficoPiezas() {
           <li>
             La geografía del mapa sale de OpenStreetMap con <code className="font-mono">npm run sync:share-geography</code>{' '}
             (<code className="font-mono">scripts/fetch-share-geography.ts</code>): el mar se arma con la línea de costa,
-            y todo va simplificado a unos 25 a 80 m. La carga el diálogo «Imagen para compartir», aparte del visor.
+            y todo va simplificado a unos 25 a 80 m. La carga el diálogo «Compartir», aparte del visor.
           </li>
           <li>
             <code className="font-mono">paintLinkPreview(ctx, pieza)</code> dibuja la vista previa del enlace. El build

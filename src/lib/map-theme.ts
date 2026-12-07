@@ -99,6 +99,12 @@ export const SCHOOL_COLOR: Record<SchoolKindColor, string> = {
   university: '#335bad',
 };
 
+// Capa Salud (hospitales, urgencias y atención primaria del Minsal): un solo
+// tono para los tres grupos, que se separan por tamaño. Tailwind pink 600
+// (#db2777) con el croma acotado como los de arriba: fuera de los rojos de
+// colegios y hospitales de Centros de atracción.
+export const HEALTH_COLOR = '#9f395f';
+
 // Capa Recarga BusApp (comercios y centros de atención del pago electrónico):
 // el verde de "Recarga" del buscador de mibusapp.cl (Tailwind emerald 600,
 // #059669) con el croma acotado como los de arriba.
@@ -198,6 +204,9 @@ export const COVERAGE_BINS: readonly CoverageBin[] = [
   { min: 600, max: 1000, level: 3, bucket: 'pobre', label: '600 m–1 km' },
   { min: 1000, max: Infinity, level: 4, bucket: 'muy-pobre', label: '> 1 km' },
 ];
+
+/** Paso de la grilla de Distancia al paradero (scripts/extract-coverage-grid.ts), en grados: ~170 × 130 m. */
+export const COVERAGE_STEP_DEG = 0.0015;
 
 /** Con el umbral "mal servidas" solo se dibujan las celdas desde esta distancia. */
 export const UNDERSERVED_MIN_M = 600;

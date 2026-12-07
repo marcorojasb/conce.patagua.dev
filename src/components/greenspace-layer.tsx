@@ -17,7 +17,7 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { GreenKind, GreenSpace } from '@/data/greenspace.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import {
   mercatorU,
@@ -224,7 +224,7 @@ class GreenspaceCanvasLayer extends L.Canvas {
     const hectares = `${(g.areaM2 / 10_000).toFixed(1).replace('.', ',')} ha`;
     const primary = g.name ?? KIND_LABEL[g.kind];
     const secondary = g.name ? `${KIND_LABEL[g.kind]} · ${hectares}` : hectares;
-    showMapTooltip(map, e.latlng, primary, secondary);
+    showMapTooltip(map, e.latlng, { primary, secondary });
     this.showing = true;
   };
 }

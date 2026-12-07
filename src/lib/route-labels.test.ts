@@ -252,12 +252,12 @@ describe('routeShortName y routeDirectionsLabel con el GTFS', () => {
   it('con un solo sentido la fila empieza con mayúscula; la frase con el código, no', () => {
     expect(byRef('401Y').directions).toHaveLength(1);
     expect(routeShortName(byRef('401Y'))).toMatch(/^Hacia /);
-    expect(routeDirectionsLabel(byRef('401Y'))).toMatch(/^401Y hacia /);
+    expect(routeDirectionsLabel(byRef('401Y'))).toMatch(/^401Y a /);
   });
 
   it('dice lo que muestra cada letrero', () => {
-    expect(routeDirectionsLabel(byRef('10AN'))).toBe('10A hacia Centinela, 10N hacia Los Bloques');
-    expect(routeDirectionsLabel(byRef('80H'))).toBe('80H hacia Hualqui');
+    expect(routeDirectionsLabel(byRef('10AN'))).toBe('10A a Centinela, 10N a Los Bloques');
+    expect(routeDirectionsLabel(byRef('80H'))).toBe('80H a Hualqui');
     expect(routeDirectionsLabel({ code: 'L1' })).toBeNull();
   });
 });

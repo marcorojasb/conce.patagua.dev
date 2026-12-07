@@ -53,8 +53,6 @@ const lower = (xs: readonly string[]) => xs.map((x) => x.toLowerCase());
 const SPEEDS = lower([...SPEED_COLOR.light, ...SPEED_COLOR.dark]);
 const CYCLEWAYS = lower([MAP_THEME.light.cycleway, MAP_THEME.dark.cycleway]);
 const SCHOOLS = lower(Object.values(SCHOOL_COLOR));
-// VEHICLE_SECONDARY de src/lib/vehicle-labels.ts (ese módulo no se importa fuera de Vite).
-const VEHICLE_LINES = new Set<string>(['Estimada según el programa · no es GPS', 'GPS en vivo · Transapp/DTPR, no oficial']);
 /** Líneas con micros en los fixtures (Horario y GPS), la 201 incluida. */
 const LINES = 'lineas=30QE,24MF,401,421,L1,302,gtfs-route-949';
 
@@ -80,7 +78,7 @@ const ELEMENTS: ElementCase[] = [
   { name: 'trazado de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'line', zoom: 13, notColors: [...SPEEDS, ...CYCLEWAYS], dashed: false }, expect: 'sheet', globe: /Recorrido · ver la ficha/, ci: true },
   { name: 'parada de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
   { name: 'paradero', layer: 'lineas=&micros=off&paraderos=1', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
-  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'globe', globe: /Jardín infantil|Colegio|Liceo|Universidad/, ci: true },
+  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'globe', globe: /Jardín infantil|estudiantes|Instituto|Universidad/, ci: true },
   { name: 'ciclovía', layer: 'lineas=&micros=off&ciclovias=1', spec: { pick: 'line', zoom: 16, colors: CYCLEWAYS }, expect: 'globe', globe: /./, ci: false },
   { name: 'área verde', layer: 'lineas=&micros=off&verdes=1', spec: { pick: 'point', zoom: 16, at: [-36.83408, -73.0511] }, expect: 'globe', globe: /Parque|Plaza|Jardín|Bosque|Reserva| ha/, ci: true },
   { name: 'punto de recarga', layer: 'lineas=&micros=off&recarga=1', spec: { pick: 'circle', zoom: 17, colors: lower([RECHARGE_COLOR]) }, expect: 'globe', globe: /^Recarga BusApp/, ci: false },
@@ -129,7 +127,7 @@ function expectedSelection(g: Globe): { key: (typeof SELECTION_KEYS)[number]; ch
   const code = (primary.split(/[ ·]/)[0] ?? '').replace(/\/.*/, '');
   const digits = code.match(/^\d+/)?.[0] ?? code;
   const routeMatches = (sel: Selection) => (sel.route ?? '').toUpperCase().startsWith(digits.toUpperCase());
-  if (secondary === 'Recorrido · ver la ficha' || VEHICLE_LINES.has(secondary)) return { key: 'route', check: (sel) => routeMatches(sel) };
+  if (secondary === 'Recorrido · ver la ficha' || g.source === 'vehicle') return { key: 'route', check: (sel) => routeMatches(sel) };
   const titled = (sheet: Sheet | null) => sheet?.title === primary;
   if (secondary === 'Paradero · ver llegadas') return { key: 'stop', check: (sel, sheet) => (sel.stop ?? sel.paradero) !== undefined && titled(sheet) };
   if (secondary === 'Terminal · ver detalles') return { key: 'terminal', check: (sel) => sel.terminal !== undefined };
@@ -244,9 +242,9 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
           const who = (await probe(page, 'hides', since)).map((h) => h.stack).join(' || ');
           fail(step, `el globo se fue solo (${['0,1', '0,7', '1,5'][lost]} s): ${desc}${who ? ` · lo cerró: ${who}` : ' · nunca se abrió'}`);
         }
-        // El texto de una micro cambia con cada reporte (edad del GPS): cuenta la patente o la línea.
+        // El texto de una micro cambia con cada reporte (edad del GPS): cuenta la línea y la patente.
         const identityOf = (g: Globe) =>
-          VEHICLE_LINES.has(g.secondary ?? '') ? `micro ${g.primary?.match(/patente (\S+)/)?.[1] ?? g.primary?.split(' · ')[0]}` : g.primary;
+          g.source === 'vehicle' ? `micro ${g.primary} ${g.secondary?.match(/patente (\S+)/i)?.[1] ?? ''}` : g.primary;
         const texts = new Set(seen.filter((g) => g.visible).map(identityOf));
         if (texts.size > 1) fail(step, `el globo cambió solo: ${desc}`);
       }

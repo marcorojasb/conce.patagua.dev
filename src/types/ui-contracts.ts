@@ -6,7 +6,7 @@
 
 import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
-import type { LayerLoadStatus, LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { TripPlan } from '@/lib/planner';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
@@ -61,6 +61,8 @@ export interface MapLayersState {
   cycleways: boolean;
   greenspace: boolean;
   schools: boolean;
+  /** Hospitales, urgencias y atención primaria (Minsal). */
+  health: boolean;
   corridors: boolean;
   /** Centros de atención y comercios de recarga del pago electrónico (BusApp). */
   recharge: boolean;
@@ -162,8 +164,24 @@ export interface MapVehicle {
   aheadM?: number;
   /** Solo GPS con aheadM: [lat, lng] del último reporte (sobre el trazado) a la posición estimada; se dibuja como estela. */
   trail?: ReadonlyArray<readonly [number, number]>;
-  /** Texto plano de una línea para el tooltip; quien lo dibuja lo escapa. */
-  tooltip: string;
+  /** Lo que dice su globo, por filas (map-interaction.ts lo arma con la insignia de la línea). */
+  tooltip: VehicleTooltip;
+}
+
+/**
+ * Globo de una micro, de lo más a lo menos importante: «[201] a Concepción»,
+ * el estado del dato y al final los detalles. Texto plano: el globo lo pone
+ * con textContent.
+ */
+export interface VehicleTooltip {
+  /** Destino del sentido («Concepción»): el globo lo dice «a Concepción». null si no se sabe. */
+  destination: string | null;
+  /** Estado del dato: «GPS hace 20 s» o «Estimada según el programa». */
+  status: string;
+  /** Lo que precisa el estado, apagado: «estimada ~210 m adelante», «en cabecera, sale 19:00». */
+  note?: string;
+  /** Última fila, chica y apagada: la patente. */
+  detail?: string;
 }
 
 /** Fuente de micros del mapa. Una sola a la vez; cambiar de fuente borra lo dibujado. */
@@ -191,7 +209,7 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'recharge' | 'future' | 'speeds';
+export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'health' | 'recharge' | 'future' | 'speeds';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -400,6 +418,8 @@ export interface HeaderProps {
   /** Con la variante buscada ("30E") llega su sentido. */
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   onSelectStop: (id: string) => void;
+  /** Un centro de atracción o una terminal elegidos en el buscador. */
+  onSelectPlace: (place: { kind: 'poi' | 'terminal'; id: string }) => void;
   commandOpen: boolean;
   onCommandOpenChange: (open: boolean) => void;
 }
@@ -439,6 +459,9 @@ export interface TerminalDetailSheetProps {
   chrome: SurfaceChrome;
   terminal: Terminal;
   onFocus: () => void;
+  /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con la terminal como A o B. */
+  onPlanFrom: (point: LatLng) => void;
+  onPlanTo: (point: LatLng) => void;
 }
 
 export interface PoiDetailSheetProps {
@@ -446,6 +469,9 @@ export interface PoiDetailSheetProps {
   poi: Poi;
   onFocus: () => void;
   onSelectRoute: (id: string) => void;
+  /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con el lugar como A o B. */
+  onPlanFrom: (point: LatLng) => void;
+  onPlanTo: (point: LatLng) => void;
 }
 
 export interface CorridorDetailSheetProps {

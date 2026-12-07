@@ -1,11 +1,13 @@
-// Diálogo «Imagen para compartir»: muestra la pieza (src/brand/share-card.ts)
-// a tamaño real escalada, deja elegir publicación o historia, copiar el texto
-// alternativo y descargar el PNG, o compartirlo con el menú del teléfono si
-// el navegador acepta archivos. Se carga aparte, solo al abrirlo, y con él la
-// geografía del mapa de las piezas de línea (OpenStreetMap).
+// Diálogo «Compartir» de las fichas de recorrido y paradero. Primero el
+// enlace a la ficha (el menú del teléfono o copiarlo), que es lo que más se
+// comparte; después la imagen para redes: la pieza (src/brand/share-card.ts)
+// a tamaño real escalada, publicación o historia, el texto alternativo y el
+// PNG para descargar o compartir si el navegador acepta archivos. Se carga
+// aparte, solo al abrirlo, y con él la geografía del mapa de las piezas de
+// línea (OpenStreetMap).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Share2 } from 'lucide-react';
+import { Check, Copy, Download, Link2, Share2 } from 'lucide-react';
 import {
   loadShareFonts,
   paintShareCard,
@@ -44,7 +46,12 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
   const [format, setFormat] = useState<ShareFormat>('feed');
   const [ready, setReady] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // El enlace limpio a la ficha (sin las líneas, capas ni micros de quien
+  // comparte), el mismo del QR: con él las redes muestran la vista previa.
+  const url = card.link ? `https://${card.link}` : null;
+  const canShareLink = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const alt = shareCardAlt(card);
   const filename = shareCardFileName(card, format);
   const canShareFiles =
@@ -82,20 +89,66 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
     }
   };
 
+  const shareLink = async () => {
+    if (!url) return;
+    try {
+      await navigator.share({ title: document.title, url });
+    } catch {
+      // Cancelado o rechazado: no hay nada que avisar.
+    }
+  };
+
+  const copyLink = async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setLinkCopied(false);
+    }
+  };
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="top-[4%] max-h-[92dvh] max-w-md overflow-y-auto p-5 max-sm:w-[calc(100%-1rem)]">
-        <DialogTitle className="text-lg">Imagen para compartir</DialogTitle>
+        <DialogTitle className="text-lg">Compartir</DialogTitle>
         <DialogDescription className="mt-1.5 text-[13px] leading-snug">
-          Lleva la marca del visor y cita la fuente de cada dato.
+          {url
+            ? 'El enlace abre esta ficha en el visor. La imagen lleva la marca del visor y cita la fuente de cada dato.'
+            : 'La imagen lleva la marca del visor y cita la fuente de cada dato.'}
         </DialogDescription>
 
+        {url && (
+          <section aria-labelledby="share-link-heading" className="mt-4">
+            <h3 id="share-link-heading" className="text-[13px] font-semibold">
+              Enlace
+            </h3>
+            <p className="mt-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 font-mono text-[12px]" data-share-link>
+              {card.link}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {canShareLink && (
+                <Button type="button" onClick={() => void shareLink()}>
+                  <Share2 className="size-4" />
+                  Compartir enlace
+                </Button>
+              )}
+              <Button type="button" variant={canShareLink ? 'outline' : 'default'} onClick={() => void copyLink()}>
+                {linkCopied ? <Check className="size-4" /> : <Link2 className="size-4" />}
+                {linkCopied ? 'Enlace copiado' : 'Copiar enlace'}
+              </Button>
+            </div>
+          </section>
+        )}
+
+        <h3 className={url ? 'mt-4 border-t pt-3 text-[13px] font-semibold' : 'sr-only'}>Imagen para redes</h3>
         <SegmentedControl
           label="Formato"
           variant="radio"
           value={format}
           onChange={setFormat}
-          className="mt-4 w-full"
+          className={url ? 'mt-2 w-full' : 'mt-4 w-full'}
           options={[
             { value: 'feed', label: SHARE_FORMATS.feed.label },
             { value: 'historia', label: SHARE_FORMATS.historia.label },
@@ -115,7 +168,12 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="button" disabled={!ready} onClick={() => void withBlob((blob) => download(blob, filename))}>
+          <Button
+            type="button"
+            variant={url ? 'outline' : 'default'}
+            disabled={!ready}
+            onClick={() => void withBlob((blob) => download(blob, filename))}
+          >
             <Download className="size-4" />
             Descargar PNG
           </Button>
@@ -135,7 +193,7 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
               }
             >
               <Share2 className="size-4" />
-              Compartir
+              Compartir imagen
             </Button>
           )}
         </div>

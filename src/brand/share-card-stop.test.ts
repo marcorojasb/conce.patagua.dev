@@ -172,7 +172,7 @@ describe('texto alternativo y nombre de archivo del paradero', () => {
   it('dice qué paradero es, qué pasa por ahí y adónde lleva el QR', () => {
     const alt = shareCardAlt(STOP);
     expect(alt).toContain('Paradero 37506, Calle de ejemplo esq. Otra calle de ejemplo.');
-    expect(alt).toContain('Recorridos que pasan: 10A hacia Destino de ejemplo 0; 11A hacia Destino de ejemplo 1; 30B termina aquí.');
+    expect(alt).toContain('Recorridos que pasan: 10A a Destino de ejemplo 0; 11A a Destino de ejemplo 1; 30B termina aquí.');
     expect(alt).toContain('Código QR a conce.patagua.dev/?stop=gtfs-stop-37506.');
     expect(alt).toContain('Fuente: datos de ejemplo.');
     // Con muchas líneas, solo los códigos.

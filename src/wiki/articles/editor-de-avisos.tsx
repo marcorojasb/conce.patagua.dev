@@ -39,7 +39,7 @@ const LINK = 'underline underline-offset-2';
 const LABEL = 'block text-[13px] font-medium';
 const HINT = 'text-[12px] leading-snug text-muted-foreground';
 const TEXTAREA =
-  'flex min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-ring';
+  'flex min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-ring coarse:text-base';
 
 function emptyDraft(today: string): NoticeDraft {
   return { date: today, lines: [], title: '', body: '', from: '', to: '', hours: '', link: '', source: '' };

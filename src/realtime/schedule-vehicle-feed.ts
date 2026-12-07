@@ -4,9 +4,9 @@
 // aunque haya más de un suscriptor.
 
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
-import { simulationVehicleLabels, vehicleHeadline, type VehicleLabel } from '@/lib/vehicle-labels';
+import { estimateTooltip, simulationVehicleLabels, type VehicleLabel } from '@/lib/vehicle-labels';
 import { subscribeSimulatedVehicles } from '@/realtime/use-simulated-vehicles';
-import type { DirectionId, MapVehicle, VehicleFeed } from '@/types/ui-contracts';
+import type { DirectionId, MapVehicle, VehicleFeed, VehicleTooltip } from '@/types/ui-contracts';
 import type { Route, SimulatedVehicle } from '@/types/transport';
 
 const FALLBACK_COLOR = '#0ea5e9';
@@ -21,7 +21,7 @@ interface ScheduleMeta {
   code: string;
   color: string;
   directionId: DirectionId | null;
-  tooltip: string;
+  tooltip: VehicleTooltip;
 }
 
 // Código, color y tooltip son los mismos para todos los viajes de un horario:
@@ -45,7 +45,7 @@ function scheduleMeta(
       code,
       color: route?.color ?? FALLBACK_COLOR,
       directionId: scheduleDirectionId(vehicle.scheduleId),
-      tooltip: vehicleHeadline(code, label?.destination ?? null),
+      tooltip: estimateTooltip(label?.destination ?? null),
     };
     cache.set(key, meta);
   }

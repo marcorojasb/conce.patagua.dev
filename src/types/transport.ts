@@ -137,7 +137,7 @@ export interface Paradero {
 /**
  * Coverage grid cell: paradero-density measurement for a 300 × 300 m square
  * of metro area. `[lat, lng, distanceToNearestParaderoMeters]`. Used by the
- * "Cobertura territorial" layer.
+ * "Distancia al paradero" layer.
  */
 export type CoverageCell = [number, number, number];
 

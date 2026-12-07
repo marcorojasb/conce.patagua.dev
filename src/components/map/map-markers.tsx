@@ -145,7 +145,10 @@ export const PointMarker = memo(function PointMarker({
       else if (kind) current.onSelect({ kind, id });
     };
     const show = () => {
-      if (!actions.current.pick) showMapTooltip(map, position, title, subtitle, 'feature', { onTap: open });
+      if (actions.current.pick) return;
+      // Un paradero (Cerca de ti) lleva su pictograma, como en las paradas de las líneas.
+      const mark = kind === 'stop' ? ({ kind: 'pictogram', id: 'paradero' } as const) : undefined;
+      showMapTooltip(map, position, { primary: title, secondary: subtitle, mark }, 'feature', { onTap: open });
     };
     return {
       click: (e) => {

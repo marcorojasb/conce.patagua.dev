@@ -65,6 +65,7 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
       const marker = L.circleMarker([p.lat, p.lng], styleFor(p.id === wanted.selectedId, wanted.dim, wanted.theme));
       marker.on('click', () => actions.current.onSelect({ kind: 'stop', id: p.id }));
       bindMapTooltip(marker, map, () => ({
+        mark: { kind: 'pictogram', id: 'paradero' },
         primary: p.name ?? 'Paradero',
         secondary: 'Paradero · ver llegadas',
         at: [p.lat, p.lng],

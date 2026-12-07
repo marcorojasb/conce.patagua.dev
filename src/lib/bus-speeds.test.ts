@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodePolyline, parseSpeedSegments, parseSpeeds, speedDetail, speedLevel } from '@/lib/bus-speeds';
+import { decodePolyline, parseSpeedSegments, parseSpeeds, speedLevel, speedSample } from '@/lib/bus-speeds';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -54,9 +54,9 @@ describe('bus-speeds', () => {
     expect(parseSpeedSegments({ version: NETWORK })).toBeNull();
   });
 
-  it('dice la velocidad y cuántas micros la midieron', () => {
-    expect(speedDetail(18.4, 6, 60)).toBe('18 km/h · 6 micros en la última hora');
-    expect(speedDetail(9.6, 1, 60)).toBe('10 km/h · 1 micro en la última hora');
-    expect(speedDetail(22, 2, 30)).toBe('22 km/h · 2 micros en los últimos 30 min');
+  it('dice cuántas micros midieron el tramo', () => {
+    expect(speedSample(6, 60)).toBe('6 micros en la última hora');
+    expect(speedSample(1, 60)).toBe('1 micro en la última hora');
+    expect(speedSample(2, 30)).toBe('2 micros en los últimos 30 min');
   });
 });

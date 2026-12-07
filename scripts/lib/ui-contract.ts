@@ -8,7 +8,7 @@
 export const UI = {
   // Cabecera y barra
   search: 'Buscar recorrido o paradero',
-  searchPlaceholder: 'Buscar recorridos, paraderos…',
+  searchPlaceholder: 'Buscar recorridos, paraderos, lugares…',
   searchClose: 'Cerrar buscador',
   sidebar: 'Recorridos',
   sidebarToggle: 'Mostrar u ocultar barra lateral',
@@ -21,9 +21,9 @@ export const UI = {
   legendToggle: 'Leyenda',
   myLocation: 'Mostrar mi ubicación',
   welcome: 'Cómo empezar',
-  layerStops: 'Paraderos GTFS',
+  layerStops: 'Paraderos',
   layerFuture: 'Tramos futuros',
-  layerCoverage: 'Cobertura territorial',
+  layerCoverage: 'Distancia al paradero',
   layerGreen: 'Áreas verdes',
   layerTraffic: 'Tráfico',
   layerSpeeds: 'Velocidad de las micros',
@@ -53,6 +53,7 @@ export const UI = {
   // Planificador y lugares
   pickOrigin: 'Elegir origen',
   startHere: 'Salir desde aquí',
+  goHere: 'Ir hasta aquí',
   backToPlanner: 'Volver a Planificador',
   followStop: 'Seguir',
   followingStop: 'Siguiendo',

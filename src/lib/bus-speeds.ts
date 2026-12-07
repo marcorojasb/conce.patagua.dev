@@ -118,8 +118,8 @@ export function decodePolyline(encoded: string): LatLngTuple[] | null {
   return path.length >= 2 ? path : null;
 }
 
-/** "18 km/h · 6 micros en la última hora" (1 micro, en singular). */
-export function speedDetail(kmh: number, vehicles: number, windowMinutes: number): string {
+/** "6 micros en la última hora" (1 micro, en singular): cuántas midieron el tramo. */
+export function speedSample(vehicles: number, windowMinutes: number): string {
   const window = windowMinutes === 60 ? 'la última hora' : `los últimos ${windowMinutes} min`;
-  return `${Math.round(kmh)} km/h · ${vehicles} ${vehicles === 1 ? 'micro' : 'micros'} en ${window}`;
+  return `${vehicles} ${vehicles === 1 ? 'micro' : 'micros'} en ${window}`;
 }

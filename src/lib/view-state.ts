@@ -12,6 +12,8 @@
 //   solo en `history.state`, nunca en la URL, así un enlace o una recarga no
 //   vuelven en "modo elegir punto".
 
+// Ruta relativa con extensión: los smokes importan este módulo con Node.
+import { DEFAULT_LAYERS, MAP_LAYERS } from './map-layers.ts';
 import type {
   CoverageThreshold,
   DirectionId,
@@ -26,22 +28,7 @@ import type {
   ViewState,
 } from '@/types/ui-contracts';
 
-export const DEFAULT_LAYERS: MapLayersState = {
-  paraderos: false,
-  terminals: false,
-  pois: false,
-  airQuality: false,
-  coverage: false,
-  coverageThreshold: 'all',
-  cycleways: false,
-  greenspace: false,
-  schools: false,
-  corridors: false,
-  recharge: false,
-  future: false,
-  traffic: false,
-  speeds: false,
-};
+export { DEFAULT_LAYERS };
 
 export const DEFAULT_PREFS: ViewPrefs = {
   lines: null,
@@ -117,24 +104,6 @@ const PANEL_PARAM: Record<PanelId, string> = {
   sources: 'fuentes',
 };
 const PANEL_BY_PARAM = new Map(Object.entries(PANEL_PARAM).map(([id, param]) => [param, id as PanelId]));
-
-/** Capas encendidas con `<param>=1`, en el orden en que se escriben. */
-const LAYER_PARAMS: Array<[Exclude<keyof MapLayersState, 'coverage' | 'coverageThreshold'>, string]> = [
-  ['paraderos', 'paraderos'],
-  ['terminals', 'terminales'],
-  ['pois', 'pois'],
-  ['airQuality', 'aire'],
-];
-const LAYER_PARAMS_AFTER_COVERAGE: Array<[Exclude<keyof MapLayersState, 'coverage' | 'coverageThreshold'>, string]> = [
-  ['cycleways', 'ciclovias'],
-  ['greenspace', 'verdes'],
-  ['schools', 'educacion'],
-  ['corridors', 'corredores'],
-  ['recharge', 'recarga'],
-  ['future', 'futuros'],
-  ['traffic', 'trafico'],
-  ['speeds', 'velocidad'],
-];
 
 const FOCUS_KINDS = new Set(['route', 'corridor', 'terminal', 'stop', 'poi', 'project']);
 
@@ -242,8 +211,9 @@ export function parseView(search: string, historyState: unknown): RawView {
 
   const cobertura = p.get('cobertura');
   const coverageThreshold: CoverageThreshold = cobertura === 'mal' ? 'underserved' : 'all';
-  const layers: MapLayersState = { ...DEFAULT_LAYERS, coverage: cobertura === '1' || cobertura === 'mal', coverageThreshold };
-  for (const [key, param] of [...LAYER_PARAMS, ...LAYER_PARAMS_AFTER_COVERAGE]) layers[key] = p.get(param) === '1';
+  const layers: MapLayersState = { ...DEFAULT_LAYERS, coverageThreshold };
+  // Distancia al paradero lleva el umbral en el valor: `cobertura=mal` es solo las zonas mal servidas.
+  for (const { key, param } of MAP_LAYERS) layers[key] = key === 'coverage' ? cobertura === '1' || cobertura === 'mal' : p.get(param) === '1';
 
   const prefs: ViewPrefs = {
     lines: parseLines(p.get('lineas')),
@@ -383,9 +353,10 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   if (prefs.onlyOperating) parts.push(['activos', '1']);
   if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
   if (prefs.scope === 'all') parts.push(['red', '1']);
-  for (const [key, param] of LAYER_PARAMS) if (prefs.layers[key]) parts.push([param, '1']);
-  if (prefs.layers.coverage) parts.push(['cobertura', prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
-  for (const [key, param] of LAYER_PARAMS_AFTER_COVERAGE) if (prefs.layers[key]) parts.push([param, '1']);
+  for (const { key, param } of MAP_LAYERS) {
+    if (!prefs.layers[key]) continue;
+    parts.push([param, key === 'coverage' && prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
+  }
   if (prefs.planner.a) parts.push(['a', formatPoint(prefs.planner.a)]);
   if (prefs.planner.b) parts.push(['b', formatPoint(prefs.planner.b)]);
 

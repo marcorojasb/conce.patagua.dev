@@ -17,6 +17,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
+import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import {
@@ -56,6 +57,7 @@ import { blendOver } from '@/lib/color-vision';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routePillCode, routeShortName } from '@/lib/route-labels';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
+import { MAP_LAYERS, type MapLayerKey } from '@/lib/map-layers';
 import { formatServiceClock } from '@/lib/stop-services';
 import { cn } from '@/lib/utils';
 import { VEHICLE_STYLE, type MapLegendProps } from '@/types/ui-contracts';
@@ -135,11 +137,11 @@ function speedsNote(snapshot: SpeedsSnapshot | null): string | null {
   return `${count} · medición de las ${formatServiceClock(chileClock(new Date(snapshot.generatedAt)).minutes)}`;
 }
 
-function SpeedsLegend({ theme }: { theme: Theme }) {
+function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
   const note = speedsNote(useSpeedsSnapshot());
   return (
     <>
-      <GroupTitle>Velocidad de las micros</GroupTitle>
+      <GroupTitle>{title}</GroupTitle>
       {SPEED_LEVELS.map((level) => (
         <Row
           key={level}
@@ -248,6 +250,161 @@ function LineList({ routes, theme }: { routes: readonly Route[]; theme: Theme })
   );
 }
 
+type LayerKeyBlock = (props: { layers: MapLegendProps['layers']; theme: Theme; title: string }) => ReactNode;
+
+/**
+ * Claves de las capas temáticas, una por capa encendida, en el orden del
+ * panel Capas (map-layers.ts) y con su mismo nombre. Las capas de puntos de
+ * transporte (paraderos, terminales, corredores, tramos futuros) van arriba,
+ * con los demás símbolos.
+ */
+const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
+  speeds: ({ theme, title }) => <SpeedsLegend theme={theme} title={title} />,
+  traffic: ({ theme, title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      {TRAFFIC_ROWS.map(([level, text]) => (
+        <Row
+          key={level}
+          swatch={<LineSwatch color={TRAFFIC_COLOR[theme][level]} dash={level === 'closed' ? '3 2' : undefined} weight={3} casing={false} />}
+          data-legend-symbol={`traffic-${level}`}
+        >
+          {text}
+        </Row>
+      ))}
+    </>
+  ),
+  airQuality: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      {AIR_SAMPLES.map(([pm, range]) => {
+        const category = categorize(pm);
+        return (
+          <Row
+            key={category.level}
+            swatch={<span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: category.color }} />}
+            data-legend-symbol={`air-${category.level}`}
+          >
+            {category.label} <span className="text-muted-foreground">· {range}</span>
+          </Row>
+        );
+      })}
+    </>
+  ),
+  coverage: ({ layers, theme, title }) => {
+    const bins =
+      layers.coverageThreshold === 'underserved' ? COVERAGE_BINS.filter((b) => b.min >= UNDERSERVED_MIN_M) : COVERAGE_BINS;
+    return (
+      <>
+        <GroupTitle>{title}</GroupTitle>
+        {bins.map((bin) => (
+          <Row
+            key={bin.label}
+            swatch={
+              <span
+                aria-hidden
+                className="h-3 w-5 shrink-0 rounded-sm"
+                // El color mezclado con la tierra, como se ve en el mapa.
+                style={{ background: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY) }}
+              />
+            }
+            data-legend-symbol={`coverage-${bin.level}`}
+          >
+            {bin.label}
+          </Row>
+        ))}
+      </>
+    );
+  },
+  recharge: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
+        Centro de atención (venta, recarga y reclamos)
+      </Row>
+      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
+        Comercio que vende y recarga la tarjeta
+      </Row>
+      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
+        Comercio de recarga
+      </Row>
+    </>
+  ),
+  cycleways: ({ theme, title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      {CYCLEWAY_KINDS.map((kind) => (
+        <Row
+          key={kind.label}
+          swatch={<LineSwatch color={MAP_THEME[theme].cycleway} dash={kind.dash} weight={kind.weight} casing={false} />}
+        >
+          {kind.label}
+        </Row>
+      ))}
+    </>
+  ),
+  pois: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      <li>
+        <ul className="grid grid-cols-2 gap-x-2">
+          {POI_CATEGORIES.map((category) => (
+            <Row key={category} swatch={<PinSwatch html={poiPinHtml(category, false)} />} narrow>
+              {POI_LABEL[category]}
+            </Row>
+          ))}
+        </ul>
+      </li>
+    </>
+  ),
+  health: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      {HEALTH_KINDS.map((kind) => (
+        <Row key={kind} swatch={<CircleMarkerSwatch style={healthMarkerStyle(kind)} />} data-legend-symbol={`health-${kind}`}>
+          {HEALTH_KIND_LABEL[kind]}
+        </Row>
+      ))}
+    </>
+  ),
+  schools: ({ title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      <li>
+        <ul className="grid grid-cols-2 gap-x-2">
+          {SCHOOL_KINDS.map((kind) => (
+            <Row key={kind} swatch={<CircleMarkerSwatch style={schoolMarkerStyle(kind)} />} narrow>
+              {SCHOOL_KIND_LABEL[kind]}
+            </Row>
+          ))}
+        </ul>
+      </li>
+    </>
+  ),
+  // Una sola clave: sin título, como un símbolo más.
+  greenspace: () => (
+    <Row
+      swatch={
+        <span
+          aria-hidden
+          className="h-3 w-5 shrink-0 rounded-sm border"
+          style={{ background: GREEN_KIND_STYLE.park.fill, borderColor: GREEN_KIND_STYLE.park.stroke }}
+        />
+      }
+    >
+      Área verde
+    </Row>
+  ),
+};
+
+function LayerKeys({ layers, theme }: { layers: MapLegendProps['layers']; theme: Theme }) {
+  return MAP_LAYERS.map((layer) => {
+    const Block = LAYER_KEYS[layer.key];
+    if (!Block || !layers[layer.key]) return null;
+    return <Block key={layer.key} layers={layers} theme={theme} title={layer.legendTitle ?? layer.label} />;
+  });
+}
+
 export function MapLegend({ micros, layers, collapsed, plannerPoints = false, nearby = false, lines }: MapLegendProps) {
   const theme = useCurrentTheme();
   // Las micros GTFS llegan en un chunk diferido: al llegar se resuelven sus ids.
@@ -269,8 +426,6 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
   // El aro de la parada es el de la línea que se pinta encima: la muestra usa
   // la última del orden de pintado (o la gris de ejemplo sin líneas).
   const top = routes.at(-1);
-  const coverageBins =
-    layers.coverageThreshold === 'underserved' ? COVERAGE_BINS.filter((b) => b.min >= UNDERSERVED_MIN_M) : COVERAGE_BINS;
 
   return (
     <section
@@ -381,136 +536,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             </Row>
           )}
           {routes.length > 0 && <LineRows routes={routes} />}
-          {layers.coverage && (
-            <>
-              <GroupTitle>Distancia al paradero</GroupTitle>
-              {coverageBins.map((bin) => (
-                <Row
-                  key={bin.label}
-                  swatch={
-                    <span
-                      aria-hidden
-                      className="h-3 w-5 shrink-0 rounded-sm"
-                      // El color mezclado con la tierra, como se ve en el mapa.
-                      style={{ background: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY) }}
-                    />
-                  }
-                  data-legend-symbol={`coverage-${bin.level}`}
-                >
-                  {bin.label}
-                </Row>
-              ))}
-            </>
-          )}
-          {layers.pois && (
-            <>
-              <GroupTitle>Centros de atracción</GroupTitle>
-              <li>
-                <ul className="grid grid-cols-2 gap-x-2">
-                  {POI_CATEGORIES.map((category) => (
-                    <Row key={category} swatch={<PinSwatch html={poiPinHtml(category, false)} />} narrow>
-                      {POI_LABEL[category]}
-                    </Row>
-                  ))}
-                </ul>
-              </li>
-            </>
-          )}
-          {layers.schools && (
-            <>
-              <GroupTitle>Educación</GroupTitle>
-              <li>
-                <ul className="grid grid-cols-2 gap-x-2">
-                  {SCHOOL_KINDS.map((kind) => (
-                    <Row key={kind} swatch={<CircleMarkerSwatch style={schoolMarkerStyle(kind)} />} narrow>
-                      {SCHOOL_KIND_LABEL[kind]}
-                    </Row>
-                  ))}
-                </ul>
-              </li>
-            </>
-          )}
-          {layers.recharge && (
-            <>
-              <GroupTitle>Recarga BusApp</GroupTitle>
-              <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
-                Centro de atención (venta, recarga y reclamos)
-              </Row>
-              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
-                Comercio que vende y recarga la tarjeta
-              </Row>
-              <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
-                Comercio de recarga
-              </Row>
-            </>
-          )}
-          {layers.greenspace && (
-            <Row
-              swatch={
-                <span
-                  aria-hidden
-                  className="h-3 w-5 shrink-0 rounded-sm border"
-                  style={{ background: GREEN_KIND_STYLE.park.fill, borderColor: GREEN_KIND_STYLE.park.stroke }}
-                />
-              }
-            >
-              Área verde
-            </Row>
-          )}
-          {layers.airQuality && (
-            <>
-              <GroupTitle>Calidad del aire (PM2,5, µg/m³)</GroupTitle>
-              {AIR_SAMPLES.map(([pm, range]) => {
-                const category = categorize(pm);
-                return (
-                  <Row
-                    key={category.level}
-                    swatch={<span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: category.color }} />}
-                    data-legend-symbol={`air-${category.level}`}
-                  >
-                    {category.label} <span className="text-muted-foreground">· {range}</span>
-                  </Row>
-                );
-              })}
-            </>
-          )}
-          {layers.traffic && (
-            <>
-              <GroupTitle>Tráfico (TomTom)</GroupTitle>
-              {TRAFFIC_ROWS.map(([level, text]) => (
-                <Row
-                  key={level}
-                  swatch={
-                    <LineSwatch
-                      color={TRAFFIC_COLOR[theme][level]}
-                      dash={level === 'closed' ? '3 2' : undefined}
-                      weight={3}
-                      casing={false}
-                    />
-                  }
-                  data-legend-symbol={`traffic-${level}`}
-                >
-                  {text}
-                </Row>
-              ))}
-            </>
-          )}
-          {layers.speeds && <SpeedsLegend theme={theme} />}
-          {layers.cycleways && (
-            <>
-              <GroupTitle>Ciclovías</GroupTitle>
-              {CYCLEWAY_KINDS.map((kind) => (
-                <Row
-                  key={kind.label}
-                  swatch={
-                    <LineSwatch color={MAP_THEME[theme].cycleway} dash={kind.dash} weight={kind.weight} casing={false} />
-                  }
-                >
-                  {kind.label}
-                </Row>
-              ))}
-            </>
-          )}
+          <LayerKeys layers={layers} theme={theme} />
         </ul>
       )}
     </section>

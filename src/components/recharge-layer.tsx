@@ -10,7 +10,7 @@ import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { cachedIcon, type MapActions } from '@/components/map/map-markers';
 import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { rechargeCenterPinHtml } from '@/components/map/pin-html';
 import { RECHARGE_COLOR } from '@/lib/map-theme';
 import { loadRechargeData, rechargeDataNow, shortHours, tidyAddress, type RechargeData } from '@/lib/recharge-points';

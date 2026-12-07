@@ -1,6 +1,6 @@
 // Grilla de cobertura de paraderos como mapa de calor translúcido.
 //
-// Son ~9.000 celdas de una grilla regular (0,003°): antes cada una era un
+// Son ~11.000 celdas de una grilla regular (COVERAGE_STEP_DEG): antes cada una era un
 // L.rectangle en el canvas compartido del mapa, y cada zoom o cambio de línea
 // volvía a proyectarlas y pintarlas todas (~30 MB de heap y más de 1 s de zoom
 // con la CPU frenada). Ahora se pintan una sola vez en una imagen, en
@@ -15,15 +15,15 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { CoverageCell, Theme } from '@/types/transport';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import type { CoverageThreshold } from '@/types/ui-contracts';
-import { COVERAGE_OPACITY, coverageBin, SEVERITY_COLOR, UNDERSERVED_MIN_M } from '@/lib/map-theme';
+import { COVERAGE_OPACITY, COVERAGE_STEP_DEG, coverageBin, SEVERITY_COLOR, UNDERSERVED_MIN_M } from '@/lib/map-theme';
 
-const STEP = 0.003;
+const STEP = COVERAGE_STEP_DEG;
 const HALF = STEP / 2;
 /** Píxeles de imagen por celda a lo ancho: el borde de una celda queda a menos de ~25 m de su lugar. */
-const PX_PER_CELL = 6;
+const PX_PER_CELL = 4;
 const COVERAGE_PANE = 'coveragePane';
 // Entre las teselas (200) y los trazados (overlayPane, 400).
 const COVERAGE_PANE_Z = '350';

@@ -21,13 +21,13 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import {
   decodePolyline,
   parseSpeedSegments,
-  speedDetail,
+  speedSample,
   speedLevel,
   type BusSpeeds,
   type SpeedSegments,
@@ -203,7 +203,7 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
     group.addTo(map);
     const colors = SPEED_COLOR[theme];
     // Un solo tooltip para la capa (miles de tramos): lo que dice cada uno sale de aquí.
-    let shown = new Map<L.Layer, { key: string; kmh: number; vehicles: number }>();
+    let shown = new Map<L.Layer, { key: string; kmh: number; vehicles: number; lone: boolean }>();
     let placed: Array<[L.Polyline, ShiftablePath]> = [];
     let placedZoom = Number.NaN;
     let windowMinutes = 60;
@@ -215,8 +215,16 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
       map,
       (e) => {
         const hit = shown.get((e as L.LeafletMouseEvent & { propagatedFrom?: L.Layer }).propagatedFrom ?? e.sourceTarget);
+        // Como el globo de una micro: primero lo medido (los km/h con la muestra
+        // del color y la raya del tramo, y cuántas micros lo midieron) y
+        // después dónde.
         return hit
-          ? { primary: segmentName(hit.key), secondary: speedDetail(hit.kmh, hit.vehicles, windowMinutes) }
+          ? {
+              mark: { kind: 'swatch', color: colors[speedLevel(hit.kmh)], dashed: hit.lone },
+              primary: `${Math.round(hit.kmh)} km/h`,
+              aside: speedSample(hit.vehicles, windowMinutes),
+              middle: { text: segmentName(hit.key) },
+            }
           : { primary: 'Velocidad de las micros' };
       },
       { sticky: true },
@@ -246,7 +254,7 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
           interactive: true,
           ...(isLone ? { dashArray: dash } : {}),
         });
-        shown.set(line, { key, kmh, vehicles });
+        shown.set(line, { key, kmh, vehicles, lone: isLone });
         placed.push([line, base]);
         group.addLayer(line);
       }
