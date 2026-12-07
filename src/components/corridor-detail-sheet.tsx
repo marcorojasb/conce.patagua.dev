@@ -3,7 +3,8 @@
 // cual: título, operador o estado, de dónde salen las coordenadas y el
 // artículo del wiki que lo documenta.
 
-import { BookOpen, Crosshair, ExternalLink, Route as RouteIcon } from 'lucide-react';
+import { BookOpen, Crosshair, ExternalLink } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -14,7 +15,7 @@ import type { CorridorDetailSheetProps } from '@/types/ui-contracts';
 
 const CORRIDOR_EYEBROW = (
   <>
-    <RouteIcon />
+    <Pictogram kind="interurbano" />
     Corredor interurbano
   </>
 );

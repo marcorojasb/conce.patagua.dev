@@ -15,9 +15,9 @@ import { pathKilometers, routeDirections } from '@/components/route-detail/sched
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
-import { ROUTE_TYPES } from '@/data/routes';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { isInterurban, routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { Pictogram } from '@/components/brand/pictogram';
+import { ROUTE_MODE_LABEL, routeLineName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
@@ -83,7 +83,7 @@ export function RouteDetailSheet({
     onTabChange('recorrido');
   };
 
-  const TypeIcon = ROUTE_TYPES[route.type].Icon;
+  const mode = routeMode(route);
   const lineName = routeLineName(route);
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
@@ -102,9 +102,11 @@ export function RouteDetailSheet({
       eyebrow={
         <div className="flex flex-wrap items-center gap-1.5">
           <RouteBadge code={routePillCode(route)} color={route.color} name={lineName} />
-          <TypeIcon />
-          <span>{ROUTE_TYPES[route.type].label}</span>
-          {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
+          {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Pictogram kind={mode} />
+            {ROUTE_MODE_LABEL[mode]}
+          </span>
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}

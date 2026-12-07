@@ -1,5 +1,6 @@
 // Ficha de lugar: un centro de atracción (hospital, universidad, mall) o un
-// establecimiento de las capas Salud y Educación. Primero los paraderos
+// establecimiento de las capas Salud y Educación (el aeropuerto tiene la suya,
+// airport-sheet.tsx). Primero los paraderos
 // cercanos, a cuántos minutos a pie y qué líneas paran en cada uno; después
 // los recorridos que paran en los paraderos cercanos (no los que solo pasan
 // cerca sin detenerse). Las distancias son en línea recta, como en Cerca de ti
@@ -13,22 +14,24 @@ import {
   HeartPulse,
   ShoppingBag,
 } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { AirportSheet } from '@/components/airport-sheet';
 import { LineRow } from '@/components/line-row';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { SCHOOL_KIND_LABEL, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
 import { StopRow } from '@/components/stop-row';
-import { ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
+import { ROUTES_BY_ID, STOPS, useRoutesVersion } from '@/data/routes';
 import { usePlace } from '@/hooks/use-place';
 import { plural } from '@/lib/micros-meta';
 import { walkLabel } from '@/lib/nearby';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { placeOsmUrl, type Place } from '@/lib/places';
-import { routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { ROUTE_MODE_LABEL, routeLineName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { stopCode } from '@/lib/stop-lines';
 import { stopLineRefs } from '@/lib/stop-search';
 import type { PoiCategory, Route } from '@/types/transport';
@@ -79,7 +82,9 @@ function nearbyService(place: Place) {
 }
 
 /** Lo que es el lugar (sobre el título) y su segunda línea. */
-function describe(place: Place): { Icon: typeof HeartPulse; eyebrow: string; detail: string | null } {
+type NearbyPlace = Exclude<Place, { source: 'airport' }>;
+
+function describe(place: NearbyPlace): { Icon: typeof HeartPulse; eyebrow: string; detail: string | null } {
   switch (place.source) {
     case 'poi':
       return {
@@ -127,7 +132,7 @@ export function PoiDetailSheet({ placeId, ...props }: PoiDetailSheetProps) {
       </FloatingInfoPanel>
     );
   }
-  return <PlaceSheet place={place} {...props} />;
+  return place.source === 'airport' ? <AirportSheet {...props} /> : <PlaceSheet place={place} {...props} />;
 }
 
 function PlaceSheet({
@@ -138,7 +143,7 @@ function PlaceSheet({
   onSelectRoute,
   onPlanFrom,
   onPlanTo,
-}: Omit<PoiDetailSheetProps, 'placeId'> & { place: Place }) {
+}: Omit<PoiDetailSheetProps, 'placeId'> & { place: NearbyPlace }) {
   // `ROUTES` y `STOPS` se mutan in-place al llegar el chunk de micros: sin la
   // versión en las deps, las listas se quedan con lo del primer paint.
   const routesVersion = useRoutesVersion();
@@ -180,7 +185,7 @@ function PlaceSheet({
       }
     >
       <section aria-label="Paraderos cerca" data-place-stops>
-        <SectionLabel>Paraderos cerca</SectionLabel>
+        <SectionLabel icon={<Pictogram kind="paradero" />}>Paraderos cerca</SectionLabel>
         {stops.length === 0 ? (
           <Notice>No hay paraderos con micros a {RADIUS_M} m o menos.</Notice>
         ) : (
@@ -202,7 +207,9 @@ function PlaceSheet({
 
       {routes.length > 0 && (
         <section aria-label="Recorridos que paran cerca" data-place-routes>
-          <SectionLabel aside={plural(routes.length, 'recorrido', 'recorridos')}>Recorridos que paran cerca</SectionLabel>
+          <SectionLabel icon={<Pictogram kind="micro" />} aside={plural(routes.length, 'recorrido', 'recorridos')}>
+            Recorridos que paran cerca
+          </SectionLabel>
           <>
             <List className="-mt-1">
               {routes.slice(0, ROUTES_SHOWN).map(({ route, meters }) => (
@@ -212,7 +219,12 @@ function PlaceSheet({
                   color={route.color}
                   name={routeShortName(route)}
                   lineName={routeLineName(route)}
-                  detail={`${ROUTE_TYPES[route.type].short} · para a ${walkLabel(meters)}`}
+                  detail={
+                    <span className="flex items-center gap-1">
+                      <Pictogram kind={routeMode(route)} className="size-3 shrink-0" />
+                      {ROUTE_MODE_LABEL[routeMode(route)]} · para a {walkLabel(meters)}
+                    </span>
+                  }
                   onClick={() => onSelectRoute(route.id)}
                 />
               ))}

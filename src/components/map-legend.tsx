@@ -20,6 +20,7 @@ import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
+import { airportPinHtml } from '@/components/map/pin-html';
 import {
   CircleMarkerSwatch,
   LineSwatch,
@@ -500,6 +501,11 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           {layers.terminals && (
             <Row swatch={<PinSwatch html={terminalPinHtml(false)} />} data-legend-symbol="terminal">
               Terminal de buses
+            </Row>
+          )}
+          {(layers.terminals || layers.pois) && (
+            <Row swatch={<PinSwatch html={airportPinHtml(false)} />} data-legend-symbol="airport">
+              Aeropuerto
             </Row>
           )}
           {layers.corridors && INTERURBAN_CORRIDORS.length > 0 && (

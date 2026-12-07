@@ -46,6 +46,9 @@ export function SegmentedControl<T extends string>({
   className,
 }: Props<T>) {
   const radio = variant === 'radio';
+  // Chico y con pictogramas (filtro de la barra lateral): pictograma de 14 px
+  // al lado del texto; en un riel angosto, arriba del texto (index.css).
+  const smallIcons = size === 'sm' && options.some((o) => o.icon != null);
   const focusable = value ?? options[0]?.value;
   const metaId = useId();
 
@@ -70,7 +73,8 @@ export function SegmentedControl<T extends string>({
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       onKeyDown={radio ? onKeyDown : undefined}
-      className={cn('flex min-w-0 gap-0.5 rounded-lg bg-muted p-0.5', className)}
+      data-segmented-icons={smallIcons || undefined}
+      className={cn('flex min-w-0 gap-0.5 rounded-lg bg-muted p-0.5', smallIcons && '[container-type:inline-size]', className)}
     >
       {options.map((option) => {
         const checked = option.value === value;
@@ -90,9 +94,10 @@ export function SegmentedControl<T extends string>({
             tabIndex={radio ? (option.value === focusable ? 0 : -1) : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring',
+              'inline-flex items-center whitespace-nowrap rounded-md transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring',
               // 40 px de alto en el teléfono, como todo objetivo táctil.
               size === 'md' ? 'min-h-10 text-[13px] md:min-h-7' : 'min-h-10 text-xs md:min-h-6',
+              smallIcons ? 'gap-1 px-1' : 'gap-1.5 px-2',
               showMeta ? 'justify-start py-1 text-left' : 'justify-center',
               fit === 'equal' ? 'min-w-0 flex-1' : checked ? 'min-w-0 flex-[1_1_auto]' : 'flex-none',
               // Las no elegidas en foreground/70, como la pestaña inactiva:
@@ -103,7 +108,7 @@ export function SegmentedControl<T extends string>({
             )}
           >
             {option.icon != null && (
-              <span aria-hidden className="inline-flex shrink-0 [&_svg]:size-4">
+              <span aria-hidden className={cn('inline-flex shrink-0', smallIcons ? '[&_svg]:size-3.5' : '[&_svg]:size-4')}>
                 {option.icon}
               </span>
             )}

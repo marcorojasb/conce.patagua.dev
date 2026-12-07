@@ -27,6 +27,7 @@ import {
   routeCodeKey,
   routeLineName,
   routePillCode,
+  routeMode,
   routeShortName,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
@@ -36,7 +37,8 @@ import { PANEL_LABELS } from '@/lib/view-state';
 import { ARTICLES } from '@/wiki/articles';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { HeaderProps, PanelId } from '@/types/ui-contracts';
-import { TerminalPictogram } from '@/components/brand/pictogram';
+import { Pictogram, TerminalPictogram } from '@/components/brand/pictogram';
+import { AIRPORT } from '@/data/airport';
 import { POI_CATEGORY_ICON, POI_CATEGORY_LABEL } from '@/components/poi-detail-sheet';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
@@ -109,7 +111,10 @@ const TOOLS: Tool[] = [
 ];
 const MAX_TOOL_QUERY = 3;
 
+const AirportPictogram = ({ className }: { className?: string }) => <Pictogram kind="aeropuerto" className={className} />;
+
 const PLACES: Place[] = [
+  { kind: 'poi', id: AIRPORT.id, name: AIRPORT.name, label: 'Aeropuerto', Icon: AirportPictogram },
   ...POIS.map((p) => ({ kind: 'poi' as const, id: p.id, name: p.name, label: POI_CATEGORY_LABEL[p.category], Icon: POI_CATEGORY_ICON[p.category] })),
   ...TERMINALS.map((t) => ({ kind: 'terminal' as const, id: t.id, name: t.name, label: 'Terminal', Icon: TerminalPictogram })),
 ];
@@ -277,7 +282,10 @@ export default function CommandPalette({
                     lineName={routeLineName(r)}
                     className={hit ? 'flex-1 font-medium' : 'flex-1'}
                   />
-                  <CommandShortcut>{kindLabel(r)}</CommandShortcut>
+                  <CommandShortcut className="flex shrink-0 items-center gap-1">
+                    <Pictogram kind={routeMode(r)} className="size-3.5" />
+                    {kindLabel(r)}
+                  </CommandShortcut>
                 </CommandItem>
               );
             })}

@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronRight, Info } from 'lucide-react';
 import { useState } from 'react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -72,7 +73,10 @@ export function StopsTab({
         </Notice>
       ) : (
         <section>
-          <SectionLabel aside={`${stops.length} · ${formatKm(km)}`}>
+          <SectionLabel
+            icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}
+            aside={`${stops.length} · ${formatKm(km)}`}
+          >
             {direction
               ? `${route.type === 'biotren' ? 'Estaciones' : 'Paraderos'} hacia ${direction.destination}`
               : route.type === 'biotren'

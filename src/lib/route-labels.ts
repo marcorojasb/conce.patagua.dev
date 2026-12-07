@@ -202,6 +202,19 @@ export function isInterurban(route: Pick<Route, 'network'>): boolean {
 }
 
 /**
+ * Medio de un recorrido, para su pictograma (mismo id en src/brand/pictograms.ts)
+ * y su nombre: el GTFS trae los interurbanos como micros.
+ */
+export type RouteMode = 'micro' | 'interurbano' | 'biotren';
+
+export const ROUTE_MODE_LABEL: Record<RouteMode, string> = { micro: 'Micro', interurbano: 'Interurbano', biotren: 'Biotrén' };
+
+export function routeMode(route: Pick<Route, 'type' | 'network'>): RouteMode {
+  if (route.type === 'biotren') return 'biotren';
+  return isInterurban(route) ? 'interurbano' : 'micro';
+}
+
+/**
  * Nombre de la línea que va bajo el código en la insignia, como lo dice la
  * gente y la micro: urbanas, su empresa ("San Remo" en la 24M, "Vía Láctea"
  * en la 10A; en la 50, la del letrero de cada recorrido), con los ajustes a

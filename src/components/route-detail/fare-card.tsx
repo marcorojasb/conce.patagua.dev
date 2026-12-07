@@ -120,7 +120,7 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
   const fare = routeFare(route, phase);
   return (
     <section>
-      <SectionLabel>Tarifa</SectionLabel>
+      <SectionLabel icon={<Pictogram kind="tarjeta" />}>Tarifa</SectionLabel>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <div className="flex items-baseline gap-1.5">
           <span className="text-[15px] font-semibold tabular-nums">{fare.value}</span>

@@ -847,3 +847,15 @@
     --scroll-fade-bottom: 0px;
   }
 }
+
+/* SegmentedControl chico con pictogramas (filtro de la barra lateral): al lado
+   del texto mientras cabe (barra de 340 px); en un riel más angosto (barra de
+   320 px, teléfono de 360 px o menos), arriba del texto, sin agrandar el ancho. */
+@container (max-width: 309px) {
+  [data-segmented-icons] > button {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-block: 0.25rem;
+    line-height: 1;
+  }
+}

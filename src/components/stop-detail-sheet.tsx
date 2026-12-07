@@ -26,12 +26,13 @@ import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-butto
 import { NextStopServicesBlock } from '@/components/next-stop-services';
 import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { ROUTES_BY_ID, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
+import { AIRPORT } from '@/data/airport';
+import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
-import { directionCode, routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
@@ -131,8 +132,8 @@ export function StopDetailSheet({
       title={stop.name}
       eyebrow={
         <>
-          <Pictogram kind={isBiotrenStation ? 'biotren' : 'paradero'} />
-          {isBiotrenStation ? 'Estación Biotrén' : 'Paradero'}
+          <Pictogram kind={isBiotrenStation ? 'biotren' : stop.id === AIRPORT.stopId ? 'aeropuerto' : 'paradero'} />
+          {isBiotrenStation ? 'Estación Biotrén' : stop.id === AIRPORT.stopId ? 'Paradero del aeropuerto Carriel Sur' : 'Paradero'}
         </>
       }
       description={stopSummary(stop, routes, isBiotrenStation)}
@@ -422,7 +423,7 @@ function RouteRow({
   direction: RouteDirection | null;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
 }) {
-  const Icon = ROUTE_TYPES[route.type].Icon;
+  const mode = routeMode(route);
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   const extra = !!direction?.extraStopIds?.includes(stopId);
@@ -439,9 +440,14 @@ function RouteRow({
       lineName={lineName}
       detail={
         <>
-          {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el tipo en palabras. */}
-          <Icon className="size-[11px] shrink-0" aria-hidden={operator ? undefined : true} aria-label={operator ? ROUTE_TYPES[route.type].short : undefined} />
-          <span className="truncate">{operator ?? ROUTE_TYPES[route.type].label}</span>
+          {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el medio en palabras. */}
+          <Pictogram
+            kind={mode}
+            className="size-[11px] shrink-0"
+            aria-hidden={operator ? undefined : true}
+            aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
+          />
+          <span className="truncate">{operator ?? ROUTE_MODE_LABEL[mode]}</span>
           {extra && <span className="shrink-0">· sumada</span>}
         </>
       }

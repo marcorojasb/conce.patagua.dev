@@ -1,12 +1,13 @@
 import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, Eye, EyeOff, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronRight, Clock, Eye, EyeOff, LayoutGrid, RotateCcw, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatusDot } from '@/components/ui/status-dot';
+import { Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
-import { ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
+import { useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import {
   groupByCorridor,
@@ -14,6 +15,7 @@ import {
   groupDetail,
   isInterurban,
   rankRoutes,
+  routeMode,
   routeDirectionsLabel,
   routeGroupContext,
   routePillCode,
@@ -28,11 +30,12 @@ import type { SidebarProps } from '@/types/ui-contracts';
 
 type ListFilter = 'all' | 'micro' | 'interurban' | 'biotren';
 
-const FILTERS: Array<{ value: ListFilter; label: string }> = [
-  { value: 'all', label: 'Todos' },
-  { value: 'micro', label: 'Micros' },
-  { value: 'interurban', label: 'Interurbanos' },
-  { value: 'biotren', label: 'Biotrén' },
+// Cada medio con su pictograma; «Todos» con la grilla, que no es un medio.
+const FILTERS: Array<{ value: ListFilter; label: string; icon: ReactNode }> = [
+  { value: 'all', label: 'Todos', icon: <LayoutGrid /> },
+  { value: 'micro', label: 'Micros', icon: <Pictogram kind="micro" /> },
+  { value: 'interurban', label: 'Interurbanos', icon: <Pictogram kind="interurbano" /> },
+  { value: 'biotren', label: 'Biotrén', icon: <Pictogram kind="biotren" /> },
 ];
 
 /** "En el mapa" muestra hasta aquí sin pedirlo: con 20 líneas enteras serían ~50 filas. */
@@ -390,14 +393,14 @@ export function Sidebar({
 
               {sections.biotren.length > 0 && (
                 <section aria-label="Biotrén">
-                  <SectionLabel aside={sections.biotren.length}>Biotrén</SectionLabel>
+                  <SectionLabel icon={<Pictogram kind="biotren" />} aside={sections.biotren.length}>Biotrén</SectionLabel>
                   <div className="space-y-0.5">{sections.biotren.map((route) => routeRow(route, route.operator))}</div>
                 </section>
               )}
 
               {sections.interurban.length > 0 && (
                 <section aria-label="Interurbanos">
-                  <SectionLabel aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}>
+                  <SectionLabel icon={<Pictogram kind="interurbano" />} aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}>
                     Interurbanos
                   </SectionLabel>
                   <div className="space-y-0.5">{sections.interurban.map(groupRows)}</div>
@@ -406,7 +409,7 @@ export function Sidebar({
 
               {sections.micro.length > 0 && (
                 <section aria-label="Micros urbanas">
-                  <SectionLabel aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
+                  <SectionLabel icon={<Pictogram kind="micro" />} aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
                     Micros urbanas
                   </SectionLabel>
                   <div className="space-y-0.5">{sections.micro.map(groupRows)}</div>
@@ -526,7 +529,6 @@ const RouteRow = memo(function RouteRow({
   onToggleVisible,
 }: RouteRowProps) {
   const operating = isRouteOperatingNow(route);
-  const TypeIcon = ROUTE_TYPES[route.type].Icon;
   return (
     <div
       className={cn(
@@ -559,7 +561,7 @@ const RouteRow = memo(function RouteRow({
           ) : (
             detail && (
               <span className={cn('flex items-center gap-1 truncate text-[11px]', selected ? 'text-foreground/70' : 'text-muted-foreground')}>
-                <TypeIcon className="size-3 shrink-0" />
+                <Pictogram kind={routeMode(route)} className="size-3 shrink-0" />
                 <span className="truncate">{detail}</span>
               </span>
             )
