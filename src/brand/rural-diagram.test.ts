@@ -5,9 +5,23 @@ import { BOTTOM, DIAGRAM_SIZE, DIAGRAM_UNIT, TOP } from '@/data/network-diagram-
 import { RURAL_BADGES, RURAL_DIAGRAM_NODES } from '@/data/rural-diagram-layout';
 import { RURAL_SERVICES } from '@/data/rural-services';
 import { BRAND_COLORS } from './isotipo';
-import type { DiagramBox } from './diagram-kit';
-import { diagramFiles } from './network-diagram-files';
-import { RURAL_DIAGRAM_COLORS, ruralDiagramScene, ruralDiagramSvg, ruralServiceEdges } from './rural-diagram';
+import { colorDistance } from '@/lib/color-vision';
+import { DIAGRAM_PALETTES, type DiagramBox } from './diagram-kit';
+import { POSTER_THEMES, diagramFiles } from './network-diagram-files';
+import { RURAL_DIAGRAM_COLORS, RURAL_DIAGRAM_COLORS_DARK, ruralDiagramScene, ruralDiagramSvg, ruralServiceEdges } from './rural-diagram';
+
+/** Contraste WCAG entre dos colores hex de 6 dígitos. */
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 describe('plano de los buses rurales: datos', () => {
   const routePlaces = new Set(RURAL_SERVICES.flatMap((s) => s.routes.flatMap((r) => r.places)));
@@ -19,19 +33,30 @@ describe('plano de los buses rurales: datos', () => {
     expect(drawn.size).toBe(RURAL_DIAGRAM_NODES.length);
   });
 
-  it('cada contrato tiene color propio e insignia; ninguno es el turquesa de la marca', () => {
-    const colors = RURAL_SERVICES.map((s) => RURAL_DIAGRAM_COLORS[s.code]);
+  it.each([
+    ['papel', RURAL_DIAGRAM_COLORS, DIAGRAM_PALETTES.light.paper],
+    ['oscuro', RURAL_DIAGRAM_COLORS_DARK, DIAGRAM_PALETTES.dark.paper],
+  ] as const)('cada contrato tiene color propio e insignia, que se ve sobre el fondo; ninguno es el turquesa de la marca (%s)', (_, palette, paper) => {
+    const colors = RURAL_SERVICES.map((s) => palette[s.code]);
     for (const [i, s] of RURAL_SERVICES.entries()) {
       expect(colors[i], s.code).toBeDefined();
       expect(RURAL_BADGES[s.code], s.code).toBeDefined();
+      expect(contrast(colors[i], paper), s.code).toBeGreaterThanOrEqual(4.5);
     }
-    expect(new Set(colors).size).toBe(colors.length);
+    for (const [i, a] of colors.entries()) {
+      for (const b of colors.slice(i + 1)) expect(colorDistance(a, b), `${a} / ${b}`).toBeGreaterThanOrEqual(0.06);
+    }
     for (const c of colors) expect([BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]).not.toContain(c.toLowerCase());
   });
 
-  it('public/plano tiene el SVG de los datos de hoy (si no: npm run diagram:build)', () => {
-    const file = readFileSync(join(process.cwd(), 'public', diagramFiles('rurales').svg), 'utf8');
-    expect(file).toBe(ruralDiagramSvg() + '\n');
+  it.each(POSTER_THEMES)('public/plano tiene el SVG de los datos de hoy, %s (si no: npm run diagram:build)', (theme) => {
+    const file = readFileSync(join(process.cwd(), 'public', diagramFiles('rurales', theme).svg), 'utf8');
+    expect(file).toBe(ruralDiagramSvg(theme) + '\n');
+  });
+
+  it('el oscuro es el mismo dibujo que el de papel, con otros colores', () => {
+    const shape = (svg: string) => svg.replace(/#[0-9a-f]{3,8}\b/gi, '#');
+    expect(shape(ruralDiagramSvg('dark'))).toBe(shape(ruralDiagramSvg()));
   });
 
   it('la leyenda nombra los siete contratos y el que no tiene operador confirmado', () => {

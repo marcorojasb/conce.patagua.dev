@@ -29,23 +29,27 @@ import {
   SANS,
   U,
   W,
+  WATER_COLOR,
+  WATER_LABEL_COLOR,
   activeScene,
   badge,
   captureScene,
   esc,
   fmt,
+  lineColor,
   northArrow,
   pathOf,
   posterFooter,
   posterHeader,
   sideLabel,
   text,
+  withDiagramTheme,
   type DiagramScene,
+  type DiagramTheme,
 } from './diagram-kit.ts';
 import { POSTERS } from './network-diagram-files.ts';
-import { SHARE_MAP_COLORS } from './share-card.ts';
 
-/** Color de cada contrato en el afiche. */
+/** Color de cada contrato en el afiche en papel. */
 export const RURAL_DIAGRAM_COLORS: Record<string, string> = {
   CTR0222: '#0369a1',
   CTR0345: '#7e22ce',
@@ -55,6 +59,27 @@ export const RURAL_DIAGRAM_COLORS: Record<string, string> = {
   CTR0237: '#4338ca',
   CTR0238: '#78350f',
 };
+
+/**
+ * Los mismos tonos sobre tinta, a mano (la regla de route-colors.ts dejaba
+ * el rojo, el naranjo y el café casi iguales): los 400 de la misma familia y,
+ * para el café, un tostado. Una prueba revisa contraste y distancia entre ellos.
+ */
+export const RURAL_DIAGRAM_COLORS_DARK: Record<string, string> = {
+  CTR0222: '#38bdf8',
+  CTR0345: '#c084fc',
+  CTA0691: '#f87171',
+  CTR0201: '#84cc16',
+  CTR0402: '#fb923c',
+  CTR0237: '#818cf8',
+  CTR0238: '#c8a47e',
+};
+
+/** Color de un contrato en el tema que se dibuja. */
+function serviceColor(code: string | undefined): string {
+  const light = code ? RURAL_DIAGRAM_COLORS[code] : undefined;
+  return light && code ? lineColor(light, RURAL_DIAGRAM_COLORS_DARK[code]) : MUTED;
+}
 
 const LINE_WIDTH = 5;
 const DASH = '10 7';
@@ -112,12 +137,12 @@ function servicesByPlace(): Map<string, RuralService[]> {
 }
 
 function waterSvg(): string {
-  const sea = RURAL_WATER.sea.map((poly) => `<path d="${pathOf(poly.map(at))}Z" fill="${SHARE_MAP_COLORS.water}"/>`).join('');
-  const river = `<path d="${pathOf(RURAL_WATER.river.line.map(at))}" fill="none" stroke="${SHARE_MAP_COLORS.water}" stroke-width="${fmt(RURAL_WATER.river.width * U)}" stroke-linejoin="round"/>`;
+  const sea = RURAL_WATER.sea.map((poly) => `<path d="${pathOf(poly.map(at))}Z" fill="${WATER_COLOR}"/>`).join('');
+  const river = `<path d="${pathOf(RURAL_WATER.river.line.map(at))}" fill="none" stroke="${WATER_COLOR}" stroke-width="${fmt(RURAL_WATER.river.width * U)}" stroke-linejoin="round"/>`;
   const labels = RURAL_WATER.labels
     .map((l) => {
       const [x, y] = at(l.xy);
-      return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: SHARE_MAP_COLORS.waterLabel, anchor: 'middle', rotate: l.rotate });
+      return text(x, y, l.text, { size: 18, italic: true, weight: 500, fill: WATER_LABEL_COLOR, anchor: 'middle', rotate: l.rotate });
     })
     .join('');
   return `<g aria-hidden="true">${sea}${river}${labels}</g>`;
@@ -125,7 +150,7 @@ function waterSvg(): string {
 
 function linesSvg(): string {
   return RURAL_SERVICES.map((s) => {
-    const color = RURAL_DIAGRAM_COLORS[s.code] ?? MUTED;
+    const color = serviceColor(s.code);
     const paths = ruralServiceEdges(s).map((edge) => {
       const points = ruralEdgeGridPoints(edge).map(at);
       activeScene()?.strokes.push({ what: `${s.code} ${edge}`, points, width: LINE_WIDTH });
@@ -154,7 +179,7 @@ function placesSvg(): string {
     const shared = services.length > 1;
     // Un nudo (tres tramos o más) lleva un disco más grande: si no, se pierde entre las líneas.
     const r = n.town ? 7.5 : shared || (degree.get(n.id) ?? 0) >= 3 ? 6 : 4.5;
-    const stroke = n.town || shared ? INK : (RURAL_DIAGRAM_COLORS[services[0]?.code] ?? MUTED);
+    const stroke = n.town || shared ? INK : serviceColor(services[0]?.code);
     activeScene()?.discs.push({ what: n.id, at: p, r: r + 1.25 });
     const disc = `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="${r}" fill="${PAPER}" stroke="${stroke}" stroke-width="2.5"/>`;
     const label = n.town
@@ -169,7 +194,7 @@ function badgesSvg(): string {
     const xy = RURAL_BADGES[s.code];
     if (!xy) return '';
     const [x, y] = at(xy);
-    const b = badge(x, y, s.code, RURAL_DIAGRAM_COLORS[s.code] ?? MUTED);
+    const b = badge(x, y, s.code, serviceColor(s.code));
     activeScene()?.labels.push({ text: s.code, x0: x, y0: y - 12, x1: x + b.width, y1: y + 12 });
     return b.svg;
   }).join('');
@@ -183,7 +208,7 @@ function legendSvg(): string {
   parts.push(text(x0, y, 'Servicios', { size: 18, weight: 700 }));
   y += 30;
   for (const s of RURAL_SERVICES) {
-    const color = RURAL_DIAGRAM_COLORS[s.code] ?? MUTED;
+    const color = serviceColor(s.code);
     const b = badge(x0, y - 6, s.code, color);
     parts.push(b.svg);
     const name = s.name.replace(/ y /, '\ny ');
@@ -222,7 +247,12 @@ export function ruralDiagramAlt(): string {
   return `Plano esquemático de los buses rurales subsidiados de la provincia de Concepción: ${RURAL_SERVICES.map((s) => `${s.code} ${s.name}`).join('; ')}.`;
 }
 
-export function ruralDiagramSvg(): string {
+/** El afiche, en papel (`light`) o sobre tinta (`dark`). */
+export function ruralDiagramSvg(theme: DiagramTheme = 'light'): string {
+  return withDiagramTheme(theme, drawRuralDiagram);
+}
+
+function drawRuralDiagram(): string {
   const [nx, ny] = at(RURAL_NORTH_ARROW);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(ruralDiagramAlt())}" font-family='${SANS}'>` +

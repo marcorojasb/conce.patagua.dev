@@ -1,5 +1,6 @@
 // Los afiches del plano esquemático publicados en public/plano/ (npm run
-// diagram:build): la red entera y uno por medio de transporte. Aparte del
+// diagram:build): la red entera y uno por medio de transporte, cada uno en
+// papel y en oscuro. Aparte del
 // dibujo (network-diagram.ts) para que un artículo del wiki los enlace sin
 // cargar el trazado ni los datos.
 
@@ -28,8 +29,13 @@ export const POSTERS: Record<PosterId, { file: string; title: string; label: str
 /** Los planos de un solo medio, en el orden en que se muestran. */
 export const MODE_POSTERS = ['biotren', 'urbanos', 'interurbanos', 'rurales'] as const satisfies readonly PosterId[];
 
+/** Tema de un afiche publicado: en papel o sobre tinta (el oscuro lleva «-oscuro» en el nombre). */
+export type PosterTheme = 'light' | 'dark';
+
+export const POSTER_THEMES = ['light', 'dark'] as const satisfies readonly PosterTheme[];
+
 /** Los archivos publicados de un afiche, rutas en public/. */
-export function diagramFiles(id: PosterId) {
-  const base = `/plano/${POSTERS[id].file}`;
+export function diagramFiles(id: PosterId, theme: PosterTheme = 'light') {
+  const base = `/plano/${POSTERS[id].file}${theme === 'dark' ? '-oscuro' : ''}`;
   return { svg: `${base}.svg`, png: `${base}.png`, pdf: `${base}.pdf` } as const;
 }
