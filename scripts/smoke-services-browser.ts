@@ -678,10 +678,13 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
   });
-  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas» y lo dice.
+  // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas».
+  // De dónde sale se dice una vez, en Condiciones de uso: la tira no lleva pie de fuente.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
     const section = page.locator('section[aria-label="Programa por hora"]');
-    await visible(section.getByText(/hoy en la 201, la lista del operador/), '201 operator list note at 20101 on Monday');
+    await visible(section.locator('ol li').first(), '"Programa por hora" strip at 20101 on Monday');
+    const text = (await section.innerText()).replace(/\s+/g, ' ');
+    if (/Según el programa|lista del operador|no cuántas micros/i.test(text)) fail(`The strip at 20101 repeats the source: ${text}`);
   });
 });
 
