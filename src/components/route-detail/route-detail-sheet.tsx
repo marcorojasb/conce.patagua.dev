@@ -102,9 +102,11 @@ export function RouteDetailSheet({
       eyebrow={
         <div className="flex flex-wrap items-center gap-1.5">
           <RouteBadge code={routePillCode(route)} color={route.color} name={lineName} />
-          <Pictogram kind={mode} />
-          {/* «Interurbano Santa Juana»: el medio y su red en un solo rótulo. */}
-          <span>{mode === 'interurbano' && route.network ? route.network : ROUTE_MODE_LABEL[mode]}</span>
+          {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Pictogram kind={mode} />
+            {ROUTE_MODE_LABEL[mode]}
+          </span>
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
