@@ -1,9 +1,10 @@
 // Columna de botones a la derecha del mapa: centrar, Capas, la guía de inicio
 // ("?") y las herramientas. Capas es una ventanita no modal junto a la
 // columna (en móvil, un panel abajo): no es una superficie, no toca la ficha
-// abierta y se cierra con Escape, Atrás, "×" o tocando fuera. Las micros ya
+// abierta y se cierra con Escape, Atrás, "×" o tocando fuera. Las capas, sus
+// grupos y lo que dice cada fila salen de src/lib/map-layers.ts. Las micros
 // no están aquí: tienen su propio control sobre el mapa ("Micros en el mapa"),
-// y las claves de cobertura y ciclovías pasaron a la leyenda.
+// porque se ve una sola fuente a la vez.
 
 import {
   AlertTriangle,
@@ -26,16 +27,24 @@ import {
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
+import { SectionLabel } from '@/components/ui/section-label';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useWelcomeCard } from '@/components/welcome-card';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
-import { TRAFFIC_MIN_MAP_ZOOM } from '@/lib/traffic-tiles';
+import {
+  enabledLayerCount,
+  layerDetail,
+  MAP_LAYER_BY_KEY,
+  MAP_LAYER_GROUPS,
+  MAP_LAYERS,
+  type MapLayerDef,
+} from '@/lib/map-layers';
 import { cn } from '@/lib/utils';
-import type { LayerLoadStatus } from '@/hooks/use-layer-status';
-import type { LoadableLayer, MapLayerControlProps, MapLayersState, ToolId } from '@/types/ui-contracts';
+import type { LayerLoadStatus } from '@/lib/layer-load-status';
+import type { MapLayerControlProps, MapLayersState, ToolId } from '@/types/ui-contracts';
 
 interface ToolButton {
   id: ToolId;
@@ -73,20 +82,22 @@ const COVERAGE_OPTIONS: readonly SegmentedOption<CoverageThreshold>[] = [
   { value: 'underserved', name: 'Solo zonas mal servidas', label: 'Mal servidas' },
 ];
 
-interface LayerRow {
-  key: keyof MapLayersState;
-  label: string;
-  detail: string;
-  /** Capa que se descarga al prenderla: muestra carga, error y "Reintentar". */
-  load?: LoadableLayer | 'airQuality';
-}
+// Solo si hay datos: hoy sí hay corredores sin GTFS (Florida y Yumbel) y tramos futuros.
+const SHOWN_GROUPS = MAP_LAYER_GROUPS.map((group) => ({
+  ...group,
+  layers: group.layers
+    .filter((key) => (key === 'corridors' ? INTERURBAN_CORRIDORS.length > 0 : key === 'future' ? FUTURE_PROJECTS.length > 0 : true))
+    .map((key) => MAP_LAYER_BY_KEY[key]),
+})).filter((group) => group.layers.length > 0);
+
+const ALL_OFF: Partial<MapLayersState> = Object.fromEntries(MAP_LAYERS.map((layer) => [layer.key, false]));
 
 function loadState(
-  row: LayerRow,
+  layer: MapLayerDef,
   status: MapLayerControlProps['status'],
 ): (LayerLoadStatus & { detail?: string }) | null {
-  if (!row.load) return null;
-  if (row.load === 'airQuality') {
+  if (!layer.load) return null;
+  if (layer.load === 'airQuality') {
     const air = status.airQuality;
     return {
       loading: air.loading,
@@ -95,151 +106,80 @@ function loadState(
       detail: air.stations > 0 ? `${air.stations.toLocaleString('es-CL')} estaciones SINCA` : undefined,
     };
   }
-  return status[row.load];
+  return status[layer.load];
 }
 
-const LOADING_TEXT: Record<LoadableLayer | 'airQuality', string> = {
-  coverage: 'Cargando grilla…',
-  cycleways: 'Cargando trazados…',
-  greenspace: 'Cargando polígonos…',
-  schools: 'Cargando establecimientos…',
-  recharge: 'Cargando puntos de recarga…',
-  future: 'Cargando trazados…',
-  speeds: 'Cargando velocidades…',
-  airQuality: 'Cargando estaciones…',
-};
-
-function layerRows(counts: MapLayerControlProps['counts']): LayerRow[] {
-  const rows: LayerRow[] = [
-    {
-      key: 'paraderos',
-      label: 'Paraderos GTFS',
-      detail: `${counts.paraderos.toLocaleString('es-CL')} paraderos con llegadas en vivo · desde zoom 14`,
-    },
-    { key: 'terminals', label: 'Terminales', detail: `${counts.terminals.toLocaleString('es-CL')} terminales` },
-    {
-      key: 'pois',
-      label: 'Centros de atracción',
-      detail: `${counts.pois.toLocaleString('es-CL')} lugares (universidades, hospitales…)`,
-    },
-    { key: 'airQuality', label: 'Calidad del aire', detail: 'Estaciones SINCA', load: 'airQuality' },
-    {
-      key: 'traffic',
-      label: 'Tráfico',
-      detail: `Calles más lentas que lo normal, según TomTom · desde zoom ${TRAFFIC_MIN_MAP_ZOOM}`,
-    },
-    {
-      key: 'speeds',
-      label: 'Velocidad de las micros',
-      detail: 'Km/h entre paraderos en la última hora, medidos con su GPS',
-      load: 'speeds',
-    },
-    {
-      key: 'coverage',
-      label: 'Cobertura territorial',
-      detail: 'Distancia caminando al paradero más cercano',
-      load: 'coverage',
-    },
-    {
-      key: 'cycleways',
-      label: 'Ciclovías',
-      detail: 'Segregadas, ciclobandas y rutas compartidas (OSM)',
-      load: 'cycleways',
-    },
-    { key: 'greenspace', label: 'Áreas verdes', detail: 'Parques, plazas y reservas (OSM)', load: 'greenspace' },
-    { key: 'schools', label: 'Educación', detail: 'Jardines, colegios y universidades (OSM)', load: 'schools' },
-    {
-      key: 'recharge',
-      label: 'Recarga BusApp',
-      detail: 'Dónde comprar y cargar la tarjeta de las micros (mibusapp.cl)',
-      load: 'recharge',
-    },
-  ];
-  // Solo si hay corredores sin GTFS en el dataset (hoy Florida y Yumbel).
-  if (INTERURBAN_CORRIDORS.length > 0) {
-    rows.push({
-      key: 'corridors',
-      label: 'Corredores interurbanos',
-      detail: 'Servicios privados sin GTFS (Florida, Yumbel)',
-    });
-  }
-  if (FUTURE_PROJECTS.length > 0) {
-    rows.push({
-      key: 'future',
-      label: 'Tramos futuros',
-      detail: 'Proyectos con respaldo oficial; todavía no existen',
-      load: 'future',
-    });
-  }
-  return rows;
-}
-
-function LayersPopover({
+function LayerRow({
+  layer,
   counts,
   layers,
   onLayersChange,
   status,
   onRetry,
-}: Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
-  const rows = layerRows(counts);
+}: { layer: MapLayerDef } & Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+  const checked = layers[layer.key] === true;
+  const load = loadState(layer, status);
+  const loading = checked && !!load?.loading;
+  const error = checked ? (load?.error ?? null) : null;
+  // Qué muestra y de dónde sale; cargando o con error, solo eso.
+  const detail = error
+    ? 'No se pudo cargar'
+    : loading && layer.loadingText
+      ? layer.loadingText
+      : `${checked && load?.detail ? load.detail : layerDetail(layer, counts)} · ${layer.source}`;
   return (
-    <div className="divide-y px-3 py-1">
-      {rows.map((row) => {
-        const checked = layers[row.key] === true;
-        const load = loadState(row, status);
-        const loading = checked && !!load?.loading;
-        const error = checked ? (load?.error ?? null) : null;
-        const detail = error
-          ? 'No se pudo cargar'
-          : loading && row.load
-            ? LOADING_TEXT[row.load]
-            : checked && load?.detail
-              ? load.detail
-              : row.detail;
-        return (
-          <div key={row.key}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium leading-tight">{row.label}</span>
-                <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
-              </span>
-              {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
-              {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
-              {error && <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-stale" />}
-              {checked && load?.ready && !loading && !error && (
-                <CheckCircle2 aria-hidden className="size-3.5 shrink-0 text-live" />
-              )}
-              <Switch
-                checked={checked}
-                onCheckedChange={(value) => onLayersChange({ [row.key]: value })}
-                aria-label={row.label}
-              />
-            </label>
-            {/* Fuera del <label>: dentro, el rótulo de la fila era su nombre y tocar la fila reintentaba en vez de apagar. */}
-            {error && row.load && (
-              <button
-                type="button"
-                onClick={() => onRetry(row.load!)}
-                className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
-              >
-                <RotateCcw aria-hidden className="size-3" />
-                Reintentar
-              </button>
-            )}
-            {row.key === 'coverage' && checked && (
-              <SegmentedControl
-                variant="radio"
-                size="sm"
-                label="Qué zonas mostrar"
-                value={layers.coverageThreshold}
-                options={COVERAGE_OPTIONS}
-                onChange={(value) => onLayersChange({ coverageThreshold: value })}
-                className="mx-2 mb-2"
-              />
-            )}
+    <div data-layer={layer.key}>
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium leading-tight">{layer.label}</span>
+          <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
+        </span>
+        {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
+        {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+        {error && <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-stale" />}
+        {checked && load?.ready && !loading && !error && <CheckCircle2 aria-hidden className="size-3.5 shrink-0 text-live" />}
+        <Switch checked={checked} onCheckedChange={(value) => onLayersChange({ [layer.key]: value })} aria-label={layer.label} />
+      </label>
+      {/* Fuera del <label>: dentro, el rótulo de la fila era su nombre y tocar la fila reintentaba en vez de apagar. */}
+      {error && layer.load && (
+        <button
+          type="button"
+          onClick={() => onRetry(layer.load!)}
+          className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
+        >
+          <RotateCcw aria-hidden className="size-3" />
+          Reintentar
+        </button>
+      )}
+      {layer.key === 'coverage' && checked && (
+        <SegmentedControl
+          variant="radio"
+          size="sm"
+          label="Qué zonas mostrar"
+          value={layers.coverageThreshold}
+          options={COVERAGE_OPTIONS}
+          onChange={(value) => onLayersChange({ coverageThreshold: value })}
+          className="mx-2 mb-2"
+        />
+      )}
+    </div>
+  );
+}
+
+/** Las capas por grupo (map-layers.ts), cada grupo con su título. */
+function LayersPopover(props: Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+  return (
+    <div className="px-3 pb-2">
+      {SHOWN_GROUPS.map((group) => (
+        <div key={group.id} role="group" aria-label={group.title} data-layer-group={group.id}>
+          <SectionLabel className="mb-0 px-2 pb-1 pt-4">{group.title}</SectionLabel>
+          <div className="divide-y">
+            {group.layers.map((layer) => (
+              <LayerRow key={layer.key} layer={layer} {...props} />
+            ))}
           </div>
-        );
-      })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -386,23 +326,7 @@ export function MapLayerControl({
   // izquierda en vez de taparla (si cabe); px desde el borde derecho del mapa.
   const [anchorRight, setAnchorRight] = useState<number | null>(null);
 
-  const enabledCount = (
-    [
-      'paraderos',
-      'terminals',
-      'pois',
-      'airQuality',
-      'traffic',
-      'speeds',
-      'coverage',
-      'cycleways',
-      'greenspace',
-      'schools',
-      'corridors',
-      'recharge',
-      'future',
-    ] as const
-  ).filter((key) => layers[key]).length;
+  const enabledCount = enabledLayerCount(layers);
 
   useLayoutEffect(() => {
     if (!layersOpen) return undefined;
@@ -556,7 +480,7 @@ export function MapLayerControl({
             // En móvil deja libre la columna de botones de la derecha y, como
             // las fichas, se apoya sobre la atribución del mapa.
             'surface-panel fixed bottom-[var(--sheet-bottom)] left-2 right-[3.25rem] z-[36] flex max-h-[min(70dvh,36rem)] flex-col overflow-hidden outline-none animate-fade-in',
-            'sm:absolute sm:bottom-auto sm:left-auto sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 md:right-16 md:top-3 md:max-h-[calc(100%-1.5rem)]',
+            'sm:absolute sm:bottom-auto sm:left-auto sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-[22rem] md:right-16 md:top-3 md:max-h-[calc(100%-1.5rem)]',
           )}
         >
           {/* Encabezado como el de las fichas: rótulo, título y "×". Sin manija:
@@ -569,6 +493,21 @@ export function MapLayerControl({
               </div>
               <h2 className="text-lg font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
             </div>
+            {enabledCount > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  // El botón desaparece: el foco queda en el panel y no en <body>.
+                  popoverRef.current?.focus({ preventScroll: true });
+                  onLayersChange(ALL_OFF);
+                }}
+                className="-mt-1 h-10 shrink-0 px-2 text-[12px] text-muted-foreground hover:text-foreground md:h-8"
+              >
+                Apagar todas
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"

@@ -15,7 +15,7 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { CoverageCell, Theme } from '@/types/transport';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import type { CoverageThreshold } from '@/types/ui-contracts';
 import { COVERAGE_OPACITY, coverageBin, SEVERITY_COLOR, UNDERSERVED_MIN_M } from '@/lib/map-theme';

@@ -28,6 +28,7 @@ import {
   SEVERITY_COLOR,
   type SeverityLevel,
 } from '@/lib/map-theme';
+import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { displayRouteColor, inkRouteColor } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
 
@@ -280,13 +281,13 @@ export function buildWallpaperLegend(
     const noun = input.vehiclesCount === 1 ? 'micro estimada' : 'micros estimadas';
     items.push({ label: `${input.vehiclesCount} ${noun} (no GPS)`, color: MAP_SAMPLE_INK, kind: 'vehicle' });
   }
-  if (input.paraderos) items.push({ label: 'Paraderos', color: ink, kind: 'dot' });
-  if (input.terminales) items.push({ label: 'Terminales', color: ink, kind: 'square' });
-  if (input.cobertura) items.push({ label: 'Cobertura territorial', color: SEVERITY_COLOR[theme][2], kind: 'polygon' });
-  if (input.cycleways) items.push({ label: 'Ciclovías', color: c.cycleway, kind: 'line' });
-  if (input.greenspace) items.push({ label: 'Áreas verdes', color: '#22c55e', kind: 'polygon' });
-  if (input.schools) items.push({ label: 'Educación', color: SCHOOL_COLOR.school, kind: 'dot' });
-  if (input.pois) items.push({ label: 'Centros de atracción', color: POI_COLOR.hospital, kind: 'poi' });
+  if (input.paraderos) items.push({ label: MAP_LAYER_BY_KEY.paraderos.label, color: ink, kind: 'dot' });
+  if (input.terminales) items.push({ label: MAP_LAYER_BY_KEY.terminals.label, color: ink, kind: 'square' });
+  if (input.cobertura) items.push({ label: MAP_LAYER_BY_KEY.coverage.label, color: SEVERITY_COLOR[theme][2], kind: 'polygon' });
+  if (input.cycleways) items.push({ label: MAP_LAYER_BY_KEY.cycleways.label, color: c.cycleway, kind: 'line' });
+  if (input.greenspace) items.push({ label: MAP_LAYER_BY_KEY.greenspace.label, color: '#22c55e', kind: 'polygon' });
+  if (input.schools) items.push({ label: MAP_LAYER_BY_KEY.schools.label, color: SCHOOL_COLOR.school, kind: 'dot' });
+  if (input.pois) items.push({ label: MAP_LAYER_BY_KEY.pois.label, color: POI_COLOR.hospital, kind: 'poi' });
   return items;
 }
 
@@ -940,7 +941,7 @@ export const CURATED_VIEWS: CuratedView[] = [
   },
   {
     id: 'cobertura-metro',
-    label: 'Cobertura territorial',
+    label: 'Distancia al paradero',
     description: 'Heatmap de distancia al paradero más cercano, vista metropolitana.',
     bbox: [[-37.08, -73.20], [-36.66, -72.90]],
     includeBiotren: true,

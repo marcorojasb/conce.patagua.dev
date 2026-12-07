@@ -2257,7 +2257,7 @@ step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramo
 step('N14 clic en una línea tras prender y apagar cada capa vectorial', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await zoomOutForLines(page);
-    for (const layer of ['Paraderos GTFS', 'Cobertura territorial', 'Ciclovías', 'Áreas verdes', 'Educación']) {
+    for (const layer of [UI.layerStops, UI.layerCoverage, 'Ciclovías', UI.layerGreen, 'Educación']) {
       const dialog = await capas(page);
       const toggle = dialog.getByRole('switch', { name: new RegExp(`^${layer}`) }).first();
       await toggle.click();

@@ -8,6 +8,7 @@ import { GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { POIS } from '@/data/pois.generated';
 import { TERMINALS } from '@/data/terminals.generated';
 import { useStickyState } from '@/hooks/use-sticky-state';
+import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { buildExport, downloadGeoJSON, type ExportLayer } from '@/lib/geojson-export';
 import { routeCountsText } from '@/lib/route-labels';
 import type { CoverageCell } from '@/types/transport';
@@ -61,7 +62,7 @@ const EXPORT_ROWS: ExportRow[] = [
   },
   {
     key: 'cobertura',
-    label: 'Cobertura territorial',
+    label: MAP_LAYER_BY_KEY.coverage.label,
     // Sin conteo fijo: la grilla se regenera con los paraderos del GTFS
     // (8.943 celdas con el feed 2025, ~2,4 MB exportadas).
     detail: 'Celdas de ~330 m a menos de 3 km de un paradero · ~2,4 MB sin comprimir',

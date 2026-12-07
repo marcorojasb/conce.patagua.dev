@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { School, SchoolKind } from '@/data/schools.generated';
-import type { LayerStatusControls } from '@/hooks/use-layer-status';
+import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { SCHOOL_COLOR } from '@/lib/map-theme';
 

@@ -54,7 +54,7 @@ describe('wallpaper helpers', () => {
       '4 recorridos',
       '12 micros estimadas (no GPS)',
       'Paraderos',
-      'Cobertura territorial',
+      'Distancia al paradero',
       'Áreas verdes',
     ]);
   });
