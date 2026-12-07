@@ -1236,12 +1236,12 @@ step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tabl
 
 step('S16 paradero de enfrente: 20318 (hacia Concepción) lleva al 20317 (hacia Santa Juana) y Atrás vuelve', () =>
   withSession({ url: '/?stop=gtfs-stop-20318' }, async ({ page }) => {
-    const front = page.getByRole('button', { name: /Al frente: Camino el Patagual Santa Juana/ });
+    const front = page.getByRole('button', { name: /Al frente: Camino El Patagual Santa Juana/ });
     await visible(front, '"Al frente" row on stop 20318');
     await waitForBody(page, /en el otro sentido, hacia Santa Juana · a \d+ m/, 'opposite stop says where its buses go');
     await front.click();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20317', 'Expected ?stop=gtfs-stop-20317 after "Al frente"');
-    await visible(page.getByRole('button', { name: /Al frente: Camino el Patagual hacia concepción/ }), '20317 points back to 20318');
+    await visible(page.getByRole('button', { name: /Al frente: Camino El Patagual hacia Concepción/ }), '20317 points back to 20318');
     await page.goBack();
     await waitForUrl(page, (u) => param(u, 'stop') === 'gtfs-stop-20318', 'Back returns to 20318 in one step');
   }),
