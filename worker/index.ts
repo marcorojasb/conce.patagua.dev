@@ -17,6 +17,11 @@
 // centro de datos (Cache API) por esos segundos, con la URL completa como
 // llave. Al visitante le sigue llegando `max-age=0`. Las teselas de tráfico
 // responden `private`, sin `s-maxage`: no se guardan (términos de TomTom).
+//
+// Cada llamada deja un punto en Workers Analytics Engine (`USO`, ver
+// `recordUse`): cuántas llamadas se gastan del tope diario del plan gratis y en
+// qué. Las visitas las cuenta Cloudflare Web Analytics, aparte y sin pasar por
+// aquí (/cdn-cgi/rum). `npm run usage` lee los puntos (README, «Uso del Worker»).
 
 import * as cardBalance from '../api/card-balance.js';
 import * as routeVehicles from '../api/route-vehicles.js';
@@ -40,10 +45,57 @@ export const API_ROUTES: Record<string, HandlerModule> = {
   '/api/traffic-tile': trafficTile,
 };
 
+/** Dataset de Workers Analytics Engine (el binding `USO` de wrangler.jsonc). */
+export interface UsageDataset {
+  writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
+}
+
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Recolector de velocidades (worker/velocidad.ts); falta en `wrangler dev` sin él. */
   VELOCIDAD?: ServiceBinding;
+  /** Contador de llamadas (recordUse); falta en `wrangler dev`, en las pruebas y en las versiones de prueba. */
+  USO?: UsageDataset;
+}
+
+/** De dónde salió la respuesta de /api/*: la caché del centro de datos, la fuente, o no se guarda. */
+export type CacheState = 'hit' | 'miss' | 'none';
+
+export interface Use {
+  /** Ruta sin la consulta: `/api/stop-arrivals`, `/`, `/?route=` o `/api/otra`. */
+  route: string;
+  cache: CacheState;
+  status: number;
+  ms: number;
+}
+
+/**
+ * La ruta tal como se guarda: sin la consulta (ni el paradero ni la línea que
+ * se pidió) y solo de una lista cerrada, así nadie llena el dataset con texto
+ * propio pidiendo /api/lo-que-sea.
+ */
+export function useRoute(url: URL, routes: Record<string, HandlerModule>): string {
+  if (url.pathname === '/') return url.searchParams.has('route') ? '/?route=' : '/';
+  return Object.hasOwn(routes, url.pathname) ? url.pathname : '/api/otra';
+}
+
+/**
+ * Un punto por llamada al Worker: lo mínimo para ver cuánto queda del tope de
+ * 100.000 llamadas diarias del plan gratis y qué lo gasta. Ruta, caché,
+ * código de respuesta y milisegundos; nada de IP, navegador, país, consulta
+ * ni cookies. Si el dataset falla, la respuesta sale igual.
+ */
+export function recordUse(dataset: UsageDataset | undefined, use: Use): void {
+  if (!dataset) return;
+  try {
+    dataset.writeDataPoint({
+      blobs: [use.route, use.cache, String(use.status)],
+      doubles: [use.ms],
+      indexes: [use.route],
+    });
+  } catch {
+    // El contador nunca tumba una respuesta.
+  }
 }
 
 export interface WorkerContext {
@@ -88,8 +140,11 @@ export async function handleApi(
   ctx: WorkerContext,
   routes: Record<string, HandlerModule> = API_ROUTES,
   cache: EdgeCache | null = defaultCache(),
+  /** Dice si la respuesta salió de la caché (para recordUse). */
+  seen: { cache: CacheState } = { cache: 'none' },
 ): Promise<Response> {
-  const mod = routes[new URL(request.url).pathname];
+  const { pathname } = new URL(request.url);
+  const mod = Object.hasOwn(routes, pathname) ? routes[pathname] : undefined;
   if (!mod) {
     return new Response(JSON.stringify({ error: 'not_found' }), {
       status: 404,
@@ -101,7 +156,11 @@ export async function handleApi(
   const key = new Request(request.url, { method: 'GET' });
   if (cacheable) {
     const hit = await cache.match(key);
-    if (hit) return withHeader(hit, 'cache-control', 'public, max-age=0');
+    if (hit) {
+      seen.cache = 'hit';
+      return withHeader(hit, 'cache-control', 'public, max-age=0');
+    }
+    seen.cache = 'miss';
   }
 
   const response = await runHandler(request, mod);
@@ -114,20 +173,28 @@ export async function handleApi(
 
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname.startsWith('/api/')) {
+    const started = Date.now();
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      const routes = { ...API_ROUTES, ...speedRoutes(env.VELOCIDAD) };
+      const seen: { cache: CacheState } = { cache: 'none' };
+      let response: Response;
       try {
-        return await handleApi(request, ctx, { ...API_ROUTES, ...speedRoutes(env.VELOCIDAD) });
+        response = await handleApi(request, ctx, routes, undefined, seen);
       } catch {
-        return new Response(JSON.stringify({ error: 'internal' }), {
+        response = new Response(JSON.stringify({ error: 'internal' }), {
           status: 500,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
+      recordUse(env.USO, { route: useRoute(url, routes), cache: seen.cache, status: response.status, ms: Date.now() - started });
+      return response;
     }
-    if (pathname === '/') {
+    if (url.pathname === '/') {
       // Si algo falla, la portada sin vista previa: el visor no depende de esto.
-      return handlePage(request, env.ASSETS).catch(() => env.ASSETS.fetch(request));
+      const response = await handlePage(request, env.ASSETS).catch(() => env.ASSETS.fetch(request));
+      recordUse(env.USO, { route: useRoute(url, API_ROUTES), cache: 'none', status: response.status, ms: Date.now() - started });
+      return response;
     }
     return env.ASSETS.fetch(request);
   },

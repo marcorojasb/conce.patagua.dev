@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import worker, { API_ROUTES, handleApi, type EdgeCache, type WorkerContext } from './index';
+import worker, {
+  API_ROUTES,
+  handleApi,
+  recordUse,
+  useRoute,
+  type EdgeCache,
+  type UsageDataset,
+  type WorkerContext,
+} from './index';
 
 function memoryCache(): EdgeCache & { stored: Map<string, Response> } {
   const stored = new Map<string, Response>();
@@ -174,5 +182,72 @@ describe('worker', () => {
       });
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('secreto');
+  });
+});
+
+function dataset(): UsageDataset & { points: Parameters<UsageDataset['writeDataPoint']>[0][] } {
+  const points: Parameters<UsageDataset['writeDataPoint']>[0][] = [];
+  return { points, writeDataPoint: (point) => points.push(point) };
+}
+
+describe('contador de llamadas (Analytics Engine)', () => {
+  it('guarda la ruta sin la consulta y solo de la lista conocida', () => {
+    const url = (path: string) => new URL(`https://conce.patagua.dev${path}`);
+    expect(useRoute(url('/api/stop-arrivals?stop=P38520'), API_ROUTES)).toBe('/api/stop-arrivals');
+    expect(useRoute(url('/'), API_ROUTES)).toBe('/');
+    expect(useRoute(url('/?route=201&stop=gtfs-stop-1'), API_ROUTES)).toBe('/?route=');
+    expect(useRoute(url('/api/hola-soy-un-texto'), API_ROUTES)).toBe('/api/otra');
+    expect(useRoute(url('/api/__proto__'), API_ROUTES)).toBe('/api/otra');
+  });
+
+  it('un punto por llamada: ruta, caché, código y milisegundos, sin IP ni navegador', async () => {
+    const uso = dataset();
+    const original = API_ROUTES['/api/stop-arrivals'];
+    API_ROUTES['/api/stop-arrivals'] = { GET: async () => json({ ok: true }, 'public, max-age=0, s-maxage=15') };
+    try {
+      const request = new Request('https://conce.patagua.dev/api/stop-arrivals?stop=P38520', {
+        headers: { 'cf-connecting-ip': '200.1.2.3', 'user-agent': 'Prueba/1.0', cookie: 'a=b' },
+      });
+      await worker.fetch(request, { ASSETS: { fetch: vi.fn() }, USO: uso }, context());
+    } finally {
+      API_ROUTES['/api/stop-arrivals'] = original;
+    }
+    expect(uso.points).toHaveLength(1);
+    const [point] = uso.points;
+    expect(point.blobs).toEqual(['/api/stop-arrivals', 'none', '200']);
+    expect(point.indexes).toEqual(['/api/stop-arrivals']);
+    expect(point.doubles).toHaveLength(1);
+    expect(JSON.stringify(point)).not.toMatch(/38520|200\.1\.2\.3|Prueba|a=b/);
+  });
+
+  it('cuenta la portada y los 404, y nada de lo que sirve el build sin el Worker', async () => {
+    const uso = dataset();
+    const assets = { fetch: vi.fn(async () => new Response('<!doctype html>')) };
+    await worker.fetch(new Request('https://conce.patagua.dev/'), { ASSETS: assets, USO: uso }, context());
+    await worker.fetch(new Request('https://conce.patagua.dev/api/nada'), { ASSETS: assets, USO: uso }, context());
+    await worker.fetch(new Request('https://conce.patagua.dev/wiki/biotren'), { ASSETS: assets, USO: uso }, context());
+    expect(uso.points.map((p) => p.blobs)).toEqual([
+      ['/', 'none', '200'],
+      ['/api/otra', 'none', '404'],
+    ]);
+  });
+
+  it('dice si salió de la caché del centro de datos', async () => {
+    const cache = memoryCache();
+    const ctx = context();
+    const routes = { '/api/a': { GET: async () => json({ n: 1 }, 'public, max-age=0, s-maxage=30') } };
+    const first = { cache: 'none' as const } as { cache: 'none' | 'hit' | 'miss' };
+    await handleApi(new Request('https://x.test/api/a?stop=P1'), ctx, routes, cache, first);
+    await Promise.all(ctx.pending);
+    const second = { cache: 'none' } as { cache: 'none' | 'hit' | 'miss' };
+    await handleApi(new Request('https://x.test/api/a?stop=P1'), ctx, routes, cache, second);
+    expect([first.cache, second.cache]).toEqual(['miss', 'hit']);
+  });
+
+  it('si el dataset falla, la llamada sigue y sin binding no hace nada', () => {
+    expect(() =>
+      recordUse({ writeDataPoint: () => { throw new Error('lleno'); } }, { route: '/', cache: 'none', status: 200, ms: 1 }),
+    ).not.toThrow();
+    expect(() => recordUse(undefined, { route: '/', cache: 'none', status: 200, ms: 1 })).not.toThrow();
   });
 });

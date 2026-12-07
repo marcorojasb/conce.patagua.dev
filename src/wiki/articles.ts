@@ -240,6 +240,15 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/sobre-este-wiki')),
   },
   {
+    slug: 'privacidad',
+    title: 'Privacidad y medición de visitas',
+    summary:
+      'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
+    section: 'metodologia',
+    updated: '2026-12-07',
+    Component: lazy(() => import('./articles/privacidad')),
+  },
+  {
     slug: 'editor-de-avisos',
     title: 'Editor de avisos',
     summary:
