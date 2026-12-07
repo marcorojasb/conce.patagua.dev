@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onChunkPreloadError } from '@/lib/chunk-reload';
+import { keepDocumentInPlace } from '@/lib/document-scroll';
 import './index.css';
 
 const App = lazy(() => import('./App'));
@@ -20,10 +21,12 @@ if (!rootElement) throw new Error('Root element not found');
 // because they're independent products.
 function pickApp(): ReactNode {
   // Edición impresa del manual de normas gráficas, de la que sale su PDF
-  // (scripts/build-manual-pdf.ts): sin cabecera ni índice del wiki.
+  // (scripts/build-manual-pdf.ts): sin cabecera ni índice del wiki. Es la
+  // única página cuyo documento se desplaza.
   if (window.location.pathname.replace(/\/$/, '') === '/wiki/sistema-grafico/imprimir') {
     return <ManualPrint />;
   }
+  keepDocumentInPlace();
   if (window.location.pathname.startsWith('/wiki')) {
     return <WikiApp />;
   }

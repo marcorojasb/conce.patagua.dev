@@ -98,27 +98,14 @@
     font-feature-settings: 'cv11', 'ss01';
   }
 
-  /* Dos toques seguidos sobre un control (la «x» de una ficha) amplían la
-     página en el iPhone. manipulation deja desplazar y ampliar con los dedos,
-     sin el zoom del doble toque. :where() no suma especificidad: un
-     touch-none o touch-pan-x puesto a mano sigue mandando. El mapa maneja
-     sus toques (touch-action: none en su contenedor). */
-  :where(
-      a[href],
-      button,
-      input,
-      select,
-      textarea,
-      label,
-      summary,
-      [role='button'],
-      [role='tab'],
-      [role='switch'],
-      [role='option'],
-      [role='checkbox'],
-      [role='radio'],
-      [role^='menuitem']
-    ):where(:not(.leaflet-container *)) {
+  /* Dos toques seguidos amplían la página en el iPhone: sobre un botón (la
+     «x» de una ficha) o sobre el texto de una ficha. manipulation deja
+     desplazar y ampliar con dos dedos, sin el zoom del doble toque. Va en todo
+     porque touch-action no se hereda más allá de cada caja con desplazamiento.
+     :where() no suma especificidad: un touch-none o touch-pan-x puesto a mano
+     sigue mandando. El mapa queda fuera: su contenedor ya tiene
+     touch-action: none y maneja pellizcos y dobles toques. */
+  :where(*):where(:not(.leaflet-container, .leaflet-container *)) {
     touch-action: manipulation;
   }
 }
