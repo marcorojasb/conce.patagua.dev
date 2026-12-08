@@ -1,22 +1,39 @@
-// Los nombres de paradero tal como los publica el GTFS de la DTPR, con un
-// arreglo de forma al cargar los datos (src/data/gtfs-stops.ts), sin tocar el
-// archivo generado:
-// - 26 vienen enteros en mayúsculas («INES DE SUAREZ») y en la ficha, la
+// Los nombres de paradero tal como los publica el GTFS, con un arreglo de
+// forma al cargar los datos (src/data/gtfs-stops.ts), sin tocar el archivo
+// generado:
+// - Los que vienen enteros en mayúsculas («INES DE SUAREZ») y en la ficha, la
 //   búsqueda y el planificador gritaban al lado de los demás: pasan a
 //   mayúscula inicial.
 // - Unos pocos traen en minúscula un nombre propio («hacia concepción»,
 //   «Colo colo», «esq alvaro Jara»): esa palabra pasa a mayúscula inicial.
-// Las palabras de enlace quedan en minúscula («de», «y», «esq», «entre»), y
+// Las palabras de enlace quedan en minúscula («de», «y», «esq.», «entre»), y
 // también el artículo después de «de» o «hacia» («Ruta de la Madera», «hacia
 // el Norte»); en otro lugar el artículo es parte del nombre y va con
-// mayúscula («Plaza Los Conquistadores», «Camino El Patagual»). Las tildes
-// que faltan no se inventan.
+// mayúscula («Plaza Los Conquistadores», «Camino El Patagual»).
+//
+// Desde la revisión general (8-12-2026), además (polishWord):
+// - «esq», «Esq.» y «esquina» en medio del nombre son siempre «esq.» (venían
+//   1.307 «esq» y 343 «esq.»), y «De»/«Del» en medio van en minúscula
+//   («21 De Mayo» → «21 de Mayo»).
+// - Las abreviaturas llevan su punto («Av» → «Av.», «Pje» → «Pje.») y las
+//   que se leen mejor enteras se escriben enteras («Sn» → «San», «Bdo» →
+//   «Bernardo», «Pque» → «Parque»).
+// - Las tildes que faltan se ponen solo con la lista de WORDS: nombres y
+//   palabras que el mismo GTFS escribe con tilde en otro paradero
+//   («Rodriguez» 59 veces y «Rodríguez» en otros) o que no tienen otra forma
+//   en castellano («Concepcion», «Maipu», «Estacion»). Una palabra que no
+//   está en la lista queda como viene: no se adivina.
+// - Erratas comprobadas una por una («Rodriguezz», «TERMINAR RURAL»,
+//   «Treinte De Octubre») y «Parada ficticia» (un punto de paso del horario,
+//   no un paradero) como «Punto de paso».
 
 /** Siglas que siguen en mayúsculas. */
 const ACRONYMS = new Set(['JJVV', 'CESFAM', 'CECOF', 'UDLA', 'UNAB', 'YMCA']);
 /** Palabras de enlace: siempre en minúscula dentro del nombre. */
 const CONNECTORS = new Set(['a', 'al', 'de', 'del', 'e', 'en', 'y', 'con', 'entre', 'hacia', 'sector', 'ex', 'esq', 'esq.', 'esquina']);
 const ESQ = new Set(['esq', 'esq.', 'esquina']);
+/** En medio del nombre van en minúscula aunque la fuente las traiga con mayúscula («21 De Mayo»). */
+const LOWER_MID = new Set(['de', 'del']);
 const ARTICLES = new Set(['el', 'la', 'las', 'lo', 'los']);
 /** Después de estas, el artículo es parte de la frase, no del nombre. */
 const ARTICLE_STAYS_LOWER_AFTER = new Set(['de', 'a', 'hacia', 'en', 'por', 'para', 'desde', 'hasta']);
@@ -66,9 +83,233 @@ export function tidyStopName(name: string): string {
       else out = capitalize(lower);
 
       // Un nombre con minúsculas solo se corrige donde la palabra venía en
-      // minúscula, más «Esq»/«Esquina» en medio («Ruben Hurtado A» sigue igual).
-      if (!shouting && core !== lower && !(ESQ.has(lower) && !startsPhrase)) return word;
-      return lead + out;
+      // minúscula, más «Esq»/«Esquina», «De»/«Del» y el artículo tras ellas
+      // en medio («Ruben Hurtado A» sigue igual).
+      const fixMid =
+        !startsPhrase &&
+        (ESQ.has(lower) ||
+          LOWER_MID.has(lower) ||
+          // «Treinta Y Dos», «Góngora Y Marmolejo»; al final, «Y» es el nombre de un pasaje.
+          (lower === 'y' && i < words.length - 1) ||
+          (ARTICLES.has(lower) && ARTICLE_STAYS_LOWER_AFTER.has(after) && after !== 'a'));
+      if (!shouting && core !== lower && !fixMid) return lead + polishWord(core, startsPhrase);
+      return lead + polishWord(out, startsPhrase);
     })
-    .join(' ');
+    .join(' ')
+    .replace(PHRASES, (match) => (/higgins/i.test(match) ? 'O’Higgins' : (PHRASE_FIX[match.toLowerCase()] ?? match)))
+    // «Camino A Lenga»: la preposición (la «A» sola de «Calle A» es el nombre).
+    .replace(/\b(Camino|Cno\.) A (?=\p{Lu})/gu, '$1 a ');
 }
+
+/**
+ * Tildes, erratas y abreviaturas de una palabra ya con su mayúscula; la
+ * puntuación final se conserva («Rodriguez,» → «Rodríguez,»).
+ */
+function polishWord(word: string, startsPhrase: boolean): string {
+  const [, core, tail] = /^(.*?)([^\p{L}\p{N}.]*)$/u.exec(word) ?? ['', word, ''];
+  const lower = core.toLowerCase();
+  if (!startsPhrase && ESQ.has(lower)) return 'esq.' + tail;
+  const bare = core.endsWith('.') ? core.slice(0, -1) : core;
+  const abbr = ABBREVIATIONS[bare];
+  if (abbr) return abbr + tail;
+  const fixed = WORDS[core];
+  return (fixed ?? core) + tail;
+}
+
+/** Abreviaturas, con o sin punto en la fuente: siempre con el suyo. */
+const ABBREVIATIONS: Record<string, string> = {
+  Av: 'Av.',
+  Avda: 'Av.',
+  Pje: 'Pje.',
+  Psje: 'Pje.',
+  Gral: 'Gral.',
+  Sta: 'Sta.',
+  Sto: 'Sto.',
+  Sgto: 'Sgto.',
+  Dr: 'Dr.',
+  Univ: 'Univ.',
+  Cno: 'Cno.',
+  Pto: 'Pto.',
+  Pdte: 'Pdte.',
+  Mons: 'Mons.',
+  Alte: 'Alte.',
+  Nte: 'Nte.',
+  Ote: 'Ote.',
+  Pte: 'Pte.',
+  // Las que se leen mejor enteras.
+  Sn: 'San',
+  Bdo: 'Bernardo',
+  Cp: 'Capitán',
+  Nva: 'Nueva',
+  Pque: 'Parque',
+};
+
+/**
+ * Palabras con su tilde (el GTFS las escribe así en otros paraderos, o no
+ * tienen otra forma) y erratas comprobadas. Solo la palabra exacta, con su
+ * mayúscula inicial.
+ */
+const WORDS: Record<string, string> = {
+  // Tildes
+  Abdon: 'Abdón',
+  Alamos: 'Álamos',
+  Alarcon: 'Alarcón',
+  Alvaro: 'Álvaro',
+  Americo: 'Américo',
+  Andalien: 'Andalién',
+  Andres: 'Andrés',
+  Angel: 'Ángel',
+  Anibal: 'Aníbal',
+  Atletico: 'Atlético',
+  Aviacion: 'Aviación',
+  Bahia: 'Bahía',
+  Bastias: 'Bastías',
+  Belen: 'Belén',
+  Belgica: 'Bélgica',
+  Benjamin: 'Benjamín',
+  Bergantin: 'Bergantín',
+  Biobio: 'Biobío',
+  Biotren: 'Biotrén',
+  Bolivar: 'Bolívar',
+  Bretana: 'Bretaña',
+  Caiquen: 'Caiquén',
+  Callejon: 'Callejón',
+  Canete: 'Cañete',
+  Capellan: 'Capellán',
+  Capitan: 'Capitán',
+  Castellon: 'Castellón',
+  Caupolican: 'Caupolicán',
+  Chacon: 'Chacón',
+  Chaiten: 'Chaitén',
+  Chillan: 'Chillán',
+  Clinica: 'Clínica',
+  Clinico: 'Clínico',
+  Colon: 'Colón',
+  Concepcion: 'Concepción',
+  Cristobal: 'Cristóbal',
+  Curico: 'Curicó',
+  Dario: 'Darío',
+  Diaz: 'Díaz',
+  Duran: 'Durán',
+  Egana: 'Egaña',
+  Ejercito: 'Ejército',
+  Electrica: 'Eléctrica',
+  Errazuriz: 'Errázuriz',
+  Escuadron: 'Escuadrón',
+  Espana: 'España',
+  Espanol: 'Español',
+  Estacion: 'Estación',
+  Evangelico: 'Evangélico',
+  Fernandez: 'Fernández',
+  Futbol: 'Fútbol',
+  Galvez: 'Gálvez',
+  Garcia: 'García',
+  Gomez: 'Gómez',
+  Gongora: 'Góngora',
+  Gonzalez: 'González',
+  Gutierrez: 'Gutiérrez',
+  Guzman: 'Guzmán',
+  Henriquez: 'Henríquez',
+  Hernan: 'Hernán',
+  Hernandez: 'Hernández',
+  Hipico: 'Hípico',
+  Horcon: 'Horcón',
+  Hormazabal: 'Hormazábal',
+  Hualpen: 'Hualpén',
+  Huascar: 'Huáscar',
+  Hungria: 'Hungría',
+  Ines: 'Inés',
+  Jardin: 'Jardín',
+  Jeronimo: 'Jerónimo',
+  Jose: 'José',
+  Lapices: 'Lápices',
+  Leon: 'León',
+  Lider: 'Líder',
+  Lilen: 'Lilén',
+  Lincoyan: 'Lincoyán',
+  Lirquen: 'Lirquén',
+  Llacolen: 'Llacolén',
+  Loberias: 'Loberías',
+  Lucia: 'Lucía',
+  Mafil: 'Máfil',
+  Maipu: 'Maipú',
+  Maiten: 'Maitén',
+  Malaquias: 'Malaquías',
+  Maria: 'María',
+  Martin: 'Martín',
+  Martinez: 'Martínez',
+  Matias: 'Matías',
+  Maullin: 'Maullín',
+  Monaco: 'Mónaco',
+  Nonguen: 'Nonguén',
+  Nunez: 'Núñez',
+  Oceano: 'Océano',
+  Pacifico: 'Pacífico',
+  Paicavi: 'Paicaví',
+  Parron: 'Parrón',
+  Pehuen: 'Pehuén',
+  Pena: 'Peña',
+  Perez: 'Pérez',
+  Peru: 'Perú',
+  Pilmaiquen: 'Pilmaiquén',
+  Poblacion: 'Población',
+  Quillon: 'Quillón',
+  Ramirez: 'Ramírez',
+  Ramon: 'Ramón',
+  Refineria: 'Refinería',
+  Remodelacion: 'Remodelación',
+  Rene: 'René',
+  Republica: 'República',
+  Rio: 'Río',
+  Rios: 'Ríos',
+  Rodriguez: 'Rodríguez',
+  Ruben: 'Rubén',
+  Salvacion: 'Salvación',
+  Sanchez: 'Sánchez',
+  Sebastian: 'Sebastián',
+  Simon: 'Simón',
+  Sofia: 'Sofía',
+  Suarez: 'Suárez',
+  Tolten: 'Toltén',
+  Tome: 'Tomé',
+  Traiguen: 'Traiguén',
+  Trebol: 'Trébol',
+  Union: 'Unión',
+  Valdes: 'Valdés',
+  Valparaiso: 'Valparaíso',
+  Victor: 'Víctor',
+  Volcan: 'Volcán',
+  Zoologico: 'Zoológico',
+  // Erratas
+  Addon: 'Abdón',
+  Andailen: 'Andalién',
+  Aquirre: 'Aguirre',
+  Bergantian: 'Bergantín',
+  Caludio: 'Claudio',
+  Caupolicon: 'Caupolicán',
+  Cousioo: 'Cousiño',
+  Finladia: 'Finlandia',
+  Igancio: 'Ignacio',
+  Nonhuen: 'Nonguén',
+  Puierto: 'Puerto',
+  Rodriguezz: 'Rodríguez',
+  Terminar: 'Terminal',
+  Thompaon: 'Thompson',
+  Treinte: 'Treinta',
+  Yugoeslavia: 'Yugoslavia',
+};
+
+/**
+ * Frases que se escriben de otra forma: el río y la región («Bio Bio»),
+ * O’Higgins (con apóstrofo tipográfico, como en el resto del visor, venga
+ * como «O Higgins», «O`Higgins» u «Ohiggins») y la parada «ficticia».
+ */
+const PHRASE_FIX: Record<string, string> = {
+  'bio bio': 'Biobío',
+  'bío bío': 'Biobío',
+  'bío bio': 'Biobío',
+  'bio bío': 'Biobío',
+  'parada ficticia': 'Punto de paso',
+};
+const PHRASES = /\bB[ií]o B[ií]o\b|\bParada Ficticia\b|\bO ?[`'’´]? ?Higgins\b/giu;
+
