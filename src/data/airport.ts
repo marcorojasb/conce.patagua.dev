@@ -5,12 +5,14 @@
 //
 // Las micros no entran al terminal: su paradero es Rotonda Aeropuerto Carriel
 // Sur (GTFS 4950739), en la rotonda de Av. Jorge Alessandri. Las líneas de
-// `lines` son las que pasan de verdad, no las que el GTFS hace parar ahí: cada
-// una la anunció la fuente en vivo para ese paradero con micros ya en camino
-// (muestras de `/api/stop-arrivals?stop=P4950739` el 7-12-2026) y el GPS las
-// vio cruzar el punto (recolector de velocidad, 6 y 7-12-2026; las que el GTFS
-// no trae ahí, con el GPS en vivo). La 60K del GTFS no pasa (0 de 38 micros
-// el 7-12-2026). Bitácora: docs/research/rotonda-aeropuerto-gps-2026-12-07.md.
+// `lines` son las que pasan de verdad: cada una la anunció la fuente en vivo
+// para ese paradero con micros ya en camino (muestras de
+// `/api/stop-arrivals?stop=P4950739` el 7-12-2026) y el GPS las vio cruzar el
+// punto (recolector de velocidad, 6 y 7-12-2026; las que el GTFS de la DTPR no
+// traía ahí, con el GPS en vivo). La 60K que ponía el GTFS de la DTPR no pasa
+// (0 de 38 micros el 7-12-2026); el GTFS de Transapp, que usa el visor desde
+// el 8-12-2026, trae justo estas (airport.test.ts). Bitácora:
+// docs/research/rotonda-aeropuerto-gps-2026-12-07.md.
 // Una línea nueva entra con las dos pruebas y la fecha de `checked`.
 
 export interface AirportLine {

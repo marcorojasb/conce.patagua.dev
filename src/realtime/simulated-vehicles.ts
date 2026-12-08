@@ -1,5 +1,7 @@
-// Projects vehicle positions from scheduled trips: GTFS oficial DTPR (one
-// schedule per direction) and the official EFE itineraries for Biotrén.
+// Projects vehicle positions from scheduled trips: buses on the Transapp GTFS
+// paths with departures from the DTPR 2025 program (one schedule per
+// direction; see scripts/sync-gtfs-official.ts) and the official EFE
+// itineraries for Biotrén.
 //
 // "Simulated" because the data source is the static schedule, not real GPS:
 // a bus shown at point X is where its scheduled trip *should* be at the
@@ -50,7 +52,7 @@ export function buildSimulationRoutes(routes: readonly Route[]): SimulationRoute
         directionLabel: direction.variant ? `${direction.variant} → ${destination}` : `Hacia ${destination}`,
         sourceKind: 'gtfs',
         confidence: 'official',
-        sourceLabel: 'DTPR',
+        sourceLabel: 'programa DTPR',
       });
     }
   }

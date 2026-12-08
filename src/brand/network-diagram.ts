@@ -71,7 +71,8 @@ export { DIAGRAM_VIEWS, diagramFiles, type DiagramView };
 
 export interface NetworkDiagramData {
   /** GTFS del que salen los tramos. */
-  source: { feed: string; feedVersion: string; feedStartDate: string; feedEndDate: string };
+  /** De dónde salen los recorridos: la copia fija del GTFS de Transapp (`date`, ISO). */
+  source: { label: string; url: string; date: string };
   /** Recorridos urbanos del GTFS (sin interurbanos). */
   urbanRoutes: number;
   /** Tramos de micros urbanas que se dibujan: clave de edgeKey y códigos de los recorridos. */
@@ -675,7 +676,7 @@ function legendSvg(data: NetworkDiagramData): string {
   return parts.join('');
 }
 
-function footerText(data: NetworkDiagramData, version: string): string {
+function footerText(data: NetworkDiagramData, date: string): string {
   const osm = '(© colaboradores de OpenStreetMap)';
   if (view === 'biotren') {
     return (
@@ -685,22 +686,22 @@ function footerText(data: NetworkDiagramData, version: string): string {
   }
   if (view === 'interurbanos') {
     return (
-      `Fuente: GTFS oficial de la DTPR (versión del ${version}), costa y río de OpenStreetMap ${osm}.\n` +
+      `Fuente: ${data.source.label} (copia del ${date}), costa y río de OpenStreetMap ${osm}.\n` +
       'Plano esquemático, sin escala: cada línea une los lugares clave por donde pasan sus recorridos.\n' +
       'Detalle de cada recorrido, horarios y llegadas en conce.patagua.dev'
     );
   }
   const what = view === 'red' ? 'estaciones del Biotrén y costa\nde OpenStreetMap' : 'costa y río\nde OpenStreetMap';
   return (
-    `Fuente: GTFS oficial de la DTPR (versión del ${version}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
+    `Fuente: ${data.source.label} (copia del ${date}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
     'urbanos o más entre lugares clave. Detalle de cada línea, horarios y llegadas en conce.patagua.dev'
   );
 }
 
 function footer(data: NetworkDiagramData): string {
   const s = data.source;
-  const version = s.feedVersion.replace(/\D+/g, '').replace(/(\d{4})(\d{2})(\d{2})/, '$3-$2-$1');
-  return posterFooter(footerText(data, version));
+  const [y, m, d] = s.date.split('-');
+  return posterFooter(footerText(data, `${Number(d)}-${m}-${y}`));
 }
 
 function landmarksSvg(nodes: Set<string>): string {

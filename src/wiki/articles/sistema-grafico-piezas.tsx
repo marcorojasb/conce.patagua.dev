@@ -56,7 +56,7 @@ const EXAMPLE_LINE: LineShareCard = {
     { label: 'Largo', value: '21,3 km' },
   ],
   link: 'conce.patagua.dev/?ruta=EJ',
-  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
+  source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
 };
 
 const EXAMPLE_NOTICE: NoticeShareCard = {
@@ -86,7 +86,7 @@ const EXAMPLE_STOP: StopShareCard = {
     { code: 'EJ8', color: '#be123c', ends: true },
   ],
   link: 'conce.patagua.dev/wiki/sistema-grafico-piezas',
-  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
+  source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
 };
 
 /** Muestras de los colores y trazos del mapa de la pieza. */

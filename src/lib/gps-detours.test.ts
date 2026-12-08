@@ -16,10 +16,15 @@ const items = (now: number) => parseGpsDetours(gpsDetoursFixture(now))!;
 const directionStops = (routeId: string, directionId: 0 | 1) =>
   new Set(routes.ROUTES.find((r) => r.id === routeId)!.directions!.find((d) => d.directionId === directionId)!.stops.map((s) => s.id));
 
+// El detector del recolector armó su red con el GTFS de la DTPR: en Penco
+// (Las Magnolias) la 30B y la 50Y, y la 30E en dos paraderos de Bulgaria, se
+// «saltaban» paraderos que el GTFS de Transapp ya no les pone. El visor los
+// deja fuera porque no son de ese sentido.
 describe('desvíos que ve el GPS', () => {
   it('lleva cada sentido a su línea del visor, con los paraderos de ese sentido', () => {
     const detours = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
-    expect(detours.map((d) => d.code)).toEqual(['14U', '24F', '30B', '50Y', '71Z', '30E']);
+    expect(detours.map((d) => d.code)).toEqual(['14U', '24F', '71Z', '30E']);
+    expect(detours.find((d) => d.code === '30E')!.stopIds).toEqual(['gtfs-stop-37581']);
     expect(detours[0]).toMatchObject({ directionId: 1, micros: 4, stopIds: ['gtfs-stop-39600', 'gtfs-stop-37496', 'gtfs-stop-45064'] });
     expect(routes.ROUTES.find((r) => r.id === detours[0].routeId)!.code).toBe('14ZU');
     for (const d of detours) {
@@ -30,7 +35,7 @@ describe('desvíos que ve el GPS', () => {
 
   it('un sentido con aviso curado vigente no repite el desvío del GPS', () => {
     // 14U y 24F bajan por Lientur: ya están en el aviso del cerro La Virgen.
-    expect(resolveGpsDetours(items(VIRGEN), routes.ROUTES, VIRGEN).map((d) => d.code)).toEqual(['30B', '50Y', '71Z', '30E']);
+    expect(resolveGpsDetours(items(VIRGEN), routes.ROUTES, VIRGEN).map((d) => d.code)).toEqual(['71Z', '30E']);
   });
 
   it('deja fuera líneas que el visor no tiene y paraderos que no son de ese sentido', () => {
@@ -56,18 +61,16 @@ describe('desvíos que ve el GPS', () => {
 
   it('junta en un lugar las líneas que se saltan los mismos paraderos', () => {
     const places = gpsDetourPlaces(resolveGpsDetours(items(MAY), routes.ROUTES, MAY));
-    expect(places.map((p) => p.lines.map((l) => l.code))).toEqual([
-      ['14U', '24F'],
-      ['30B', '50Y'],
-      ['71Z', '30E'],
-    ]);
-    expect(places[2].stopIds).toEqual(['gtfs-stop-39658', 'gtfs-stop-39659', 'gtfs-stop-39660', 'gtfs-stop-37581']);
+    expect(places.map((p) => p.lines.map((l) => l.code))).toEqual([['14U', '24F'], ['30E'], ['71Z']]);
+    expect(places[0].stopIds).toEqual(['gtfs-stop-39600', 'gtfs-stop-37496', 'gtfs-stop-45064']);
     expect(places[0].since).toBe(MAY - 170 * MIN);
   });
 
   it('el paradero sabe qué líneas se lo saltan', () => {
     const detours = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
-    expect(stopGpsDetours('gtfs-stop-45092', detours).map((d) => d.code)).toEqual(['30B', '50Y']);
+    expect(stopGpsDetours('gtfs-stop-37496', detours).map((d) => d.code)).toEqual(['14U', '24F']);
+    // Las Magnolias, en Penco: ninguna línea de Transapp para ahí.
+    expect(stopGpsDetours('gtfs-stop-45092', detours)).toEqual([]);
     expect(stopGpsDetours('gtfs-stop-45011', detours)).toEqual([]);
   });
 

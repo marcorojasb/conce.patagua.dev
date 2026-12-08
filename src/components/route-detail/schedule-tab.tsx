@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -16,7 +16,9 @@ import {
   formatHeadway,
   formatProgramHeadway,
   formatRange,
+  formatWindows,
   groupOfDay,
+  NO_FREQUENCY_SENTENCE,
   representativeDay,
   type DayGroup,
   type DirectionView,
@@ -72,6 +74,18 @@ export function ScheduleTab({
     );
   }
   if (schedule.status === 'error') return <ScheduleError retry={schedule.retry} />;
+  const windowDirections = directions.filter(
+    (direction) => direction.serviceWindows && (activeKey === null || direction.key === activeKey),
+  );
+  if (!schedule.data && windowDirections.length > 0) {
+    return (
+      <div className="space-y-4">
+        <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
+        <ServiceWindowsByDay route={route} directions={windowDirections} today={clock.day} />
+        <AboutData route={route} schedule={schedule} now={now} />
+      </div>
+    );
+  }
   if (!schedule.data) {
     return (
       <div className="space-y-4">
@@ -234,7 +248,66 @@ export function ScheduleTab({
         </>
       )}
 
+      {/* Un sentido sin frecuencia en una línea con programa en el otro (la 02L de la 02LH). */}
+      {windowDirections.length > 0 && (
+        <section aria-label="Sin frecuencia">
+          <SectionLabel aside={dayLabel}>Sin frecuencia</SectionLabel>
+          <ul className="-mt-1 divide-y">
+            {windowDirections.map((direction) => {
+              const windows = formatWindows(direction.serviceWindows![day]);
+              return (
+                <li key={direction.key} className="py-2">
+                  <DirectionSign route={route} direction={direction} className="text-sm font-medium leading-tight" />
+                  <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                    {windows ? `sale ${windows} · no estaba en el programa de la DTPR` : 'sin servicio este día'}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <AboutData route={route} schedule={schedule} now={now} withFleet={!programNoticeShown} />
     </div>
+  );
+}
+
+/** Horario de servicio por tipo de día de los sentidos sin frecuencia, del GTFS de Transapp. */
+function ServiceWindowsByDay({
+  route,
+  directions,
+  today,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  today: number;
+}) {
+  const todayGroup = groupOfDay(today);
+  return (
+    <section aria-label="Horario de servicio">
+      <SectionLabel aside="salidas desde la cabecera">Horario de servicio</SectionLabel>
+      <ul className="-mt-1 divide-y">
+        {directions.map((direction) => (
+          <li key={direction.key} className="py-2">
+            <DirectionSign route={route} direction={direction} className="text-sm font-medium leading-tight" />
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px] tabular-nums">
+              {DAY_GROUPS.map((group) => {
+                const windows = formatWindows(direction.serviceWindows![representativeDay(group.id, today)]);
+                return (
+                  <Fragment key={group.id}>
+                    <dt className={group.id === todayGroup ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                      {group.label}
+                      {group.id === todayGroup && <span className="text-[11px] font-normal opacity-75"> hoy</span>}
+                    </dt>
+                    <dd className={windows ? 'text-foreground' : 'text-muted-foreground'}>{windows ?? 'sin servicio'}</dd>
+                  </Fragment>
+                );
+              })}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

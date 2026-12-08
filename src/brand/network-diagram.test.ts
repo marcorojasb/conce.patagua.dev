@@ -155,7 +155,7 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
   it.each(POSTER_THEMES)('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa (%s)', (theme) => {
     const svg = networkDiagramSvg(NETWORK_DIAGRAM, view, theme);
     expect(svg).toContain('Visor ciudadano');
-    expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS oficial de la DTPR');
+    expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS de la app Transapp');
     expect(svg).toContain('OpenStreetMap');
     expect(svg).toContain(WORDMARK_CONCE.d);
     for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());

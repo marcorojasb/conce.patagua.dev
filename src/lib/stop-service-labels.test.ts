@@ -168,11 +168,11 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
 
   it('las pasadas de 00 h son el final del día que cruza la medianoche, no su comienzo', () => {
     const monday = day('gtfs-stop-37477', 0);
-    // El programa trae pasadas a las 00 h y desde las 06 h.
+    // El programa trae pasadas a las 00 h y desde las 05 h.
     expect(monday[0]).toBeGreaterThan(0);
-    expect(monday.slice(1, 6).every((n) => n === 0)).toBe(true);
-    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 06:00 y las 00:59');
-    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 02:59');
+    expect(monday.slice(1, 5).every((n) => n === 0)).toBe(true);
+    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 05:00 y las 00:59');
+    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 01:59');
     expect(scheduledHoursSentence(day('gtfs-stop-13025566', 0))).toBe('Servicio programado entre las 05:00 y las 23:59');
     expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
   });

@@ -599,18 +599,20 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
 });
 
 step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
-  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
-    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
+  // A las 21:05 la primera de «Últimas de hoy» pasa antes de las 21:15 (con la
+  // red de Transapp, la 70H a las 21:14).
+  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:05:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:05');
     const [first] = await lastServiceRows(page);
-    if (!first || first.minutes > 21 * 60 + 10) fail(`Expected a last service by 21:10 at 37477: ${first?.text}`);
+    if (!first || first.minutes > 21 * 60 + 15) fail(`Expected a last service by 21:15 at 37477: ${first?.text}`);
     await page.clock.fastForward('11:00');
     const deadline = Date.now() + 10_000;
     let rows = await lastServiceRows(page);
-    while (rows[0] && rows[0].minutes < 21 * 60 + 11 && Date.now() < deadline) {
+    while (rows[0] && rows[0].minutes < 21 * 60 + 16 && Date.now() < deadline) {
       await wait(250);
       rows = await lastServiceRows(page);
     }
-    if (rows[0] && rows[0].minutes < 21 * 60 + 11) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
+    if (rows[0] && rows[0].minutes < 21 * 60 + 16) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
   }),
 );
 
@@ -720,7 +722,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
     // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
-    if (!text.includes('Servicio programado entre las 06:00 y las 00:59')) fail(`Expected the service window from 06:00 to 00:59: ${text}`);
+    if (!text.includes('Servicio programado entre las 05:00 y las 00:59')) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
     if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
     // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
     const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
@@ -1440,7 +1442,7 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
 
 // El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
 // «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
-// no proyecta una salida del intervalo fijo, y el calendario vencido queda a
+// no proyecta una salida del intervalo fijo, y la fecha del programa queda a
 // la vista.
 step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
@@ -1449,7 +1451,11 @@ step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora»
     const info = await sheet.innerText();
     if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
     if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
-    await visible(sheet.locator('[data-about-data] > summary').filter({ hasText: /calendario vencido/ }), 'expired calendar in the summary');
+    // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
+    await visible(
+      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{2}-\d{2}-\d{4}/ }),
+      'both sources, with the program date, in the summary',
+    );
     const why = sheet.getByRole('button', { name: UI.whySchedule });
     await why.click();
     if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');
@@ -1499,6 +1505,26 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
 // Nombres de la ficha: cada sentido de «Ambos» dice qué cuenta (sin cortar el
 // destino), ninguna región se llama como el grupo «Sentido», el tablero se
 // llama como su título y el día se dice una vez.
+// Las líneas nuevas de 2026 no estaban en el programa de la DTPR: la ficha dice
+// a qué horas salen (Transapp) y que no se sabe cada cuánto, sin salidas ni
+// frecuencia inventadas. La 20NF sale solo en días hábiles, en horas punta.
+step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin salidas inventadas', () =>
+  withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /línea nueva de 2026/, '20NF says it is new and has no frequency');
+    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
+    await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
+    const info = await sheet.innerText();
+    if (/no tiene horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    if (/próxima|cada \d+ min/.test(info)) fail(`20NF shows a departure or a frequency: ${info}`);
+    await page.getByRole('tab', { name: UI.tabSchedule }).click();
+    const hours = sheet.locator('section[aria-label="Horario de servicio"]');
+    await visible(hours, '20NF service hours by day type');
+    const text = (await hours.innerText()).replace(/\s+/g, ' ');
+    if (!/Lun–Vie hoy 06:00/.test(text) || !/Sáb sin servicio/.test(text)) fail(`20NF service hours by day: ${text}`);
+  }),
+);
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -4219,7 +4245,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S23 (S14d festivo), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
