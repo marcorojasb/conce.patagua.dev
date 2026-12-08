@@ -15,6 +15,7 @@ import { pathKilometers, routeDirections } from '@/components/route-detail/sched
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
+import { RouteDetourNotice } from '@/components/service-notice';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { Pictogram } from '@/components/brand/pictogram';
 import { ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
@@ -137,6 +138,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
+            <RouteDetourNotice route={route} className="mb-4" />
             <InfoTab
               route={route}
               directions={directions}
@@ -152,6 +154,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="recorrido" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
+            <RouteDetourNotice route={route} className="mb-4" />
             <StopsTab
               route={route}
               directions={directions}

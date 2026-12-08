@@ -16,6 +16,7 @@ import { Sidebar } from '@/components/sidebar';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
+import { ServiceNoticeCards } from '@/components/service-notice';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
@@ -493,6 +494,12 @@ export default function App() {
                 onDismissNotice={notices.dismiss}
               />
             </OverlayItem>
+            {/* Desvíos vigentes (src/data/service-notices.ts); en el teléfono con una ficha abierta, en la ficha. */}
+            {!(surfaceOpen && !isDesktop) && (
+              <OverlayItem>
+                <ServiceNoticeCards onSelectRoute={onSelectRouteFromList} onSelectStop={onSelectStopFromList} />
+              </OverlayItem>
+            )}
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
             {!(surfaceOpen && !isDesktop) && (
               <OverlayItem>
