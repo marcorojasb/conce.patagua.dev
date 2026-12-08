@@ -9,6 +9,9 @@
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
 //   GET /api/detours         paraderos que una línea se está saltando hoy
 //                            según el GPS (desvíos), por línea y sentido
+//   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
+//                            y cuántas con acceso universal (lib/fleet.ts del
+//                            recolector, rehecha una vez al día)
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -29,6 +32,12 @@ const SEGMENTS_SECONDS = 86_400;
 const DETOURS_SECONDS = 300;
 /** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
 const DETOURS_STALE_MS = 3 * 3_600_000;
+/** El recolector rehace la cuenta de la flota una vez al día. */
+const FLEET_SECONDS = 3_600;
+/** Una cuenta sin rehacer en tres días se da por vencida: sale sin líneas ni recorridos. */
+const FLEET_STALE_MS = 3 * 86_400_000;
+// Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
+const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
 const ROUTE_CODE = /^[0-9A-Z-]{1,10}$/;
 const STOP_ID = /^[0-9A-Za-z_-]{1,24}$/;
@@ -260,6 +269,62 @@ export function readDetours(raw: unknown, now = Date.now()): DetoursBody | null 
   return body;
 }
 
+export interface FleetLineBody {
+  /** Número de la línea ("30", "201", "B02"). */
+  line: string;
+  operator: string;
+  /** Micros distintas vistas en la línea en `days` días. */
+  vehicles: number;
+  /** De esas, cuántas con acceso universal según la fuente en vivo. */
+  universal: number;
+  /** Eléctricas; null mientras la fuente no lo marque. */
+  electric: number | null;
+}
+
+export interface FleetBody {
+  network: string;
+  generatedAt: string | null;
+  days: number;
+  vehicles: number;
+  universal: number;
+  electric: number | null;
+  lines: FleetLineBody[];
+  /** Por recorrido del visor (`code` del GTFS): [micros vistas, con acceso universal]. */
+  routes: Record<string, [number, number]>;
+}
+
+function countOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** Solo cifras por línea y recorrido: ni ids de micros ni servicios internos. */
+export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.lines)) return null;
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const days = count(raw.days);
+  const empty: FleetBody = { network: raw.network, generatedAt, days, vehicles: 0, universal: 0, electric: null, lines: [], routes: {} };
+  if (!generatedAt || now - Date.parse(generatedAt) > FLEET_STALE_MS) return empty;
+  const body: FleetBody = { ...empty, vehicles: count(raw.vehicles), universal: count(raw.universal), electric: countOrNull(raw.electric) };
+  for (const l of raw.lines) {
+    if (!isRecord(l) || typeof l.line !== 'string' || !ROUTE_CODE.test(l.line)) continue;
+    const operator = typeof l.operator === 'string' && OPERATOR.test(l.operator.trim()) ? l.operator.trim() : '';
+    const vehicles = count(l.vehicles);
+    const universal = count(l.universal);
+    if (vehicles < 1 || universal > vehicles) continue;
+    const electric = countOrNull(l.electric);
+    body.lines.push({ line: l.line, operator, vehicles, universal, electric: electric !== null && electric <= vehicles ? electric : null });
+  }
+  if (isRecord(raw.routes)) {
+    for (const [code, value] of Object.entries(raw.routes)) {
+      if (!ROUTE_CODE.test(code) || !Array.isArray(value) || value.length !== 2) continue;
+      const [vehicles, universal] = value.map(countOrNull);
+      if (vehicles === null || universal === null || vehicles < 1 || universal > vehicles) continue;
+      body.routes[code] = [vehicles, universal];
+    }
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -286,5 +351,6 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
+    '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
   };
 }
