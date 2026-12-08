@@ -167,7 +167,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El tren urbano del Gran Concepción: líneas, estaciones, tarifas por zona, itinerarios oficiales de EFE y cómo el visor proyecta cada tren sin usar GPS.',
     section: 'urbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/biotren')),
   },
   {
