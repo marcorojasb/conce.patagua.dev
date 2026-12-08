@@ -416,6 +416,9 @@ async function runScenario(
         const body = pathname === '/api/speeds' ? speedBodies.speeds : speedBodies.segments;
         return r.fulfill({ status: 200, contentType: 'application/json', body });
       }
+      if (pathname === '/api/detours') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
+      }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });

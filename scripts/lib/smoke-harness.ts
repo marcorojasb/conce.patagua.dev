@@ -10,6 +10,7 @@ import { chromium, devices, type Browser, type BrowserContextOptions, type Page 
 import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
+import { gpsDetoursFixture } from '../../src/realtime/gps-detours.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
 
 export const MORNING = '2026-05-18T08:30:00-04:00';
@@ -111,6 +112,8 @@ export interface OpenOptions {
   live?: 'withBuses' | 'onlyGps' | 'empty';
   /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
   speeds?: 'fixtures' | 'unconfigured';
+  /** /api/detours: sin desvíos (por omisión) o los de ejemplo de src/realtime/gps-detours.fixtures.ts. */
+  detours?: 'empty' | 'fixtures';
 }
 
 export interface Session {
@@ -242,6 +245,13 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
         return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unconfigured' }) });
       }
       const body = url.pathname === '/api/speeds' ? speedsFixture(nowMs) : SPEED_SEGMENTS_FIXTURE;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/detours') {
+      const body =
+        options.detours === 'fixtures'
+          ? gpsDetoursFixture(nowMs)
+          : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), detours: [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     session.unexpected.push(url.pathname + url.search);

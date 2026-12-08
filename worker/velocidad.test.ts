@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
+import { readDetours, readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -54,6 +54,59 @@ describe('worker/velocidad', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=86400');
     expect(await res.json()).toEqual({ version: NETWORK, segments: { '10217>20118': 'ta{aF|jg|LhAqH' } });
+  });
+
+  it('sirve los desvíos de hoy con 5 min de caché compartida, sin servicios internos ni metros', async () => {
+    const now = Date.now();
+    const iso = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+    const binding = collector({
+      '/detours': {
+        v: 1,
+        network: NETWORK,
+        generatedAt: iso(10),
+        dataAt: iso(12),
+        lookbackMinutes: 180,
+        minMicros: 3,
+        detours: [
+          {
+            route: '14ZU',
+            directionId: 1,
+            headsign: 'Chiguayante Sur 14U - Los Altos',
+            services: ['14U:R'],
+            stops: ['39600', '37496', '45064'],
+            fromM: 5400,
+            toM: 5900,
+            micros: 4,
+            since: iso(150),
+            lastJump: iso(40),
+          },
+          { route: '24MF', directionId: 2, stops: ['50035'], micros: 3, since: iso(60), lastJump: iso(30) },
+          { route: '30MB', directionId: 1, stops: ['<script>'], micros: 3, since: iso(60), lastJump: iso(30) },
+          { route: '30NC', directionId: 1, stops: ['45092'], micros: 0, since: iso(60), lastJump: iso(30) },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/detours'].GET!(new Request('https://x.test/api/detours'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      generatedAt: iso(10),
+      detours: [{ route: '14ZU', directionId: 1, stops: ['39600', '37496', '45064'], micros: 4, since: iso(150), lastJump: iso(40) }],
+    });
+  });
+
+  it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
+    const now = Date.parse('2026-12-08T15:00:00Z');
+    const raw = {
+      network: NETWORK,
+      generatedAt: '2026-12-08T11:00:00Z',
+      detours: [{ route: '14ZU', directionId: 1, stops: ['39600'], micros: 4, since: '2026-12-08T10:00:00Z', lastJump: '2026-12-08T10:30:00Z' }],
+    };
+    expect(readDetours(raw, now)?.detours).toEqual([]);
+    expect(readDetours({ ...raw, generatedAt: '2026-12-08T14:00:00Z' }, now)?.detours).toHaveLength(1);
+    expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({ network: NETWORK, generatedAt: null, detours: [] });
+    expect(readDetours({ network: NETWORK })).toBeNull();
   });
 
   it('solo deja pasar tramos y cifras bien formados, nunca otros campos', () => {
