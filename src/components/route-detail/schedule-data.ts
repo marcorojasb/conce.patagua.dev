@@ -1,5 +1,5 @@
 import type { KnownFleet } from '@/data/fleets';
-import { operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
+import { operatorListRuns, operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
 import { EFE_VALID_FROM, STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
 import { formatServiceClock } from '@/lib/stop-services';
@@ -86,7 +86,7 @@ export interface RouteScheduleData {
   byDirection: Map<string, RouteSchedule[]>;
   /** Reconstruido desde una frecuencia anunciada, no salidas publicadas una a una. */
   estimated: boolean;
-  /** Listas del operador que reemplazan al GTFS por tipo de día (la 201, salvo en festivo). */
+  /** Listas del operador que reemplazan al GTFS por tipo de día y en festivo (la 201). */
   operatorTimetables: OperatorTimetable[];
 }
 
@@ -153,8 +153,9 @@ const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM
 /**
  * Salidas que la ficha puede listar hora por hora. Un sentido del GTFS da null
  * aunque sus salidas no sean parejas: sigue siendo un programa, no un
- * itinerario. La 201 tiene lista los días que la vende el operador, salvo
- * feriado (la misma regla que «Ahora» en Info), y el Biotrén, la de EFE.
+ * itinerario. La 201 tiene lista los días que la vende el operador (en
+ * feriado, la de los festivos: la misma regla que «Ahora» en Info), y el
+ * Biotrén, la de EFE.
  */
 export function departuresForDay(
   route: Route,
@@ -163,9 +164,9 @@ export function departuresForDay(
   holiday = false,
 ): DayDepartures | null {
   const group = groupOfDay(day);
-  const timetable = holiday
-    ? undefined
-    : operatorTimetablesOfRoute(route.id).find((t) => t.scheduleKey === direction.key && t.days.includes(group));
+  const timetable = operatorTimetablesOfRoute(route.id).find(
+    (t) => t.scheduleKey === direction.key && operatorListRuns(t, group, holiday),
+  );
   if (timetable) {
     return {
       source: 'operator',

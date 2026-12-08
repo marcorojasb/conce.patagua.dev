@@ -143,12 +143,15 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     }
   });
 
-  it('la 201 en un feriado de lunes a viernes no tiene lista: vale el programa', () => {
+  it('la 201 en un feriado de lunes a viernes lista la del domingo', () => {
     const route = routeOf('201');
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true))).toEqual([null, null]);
+    const holiday = routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true));
+    expect(holiday).toEqual(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY)));
+    expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
+    expect(holiday[0]?.sourceLabel).toMatch(/igual el festivo 08-12-2026\) · .*domingos y festivos$/);
   });
 
-  it('la 201 lista la del sábado y la del domingo; en festivo, ninguna', () => {
+  it('la 201 lista la del sábado y la del domingo; en festivo, la del domingo', () => {
     const route = routeOf('201');
     const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY));
     expect(toConcepcion).toMatchObject({ source: 'operator', origin: 'Santa Juana' });
@@ -157,12 +160,12 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toSantaJuana?.minutes.slice(0, 3)).toEqual([450, 481, 510]);
     expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(05-12-2026\) · .*sábados/);
     expect(countsOf(route, SATURDAY)).toEqual([33, 34]);
-    // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) vale el programa.
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual([null, null]);
-    const [sundayToConcepcion] = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
-    expect(sundayToConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(06-12-2026\) · .*domingos/);
+    const sunday = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
+    expect(sunday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(domingo 06-12-2026, .*domingos/);
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY, true))).toEqual([null, null]);
+    // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) va con la del domingo.
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual(sunday);
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY, true))).toEqual(sunday);
   });
 
   it('la 30QE y la 401 no listan salidas ningún día', () => {

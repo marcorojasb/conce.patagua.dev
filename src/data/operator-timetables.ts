@@ -5,10 +5,10 @@
 // salidas a la venta en kupos.cl, leída de las páginas HTML públicas, sin API.
 // La página muestra solo el día de la consulta: la del miércoles 25-11-2026
 // (igual el jueves 3-12-2026) vale de lunes a viernes, la del sábado
-// 5-12-2026 los sábados y la del domingo 6-12-2026 los domingos. Los festivos
-// siguen con el programa. No dice
-// qué salidas hacen los buses con acceso universal (los «201 AU», que el visor
-// junta con la 201). La página de la empresa en kupos.cl
+// 5-12-2026 los sábados y la del domingo 6-12-2026 los domingos y festivos: la
+// del martes festivo 8-12-2026 trajo las mismas salidas que el domingo
+// (`holidays`). No dice qué salidas hacen los buses con acceso universal (los
+// «201 AU», que el visor junta con la 201). La página de la empresa en kupos.cl
 // (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la
 // primera sale a las 05:30, pero la lista del día empieza a las 06:30: la
 // página lista solo lo que sigue a la venta cuando se genera (de madrugada),
@@ -28,7 +28,14 @@ export interface OperatorTimetable {
   label: string;
   /** De dónde salen, como lo nombra el operador ("Santa Juana"): la ficha de paradero lo muestra. */
   origin: string;
+  /** Días de la semana en que vale, cuando no son festivo. */
   days: readonly StaticServiceDay[];
+  /**
+   * También vale los festivos, caigan el día que caigan (CHILE_HOLIDAYS): una
+   * sola por sentido. Un sentido sin lista de festivo vuelve al programa del
+   * GTFS ese día.
+   */
+  holidays?: true;
   /** [salidaMin, duraciónMin] ordenadas por salida, tal como las publica el operador. */
   trips: readonly ScheduledTrip[];
   sourceLabel: string;
@@ -55,7 +62,7 @@ const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kup
 // El 05:30 es de la página de la empresa y solo desde Santa Juana: el pie lo dice
 // así porque los dos sentidos comparten el mismo pie.
 const KUPOS_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (25-11-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles, festivos sin verificar';
+  'Transportes Santa Juana · kupos.cl (25-11-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles';
 const KUPOS_NOTE =
   'Lista de venta del operador del miércoles 25-11-2026, igual el jueves 3-12-2026: el visor la usa de lunes a viernes. No dice qué salidas hacen los buses con acceso universal (201 AU). La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
@@ -63,17 +70,20 @@ const KUPOS_NOTE =
 // pueden faltar salidas anteriores. La de Concepción, a las 03:59, está completa.
 const KUPOS_SATURDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (05-12-2026)';
 const KUPOS_SATURDAY_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (05-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · sábados, festivos sin verificar';
+  'Transportes Santa Juana · kupos.cl (05-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · sábados';
 const KUPOS_SATURDAY_NOTE =
   'Lista de venta del operador del sábado 5-12-2026: el visor la usa los sábados. La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
 
 // Igual que el sábado: la página desde Santa Juana se generó a las 06:12 y la de
-// Concepción, a las 03:57.
-const KUPOS_SUNDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (06-12-2026)';
+// Concepción, a las 03:57. La del martes festivo 8-12-2026 trajo las mismas
+// salidas desde Concepción (21 de 21, página de las 04:01) y desde Santa Juana
+// las mismas sin la de 06:30 (página de las 06:19, cuando ya pudo haber
+// salido de la venta): vale también los festivos.
+const KUPOS_SUNDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (06-12-2026 y 08-12-2026)';
 const KUPOS_SUNDAY_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (06-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · domingos, festivos sin verificar';
+  'Transportes Santa Juana · kupos.cl (domingo 06-12-2026, igual el festivo 08-12-2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · domingos y festivos';
 const KUPOS_SUNDAY_NOTE =
-  'Lista de venta del operador del domingo 6-12-2026: el visor la usa los domingos. La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
+  'Lista de venta del operador del domingo 6-12-2026, igual el martes festivo 8-12-2026: el visor la usa los domingos y los festivos. La página desde Santa Juana se generó a las 06:12 (el festivo, a las 06:19, ya sin la de 06:30), así que puede que falten salidas antes de las 06:30.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {
@@ -148,9 +158,10 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   },
   {
     scheduleKey: 'gtfs-route-949#0',
-    label: '201 → Concepción, domingo',
+    label: '201 → Concepción, domingo y festivos',
     origin: 'Santa Juana',
     days: ['sunday'],
+    holidays: true,
     // 1 h 54 min todas.
     trips: departures(
       '06:30 07:30 08:30 09:30 10:30 11:30 12:01 12:30 13:30 14:01 14:30 15:30 16:01 16:30 17:30 18:01 18:30 ' +
@@ -164,9 +175,10 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   },
   {
     scheduleKey: 'gtfs-route-949#1',
-    label: '201 → Santa Juana, domingo',
+    label: '201 → Santa Juana, domingo y festivos',
     origin: 'Concepción',
     days: ['sunday'],
+    holidays: true,
     // 1 h 57 min todas.
     trips: departures(
       '07:45 08:30 09:30 10:01 10:30 11:30 12:30 13:30 14:01 14:30 15:30 16:01 16:30 17:30 18:01 18:30 19:30 ' +
@@ -182,4 +194,9 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
 
 export function operatorTimetablesOfRoute(routeId: string): OperatorTimetable[] {
   return OPERATOR_TIMETABLES.filter((timetable) => timetable.scheduleKey.startsWith(`${routeId}#`));
+}
+
+/** La lista vale ese día: en festivo, solo la de los festivos; si no, la de su tipo de día. */
+export function operatorListRuns(timetable: OperatorTimetable, day: StaticServiceDay, holiday: boolean): boolean {
+  return holiday ? timetable.holidays === true : timetable.days.includes(day);
 }

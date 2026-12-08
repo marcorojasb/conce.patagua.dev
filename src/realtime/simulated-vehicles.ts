@@ -142,19 +142,19 @@ function geometryFor(route: SimulationRouteInput): RouteGeometry {
 
 /**
  * Computes the set of vehicles that should be in transit at `now` for the
- * given routes, using the per-direction schedule dataset. En un feriado de
- * lunes a viernes, las claves de `holidayPrograms` (las que tienen lista del
- * operador) van con el programa del GTFS.
+ * given routes, using the per-direction schedule dataset. En un feriado, las
+ * claves de `holidaySchedules` (las que tienen lista del operador) van con lo
+ * de ese día en él: la lista de los festivos o, sin ella, el programa del GTFS.
  */
 export function computeActiveVehicles(
   now: Date,
   routes: SimulationRouteInput[],
   regularSchedules: Readonly<Record<string, RouteSchedule>>,
-  holidayPrograms: Readonly<Record<string, RouteSchedule>> = {},
+  holidaySchedules: Readonly<Record<string, RouteSchedule>> = {},
 ): SimulatedVehicle[] {
   const { day, minutes: nowMin } = chileClock(now);
   const yesterday = (day + 6) % 7;
-  const schedules = scheduleIndexWithHolidays(regularSchedules, holidayPrograms, holidayWeekdaysAround(now));
+  const schedules = scheduleIndexWithHolidays(regularSchedules, holidaySchedules, holidayWeekdaysAround(now));
 
   const out: SimulatedVehicle[] = [];
 

@@ -486,7 +486,7 @@ function FrequencyBlock({
   now: number;
 }) {
   const { day, holiday, hour: hourNow } = serviceDayHour(new Date(now));
-  // La 201 (salvo en festivo) va por la lista del operador, no
+  // La 201 va por la lista del operador (en festivo, la de los festivos), no
   // por el programa (que la trae cada 5 min, desde antes y hasta después que
   // la lista): ese día la tira sale de las mismas fuentes que «Próximas
   // pasadas» y «Últimas de hoy», para no contradecirlas.
@@ -496,9 +496,9 @@ function FrequencyBlock({
   const daySlice = useMemo(
     () =>
       fromSources
-        ? serviceHoursOfDay({ stopId, routes, windows: stopWindows }, day)
+        ? serviceHoursOfDay({ stopId, routes, windows: stopWindows }, day, holiday)
         : (hourly?.slice(day * 24, day * 24 + 24) ?? null),
-    [fromSources, stopId, routes, stopWindows, hourly, day],
+    [fromSources, stopId, routes, stopWindows, hourly, day, holiday],
   );
   const waiting = loading || (listed.length > 0 && windows.loading);
 

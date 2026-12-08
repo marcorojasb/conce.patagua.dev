@@ -678,10 +678,10 @@ async function loadSchools(bbox: [[number, number], [number, number]]) {
 
 /** Micros estimadas ahora según el programa (siempre estimadas: el PNG no lleva GPS). */
 async function loadWallpaperVehicles(scope: SimulationScope, visibleRouteIds: readonly string[]) {
-  const { schedules, holidayPrograms } = await loadSimulationSchedules();
+  const { schedules, holidaySchedules } = await loadSimulationSchedules();
   const visible = new Set(visibleRouteIds);
   const routes = scope === 'visible' ? ROUTES.filter((r) => visible.has(r.id)) : ROUTES;
-  return computeActiveVehicles(new Date(), buildSimulationRoutes(routes), schedules, holidayPrograms);
+  return computeActiveVehicles(new Date(), buildSimulationRoutes(routes), schedules, holidaySchedules);
 }
 
 function pointInBbox(lat: number, lng: number, bbox: [[number, number], [number, number]]) {

@@ -33,6 +33,12 @@ import {
 import { formatServiceClock } from '@/lib/stop-services';
 import type { Route } from '@/types/transport';
 
+const HOLIDAY_LIKE: Record<DayGroup, string> = {
+  weekday: 'un día hábil',
+  saturday: 'el sábado',
+  sunday: 'el domingo',
+};
+
 export function ScheduleTab({
   route,
   directions,
@@ -80,8 +86,8 @@ export function ScheduleTab({
 
   const day = representativeDay(group, clock.day);
   const isToday = day === clock.day;
-  // Hoy vale lo de hoy (en un feriado, el programa en vez de la lista del
-  // operador); los otros tipos de día se muestran como son.
+  // Hoy vale lo de hoy (en un feriado, la lista de los festivos o, sin ella, el
+  // programa); los otros tipos de día se muestran como son.
   const data = isToday ? (schedule.today ?? schedule.data) : schedule.data;
   const holiday = isToday && schedule.holidayToday;
   const summary = summarizeDay(data.all, day);
@@ -104,6 +110,10 @@ export function ScheduleTab({
     const departures = departuresForDay(route, direction, day, holiday);
     return departures ? [{ direction, departures }] : [];
   });
+  // Un festivo entre semana con la lista de los festivos: a qué día se parece.
+  const holidayList = holiday ? data.operatorTimetables.find((t) => t.holidays) : undefined;
+  const holidayLike =
+    holidayList && !holidayList.days.includes(groupOfDay(day)) ? HOLIDAY_LIKE[holidayList.days[0]] : null;
 
   return (
     <div className="space-y-4">
@@ -198,6 +208,9 @@ export function ScheduleTab({
             </div>
           ) : (
             <>
+              {holidayLike && boardBlocks.length > 0 && (
+                <Notice icon={<Info />}>Hoy es festivo: salen las mismas que {holidayLike}.</Notice>
+              )}
               {boardBlocks.length > 0 && (
                 <section aria-label="Salidas">
                   {/* Sin margen: cada sentido trae su encabezado con aire arriba (va pegado al desplazar). */}

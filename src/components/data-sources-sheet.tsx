@@ -69,7 +69,7 @@ function buildSources(): Source[] {
     {
       title: 'Transportes Santa Juana · salidas de la 201',
       detail:
-        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5-12-2026 (33 y 34) y el domingo 6-12-2026 (20 y 21). El visor la usa todos los días para la 201 en vez del programa del GTFS. No dice qué salidas hacen los buses con acceso universal; los festivos siguen con el programa.',
+        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5-12-2026 (33 y 34), el domingo 6-12-2026 (20 y 21) y el martes festivo 8-12-2026 (las del domingo). El visor la usa todos los días para la 201 en vez del programa del GTFS; en festivo, la del domingo. No dice qué salidas hacen los buses con acceso universal.',
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
@@ -255,7 +255,7 @@ function TermsOfUse() {
           caerse o cambiar sin aviso.
         </li>
         <li>
-          Los horarios son el programa del GTFS de la DTPR; en la 201, la lista de venta del operador (salvo en festivo), y
+          Los horarios son el programa del GTFS de la DTPR; en la 201, la lista de venta del operador (en festivo, la del domingo), y
           en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
           micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
         </li>

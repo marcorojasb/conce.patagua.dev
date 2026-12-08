@@ -50,10 +50,11 @@ describe('data quality report', () => {
     expect(operatorLists.map((i) => i.detail)).toEqual([
       expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25-11-2026\) en vez de las 504 del programa/),
       expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 05-12-2026\) en vez de las 197 del programa/),
-      expect.stringMatching(/el domingo .*\(41 salidas, kupos\.cl, 06-12-2026\) en vez de las 173 del programa/),
+      expect.stringMatching(/el domingo y los festivos .*\(41 salidas, kupos\.cl, 06-12-2026\) en vez de las 173 del programa/),
     ]);
     expect(find('Flota curada con recorrido inexistente')).toBeUndefined();
     expect(find('Itinerario del operador sin sentido GTFS')).toBeUndefined();
+    expect(find('Dos listas del operador para los festivos')).toBeUndefined();
 
     expect(report.programs.length).toBeGreaterThan(90);
     expect(report.programs.find((row) => row.code === '201')).toEqual({
