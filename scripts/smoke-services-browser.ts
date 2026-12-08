@@ -1107,6 +1107,31 @@ step('S13b fuente en vivo caída: «Reintentar ahora» consulta sin esperar el m
   }),
 );
 
+step('S13d la consulta falla con el equipo «en línea»: la ficha dice que no se pudo actualizar y de qué hora son los datos', () =>
+  withSession({ playwrightClock: true }, async (session) => {
+    const { page } = session;
+    await goto(page, '/?stop=gtfs-stop-37477&micros=gps');
+    const block = page.locator('section[aria-label="Llegadas en vivo"]');
+    await visible(page.locator('[data-live-state="live"]'), 'live block before the failure', 15_000);
+    if (await block.locator('[data-live-update-failed]').count()) fail('«No se pudo actualizar» shown before any failure.');
+    // La señal se cae sin que el navegador lo note: la consulta siguiente (a los 30 s) falla.
+    session.setLiveUp(false);
+    await page.clock.fastForward('00:45');
+    const failed = block.locator('[data-live-update-failed]');
+    await visible(failed, '«No se pudo actualizar» after a failed refresh', 10_000);
+    if (!/^No se pudo actualizar: datos de las \d{2}:\d{2}/.test((await failed.innerText()).trim())) fail(`Unexpected text: ${await failed.innerText()}`);
+    if (await block.locator('[data-live-offline]').count()) fail('Online, the block says «Sin conexión».');
+    // Las filas y el ícono del título dejan el verde de «en vivo» (el ícono del mapa no es un estado).
+    if (await block.locator('ul .text-live, :scope > div:first-child .text-live').count()) {
+      fail('After a failed refresh, a row or the title of the live block is still green (en vivo).');
+    }
+    // Vuelve: la consulta siguiente lo saca.
+    session.setLiveUp(true);
+    await page.clock.fastForward('01:05');
+    await gone(failed, '«No se pudo actualizar» once a refresh works', 10_000);
+  }),
+);
+
 step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal consulta ya', () =>
   withSession({ playwrightClock: true }, async (session) => {
     const { page } = session;
@@ -1120,6 +1145,7 @@ step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal c
     await page.clock.fastForward('05:00');
     const text = (await block.innerText()).replace(/\s+/g, ' ');
     if (!/sin conexión/i.test(text)) fail(`Offline, the live block should say «sin conexión»: ${text}`);
+    if (!/datos de las \d{2}:\d{2}/.test(text)) fail(`Offline, the live block should say what time its data is from: ${text}`);
     if (/Fuente en vivo caída|la fuente no entrega/.test(text)) fail(`Offline, the live block blames the source: ${text}`);
     if (/\bllegando\b/.test(text)) fail(`Offline for 5 min, a row still says «llegando»: ${text}`);
     if (await block.locator('.text-live').count()) fail('Offline, something in the live block is still green (en vivo).');
@@ -2390,6 +2416,28 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
   }),
 );
 
+step('N17 planificador sin micro directa: lo dice y ofrece combinar dos, con dónde cambiar y los dos pasajes', () =>
+  withSession({}, async ({ page }) => {
+    // De la plaza de Lota al Arco de la UdeC no hay directo: la 302 o la 304 y luego otra en Concepción.
+    await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.82700,-73.03900');
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await visible(planner.getByText(/Ninguna micro va directo de A a B.*con un cambio\./), 'no-direct notice that points to the options');
+    if (await planner.locator(DATA.plannerTrip).count()) fail('Direct trips listed from Lota to the UdeC.');
+    const transfers = planner.locator('[data-planner-transfers] [data-planner-transfer]');
+    await visible(transfers.first(), 'combinations with one change');
+    const first = transfers.first();
+    const row = (await first.getByRole('button').first().innerText()).replace(/\s+/g, ' ');
+    if (!/^30[24]/.test(row) || !/cambia en .+ · sube a \d+ m de A · baja a \d+ m de B/.test(row)) fail(`Unexpected combination row: ${row}`);
+    await first.getByRole('button').first().click();
+    const pass = first.locator(DATA.plannerPass);
+    await visible(pass.getByText('Cambia en'), 'the pass says where to change');
+    const text = (await pass.innerText()).replace(/\s+/g, ' ');
+    if (!/en la 30[24] \+ .+ en la \S+ dos pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say it is two fares: ${text}`);
+    if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
+    if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
+  }),
+);
+
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {
     await visible(page.getByRole('button', { name: /Buscar recorrido|Buscar/ }).first(), 'welcome / search');
@@ -2660,6 +2708,19 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
     if (/responsable del servicio:/i.test(await page.locator('main').innerText())) fail('The article shows a service responsible.');
   });
 });
+
+step('W4 wiki: una dirección que no existe lo dice, sugiere artículos parecidos y lleva a la portada', () =>
+  withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki/biotren-tarifas-viejas`, { waitUntil: 'load' });
+    const box = page.locator('[data-wiki-not-found]');
+    await visible(box.getByRole('heading', { name: 'No encontramos esta página' }), '«No encontramos esta página»');
+    if (!(await page.title()).startsWith('No encontramos esta página')) fail(`Unexpected title: ${await page.title()}`);
+    await visible(box.getByRole('region', { name: 'Artículos parecidos' }).getByRole('link', { name: /Biotrén/ }).first(), 'the Biotrén article suggested');
+    await box.getByRole('link', { name: 'Ir a la portada del wiki' }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki', 'Expected the wiki home');
+    await gone(page.locator('[data-wiki-not-found]'), 'not-found page after going home');
+  }),
+);
 
 step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie, portada y buscador', () =>
   withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {

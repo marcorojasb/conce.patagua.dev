@@ -20,6 +20,7 @@ import { ARTICLE_PICTOGRAM } from './article-pictograms';
 import { ARTICLES, articlesIn, findArticle, SECTIONS } from './articles';
 import { followWikiLink, getSlugFromPath, isPlainClick, navigateTo, wikiDepth, wikiPath } from './navigation';
 import { WikiHome } from './wiki-home';
+import { WikiNotFound } from './wiki-not-found';
 import { WikiSearch } from './wiki-search';
 
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
@@ -50,7 +51,7 @@ export default function WikiApp() {
   const article = slug ? findArticle(slug) : null;
 
   // El wiki se abre con una carga completa desde el visor: no hay título anterior que devolver.
-  const title = article ? `${article.title} · ${WIKI_TITLE}` : WIKI_TITLE;
+  const title = article ? `${article.title} · ${WIKI_TITLE}` : slug ? `No encontramos esta página · ${WIKI_TITLE}` : WIKI_TITLE;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -102,7 +103,13 @@ export default function WikiApp() {
 
         <main ref={mainRef} className="relative min-w-0 flex-1">
           <ScrollArea className="h-full">
-            {article ? <ArticlePage key={article.slug} article={article} scroller={scroller} /> : <WikiHome />}
+            {article ? (
+              <ArticlePage key={article.slug} article={article} scroller={scroller} />
+            ) : slug ? (
+              <WikiNotFound key={slug} slug={slug} />
+            ) : (
+              <WikiHome />
+            )}
           </ScrollArea>
         </main>
       </div>
