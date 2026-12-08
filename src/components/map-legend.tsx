@@ -19,7 +19,6 @@ import { RouteBadge } from '@/components/route-badge';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
-import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
 import {
@@ -44,6 +43,8 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { chileClock } from '@/lib/chile-time';
 import {
+  CORRIDOR_COLOR,
+  CORRIDOR_LINE,
   COVERAGE_BINS,
   COVERAGE_OPACITY,
   FUTURE_LINE,
@@ -511,10 +512,19 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {layers.corridors && INTERURBAN_CORRIDORS.length > 0 && (
             <Row
-              swatch={<PinSwatch html={corridorPinHtml(INTERURBAN_CORRIDORS[0], false)} scale={0.7} className="[&>div::after]:hidden" />}
+              swatch={
+                <LineSwatch
+                  color={CORRIDOR_COLOR[theme]}
+                  dash={CORRIDOR_LINE.dash}
+                  weight={CORRIDOR_LINE.weight}
+                  cap="butt"
+                  casing={false}
+                  width={32}
+                />
+              }
               data-legend-symbol="corridor"
             >
-              Corredor sin recorrido oficial (sin GTFS)
+              Bus interurbano privado <span className="text-muted-foreground">(sin horario, trazado aproximado)</span>
             </Row>
           )}
           {layers.rural && (

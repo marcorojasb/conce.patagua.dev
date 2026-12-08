@@ -4,8 +4,9 @@
 //
 // El troncal diurno es PRIVADO: cuatro operadores (Delsal, Nueva
 // Libertadores, Biocosta, Trinidad) sin decreto único. Desde 2025 hay
-// servicios subsidiados para tramos rurales. Sin GTFS: el visor solo tiene
-// pins en src/data/interurban-corridors.ts; los subsidiados (CTR0345 y
+// servicios subsidiados para tramos rurales. Sin GTFS: el visor lo dibuja con
+// trazado aproximado (src/data/interurban-corridors.ts, que copia de aquí
+// salida, caminos, operadores, tiempo y tarifa); los subsidiados (CTR0345 y
 // CTA0691) están en la capa de buses rurales (src/data/rural-services.ts).
 // Hechos cotejados el 2026-11-25 (ficha DTPR Biobío 2026, junio); los
 // subsidiados, el 2026-12-07 con las bases y decretos de la DTPR.

@@ -49,7 +49,7 @@ export default function OpenstreetmapFuenteVisor() {
         bullets={[
           <>
             OSM aporta la geografía que el GTFS no trae: estaciones y vía del
-            Biotrén, terminales, pins de Florida y Yumbel, capas y el basemap.
+            Biotrén, terminales, los caminos de Florida y Yumbel, capas y el basemap.
           </>,
           <>
             Los trazados de 201, 401, 411 y 421 ya no salen de OSM: vienen del{' '}
@@ -92,10 +92,15 @@ export default function OpenstreetmapFuenteVisor() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-medium">Pins de Florida y Yumbel</td>
-            <td className="px-3 py-2 text-[12px]">Un pin por corredor, citado por <code className="font-mono">osm_id</code>. Sin trazado.</td>
+            <td className="px-3 py-2 font-medium">Corredores a Florida y Yumbel</td>
             <td className="px-3 py-2 text-[12px]">
-              <code className="font-mono">src/data/interurban-corridors.ts</code> (curado a mano)
+              Salida, puntos de paso y llegada citados por <code className="font-mono">osm_id</code>, unidos por el camino
+              más corto sobre las vías de OSM (trazado aproximado, nunca una recta).
+            </td>
+            <td className="px-3 py-2 text-[12px]">
+              <code className="font-mono">src/data/interurban-corridors.ts</code> (curado) +{' '}
+              <code className="font-mono">fetch-corridor-routes.ts</code> →{' '}
+              <code className="font-mono">interurban-corridors.generated.ts</code>
             </td>
           </tr>
           <tr>
@@ -232,7 +237,7 @@ export default function OpenstreetmapFuenteVisor() {
           </li>
           <li>
             <strong>Sin relation de bus para interurbanos.</strong> Ni 201, 401, 411, 421, Yumbel ni Florida tenían
-            relation <code>route=bus</code> al 16-may-2026. Florida y Yumbel quedan como pin.
+            relation <code>route=bus</code> al 16-may-2026. Florida y Yumbel van con un trazado aproximado por los caminos.
           </li>
           <li>
             <strong>Refs MOP desactualizados.</strong> Q-60-O figura como <code>ref=Q-60-O</code> con{' '}
@@ -291,7 +296,7 @@ export default function OpenstreetmapFuenteVisor() {
             en orden, más exacto que filtrar nodos por operador.
           </li>
           <li>
-            <strong>Mapear Florida y Yumbel como route=bus.</strong> Sin GTFS, es la única vía para dibujarlos como recorrido.
+            <strong>Mapear Florida y Yumbel como route=bus.</strong> Sin GTFS, es la única vía para dibujar su recorrido real en vez del aproximado.
           </li>
           <li>
             <strong>Enriquecer con Wikidata</strong> terminales y POIs, como ya se hace con las estaciones.
@@ -352,8 +357,8 @@ export default function OpenstreetmapFuenteVisor() {
           <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: estaciones y trazado desde las relations 6857222 y 6857223.</li>
           <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Santa Juana</a>: trazado del GTFS desde nov-2026 (antes, waypoints OSM sobre la Ruta 156).</li>
           <li><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>: 401, 411 y 421 desde el GTFS.</li>
-          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: cita la relation 6582801 (Ruta 146); servicio no graficado.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: solo un pin con coordenadas OSM.</li>
+          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: trazado aproximado por la Ruta 146 (relation 6582801) y la Q-630.</li>
+          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: trazado aproximado por la Ruta del Itata y por la 148, sobre calles de OSM.</li>
           <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>: refs MOP de las Rutas 160 y 150 vía OSM.</li>
           <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: publica el GTFS.</li>
           <li><a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">Sobre este wiki</a>: sin fuente abierta no entra al visor.</li>

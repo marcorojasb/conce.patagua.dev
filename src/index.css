@@ -723,35 +723,42 @@
   line-height: 15px;
 }
 
-/* Interurban corridor pins — sit above the urban network to signal that
-   the entity is "off-map" (no GTFS shape). Larger than micro stops, with
-   a tag-like silhouette so they read as labels, not waypoints. */
+/* Llegada de un corredor interurbano sin GTFS (Florida, Yumbel): placa neutra
+   con el pictograma y el pueblo, como un rótulo; su piquito marca el punto.
+   El ancho lo da el ícono (corridorPinWidth). */
 .interurban-pin {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  gap: 4px;
+  width: 100%;
   height: 26px;
+  padding: 0 6px;
   border-radius: 6px;
-  background: var(--pin-bg, #52525b);
+  background: #52525b;
   color: #fff;
   border: 2px solid hsl(var(--background));
-  /* El código con la letra de la insignia (Roboto Condensed 700), como en la chica. */
-  font-family: theme('fontFamily.condensed');
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: transform 120ms ease;
 }
+.interurban-pin svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
 @media (hover: hover) and (pointer: fine) {
   .interurban-pin:hover {
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 }
 .interurban-pin.is-active {
-  transform: scale(1.15);
+  transform: scale(1.1);
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.35),
     0 0 0 3px hsl(var(--foreground) / 0.35);
@@ -763,7 +770,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 5px solid transparent;
-  border-top-color: var(--pin-bg, #52525b);
+  border-top-color: #52525b;
 }
 
 /* Wiki article rhythm — manual equivalent of shadcn/typeset's size/leading/flow

@@ -212,7 +212,17 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'health' | 'recharge' | 'future' | 'speeds' | 'rural';
+export type LoadableLayer =
+  | 'coverage'
+  | 'cycleways'
+  | 'greenspace'
+  | 'schools'
+  | 'health'
+  | 'recharge'
+  | 'future'
+  | 'speeds'
+  | 'rural'
+  | 'corridors';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -487,6 +497,11 @@ export interface CorridorDetailSheetProps {
   chrome: SurfaceChrome;
   corridorId: string;
   onFocus: () => void;
+  /** Falló el trazado en el mapa: la ficha lo dice y ofrece reintentar. */
+  traceError: boolean;
+  onRetryTrace: () => void;
+  /** Abre la ficha de un bus rural subsidiado que también llega al pueblo. */
+  onSelectRural: (code: string) => void;
 }
 
 export interface FutureProjectSheetProps {

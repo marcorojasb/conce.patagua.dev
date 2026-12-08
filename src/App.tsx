@@ -561,6 +561,8 @@ export default function App() {
         onRetryFutureTrace={layers.onRetryFutureTrace}
         ruralTraceError={layers.ruralTraceError}
         onRetryRuralTrace={layers.onRetryRuralTrace}
+        corridorTraceError={layers.corridorTraceError}
+        onRetryCorridorTrace={layers.onRetryCorridorTrace}
       />
     </div>
   );

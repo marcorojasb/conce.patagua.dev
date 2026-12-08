@@ -122,7 +122,7 @@ function buildSources(): Source[] {
     {
       title: 'OpenStreetMap · Overpass API',
       detail:
-        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por la red de calles, pasajes, veredas y escaleras de OSM (sin autopistas ni accesos privados) hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los pins de los corredores Florida y Yumbel, que no tienen GTFS, usan coordenadas de OSM, y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
+        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por la red de calles, pasajes, veredas y escaleras de OSM (sin autopistas ni accesos privados) hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, que no tienen GTFS, se dibujan por los caminos de OSM entre su salida en Concepción y su llegada (trazado aproximado), y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',
@@ -182,7 +182,7 @@ const PENDING: Source[] = [
   {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',
     detail:
-      'Los GTFS ya traen los interurbanos 201 y 401/401Y/411/421 (Transapp) y 302/304 (DTPR). Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
+      'Los GTFS ya traen los interurbanos 201 y 401/401Y/411/421 (Transapp) y 302/304 (DTPR). Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa van con un trazado aproximado y sin horario, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
   },
   {
     title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',

@@ -183,7 +183,7 @@ export default function GtfsGranConcepcion() {
             <td className="px-3 py-2 font-medium">Florida, Yumbel, Biotrén, taxis colectivos</td>
             <td className="px-3 py-2"><strong>No</strong></td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">
-              Florida y Yumbel: solo pin. Biotrén: <a href="/wiki/biotren" className="underline underline-offset-2">horarios de EFE</a>.
+              Florida y Yumbel: trazado aproximado, sin horario. Biotrén: <a href="/wiki/biotren" className="underline underline-offset-2">horarios de EFE</a>.
               Taxis: <a href="/wiki/taxis-colectivos-gran-concepcion" className="underline underline-offset-2">otro régimen</a>.
             </td>
           </tr>
