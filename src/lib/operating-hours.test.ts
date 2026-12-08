@@ -138,3 +138,24 @@ describe('las líneas de Transapp en feriado van como el domingo', () => {
     expect(isRouteOperatingAt(routes.findRoute('302')!.route, new Date('2026-12-08T07:30:00-03:00'))).toBe(true);
   });
 });
+
+describe('el Biotrén en feriado (EFE Sur)', () => {
+  const route = (id: string) => routes.ROUTES.find((r) => r.id === id)!;
+
+  it('la L2 no opera en todo el día festivo; un martes cualquiera, sí', () => {
+    const l2 = route('bt-l2');
+    expect(l2.holidaySpans).toEqual([[], [], [], [], [], [], []]);
+    expect(isRouteOperatingAt(l2, new Date('2026-12-15T12:00:00-03:00'))).toBe(true);
+    for (const time of ['07:00', '12:00', '18:00']) {
+      expect(isRouteOperatingAt(l2, new Date(`2026-12-08T${time}:00-03:00`))).toBe(false);
+    }
+  });
+
+  it('la L1 opera con los tramos del domingo: a las 14:00 de un martes no hay trenes, el festivo sí', () => {
+    const l1 = route('bt-l1');
+    expect(l1.holidaySpans).toEqual(l1.serviceSpans!.map(() => l1.serviceSpans![6]));
+    // Lunes a viernes no hay trenes entre 13:15 y 15:00; el domingo, el de las 12:30 desde el Mercado llega a las 13:26.
+    expect(isRouteOperatingAt(l1, new Date('2026-12-15T13:20:00-03:00'))).toBe(false);
+    expect(isRouteOperatingAt(l1, new Date('2026-12-08T13:20:00-03:00'))).toBe(true);
+  });
+});

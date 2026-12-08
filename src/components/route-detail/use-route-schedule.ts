@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { scheduleForRoute, type RouteScheduleData } from '@/components/route-detail/schedule-data';
-import { runsSundayOnHolidays } from '@/data/bus-feeds';
+import { holidayServiceOf } from '@/data/holiday-service';
 import { holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
 import { loadHolidaySchedules, loadScheduleIndex, scheduleIndexWithHolidays } from '@/realtime/schedule-index';
 import type { Route, RouteSchedule } from '@/types/transport';
@@ -57,7 +57,10 @@ export function useRouteSchedule(route: Route, now: Date): ScheduleState {
     const holidayWeekdays = holidayKey ? holidayKey.split(',').map(Number) : [];
     const dated = scheduleIndexWithHolidays(indexes.index, indexes.holidaySchedules, holidayWeekdays);
     const today = dated === indexes.index ? data : scheduleForRoute(route, dated);
-    const holidayToday = holidayNow && ((data?.operatorTimetables.length ?? 0) > 0 || runsSundayOnHolidays(route));
+    // Festivo que cambia algo o que hay que avisar: la lista de los festivos,
+    // el domingo, el Biotrén sin trenes o la 302 sin dato (holiday-service.ts).
+    const holidayToday =
+      holidayNow && ((data?.operatorTimetables.length ?? 0) > 0 || holidayServiceOf(route) !== 'own-day');
     return { status: 'ready', data, today, holidayToday };
   }, [failed, indexes, route, holidayKey, holidayNow]);
 }

@@ -49,7 +49,8 @@ export function routeTraceSource(route: Pick<Route, 'code'>): string {
  * `calendar_dates` de su GTFS cambian el servicio L por el D en cada uno. Sus
  * líneas van así en todo el visor (barra, mapa, fichas y micros estimadas).
  * La 302 y la 304 salen de la DTPR, cuyo calendario no dice nada de los
- * festivos: siguen con su día de la semana, como Biotrén. Qué día es festivo
+ * festivos: siguen con su día de la semana (holiday-service.ts lo avisa en
+ * la ficha). Qué día es festivo
  * lo dice `CHILE_HOLIDAYS` (src/lib/chile-time.ts), no la lista de Transapp,
  * que no corre San Pedro y San Pablo al lunes ni trae Pueblos Indígenas.
  */

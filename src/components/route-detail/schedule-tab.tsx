@@ -25,6 +25,7 @@ import {
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
 import { programDayOf, runsSundayOnHolidays } from '@/data/bus-feeds';
+import { holidayNoteOf } from '@/data/holiday-service';
 import { chileClock } from '@/lib/chile-time';
 import {
   departuresByHour,
@@ -112,6 +113,8 @@ export function ScheduleTab({
   const holiday = isToday && schedule.holidayToday;
   // Hoy festivo en una línea de Transapp: el programa es el del domingo.
   const sundayToday = holiday && runsSundayOnHolidays(route);
+  // El Biotrén y la 302/304 cuentan qué pasa en el festivo (holiday-service.ts).
+  const holidayNote = holiday ? holidayNoteOf(route, DAY_NAMES[day]) : null;
   const summary = summarizeDay(data.all, day);
   const program = summarizeProgramDay([...data.byDirection.values()], day);
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
@@ -159,7 +162,8 @@ export function ScheduleTab({
 
       {summary.departures === 0 ? (
         <Notice icon={<Info />}>
-          {sundayToday ? 'Hoy es festivo y sale como el domingo: sin salidas.' : `Sin salidas el ${DAY_NAMES[day]}.`}
+          {holidayNote ??
+            (sundayToday ? 'Hoy es festivo y sale como el domingo: sin salidas.' : `Sin salidas el ${DAY_NAMES[day]}.`)}
         </Notice>
       ) : (
         <>
@@ -231,7 +235,9 @@ export function ScheduleTab({
                     ? `Hoy es festivo y la lista del operador no cubre los festivos: vale el programa${sundayToday ? ' del domingo' : ''}. `
                     : sundayToday
                       ? 'Hoy es festivo: vale el programa del domingo. '
-                      : '')}
+                      : holidayNote
+                        ? `${holidayNote} `
+                        : '')}
                 {programNote(route)}
               </Notice>
             </div>
@@ -240,6 +246,7 @@ export function ScheduleTab({
               {holidayLike && boardBlocks.length > 0 && (
                 <Notice icon={<Info />}>Hoy es festivo: salen las mismas que {holidayLike}.</Notice>
               )}
+              {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
               {boardBlocks.length > 0 && (
                 <section aria-label="Salidas">
                   {/* Sin margen: cada sentido trae su encabezado con aire arriba (va pegado al desplazar). */}
