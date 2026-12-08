@@ -93,6 +93,12 @@ export default function Privacidad() {
             El número de tu tarjeta BusApp y tu tarifa, solo si marcas que la recuerde. Sin esa marca, se olvida al cerrar la
             pestaña.
           </li>
+          <li>
+            Tus líneas y paraderos favoritos, los que marcas con la estrella de su ficha. Un paradero guardado puede decir dónde
+            vives o trabajas: por eso solo se guarda lo que marcas, no hay cuentas y nunca van al servidor del visor. Los quitas
+            uno por uno con la estrella o todos con «Quitar todos» en la barra de recorridos. No pasan solos a otro equipo, y en
+            iPhone Safari puede borrarlos si pasas varios días sin abrir el visor, salvo que lo agregues a la pantalla de inicio.
+          </li>
         </ul>
         <p>
           Tu ubicación se usa en el navegador para Cerca de ti y para elegir un punto en el planificador. No se guarda ni se

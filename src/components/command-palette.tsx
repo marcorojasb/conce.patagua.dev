@@ -19,7 +19,9 @@ import {
   CommandList,
   CommandShortcut,
 } from '@/components/ui/command';
-import { ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
+import { findRoute, ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
+import { useFavorites } from '@/components/favorite-button';
+import { findStop } from '@/lib/stop-index';
 import {
   directionCode,
   fold,
@@ -189,6 +191,22 @@ export default function CommandPalette({
   // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").
   const placeMatches = useMemo(() => (query.trim() ? searchStops(PLACES, query).slice(0, MAX_PLACES) : []), [query]);
   const moreStops = allStopMatches.length - stopMatches.length;
+  // Sin escribir nada, primero los favoritos (la estrella de cada ficha, en este navegador).
+  const favorites = useFavorites();
+  const favoriteItems = useMemo(() => {
+    void routesVersion;
+    if (q) return { routes: [] as Route[], stops: [] as StopWithRoutes[] };
+    const routes = [
+      ...new Set(
+        favorites.lines.flatMap((code) => {
+          const match = findRoute(code);
+          return match ? [match.route] : [];
+        }),
+      ),
+    ];
+    const stops = favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
+    return { routes, stops };
+  }, [q, favorites, routesVersion]);
   const toolMatches = useMemo(() => (q.length >= MAX_TOOL_QUERY ? searchStops(TOOLS, query) : []), [q, query]);
   const wikiMatches = useMemo(
     () =>
@@ -252,6 +270,46 @@ export default function CommandPalette({
               <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
             </CommandEmpty>
           )}
+        {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (
+          <CommandGroup heading="Favoritos" className={ROUTE_GROUP} data-palette-favorites>
+            {favoriteItems.routes.map((r) => (
+              <CommandItem
+                key={`fav-${r.id}`}
+                value={`fav-route-${r.id}`}
+                className={ROUTE_ITEM}
+                onSelect={() => {
+                  pick();
+                  onSelectRoute(r.id);
+                }}
+              >
+                <LineLabel
+                  code={routePillCode(r)}
+                  color={r.color}
+                  name={routeShortName(r)}
+                  livery={routeLiveryName(r)}
+                  className="contents"
+                />
+                <CommandShortcut className="flex shrink-0 items-center gap-1">
+                  <Pictogram kind={routeMode(r)} className="size-3.5" />
+                  <span className="max-sm:sr-only">{kindLabel(r)}</span>
+                </CommandShortcut>
+              </CommandItem>
+            ))}
+            {favoriteItems.stops.map((s) => (
+              <CommandItem
+                key={`fav-${s.id}`}
+                value={`fav-stop-${s.id}`}
+                onSelect={() => {
+                  pick();
+                  onSelectStop(s.id);
+                }}
+                className="col-span-full items-start"
+              >
+                <StopRowContent name={s.name} code={stopCode(s.id)} kind={stopKind(s)} lines={stopLines(s)} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         {toolMatches.length > 0 && (
           <CommandGroup heading="Herramientas">
             {toolMatches.map((t) => (
@@ -342,7 +400,7 @@ export default function CommandPalette({
               >
                 {/* La fila de paradero: el código y, debajo, los letreros que se detienen.
                     Los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
-                <StopRowContent name={s.name} code={stopCode(s.id)} lines={stopLines(s)} />
+                <StopRowContent name={s.name} code={stopCode(s.id)} kind={stopKind(s)} lines={stopLines(s)} />
               </CommandItem>
             ))}
             {moreStops > 0 && (
@@ -385,6 +443,11 @@ export default function CommandPalette({
 }
 
 /** Los letreros que se detienen en el paradero, con su color y sentido. */
+/** Estación si para el Biotrén, como en la barra. */
+function stopKind(stop: StopWithRoutes): 'estacion' | 'paradero' {
+  return stop.routes.some((id) => ROUTES_BY_ID.get(id)?.type === 'biotren') ? 'estacion' : 'paradero';
+}
+
 function stopLines(stop: StopWithRoutes): StopLineRef[] {
   const routes = stop.routes.flatMap((id) => {
     const route = ROUTES_BY_ID.get(id);

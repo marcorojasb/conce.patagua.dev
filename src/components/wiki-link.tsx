@@ -8,6 +8,7 @@
 
 import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SHEET_TOOL } from '@/components/sheet-context';
 import {
   findWikiSlugForCorridor,
   findWikiSlugForProject,
@@ -48,7 +49,7 @@ export function WikiLinkButton(props: Props) {
   if (!slug) return null;
   if (props.iconOnly) {
     return (
-      <Button size="icon" variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
+      <Button size="icon" variant="ghost" asChild className={SHEET_TOOL}>
         <a href={wikiUrl(slug)} title="Ver en el wiki" className={props.className}>
           <BookOpen className="size-[18px]" aria-hidden />
           <span className="sr-only">Ver en el wiki</span>

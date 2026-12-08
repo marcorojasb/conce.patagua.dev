@@ -3,8 +3,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { FavoriteButton } from '@/components/favorite-button';
 import { RouteBadge } from '@/components/route-badge';
-import { useSheet } from '@/components/sheet-context';
+import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -103,8 +104,14 @@ export function RouteDetailSheet({
         ) : undefined
       }
       scroll={false}
+      eyebrowLine="badge"
       eyebrow={
-        <div className="flex flex-wrap items-center gap-1.5">
+        // Una sola línea, la de la insignia (30 px), a la altura de los íconos de
+        // la cabecera: si el medio no cabe al lado (teléfono de 390 px con la
+        // estrella, Compartir, Reportar y la «×») baja a una segunda línea que
+        // queda oculta, en vez de empujar el título. Lo dice igual la insignia
+        // (color, «Biotrén», la red del interurbano) y el lector de pantalla lo lee.
+        <div className="flex h-[30px] flex-wrap items-center gap-x-1.5 gap-y-4 overflow-hidden">
           <RouteBadge code={routePillCode(route)} color={route.color} livery={routeLiveryName(route)} />
           {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -245,15 +252,16 @@ function OutOfServiceChip({ first }: { first: boolean }) {
   );
 }
 
-/** Compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
+/** Favorito, compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
 function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
+      <FavoriteButton line={code} />
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        className="text-muted-foreground hover:text-foreground"
+        className={SHEET_TOOL}
         title="Compartir: enlace o imagen para redes"
         onClick={onShare}
         data-route-share
@@ -266,7 +274,7 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         asChild
         size="icon"
         variant="ghost"
-        className="text-muted-foreground hover:text-foreground"
+        className={SHEET_TOOL}
         title="Reportar un problema con este recorrido"
       >
         <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
