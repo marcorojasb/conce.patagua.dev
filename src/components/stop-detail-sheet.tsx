@@ -9,6 +9,7 @@ import {
   Share2,
 } from 'lucide-react';
 import type { StopShareCard } from '@/brand/share-card';
+import { BiotrenFaresFromStation } from '@/components/biotren-fares-from-station';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/list';
@@ -215,6 +216,8 @@ export function StopDetailSheet({
       )}
 
       {hasRoutes && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
+
+      {isBiotrenStation && <BiotrenFaresFromStation stopId={stop.id} />}
 
       {hasAbout && wikidata && (
         <section aria-label="Sobre la estación">

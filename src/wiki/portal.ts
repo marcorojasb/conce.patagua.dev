@@ -60,6 +60,10 @@ export const DID_YOU_KNOW: readonly DidYouKnow[] = [
   },
   { text: '… que en el [Biotrén] las bicicletas comunes suben solo los domingos y las plegables, todos los días?', slug: 'biotren' },
   {
+    text: '… que el [Biotrén] cobra según la zona donde subes y la zona donde bajas, y que de Hualqui a Coronel, con transbordo en Concepción, es un solo pasaje?',
+    slug: 'biotren',
+  },
+  {
     text: '… que ninguno de los siete [buses rurales subsidiados] de la provincia está en el GTFS oficial?',
     slug: 'servicios-rurales-subsidiados',
   },
