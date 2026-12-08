@@ -19,6 +19,11 @@ interface Props {
    * para el manual, que muestra las dos en cualquier pantalla.
    */
   form?: 'auto' | 'narrow' | 'wide';
+  /**
+   * La línea entera (sus recorridos tienen colores distintos): en gris y con
+   * borde, con la misma forma. Encabezado de una línea en la barra de recorridos.
+   */
+  neutral?: boolean;
 }
 
 // Con nombre: ancho de la insignia y renglones del nombre, por forma. `auto`
@@ -56,20 +61,22 @@ const NAMED_FORMS = {
  * los comprueba con cada nombre; uno nuevo que no quepa se acorta a mano en
  * BADGE_NAMES, nunca se corta.
  */
-export function RouteBadge({ code, color, name, className, size = 'md', form = 'auto' }: Props) {
+export function RouteBadge({ code, color, name, className, size = 'md', form = 'auto', neutral = false }: Props) {
   const named = size === 'md' && !!name;
   const [width, lines] = NAMED_FORMS[form];
   return (
     <Badge
       variant="outline"
       className={cn(
-        'shrink-0 justify-center rounded-md border-transparent font-mono font-medium tabular-nums',
-        'bg-[var(--route)] text-[color:var(--route-fg)] dark:bg-[var(--route-dark)] dark:text-[color:var(--route-fg-dark)]',
+        'shrink-0 justify-center rounded-md font-mono font-medium tabular-nums',
+        neutral
+          ? 'border-border bg-muted text-foreground'
+          : 'border-transparent bg-[var(--route)] text-[color:var(--route-fg)] dark:bg-[var(--route-dark)] dark:text-[color:var(--route-fg-dark)]',
         size === 'md' ? 'min-w-[3.625rem] px-1.5 text-xs' : 'min-w-[2.75rem] px-1 py-0 text-[11px] leading-4',
         named && cn('flex-col gap-0 overflow-hidden px-1 py-[3px] leading-4', width),
         className,
       )}
-      style={routeColorVars(color)}
+      style={neutral ? undefined : routeColorVars(color)}
     >
       {named ? (
         <>

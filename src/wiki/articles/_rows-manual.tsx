@@ -171,7 +171,7 @@ export function RowsSection() {
           ],
           [
             'Fila angosta',
-            'Toda ficha, en el teléfono y en el computador (la ficha mide 380 px, casi lo mismo que un teléfono), y el buscador del teléfono. Dos pisos: el código y, debajo, el nombre en hasta dos renglones parejos, en 4,25 rem. El ancho lo fija la palabra más larga, Hualpencillo (54,6 px): la insignia crece 10 px sobre la de solo código y el destino no se corta. 27 nombres van en un renglón y 15 en dos.',
+            'Toda ficha, en el teléfono y en el computador (la ficha mide 380 px, casi lo mismo que un teléfono), la barra de recorridos y el buscador del teléfono. Dos pisos: el código y, debajo, el nombre en hasta dos renglones parejos, en 4,25 rem. El ancho lo fija la palabra más larga, Hualpencillo (54,6 px): la insignia crece 10 px sobre la de solo código y el destino no se corta. 27 nombres van en un renglón y 15 en dos.',
           ],
           [
             'Fila ancha',
@@ -183,7 +183,7 @@ export function RowsSection() {
           ],
           [
             'Solo el código',
-            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido, «En el mapa» de la barra de recorridos), en el selector de sentido, en la barra de recorridos dentro de su línea (el grupo ya la nombra), en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
+            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido), en el selector de sentido, en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
           ],
         ]}
       />
@@ -277,7 +277,7 @@ export function RowsSection() {
           ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
           [
             'Barra de recorridos',
-            'Cada recorrido, una fila de línea con su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa. Dentro de su línea, solo el código; buscando, un recorrido suelto lleva el nombre de la línea en la insignia. «En el mapa», insignias de solo código con su «x».',
+            'Cada recorrido, una fila de línea con la insignia con nombre (dos pisos), su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo. Cada línea de micros, su insignia en gris con el número y el nombre. «En el mapa», las insignias con nombre, cada una con su «x».',
           ],
           ['Buscador', 'Línea en un renglón (insignia con nombre y sentido o nombre corto); paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],

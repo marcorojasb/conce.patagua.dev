@@ -354,6 +354,15 @@ export function groupByCorridor<R extends GroupableRoute>(routes: readonly R[]):
   }).sort((a, b) => compareRouteCodes(a.routes[0].code, b.routes[0].code));
 }
 
+/**
+ * Nombre de la línea entera en su insignia (encabezado de la línea en la
+ * barra de recorridos), acortado como el de sus recorridos: «Hualpencillo»,
+ * no «Buses Hualpencillo». La 50 dice sus dos empresas.
+ */
+export function lineBadgeName(group: Pick<RouteGroup<GroupableRoute>, 'name'>): string {
+  return BADGE_NAMES[group.name] ?? group.name;
+}
+
 /** Nombre corto de una comuna para la segunda línea del encabezado, que en un teléfono de 360 px no cabe entera. */
 const SHORT_COMMUNE: Readonly<Record<string, string>> = { 'San Pedro de la Paz': 'San Pedro' };
 

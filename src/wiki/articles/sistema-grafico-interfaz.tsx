@@ -509,7 +509,7 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. La pequeña (11 px) va en filas densas y solo con el código."
+            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas, la barra de recorridos) y en un renglón en una ancha. La línea entera (el encabezado de una línea en la barra) va en gris y con borde, con la misma forma: sus recorridos tienen colores distintos. La pequeña (11 px) va en filas densas y solo con el código."
           >
             <RouteBadge code="24M" color="#0071ca" name="San Remo" />
             <RouteBadge code="17A" color="#0d7215" name="Expreso Chiguayante" />
@@ -517,6 +517,7 @@ export default function SistemaGraficoInterfaz() {
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
             <RouteBadge code="L1" color="#0284c7" />
+            <RouteBadge code="24" color="" name="San Remo" neutral />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />
           </Specimen>
@@ -710,7 +711,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Interruptor"
-            rule="Prender o apagar algo que cambia el mapa o la lista entera: una capa, «Operando ahora». Con su nombre a la izquierda; todo el renglón lo cambia."
+            rule="Prender o apagar una capa del mapa o un ajuste, en un panel de ajustes (Capas). Con su nombre a la izquierda; todo el renglón lo cambia. Junto a un buscador, donde no hay renglón para él, un botón que queda apretado («Ahora»)."
           >
             <SwitchSample />
           </Specimen>
@@ -742,27 +743,28 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>
           La barra de la izquierda sirve para dos cosas: elegir qué líneas se dibujan y abrir la ficha de una línea.
-          De arriba abajo:
+          Sin título: se explica por lo que tiene. De arriba abajo:
         </p>
         <ol className="ml-5 list-decimal space-y-1">
-          <li>Título «Recorridos». En el teléfono, a su derecha, la «x» que cierra la barra.</li>
           <li>
-            Buscador de la lista (número, empresa o destino), el selector de medio con sus pictogramas y el
-            interruptor «Operando ahora», con el punto verde delante: ese mismo punto es el que lleva cada fila.
+            El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
+            queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
+            medio con sus pictogramas.
           </li>
           <li>
-            «En el mapa»: lo que está dibujado, en insignias de solo código. La insignia abre la ficha y la «x» la
-            saca del mapa; una línea fuera de horario va con borde punteado. Debajo, «Quitar todo» y, si se cambió,
-            «Restaurar vista inicial».
+            «En el mapa»: lo que está dibujado, cada línea con su insignia con nombre y una «x» que la saca del mapa;
+            tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
+            derecha del título, «Quitar todo» y, si se cambió, «Restaurar». Pasadas las once, «+N».
           </li>
           <li>
-            El catálogo, por medio: Biotrén, interurbanos por corredor y micros por línea. Cada línea es un grupo
-            que se abre con su número y su empresa; cada recorrido, una fila de línea con su nombre corto. Buscando,
-            un recorrido que calza solo, fuera de su grupo, lleva el nombre de la línea en la insignia.
+            El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
+            insignia con nombre, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla
+            del mapa. Un interurbano dice debajo su operador.
           </li>
           <li>
-            A la derecha de cada fila y de cada grupo, la casilla que la deja o la saca del mapa; antes, el punto de
-            «Operando ahora». Tocar el resto de la fila abre la ficha.
+            Cada línea de micros es un grupo que se abre: la insignia de la línea entera en gris (sus recorridos
+            tienen colores distintos), de qué comuna a qué comuna llega y cuántos recorridos tiene. Su casilla pone
+            o saca la línea entera, a medias si solo algunos recorridos están en el mapa.
           </li>
           <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
         </ol>
