@@ -346,12 +346,12 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
   withSession({ url: '/' }, async ({ page }) => {
     const input = await openPalette(page);
     await input.fill('salas ohiggins');
-    await visible(page.locator('[cmdk-item]').filter({ hasText: "O'Higgins esq. Salas" }).first(), 'stop found without the apostrophe and in any order');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'O’Higgins esq. Salas' }).first(), 'stop found without the apostrophe and in any order');
     // El código que muestra la ficha («Código 38520») y el del letrero («P38520») llevan a ese paradero primero.
     for (const code of ['38520', 'P38520']) {
       await input.fill(code);
       await visible(
-        page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Paraderos' }) }).locator('[cmdk-item]').first().filter({ hasText: 'Paicavi esq Martinez De Rosas' }),
+        page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Paraderos' }) }).locator('[cmdk-item]').first().filter({ hasText: 'Paicaví esq. Martínez de Rosas' }),
         `stop code «${code}» finds Paicaví esq. Martínez de Rosas first`,
       );
     }
@@ -359,7 +359,7 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
     await input.fill('ubb');
     await visible(page.locator('[cmdk-item]').filter({ hasText: 'Universidad del Bío-Bío' }).first(), '«ubb» finds Universidad del Bío-Bío');
     await input.fill('paicabi');
-    await visible(page.locator('[cmdk-item]').filter({ hasText: /Paicavi/ }).first(), '«paicabi» finds Paicaví stops');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: /Paicaví/ }).first(), '«paicabi» finds Paicaví stops');
     await input.fill('tne');
     await visible(
       page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Herramientas' }) }).getByText('Tarjeta BusApp'),
