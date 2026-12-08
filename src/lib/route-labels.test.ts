@@ -318,7 +318,10 @@ describe('groupByLine', () => {
     const fifty = line('50');
     expect(fifty.name).toBe('Campanil y Denavi Sur');
     expect(fifty.operators).toEqual(['Buses Campanil', 'Denavi Sur']);
-    const [su, yp] = fifty.routes;
+    // La 50S-Y, nueva en 2026, es de Campanil como la 50S.
+    const [sy, su, yp] = fifty.routes;
+    expect(codes(fifty)).toEqual(['50S-Y', '50SU', '50YP']);
+    expect(routeGroupContext(fifty, sy)).toBe('50 · Buses Campanil');
     expect(routeGroupContext(fifty, su)).toBe('50 · Buses Campanil');
     expect(routeGroupContext(fifty, yp)).toBe('50 · Denavi Sur');
     expect(routeGroupContext(line('10'), line('10').routes[0])).toBe('10 · Vía Láctea');
@@ -462,15 +465,15 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(chiguayante).toContain('18:closed');
     // La 80L sale de Chiguayante y lo dice su nombre oficial: va suelta.
     expect(chiguayante).toContain('80:80L');
-    // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero; en
-    // las demás ninguno lo dice (la 62 va a Lirquén, la 50 a Cosmito) y van
-    // cerradas, después, en orden de número.
-    expect(summary('penco')).toEqual(['30:30MB,30NC,30QE', '17:closed', '31:closed', '32:closed', '50:closed', '62:closed']);
+    // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero (la
+    // 30ZH, nueva en 2026, va a Penco - Lirquén); en las demás ninguno lo dice
+    // (la 62 va a Lirquén, la 50 a Cosmito) y van cerradas, después, en orden de número.
+    expect(summary('penco')).toEqual(['30:30MB,30NC,30QE,30ZH', '17:closed', '31:closed', '32:closed', '50:closed', '62:closed']);
   });
 
   it('una comuna muestra sueltos los recorridos cuyo letrero la nombra', () => {
     const hualqui = summary('hualqui');
-    expect(hualqui).toContain('80:80H,80J,80J-Y,80K,80Q');
+    expect(hualqui).toContain('80:80BV,80H,80J,80J-Y,80K,80Q');
     expect(searchGroups(LINES, 'hualqui').find((g) => g.number === '80')?.match).toBeNull();
   });
 
@@ -498,7 +501,7 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(summary('centinela')).toEqual(['10:10AN,10JL', '70:70F,70I']);
     expect(summary('10a')).toEqual(['10:10AN']);
     expect(summary('30Q/E')).toEqual(['30:30QE']);
-    expect(summary('lirquen')).toEqual(['30:30MB,30NC', '31:31DF', '62:62HM']);
+    expect(summary('lirquen')).toEqual(['30:30MB,30NC,30ZH', '31:31DF', '62:62HM']);
     expect(summary('xyz')).toEqual([]);
   });
 

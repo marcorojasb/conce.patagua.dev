@@ -34,7 +34,7 @@ const ESRI_MAX_NATIVE_ZOOM = 16;
 // en pantallas angostas para no partir en dos líneas el borde del mapa. El
 // crédito completo de cada fuente está en "Fuentes de datos". El GTFS de DTPR
 // no declara licencia: se cita la fuente sin atribuirle una.
-const DATA_CREDIT = ' · GTFS <a href="https://dtpr.gob.cl/">DTPR</a><span class="attr-long"> · itinerarios EFE</span>';
+const DATA_CREDIT = ' · GTFS Transapp y <a href="https://dtpr.gob.cl/">DTPR</a><span class="attr-long"> · itinerarios EFE</span>';
 const ATTRIBUTION = {
   vector: `<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>${DATA_CREDIT}`,
   raster: `&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · <a href="https://www.esri.com/">Esri</a>, HERE, Garmin${DATA_CREDIT}`,

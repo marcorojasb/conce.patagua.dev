@@ -611,7 +611,7 @@ describe('horas con servicio del día de servicio (tira de «Programa por hora»
     it('un día hábil, por la lista del operador (06:30–22:01 desde Santa Juana), sin la ventana del programa', () => {
       const input = { stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] };
       const hourly = on(serviceHoursOfDay(input, 0));
-      // El programa trae la 201 de 05:54 a 24:09; la lista, de 06 a 22 h.
+      // El programa trae la 201 de 05 a 21 h; la lista, de 06 a 22 h.
       expect(hourly[0]).toBe(6);
       expect(hourly.at(-1)).toBe(22);
       // La última de la 201 en «Últimas de hoy» cae en la última hora de la tira.
@@ -629,10 +629,12 @@ describe('horas con servicio del día de servicio (tira de «Programa por hora»
       expect(on(serviceHoursOfDay(input, 1)).at(-1)).toBe(22);
     });
 
-    it('el sábado, sin lista, las mismas horas que el programa por hora del GTFS', () => {
-      const hourly = serviceHoursOfDay({ stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] }, 5);
-      const frequency = Array.from({ length: 24 }, (_, hour) => ((STOP_FREQUENCY[STOP][5 * 24 + hour] ?? 0) > 0 ? 1 : 0));
-      expect(hourly).toEqual(frequency);
+    it('el sábado, por la lista del sábado (06:30–21:02 desde Santa Juana), sin la ventana del programa', () => {
+      const hourly = on(serviceHoursOfDay({ stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP] }, 5));
+      // El programa trae la 201 desde las 05 h; la lista, desde las 06:30.
+      expect(STOP_FREQUENCY[STOP][5 * 24 + 5]).toBeGreaterThan(0);
+      expect(hourly[0]).toBe(6);
+      expect(hourly.at(-1)).toBe(21);
     });
   });
 });

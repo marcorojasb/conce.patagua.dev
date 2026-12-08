@@ -33,8 +33,8 @@ describe('withOperatorTimetables', () => {
     }
     expect(index['gtfs-route-540#0']).toBe(ROUTE_DIRECTION_SCHEDULES['gtfs-route-540#0']);
     expect(ROUTE_DIRECTION_SCHEDULES[SJ_CON][0]).toHaveLength(before);
-    // 220 de la 201 y 55 de la 201-AU, que el sync junta con ella.
-    expect(before).toBe(275);
+    // Las ventanas de Transapp con el programa de la 201 y la 201-AU juntas.
+    expect(before).toBe(250);
   });
 
   it('ignora una lista cuyo sentido no existe', () => {

@@ -27,7 +27,7 @@ const CACHE_TTL_MS = 25_000;
 const LAST_GOOD_MAX_AGE_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const MAX_UPSTREAM_PER_MINUTE = 30;
-const STOP_CODE = /^(?:P(?:PV)?\d{3,8}|PF-?\d{5})$/;
+const STOP_CODE = /^(?:P(?:PV)?\d{3,8}|P[FRS]-?\d{5})$/;
 
 const PREDICTION_FIELDS = [
   'route',

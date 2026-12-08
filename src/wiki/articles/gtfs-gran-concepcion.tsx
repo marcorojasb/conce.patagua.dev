@@ -78,6 +78,11 @@ export default function GtfsGranConcepcion() {
             Concepción. El visor lo revisa cada día y propone los cambios en un pull request.
           </>,
           <>
+            Desde el <strong>8-dic-2026</strong> el visor dibuja la red de 2026 con el{' '}
+            <strong>GTFS de la app Transapp</strong> (líneas, recorridos, paraderos y horario de servicio) y de este
+            toma solo la <strong>frecuencia</strong>; la 302 y la 304, que Transapp no trae, salen enteras de aquí.
+          </>,
+          <>
             Su calendario venció el <strong>31-dic-2025</strong>. No hay versión
             posterior publicada: el visor lo usa como el último programa oficial y lo indica en cada ficha.
           </>,
@@ -104,6 +109,13 @@ export default function GtfsGranConcepcion() {
             title: 'DTPR sube el GTFS de Gran Concepción',
             detail: 'granconcepcion.zip, versión «Gran Concepción20250228». En la misma tanda sube el GTFS de Tomé.',
             source: { href: DTPR_GTFS_PAGE, label: 'dtpr.gob.cl · Gran Concepción · GTFS' },
+          },
+          {
+            date: '8-dic-2026',
+            title: 'La red del visor pasa al GTFS de Transapp',
+            detail:
+              'Líneas, recorridos, paraderos y horario de servicio de la red de 2026, con las 7 líneas nuevas. De este GTFS queda la frecuencia de las líneas que ya existían.',
+            source: { href: `${REPO}/data/transapp/README.md`, label: 'data/transapp' },
           },
           {
             date: '24-nov-2026',
@@ -221,45 +233,36 @@ export default function GtfsGranConcepcion() {
 
       <Section title="Cómo lo usa el visor">
         <p>
-          Un solo script, <code className="font-mono">scripts/sync-gtfs-official.ts</code> (
-          <code className="font-mono">npm run sync:gtfs</code>), descarga el zip y regenera los{' '}
-          <code className="font-mono">src/data/gtfs-*.generated.ts</code>. Lee el zip en streaming con Node, sin sqlite.
+          Desde el 8-dic-2026 el visor no dibuja la red con este GTFS sino con el de la app Transapp (abajo), que trae la
+          red de 2026. De este toma una sola cosa: <strong>cada cuánto sale</strong> cada sentido y cuánto dura el viaje a
+          cada hora, el programa de 2025. La 302 y la 304 (Lota), que Transapp no trae, salen enteras de aquí.
         </p>
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>Arma los <strong>dos sentidos</strong> de cada recorrido desde su secuencia de paraderos, su shape y su letrero.</li>
-          <li>Calcula horarios por recorrido, sentido y día, y frecuencias por paradero. Son el programa tal cual: el visor detecta al mostrarlos los sentidos a intervalo fijo.</li>
-          <li>Un workflow corre cada día a las 06:30 UTC y abre un pull request si el feed cambió. Si dtpr.gob.cl falla, los datos anteriores quedan.</li>
-        </ul>
+        <p>
+          Un solo script, <code className="font-mono">scripts/sync-gtfs-official.ts</code> (
+          <code className="font-mono">npm run sync:gtfs</code>), descarga el zip, lee la copia de Transapp del repositorio
+          y regenera los <code className="font-mono">src/data/gtfs-*.generated.ts</code>. Un workflow lo corre cada día a
+          las 06:30 UTC y abre un pull request si el zip cambió; si dtpr.gob.cl falla, los datos anteriores quedan.
+        </p>
         <CollapsibleSection title="Pipeline de sincronización">
           <ol className="ml-5 list-decimal space-y-1 text-[13px]">
             <li>
               <strong>Descarga.</strong> Baja el zip desde dtpr.gob.cl (o lee uno local con{' '}
               <code className="font-mono">GTFS_ZIP_PATH</code>), lo guarda en <code className="font-mono">.cache/gtfs/</code>{' '}
-              y no lo vuelve a bajar si no cambió.
+              y no lo vuelve a bajar si no cambió. La copia de Transapp se lee del repositorio, nunca de la app.
             </li>
             <li>
-              <strong>Sentidos.</strong> La secuencia de paraderos más común por <code className="font-mono">direction_id</code>,
-              más los paraderos de las otras secuencias que quedan sobre su trazado (hoy solo pasa en la 201, ver abajo).
-              El letrero da la variante (10A, 10N) y el destino. Se corrigen los letreros cruzados (ver Limitaciones).
+              <strong>Programa.</strong> De cada sentido del zip, sus salidas por día, con la 201-AU junto a la 201 (son
+              sus buses con acceso universal). Por hora: cuántas salidas hay y cuánto dura el viaje.
             </li>
             <li>
-              <strong>La 201-AU va con la 201.</strong> No es otro recorrido: son los buses de la 201 con acceso universal,
-              con el mismo trazado. Los paraderos no son los mismos: la 201-AU para en algunos que la 201 no tiene (Los
-              Pinares, Palco, Km 42,8…) y la 201 en otros. El script junta sus viajes con los de la 201 y le suma esos
-              paraderos donde el trazado pasa por ellos; sin eso quedaban sin ningún recorrido y no salían en el buscador.
-              Los dos de la 201-AU en Av. Gral. Bonilla quedan a más de 200 m del trazado de la 201 y no entran. El visor
-              muestra 101 recorridos.
+              <strong>Red.</strong> Cada sentido de Transapp se junta con el sentido del zip que tiene su mismo nombre en
+              la fuente en vivo (la 10A es el sentido 0 de la 10AN). Las líneas que el zip no tiene se arman de a pares de
+              ida y regreso por sus cabeceras. Trazado, paraderos y horario de servicio son los de Transapp.
             </li>
             <li>
-              <strong>Líneas que el GTFS no trae en un paradero.</strong> Hay líneas que pasan por la puerta de un paradero
-              y paran ahí sin que el GTFS lo tenga en su lista, sobre todo en el centro de Concepción y en Talcahuano. El
-              script suma 330 de esos casos (143 paraderos, 74 líneas) desde una lista revisada el{' '}
-              <span className="whitespace-nowrap">7 dic 2026</span> (
-              <code className="font-mono">src/data/stop-line-additions.ts</code>). Cada una cumplió todo esto: la fuente en
-              vivo la anunció con micros ya en camino (no las que esperan para salir), el GPS de las micros la ve pasar por
-              ese tramo, el trazado del GTFS pasa a menos de 60 m por el mismo lado de la calle, y no queda cerca de una
-              cabecera ni es un expreso que se salta paraderos. Entran en el orden del trazado, nunca como cabecera, con el
-              horario estimado entre el paradero anterior y el siguiente, y la ficha las marca como «sumadas».
+              <strong>Salidas.</strong> En el horario de servicio de Transapp de cada tipo de día, el visor reparte salidas
+              con el intervalo del programa a esa hora; la duración es la del programa, ajustada al largo del recorrido
+              nuevo. Una línea que no estaba en el programa queda sin salidas: solo su horario de servicio.
             </li>
             <li>
               <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
@@ -267,11 +270,10 @@ export default function GtfsGranConcepcion() {
               archivo generado.
             </li>
             <li>
-              <strong>Horarios.</strong> Salidas y duración por recorrido, sentido y día, tal como vienen en el programa;
-              tramos con servicio por día. Por paradero: pasadas por hora, primera y última pasada, intervalo mediano y
-              número de pasadas. El visor detecta en tiempo de ejecución los sentidos a intervalo fijo (
-              <code className="font-mono">src/lib/schedule-program.ts</code>) y en ellos muestra frecuencia y ventana; donde
-              conoce la flota, ralea las micros estimadas.
+              <strong>Por paradero.</strong> Pasadas por hora, primera y última pasada, intervalo mediano y número de
+              pasadas, repartiendo la duración de cada viaje a lo largo del trazado. El visor detecta en tiempo de
+              ejecución los sentidos a intervalo fijo (<code className="font-mono">src/lib/schedule-program.ts</code>) y en
+              ellos muestra frecuencia y ventana; donde conoce la flota, ralea las micros estimadas.
             </li>
             <li>
               <strong>Escritura.</strong> Paraderos (carga inmediata), recorridos (diferida) y horarios (al abrir una ficha
@@ -279,13 +281,39 @@ export default function GtfsGranConcepcion() {
             </li>
           </ol>
           <p className="text-[12px] text-muted-foreground">
-            Versión, vigencia, URL, sha256 y fecha de descarga quedan en <code className="font-mono">GTFS_CONCEPCION_SOURCE</code>.
+            Versión, vigencia, URL, sha256 y fecha de descarga de los dos GTFS quedan en{' '}
+            <code className="font-mono">GTFS_CONCEPCION_SOURCE</code>.
           </p>
           <Sources>
             <SourceLink href={`${REPO}/scripts/sync-gtfs-official.ts`}>scripts/sync-gtfs-official.ts</SourceLink>
+            <SourceLink href={`${REPO}/scripts/lib/transapp-gtfs.ts`}>scripts/lib/transapp-gtfs.ts</SourceLink>
             <SourceLink href={`${REPO}/.github/workflows/sync-data.yml`}>.github/workflows/sync-data.yml</SourceLink>
           </Sources>
         </CollapsibleSection>
+      </Section>
+
+      <Section title="El GTFS de la app Transapp">
+        <p>
+          La app Transapp de la DTPR, la que muestra las llegadas en vivo, publica su propio GTFS con la red vigente desde
+          el 1-sep-2026. No es el formato estándar: trae, por servicio y sentido (el nombre de la fuente en vivo, como
+          02A o 201I), la lista de paraderos, el trazado y el horario de servicio por tipo de día (hábil, sábado y domingo
+          o festivo), sin salidas ni frecuencias. El visor guarda una copia fija en{' '}
+          <SourceLink href={`${REPO}/data/transapp/gtfs.json`}>data/transapp/gtfs.json</SourceLink> y no consulta la app.
+        </p>
+        <KeyValueList
+          items={[
+            ['Copia', '8-dic-2026, calendario del 1-sep-2026 al 1-ene-2028. Se cambia a mano cuando Transapp publica otra.'],
+            ['Red', '194 servicio-sentido y 2.249 paraderos; el visor arma 105 recorridos (más la 302 y la 304 de la DTPR) y usa los 2.208 paraderos que tienen alguna línea.'],
+            ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y.</>],
+            ['Paraderos', 'Trae las 330 paradas que el visor sumaba a mano al GTFS de la DTPR tras comprobarlas con la fuente en vivo y el GPS de las micros. En 108 de 180 sentidos la lista de paraderos cambió.'],
+            ['Destinos', 'A veces le pone a un sentido el letrero del otro (las 80 de regreso dicen «San Vicente» y terminan en Hualqui): donde el sentido termina en el mismo lugar que en la DTPR, el visor deja el destino de la DTPR.'],
+            ['Festivos', 'Según Transapp corren con el horario del domingo (calendar_dates). El visor todavía los muestra con el de su día de la semana, salvo la 201.'],
+          ]}
+        />
+        <Sources>
+          <SourceLink href={`${REPO}/data/transapp/README.md`}>data/transapp/README.md</SourceLink>
+          <SourceLink href={`${REPO}/scripts/lib/transapp-gtfs.ts`}>scripts/lib/transapp-gtfs.ts</SourceLink>
+        </Sources>
       </Section>
 
       <Section title="Licencia">
@@ -303,8 +331,8 @@ export default function GtfsGranConcepcion() {
       <Section title="Limitaciones conocidas">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            <strong>Programa vencido.</strong> Lo que cambió en la calle después de feb-2025 no está. Sin festivos: un feriado
-            se muestra con el horario de su día de la semana.
+            <strong>Programa vencido.</strong> Lo que cambió en la calle después de feb-2025 no está. El visor ya no lo usa para
+            la red (ver «El GTFS de la app Transapp»), pero la frecuencia sigue siendo la de 2025.
           </li>
           <li>
             <strong>Programa a intervalo fijo, no itinerario.</strong> Las salidas del feed salen de un programa de operación
@@ -352,9 +380,8 @@ export default function GtfsGranConcepcion() {
           </li>
           <li>
             <strong>Paraderos sin todas sus líneas.</strong> El GTFS no le da a cada línea todos los paraderos en que para
-            hoy. El visor suma las que comprobó (ver «Pipeline de sincronización»). No suma las que la fuente en vivo anuncia en un
-            paradero que el trazado del GTFS no toca, porque la línea cambió de calle (130 casos en la revisión del{' '}
-            <span className="whitespace-nowrap">7 dic 2026</span>): eso espera un trazado nuevo.
+            hoy, y hay líneas que cambiaron de calle. Hasta el 7-dic-2026 el visor sumaba a mano 330 de esas paradas,
+            comprobadas con la fuente en vivo y el GPS de las micros; el GTFS de Transapp las trae todas.
           </li>
           <li>
             <strong>Letreros cruzados.</strong> En 02AD y 02KP el letrero de cada sentido trae la letra del otro; en 23BS, también
@@ -384,9 +411,9 @@ export default function GtfsGranConcepcion() {
         </p>
         <KeyValueList
           items={[
-            ['Paraderos', 'Calzan 2.202 de los 2.239 paraderos del GTFS; 6 tienen otro nombre y 31 no existen en la fuente.'],
-            ['Líneas', 'La fuente nombra cada sentido por separado. 183 de los 188 sentidos oficiales tienen par. La 302 y la 304 no se siguen en vivo.'],
-            ['Servicios de 2026 sin par en el GTFS', <>02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. La red de 2026 los corre y el programa del 28-feb-2025 no los trae con ese nombre. La 02L solo figura como la variante 02L-Y (2 viajes en día hábil).</>],
+            ['Paraderos', 'De los 2.239 paraderos de este GTFS calzan 2.202 con la fuente; 6 tienen otro nombre y 31 no existen en ella. El visor usa ahora los códigos del GTFS de Transapp, que son los de la fuente.'],
+            ['Líneas', 'La fuente nombra cada sentido por separado. 183 de los 188 sentidos de este GTFS tienen par. La 302 y la 304 no se siguen en vivo.'],
+            ['Servicios de 2026 sin par en este GTFS', <>02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. La red de 2026 los corre y el programa del 28-feb-2025 no los trae con ese nombre (la 02L solo como la variante 02L-Y). Desde el 8-dic-2026 están en el visor, desde el GTFS de Transapp.</>],
             ['Ubicación de paraderos', 'Las coordenadas de la fuente coinciden con las oficiales: mediana de 3 m y 97% a menos de 20 m.'],
             ['Comprobado', 'Respuestas reales del 24-nov-2026 en Concepción, Tomé, San Pedro de la Paz, Talcahuano y Coronel.'],
           ]}
@@ -481,7 +508,12 @@ export default function GtfsGranConcepcion() {
               date: '7-dic-2026',
               event:
                 'La 201 suma los paraderos propios de la 201-AU (Los Pinares) y el visor suma 330 líneas a paraderos que el GTFS no les da, comprobadas con la fuente en vivo y el GPS de las micros.',
-              source: { href: `${REPO}/src/data/stop-line-additions.ts`, label: 'stop-line-additions.ts' },
+            },
+            {
+              date: '8-dic-2026',
+              event:
+                'La red del visor pasa a la copia fija del GTFS de la app Transapp, con las 7 líneas nuevas de 2026; de este GTFS queda la frecuencia de las líneas que ya existían y la 302 y la 304.',
+              source: { href: `${REPO}/data/transapp/README.md`, label: 'data/transapp' },
             },
           ]}
         />
@@ -521,6 +553,7 @@ export default function GtfsGranConcepcion() {
             Scripts del repo:{' '}
             <SourceLink href={`${REPO}/scripts/sync-gtfs-official.ts`}>sync-gtfs-official.ts</SourceLink>,{' '}
             <SourceLink href={`${REPO}/scripts/lib/gtfs-transform.ts`}>gtfs-transform.ts</SourceLink>,{' '}
+            <SourceLink href={`${REPO}/scripts/lib/transapp-gtfs.ts`}>transapp-gtfs.ts</SourceLink>,{' '}
             <SourceLink href={`${REPO}/scripts/lib/simplify.ts`}>simplify.ts (RDP)</SourceLink>.
           </li>
         </ul>

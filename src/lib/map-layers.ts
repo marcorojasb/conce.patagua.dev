@@ -50,7 +50,7 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     label: 'Paraderos',
     // Aparecen desde zoom 14 (paraderos-layer.tsx); el número no le dice nada a quien usa el mapa.
     detail: (c) => `${count(c.paraderos)} con llegadas en vivo; se ven al acercar el mapa`,
-    source: 'GTFS de la DTPR',
+    source: 'GTFS de Transapp',
     onByDefault: true,
   },
   terminals: {

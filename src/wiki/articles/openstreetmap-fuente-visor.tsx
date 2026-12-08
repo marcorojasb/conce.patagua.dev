@@ -357,8 +357,8 @@ export default function OpenstreetmapFuenteVisor() {
           <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: estaciones y trazado desde las relations 6857222 y 6857223.</li>
           <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Santa Juana</a>: trazado del GTFS desde nov-2026 (antes, waypoints OSM sobre la Ruta 156).</li>
           <li><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>: 401, 411 y 421 desde el GTFS.</li>
-          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: cita la relation 6582801 (Ruta 146); servicio no graficado.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: solo un pin con coordenadas OSM.</li>
+          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: trazado aproximado por la Ruta 146 (relation 6582801) y la Q-630.</li>
+          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: trazado aproximado por la Ruta del Itata y por la 148, sobre calles de OSM.</li>
           <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>: refs MOP de las Rutas 160 y 150 vía OSM.</li>
           <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: publica el GTFS.</li>
           <li><a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">Sobre este wiki</a>: sin fuente abierta no entra al visor.</li>
@@ -367,7 +367,7 @@ export default function OpenstreetmapFuenteVisor() {
 
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>Cobertura de paraderos OSM (<code>highway=bus_stop</code>) frente a los 2.239 paraderos del GTFS.</li>
+          <li>Cobertura de paraderos OSM (<code>highway=bus_stop</code>) frente a los 2.208 paraderos del GTFS que usa el visor.</li>
           <li>Inventario de relations <code>route=bus</code> en el Biobío (se espera 0).</li>
           <li>Migración del pipeline Biotrén a route_master 6857222 / 6857223.</li>
           <li>Q-ids de Wikidata para estaciones, terminales y POIs que faltan.</li>

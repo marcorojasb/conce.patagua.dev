@@ -7,9 +7,11 @@ import {
   formatHeadway,
   formatProgramHeadway,
   formatRange,
+  formatWindows,
   nowStatus,
   routeDirections,
   scheduleForRoute,
+  windowsOfDay,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
@@ -305,5 +307,58 @@ describe('tile Flota', () => {
     expect(fleetClause(fleetOf('80H'), codeOf)).toBe(
       'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80H, 80J, 80J-Y, 80K, 80L, 80Q, 80Z y la 80BV (fuera del GTFS)',
     );
+  });
+});
+
+describe('líneas nuevas sin frecuencia: a qué horas salen, sin salidas inventadas', () => {
+  it('formatWindows junta las ventanas que se tocan y nombra las demás', () => {
+    expect(formatWindows([[360, 540]])).toBe('06:00–09:00');
+    expect(
+      formatWindows([
+        [960, 1110],
+        [360, 540],
+        [480, 600],
+      ]),
+    ).toBe('06:00–10:00 y 16:00–18:30');
+    expect(
+      formatWindows([
+        [360, 420],
+        [600, 660],
+        [960, 1020],
+      ]),
+    ).toBe('06:00–07:00, 10:00–11:00 y 16:00–17:00');
+    expect(formatWindows([])).toBeNull();
+  });
+
+  it('la 20NF trae su horario de servicio de Transapp y ningún viaje del programa', () => {
+    const route = routeOf('20NF');
+    expect(scheduleForRoute(route, index)).toBeNull();
+    const directions = routeDirections(route);
+    expect(directions.map((d) => d.code)).toEqual(['20N', '20F']);
+    for (const direction of directions) {
+      expect(direction.serviceWindows, direction.code).toHaveLength(7);
+      expect(direction.serviceWindows![WEDNESDAY].length, direction.code).toBeGreaterThan(0);
+    }
+    // Solo días hábiles, en horas punta.
+    expect(windowsOfDay(directions, SATURDAY)).toEqual([]);
+    expect(windowsOfDay(directions, SUNDAY)).toEqual([]);
+    expect(formatWindows(windowsOfDay(directions, WEDNESDAY))).toMatch(/^06:00–\d{2}:\d{2} y 16:00–\d{2}:\d{2}$/);
+  });
+
+  it('en la 02LH solo el sentido sin programa (02L) trae ventanas; el 02H sale con el programa de la 02L-Y', () => {
+    const route = routeOf('02LH');
+    const [toBiobio, toMirador] = routeDirections(route);
+    expect([toBiobio.code, toMirador.code]).toEqual(['02L', '02H']);
+    expect(toBiobio.serviceWindows).toBeDefined();
+    expect(toMirador.serviceWindows).toBeUndefined();
+    const data = dataOf(route);
+    expect(data.byDirection.has(toBiobio.key)).toBe(false);
+    expect(summarizeDay(data.byDirection.get(toMirador.key)!, MONDAY).departures).toBeGreaterThan(0);
+  });
+
+  it('las líneas con programa no traen ventanas', () => {
+    for (const code of ['30QE', '201', '302']) {
+      for (const direction of routeDirections(routeOf(code))) expect(direction.serviceWindows, code).toBeUndefined();
+    }
   });
 });
