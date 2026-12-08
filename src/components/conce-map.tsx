@@ -39,7 +39,8 @@ import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
 import { BasemapLayer, MAP_MAX_ZOOM } from '@/components/map/basemap-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
 import { centerOnPoint, coveredByRail, coveredBySurface } from '@/components/map/map-cover';
-import { attachKeepInView, type KeepInView } from '@/components/map/keep-in-view';
+import { attachKeepInView, revealOpenGlobe, type KeepInView } from '@/components/map/keep-in-view';
+import { isRequestedVehicle, subscribeVehicleFocus } from '@/realtime/vehicle-focus';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { setMapViewport } from '@/lib/map-viewport';
@@ -238,6 +239,17 @@ function afterNextPaint(run: () => void): () => void {
   };
 }
 
+/** Zoom mínimo al ir a una micro desde la ficha: el de una calle, donde se ve su insignia. */
+const FOCUS_ZOOM = 16;
+const FOCUS_RETRIES = 10;
+const FOCUS_RETRY_MS = 200;
+/**
+ * Lo que llega a medir el globo de una micro («GPS hace 10 s · estimada ~100 m
+ * adelante»): recién abierto puede ser más angosto y crecer con el dato
+ * siguiente, y no debe quedar bajo el panel.
+ */
+const VEHICLE_GLOBE_MAX_PX = 260;
+
 function Vehicles({
   feed,
   dense,
@@ -271,7 +283,58 @@ function Vehicles({
     });
     layer.onDrawn = interaction.followVehicleTooltip;
     interactionRef.current = interaction;
+    // Una llegada tocada en la ficha del paradero: el mapa va a esa micro y abre
+    // su globo. Recién cambiado a GPS, la micro puede tardar en llegar a la
+    // capa: se espera un poco y, si no aparece, se va a su último GPS. Al
+    // terminar el vuelo, el globo entero queda a la vista (keep-in-view.ts).
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let afterFlight: (() => void) | null = null;
+    const stopFocus = () => {
+      if (retry) clearTimeout(retry);
+      retry = null;
+      if (afterFlight) map.off('moveend', afterFlight);
+      afterFlight = null;
+    };
+    // Quien toma el mapa (arrastre, rueda) gana: no se le corre al terminar.
+    const container = map.getContainer();
+    container.addEventListener('pointerdown', stopFocus, true);
+    container.addEventListener('wheel', stopFocus, { capture: true, passive: true });
+    const unsubscribeFocus = subscribeVehicleFocus((request) => {
+      stopFocus();
+      let tries = 0;
+      const attempt = () => {
+        retry = null;
+        const vehicle = layer.findVehicle((candidate) => isRequestedVehicle(candidate, request));
+        if (!vehicle && tries < FOCUS_RETRIES) {
+          tries += 1;
+          retry = setTimeout(attempt, FOCUS_RETRY_MS);
+          return;
+        }
+        const at = vehicle ?? request;
+        // Destacada hasta que su globo se cierre: su línea puede no estar en tu mapa.
+        if (vehicle && interaction.showVehicle(vehicle, request.touch, () => layer.setSpotlight(null))) {
+          layer.setSpotlight(vehicle.id);
+        }
+        const reduceMotion = matchesMedia(REDUCED_MOTION_QUERY);
+        const done = () => {
+          map.off('moveend', done);
+          afterFlight = null;
+          // Un cuadro después: sin animación, el globo todavía no se reubicó.
+          requestAnimationFrame(() => revealOpenGlobe(map, reduceMotion, VEHICLE_GLOBE_MAX_PX));
+        };
+        afterFlight = done;
+        // Sin animación, setView termina (moveend) antes de volver.
+        map.on('moveend', done);
+        const zoom = Math.max(map.getZoom(), FOCUS_ZOOM);
+        centerOnPoint(map, at.lat, at.lng, zoom, coveredBySurface(map, true), reduceMotion);
+      };
+      attempt();
+    });
     return () => {
+      unsubscribeFocus();
+      stopFocus();
+      container.removeEventListener('pointerdown', stopFocus, true);
+      container.removeEventListener('wheel', stopFocus, true);
       layer.onDrawn = null;
       interaction.detach();
       layer.remove();

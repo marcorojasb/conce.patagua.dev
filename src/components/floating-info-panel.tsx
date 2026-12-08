@@ -235,12 +235,23 @@ export function FloatingInfoPanel({
     if (content && content.getBoundingClientRect().height >= minPx) return;
     applySnap('full');
   };
+  const lower = () => {
+    if (matchesMedia(SM_QUERY) || shown !== 'full') return false;
+    applySnap('half');
+    return true;
+  };
   const revealRef = useRef(reveal);
+  const lowerRef = useRef(lower);
   useEffect(() => {
     revealRef.current = reveal;
+    lowerRef.current = lower;
   });
   const sheetControls = useMemo<SheetControls>(
-    () => ({ snap: isSheet ? shown : null, reveal: (content, minPx) => revealRef.current(content, minPx) }),
+    () => ({
+      snap: isSheet ? shown : null,
+      reveal: (content, minPx) => revealRef.current(content, minPx),
+      lower: () => lowerRef.current(),
+    }),
     [isSheet, shown],
   );
 

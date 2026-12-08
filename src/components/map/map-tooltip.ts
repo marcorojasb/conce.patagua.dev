@@ -45,6 +45,17 @@ export interface MapTooltipOwner {
   key?: string;
   /** Con el dedo, tocar el globo hace esto (lo mismo que tocar lo señalado). */
   onTap?: () => void;
+  /**
+   * Se abre desde fuera del mapa (una fila de la ficha): el toque no pasó por
+   * el contenedor del mapa, así que se dice aquí si fue con el dedo. Con el
+   * dedo queda como si se hubiera tocado la micro: hasta tocar otro lugar.
+   */
+  touch?: boolean;
+  /**
+   * Cuando el globo se cierra o pasa a señalar otra cosa (otra `key`). Un globo
+   * que se vuelve a abrir sobre lo mismo sin `onClose` conserva el anterior.
+   */
+  onClose?: () => void;
 }
 
 interface TooltipState {
@@ -60,6 +71,7 @@ interface TooltipState {
   openedByTouch: boolean;
   key: string | null;
   onTap: (() => void) | null;
+  onClose: (() => void) | null;
   /** Un dedo apoyado sobre el globo: sus nodos no se rehacen hasta que se levanta. */
   pressed: boolean;
   /** Lo que llegó para mostrar mientras el dedo estaba apoyado. */
@@ -91,6 +103,7 @@ function stateFor(map: L.Map): TooltipState {
     openedByTouch: false,
     key: null,
     onTap: null,
+    onClose: null,
     pressed: false,
     pending: null,
   };
@@ -192,9 +205,17 @@ export function showMapTooltip(
   if (!state.enabled) return;
   if (state.source === 'vehicle' && source === 'feature') return;
   setContent(state, content, source);
+  const key = owner.key ?? null;
+  if (state.source === null || key !== state.key) {
+    closeOwner(state);
+    state.onClose = owner.onClose ?? null;
+  } else if (owner.onClose) {
+    state.onClose = owner.onClose;
+  }
   state.source = source;
-  state.key = owner.key ?? null;
+  state.key = key;
   state.onTap = owner.onTap ?? null;
+  if (owner.touch != null) state.touching = owner.touch;
   if (state.touching) state.openedByTouch = true;
   state.tooltip.setLatLng(latlng);
   if (!map.hasLayer(state.tooltip)) state.tooltip.addTo(map);
@@ -255,6 +276,13 @@ export function hideMapTooltip(map: L.Map, source?: TooltipSource): void {
   state.key = null;
   state.onTap = null;
   if (map.hasLayer(state.tooltip)) map.removeLayer(state.tooltip);
+  closeOwner(state);
+}
+
+function closeOwner(state: TooltipState): void {
+  const done = state.onClose;
+  state.onClose = null;
+  done?.();
 }
 
 /**

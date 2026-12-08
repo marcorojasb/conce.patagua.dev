@@ -41,6 +41,8 @@ const SETTLE_TIMEOUT_MS = 1500;
 const SURFACE_TIMEOUT_MS = 4000;
 /** Medio ancho de lo señalado bajo el globo (la insignia de una micro). */
 const MARK_PX = 16;
+/** Del punto al borde de abajo del globo (offset del L.tooltip de map-tooltip.ts y su flecha). */
+const GLOBE_ABOVE_PX = 16;
 /** Con el dedo y sin globo: el punto del toque y el lugar del globo encima. */
 const CLICK_BOX = { side: 20, above: 70, below: 20 };
 /** Lo que queda libre más chico que esto (la hoja completa) no vale una corrida. */
@@ -100,6 +102,57 @@ function union(a: Box, b: Box): Box {
   };
 }
 
+const toContainer = (r: DOMRect, origin: DOMRect): Box => ({
+  left: r.left - origin.left,
+  top: r.top - origin.top,
+  right: r.right - origin.left,
+  bottom: r.bottom - origin.top,
+});
+
+/** Lo que dejan libre del mapa la ficha, la columna de arriba y los botones, en px del contenedor; null si es muy poco. */
+function freeMapArea(container: HTMLElement): Box | null {
+  const rect = container.getBoundingClientRect();
+  const obstacles: Box[] = [];
+  for (const selector of OBSTACLES) {
+    const r = document.querySelector(selector)?.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 0) obstacles.push(toContainer(r, rect));
+  }
+  const free = freeArea({ left: 0, top: 0, right: rect.width, bottom: rect.height }, obstacles);
+  return free.right - free.left < MIN_FREE_PX.x || free.bottom - free.top < MIN_FREE_PX.y ? null : free;
+}
+
+/** El globo abierto y lo que señala, en px del contenedor. */
+function globeBox(map: L.Map, globe: NonNullable<ReturnType<typeof openMapTooltip>>): Box {
+  const at = map.latLngToContainerPoint(globe.latlng);
+  const point = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
+  return union(toContainer(globe.element.getBoundingClientRect(), map.getContainer().getBoundingClientRect()), point);
+}
+
+/**
+ * Deja a la vista el globo abierto y lo que señala, con el dedo o con el
+ * mouse: tras ir a una micro pedida desde la ficha (vehicle-focus.ts), el
+ * globo puede quedar bajo el panel cuando lo libre del mapa es angosto
+ * (centerOnPoint no descuenta más del 70 % del mapa). `minWidth`: el ancho
+ * que puede llegar a tener el globo si su texto crece.
+ */
+export function revealOpenGlobe(map: L.Map, reduceMotion: boolean, minWidth = 0): void {
+  const globe = openMapTooltip(map);
+  const free = globe ? freeMapArea(map.getContainer()) : null;
+  if (!globe || !free) return;
+  // Por su tamaño y el punto, no por dónde está el nodo: justo tras un setView
+  // sin animación Leaflet todavía no lo reubica.
+  const at = map.latLngToContainerPoint(globe.latlng);
+  const width = Math.max(globe.element.offsetWidth, minWidth);
+  const box = {
+    left: at.x - width / 2,
+    right: at.x + width / 2,
+    top: at.y - GLOBE_ABOVE_PX - globe.element.offsetHeight,
+    bottom: at.y + MARK_PX,
+  };
+  const shift = revealShift(free, box);
+  if (shift.x !== 0 || shift.y !== 0) map.panBy([-shift.x, -shift.y], { animate: !reduceMotion, duration: 0.3 });
+}
+
 export interface KeepInView {
   /** Se abrió una selección: si vino de un toque o clic reciente en el mapa, dejarla a la vista. */
   selected(): void;
@@ -124,24 +177,11 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
     if (token === run) container.removeAttribute(KEEP_IN_VIEW_ATTR);
   };
 
-  const toContainer = (r: DOMRect, origin: DOMRect): Box => ({
-    left: r.left - origin.left,
-    top: r.top - origin.top,
-    right: r.right - origin.left,
-    bottom: r.bottom - origin.top,
-  });
-
   /** Corre el mapa si hace falta; true si quedó corriéndose (con animación). */
   const reveal = (clicked: L.LatLng | null): boolean => {
     if (moving || (map as unknown as { _animatingZoom?: boolean })._animatingZoom) return false;
-    const rect = container.getBoundingClientRect();
-    const obstacles: Box[] = [];
-    for (const selector of OBSTACLES) {
-      const r = document.querySelector(selector)?.getBoundingClientRect();
-      if (r && r.width > 0 && r.height > 0) obstacles.push(toContainer(r, rect));
-    }
-    const free = freeArea({ left: 0, top: 0, right: rect.width, bottom: rect.height }, obstacles);
-    if (free.right - free.left < MIN_FREE_PX.x || free.bottom - free.top < MIN_FREE_PX.y) return false;
+    const free = freeMapArea(container);
+    if (!free) return false;
     let box: Box;
     const globe = openMapTooltip(map);
     if (!mapTouchActive(map)) {
@@ -152,9 +192,7 @@ export function attachKeepInView(map: L.Map, reduceMotion: () => boolean): KeepI
       if (at.x >= free.left && at.x <= free.right && at.y >= free.top && at.y <= free.bottom) return false;
       box = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
     } else if (globe) {
-      const at = map.latLngToContainerPoint(globe.latlng);
-      const point = { left: at.x - MARK_PX, top: at.y - MARK_PX, right: at.x + MARK_PX, bottom: at.y + MARK_PX };
-      box = union(toContainer(globe.element.getBoundingClientRect(), rect), point);
+      box = globeBox(map, globe);
     } else if (clicked) {
       const at = map.latLngToContainerPoint(clicked);
       box = { left: at.x - CLICK_BOX.side, top: at.y - CLICK_BOX.above, right: at.x + CLICK_BOX.side, bottom: at.y + CLICK_BOX.below };
