@@ -34,6 +34,7 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
+import { stopHolidayNoteOf } from '@/data/holiday-service';
 import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
@@ -273,8 +274,12 @@ interface ScheduleViewProps {
 
 /** La vista «Horario»: próximas pasadas y últimas de hoy, y el programa por hora. Solo el programa: nada de la fuente en vivo. */
 function ScheduleView({ stopId, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+  // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
+  const { day, holiday } = serviceDayHour(new Date(now));
+  const holidayNote = holiday ? stopHolidayNoteOf(routes, DAY_NAMES[day]) : null;
   return (
     <>
+      {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
       {hasRoutes ? (
         <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} />
       ) : (
@@ -482,8 +487,9 @@ function FrequencyBlock({
   // la lista): ese día la tira sale de las mismas fuentes que «Próximas
   // pasadas» y «Últimas de hoy», para no contradecirlas.
   const listed = operatorListRoutesAt(routes, stopId, day, holiday).map(routePillCode);
-  // En festivo, las líneas de Transapp salen como el domingo y la 302 y la 304
-  // como su día: la tira también sale de las fuentes, recorrido por recorrido.
+  // En festivo, las líneas de Transapp salen como el domingo, la 302 y la 304
+  // como su día y el Biotrén según EFE: la tira también sale de las fuentes,
+  // recorrido por recorrido.
   const sundayHoliday = holiday && routes.some((route) => runsSundayOnHolidays(route));
   const bySource = listed.length > 0 || sundayHoliday;
   const fromSources = bySource && !windows.loading && !windows.error;

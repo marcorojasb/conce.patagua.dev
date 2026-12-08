@@ -70,7 +70,7 @@ function buildSources(): Source[] {
     {
       title: 'EFE · itinerarios del Biotrén',
       detail:
-        'Horario de cada tren de L1 (Hualqui ↔ Mercado Talcahuano) y L2 (Coronel ↔ Concepción), transcrito tren por tren desde los itinerarios oficiales vigentes desde el 15-07-2026 (lunes a viernes, sábado y domingo). EFE no publica GTFS. También vienen de EFE el orden y los nombres oficiales de las 25 estaciones (12 en L1 y 14 en L2, con Concepción compartida).',
+        'Horario de cada tren de L1 (Hualqui ↔ Mercado Talcahuano) y L2 (Coronel ↔ Concepción), transcrito tren por tren desde los itinerarios oficiales vigentes desde el 15-07-2026 (lunes a viernes, sábado y domingo). El itinerario no dice nada de los feriados: según EFE Sur el Biotrén no corre, así que la L2 queda sin trenes y la L1 solo con los Tren Laja–Talcahuano del domingo (BioBioChile, 17-09-2025; Sabes.cl, 13-09-2024). EFE no publica GTFS. También vienen de EFE el orden y los nombres oficiales de las 25 estaciones (12 en L1 y 14 en L2, con Concepción compartida).',
       count: 'Día hábil: L1 37 trenes · L2 104 trenes (de cabecera a cabecera)',
       link: { href: 'https://www.efe.cl/itinerario-biotren/', label: 'efe.cl/itinerario-biotren' },
     },
@@ -265,7 +265,9 @@ function TermsOfUse() {
         <li>
           Los horarios de las micros son el horario de servicio del GTFS de Transapp con la frecuencia del programa de 2025
           de la DTPR (las líneas nuevas de 2026, sin frecuencia), y en festivo, el del domingo, como los corre Transapp; en la
-          201, la lista de venta del operador (en festivo, la del domingo), y en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
+          201, la lista de venta del operador (en festivo, la del domingo), y en el Biotrén, el itinerario de EFE (en festivo,
+          la L2 no corre y la L1 solo con el Tren Laja–Talcahuano, como el domingo). La 302 y la 304 no tienen dato de
+          festivos: siguen con su día y la ficha lo avisa. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
           micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
         </li>
         <li>

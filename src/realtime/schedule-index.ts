@@ -6,13 +6,14 @@
 // (`scheduleIndexWithHolidays`) las líneas de Transapp van con el programa del
 // domingo y las claves con lista del operador, con la de los festivos (la del
 // domingo en la 201) o, si no la tienen, con ese programa, como en la ficha de
-// paradero.
+// paradero; los patrones del Biotrén, con BIOTREN_HOLIDAY (la L1 como el
+// domingo, la L2 sin trenes).
 
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { KNOWN_FLEETS, type KnownFleet } from '@/data/fleets';
 import { OPERATOR_TIMETABLES, type OperatorTimetable } from '@/data/operator-timetables';
 import { capToFleet } from '@/lib/schedule-program';
-import { DAY_INDEXES, STATIC_ROUTE_SCHEDULES } from '@/realtime/static-service-schedules';
+import { DAY_INDEXES, STATIC_HOLIDAY_SCHEDULES, STATIC_ROUTE_SCHEDULES } from '@/realtime/static-service-schedules';
 import type { RouteSchedule, ScheduledTrip } from '@/types/transport';
 
 /**
@@ -161,7 +162,11 @@ export function loadHolidaySchedules(): Promise<Record<string, RouteSchedule>> {
       const sunday = new Set(
         GTFS_BUS_ROUTES.filter((route) => runsSundayOnHolidays({ id: route.id, code: route.ref })).map((route) => route.id),
       );
-      return holidaySchedulesOf(gtfs.ROUTE_DIRECTION_SCHEDULES, (routeId) => sunday.has(routeId));
+      return {
+        ...holidaySchedulesOf(gtfs.ROUTE_DIRECTION_SCHEDULES, (routeId) => sunday.has(routeId)),
+        // El Biotrén: la L1 como el domingo, la L2 sin trenes (BIOTREN_HOLIDAY).
+        ...STATIC_HOLIDAY_SCHEDULES,
+      };
     },
     (err: unknown) => {
       holidayPromise = null;

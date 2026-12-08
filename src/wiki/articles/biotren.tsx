@@ -173,7 +173,8 @@ export default function Biotren() {
           items={[
             ['Qué cuenta', 'Solo trenes de cabecera a cabecera. L1 suma 4 servicios Tren Laja–Talcahuano por sentido en día hábil; los servicios cortos de día hábil (hasta Arenal, Leonera, Los Canelos o Cristo Redentor) no se simulan.'],
             ['Tiempo de viaje', 'L1 56–67 min de cabecera a cabecera; L2 42–45 min.'],
-            ['Limitación', 'Sin GTFS ni ubicación en vivo: atrasos, cancelaciones, contingencias y horarios de feriado no aparecen.'],
+            ['Feriados', 'El Biotrén no hace servicio: la L2 no corre y por la vía de la L1 solo pasan los cuatro Tren Laja–Talcahuano por sentido, los mismos del domingo. Así lo muestra el visor cada feriado.'],
+            ['Limitación', 'Sin GTFS ni ubicación en vivo: atrasos, cancelaciones, contingencias y cambios puntuales de un feriado no aparecen.'],
           ]}
         />
         <Sources>
@@ -182,6 +183,12 @@ export default function Biotren() {
           </SourceLink>
           <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/static-service-patterns.ts">
             Transcripción tren por tren · src/data/static-service-patterns.ts
+          </SourceLink>
+          <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2025/09/17/asi-operara-metro-de-santiago-y-trenes-de-regiones-por-fiestas-patrias-rm-reforzara-buses-red.shtml">
+            BioBioChile · Biotren no corre en feriados (17-sept-2025)
+          </SourceLink>
+          <SourceLink href="https://sabes.cl/2024/09/13/funcionara-biotren-fiestas-patrias-dias-contaran-servicio">
+            Sabes.cl · En feriado, la L2 sin servicio y la L1 solo con el Tren Laja–Talcahuano (13-sept-2024)
           </SourceLink>
         </Sources>
       </Section>

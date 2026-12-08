@@ -257,6 +257,38 @@ describe('próximas pasadas de Biotrén (itinerario EFE)', () => {
     ]);
   });
 
+  // 2026-12-08 es martes festivo y el 15-12 un martes cualquiera (CLST -03).
+  describe('en festivo (EFE Sur: la L2 no corre y la L1 solo con el Tren Laja–Talcahuano)', () => {
+    const L1: Route = {
+      ...busRoute('bt-l1'),
+      code: 'L1',
+      type: 'biotren',
+      directions: undefined,
+      stops: [
+        { id: 'hualqui', name: 'Hualqui', lat: -36.9805523, lng: -72.9411329 },
+        { id: 'mercado', name: 'Mercado de Talcahuano', lat: -36.7119613, lng: -73.1155382 },
+      ],
+    };
+    const next = (route: Route, stopId: string, now: string) =>
+      getNextStopServices({ stopId, routes: [route], windows: undefined, now: new Date(now) }).services;
+
+    it('la L2 no da trenes el festivo: el próximo es el de mañana', () => {
+      expect(next(L2, 'coronel', '2026-12-15T10:00:00-03:00')[0].scheduledMin).toBeLessThan(1440);
+      const [holiday] = next(L2, 'coronel', '2026-12-08T10:00:00-03:00');
+      expect(holiday.scheduledMin).toBe(1440 + 355);
+    });
+
+    it('la L1 sale con las filas del domingo (Sáb/Dom): 12:17 desde Hualqui, no las 10:00 de un martes', () => {
+      expect(next(L1, 'hualqui', '2026-12-15T09:58:00-03:00')[0].scheduledMin).toBe(600);
+      expect(next(L1, 'hualqui', '2026-12-08T09:58:00-03:00')[0].scheduledMin).toBe(737);
+    });
+
+    it('«Últimas de hoy» de la L1 en el festivo es la del domingo', () => {
+      const last = getLastStopServices({ stopId: 'hualqui', routes: [L1], windows: undefined, now: new Date('2026-12-08T20:10:00-03:00') });
+      expect(last.pending.map((s) => s.scheduledMin)).toEqual([20 * 60 + 30]);
+    });
+  });
+
   it('en una estación intermedia interpola la pasada y conserva la salida desde la cabecera', () => {
     const position = stopPositionAlong(L2_STOPS, 'lomas')!;
     const snapshot = getNextStopServices({
