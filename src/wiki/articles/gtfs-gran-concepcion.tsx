@@ -415,6 +415,7 @@ export default function GtfsGranConcepcion() {
             ['Líneas', 'La fuente nombra cada sentido por separado. 183 de los 188 sentidos de este GTFS tienen par. La 302 y la 304 no se siguen en vivo.'],
             ['Servicios de 2026 sin par en este GTFS', <>02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. La red de 2026 los corre y el programa del 28-feb-2025 no los trae con ese nombre (la 02L solo como la variante 02L-Y). Desde el 8-dic-2026 están en el visor, desde el GTFS de Transapp.</>],
             ['Ubicación de paraderos', 'Las coordenadas de la fuente coinciden con las oficiales: mediana de 3 m y 97% a menos de 20 m.'],
+            ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026).'],
             ['Comprobado', 'Respuestas reales del 24-nov-2026 en Concepción, Tomé, San Pedro de la Paz, Talcahuano y Coronel.'],
           ]}
         />

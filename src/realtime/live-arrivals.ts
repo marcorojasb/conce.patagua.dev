@@ -23,6 +23,9 @@
 //   muestra como "sin datos en vivo"; nunca se rellena con simuladas.
 // - Una micro cuyo viaje todavía no sale de la cabecera no trae minutos de
 //   llegada válidos (ver `tripDeparture`): se muestra su hora de salida.
+// - La fuente deja de anunciar una micro en un paradero apenas vence la hora
+//   que ella misma le estimó, aunque todavía no llegue: la micro sigue en la
+//   lista hasta que el visor la da por pasada (ver `carryUnannounced`).
 
 import { chileClock } from '@/lib/chile-time';
 import type { Route, RouteDirection } from '@/types/transport';
@@ -56,6 +59,12 @@ export interface LiveArrival {
   universalAccess: boolean;
   /** Bus eléctrico según la fuente (`isElectric: true`). */
   electric: boolean;
+  /**
+   * Consulta (ms Unix) en que la fuente la anunció por última vez: la del
+   * dato, salvo en una que la fuente dejó de anunciar antes de que pasara
+   * (`carryUnannounced`), cuya distancia y posición son de entonces.
+   */
+  seenAt: number;
 }
 
 export interface LiveRouteInfo {
@@ -192,6 +201,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     realtime: p.realtime === true,
     universalAccess: isUniversalAccessVehicle(route, p.resourceId, p.isElectric),
     electric: p.isElectric === true,
+    seenAt: fetchedAt,
   };
 }
 
@@ -493,6 +503,59 @@ function stillExpected(snapshot: StopInfoSnapshot, now: number): boolean {
   return snapshot.arrivals.some((a) => a.departsAt != null || !isGone(a, now));
 }
 
+// ── Micros que la fuente deja de anunciar antes de pasar ────────────────────
+// La fuente saca a una micro de la lista del paradero apenas vence la hora
+// que ella misma le estimó, no cuando la micro pasa, y esa hora es optimista
+// cerca del paradero («Llegando», 35 s, a 600 m). Comprobado el 8-12-2026 en
+// producción (6 paraderos, consultas cada 30 s y el GPS de cada línea): la
+// 24T FXVS87 salió de Roosevelt (Plaza San Juan Bosco, 49407) con su GPS a
+// 13 m de llegar, mientras el paradero siguiente (50034) la seguía
+// anunciando; la 40G FFTL54 salió de Paicaví esq. Manuel Gutiérrez a 607 m y
+// un minuto después seguía a 150 m. De 118 que salieron cerca y no volvieron,
+// 50 seguían antes del paradero: la mitad por 47 s o más y la más lenta por
+// 2 min 13 s. La fuente además omite a veces una micro lejana en una consulta
+// y la vuelve a traer en la siguiente.
+//
+// Por eso una micro que el dato anterior traía y el nuevo ya no trae (con
+// ningún servicio) sigue en la lista con lo último que se supo de ella, como
+// cualquier llegada: hasta que el visor la da por pasada (`isGone`, 2 min
+// después de su hora) y por a lo más UNANNOUNCED_HOLD_MS desde la última vez
+// que la fuente la anunció. Se reconoce por patente; sin patente, por
+// servicio y viaje; sin ninguno de los dos no se puede saber si es la misma y
+// no se conserva.
+
+/** Lo más que se conserva una micro desde la última vez que la fuente la anunció. */
+export const UNANNOUNCED_HOLD_MS = 3 * 60_000;
+
+function busKey(arrival: LiveArrival): string | null {
+  if (arrival.plate) return arrival.plate;
+  return arrival.tripId ? `${arrival.route}|${arrival.tripId}` : null;
+}
+
+/** Las micros de `previous` que `next` ya no anuncia y que todavía no pasan. */
+function carryUnannounced(previous: StopInfoSnapshot, next: StopInfoSnapshot): LiveArrival[] {
+  const now = next.fetchedAt;
+  const announced = new Set(next.arrivals.map(busKey));
+  return previous.arrivals.filter((arrival) => {
+    const key = busKey(arrival);
+    return key != null && !announced.has(key) && !isGone(arrival, now) && now - arrival.seenAt <= UNANNOUNCED_HOLD_MS;
+  });
+}
+
+/** El dato nuevo con las micros del anterior que ya no anuncia y no han pasado. */
+function withUnannounced(previous: StopInfoSnapshot | null, next: StopInfoSnapshot): StopInfoSnapshot {
+  if (!previous || snapshotAge(previous, next.fetchedAt) > SNAPSHOT_MAX_AGE_MS) return next;
+  const carried = carryUnannounced(previous, next);
+  if (carried.length === 0) return next;
+  const arrivals = [...next.arrivals, ...carried].sort((a, b) => arrivalOrder(a) - arrivalOrder(b));
+  return { ...next, arrivals };
+}
+
+/** La fuente ya no la anuncia: su distancia y posición son de la última vez que lo hizo. */
+export function isUnannounced(arrival: Pick<LiveArrival, 'seenAt'>, snapshotFetchedAt: number): boolean {
+  return arrival.seenAt < snapshotFetchedAt;
+}
+
 export function applySnapshot(
   state: LiveArrivalsState,
   snapshot: StopInfoSnapshot,
@@ -512,9 +575,10 @@ export function applySnapshot(
   if (suspiciousEmpty) {
     return { ...state, failures: 0, lastFailure: null, ignoredEmpty: state.ignoredEmpty + 1 };
   }
+  const merged = withUnannounced(previous, snapshot);
   return {
-    snapshot,
-    notes: mergeNotes(state.notes, snapshot),
+    snapshot: merged,
+    notes: mergeNotes(state.notes, merged),
     failures: 0,
     lastFailure: null,
     ignoredEmpty: 0,
@@ -547,6 +611,8 @@ export interface LiveView {
   notes: ServiceNote[];
   alerts: string[];
   ageMs: number | null;
+  /** Consulta del dato que se muestra (ms Unix); null sin dato vigente. */
+  fetchedAt: number | null;
   /** La última consulta falló pero se sigue mostrando un dato reciente. */
   lastFailure: LiveFailure | null;
 }
@@ -559,13 +625,14 @@ export function liveView(state: LiveArrivalsState, now: number, loading: boolean
       ? 'unconfigured'
       : 'down'
     : null;
-  const none = { arrivals: [], notes: [], alerts: [], ageMs: null, lastFailure: state.lastFailure };
+  const none = { arrivals: [], notes: [], alerts: [], ageMs: null, fetchedAt: null, lastFailure: state.lastFailure };
 
   if (usable) {
     const base = {
       notes: state.notes,
       alerts: snapshot.alerts,
       ageMs: snapshotAge(snapshot, now),
+      fetchedAt: snapshot.fetchedAt,
       lastFailure: state.lastFailure,
     };
     const arrivals = upcomingArrivals(snapshot, now);

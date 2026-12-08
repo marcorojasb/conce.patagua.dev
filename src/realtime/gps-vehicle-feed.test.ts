@@ -72,9 +72,13 @@ function input(routes: Route[], state: RouteVehiclesState, now: number, stop: Gp
   };
 }
 
+/** Consulta de las llegadas del paradero en estas pruebas. */
+const STOP_AT = NOW - 10_000;
+
 function arrival(fields: Partial<LiveArrival> & Pick<LiveArrival, 'route' | 'plate'>) {
   return {
     direction: null,
+    seenAt: STOP_AT,
     arrivalAt: NOW + 5 * 60_000,
     timeLabel: '5 min',
     distanceM: 1200,
@@ -166,6 +170,7 @@ describe('buildGpsMapVehicles', () => {
     const { state } = polled(lines, NOW);
     const stop = {
       ageMs: 10_000,
+      fetchedAt: STOP_AT,
       stale: false,
       arrivals: [
         // Misma patente que en /api/route-vehicles (dato de hace 20 s): el del paradero es más nuevo.
@@ -207,12 +212,40 @@ describe('buildGpsMapVehicles', () => {
     expect(older.find((v) => v.id === '24F:R#PRUE51')).toMatchObject({ lat: -36.8221, bearing: 239 });
   });
 
+  it('una micro que la fuente ya no anuncia en el paradero envejece desde la última vez que la anunció', () => {
+    const none = INITIAL_ROUTE_VEHICLES_STATE;
+    const stop = (seenAt: number) => ({
+      ageMs: 10_000,
+      fetchedAt: STOP_AT,
+      stale: false,
+      arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE30', seenAt })],
+    });
+    expect(buildGpsMapVehicles(input([], none, NOW, stop(STOP_AT)))[0].stale).toBe(false);
+    // Anunciada por última vez 2 min antes del dato: su posición tiene 2 min 10 s.
+    expect(buildGpsMapVehicles(input([], none, NOW, stop(STOP_AT - 2 * 60_000)))[0].stale).toBe(true);
+    // Más de 5 min: el mapa ya no la dibuja.
+    expect(buildGpsMapVehicles(input([], none, NOW, stop(STOP_AT - 5 * 60_000)))).toEqual([]);
+
+    // Si su línea está en el mapa, vale el reporte de la línea, aunque sea de hace 4 min:
+    // la posición que la fuente dio en el paradero es de antes de dejar de anunciarla.
+    const { state } = polled(lines, NOW);
+    const held = {
+      ...stop(STOP_AT - 30_000),
+      arrivals: [arrival({ route: '24F', direction: 'R', plate: 'PRUE53', seenAt: STOP_AT - 30_000, position: { lat: -36.842, lng: -73.092 } })],
+    };
+    const prue53 = buildGpsMapVehicles(input(lines, state, NOW, held)).filter((v) => v.id === '24F:R#PRUE53');
+    expect(prue53).toHaveLength(1);
+    expect(prue53[0]).toMatchObject({ stale: true, bearing: 245 });
+    expect(prue53[0].lat).not.toBe(-36.842);
+  });
+
   it('el rumbo solo se hereda del mismo sentido; el rótulo de salida sobrevive al dato más nuevo de la línea', () => {
     const { state } = polled(lines, NOW);
     // PRUE51 va en el 24F de regreso (rumbo 239); el paradero la da en el otro sentido, esperando su próximo viaje.
     const otherWay = buildGpsMapVehicles(
       input(lines, state, NOW, {
         ageMs: 10_000,
+        fetchedAt: STOP_AT,
         stale: false,
         arrivals: [arrival({ route: '24F', direction: 'I', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
       }),
@@ -225,6 +258,7 @@ describe('buildGpsMapVehicles', () => {
     const kept = buildGpsMapVehicles(
       input(lines, state, NOW, {
         ageMs: 60_000,
+        fetchedAt: STOP_AT,
         stale: false,
         arrivals: [arrival({ route: '24F', direction: 'R', plate: 'PRUE51', departsAt: NOW + 15 * 60_000 })],
       }),
@@ -272,10 +306,14 @@ describe('buildGpsMapVehicles', () => {
   it('las del paradero envejecen igual: viejas pasados 2 min y fuera pasados 5 min', () => {
     const view = (ageMs: number): LiveView => ({
       kind: ageMs > 2 * 60_000 ? 'stale' : 'live',
-      arrivals: [arrival({ route: '30E', direction: 'R', plate: 'PRUE30' }), arrival({ route: '30E', plate: null, realtime: false })],
+      arrivals: [
+        arrival({ route: '30E', direction: 'R', plate: 'PRUE30', seenAt: NOW - ageMs }),
+        arrival({ route: '30E', plate: null, realtime: false, seenAt: NOW - ageMs }),
+      ],
       notes: [],
       alerts: [],
       ageMs,
+      fetchedAt: NOW - ageMs,
       lastFailure: null,
     });
     const none = INITIAL_ROUTE_VEHICLES_STATE;
@@ -287,7 +325,7 @@ describe('buildGpsMapVehicles', () => {
     expect(buildGpsMapVehicles(input([], none, NOW, old))[0].stale).toBe(true);
     // A los 6 min la ficha todavía las lista (hasta 10 min), pero el mapa ya no: la regla es una.
     expect(stopGpsOnMap(view(6 * 60_000))).toBeNull();
-    const expired = { arrivals: old!.arrivals, ageMs: 5 * 60_000 + 1_000, stale: true };
+    const expired = { ...old!, ageMs: 5 * 60_000 + 1_000 };
     expect(buildGpsMapVehicles(input([], none, NOW, expired))).toEqual([]);
   });
 });
