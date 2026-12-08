@@ -306,6 +306,52 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // «Totalmente desalineado» (8-12-2026): la estrella medía 44 px y Compartir
+    // 40, y el grupo quedaba bajo el eyebrow. Todos del mismo tamaño, en una
+    // línea y centrados en la primera línea de la cabecera (el texto del
+    // eyebrow o la insignia de la línea), sin tapar el título.
+    name: 'ficha: íconos de la cabecera parejos y a la altura del eyebrow',
+    url: '/?stop=gtfs-stop-37477',
+    run: async (run) => {
+      const { page } = run.c;
+      for (const [url, screen] of [
+        ['/?stop=gtfs-stop-37477', 'ficha de paradero'],
+        ['/?route=30QE&lineas=30QE', 'ficha de recorrido'],
+      ] as const) {
+        if (url !== '/?stop=gtfs-stop-37477') await gotoApp(page, run.base, url);
+        if (!(await stays(run, sheet(run), screen))) continue;
+        const m = await sheet(run).evaluate((surface) => {
+          const tools = surface.querySelector('[data-sheet-tools]');
+          const title = surface.querySelector('h2');
+          const eyebrow = title?.previousElementSibling?.firstElementChild;
+          if (!tools || !title || !eyebrow) return null;
+          const center = (r: DOMRect) => r.y + r.height / 2;
+          const buttons = [...tools.querySelectorAll('button, a')]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width > 0);
+          const glyphs = [...tools.querySelectorAll('svg')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+          return {
+            sizes: buttons.map((r) => `${Math.round(r.width)}×${Math.round(r.height)}`),
+            centers: buttons.map(center),
+            line: center(eyebrow.getBoundingClientRect()),
+            glyphBottom: Math.max(...glyphs.map((r) => r.bottom)),
+            titleTop: title.getBoundingClientRect().top,
+          };
+        });
+        if (!m) {
+          run.fail(`${screen}: no encontré los íconos, el eyebrow o el título`);
+          continue;
+        }
+        run.steps.push(`${screen}: ${m.sizes.join(' ')} · centros ${m.centers.map((c) => c.toFixed(1)).join('/')} · eyebrow ${m.line.toFixed(1)}`);
+        if (new Set(m.sizes).size > 1) run.fail(`${screen}: los íconos de la cabecera no miden lo mismo (${m.sizes.join(', ')})`);
+        if (Math.max(...m.centers) - Math.min(...m.centers) > 1) run.fail(`${screen}: los íconos de la cabecera no quedan en una línea`);
+        const off = Math.max(...m.centers.map((c) => Math.abs(c - m.line)));
+        if (off > 1.5) run.fail(`${screen}: los íconos quedan ${off.toFixed(1)} px fuera de la línea del eyebrow`);
+        if (m.glyphBottom > m.titleTop) run.fail(`${screen}: un ícono de la cabecera pisa el título`);
+      }
+    },
+  },
+  {
     name: 'ficha: pestañas y manija sin que el toque pase al mapa',
     url: '/?route=30QE&lineas=30QE',
     run: async (run) => {

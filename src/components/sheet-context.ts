@@ -27,3 +27,12 @@ export const SheetContext = createContext<SheetControls>({ snap: null, reveal: (
 export function useSheet(): SheetControls {
   return useContext(SheetContext);
 }
+
+/**
+ * Los íconos de la cabecera de una ficha (estrella, Compartir, wiki, Reportar
+ * y la «×»): todos del mismo tamaño, para que queden en una línea y a la misma
+ * distancia (`Button size="icon"`: 40 px en el teléfono, 36 en el computador,
+ * 44 con el dedo). FloatingInfoPanel los centra en la primera línea de la
+ * cabecera.
+ */
+export const SHEET_TOOL = 'coarse:size-11 text-muted-foreground hover:text-foreground';

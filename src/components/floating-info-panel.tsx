@@ -9,7 +9,7 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { SheetContext, type SheetControls } from '@/components/sheet-context';
+import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
@@ -65,6 +65,18 @@ function markScrolled(panel: HTMLElement, viewport: Element | null): void {
   }
 }
 
+/**
+ * Alto de la primera línea de la cabecera, el del flotante de los íconos:
+ * «Volver» (40 px, 28 en el computador), la insignia de una línea (30), el
+ * eyebrow de texto (16) o el título (text-lg leading-tight, 22,5). Con la hoja
+ * asomada el eyebrow se esconde en el teléfono y la primera línea es el título.
+ */
+function firstLine(back: boolean, eyebrow: boolean, line: 'text' | 'badge', peek: boolean): string {
+  if (back) return 'h-10 md:h-7';
+  if (!eyebrow) return 'h-[22.5px]';
+  return cn(line === 'badge' ? 'h-[30px]' : 'h-4', peek && 'max-sm:h-[22.5px]');
+}
+
 interface SheetDrag {
   pointerId: number;
   startY: number;
@@ -78,6 +90,7 @@ export function FloatingInfoPanel({
   title,
   description,
   eyebrow,
+  eyebrowLine = 'text',
   actions,
   headerTools,
   children,
@@ -320,20 +333,29 @@ export function FloatingInfoPanel({
           <div className={cn('px-5 pb-3 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
             {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
                 el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
-                el ancho. Su margen inferior negativo termina el flotante a 20 px
-                (lo que mide el eyebrow más bajo): con -mb-1 bajaba 8 px más y
-                angostaba la primera línea del título («Higueras ↔ Penco» /
-                «Chico» con ancho de sobra en la segunda). */}
+                el ancho. El flotante mide lo que la primera línea (Volver, el
+                eyebrow o, con la hoja asomada, el título) y los botones, más
+                altos, se centran en ella y sobresalen parejo arriba y abajo:
+                así los íconos quedan a la altura del eyebrow, todos en una
+                línea, sea cual sea su tamaño (40, 36 o 44 px con el dedo). Con
+                márgenes negativos fijos (-mt-2 -mb-3) quedaban 4 a 6 px bajo
+                el eyebrow, y uno más alto que los demás se descolgaba. */}
             <div className="flow-root">
-              <div className="float-right -mb-3 -mr-2.5 -mt-2 ml-3 flex items-center">
-                {headerTools && <div className={cn('flex', peekHidden)}>{headerTools}</div>}
+              <div
+                className={cn(
+                  'float-right -mr-2.5 ml-3 flex items-center coarse:-mr-3',
+                  firstLine(back != null, eyebrow != null, eyebrowLine, peek),
+                )}
+                data-sheet-tools
+              >
+                {headerTools && <div className={cn('flex items-center', peekHidden)}>{headerTools}</div>}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   onClick={chrome.onClose}
                   aria-label={closeLabel}
-                  className="text-muted-foreground hover:text-foreground"
+                  className={SHEET_TOOL}
                 >
                   <X className="size-5" />
                 </Button>

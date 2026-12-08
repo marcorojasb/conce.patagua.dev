@@ -14,6 +14,9 @@ export const UI = {
   sidebarToggle: 'Mostrar u ocultar barra lateral',
   addToMap: 'Agregar al mapa',
   remove: 'Quitar',
+  /** La estrella de la ficha de una línea o de un paradero (src/components/favorite-button.tsx). */
+  favoriteSave: 'Guardar en favoritos',
+  favoriteRemove: 'Quitar de favoritos',
 
   // Mapa
   layers: 'Capas del mapa',

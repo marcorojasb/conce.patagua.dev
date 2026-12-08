@@ -15,6 +15,7 @@ import type { Browser, Locator, Page } from 'playwright';
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
+import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
@@ -49,6 +50,8 @@ const { displayRouteColor } = await import('../src/lib/route-colors.ts');
 const { FUTURE_PROJECT_COLOR, SCHOOL_COLOR } = await import('../src/lib/map-theme.ts');
 
 const ROUTE_30QE = byRef('30QE');
+/** El visor abre sin líneas: estas (Biotrén e interurbanos) son las con que abría antes, para los pasos que necesitan micros de «mis líneas». */
+const BIOTREN_AND_INTERURBANS = 'lineas=L1,L2,201,302,304,401,401Y,411,421';
 // El mapa pinta el color de pantalla (tono oficial, luminosidad del tema); el smoke corre en claro.
 const COLOR_30QE = displayRouteColor(ROUTE_30QE.colour ?? '#0d7215', 'light');
 
@@ -438,7 +441,8 @@ step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea re
 );
 
 step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS en vivo) y el mapa también', () =>
-  withSession({ url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
+  // Con líneas en el mapa: en Horario se estiman las de «mis líneas» (sin ninguna, el mapa no estima micros).
+  withSession({ url: `/?stop=gtfs-stop-37477&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     // Horario (el modo de entrada): próximas pasadas y programa, sin llegadas en vivo.
     const tabs = page.locator(DATA.stopView);
     await visible(tabs, 'Horario / GPS en vivo tabs in the stop sheet');
@@ -911,7 +915,7 @@ step('S8 capas con carga diferida: cobertura y áreas verdes', () =>
 );
 
 step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
-  withSession({ url: '/' }, async ({ page, vehicleQueries }) => {
+  withSession({ url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page, vehicleQueries }) => {
     const group = page.getByRole('radiogroup', { name: UI.microsMode });
     await visible(group.getByRole('radio', { name: UI.modeSchedule, checked: true }), 'Horario checked by default');
     const mine = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'estimates of my lines');
@@ -2136,7 +2140,7 @@ step('N6 Capas no toca la selección; Escape y Atrás cierran solo Capas', () =>
 );
 
 step('N7 "Operando ahora" de noche: foco, aviso, catálogo vacío y conteos', () =>
-  withSession({ clock: NIGHT, url: '/?route=30QE&activos=1' }, async ({ page }) => {
+  withSession({ clock: NIGHT, url: `/?route=30QE&activos=1&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     await surfaceWith(page, /Fuera de horario ahora/, 'route sheet says it is out of service');
     const chip = page.locator('[data-map-hint="operating"]');
     await visible(chip.filter({ hasText: /Operando ahora · \d+ líneas? ocultas?/ }), 'operating filter chip');
@@ -2163,7 +2167,7 @@ step('N8 elegir el recorrido abierto otra vez no lo cierra', () =>
   }),
 );
 
-step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga y wiki', () =>
+step('N9 líneas: elegir no agrega; operadores con Deshacer; quitar todo; recarga y wiki', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
     await surfaceWith(page, /30Q\/E/, 'route sheet');
     await visible(page.getByRole('button', { name: UI.addToMap }), 'sheet offers "Agregar al mapa"');
@@ -2176,7 +2180,7 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga 
     await visible(panel, 'operators panel stays open');
     await waitForUrl(page, (u) => u.searchParams.has('lineas'), 'Expected lineas= after adding an operator');
     await page.locator('[data-map-notice]').getByRole('button', { name: 'Deshacer' }).click();
-    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected Deshacer to restore the default lines');
+    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected Deshacer to go back to no lines');
     // El panel quedó encima de la ficha: Atrás vuelve a ella y "Agregar al mapa" la suma.
     await page.goBack();
     await surfaceWith(page, /30Q\/E/, 'route sheet after Back from the operators panel');
@@ -2187,8 +2191,43 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga 
     await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
     await page.goBack({ waitUntil: 'load' });
     await waitForUrl(page, (u) => (param(u, 'lineas') ?? '').includes('30QE'), 'lineas= survives a round trip to the wiki');
-    await page.getByRole('button', { name: 'Restaurar vista inicial' }).click();
-    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected "Restaurar vista inicial" to drop lineas=');
+    await page.getByRole('button', { name: 'Quitar todo' }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected "Quitar todo" to drop lineas=');
+  }),
+);
+
+step('FV1 favoritos: estrella en la ficha de línea y de paradero, «Favoritos» en la barra y el buscador, recarga, «Quitar todos» con Deshacer y nada en la URL', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    await surfaceWith(page, /30Q\/E/, 'route sheet');
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const favorites = sidebar.locator('section[data-favorites]');
+    if ((await favorites.count()) > 0) fail('«Favoritos» shows in the sidebar with no favorites.');
+    await surface(page).getByRole('button', { name: UI.favoriteSave }).click();
+    await visible(surface(page).getByRole('button', { name: UI.favoriteRemove }), 'route star saved');
+    await goto(page, '/?stop=gtfs-stop-37477');
+    await surface(page).getByRole('button', { name: UI.favoriteSave }).click();
+    await visible(surface(page).getByRole('button', { name: UI.favoriteRemove }), 'stop star saved');
+    // Siguen tras recargar, en la barra (la línea con su casilla, el paradero con su código).
+    await page.reload({ waitUntil: 'load' });
+    await visible(favorites.locator('li').filter({ hasText: /30Q\/E/ }), 'favorite line in the sidebar after a reload');
+    await visible(favorites.locator('li').filter({ hasText: /37477/ }), 'favorite stop in the sidebar after a reload');
+    // Sin escribir nada, el buscador los pone primero.
+    await openPalette(page);
+    const group = page.locator('[data-palette-favorites]');
+    await visible(group.locator('[cmdk-item]').filter({ hasText: /30Q\/E/ }), 'favorite line in the palette');
+    await visible(group.locator('[cmdk-item]').filter({ hasText: /37477/ }), 'favorite stop in the palette');
+    await page.keyboard.press('Escape');
+    // Un favorito no es una línea en el mapa ni va a la URL.
+    const url = new URL(page.url());
+    if (url.searchParams.has('lineas')) fail('Saving a line as favorite added it to the map.');
+    if (/37477.*37477|30QE/.test(url.search)) fail(`Favorites leaked into the URL: ${url.search}`);
+    await favorites.getByRole('button', { name: 'Quitar todos' }).click();
+    await gone(favorites, '«Favoritos» after «Quitar todos»');
+    if ((await page.evaluate(() => localStorage.getItem('conce.favoritos'))) !== null) fail('«Quitar todos» left favorites in localStorage.');
+    await page.locator('[data-map-notice]').getByRole('button', { name: 'Deshacer' }).click();
+    await visible(favorites.locator('li').filter({ hasText: /30Q\/E/ }), '«Favoritos» back after Deshacer');
+    const stored = (await page.evaluate(() => localStorage.getItem('conce.favoritos'))) ?? '';
+    if (!stored.includes('30QE') || !stored.includes('gtfs-stop-37477')) fail(`Deshacer did not store the favorites again: ${stored}`);
   }),
 );
 
@@ -2302,16 +2341,23 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, ver el par
   });
 });
 
-step('N16 planificador con el mapa de entrada: busca en todas las líneas, y «Solo las del mapa» vuelve al Biotrén e interurbanos', () =>
+step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del mapa»; con líneas, solo en esas', () =>
   withSession({}, async ({ page }) => {
-    // Sin «lineas=» el mapa tiene las de entrada: antes respondía «Ninguno va» a un viaje de la 30Q/E.
-    await goto(page, plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''));
+    // El visor abre sin líneas: buscar solo en las del mapa respondería siempre «Ninguno va».
+    const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
+    await goto(page, trip.url.replace(/&lineas=[^&]+/, ''));
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-    await visible(planner.locator(DATA.plannerTrip).first(), 'trips with the default map lines');
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line by default');
-    await planner.getByRole('button', { name: 'Solo las del mapa' }).click();
-    await visible(planner.getByText(/Ninguno va de A a B en|de A a B · en (?!todas)/), 'pool back to the map lines');
-    await visible(planner.getByRole('button', { name: 'Buscar en todas' }), 'toggle to every line again');
+    await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
+    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line without lines on the map');
+    if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
+      fail('«Solo las del mapa» offered with no lines on the map.');
+    }
+    // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
+    await goto(page, trip.url);
+    await visible(planner.getByText(/de A a B · en la única línea del mapa/), 'pool is the map line');
+    await planner.getByRole('button', { name: 'Buscar en todas' }).click();
+    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line after «Buscar en todas»');
+    await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
   }),
 );
 
@@ -2570,6 +2616,19 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
   await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
     await waitForBody(page, /cuenta del 8 dic 2026\)/, 'snapshot fleet count when the live one is missing');
+
+    // La lista de micros: buscar una patente con ficha del registro.
+    const bus = FLEET_REGISTRY.find((item) => item.make && item.year && item.routes.length > 0);
+    if (!bus) fail('The fleet list has no bus with its registry record.');
+    await page.getByLabel('Patente, línea o recorrido').fill(bus.plate.slice(0, 5));
+    await waitForBody(page, /\d+ micros?\./, 'fleet search result count');
+    const row = page.locator('tr', { hasText: bus.plate }).first();
+    await visible(row, `fleet list row for ${bus.plate}`);
+    const cells = (await row.locator('td').allInnerTexts()).map((t) => t.trim());
+    if (cells[1] !== bus.routes.join(', ') || !cells[2].startsWith(bus.make!) || cells[3] !== String(bus.year)) {
+      fail(`Fleet row reads ${JSON.stringify(cells)} for ${bus.plate}.`);
+    }
+    if (/responsable del servicio:/i.test(await page.locator('main').innerText())) fail('The article shows a service responsible.');
   });
 });
 
@@ -2819,7 +2878,7 @@ step('G14 leyenda con muchas líneas a 1280×720: la micro estimada se ve sin de
 );
 
 step('G13 móvil: "Micros en el mapa" plegado en una fila, con la cuenta a la vista', () =>
-  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
     await visible(control, '"Micros en el mapa"');
     const box = await control.boundingBox();
@@ -2915,7 +2974,7 @@ for (const [label, options, mobile] of [
   ['390×664', { mobile: true, viewport: { width: 390, height: 664 } }, true],
 ] as const) {
   step(`G16 Horario (${label}): «Toda la red» no mueve el selector del alcance`, () =>
-    withSession({ ...options, url: '/' }, async ({ page }) => {
+    withSession({ ...options, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
       const control = page.locator(DATA.microsControl);
       await visible(control, '"Micros en el mapa"');
       if (mobile) await control.getByRole('button', { name: UI.microsStatus }).click();
@@ -2983,13 +3042,14 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
 );
 
 step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
-  await withSession({ url: '/?micros=gps', vehicles: 'empty' }, async ({ page }) => {
+  // El visor abre sin líneas: el estado vacío del GPS es el de unas líneas elegidas.
+  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'empty' }, async ({ page }) => {
     await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty GPS state');
     await visible(page.getByRole('button', { name: 'Cambiar a Horario' }), '"Cambiar a Horario"');
     const data = await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
     if (data.gps !== '0' || data.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(data)}`);
   });
-  await withSession({ url: '/?micros=gps', vehicles: 'unconfigured' }, async ({ page }) => {
+  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'unconfigured' }, async ({ page }) => {
     await waitForBody(page, /El GPS en vivo no está activado en este servidor/, 'unconfigured GPS state');
   });
   // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
@@ -3121,7 +3181,7 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
 );
 
 step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Toda la red» no esconde ninguna (móvil)', () =>
-  withSession({ mobile: true, url: '/', geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
+  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}`, geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
     const meta = control.locator('[data-micros-meta]');
     await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
@@ -4315,7 +4375,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

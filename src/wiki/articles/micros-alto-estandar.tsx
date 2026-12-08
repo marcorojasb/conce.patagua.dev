@@ -4,11 +4,21 @@
 // micros distintas vistas en 14 días y cuántas traen el símbolo de acceso
 // universal en la fuente en vivo. Si la cuenta en vivo no llega, se muestra la
 // del 8-dic-2026 (GPS_SNAPSHOT), con su fecha. Anuncios y fechas, de prensa y
-// documentos oficiales citados en cada fila. Inventario inicial y vigilancia
-// semanal: hilo de novedades del transporte (8-dic-2026).
+// documentos oficiales citados en cada fila.
+//
+// La flota micro por micro sale de src/data/fleet-registry.generated.ts
+// (`npm run sync:fleet-registry`): las patentes que la fuente en vivo mostró en
+// la calle y su ficha en la consulta pública del Registro Nacional de
+// Transporte Público del MTT. Las cuentas, en src/lib/fleet-census.ts. El
+// acceso universal de cada micro es el ícono de la fuente, nunca uno deducido
+// de la marca, el modelo o el año.
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useDeferredValue, useState, type ReactNode } from 'react';
+import { AccessSymbol } from '@/components/access-symbol';
+import { Input } from '@/components/ui/input';
+import { FLEET_REGISTRY, FLEET_REGISTRY_GENERATED_AT, type RegisteredBus } from '@/data/fleet-registry.generated';
 import { chileDate } from '@/lib/chile-time';
+import { byLine, byMake, matchesBusQuery, median, yearBands } from '@/lib/fleet-census';
 import { useGpsFleet, type GpsFleet } from '@/realtime/gps-fleet';
 import { readableDate } from '@/wiki/article-context';
 import {
@@ -35,6 +45,9 @@ const SRC = {
   sabes: { href: 'https://sabes.cl/2026/12/05/confirman-fecha-para-nuevo-recorrido-de-micros-en-concepcion/', label: 'Sabes · 5-dic-2026' },
   conceahora: { href: 'https://www.conceahora.cl/2026/09/11/concepcion/gran-concepcion-renovara-su-transporte-publico-con-casi-200-buses-electricos-y-diesel/', label: 'ConceAhora · 11-sep-2026' },
   wikipedia: { href: 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' },
+  cpi: { href: 'https://cpichile.org/16-nuevos-buses-electricos-se-integraran-al-transporte-publico-del-gran-concepcion/', label: 'GORE Biobío en CPI · 14-mar-2025' },
+  santaJuana: { href: 'https://www.24horas.cl/motores-24/entregan-primeros-buses-con-estandar-red-para-el-biobio-conoce-sus-caracteristicas', label: '24 Horas · 19-jul-2024' },
+  rnt: { href: 'https://apps.mtt.cl/consultaweb/', label: 'MTT, consulta del Registro Nacional de Transporte Público' },
 } as const;
 
 type Src = (typeof SRC)[keyof typeof SRC];
@@ -44,12 +57,49 @@ function Cite({ source }: { source: Src }) {
 }
 
 /** Qué trae cada tanda según su anuncio. «No dicho»: el anuncio no lo menciona, no que falte. */
-const EQUIPMENT: Array<{ batch: string; access: string; air: string; usb: string; wifi: string; other: string; source: Src }> = [
-  { batch: 'Las Galaxias, 15 eléctricas (oct-2026)', access: 'Plataforma para sillas', air: 'Sí', usb: 'Sí', wifi: 'No dicho', other: 'Calefacción', source: SRC.gore },
-  { batch: 'Diésel de 2027 (17, 20, 21, 23, 50, 52)', access: 'Piso bajo', air: 'Sí', usb: 'USB-C', wifi: 'No dicho', other: '', source: SRC.sala },
-  { batch: '29 diésel del 1-oct-2025 (Ruta del Mar, Hualpencillo, Biobús)', access: 'Sin escalones', air: 'Sí', usb: 'Sí', wifi: 'Sí', other: 'Cámaras', source: SRC.biobio },
-  { batch: 'Ruta Las Playas, 16 eléctricas de 8,7 m (2025)', access: 'Rampa', air: 'Sí', usb: 'Sí', wifi: 'Sí', other: 'Cámaras', source: SRC.udecOct },
-  { batch: 'Primera de Buses Palomares (nov-2023)', access: 'Sí', air: 'Sí', usb: 'No dicho', wifi: 'Sí', other: '', source: SRC.wikipedia },
+const EQUIPMENT: Array<{ batch: string; access: string; air: string; usb: string; wifi: string; other: string; paid: ReactNode; source: Src }> = [
+  {
+    batch: 'Las Galaxias, 15 eléctricas (oct-2026)',
+    access: 'Plataforma para sillas',
+    air: 'Sí',
+    usb: 'Sí',
+    wifi: 'No dicho',
+    other: 'Calefacción',
+    paid: '8 de las 22 compradas, con Renueva tu Micro; el resto, con otros fondos',
+    source: SRC.gore,
+  },
+  { batch: 'Diésel de 2027 (17, 20, 21, 23, 50, 52)', access: 'Piso bajo', air: 'Sí', usb: 'USB-C', wifi: 'No dicho', other: '', paid: 'No dicho', source: SRC.sala },
+  {
+    batch: '29 diésel del 1-oct-2025 (Ruta del Mar, Hualpencillo, Biobús)',
+    access: 'Sin escalones',
+    air: 'Sí',
+    usb: 'Sí',
+    wifi: 'Sí',
+    other: 'Cámaras',
+    paid: <>28 con Renueva tu Micro, $2.533 millones; 1, la empresa (<Cite source={SRC.subtrans} />)</>,
+    source: SRC.biobio,
+  },
+  {
+    batch: 'Ruta Las Playas, 16 eléctricas de 8,7 m (2025)',
+    access: 'Rampa',
+    air: 'Sí',
+    usb: 'Sí',
+    wifi: 'Sí',
+    other: 'Cámaras; 60 pasajeros y 280 a 300 km de autonomía',
+    paid: <>Renueva tu Micro del Gobierno Regional, $1.785 millones (<Cite source={SRC.cpi} />)</>,
+    source: SRC.udecOct,
+  },
+  {
+    batch: 'Santa Juana, 6 de los 23 buses de la 201 (jul-2024)',
+    access: 'Sí',
+    air: 'Sí',
+    usb: 'Sí',
+    wifi: 'Sí',
+    other: 'Chasis Agrale MT9000 de 9 m, caja automática',
+    paid: 'Con el contrato de la licitación de la DTPR',
+    source: SRC.santaJuana,
+  },
+  { batch: 'Primera de Buses Palomares (nov-2023)', access: 'Sí', air: 'Sí', usb: 'No dicho', wifi: 'Sí', other: '', paid: 'No dicho', source: SRC.wikipedia },
 ];
 
 interface LineRow {
@@ -149,6 +199,72 @@ function rowCount(row: LineRow, count: Count): [number, number] | null {
   return found.reduce<[number, number]>((sum, [v, u]) => [sum[0] + v, sum[1] + u], [0, 0]);
 }
 
+/** Lista de micros: las que la fuente mostró en la calle, con su ficha del registro. */
+const REGISTRY_DATE = chileDate(new Date(FLEET_REGISTRY_GENERATED_AT));
+const RECORDED = FLEET_REGISTRY.filter((bus) => bus.make || bus.year);
+/** Desde cuándo una entrada al registro cuenta como renovación reciente. */
+const RECENT_SINCE = '2025-01-01';
+const RECENT = RECORDED.filter((bus) => bus.rntSince !== null && bus.rntSince >= RECENT_SINCE);
+const MEDIAN_YEAR = median(RECORDED.map((bus) => bus.year).filter((y): y is number => y !== null));
+const MAKES = byMake(RECORDED);
+const BANDS = yearBands(RECORDED);
+const LINE_CENSUS = byLine(FLEET_REGISTRY, RECENT_SINCE);
+const UNIVERSAL_MODELS = byMake(RECORDED.filter((bus) => bus.universal)).flatMap((row) =>
+  row.models.map(([model, n]) => ({ name: `${row.make} ${model}`, n })),
+).sort((a, b) => b.n - a.n);
+/** Lo que muestra «Buscar una micro» sin nada escrito: las últimas en entrar al registro. */
+const NEWEST = [...RECORDED].sort((a, b) => (b.rntSince ?? '').localeCompare(a.rntSince ?? '') || a.plate.localeCompare(b.plate)).slice(0, 15);
+const MAX_ROWS = 60;
+
+const makeModel = (bus: Pick<RegisteredBus, 'make' | 'model'>) => [bus.make, bus.model].filter(Boolean).join(' ') || '—';
+const share = (part: number, whole: number) => `${Math.round((100 * part) / whole)}\u00a0%`;
+
+function BusSearch() {
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query.trim());
+  const found = deferred ? FLEET_REGISTRY.filter((bus) => matchesBusQuery(bus, deferred)) : NEWEST;
+  const shown = found.slice(0, MAX_ROWS);
+  return (
+    <div className="space-y-3">
+      <label className="block max-w-sm space-y-1.5">
+        <span className="text-[13px] font-medium">Patente, línea o recorrido</span>
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="VTRH35, 30 o 30ZH"
+          autoComplete="off"
+          spellCheck={false}
+          inputMode="search"
+        />
+      </label>
+      <p className="text-[13px] text-muted-foreground" aria-live="polite">
+        {deferred
+          ? found.length === 0
+            ? 'Ninguna micro de la lista calza con eso.'
+            : `${formatCount(found.length)} ${found.length === 1 ? 'micro' : 'micros'}${found.length > MAX_ROWS ? `; se ven las primeras ${MAX_ROWS}, escribe más para acotar` : ''}.`
+          : `Sin nada escrito: las ${NEWEST.length} últimas en entrar al registro.`}
+      </p>
+      {shown.length > 0 && (
+        <DataTable
+          columns={['Patente', 'Recorrido', 'Marca y modelo', { label: 'Año', numeric: true }, 'En el registro desde', 'Acceso universal']}
+          bodyClassName="divide-y align-top text-[13px]"
+        >
+          {shown.map((bus) => (
+            <tr key={bus.plate}>
+              <td className="whitespace-nowrap px-3 py-2">{bus.plate}</td>
+              <td className="px-3 py-2 font-condensed text-[14px] font-bold">{bus.routes.join(', ') || '—'}</td>
+              <td className="px-3 py-2">{bus.make || bus.year ? makeModel(bus) : bus.checked ? 'No aparece en el registro' : 'Sin consultar todavía'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{bus.year ?? '—'}</td>
+              <td className="whitespace-nowrap px-3 py-2">{bus.rntSince ? readableDate(bus.rntSince) : '—'}</td>
+              <td className="px-3 py-2">{bus.universal ? <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> : ''}</td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+    </div>
+  );
+}
+
 export default function MicrosAltoEstandar() {
   const count = countOf(useGpsFleet());
   const listed = new Set(LINE_ROWS.flatMap((row) => row.lines));
@@ -177,6 +293,8 @@ export default function MicrosAltoEstandar() {
             value: `${formatCount(count.universal)} de ${formatCount(count.vehicles)} micros`,
           },
           { label: 'Líneas con alguna', value: count.linesWithUniversal },
+          { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
+          { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
           { label: 'Próxima tanda', value: '80 TC, 9 eléctricas, desde el 14-dic-2026' },
           { label: 'Eléctricas en la fuente en vivo', value: 'sin dato desde dic-2026' },
         ]}
@@ -202,6 +320,17 @@ export default function MicrosAltoEstandar() {
             ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas.
           </>,
           <>
+            Micro por micro, según el Registro Nacional: de {formatCount(RECORDED.length)} micros que
+            salieron a la calle, la mitad es de {MEDIAN_YEAR} o antes y {formatCount(RECENT.length)} (
+            {share(RECENT.length, RECORDED.length)}) entraron al registro desde 2025. La marca más común es{' '}
+            {MAKES[0]?.make ?? '—'}.
+          </>,
+          <>
+            Ninguna micro urbana entra por concurso: las líneas operan bajo el Perímetro de Exclusión y
+            las micros nuevas las compra cada empresa, casi siempre con Renueva tu Micro, que paga el
+            Gobierno Regional. La 201 de Santa Juana sí es licitada.
+          </>,
+          <>
             Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la 80 TC con 9
             eléctricas desde el lunes 14-dic-2026 y diésel estándar Red en al menos 6 líneas en 2027.
           </>,
@@ -212,12 +341,12 @@ export default function MicrosAltoEstandar() {
         ]}
       />
 
-      <Section title="Qué trae cada tanda">
+      <Section title="Qué trae cada tanda y cómo se pagó">
         <p>
           Lo que dice el anuncio de cada tanda. «No dicho» significa que el anuncio no lo menciona,
           no que falte.
         </p>
-        <DataTable columns={['Tanda', 'Acceso universal', 'Aire', 'USB', 'Wifi', 'Otros']} bodyClassName="divide-y align-top text-[13px]">
+        <DataTable columns={['Tanda', 'Acceso universal', 'Aire', 'USB', 'Wifi', 'Otros', 'Cómo se pagó']} bodyClassName="divide-y align-top text-[13px]">
           {EQUIPMENT.map((row) => (
             <tr key={row.batch}>
               <td className="px-3 py-2">
@@ -228,9 +357,23 @@ export default function MicrosAltoEstandar() {
               <td className="px-3 py-2">{row.usb}</td>
               <td className="px-3 py-2">{row.wifi}</td>
               <td className="px-3 py-2">{row.other || '—'}</td>
+              <td className="px-3 py-2">{row.paid}</td>
             </tr>
           ))}
         </DataTable>
+        <p>
+          <strong>Ninguna micro urbana entra por concurso.</strong> Desde el 1-ene-2024 las líneas
+          urbanas operan bajo el{' '}
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>Perímetro de Exclusión</a>,
+          que fija la tarifa y exigencias a la flota pero no licita los recorridos: cada empresa compra
+          sus micros. Para las nuevas, el programa Renueva tu Micro, que financia el Gobierno Regional
+          y ejecuta la Seremi de Transportes, paga parte de la compra y el retiro de las viejas (
+          <Cite source={SRC.gore} />, <Cite source={SRC.cpi} />). La excepción es la 201 de Santa
+          Juana, licitada por la DTPR: sus buses de alto estándar llegaron con el contrato, en julio
+          de 2024. La primera licitación de micros urbanas será la de{' '}
+          <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50
+          eléctricas y 30 diésel.
+        </p>
       </Section>
 
       <Section title="Cuántas hay, línea por línea">
@@ -273,6 +416,116 @@ export default function MicrosAltoEstandar() {
         </p>
       </Section>
 
+      <Section title="La flota, micro por micro">
+        <p>
+          El visor muestra la patente de cada micro que viene al paradero. Juntando las patentes que la
+          fuente en vivo mostró en la calle hasta el {readableDate(REGISTRY_DATE)} y buscando cada una en
+          la consulta pública del Registro Nacional de Transporte Público (<Cite source={SRC.rnt} />)
+          sale su ficha: año de fabricación, marca y modelo del chasis, desde cuándo está inscrita y en
+          qué servicio. Son {formatCount(FLEET_REGISTRY.length)} micros, {formatCount(RECORDED.length)}{' '}
+          con ficha. No es toda la flota: solo la que salió a la calle mientras se miraba.
+        </p>
+        <DataTable
+          columns={['Año de fabricación', { label: 'Micros', numeric: true }, { label: 'Del total', numeric: true }, { label: 'Con acceso universal', numeric: true }]}
+          bodyClassName="divide-y align-top text-[13px]"
+          fitsPhone
+        >
+          {BANDS.map((band) => (
+            <tr key={band.label}>
+              <td className="px-3 py-2">{band.label}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatCount(band.buses)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{RECORDED.length ? share(band.buses, RECORDED.length) : '—'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{band.universal}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <DataTable
+          columns={['Marca del chasis', 'Hecho en', { label: 'Micros', numeric: true }, { label: 'Con acceso universal', numeric: true }, 'Modelos más comunes', 'Años']}
+          bodyClassName="divide-y align-top text-[13px]"
+        >
+          {MAKES.map((row) => (
+            <tr key={row.make}>
+              <td className="px-3 py-2 font-medium">{row.make}</td>
+              <td className="px-3 py-2">{row.country ?? '—'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatCount(row.buses)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{row.universal}</td>
+              <td className="px-3 py-2">
+                {row.models
+                  .slice(0, 3)
+                  .map(([model, n]) => `${model} (${n})`)
+                  .join(', ')}
+                {row.models.length > 3 && `, y ${row.models.length - 3} más`}
+              </td>
+              <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                {row.firstYear === row.lastYear ? row.firstYear ?? '—' : `${row.firstYear}–${row.lastYear}`}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            Marca y modelo son los del chasis, como los anota la revisión técnica; el registro no dice la
+            carrocería, que puede ser de otra empresa y otro país. Los Mercedes-Benz LO, Volkswagen,
+            Agrale y Volare que corren aquí se fabrican en Brasil.
+          </li>
+          <li>
+            Acceso universal es el ícono que la fuente en vivo le pone a la micro
+            {UNIVERSAL_MODELS.length > 0 &&
+              ` (sobre todo ${UNIVERSAL_MODELS.slice(0, 3)
+                .map((m) => `${m.name}, ${m.n}`)
+                .join('; ')})`}
+            . Una micro nueva no siempre lo trae y el visor nunca lo deduce de la marca, el modelo o el año.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Flota inscrita y renovación, línea por línea">
+        <p>
+          Cada micro está inscrita en un servicio del registro (un folio) que dice cuántas micros
+          tiene. Sumando los folios de cada línea sale su flota inscrita, para comparar con las micros
+          que salieron a la calle. El año es la mediana: la mitad de las micros de la línea es de ese
+          año o antes. «Nuevas» son las que entraron al registro desde el 1-ene-2025: la renovación
+          reciente.
+        </p>
+        <DataTable
+          columns={[
+            'Línea',
+            'Operador',
+            { label: 'Micros vistas', numeric: true },
+            { label: 'Flota inscrita', numeric: true },
+            { label: 'Año (mediana)', numeric: true },
+            { label: 'Nuevas', numeric: true },
+            'Modelo más común',
+          ]}
+          bodyClassName="divide-y align-top text-[13px]"
+        >
+          {LINE_CENSUS.map((row) => (
+            <tr key={row.key}>
+              <td className="whitespace-nowrap px-3 py-2 font-condensed text-[14px] font-bold">{row.label}</td>
+              <td className="px-3 py-2">{row.name ?? '—'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{row.buses}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{row.registered ?? '—'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{row.medianYear ?? '—'}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{row.recent || '—'}</td>
+              <td className="px-3 py-2">{row.topModel ? `${row.topModel[0]} (${row.topModel[1]})` : '—'}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p className="text-[12px] text-muted-foreground">
+          Una micro cuenta en cada línea en que se vio. Un folio va a la línea en que se vio la mayoría
+          de sus micros; una línea puede tener más de uno (la 50, con dos empresas). Sin «Flota
+          inscrita»: ninguna micro de la línea tiene ficha todavía.
+        </p>
+      </Section>
+
+      <Section title="Buscar una micro">
+        <p>
+          Cada micro de la lista, con su ficha del registro. La patente es la que muestra el visor en
+          cada llegada.
+        </p>
+        <BusSearch />
+      </Section>
+
       <Section title="Lo que viene">
         <Timeline
           items={[
@@ -313,8 +566,16 @@ export default function MicrosAltoEstandar() {
           </li>
           <li>
             <strong>Lo que no puede saber.</strong> Wifi, aire y cargadores: ninguna fuente pública los
-            da micro por micro. La lista de la flota inscrita (patente, marca, modelo y año) solo se
-            obtiene pidiéndola a la Subsecretaría de Transportes.
+            da micro por micro. La lista completa de la flota inscrita solo se obtiene pidiéndola a la
+            Subsecretaría de Transportes: la de este artículo junta, una por una, las micros que salieron
+            a la calle.
+          </li>
+          <li>
+            <strong>La lista de micros.</strong> Sale de mirar la fuente en vivo (las micros de cada
+            recorrido, como el modo GPS del mapa) y de buscar cada patente nueva en la consulta del
+            registro. Del registro se guardan año, marca, modelo, fecha de entrada y folio con su flota;
+            nunca el nombre del responsable del servicio. Una micro que no se ve en 120 días sale de la
+            lista. Va al día del {readableDate(REGISTRY_DATE)}.
           </li>
           <li>
             <strong>Ventana corta.</strong> El código por micro existe desde el 6-dic-2026 y una micro

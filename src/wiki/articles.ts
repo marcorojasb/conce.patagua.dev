@@ -155,10 +155,10 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'micros-alto-estandar',
     title: 'Micros de alto estándar',
     summary:
-      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué trae cada tanda y cuáles vienen.',
+      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
     section: 'urbanos',
     updated: '2026-12-08',
-    keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado'],
+    keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado', 'patente', 'flota', 'modelo', 'año', 'Renueva tu Micro', 'registro nacional'],
     Component: lazy(() => import('./articles/micros-alto-estandar')),
   },
   {
@@ -231,7 +231,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'marca',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
@@ -258,7 +258,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
     section: 'metodologia',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/privacidad')),
   },
   {

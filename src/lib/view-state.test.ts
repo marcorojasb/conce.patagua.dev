@@ -52,7 +52,6 @@ function resolveCtx(routesReady = true): ResolveContext {
 
 const serializeCtx: SerializeContext = {
   routeCode: (id) => ROUTES.find((r) => r.id === id)?.code ?? null,
-  isDefaultLines: (lines) => lines.length === 1 && lines[0] === 'L1',
 };
 
 function view(patch: Partial<ViewState> = {}, prefs: Partial<ViewPrefs> = {}): ViewState {
@@ -156,8 +155,9 @@ describe('parseView y serializeView', () => {
   it('omite los valores por defecto', () => {
     expect(serializeView(view(), serializeCtx)).toBe('');
     expect(serializeView(view({ selection: route30 }), serializeCtx)).toBe('?route=30QE');
-    // Igual al conjunto por defecto: sin `lineas`.
-    expect(serializeView(view({}, { lines: ['L1'] }), serializeCtx)).toBe('');
+    // El visor abre sin líneas: ninguna es como abre, sin `lineas`.
+    expect(serializeView(view({}, { lines: [] }), serializeCtx)).toBe('');
+    expect(serializeView(view({}, { lines: ['L1'] }), serializeCtx)).toBe('?lineas=L1');
   });
 
   it('un proyecto: ?proyecto=<id>, ?focus=project:<id> y la capa futuros=1', () => {
@@ -194,10 +194,12 @@ describe('parseView y serializeView', () => {
     expect(historyOpFor(layer, { ...layer, selection: rural })).toBe('push');
   });
 
-  it('lineas vacío es ninguna y sin el parámetro es el conjunto por defecto', () => {
+  it('sin el parámetro y con lineas vacío no hay ninguna línea', () => {
     expect(read('').state.prefs.lines).toBeNull();
     expect(read('?lineas=').state.prefs.lines).toEqual([]);
-    expect(serializeView(view({}, { lines: [] }), serializeCtx)).toBe('?lineas=');
+    // Los enlaces viejos con `?lineas=` (ninguna, cuando el visor abría con el
+    // Biotrén y los interurbanos) quedan sin el parámetro.
+    expect(serializeView(read('?lineas=').state, serializeCtx)).toBe('');
     expect(read('?lineas=30QE,%2010AN%20,30QE').state.prefs.lines).toEqual(['30QE', '10AN']);
   });
 
@@ -354,7 +356,9 @@ describe('historyOpFor', () => {
         prefs: { ...routeOpen.prefs, layers: { ...DEFAULT_LAYERS, paraderos: false } },
       }),
     ).toBe('replace');
-    expect(historyOpFor(base, view({}, { lines: [] }))).toBe('replace');
+    expect(historyOpFor(base, view({}, { lines: ['L1'] }))).toBe('replace');
+    // Sin la lista o con la lista vacía es lo mismo: ninguna línea.
+    expect(historyOpFor(base, view({}, { lines: [] }))).toBe('none');
     expect(historyOpFor(base, view({}, { planner: { a: { lat: -36.8, lng: -73 }, b: null } }))).toBe('replace');
     expect(historyOpFor(base, view({}, { ...DEFAULT_PREFS }))).toBe('none');
   });

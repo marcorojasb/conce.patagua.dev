@@ -738,6 +738,13 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>Título: el nombre, en 18 px y seminegrita. Debajo, en 13 px, el código en mono y un dato corto.</li>
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
+          <li>
+            Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
+            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar. Todos
+            miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
+            otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
+            el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
+          </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
         </ol>
@@ -754,10 +761,15 @@ export default function SistemaGraficoInterfaz() {
             medio con sus pictogramas.
           </li>
           <li>
+            «Favoritos», solo si hay: las líneas que la persona marcó con la estrella de su ficha, como filas del
+            catálogo (con su casilla), y después sus paraderos, como filas de paradero que abren la ficha. A la derecha
+            del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
+          </li>
+          <li>
             «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
             nombre al lado) y una «x» que la saca del mapa;
             tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
-            derecha del título, «Quitar todo» y, si se cambió, «Restaurar». Pasadas las once, «+N».
+            derecha del título, «Quitar todo». El visor abre sin líneas: entonces dice cómo agregar una. Pasadas las once, «+N».
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
