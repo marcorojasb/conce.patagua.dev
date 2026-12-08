@@ -357,12 +357,12 @@ export default function SistemaGraficoInterfaz() {
       <FactStrip
         items={[
           { label: 'Radio base', value: '8 px' },
-          { label: 'Toque mínimo', value: '40 px en el teléfono' },
+          { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
           { label: 'Superficies', value: '3, opacas' },
           { label: 'Texto mínimo', value: '11 px' },
           { label: 'Movimiento', value: '150 a 220 ms' },
         ]}
-        snapshot="7 dic 2026"
+        snapshot="8 dic 2026"
       />
 
       <ArticleSummary
@@ -440,8 +440,9 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">focus-ring</code>), en todo lo que se puede tocar.
           </li>
           <li>
-            En el teléfono, todo lo que se toca mide 40 px o más de alto (
-            <code className="font-mono">min-h-touch</code>, botones de 40 px); en el escritorio, 32 a 36 px.
+            En el teléfono, lo que se toca se dibuja de 40 px de alto y tiene una zona de 44 × 44 px o más con el dedo,
+            aunque el dibujo sea más chico: la pone una regla de <code className="font-mono">index.css</code> y un
+            enlace que hace de botón no va dentro de un párrafo. En el escritorio, 32 a 36 px.
           </li>
           <li>
             Con el dedo, los campos de texto van en 16 px (<code className="font-mono">coarse:text-base</code>): con
@@ -652,7 +653,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Título de sección"
-            rule="En oración, 14 px y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
+            rule="En oración, 15 px («destacado») y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
             className="block"
           >
             <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />} aside="recién">
@@ -736,7 +737,10 @@ export default function SistemaGraficoInterfaz() {
           <li>
             Sobretítulo: pictograma y tipo («Paradero», «Estación Biotrén», «Terminal / Estación intermodal»).
           </li>
-          <li>Título: el nombre, en 18 px y seminegrita. Debajo, en 13 px, el código en mono y un dato corto.</li>
+          <li>
+            Título: el nombre, en 18 px («título») y seminegrita. Debajo, en 13 px («cuerpo»), el código en mono y un
+            dato corto.
+          </li>
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>
             Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
@@ -970,7 +974,7 @@ export default function SistemaGraficoInterfaz() {
             Si nombra un concepto de transporte, lleva su pictograma de{' '}
             <code className="font-mono">src/brand/pictograms.ts</code>; si es una acción, un ícono de Lucide.
           </li>
-          <li>Si se toca, 40 px de alto en el teléfono y el anillo de foco.</li>
+          <li>Si se toca, 40 px de alto en el teléfono (44 × 44 de zona con el dedo) y el anillo de foco.</li>
           <li>Agrega su muestra a esta página, con la regla de cuándo usarlo.</li>
         </ul>
       </CollapsibleSection>

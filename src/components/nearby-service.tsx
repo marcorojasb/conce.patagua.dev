@@ -117,7 +117,7 @@ export function NearbyService({
             ))}
           </List>
           {routes.length > ROUTES_SHOWN && (
-            <p className="pt-1 text-center text-[11px] text-muted-foreground">
+            <p className="pt-1 text-center text-nota text-muted-foreground">
               + {routes.length - ROUTES_SHOWN} recorridos más
             </p>
           )}

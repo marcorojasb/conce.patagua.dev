@@ -241,7 +241,7 @@ export function StopDetailSheet({
               loading="lazy"
             />
           )}
-          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-detalle">
             {wikidata.openedYear && (
               <Badge variant="secondary" className="font-mono">
                 Inaugurada {wikidata.openedYear}
@@ -252,7 +252,7 @@ export function StopDetailSheet({
                 href={wikidata.wikipediaEs}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ml-auto inline-flex items-center gap-1 rounded-sm text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring"
+                className="ml-auto inline-flex items-center gap-1 rounded-sm text-nota text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring"
               >
                 Wikipedia <ExternalLink className="size-3" />
               </a>
@@ -261,7 +261,7 @@ export function StopDetailSheet({
         </section>
       )}
 
-      <p className="font-mono text-[11px] text-muted-foreground">
+      <p className="font-mono text-nota text-muted-foreground">
         Ubicación {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}
       </p>
       {shareCard && (
@@ -411,8 +411,8 @@ function OppositeStopRow({
         className="group -mt-2 flex w-full items-center gap-2 border-b pb-2.5 text-left focus-ring"
       >
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">Al frente: {opposite.stop.name}</div>
-          <div className="text-[11px] leading-snug text-muted-foreground tabular-nums">
+          <div className="truncate text-cuerpo leading-5 font-medium">Al frente: {opposite.stop.name}</div>
+          <div className="text-nota leading-snug text-muted-foreground tabular-nums">
             {which} en el otro sentido{destination ? `, hacia ${destination}` : ''} ·{' '}
             <span className="whitespace-nowrap">a {Math.round(opposite.distanceM)} m</span>
           </div>
@@ -552,11 +552,11 @@ function FrequencyBlock({
   return (
     <section aria-label="Programa por hora">
       {label}
-      <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
+      <p className="mb-1 text-cuerpo tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
       {listed.length > 0 && !fromSources && (
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        <p className="mt-2 text-nota leading-snug text-muted-foreground">
           Hoy la {lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.
         </p>
       )}
@@ -572,7 +572,7 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
   const nowLeft = edge ? undefined : `${((currentIndex + 0.5) / 24) * 100}%`;
   return (
     <div>
-      <div className="relative h-4 text-[11px] leading-4 text-foreground" aria-hidden>
+      <div className="relative h-4 text-nota leading-4 text-foreground" aria-hidden>
         <span className={cn('absolute top-0 font-medium', edge ?? '-translate-x-1/2')} style={{ left: nowLeft }}>
           ahora
         </span>
@@ -606,7 +606,7 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
           );
         })}
       </ol>
-      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+      <div className="mt-1 flex gap-[2px] text-nota tabular-nums text-muted-foreground" aria-hidden>
         {SERVICE_DAY_HOURS.map((hour) => (
           <span key={hour} className="min-w-0 flex-1 overflow-visible whitespace-nowrap">
             {HOUR_TICKS.has(hour) ? String(hour).padStart(2, '0') : ''}

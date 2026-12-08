@@ -68,7 +68,7 @@ function markScrolled(panel: HTMLElement, viewport: Element | null): void {
 /**
  * Alto de la primera línea de la cabecera, el del flotante de los íconos:
  * «Volver» (40 px, 28 en el computador), la insignia de una línea (30), el
- * eyebrow de texto (16) o el título (text-lg leading-tight, 22,5). Con la hoja
+ * eyebrow de texto (16) o el título (text-titulo leading-tight, 22,5). Con la hoja
  * asomada el eyebrow se esconde en el teléfono y la primera línea es el título.
  */
 function firstLine(back: boolean, eyebrow: boolean, line: 'text' | 'badge', peek: boolean): string {
@@ -365,7 +365,7 @@ export function FloatingInfoPanel({
                   type="button"
                   onClick={back.onBack}
                   aria-label={`Volver a ${back.label}`}
-                  className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
+                  className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-detalle leading-4 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
                 >
                   <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{back.label}</span>
@@ -374,7 +374,7 @@ export function FloatingInfoPanel({
               {eyebrow && (
                 <div
                   className={cn(
-                    'mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                    'mb-1 flex min-w-0 items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
                     peekHidden,
                   )}
                 >
@@ -383,14 +383,14 @@ export function FloatingInfoPanel({
               )}
               <h2
                 className={cn(
-                  'text-lg font-semibold leading-tight tracking-tight text-foreground',
+                  'text-titulo font-semibold leading-tight tracking-tight text-foreground',
                   peek && 'max-sm:truncate',
                 )}
               >
                 {title}
               </h2>
               {description && (
-                <div className={cn('mt-1 text-[13px] leading-snug text-muted-foreground', peekHidden)}>
+                <div className={cn('mt-1 text-cuerpo leading-snug text-muted-foreground', peekHidden)}>
                   {description}
                 </div>
               )}

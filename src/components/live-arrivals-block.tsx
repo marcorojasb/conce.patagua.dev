@@ -261,7 +261,7 @@ function TrackedLiveArrivals({
 
         {withPosition > 0 &&
           (micros === 'gps' ? (
-            <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground" data-gps-on-map>
+            <p className="flex items-start gap-1.5 text-nota leading-snug text-muted-foreground" data-gps-on-map>
               <MapPinned className="mt-px size-3.5 shrink-0 text-live" aria-hidden />
               El mapa dibuja {withPosition === 1 ? 'esta micro' : `estas ${withPosition} micros`} con su
               posición GPS (cuadradas,{' '}
@@ -320,7 +320,7 @@ function TrackedLiveArrivals({
             {view.notes.map((note) => {
               const match = services.get(note.route);
               return (
-                <li key={note.route} className="flex items-center gap-2 text-[12px] leading-snug">
+                <li key={note.route} className="flex items-center gap-2 text-detalle leading-snug">
                   <RouteBadge
                     code={liveServiceLabel(note.route, match)}
                     color={match?.route.color ?? NEUTRAL_COLOR}

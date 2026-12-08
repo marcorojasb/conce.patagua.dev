@@ -105,7 +105,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
     <section
       aria-labelledby="nearby-title"
       data-nearby-card
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-[13px] animate-fade-in"
+      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-cuerpo animate-fade-in"
     >
       <div className="flex items-center justify-between gap-2 pl-3 pr-1 pt-1">
         <h2 id="nearby-title" className="font-semibold">
@@ -155,7 +155,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
               }}
             >
               <span className="block w-full truncate font-medium">Recarga BusApp · {rechargeHit.item.label}</span>
-              <span className="block w-full truncate text-[12px] tabular-nums text-muted-foreground">
+              <span className="block w-full truncate text-detalle tabular-nums text-muted-foreground">
                 {walkLabel(rechargeHit.meters)}
                 {rechargeHit.item.sellsCard ? ' · vende la tarjeta' : ''}
               </span>
@@ -164,13 +164,13 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
         )}
       </div>
       <div className="flex items-center justify-between gap-2 border-t py-0.5 pl-3 pr-1">
-        <span className="truncate text-[12px] tabular-nums text-muted-foreground">
+        <span className="truncate text-detalle tabular-nums text-muted-foreground">
           Precisión ±{Math.round(fix.accuracy)} m
         </span>
         <button
           type="button"
           onClick={() => onPlanFrom({ lat: round5(fix.lat), lng: round5(fix.lng) })}
-          className="inline-flex min-h-10 shrink-0 items-center rounded-md px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-ring md:min-h-8"
+          className="inline-flex min-h-10 shrink-0 items-center rounded-md px-2 text-cuerpo font-medium text-foreground transition-colors hover:bg-accent focus-ring md:min-h-8"
         >
           Salir desde aquí
         </button>
@@ -227,7 +227,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
     const showsEstimate = passes.some((p) => !p.departure && !p.arrival.realtime);
     return (
       <div
-        className="flex items-start gap-2 pb-1.5 pl-6 text-[12px] leading-6"
+        className="flex items-start gap-2 pb-1.5 pl-6 text-detalle leading-6"
         data-nearby-live={view.kind}
         aria-label="Próximas micros en este paradero"
       >
@@ -259,7 +259,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
             {stale && view.ageMs != null && <li className="text-muted-foreground">dato de {formatAge(view.ageMs)}</li>}
           </ul>
           {(showsGps || showsEstimate) && (
-            <p className="text-[11px] leading-4 text-muted-foreground" aria-hidden>
+            <p className="text-nota leading-4 text-muted-foreground" aria-hidden>
               {showsGps && (
                 <>
                   <span className="font-semibold text-live">verde</span>: con GPS
@@ -287,7 +287,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
           : null;
   if (!text) return null;
   return (
-    <p className="pb-1.5 pl-6 text-[12px] text-muted-foreground" data-nearby-live={view.kind}>
+    <p className="pb-1.5 pl-6 text-detalle text-muted-foreground" data-nearby-live={view.kind}>
       {text}
     </p>
   );

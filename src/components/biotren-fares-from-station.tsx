@@ -68,7 +68,7 @@ export function BiotrenFaresFromStation({ stopId }: { stopId: string }) {
             <span
               className={cn(
                 'shrink-0 text-right tabular-nums',
-                row.amount == null ? 'text-[12px] text-muted-foreground' : 'text-sm font-medium',
+                row.amount == null ? 'text-detalle text-muted-foreground' : 'text-cuerpo leading-5 font-medium',
               )}
             >
               {row.amount == null ? 'Sin dato' : formatClp(row.amount)}
@@ -76,7 +76,7 @@ export function BiotrenFaresFromStation({ stopId }: { stopId: string }) {
           </ListRow>
         ))}
       </List>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+      <p className="mt-1 text-detalle leading-snug text-muted-foreground">
         Con tarjeta Conecta, desde el <span className="whitespace-nowrap">{SINCE}</span>. Con
         transbordo en Concepción se paga un solo pasaje.
         {missing && ' Sin dato: EFE no lo publica.'}{' '}

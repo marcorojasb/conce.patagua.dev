@@ -96,7 +96,7 @@ export function AboutData({
           ),
         };
   return (
-    <details className="group border-t pt-3 text-[12px] leading-snug text-muted-foreground" data-about-data>
+    <details className="group border-t pt-3 text-detalle leading-snug text-muted-foreground" data-about-data>
       <DisclosureSummary>
         <span className="min-w-0">
           <span className="block font-medium text-foreground">Sobre estos datos</span>

@@ -131,9 +131,9 @@ function SourceLinks({ notice }: { notice: ServiceNotice }) {
   );
 }
 
-const HEADING = 'mb-1 text-[12px] font-semibold text-foreground';
+const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
 /** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron). */
-const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-[12px] leading-snug';
+const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
 
 export function DetourDetails({
   notice,
@@ -205,7 +205,7 @@ function DetourSection({
       <p className="mt-1.5 text-muted-foreground">{detour.evidence}</p>
       {stops.length > 0 && (
         <>
-          <h4 className="mt-2 text-[12px] font-medium text-foreground">Paraderos por donde no pasan</h4>
+          <h4 className="mt-2 text-detalle font-medium text-foreground">Paraderos por donde no pasan</h4>
           <List className="-mx-1 px-1">
             {stops.map((stop) => (
               <StopRow key={stop.id} name={stop.name ?? 'Paradero'} code={stopCode(stop.id)} onClick={() => onSelectStop(stop.id)} />
@@ -244,7 +244,7 @@ export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       data-service-notice-chip={shown.length}
-      className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-[13px] font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
+      className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
       <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
       <span className="min-w-0">{label}</span>
@@ -261,8 +261,8 @@ export function countLines(detours: readonly GpsDetour[]): number {
 export function NoticeSummary({ title, lead, detail }: { title: string; lead: string; detail: string }) {
   return (
     <DisclosureSummary className="min-h-10 py-1 [&>svg]:mt-1">
-      <span className="min-w-0 text-[12px] leading-snug">
-        <span className="flex items-center gap-1.5 text-[14px] font-semibold">
+      <span className="min-w-0 text-detalle leading-snug">
+        <span className="flex items-center gap-1.5 text-destacado font-semibold">
           <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
           {title}
         </span>

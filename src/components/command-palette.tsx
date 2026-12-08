@@ -267,7 +267,7 @@ export default function CommandPalette({
           wikiMatches.length === 0 && (
             <CommandEmpty>
               Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
+              <span className="mt-1 block text-detalle">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
             </CommandEmpty>
           )}
         {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (
@@ -325,7 +325,7 @@ export default function CommandPalette({
                 <t.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">{t.title}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">{t.detail}</span>
+                  <span className="truncate text-nota text-muted-foreground">{t.detail}</span>
                 </span>
               </CommandItem>
             ))}
@@ -380,7 +380,7 @@ export default function CommandPalette({
                 <p.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="line-clamp-2 font-medium">{p.name}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">{p.label}</span>
+                  <span className="truncate text-nota text-muted-foreground">{p.label}</span>
                 </span>
               </CommandItem>
             ))}
@@ -404,7 +404,7 @@ export default function CommandPalette({
               </CommandItem>
             ))}
             {moreStops > 0 && (
-              <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+              <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
                 {moreStops === 1 ? 'Hay 1 paradero más' : `Hay ${moreStops} paraderos más`}: escribe otra palabra para acotar.
               </p>
             )}
@@ -431,7 +431,7 @@ export default function CommandPalette({
           </CommandGroup>
         )}
       </CommandList>
-      <div className="hidden items-center justify-between border-t px-3 py-2 text-[11px] text-muted-foreground [@media(hover:hover)]:flex">
+      <div className="hidden items-center justify-between border-t px-3 py-2 text-nota text-muted-foreground [@media(hover:hover)]:flex">
         <div className="flex items-center gap-2">
           <KeyHint keys="↑↓" action="navegar" spoken="Flechas arriba y abajo para navegar" />
           <KeyHint keys="↵" action="abrir" spoken="Enter para abrir" />

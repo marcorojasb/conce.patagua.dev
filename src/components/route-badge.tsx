@@ -50,7 +50,7 @@ export function RouteBadge({ code, color, livery, className, size = 'md', neutra
       <Badge
         variant="outline"
         className={cn(
-          'h-[18px] min-w-[2.5rem] shrink-0 justify-center rounded px-1 py-0 font-condensed text-[13px] font-bold leading-none tabular-nums',
+          'h-[18px] min-w-[2.5rem] shrink-0 justify-center rounded px-1 py-0 font-condensed text-cuerpo font-bold leading-none tabular-nums',
           colors,
           className,
         )}
@@ -73,11 +73,11 @@ export function RouteBadge({ code, color, livery, className, size = 'md', neutra
       )}
       style={style}
     >
-      <span className="font-condensed text-[22px] font-bold leading-none tracking-[-0.01em] tabular-nums">{code}</span>
+      <span className="font-condensed text-insignia font-bold leading-none tracking-[-0.01em] tabular-nums">{code}</span>
       {named && (
         <>
           {' '}
-          <span data-line-name className="flex flex-col whitespace-nowrap font-condensed text-[11px] font-medium leading-3 tracking-normal">
+          <span data-line-name className="flex flex-col whitespace-nowrap font-condensed text-nota font-medium leading-3 tracking-normal">
             {livery.map((line, i) => (
               <span key={i}>
                 {i > 0 && ' '}

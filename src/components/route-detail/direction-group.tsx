@@ -34,7 +34,7 @@ export function DirectionGroup({
             <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
               <RouteBadge code={d.code} color={route.color} />
               {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
-              <ToDestination destination={d.destination} className="max-w-full text-[11px] leading-tight" />
+              <ToDestination destination={d.destination} className="max-w-full text-nota leading-tight" />
             </span>
           ),
           // Sin `name`: el nombre sale del texto visible («30E a Penco Chico»), que

@@ -112,8 +112,8 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="top-[4%] max-h-[92dvh] max-w-md overflow-y-auto p-5 max-sm:w-[calc(100%-1rem)]">
-        <DialogTitle className="text-lg">Compartir</DialogTitle>
-        <DialogDescription className="mt-1.5 text-[13px] leading-snug">
+        <DialogTitle className="text-titulo leading-7">Compartir</DialogTitle>
+        <DialogDescription className="mt-1.5 text-cuerpo leading-snug">
           {url
             ? 'El enlace abre esta ficha en el visor. La imagen lleva la marca del visor y cita la fuente de cada dato.'
             : 'La imagen lleva la marca del visor y cita la fuente de cada dato.'}
@@ -121,10 +121,10 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
 
         {url && (
           <section aria-labelledby="share-link-heading" className="mt-4">
-            <h3 id="share-link-heading" className="text-[13px] font-semibold">
+            <h3 id="share-link-heading" className="text-cuerpo font-semibold">
               Enlace
             </h3>
-            <p className="mt-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 font-mono text-[12px]" data-share-link>
+            <p className="mt-1.5 truncate rounded-md border bg-muted/40 px-3 py-2 font-mono text-detalle" data-share-link>
               {card.link}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -142,7 +142,7 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
           </section>
         )}
 
-        <h3 className={url ? 'mt-4 border-t pt-3 text-[13px] font-semibold' : 'sr-only'}>Imagen para redes</h3>
+        <h3 className={url ? 'mt-4 border-t pt-3 text-cuerpo font-semibold' : 'sr-only'}>Imagen para redes</h3>
         <SegmentedControl
           label="Formato"
           variant="radio"
@@ -200,16 +200,16 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
 
         <div className="mt-4 border-t pt-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[13px] font-semibold">Texto alternativo</h3>
+            <h3 className="text-cuerpo font-semibold">Texto alternativo</h3>
             <Button type="button" size="sm" variant="ghost" onClick={() => void copyAlt()}>
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               {copied ? 'Copiado' : 'Copiar'}
             </Button>
           </div>
-          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+          <p className="mt-1 text-detalle leading-snug text-muted-foreground">
             Pégalo como descripción de la imagen al publicar, para quien usa lector de pantalla.
           </p>
-          <p className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-[13px] leading-relaxed">{alt}</p>
+          <p className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-cuerpo leading-relaxed">{alt}</p>
         </div>
       </DialogContent>
     </Dialog>

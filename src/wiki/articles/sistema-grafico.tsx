@@ -22,6 +22,7 @@ import {
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
   ArticleSummary,
@@ -165,6 +166,31 @@ const GROUP_LABEL: Record<PictogramGroup, string> = {
   dato: 'Estado del dato',
 };
 const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
+/** La escala de letras del visor, cada tamaño escrito en sí mismo. */
+function TypeScaleTable() {
+  return (
+    <ul className="divide-y rounded-md border bg-card">
+      {TYPE_SCALE.map((step) => (
+        <li key={step.role} className="flex items-baseline gap-3 px-3 py-2">
+          <span className="w-28 shrink-0 text-[12px] leading-snug tabular-nums text-muted-foreground">
+            <span className="block">{step.px} px</span>
+            <code className="block font-mono text-[11px]">text-{step.role}</code>
+          </span>
+          <span className="min-w-0">
+            <span
+              className={cn('block leading-tight', step.role === 'insignia' ? 'font-condensed font-bold' : 'font-medium')}
+              style={{ fontSize: step.px }}
+            >
+              {step.role === 'insignia' ? '30Q' : step.label}
+            </span>
+            <span className="block text-[12px] leading-snug text-muted-foreground">{step.use}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const TILE = 'flex flex-col items-center gap-1.5 rounded-md border bg-card px-2 py-3 text-center';
 
 function PictogramGrid() {
@@ -631,7 +657,11 @@ export default function SistemaGrafico() {
               </>,
             ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
-            ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
+            [
+              'Tamaños',
+              'Cinco tamaños de Inter con nombre, más la letra de la insignia (abajo). Cada texto dice su papel, no un número: dos cosas del mismo rango se ven iguales en todas las pantallas. Ningún texto bajo 11 px, salvo los créditos del mapa.',
+            ],
+            ['Grosores', '400 el texto, 500 filas y botones, 600 títulos y horas. El 700 solo en la letra de la insignia.'],
             [
               'Lectura (wiki)',
               'El texto de un artículo va a 16 px en el teléfono y 15 px en pantallas anchas, con interlínea amplia y renglones de hasta 760 px; títulos de sección a 20 px con filete. La ficha, las tablas y las notas siguen en 12 a 14 px.',
@@ -640,13 +670,14 @@ export default function SistemaGrafico() {
             ['Fechas', '«25 nov 2026» para leer; «28 feb» en rótulos cortos; «28-02-2027» en datos técnicos.'],
           ]}
         />
+        <TypeScaleTable />
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
-          <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
-          <div className="text-[14px]">
+          <div className="text-destacado font-semibold">Próximas pasadas</div>
+          <div className="text-cuerpo">
             <RouteBadge code="10A" color="#b10086" size="sm" /> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
           </div>
-          <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
+          <div className="text-detalle text-muted-foreground">Según horario · paradero P37477</div>
         </div>
       </Section>
 
@@ -814,7 +845,10 @@ export default function SistemaGrafico() {
             Un pictograma junto a su palabra es mudo para lectores de pantalla. Si va solo, lleva su nombre
             (<code className="font-mono">aria-label</code>).
           </li>
-          <li>Botones y filas que se tocan miden 40 px o más de alto en el teléfono.</li>
+          <li>
+            Todo lo que se toca tiene una zona de 44 × 44 px o más en una pantalla táctil, aunque el dibujo sea más
+            chico (una casilla, un interruptor, la × de una ficha). Los botones y las filas se dibujan de 40 px.
+          </li>
           <li>
             El Símbolo Internacional de Accesibilidad sale solo cuando la fuente en vivo marca el bus con
             acceso universal. Nunca en una estimación de horario, nunca por la marca o el modelo del bus.

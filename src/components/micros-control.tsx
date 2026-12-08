@@ -367,7 +367,7 @@ function GpsStatus({
             onClick={toggleDetail}
             aria-expanded={open}
             aria-controls={open ? detailId : undefined}
-            className="-mx-1 flex min-h-10 items-center gap-1 self-start rounded-md px-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
+            className="-mx-1 flex min-h-10 items-center gap-1 self-start rounded-md px-1 text-nota font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
           >
             <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} />
             Detalle por línea
@@ -395,7 +395,7 @@ function CompactGpsNotice({ gps, selectedRouteId }: { gps: GpsModeView; selected
     <p
       data-micros-status
       data-state="gps-compact"
-      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground"
+      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-nota leading-snug text-muted-foreground"
     >
       <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
       <span className="min-w-0">{text}</span>
@@ -411,7 +411,7 @@ function CompactScheduleNotice({ onRetry }: { onRetry?: () => void }) {
     <p
       data-micros-status
       data-state="schedule-compact"
-      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground"
+      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-nota leading-snug text-muted-foreground"
     >
       <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
       <span className="min-w-0">
@@ -514,7 +514,7 @@ export function MicrosControl({
       aria-label="Micros en el mapa"
       data-micros-control
       data-mode={mode}
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-[12px] md:w-80"
+      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-detalle md:w-80"
     >
       {/* En el teléfono 2 px de margen: con segmentos de 40 px la fila mide 50 px (G13 pide ≤ 52). */}
       <div className="p-0.5 md:p-1">
@@ -564,7 +564,7 @@ export function MicrosControl({
       {showStatus && mode !== 'off' && (
         <div
           id={statusId}
-          className="thin-scroll flex max-h-[45vh] flex-col gap-1.5 overflow-y-auto border-t px-2.5 py-2 text-[11px] text-muted-foreground"
+          className="thin-scroll flex max-h-[45vh] flex-col gap-1.5 overflow-y-auto border-t px-2.5 py-2 text-nota text-muted-foreground"
         >
           {mode === 'schedule' ? (
             <ScheduleStatus
@@ -591,7 +591,7 @@ export function MicrosControl({
           id={statusId}
           data-micros-status
           data-state="off"
-          className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground"
+          className="border-t px-2.5 py-1.5 text-nota text-muted-foreground"
         >
           Micros ocultas
         </p>

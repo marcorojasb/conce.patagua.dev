@@ -55,7 +55,7 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug text-muted-foreground">
+      <p className="text-detalle leading-snug text-muted-foreground">
         Diagnóstico de los datos que trae el visor: trazados, paraderos, horarios y
         cobertura de la simulación. Las alertas no siempre son errores: algunas marcan
         datos de la fuente aproximados que el visor corrige al cargar.
@@ -91,7 +91,7 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
 
       <div className="overflow-hidden rounded-md border">
         {visible.length === 0 ? (
-          <div className="p-3 text-[12px] text-muted-foreground">
+          <div className="p-3 text-detalle text-muted-foreground">
             Sin hallazgos para este filtro.
           </div>
         ) : (
@@ -139,10 +139,10 @@ function ProgramList({
   if (programs.length === 0) return null;
   return (
     <details className="rounded-md border">
-      <summary className="cursor-pointer rounded-md px-3 py-2 text-sm font-medium focus-ring">
+      <summary className="cursor-pointer rounded-md px-3 py-2 text-cuerpo leading-5 font-medium focus-ring">
         Programa a intervalo fijo · {programs.length} recorridos
       </summary>
-      <p className="border-t px-3 py-2 text-[11px] leading-snug text-muted-foreground">
+      <p className="border-t px-3 py-2 text-nota leading-snug text-muted-foreground">
         El GTFS reparte las salidas de estos recorridos a intervalo fijo de la primera a la última:
         es un programa, no un itinerario. «Pico» es cuántas micros pondría en ruta a la vez en día
         hábil.
@@ -154,7 +154,7 @@ function ProgramList({
               type="button"
               onClick={() => onSelectRoute(row.routeId)}
               aria-label={`Ver la ficha del recorrido ${row.code}`}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-nota text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring"
             >
               <RouteBadge
                 code={row.code}
@@ -215,10 +215,10 @@ function IssueRow({
         <Icon className={`mt-0.5 size-4 shrink-0 ${tone}`} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-medium">{issue.title}</span>
+            <span className="text-cuerpo leading-5 font-medium">{issue.title}</span>
             <StatusChip tone="muted">{CATEGORY_LABEL[issue.category]}</StatusChip>
           </div>
-          <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+          <div className="mt-0.5 text-nota leading-snug text-muted-foreground">
             {issue.detail}
           </div>
         </div>

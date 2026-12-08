@@ -43,8 +43,8 @@ function ExternalAnchor({ href, children }: { href: string; children: ReactNode 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="py-2">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-[13px] leading-snug">{children}</dd>
+      <dt className="text-nota text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-cuerpo leading-snug">{children}</dd>
     </div>
   );
 }
@@ -88,7 +88,7 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
           </Notice>
         )}
 
-        <p className="text-[13px] leading-snug">{project.summary}</p>
+        <p className="text-cuerpo leading-snug">{project.summary}</p>
 
         <dl className="divide-y border-y">
           <Fact label={FUTURE_BACKING_LABEL[project.backing]}>
@@ -115,7 +115,7 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
 
         <section aria-label="Fuentes">
           <SectionLabel aside={`Verificado el ${shortDate(project.checkedAt)}`}>Fuentes</SectionLabel>
-          <ul className="divide-y border-y text-[12px] leading-snug">
+          <ul className="divide-y border-y text-detalle leading-snug">
             {project.sources.map((source) => (
               <li key={source.href} className="flex items-baseline justify-between gap-3 py-1.5">
                 <ExternalAnchor href={source.href}>{source.label}</ExternalAnchor>

@@ -229,13 +229,13 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
           editar OSM directamente
         </a>
         . Los cambios se reflejan en la próxima sincronización (
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+        <code className="rounded bg-muted px-1 py-0.5 font-mono text-nota">
           npm run sync:all
         </code>
         ).
       </Notice>
 
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-nota text-muted-foreground">
         <a
           className="underline underline-offset-2 hover:text-foreground"
           href="https://github.com/marcorojasb/conce.patagua.dev"
@@ -257,7 +257,7 @@ function TermsOfUse() {
   return (
     <section aria-label="Condiciones de uso" data-terms-of-use>
       <SectionLabel>Condiciones de uso</SectionLabel>
-      <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-muted-foreground marker:text-muted-foreground/60">
+      <ul className="list-disc space-y-1.5 pl-4 text-cuerpo leading-snug text-muted-foreground marker:text-muted-foreground/60">
         <li>
           Las llegadas en vivo y las micros con GPS vienen de la app Transapp de la DTPR, una fuente no oficial: puede
           caerse o cambiar sin aviso.
@@ -287,12 +287,12 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
       <div className="space-y-2">
         {sources.map((s) => (
           <div key={s.title} className="rounded-md border bg-card p-2.5">
-            <div className="text-sm font-medium">{s.title}</div>
-            <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">{s.detail}</p>
+            <div className="text-cuerpo leading-5 font-medium">{s.title}</div>
+            <p className="mt-1 break-words text-detalle leading-snug text-muted-foreground">{s.detail}</p>
             {s.count && (
-              <div className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
+              <div className="mt-1.5 text-nota tabular-nums text-muted-foreground">{s.count}</div>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-nota">
               {s.link && (
                 <a
                   className="inline-flex items-center gap-1 text-foreground underline underline-offset-2 hover:opacity-80"

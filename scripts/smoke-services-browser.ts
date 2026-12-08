@@ -3907,13 +3907,33 @@ function smallText(page: Page): Promise<string[]> {
   );
 }
 
-step('T2 títulos de sección de 14 px, insignia chica de 13 px y contadores de 11 px', async () => {
+/**
+ * Textos a la vista con un tamaño fuera de la escala (src/lib/type-scale.ts):
+ * nota 11, detalle 12, cuerpo 13, destacado 15, título 18 e insignia 22. Fuera
+ * quedan la atribución del mapa (10 px), los campos de texto (16 px en el
+ * teléfono) y las cifras dentro de una marca del mapa.
+ */
+function offScaleText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const scale = new Set([11, 12, 13, 15, 18, 22]);
+    return [...document.body.querySelectorAll<HTMLElement>('*')].flatMap((el) => {
+      if (el.closest('.leaflet-control-attribution, .leaflet-marker-icon, input, textarea, [cmdk-input], .sr-only') || !el.checkVisibility()) return [];
+      const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      return ownText && !scale.has(size) ? [`${size} px «${el.textContent?.trim().slice(0, 30)}»`] : [];
+    });
+  });
+}
+
+step('T2 escala de letras: títulos de sección de 15 px, filas de 13, insignia chica de 13 y contadores de 11', async () => {
   await withSession({ url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page);
     const label = sheet.getByText('Sentidos', { exact: true });
     await visible(label, '"Sentidos" section label');
     const [labelSize, rowSize] = [await fontSize(label), await fontSize(sheet.locator('li').getByText('a Higueras', { exact: true }))];
-    if (labelSize !== 14 || labelSize < rowSize) fail(`Section label is ${labelSize} px; its row title "30Q a Higueras" is ${rowSize} px.`);
+    if (labelSize !== 15 || rowSize !== 13) fail(`Section label is ${labelSize} px; its row title "30Q a Higueras" is ${rowSize} px (expected 15 and 13).`);
+    const off = await offScaleText(page);
+    if (off.length > 0) fail(`Text off the type scale in the 30Q/E sheet: ${off.join(', ')}`);
     const aside = sheet.getByText(/^hoy, lunes$/).first();
     const asideStyle = await aside.evaluate((el) => {
       const s = getComputedStyle(el);
@@ -3940,12 +3960,16 @@ step('T2 títulos de sección de 14 px, insignia chica de 13 px y contadores de 
     }
     const small = await smallText(page);
     if (small.length > 0) fail(`Text under 11 px with the GPS detail open: ${small.join(', ')}`);
+    const off = await offScaleText(page);
+    if (off.length > 0) fail(`Text off the type scale with the GPS detail open: ${off.join(', ')}`);
   });
   await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
     await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
     const small = await smallText(page);
     if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
+    const off = await offScaleText(page);
+    if (off.length > 0) fail(`Text off the type scale in "Cerca de ti": ${off.join(', ')}`);
   });
 });
 
@@ -4356,6 +4380,78 @@ step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS
   }),
 );
 
+/**
+ * Lo tocable de menos de 44 × 44 px en un teléfono: el control mismo o su zona
+ * invisible (::after de index.css, que no cuenta si el control recorta lo que
+ * sobresale). Fuera: los enlaces dentro de un párrafo, la atribución y las
+ * marcas del mapa, y lo que está bajo la línea de flotación.
+ */
+function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const SEL =
+      'input:not([type=hidden]), select, textarea, button, a[href], [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=option], [role=menuitem], summary, label:has(> input)';
+    return [...document.querySelectorAll<HTMLElement>(SEL)].flatMap((el) => {
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return [];
+      if (el.closest('.leaflet-pane, .leaflet-control-attribution, .sr-only, [aria-hidden="true"], [inert], p')) return [];
+      if (el.parentElement?.closest(SEL)) return [];
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return [];
+      const cs = getComputedStyle(el);
+      let [w, h] = [r.width, r.height];
+      const after = getComputedStyle(el, '::after');
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible' && after.content !== 'none' && after.position === 'absolute') {
+        w = Math.max(w, parseFloat(after.width) || 0);
+        h = Math.max(h, parseFloat(after.height) || 0);
+      }
+      if (w >= 43.5 && h >= 43.5) return [];
+      const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 30);
+      return [`${el.tagName.toLowerCase()} «${name}» ${Math.round(w)}×${Math.round(h)}`];
+    });
+  });
+}
+
+step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (barra, buscador, fichas, planificador y capas)', async () => {
+  const found: string[] = [];
+  const check = async (page: Page, where: string) => {
+    for (const target of await smallTargets(page)) found.push(`${where}: ${target}`);
+  };
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.sidebarToggle }).tap();
+    await visible(page.getByRole('complementary', { name: UI.sidebar }), 'sidebar on the phone');
+    await check(page, 'barra');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const input = await openPalette(page);
+    await input.fill('30');
+    await visible(page.locator('[cmdk-item]').first(), 'palette results for "30"');
+    await check(page, 'buscador');
+  });
+  await withSession({ mobile: true, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
+    await visible(surface(page).first(), 'stop sheet');
+    await page.getByRole('button', { name: UI.expandPanel }).tap().catch(() => {});
+    await wait(600);
+    await check(page, 'paradero');
+  });
+  for (const tab of ['', '&tab=recorrido', '&tab=horarios']) {
+    await withSession({ mobile: true, url: `/?route=30QE${tab}` }, async ({ page }) => {
+      await visible(surface(page).first(), `route sheet ${tab || 'info'}`);
+      await page.getByRole('button', { name: UI.expandPanel }).tap().catch(() => {});
+      await wait(600);
+      await check(page, `línea${tab}`);
+    });
+  }
+  await withSession({ mobile: true, url: '/?panel=planificador&a=-36.82700,-73.03900&b=-36.78260,-73.10290' }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Recorridos que sirven"]').first(), 'planner results');
+    await check(page, 'planificador');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await page.getByRole('button', { name: new RegExp(`^${UI.layers}`) }).first().tap();
+    await wait(800);
+    await check(page, 'capas');
+  });
+  if (found.length > 0) fail(`Touch targets under 44 px on the phone:\n${found.join('\n')}`);
+});
+
 step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud, Educación y las terminales tienen ficha', async () => {
   await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -4465,7 +4561,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U7, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

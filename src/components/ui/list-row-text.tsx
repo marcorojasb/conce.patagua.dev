@@ -10,9 +10,9 @@ export function ListRowText({ title, children, wrap = false }: { title: ReactNod
   return (
     <div className="min-w-0 flex-1">
       {/* wrap: hasta dos renglones parejos (un título de texto, sin partes que se corten solas). */}
-      <div className={cn('text-sm font-medium leading-5', wrap ? 'line-clamp-2 break-words text-balance' : 'truncate')}>{title}</div>
+      <div className={cn('text-cuerpo font-medium leading-5', wrap ? 'line-clamp-2 break-words text-balance' : 'truncate')}>{title}</div>
       {children != null && (
-        <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 tabular-nums text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-1.5 text-detalle leading-4 tabular-nums text-muted-foreground">
           {children}
         </div>
       )}

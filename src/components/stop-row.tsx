@@ -47,7 +47,7 @@ export function StopLineBadges({ lines, max = 6, className }: { lines: readonly 
         <RouteBadge key={line.code} code={line.code} color={line.color} size="sm" />
       ))}
       {more > 0 && (
-        <span className="text-[11px] tabular-nums text-muted-foreground">
+        <span className="text-nota tabular-nums text-muted-foreground">
           +{more}
           <span className="sr-only"> {more === 1 ? 'línea' : 'líneas'} más</span>
         </span>
@@ -75,9 +75,9 @@ export function StopRowContent({
       <Pictogram kind={KIND_PICTOGRAM[kind]} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium leading-5">{name}</span>
+          <span className="block truncate text-cuerpo font-medium leading-5">{name}</span>
           {(code != null || meters != null) && (
-            <span className="block truncate text-[12px] leading-4 tabular-nums text-muted-foreground">
+            <span className="block truncate text-detalle leading-4 tabular-nums text-muted-foreground">
               {code && <span className="font-mono">{code}</span>}
               {code && meters != null && ' · '}
               {meters != null && walkLabel(meters)}
@@ -88,7 +88,7 @@ export function StopRowContent({
           (density === 'compact' ? (
             <StopLineBadges lines={lines} max={maxBadges} />
           ) : (
-            <span className="flex flex-col gap-1 text-[13px]">
+            <span className="flex flex-col gap-1 text-cuerpo">
               {lines.map((line) => (
                 <span key={line.code} className="flex min-w-0 items-center gap-2">
                   <LineLabel
@@ -100,7 +100,7 @@ export function StopRowContent({
                     size="sm"
                     className="flex-1"
                   />
-                  {line.arrival && <ArrivalTime {...line.arrival} className="text-[13px]" />}
+                  {line.arrival && <ArrivalTime {...line.arrival} className="text-cuerpo" />}
                 </span>
               ))}
             </span>
