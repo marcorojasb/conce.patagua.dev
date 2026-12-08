@@ -5,7 +5,7 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Info } from 'lucide-react';
+import { Accessibility, ArrowRight, Info } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
@@ -605,7 +605,9 @@ export default function SistemaGraficoInterfaz() {
             <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
               tarjeta o efectivo
             </StatusChip>
-            <StatusChip tone="dashed">No está en tu mapa</StatusChip>
+            <StatusChip tone="dashed" icon={<Accessibility />}>
+              Acceso limitado
+            </StatusChip>
           </Specimen>
 
           <Specimen

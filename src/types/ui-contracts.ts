@@ -436,7 +436,7 @@ export interface RouteDetailSheetProps {
   /** null = ambos sentidos (así se dibuja). */
   directionId: DirectionId | null;
   onDirectionChange: (directionId: DirectionId | null) => void;
-  /** Chapa "No está en tu mapa · Agregar" / "Fuera de horario". */
+  /** Botón «Agregar al mapa» / «Quitar del mapa» y chip «Fuera de horario ahora» si el filtro la oculta. */
   membership: { onMap: boolean; hiddenByFilter: boolean; onAdd: () => void; onRemove: () => void };
   onFocusRoute: () => void;
   onSelectStop: (id: string) => void;
