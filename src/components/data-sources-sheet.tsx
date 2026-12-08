@@ -264,8 +264,8 @@ function TermsOfUse() {
         </li>
         <li>
           Los horarios de las micros son el horario de servicio del GTFS de Transapp con la frecuencia del programa de 2025
-          de la DTPR (las líneas nuevas de 2026, sin frecuencia); en la 201, la lista de venta del operador (en festivo, la
-          del domingo), y en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
+          de la DTPR (las líneas nuevas de 2026, sin frecuencia), y en festivo, el del domingo, como los corre Transapp; en la
+          201, la lista de venta del operador (en festivo, la del domingo), y en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
           micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
         </li>
         <li>

@@ -73,7 +73,7 @@ export const DID_YOU_KNOW: readonly DidYouKnow[] = [
     slug: 'gtfs-gran-concepcion',
   },
   {
-    text: '… que los [buses rurales subsidiados] corren en los festivos como el día de la semana que es, al revés que la 201?',
+    text: '… que los [buses rurales subsidiados] corren en los festivos como el día de la semana que es, al revés que las micros, que van como el domingo?',
     slug: 'servicios-rurales-subsidiados',
   },
 ];

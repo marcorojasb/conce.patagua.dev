@@ -307,7 +307,7 @@ export default function GtfsGranConcepcion() {
             ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y.</>],
             ['Paraderos', 'Trae las 330 paradas que el visor sumaba a mano al GTFS de la DTPR tras comprobarlas con la fuente en vivo y el GPS de las micros. En 108 de 180 sentidos la lista de paraderos cambió.'],
             ['Destinos', 'A veces le pone a un sentido el letrero del otro (las 80 de regreso dicen «San Vicente» y terminan en Hualqui): donde el sentido termina en el mismo lugar que en la DTPR, el visor deja el destino de la DTPR.'],
-            ['Festivos', 'Según Transapp corren con el horario del domingo (calendar_dates). El visor todavía los muestra con el de su día de la semana, salvo la 201.'],
+            ['Festivos', 'Según Transapp corren con el horario del domingo (calendar_dates), y así los muestra el visor desde el 8-dic-2026: en «Ahora», el mapa, las fichas y las micros estimadas. Qué día es festivo lo dice la lista legal del visor, no la de Transapp (que no corre San Pedro y San Pablo al lunes ni trae Pueblos Indígenas). La 201 va con la lista del operador para los festivos; la 302 y la 304, que salen de la DTPR, con su día de la semana.'],
           ]}
         />
         <Sources>

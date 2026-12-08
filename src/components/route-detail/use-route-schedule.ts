@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { scheduleForRoute, type RouteScheduleData } from '@/components/route-detail/schedule-data';
+import { runsSundayOnHolidays } from '@/data/bus-feeds';
 import { holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
 import { loadHolidaySchedules, loadScheduleIndex, scheduleIndexWithHolidays } from '@/realtime/schedule-index';
 import type { Route, RouteSchedule } from '@/types/transport';
@@ -13,7 +14,11 @@ export type ScheduleState =
       data: RouteScheduleData | null;
       /** Lo que vale hoy y los días que la ficha mira desde hoy: en un feriado, la lista de los festivos (o el programa). */
       today: RouteScheduleData | null;
-      /** Hoy es feriado y el recorrido tiene lista del operador: va con la de los festivos o, sin ella, con el programa. */
+      /**
+       * Hoy es feriado y el recorrido no sale como su día: una línea de
+       * Transapp (el programa del domingo) o con lista del operador (la de los
+       * festivos o, sin ella, el programa).
+       */
       holidayToday: boolean;
     };
 
@@ -52,7 +57,7 @@ export function useRouteSchedule(route: Route, now: Date): ScheduleState {
     const holidayWeekdays = holidayKey ? holidayKey.split(',').map(Number) : [];
     const dated = scheduleIndexWithHolidays(indexes.index, indexes.holidaySchedules, holidayWeekdays);
     const today = dated === indexes.index ? data : scheduleForRoute(route, dated);
-    const holidayToday = holidayNow && (data?.operatorTimetables.length ?? 0) > 0;
+    const holidayToday = holidayNow && ((data?.operatorTimetables.length ?? 0) > 0 || runsSundayOnHolidays(route));
     return { status: 'ready', data, today, holidayToday };
   }, [failed, indexes, route, holidayKey, holidayNow]);
 }

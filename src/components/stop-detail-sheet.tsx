@@ -33,6 +33,7 @@ import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
+import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
@@ -481,21 +482,26 @@ function FrequencyBlock({
   // la lista): ese día la tira sale de las mismas fuentes que «Próximas
   // pasadas» y «Últimas de hoy», para no contradecirlas.
   const listed = operatorListRoutesAt(routes, stopId, day, holiday).map(routePillCode);
-  const fromSources = listed.length > 0 && !windows.loading && !windows.error;
+  // En festivo, las líneas de Transapp salen como el domingo y la 302 y la 304
+  // como su día: la tira también sale de las fuentes, recorrido por recorrido.
+  const sundayHoliday = holiday && routes.some((route) => runsSundayOnHolidays(route));
+  const bySource = listed.length > 0 || sundayHoliday;
+  const fromSources = bySource && !windows.loading && !windows.error;
   const stopWindows = windows.windows;
+  const programDay = sundayHoliday ? HOLIDAY_PROGRAM_DAY : day;
   const daySlice = useMemo(
     () =>
       fromSources
         ? serviceHoursOfDay({ stopId, routes, windows: stopWindows }, day, holiday)
-        : (hourly?.slice(day * 24, day * 24 + 24) ?? null),
-    [fromSources, stopId, routes, stopWindows, hourly, day, holiday],
+        : (hourly?.slice(programDay * 24, programDay * 24 + 24) ?? null),
+    [fromSources, stopId, routes, stopWindows, hourly, day, holiday, programDay],
   );
-  const waiting = loading || (listed.length > 0 && windows.loading);
+  const waiting = loading || (bySource && windows.loading);
 
   if (!waiting && !daySlice && !showEmpty) return null;
 
   const label = (
-    <SectionLabel aside={daySlice ? DAY_NAMES[day] : undefined}>
+    <SectionLabel aside={daySlice ? `${DAY_NAMES[day]}${holiday ? ' festivo' : ''}` : undefined}>
       Programa por hora
     </SectionLabel>
   );
