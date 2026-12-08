@@ -7,6 +7,8 @@
 //   GET /api/speeds          km/h y micros medidas por tramo en la última hora
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
+//   GET /api/detours         paraderos que una línea se está saltando hoy
+//                            según el GPS (desvíos), por línea y sentido
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -23,6 +25,13 @@ export type SpeedsError = 'unconfigured' | 'upstream';
 /** Segundos en la caché del Worker: el recolector cierra un ciclo cada 15 min. */
 const SPEEDS_SECONDS = 60;
 const SEGMENTS_SECONDS = 86_400;
+/** El recolector rehace los desvíos una vez por hora, después de guardar en su base. */
+const DETOURS_SECONDS = 300;
+/** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
+const DETOURS_STALE_MS = 3 * 3_600_000;
+// Código de una línea en el GTFS ("14ZU", "201", "B02").
+const ROUTE_CODE = /^[0-9A-Z-]{1,10}$/;
+const STOP_ID = /^[0-9A-Za-z_-]{1,24}$/;
 const TIMEOUT_MS = 5_000;
 // "<paradero>><paradero>", con el stop_id del GTFS.
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
@@ -212,6 +221,45 @@ export function readSegments(raw: unknown): SegmentsBody | null {
   return { version: raw.version, segments };
 }
 
+/** Un desvío de un sentido: los paraderos que se está saltando, desde cuándo y con cuántas micros. */
+export interface DetourItem {
+  /** Código de la línea en el GTFS. */
+  route: string;
+  directionId: 0 | 1;
+  /** stop_id del GTFS, en orden. */
+  stops: string[];
+  /** Micros distintas que se los saltaron después de la última que pasó. */
+  micros: number;
+  /** Desde cuándo lo ve el GPS (ISO). */
+  since: string;
+  lastJump: string;
+}
+
+export interface DetoursBody {
+  network: string;
+  generatedAt: string | null;
+  detours: DetourItem[];
+}
+
+/** Solo línea, sentido, paraderos, horas y cuántas micros: ni servicios internos ni metros del trazado. */
+export function readDetours(raw: unknown, now = Date.now()): DetoursBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.detours)) return null;
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const body: DetoursBody = { network: raw.network, generatedAt, detours: [] };
+  if (!generatedAt || now - Date.parse(generatedAt) > DETOURS_STALE_MS) return body;
+  for (const d of raw.detours) {
+    if (!isRecord(d) || typeof d.route !== 'string' || !ROUTE_CODE.test(d.route)) continue;
+    if (d.directionId !== 0 && d.directionId !== 1) continue;
+    const since = isoOrNull(d.since);
+    const lastJump = isoOrNull(d.lastJump);
+    if (!since || !lastJump || !Array.isArray(d.stops)) continue;
+    const stops = d.stops.filter((s): s is string => typeof s === 'string' && STOP_ID.test(s));
+    if (stops.length === 0 || count(d.micros) < 1) continue;
+    body.detours.push({ route: d.route, directionId: d.directionId, stops, micros: count(d.micros), since, lastJump });
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -237,5 +285,6 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
+    '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
   };
 }
