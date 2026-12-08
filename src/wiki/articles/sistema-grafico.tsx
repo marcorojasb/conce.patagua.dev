@@ -612,8 +612,8 @@ export default function SistemaGrafico() {
               'Código de línea',
               <>
                 <span className="font-condensed font-bold">Roboto Condensed</span> en 700, la letra de la insignia: 22 px en
-                la insignia y 13 px en la chica, la lengüeta de una micro en el mapa y el pin de un corredor. Donde se
-                escribe un código suelto (una tabla del wiki), la misma letra.
+                la insignia y 13 px en la chica, y la lengüeta de una micro en el mapa. Donde se escribe un código suelto
+                (una tabla del wiki), la misma letra.
               </>,
             ],
             [
