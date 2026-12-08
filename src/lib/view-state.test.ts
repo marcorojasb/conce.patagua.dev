@@ -458,6 +458,12 @@ describe('documentTitle', () => {
     expect(documentTitle(view({ selection: route30, panel: 'card' }), labels)).toBe(`Tarjeta BusApp · ${BASE_TITLE}`);
   });
 
+  it('la ficha de avisos que abre el chip del mapa es ?panel=avisos', () => {
+    const state = parseView('?panel=avisos', null);
+    expect(state.panel).toBe('notices');
+    expect(documentTitle(state, labels)).toBe(`Avisos de servicio · ${BASE_TITLE}`);
+  });
+
   it('sin superficie, o con una que todavía no tiene nombre (micros sin cargar), es el título base', () => {
     expect(documentTitle(parseView('', null), labels)).toBe(BASE_TITLE);
     expect(documentTitle(view({ selection: { ...route30, id: 'gtfs-route-1' } }), labels)).toBe(BASE_TITLE);

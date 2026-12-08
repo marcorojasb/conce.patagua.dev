@@ -4,7 +4,7 @@
 // queda montado y conserva lo escrito.
 
 import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
-import { BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
@@ -114,6 +114,13 @@ const TOOLS: Tool[] = [
     title: PANEL_LABELS.planner,
     detail: 'Qué micros van de A a B',
     Icon: RouteIcon,
+  },
+  {
+    panel: 'notices',
+    name: 'avisos desvio desvios corte cortes calle cortada no pasa',
+    title: PANEL_LABELS.notices,
+    detail: 'Desvíos que rigen hoy',
+    Icon: AlertTriangle,
   },
 ];
 const MAX_TOOL_QUERY = 3;

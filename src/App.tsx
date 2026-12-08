@@ -16,7 +16,7 @@ import { Sidebar } from '@/components/sidebar';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
-import { ServiceNoticeCards } from '@/components/service-notice';
+import { ServiceNoticeChip } from '@/components/service-notice';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
@@ -272,6 +272,7 @@ export default function App() {
   const onToggleTool = useCallback((tool: ToolId) => togglePanel(tool), [togglePanel]);
   const onOpenPlanner = useCallback(() => openPanel('planner'), [openPanel]);
   const onOpenSources = useCallback(() => openPanel('sources'), [openPanel]);
+  const onOpenNotices = useCallback(() => openPanel('notices'), [openPanel]);
   const onRecenter = useCallback(
     () => flyMapTo({ kind: 'point', lat: CONCE_CENTER.lat, lng: CONCE_CENTER.lng, zoom: 12 }),
     [],
@@ -368,7 +369,8 @@ export default function App() {
     [hasPlannerPoints, panel, onOpenPlanner, onClearPlannerPoints],
   );
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
-  const showWelcome = welcome.visible && !overlay && (welcome.requested || !surfaceOpen);
+  // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
+  const showWelcome = welcome.visible && !overlay && (welcome.requested || (!surfaceOpen && !locationOn));
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
@@ -494,10 +496,10 @@ export default function App() {
                 onDismissNotice={notices.dismiss}
               />
             </OverlayItem>
-            {/* Desvíos vigentes (src/data/service-notices.ts); en el teléfono con una ficha abierta, en la ficha. */}
-            {!(surfaceOpen && !isDesktop) && (
+            {/* Desvíos vigentes: un chip que abre su ficha (antes, tarjetas que tapaban el mapa). En el teléfono con una ficha abierta, en la ficha. */}
+            {!(surfaceOpen && !isDesktop) && panel !== 'notices' && (
               <OverlayItem>
-                <ServiceNoticeCards onSelectRoute={onSelectRouteFromList} onSelectStop={onSelectStopFromList} />
+                <ServiceNoticeChip onOpen={onOpenNotices} />
               </OverlayItem>
             )}
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
