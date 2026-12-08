@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { GTFS_STOPS } from '@/data/gtfs-stops';
+import { GTFS_STOPS as SOURCE_STOPS } from '@/data/gtfs-stops.generated';
 import { tidyStopName } from '@/lib/stop-name';
 
 describe('tidyStopName', () => {
@@ -78,12 +80,20 @@ describe('tidyStopName', () => {
     expect(tidyStopName('Calle A esq Calle D')).toBe('Calle A esq. Calle D');
   });
 
-  it('O’Higgins, el Biobío y los puntos de paso', () => {
+  it('O’Higgins y el Biobío', () => {
     expect(tidyStopName('O`Higgins esq San Carlos')).toBe('O’Higgins esq. San Carlos');
     expect(tidyStopName('Avenida O Higgins 6039')).toBe('Avenida O’Higgins 6039');
     expect(tidyStopName("O'higgins Esq. Lincoyan")).toBe('O’Higgins esq. Lincoyán');
     expect(tidyStopName('Av. Venus esq Bio Bio Norte')).toBe('Av. Venus esq. Biobío Norte');
-    expect(tidyStopName('Ruta de la Madera - Parada ficticia 1')).toBe('Ruta de la Madera - Punto de paso 1');
-    expect(tidyStopName('Parada Ficticia Museo')).toBe('Punto de paso Museo');
+  });
+});
+
+describe('paraderos de la interfaz', () => {
+  it('deja fuera las «Parada ficticia» del GTFS (puntos de paso del horario)', () => {
+    const timingPoints = SOURCE_STOPS.filter((stop) => /parada ficticia/i.test(stop.name ?? ''));
+    expect(timingPoints.length).toBeGreaterThan(0);
+    const shown = new Set(GTFS_STOPS.map((stop) => stop.id));
+    for (const stop of timingPoints) expect(shown.has(stop.id)).toBe(false);
+    expect(GTFS_STOPS.length).toBe(SOURCE_STOPS.length - timingPoints.length);
   });
 });

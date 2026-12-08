@@ -24,8 +24,8 @@
 //   en castellano («Concepcion», «Maipu», «Estacion»). Una palabra que no
 //   está en la lista queda como viene: no se adivina.
 // - Erratas comprobadas una por una («Rodriguezz», «TERMINAR RURAL»,
-//   «Treinte De Octubre») y «Parada ficticia» (un punto de paso del horario,
-//   no un paradero) como «Punto de paso».
+//   «Treinte De Octubre»). Las «Parada ficticia» (puntos de paso del
+//   horario, no paraderos) no llegan aquí: gtfs-stops.ts las deja fuera.
 
 /** Siglas que siguen en mayúsculas. */
 const ACRONYMS = new Set(['JJVV', 'CESFAM', 'CECOF', 'UDLA', 'UNAB', 'YMCA']);
@@ -302,14 +302,13 @@ const WORDS: Record<string, string> = {
 /**
  * Frases que se escriben de otra forma: el río y la región («Bio Bio»),
  * O’Higgins (con apóstrofo tipográfico, como en el resto del visor, venga
- * como «O Higgins», «O`Higgins» u «Ohiggins») y la parada «ficticia».
+ * como «O Higgins», «O`Higgins» u «Ohiggins»).
  */
 const PHRASE_FIX: Record<string, string> = {
   'bio bio': 'Biobío',
   'bío bío': 'Biobío',
   'bío bio': 'Biobío',
   'bio bío': 'Biobío',
-  'parada ficticia': 'Punto de paso',
 };
-const PHRASES = /\bB[ií]o B[ií]o\b|\bParada Ficticia\b|\bO ?[`'’´]? ?Higgins\b/giu;
+const PHRASES = /\bB[ií]o B[ií]o\b|\bO ?[`'’´]? ?Higgins\b/giu;
 

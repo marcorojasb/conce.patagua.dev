@@ -40,7 +40,9 @@ describe('findStop', () => {
   });
 
   it('todos los paraderos del GTFS tienen recorrido, también los que solo tiene la 201-AU (Los Pinares)', () => {
-    expect(GTFS_STOPS.filter((p) => !STOPS.some((s) => s.id === p.id)).map((p) => p.sourceId)).toEqual([]);
+    // Menos las «Parada ficticia» (puntos de paso del horario), que gtfs-stops.ts deja fuera.
+    const missing = GTFS_STOPS.filter((p) => !STOPS.some((s) => s.id === p.id));
+    expect(missing.filter((p) => !/parada ficticia/i.test(p.name ?? '')).map((p) => p.sourceId)).toEqual([]);
     expect(findStop('gtfs-stop-20307')?.routes).toEqual(['gtfs-route-949']);
     // El buscador (command-palette) busca en STOPS: antes «los pinares» no daba nada.
     expect(searchStops(STOPS, 'los pinares').map((s) => s.id)).toContain('gtfs-stop-20307');
