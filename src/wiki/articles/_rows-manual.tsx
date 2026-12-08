@@ -5,11 +5,13 @@
 
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { AccessSymbol } from '@/components/access-symbol';
 import { MicroPictogram } from '@/components/brand/pictogram';
 import { LineLabel, LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow, type StopLine } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
+import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
 import { cn } from '@/lib/utils';
 import { DataTable, KeyValueList, Section } from './_components';
@@ -81,7 +83,7 @@ export function RowsSection() {
           ],
           [
             '4. A la derecha',
-            'La llegada (en vivo en verde; sin GPS, con «~» delante), una hora o el chevron si abre algo.',
+            'El estado y el chevron si abre algo. Si la fila dice cuándo pasa una micro, es una fila con hora (abajo).',
           ],
         ]}
       />
@@ -132,12 +134,6 @@ export function RowsSection() {
             />
           </List>
         </Sample>
-        <Sample label="Con tiempo real o con horario: las llegadas y las próximas pasadas del paradero. En vivo en verde; sin GPS, con «~».">
-          <List lines>
-            <LineRow code="10A" color="#b10086" destination="Centinela" livery={['Vía', 'Láctea']} detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
-            <LineRow code="30Q" color="#0d7215" destination="Penco Chico" livery={['Ruta', 'Las Playas']} detail="estimada por la fuente" arrival={{ minutes: 7, live: false }} />
-          </List>
-        </Sample>
         <Sample label="Sin sentido, con el nombre de la línea: recorridos cerca de un lugar.">
           <List lines>
             <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" livery={['Vía', 'Láctea']} detail={<Detail>Micro · 120 m</Detail>} onClick={() => {}} />
@@ -149,6 +145,119 @@ export function RowsSection() {
         </Sample>
         <Sample label="Solo el código: un sentido dentro de la ficha de su propia línea (Recorrido, Horarios), donde la cabecera ya la nombra." className="space-y-2 py-2.5">
           <LineLabel code="24M" color="#0071ca" destination="Los Fresnos" className="text-sm font-medium" />
+        </Sample>
+      </div>
+
+      <h3 className="pt-2 text-[14px] font-semibold">Fila con hora</h3>
+      <p>
+        Las llegadas en vivo, las próximas pasadas y las últimas de hoy del paradero dicen cuándo pasa cada línea. La
+        insignia con nombre ocupa hasta 8,5 rem de una ficha de ~21 rem: con la hora y lo que la sigue en una
+        tercera columna, el destino y el detalle quedaban en ~5 rem y se partían en cuatro o cinco renglones. Por eso
+        esta fila va en dos pisos.
+      </p>
+      <KeyValueList
+        items={[
+          ['1. Arriba', 'Lo que se busca de un vistazo: la insignia, «a destino» (hasta dos renglones antes de cortarse) y la hora a la derecha.'],
+          [
+            '2. La hora',
+            'En vivo, en verde; sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
+          ],
+          [
+            '3. Símbolos de la micro',
+            'Acceso universal y eléctrica, junto a la hora de esa micro: son de la micro, no de la línea (igual en «luego», Cerca de ti y la isla del paradero seguido). Nunca en una hora del horario.',
+          ],
+          [
+            '4. Abajo',
+            'A todo el ancho de la fila, a 12 px y en gris: el detalle (estimado sin GPS, en cabecera, distancia y patente, de dónde sale) y, a la derecha, lo que sigue a la hora («luego 8 y 15 min», «en 12 min»). Cada dato entero: si no caben, baja el que sigue, nunca una cifra lejos de su unidad. Sin detalle, lo que sigue a la hora va justo bajo ella.',
+          ],
+          [
+            '5. Tocarla',
+            'Una llegada con GPS que el mapa dibuja es un botón: el mapa va a esa micro, la dibuja destacada encima de las demás y abre su globo (en el teléfono la hoja baja a la mitad si tapaba el mapa). Las estimadas sin GPS y las del horario no se tocan: no hay una micro que mostrar.',
+          ],
+        ]}
+      />
+      <div className="grid gap-2">
+        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde; sin GPS, con «~»; en la cabecera, la hora de salida.">
+          <List lines>
+            <LineRow
+              code="24T"
+              color="#9f2a24"
+              destination="Los Fresnos"
+              livery={['San', 'Remo']}
+              detail="a 155 m hace 40 s · patente PRUE20"
+              arrival={{ minutes: 0, live: true }}
+              timeNote="luego 8 y 15 min"
+            />
+            <LineRow
+              code="42F"
+              color="#ce5504"
+              destination="Prat con Freire"
+              livery={['Hualpencillo']}
+              marks={<AccessSymbol />}
+              detail="a 1,2 km · patente PRUE21"
+              arrival={{ minutes: 2, live: true }}
+              timeNote="luego 26 min"
+            />
+            <LineRow
+              code="10L"
+              color="#7e22ce"
+              destination="Los Bloques"
+              livery={['Vía', 'Láctea']}
+              detail={
+                <>
+                  <StatusChip tone="estimate">estimado, sin GPS</StatusChip>
+                  <span>a 919 m · patente PRUE30</span>
+                </>
+              }
+              arrival={{ minutes: 5, live: false }}
+            />
+            <LineRow
+              code="90Y"
+              color="#9f2a24"
+              destination="Los Queules"
+              livery={['Nueva', 'Sol Yet']}
+              detail={
+                <>
+                  <StatusChip tone="muted">en cabecera</StatusChip>
+                  <span>a 2,2 km · patente PRUE40</span>
+                </>
+              }
+              arrival={{ minutes: 8, live: true, label: 'sale 12:20' }}
+              timeNote="luego sale 12:40"
+            />
+          </List>
+        </Sample>
+        <Sample label="Próximas pasadas y últimas de hoy (horario): la hora, o cada cuánto pasa dentro de una ventana del programa.">
+          <List lines>
+            <LineRow
+              code="10N"
+              color="#b10086"
+              destination="Los Bloques"
+              livery={['Vía', 'Láctea']}
+              time={<span className="text-sm font-semibold tabular-nums">cada ~5 min</span>}
+            />
+            <LineRow
+              code="201"
+              color="#0f766e"
+              destination="Santa Juana"
+              livery={['Santa', 'Juana']}
+              detail="sale de Concepción 21:40"
+              time={
+                <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
+                  <span className="text-[12px] font-normal text-muted-foreground">aprox. </span>22:05
+                </span>
+              }
+              timeNote="en 12 min"
+            />
+            <LineRow
+              code="63I"
+              color="#15803d"
+              destination="Recodo"
+              livery={['Rengo', 'Lientur']}
+              time={<span className="text-sm font-semibold tabular-nums">22:22</span>}
+              timeNote="en 2 min"
+            />
+          </List>
         </Sample>
       </div>
 
@@ -248,7 +357,7 @@ export function RowsSection() {
       <div className="dark rounded-md border bg-background px-3 py-1 text-foreground">
         <List>
           <StopRow name="Av. Collao esq Chiloé" code="37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
-          <LineRow code="10A" color="#b10086" destination="Centinela" livery={['Vía', 'Láctea']} detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
+          <LineRow code="10A" color="#b10086" destination="Centinela" livery={['Vía', 'Láctea']} detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} timeNote="luego 9 min" />
         </List>
       </div>
       <p className={CAPTION}>Las mismas filas en el tema oscuro.</p>
@@ -258,7 +367,7 @@ export function RowsSection() {
         {[
           [
             'Ficha del paradero',
-            'Recorridos que pasan: línea con nombre y sentido (o «termina aquí»), tipo (u operador, si no es el nombre) y chevron. Llegadas en vivo, próximas pasadas y últimas de hoy: línea con nombre y sentido, detalle y la hora a la derecha.',
+            'Recorridos que pasan: línea con nombre y sentido (o «termina aquí»), tipo (u operador, si no es el nombre) y chevron. Llegadas en vivo, próximas pasadas y últimas de hoy: fila con hora, en dos pisos (insignia, sentido y hora arriba; el detalle y lo que sigue a la hora abajo, a todo el ancho).',
           ],
           [
             'Ficha del recorrido',

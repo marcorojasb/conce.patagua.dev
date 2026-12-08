@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
-import { ArrivalTime, LineRow } from '@/components/line-row';
+import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -34,7 +34,10 @@ import {
   type LiveDirection,
   type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
-import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
+import { stopArrivalVehicleId, stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
+import { focusVehicleOnMap } from '@/realtime/vehicle-focus';
+import { useSheet } from '@/components/sheet-context';
+import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { routeLiveryName } from '@/lib/route-labels';
@@ -53,6 +56,30 @@ interface Props {
 const NEUTRAL_COLOR = '#71717a';
 /** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
 const LATER_SHOWN = 2;
+/** Lo que tarda la hoja del teléfono en bajar (duration-300 de FloatingInfoPanel): el mapa se mide al final. */
+const SHEET_SETTLE_MS = 320;
+/** Aire bajo la fila tocada al dejarla a la vista: el degradado del borde de la ficha (scroll-fade-y). */
+const ROW_MARGIN_PX = 28;
+
+/**
+ * La fila tocada sigue a la vista cuando la hoja baja a la mitad. Solo se
+ * corre el viewport de la ficha: scrollIntoView movería también los ancestros
+ * con overflow oculto (la hoja, el mapa).
+ */
+function keepRowInView(row: HTMLElement): void {
+  const viewport = row.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+  if (!viewport) return;
+  const box = row.getBoundingClientRect();
+  const view = viewport.getBoundingClientRect();
+  const delta =
+    box.bottom > view.bottom - ROW_MARGIN_PX
+      ? box.bottom - view.bottom + ROW_MARGIN_PX
+      : box.top < view.top + ROW_MARGIN_PX
+        ? box.top - view.top - ROW_MARGIN_PX
+        : 0;
+  if (delta === 0) return;
+  viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth' });
+}
 
 function formatDistance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
@@ -121,6 +148,33 @@ function TrackedLiveArrivals({
   // regla del mapa; pasado eso la lista las sigue mostrando, el mapa no.
   const onMap = stopGpsOnMap(view);
   const withPosition = onMap?.arrivals.length ?? 0;
+  // Tocar una de esas micros lleva el mapa a ella y abre su globo (en modo
+  // GPS: si no, lo prende). En el teléfono la hoja baja a la mitad si tapaba
+  // el mapa; el mapa la encuadra en lo que queda a la vista.
+  const sheet = useSheet();
+  const showOnMap = (arrival: LiveArrival, match: LiveServiceMatch | undefined) => {
+    if (!onMap || !match || !arrival.realtime || !arrival.position) return undefined;
+    const { position } = arrival;
+    return (event: MouseEvent<HTMLButtonElement>) => {
+      const row = event.currentTarget;
+      if (micros !== 'gps') onShowGpsOnMap();
+      const request = {
+        id: stopArrivalVehicleId(arrival, match),
+        plate: arrival.plate,
+        lat: position.lat,
+        lng: position.lng,
+        touch: matchesMedia('(pointer: coarse)'),
+      };
+      if (!sheet.lower()) {
+        focusVehicleOnMap(request);
+        return;
+      }
+      window.setTimeout(() => {
+        keepRowInView(row);
+        focusVehicleOnMap(request);
+      }, SHEET_SETTLE_MS);
+    };
+  };
 
   return (
     <section aria-label="Llegadas en vivo" data-live-state={view.kind} data-offline={offline || undefined}>
@@ -157,6 +211,7 @@ function TrackedLiveArrivals({
                 key={`${group.next.route}-${group.next.direction ?? ''}`}
                 group={group}
                 match={services.get(group.next.route)}
+                onShowOnMap={showOnMap(group.next, services.get(group.next.route))}
                 now={now}
                 fetchedAt={view.fetchedAt}
                 stale={view.kind === 'stale' || offline}
@@ -192,7 +247,8 @@ function TrackedLiveArrivals({
               <MapPinned className="mt-px size-3.5 shrink-0 text-live" aria-hidden />
               El mapa dibuja {withPosition === 1 ? 'esta micro' : `estas ${withPosition} micros`} con su
               posición GPS (cuadradas,{' '}
-              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).
+              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).{' '}
+              {withPosition === 1 ? 'Tócala para verla en el mapa.' : 'Toca una para verla en el mapa.'}
             </p>
           ) : (
             <Button
@@ -288,18 +344,22 @@ function TrackedLiveArrivals({
 }
 
 /**
- * La próxima micro de una línea y sentido, con su distancia y patente, y a la
- * derecha sus minutos y, debajo, los de las que la siguen.
+ * La próxima micro de una línea y sentido: arriba la insignia, el destino y
+ * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
+ * que la siguen (fila con hora, line-row.tsx).
  */
 function ArrivalRow({
   group,
   match,
+  onShowOnMap,
   now,
   fetchedAt,
   stale,
 }: {
   group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
+  /** Solo las que el mapa dibuja en modo GPS: tocarla lleva el mapa a ella. */
+  onShowOnMap: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   now: number;
   /** Consulta del dato: una micro que la fuente ya no anuncia es de antes. */
   fetchedAt: number | null;
@@ -312,16 +372,17 @@ function ArrivalRow({
   const departure = departureLabel(arrival, now);
   // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
   // distancia es de la última vez que la anunció y se dice de cuándo.
-  // Sin cortar «a 155 m» ni «hace 40 s»: la cifra no queda lejos de su unidad.
-  const keep = (text: string) => text.replace(/ /g, '\u00a0');
-  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${keep(formatAge(now - arrival.seenAt))}` : '';
+  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
+  // Cada dato entero en su renglón: «a 155 m hace 40 s» y «patente FXVS87»
+  // bajan juntos si no caben, nunca la cifra lejos de su unidad.
   const details = [
-    arrival.distanceM != null ? `${keep(`a ${formatDistance(arrival.distanceM)}`)}${distanceAge}` : null,
+    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}${distanceAge}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
-  ].filter(Boolean);
+  ].filter((text): text is string => text != null);
   const destination = match?.direction.destination;
   return (
     <LineRow
+      onClick={onShowOnMap}
       code={liveServiceLabel(arrival.route, match)}
       color={match?.route.color ?? NEUTRAL_COLOR}
       destination={destination}
@@ -336,9 +397,8 @@ function ArrivalRow({
         ) : undefined
       }
       detail={
-        // Sin GPS va primero y nunca se corta: es lo que distingue la fila. La
-        // patente puede bajar a otra línea, pero no se pierde en pantallas angostas.
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        // Sin GPS va primero: es lo que distingue la fila.
+        <>
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
           {departure && (
             <StatusChip
@@ -348,18 +408,20 @@ function ArrivalRow({
               en cabecera
             </StatusChip>
           )}
-          <span>{details.length > 0 ? details.join(' · ') : 'sin distancia informada'}</span>
-        </span>
+          {details.length > 0 ? (
+            details.map((text, i) => (
+              <span key={text} className="whitespace-nowrap">
+                {text}
+                {i < details.length - 1 && ' ·'}
+              </span>
+            ))
+          ) : (
+            <span>sin distancia informada</span>
+          )}
+        </>
       }
-      arrival={group.later.length === 0 ? { minutes, live: arrival.realtime, stale, label: departure ?? undefined } : undefined}
-      trailing={
-        group.later.length > 0 ? (
-          <div className="max-w-[7.5rem] shrink-0 text-right">
-            <ArrivalTime minutes={minutes} live={arrival.realtime} stale={stale} label={departure ?? undefined} className="block text-[15px]" />
-            <LaterPasses later={group.later} now={now} />
-          </div>
-        ) : undefined
-      }
+      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
+      timeNote={group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
@@ -380,7 +442,7 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
     return { arrival, departure, minutes: departure == null && minutes > 0 ? minutes : null };
   });
   return (
-    <div className="text-[11px] leading-snug tabular-nums text-muted-foreground" data-later-passes>
+    <span className="whitespace-nowrap" data-later-passes>
       luego{' '}
         {passes.map(({ arrival, departure, minutes }, i) => {
           const next = passes[i + 1];
@@ -412,7 +474,7 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
             </span>
           );
         })}
-    </div>
+    </span>
   );
 }
 

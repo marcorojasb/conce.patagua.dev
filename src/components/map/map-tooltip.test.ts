@@ -148,6 +148,54 @@ describe('globo de una micro que cambia con un dedo apoyado encima', () => {
   });
 });
 
+describe('globo de una micro pedida desde la ficha del paradero', () => {
+  function fromSheet() {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    initMapTooltip(map);
+    const pointer = () => {
+      const e = new Event('pointerdown', { bubbles: true });
+      Object.defineProperty(e, 'pointerType', { value: 'touch' });
+      container.dispatchEvent(e);
+    };
+    const globe = () => container.querySelector('.map-tooltip-wrap')?.textContent ?? null;
+    return { map, pointer, globe };
+  }
+  const bus = (code: string): MapTooltipContent => ({ primary: `${code} a Lomas-Mall`, middle: { text: 'GPS hace 10 s' } });
+
+  // El toque fue en la ficha, no en el mapa: sin `touch` el globo seguiría las
+  // reglas del mouse y el clic de ese toque no lo dejaría abierto.
+  it('con el dedo queda abierto hasta tocar otro lugar del mapa, y avisa al cerrarse', () => {
+    const { map, pointer, globe } = fromSheet();
+    const closed = vi.fn();
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74', touch: true, onClose: closed });
+    expect(document.querySelector('.map-tooltip-wrap')!.classList.contains('is-tappable')).toBe(true);
+    // Volver a abrir el globo de la misma micro (tocándola en el mapa) no lo cuenta como cierre.
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74' });
+    expect(closed).not.toHaveBeenCalled();
+    pointer();
+    map.fire('preclick', { latlng: L.latLng(-36.83, -73.06) });
+    expect(globe()).toBeNull();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('pasar a otra micro también cierra el de la pedida', () => {
+    const { map, globe } = fromSheet();
+    const closed = vi.fn();
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74', touch: false, onClose: closed });
+    showMapTooltip(map, [-36.82, -73.05], bus('401'), 'vehicle', { key: '401:R#ABCD12' });
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(globe()).toContain('401');
+    hideMapTooltip(map);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('globo compartido con el mouse', () => {
   it('se abre al pasar y se cierra al salir', () => {
     const { layer, globe } = setup();
