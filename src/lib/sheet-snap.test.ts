@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextSnap, shownSnap, SNAP_DRAG_PX, toggleSnap } from './sheet-snap';
+import { COMPACT_ENTER_PX, COMPACT_EXIT_PX, nextCompact, nextSnap, shownSnap, SNAP_DRAG_PX, toggleSnap } from './sheet-snap';
 
 describe('nextSnap', () => {
   it('subir avanza una altura y se queda en la completa', () => {
@@ -47,5 +47,22 @@ describe('toggleSnap', () => {
     expect(toggleSnap('peek')).toBe('half');
     expect(toggleSnap('half')).toBe('full');
     expect(toggleSnap('full')).toBe('half');
+  });
+});
+
+describe('nextCompact', () => {
+  it('se encoge al bajar y se abre solo al volver arriba', () => {
+    expect(nextCompact(false, COMPACT_ENTER_PX, 600, 90)).toBe(false);
+    expect(nextCompact(false, COMPACT_ENTER_PX + 1, 600, 90)).toBe(true);
+    // Entre los dos umbrales se queda como estaba: no tiembla.
+    expect(nextCompact(true, 12, 510, 90)).toBe(true);
+    expect(nextCompact(false, 12, 600, 90)).toBe(false);
+    expect(nextCompact(true, COMPACT_EXIT_PX, 510, 90)).toBe(false);
+  });
+
+  it('no se encoge si sin las acciones ya no queda qué bajar', () => {
+    // 100 px para bajar y 90 de cabecera: encogida quedarían 10 y se abriría sola.
+    expect(nextCompact(false, 60, 100, 90)).toBe(false);
+    expect(nextCompact(false, 60, 90 + COMPACT_ENTER_PX + 1, 90)).toBe(true);
   });
 });

@@ -1,14 +1,15 @@
-// Ficha de un tramo futuro (src/data/future-projects.ts): lo primero que dice
-// es que todavía no existe y de dónde sale el dibujo; después el acto o
-// documento oficial que lo hace entrar a la capa, lo que viene, quién lo
-// anuncia y las fuentes con su fecha, para que cada dato se pueda revisar.
+// Ficha de un tramo futuro (src/data/future-projects.ts): lo primero que dice,
+// en una línea, es que todavía no existe; después el acto o documento oficial
+// que lo hace entrar a la capa, lo que viene y quién lo anuncia. Qué tan fiel
+// es el dibujo y las fuentes con su fecha van al pie, en «Sobre estos datos».
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, Crosshair, ExternalLink, Milestone } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Milestone } from 'lucide-react';
+import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
-import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { FUTURE_BACKING_LABEL, FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
@@ -59,22 +60,16 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
       title={project.title}
       eyebrow={PROJECT_EYEBROW}
       description={project.statusLabel}
+      headerTools={<WikiLinkButton kind="project" projectId={project.id} iconOnly />}
       actions={
-        <div className="flex flex-wrap gap-1.5">
-          <WikiLinkButton kind="project" projectId={project.id} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-        </div>
+        <SheetActions>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <div data-future-project={project.id} className="space-y-4">
         <Notice>
           <p className="font-medium text-foreground">Todavía no existe.</p>
-          <p className="mt-1">
-            {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionNote}
-          </p>
         </Notice>
 
         {traceError && (
@@ -113,19 +108,15 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
           <Fact label="Organismo">{project.agency}</Fact>
         </dl>
 
-        <section aria-label="Fuentes">
-          <SectionLabel aside={`Verificado el ${shortDate(project.checkedAt)}`}>Fuentes</SectionLabel>
-          <ul className="divide-y border-y text-detalle leading-snug">
-            {project.sources.map((source) => (
-              <li key={source.href} className="flex items-baseline justify-between gap-3 py-1.5">
-                <ExternalAnchor href={source.href}>{source.label}</ExternalAnchor>
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {source.accessed ? `consultada el ${shortDate(source.date)}` : shortDate(source.date)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <AboutDataFold source={[FUTURE_PRECISION_LABEL[project.precision], `verificado el ${shortDate(project.checkedAt)}`]}>
+          <p>{project.precisionNote}</p>
+          <SourceList
+            items={project.sources.map((source) => ({
+              ...source,
+              aside: source.accessed ? `consultada el ${shortDate(source.date)}` : shortDate(source.date),
+            }))}
+          />
+        </AboutDataFold>
       </div>
     </FloatingInfoPanel>
   );

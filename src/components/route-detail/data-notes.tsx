@@ -1,7 +1,6 @@
-import { AlertTriangle, ExternalLink } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { AboutDataFold, SourceLink } from '@/components/about-data-fold';
 import { Button } from '@/components/ui/button';
-import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { Notice } from '@/components/ui/notice';
 import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
@@ -51,19 +50,6 @@ export function ScheduleError({ retry }: { retry: () => void }) {
   );
 }
 
-// En línea y no inline-flex: un rótulo largo se corta como el texto y el ícono sigue a la última palabra.
-const linkClass = 'underline underline-offset-2 hover:text-foreground';
-
-function SourceLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
-      {children}
-      <ExternalLink className="ml-0.5 inline size-3 -translate-y-px" aria-hidden />
-      <span className="sr-only"> (abre en otra pestaña)</span>
-    </a>
-  );
-}
-
 /**
  * De dónde salen el trazado, los paraderos y los horarios de la ficha, en un
  * solo desplegable al pie. El resumen, siempre a la vista, nombra la fuente y
@@ -95,25 +81,7 @@ export function AboutData({
             </p>
           ),
         };
-  return (
-    <details className="group border-t pt-3 text-detalle leading-snug text-muted-foreground" data-about-data>
-      <DisclosureSummary>
-        <span className="min-w-0">
-          <span className="block font-medium text-foreground">Sobre estos datos</span>
-          {/* Cada tramo entero en su línea: una fecha no se corta en el guion. */}
-          <span className="block">
-            {note.source.map((part, i) => (
-              <Fragment key={part}>
-                {i > 0 && ' · '}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
-          </span>
-        </span>
-      </DisclosureSummary>
-      <div className="mt-2 space-y-1.5 pl-5">{note.body}</div>
-    </details>
-  );
+  return <AboutDataFold source={note.source}>{note.body}</AboutDataFold>;
 }
 
 function gtfsNote(

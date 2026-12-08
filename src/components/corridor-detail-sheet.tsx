@@ -1,16 +1,19 @@
-// Ficha de un corredor interurbano sin GTFS (Florida, Yumbel). Primero lo que
-// falta (horario y paraderos) y de dónde sale el dibujo; después lo que sirve
-// para viajar: dónde se toma, por qué camino va, cuánto demora y cuesta, los
-// buses rurales con horario fijo que también llegan, quién lo opera y las
-// fuentes. Todo sale del artículo del wiki (src/data/interurban-corridors.ts).
+// Ficha de un corredor interurbano sin GTFS (Florida, Yumbel). Arriba, en una
+// línea, lo que cambia el viaje (no hay paraderos publicados); después lo que
+// sirve para viajar: dónde se toma, por qué camino va, cuánto demora y cuesta,
+// los buses rurales con horario fijo que también llegan y quién lo opera. De
+// dónde sale el dibujo y las fuentes van al pie, en «Sobre estos datos». Todo
+// sale del artículo del wiki (src/data/interurban-corridors.ts).
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronRight, Crosshair, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import { Pictogram } from '@/components/brand/pictogram';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import {
   CORRIDOR_BY_ID,
@@ -28,9 +31,6 @@ const EYEBROW = (
     Corredor interurbano
   </>
 );
-
-const LINK_CLASS =
-  'rounded-sm text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground focus-ring';
 
 /** "2026-11-25" → "25 nov 2026". */
 function readableDate(iso: string): string {
@@ -81,23 +81,16 @@ export function CorridorDetailSheet({ chrome, corridorId, onFocus, traceError, o
       title={corridor.title}
       eyebrow={EYEBROW}
       description={corridor.subtitle}
+      headerTools={<WikiLinkButton kind="slug" slug={corridor.wikiSlug} iconOnly />}
       actions={
-        <div className="flex flex-wrap gap-1.5">
-          <WikiLinkButton kind="slug" slug={corridor.wikiSlug} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-        </div>
+        <SheetActions>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <div data-corridor={corridor.id} className="space-y-4">
         <Notice>
-          <p className="font-medium text-foreground">Sin horario ni paraderos publicados</p>
-          <p className="mt-1">
-            Son buses privados, sin contrato con el Ministerio: no hay GTFS ni GPS. Trazado aproximado: une la salida y la
-            llegada por los caminos de OpenStreetMap. Tiempos y tarifas son de referencia.
-          </p>
+          <p className="font-medium text-foreground">Sin paraderos publicados: tiempos y tarifas son de referencia.</p>
         </Notice>
 
         {traceError && (
@@ -196,20 +189,13 @@ export function CorridorDetailSheet({ chrome, corridorId, onFocus, traceError, o
           </ul>
         </section>
 
-        <section aria-label="Fuentes">
-          <SectionLabel aside={<span className="whitespace-nowrap">Cotejadas el {readableDate(corridor.checked)}</span>}>Fuentes</SectionLabel>
-          <ul className="divide-y border-y text-detalle leading-snug">
-            {corridor.sources.map((source) => (
-              <li key={source.href} className="py-1.5">
-                <a href={source.href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-                  {source.label}
-                  <ExternalLink aria-hidden className="ml-1 inline size-3 align-[-1px] text-muted-foreground" />
-                </a>
-              </li>
-            ))}
-            <li className="py-1.5 text-muted-foreground">Trazado: caminos de OpenStreetMap (© sus colaboradores, ODbL).</li>
-          </ul>
-        </section>
+        <AboutDataFold source={['Sin GTFS ni GPS', `cotejado el ${readableDate(corridor.checked)}`]}>
+          <p>
+            Son buses privados, sin contrato con el Ministerio: no publican horario ni paraderos y no hay GPS. El trazado
+            es aproximado: une la salida y la llegada por los caminos de OpenStreetMap (© sus colaboradores, ODbL).
+          </p>
+          <SourceList items={corridor.sources} />
+        </AboutDataFold>
       </div>
     </FloatingInfoPanel>
   );

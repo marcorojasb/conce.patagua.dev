@@ -1,10 +1,11 @@
-import { Clock, Crosshair, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
+import { Clock, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
 import { RouteBadge } from '@/components/route-badge';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -288,8 +289,8 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
 }
 
 /**
- * Acciones de la ficha en una sola fila. Bajo 390 px «Centrar en el mapa»
- * queda en su ícono, con el mismo nombre.
+ * Acciones de la ficha: las de todas las fichas (SheetActions), con borde y
+ * del mismo ancho. «Centrar» dice «Centrar en el mapa» en su nombre accesible.
  */
 function RouteActions({
   membership,
@@ -299,27 +300,19 @@ function RouteActions({
   onFocusRoute: () => void;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <SheetActions>
       {membership.onMap ? (
-        <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
-          <EyeOff className="size-3.5" />
-          Quitar del mapa
+        <Button size="sm" variant="outline" onClick={membership.onRemove}>
+          <EyeOff className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Quitar del mapa</span>
         </Button>
       ) : (
-        <Button size="sm" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onAdd}>
-          <Plus className="size-3.5" />
-          Agregar al mapa
+        <Button size="sm" variant="outline" onClick={membership.onAdd}>
+          <Plus className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Agregar al mapa</span>
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        className="shrink-0 max-sm:gap-1.5 max-sm:px-2 max-[389px]:min-w-10"
-        onClick={onFocusRoute}
-      >
-        <Crosshair className="size-3.5" />
-        <span className="max-[389px]:sr-only">Centrar en el mapa</span>
-      </Button>
-    </div>
+      <CenterOnMapButton onClick={onFocusRoute} />
+    </SheetActions>
   );
 }

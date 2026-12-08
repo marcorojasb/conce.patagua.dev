@@ -12,7 +12,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
-import { nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
+import { nextCompact, nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
 
@@ -115,6 +115,9 @@ export function FloatingInfoPanel({
   if (!chrome.collapsed && collapsedSnap !== null) setCollapsedSnap(null);
   const shown = shownSnap(snap, chrome.collapsed, collapsedSnap);
   const peek = shown === 'peek';
+  // Cabecera encogida al bajar por la ficha (solo la hoja del teléfono).
+  const [compact, setCompact] = useState(false);
+  const collapsibleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // No modal: sin trampa de foco, pero el foco entra al panel para que un
@@ -131,7 +134,14 @@ export function FloatingInfoPanel({
     // de pestaña la nueva avisa al montarse (ScrollArea) mientras la anterior
     // todavía puede estar en el DOM.
     const onScroll = (event: Event) => {
-      if (event.target instanceof Element && event.target.matches(VIEWPORT)) markScrolled(panel, event.target);
+      const viewport = event.target;
+      if (!(viewport instanceof Element) || !viewport.matches(VIEWPORT)) return;
+      markScrolled(panel, viewport);
+      if (matchesMedia(SM_QUERY)) return;
+      const collapsible = collapsibleRef.current?.getBoundingClientRect().height ?? 0;
+      setCompact((was) =>
+        nextCompact(was, viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight, collapsible),
+      );
     };
     panel.addEventListener('scroll', onScroll, { capture: true, passive: true });
     markScrolled(panel, panel.querySelector(VIEWPORT));
@@ -271,6 +281,11 @@ export function FloatingInfoPanel({
   const back = chrome.back;
   // En la asomada (solo móvil) el encabezado se reduce a título y acciones.
   const peekHidden = peek && 'max-sm:hidden';
+  // Encogida (teléfono, bajando por la ficha): eyebrow y título, sin la
+  // descripción ni las acciones, que vuelven al subir hasta arriba. Así el
+  // contenido gana su alto: la cabecera de una línea ocupaba más de la mitad
+  // de la hoja media.
+  const compactShown = compact && isSheet && !peek;
 
   return (
     <div
@@ -384,18 +399,32 @@ export function FloatingInfoPanel({
               <h2
                 className={cn(
                   'text-titulo font-semibold leading-tight tracking-tight text-foreground',
-                  peek && 'max-sm:truncate',
+                  (peek || compactShown) && 'max-sm:truncate',
                 )}
               >
                 {title}
               </h2>
-              {description && (
-                <div className={cn('mt-1 text-cuerpo leading-snug text-muted-foreground', peekHidden)}>
-                  {description}
-                </div>
-              )}
             </div>
-            {actions && <div className="mt-3">{actions}</div>}
+            {(description || actions) && (
+              // Se pliega con grid-rows 1fr → 0fr. El margen negativo con su
+              // relleno deja dentro del recorte el anillo de foco y la zona de
+              // 44 px de los botones.
+              <div
+                data-sheet-collapsible
+                data-compact={compactShown}
+                inert={compactShown}
+                className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none data-[compact=true]:grid-rows-[0fr]"
+              >
+                <div ref={collapsibleRef} className="-mx-1.5 -mb-1.5 min-h-0 overflow-hidden px-1.5 pb-1.5">
+                  {description && (
+                    <div className={cn('mt-1 text-cuerpo leading-snug text-muted-foreground', peekHidden)}>
+                      {description}
+                    </div>
+                  )}
+                  {actions && <div className="mt-3">{actions}</div>}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
