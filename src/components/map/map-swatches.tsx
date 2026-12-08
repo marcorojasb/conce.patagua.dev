@@ -273,7 +273,7 @@ export function PinSwatch({ html, scale = 0.8, className }: { html: string; scal
       aria-hidden
       className={cn('pointer-events-none grid shrink-0 place-items-center [&>div]:shadow-none', className)}
       style={{ transform: `scale(${scale})` }}
-      // HTML fijo del propio visor (map-markers.tsx, interurban-corridors-layer.tsx), sin datos de terceros.
+      // HTML fijo del propio visor (map-markers.tsx, pin-html.ts), sin datos de terceros.
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

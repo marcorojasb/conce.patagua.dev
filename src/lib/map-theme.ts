@@ -125,6 +125,12 @@ export const FUTURE_PROJECT_COLOR: Record<Theme, Record<FutureProjectMode, strin
 export const RURAL_COLOR: Record<Theme, string> = { light: '#52525b', dark: '#d4d4d8' };
 export const RURAL_LINE = { weight: 3, selectedWeight: 4.5, dash: '1 6' } as const;
 
+// Corredores interurbanos privados (Florida, Yumbel): el mismo neutro, con
+// guiones cortos en vez del punteado de los rurales. Los dos dicen «trazado
+// aproximado»; el guion distingue un servicio del otro en la leyenda.
+export const CORRIDOR_COLOR = RURAL_COLOR;
+export const CORRIDOR_LINE = { weight: 3.5, selectedWeight: 5, dash: '7 6' } as const;
+
 /** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
 export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
 

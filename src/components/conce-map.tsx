@@ -371,7 +371,13 @@ function MapContent(props: ConceMapProps) {
         theme={theme}
         actions={actions}
       />
-      <InterurbanCorridorsLayer enabled={layers.corridors} selectedId={selectedCorridorId} actions={actions} />
+      <InterurbanCorridorsLayer
+        enabled={layers.corridors}
+        selectedId={selectedCorridorId}
+        retryKey={layerRetryKeys.corridors}
+        loadStatus={layerLoad.corridors}
+        actions={actions}
+      />
       <RechargeLayer
         enabled={layers.recharge}
         retryKey={layerRetryKeys.recharge}

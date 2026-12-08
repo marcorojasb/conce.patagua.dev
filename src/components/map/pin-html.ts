@@ -1,9 +1,9 @@
 // HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, centro de recarga, paradero
-// de «Cerca de ti» y puntos del planificador. Sin Leaflet ni datos GTFS, así lo
+// de «Cerca de ti», puntos del planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
 // pueden usar el mapa (map-markers.tsx, recharge-layer.tsx), la leyenda y el
 // manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
 // están en src/index.css (.terminal-marker, .poi-marker, .nearby-stop-pin,
-// .planner-pin).
+// .planner-pin, .interurban-pin).
 
 import { pictogramSvg } from '@/brand/pictograms';
 import { POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
@@ -74,4 +74,19 @@ export function plannerPinColor(label: PlannerPinLabel): string {
 /** Gota del planificador: A (origen), B (destino) o M (punto medio). */
 export function plannerPinHtml(label: PlannerPinLabel): string {
   return `<div class="planner-pin" style="--pin-bg:${plannerPinColor(label)}">${label}</div>`;
+}
+
+/** Ancho del pin de un corredor: pictograma, nombre del pueblo y márgenes (Inter 600 de 12 px, ~7 px por letra). */
+export function corridorPinWidth(destination: string): number {
+  return Math.ceil(36 + destination.length * 7.2);
+}
+
+/**
+ * Llegada de un corredor interurbano sin GTFS: placa neutra (zinc-600, texto
+ * blanco 7,7:1) con el pictograma «interurbano» y el pueblo al que va. Nunca
+ * el color de una línea con recorrido oficial.
+ */
+export function corridorPinHtml(destination: string, active: boolean): string {
+  const name = destination.replace(/[<>&"]/g, '');
+  return `<div class="interurban-pin${active ? ' is-active' : ''}">${pictogramSvg('interurbano')}<span>${name}</span></div>`;
 }

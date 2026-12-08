@@ -12,6 +12,7 @@ import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   airportPinHtml,
+  corridorPinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   poiPinHtml,
@@ -772,6 +773,10 @@ export default function SistemaGrafico() {
           <SampleRow sample={<PinSwatch html={airportPinHtml(false)} scale={1} />} title="Aeropuerto">
             El pin del terminal con el pictograma «aeropuerto». Su ficha lleva a su paradero de micros, con las
             líneas que pasan de verdad (comprobadas con el GPS), no las del programa.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={corridorPinHtml('Florida', false)} scale={1} />} title="Corredor interurbano sin GTFS">
+            Placa gris con el pictograma «interurbano» y el pueblo al que van los buses, donde llegan. El camino es
+            una línea gris discontinua (trazado aproximado); nunca el color de una línea con recorrido oficial.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».

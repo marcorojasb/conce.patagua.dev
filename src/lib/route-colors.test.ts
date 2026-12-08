@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import * as routes from '@/data/routes';
-import { MAP_THEME } from '@/lib/map-theme';
+import { CORRIDOR_COLOR, MAP_THEME } from '@/lib/map-theme';
 import { displayRouteColor, inkRouteColor, mixHex, pillRouteColor, routeColorVars } from '@/lib/route-colors';
 import { readableTextOn } from '@/lib/utils';
 import type { LatLngTuple, Theme } from '@/types/transport';
@@ -218,12 +217,12 @@ describe('identidad curada', () => {
     expect(pairs).toBeGreaterThanOrEqual(8);
   });
 
-  it('ningún color curado ni pin de corredor se confunde con GPS en vivo o dato viejo', () => {
+  it('ningún color curado ni el de los corredores se confunde con GPS en vivo o dato viejo', () => {
     const curated = curatedColors();
     expect(curated.length).toBe(9);
     for (const theme of THEMES) {
       const { live, stale } = MAP_THEME[theme];
-      const colors = [...curated.map((c) => displayRouteColor(c, theme)), ...INTERURBAN_CORRIDORS.map((c) => c.color)];
+      const colors = [...curated.map((c) => displayRouteColor(c, theme)), CORRIDOR_COLOR[theme]];
       for (const color of colors) {
         expect(deltaE(color, live), `${color} ${theme} live`).toBeGreaterThanOrEqual(0.03);
         expect(deltaE(color, stale), `${color} ${theme} stale`).toBeGreaterThanOrEqual(0.03);
