@@ -509,7 +509,7 @@ export default function WallpaperTool({
       {progress && !busy && <Notice tone="danger">{progress}</Notice>}
 
       <Notice>
-        El PNG incluye la atribución embebida (OSM · Esri · GTFS oficial DTPR ·
+        El PNG incluye la atribución embebida (OSM · Esri · GTFS Transapp y DTPR ·
         itinerarios EFE). Si lo publicas, mantén esa franja visible.
       </Notice>
     </div>

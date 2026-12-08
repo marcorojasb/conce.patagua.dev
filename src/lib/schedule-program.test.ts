@@ -70,17 +70,22 @@ describe('fixedIntervalProgram', () => {
     }
   });
 
-  it('marca el programa GTFS de la 201 hacia Santa Juana en día hábil', () => {
-    // 200 de la 201 cada 5 min y 29 de la 201-AU cada 30 min, juntas en el sync.
+  it('marca el programa GTFS de la 201 en día hábil, en los dos sentidos', () => {
+    // Ventanas de Transapp (6:00 a 23:00 hacia Santa Juana) con las ~14 salidas
+    // por hora del programa de la DTPR: 12 de la 201 y 2 de la 201-AU, que el
+    // sync junta y reparte parejas (cada 4 o 5 min).
     expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#1'][0])).toMatchObject({
-      headwayMin: 5,
-      trips: 229,
-      first: 414,
-      last: 1409,
+      headwayMin: 4,
+      trips: 236,
+      first: 360,
+      last: 1380,
     });
-    // Hacia Concepción las 55 de la 201-AU cada 15 min desarman el intervalo:
-    // ese día manda la lista del operador (operator-timetables.ts).
-    expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0'][0])).toBeNull();
+    expect(fixedIntervalProgram(ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0'][0])).toMatchObject({
+      headwayMin: 4,
+      trips: 250,
+      first: 300,
+      last: 1260,
+    });
   });
 });
 

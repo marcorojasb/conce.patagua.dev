@@ -53,9 +53,10 @@ export default function ConcepcionTome() {
             .
           </>,
           <>
-            El visor los dibuja desde el GTFS oficial: trazado, paraderos y
-            programa de salidas (a intervalo fijo, no un itinerario). Sin
-            llegadas en vivo.
+            El visor los dibuja con el GTFS de la app Transapp (trazado,
+            paraderos y horario de servicio, desde el 8-dic-2026) y la
+            frecuencia del programa de la DTPR (a intervalo fijo, no un
+            itinerario). Sin llegadas en vivo.
           </>,
           <>
             Tarifa vigente conocida: <strong>$780</strong> a Tomé y{' '}
@@ -172,9 +173,10 @@ export default function ConcepcionTome() {
           última, así que las cifras de la tabla son las que reparte el
           programa, no las reales. La prensa habla de una cada 3 a 4 min en la
           punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). El
-          visor muestra la frecuencia y la ventana en la ficha de cada
-          recorrido y lo usa en <strong>Micros en el mapa · Horario</strong>,
-          que estima dónde debería ir cada bus: no es GPS.
+          visor muestra su frecuencia en la ficha de cada recorrido, dentro de
+          la ventana de servicio que publica Transapp (desde el 8-dic-2026),
+          y la usa en <strong>Micros en el mapa · Horario</strong>, que estima
+          dónde debería ir cada bus: no es GPS.
         </p>
         <DataTable columns={['Servicio', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>

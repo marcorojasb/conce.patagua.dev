@@ -51,8 +51,8 @@ export interface RouteDirection {
   destination?: string;
   path: LatLngTuple[];
   stops: Stop[];
-  /** Paraderos de `stops` que el GTFS no trae para el sentido (ver BusRouteDirection). */
-  extraStopIds?: readonly string[];
+  /** Ventanas de salida de un sentido sin frecuencia (ver BusRouteDirection). */
+  serviceWindows?: ServiceSpans;
 }
 
 /**
@@ -222,22 +222,23 @@ export interface BusRoute {
 
 /** Un sentido de un recorrido GTFS. */
 export interface BusRouteDirection {
-  /** direction_id del GTFS (en el feed DTPR, 0 = shape "-IB" y 1 = "-OB"). */
+  /** Sentido: 0 = ida ("I" en Transapp) y 1 = regreso ("R"). */
   directionId: 0 | 1;
-  /** trip_headsign más frecuente del sentido, con espacios normalizados. */
+  /** Letrero del sentido: "<operador> <variante> - <destino>", como el de la DTPR. */
   headsign: string;
   /** Código que muestra la micro en ese sentido (ej. "10P"), sacado del headsign. */
   variant?: string;
   /** Destino corto del headsign (ej. "Leonera"). */
   destination?: string;
   path: LatLngTuple[];
-  /** Paraderos del patrón de paradas más frecuente del sentido. */
+  /** Paraderos del sentido, en orden (los del GTFS de Transapp). */
   stopIds: string[];
   /**
-   * Los de `stopIds` que el GTFS no trae para el sentido y se suman porque la
-   * línea para ahí hoy (src/data/stop-line-additions.ts).
+   * Solo en los sentidos sin programa de la DTPR (las líneas nuevas de 2026):
+   * a qué horas sale de su cabecera cada día (0 = lunes), del GTFS de
+   * Transapp. No dice cada cuánto: el visor no les inventa salidas.
    */
-  extraStopIds?: string[];
+  serviceWindows?: ServiceSpans;
 }
 
 export type PoiCategory = 'hospital' | 'university' | 'college' | 'mall';

@@ -177,19 +177,22 @@ describe('isEvenlySpaced', () => {
 });
 
 describe('directionProgram y summarizeProgramDay', () => {
-  // La 201 en el GTFS, con los viajes de la 201-AU juntos: hacia Santa Juana,
-  // 229 salidas en día hábil cada 5 min; el sábado, cada 10 en los dos sentidos.
+  // La 201 en el GTFS, con los viajes de la 201-AU juntos: en día hábil, ~14
+  // salidas por hora (cada 4 o 5 min); el domingo, cada 10 en los dos sentidos.
   const toConcepcion = [ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#0']];
   const toSantaJuana = [ROUTE_DIRECTION_SCHEDULES['gtfs-route-949#1']];
 
-  it('la 201 del GTFS es un programa cada 5 min en día hábil y cada 10 el sábado', () => {
-    expect(directionProgram(toSantaJuana, 0)).toMatchObject({ headwayMin: 5, trips: 229, first: 414, last: 1409 });
-    expect(summarizeProgramDay([toConcepcion, toSantaJuana], 5)).toEqual({
+  it('la 201 del GTFS es un programa cada 4 min en día hábil y cada 10 el domingo', () => {
+    expect(directionProgram(toSantaJuana, 0)).toMatchObject({ headwayMin: 4, trips: 236, first: 360, last: 1380 });
+    expect(summarizeProgramDay([toConcepcion, toSantaJuana], 6)).toEqual({
       headwayMin: 10,
       headwayMax: 10,
-      first: 353,
-      last: 1384,
+      first: 300,
+      last: 1320,
     });
+    // El sábado, las dos de la 201-AU por hora en algunas horas dejan salidas
+    // cada 7 u 8 min entre las de cada 10: ya no es un intervalo fijo.
+    expect(summarizeProgramDay([toConcepcion, toSantaJuana], 5)).toBeNull();
   });
 
   it('el Biotrén (itinerario de EFE tren por tren) no es programa ningún día', () => {
