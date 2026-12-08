@@ -61,7 +61,8 @@ import {
 } from '@/lib/map-theme';
 import { blendOver } from '@/lib/color-vision';
 import { displayRouteColor } from '@/lib/route-colors';
-import { routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeOneWayDestination, routePillCode, routeShortName } from '@/lib/route-labels';
+import { ToDestination } from '@/components/to-destination';
 import { LG_QUERY, matchesMedia } from '@/lib/breakpoints';
 import { belowParaderosZoom, subscribeMapViewport } from '@/lib/map-viewport';
 import { MAP_LAYERS, type MapLayerKey } from '@/lib/map-layers';
@@ -247,7 +248,9 @@ function LineList({ routes, theme }: { routes: readonly Route[]; theme: Theme })
             <LineSwatch color={displayRouteColor(route.color, theme)} />
           </span>
           <RouteBadge code={routePillCode(route)} color={route.color} size="sm" className="min-w-12" />
-          <span className="min-w-0 truncate">{routeShortName(route)}</span>
+          <span className="min-w-0 truncate">
+            {routeOneWayDestination(route) ? <ToDestination destination={routeOneWayDestination(route)!} /> : routeShortName(route)}
+          </span>
         </li>
       ))}
       {routes.length > LINES_MAX && (

@@ -222,7 +222,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El manual de normas gráficas de conce.patagua.dev: la marca «C de recorrido», colores, letra, los pictogramas propios de transporte, cómo se dibujan micros y paraderos, y los archivos para descargar.',
     section: 'marca',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/sistema-grafico')),
   },
   {

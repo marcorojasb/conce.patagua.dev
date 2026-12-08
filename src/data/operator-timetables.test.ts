@@ -13,7 +13,7 @@ const saturdayToSantaJuana = find('gtfs-route-949#1', 'saturday');
 const sundayToConcepcion = find('gtfs-route-949#0', 'sunday');
 const sundayToSantaJuana = find('gtfs-route-949#1', 'sunday');
 
-describe('salidas del operador de la 201 (kupos.cl, 25-11-2026, 5-12-2026, 6-12-2026 y 8-12-2026)', () => {
+describe('salidas del operador de la 201 (kupos.cl, 25 nov 2026, 5 dic 2026, 6 dic 2026 y 8 dic 2026)', () => {
   it('trae 53 salidas desde Santa Juana y 60 desde Concepción, ordenadas', () => {
     expect(toConcepcion.trips).toHaveLength(53);
     expect(toSantaJuana.trips).toHaveLength(60);
@@ -65,24 +65,24 @@ describe('salidas del operador de la 201 (kupos.cl, 25-11-2026, 5-12-2026, 6-12-
     expect(operatorTimetablesOfRoute('gtfs-route-94')).toHaveLength(0);
   });
 
-  it('el sábado trae 33 salidas desde Santa Juana y 34 desde Concepción (kupos.cl, 5-12-2026)', () => {
+  it('el sábado trae 33 salidas desde Santa Juana y 34 desde Concepción (kupos.cl, 5 dic 2026)', () => {
     expect(saturdayToConcepcion.trips).toHaveLength(33);
     expect(saturdayToSantaJuana.trips).toHaveLength(34);
     expect([saturdayToConcepcion.trips[0][0], saturdayToConcepcion.trips.at(-1)![0]]).toEqual([390, 1262]);
     expect([saturdayToSantaJuana.trips[0][0], saturdayToSantaJuana.trips.at(-1)![0]]).toEqual([450, 1382]);
     expect(new Set(saturdayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(saturdayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(05-12-2026\).*sábados/);
+    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(5 dic 2026\).*sábados/);
   });
 
-  it('el domingo y los festivos traen 20 salidas desde Santa Juana y 21 desde Concepción (kupos.cl, 6-12-2026 y 8-12-2026)', () => {
+  it('el domingo y los festivos traen 20 salidas desde Santa Juana y 21 desde Concepción (kupos.cl, 6 dic 2026 y 8 dic 2026)', () => {
     expect(sundayToConcepcion.trips).toHaveLength(20);
     expect(sundayToSantaJuana.trips).toHaveLength(21);
     expect([sundayToConcepcion.trips[0][0], sundayToConcepcion.trips.at(-1)![0]]).toEqual([390, 1245]);
     expect([sundayToSantaJuana.trips[0][0], sundayToSantaJuana.trips.at(-1)![0]]).toEqual([465, 1350]);
     expect(new Set(sundayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(sundayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(domingo 06-12-2026, igual el festivo 08-12-2026\).*domingos y festivos/);
+    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(domingo 6 dic 2026, igual el festivo 8 dic 2026\).*domingos y festivos/);
   });
 
   it('en festivo vale solo la del domingo, caiga el día que caiga', () => {

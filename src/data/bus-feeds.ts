@@ -16,7 +16,7 @@ export const NETWORK_SINCE = formatIsoDate(SOURCE.network.calendarStart);
 // La DTPR versiona como "Gran Concepción20250228": la fecha del programa va al final.
 const programMatch = /(\d{4})(\d{2})(\d{2})\s*$/.exec(SOURCE.program.feedVersion ?? '');
 /** Fecha del programa de la DTPR ("28-02-2025"), o null si la versión no la trae. */
-export const PROGRAM_DATE = programMatch ? `${programMatch[3]}-${programMatch[2]}-${programMatch[1]}` : null;
+export const PROGRAM_DATE = programMatch ? formatIsoDate(`${programMatch[1]}-${programMatch[2]}-${programMatch[3]}`) : null;
 export const PROGRAM_VERSION = SOURCE.program.feedVersion;
 export const PROGRAM_URL = SOURCE.program.url;
 /** Fin del calendario declarado del programa de la DTPR (ISO). */

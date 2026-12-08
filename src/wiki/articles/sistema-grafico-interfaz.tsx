@@ -811,7 +811,7 @@ export default function SistemaGraficoInterfaz() {
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
             la insignia «como en la micro», su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la
-            casilla del mapa. Un interurbano dice debajo su operador. Las insignias de una lista miden lo que la más
+            casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
             ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
           <li>

@@ -66,7 +66,7 @@ export const BIOTREN_SAME_ZONE_ADULT: Readonly<Partial<Record<number, number>>> 
 
 export const BIOTREN_FARE_SOURCES = [
   {
-    label: 'EFE Sur · tabla del reajuste 2026 (Diario Concepción, 31-dic-2025)',
+    label: 'EFE Sur · tabla del reajuste 2026 (Diario Concepción, 31 dic 2025)',
     href: 'https://www.diarioconcepcion.cl/ciudad/2025/12/31/cuanto-subira-revisa-aqui-las-nuevas-tarifas-del-biotren-a-partir-del-2-de-enero-2026.html',
   },
   { label: 'mibiotren.cl · matriz por zonas (sitio no oficial)', href: 'https://mibiotren.cl/' },

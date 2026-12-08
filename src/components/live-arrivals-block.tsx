@@ -92,6 +92,17 @@ function directionFallback(direction: LiveDirection | null): string {
   return direction ? `Sentido ${DIRECTION_LABEL[direction]}` : 'Sentido no informado';
 }
 
+/** Una fila por línea y sentido del visor (la 201 y la 201 AU de un sentido, juntas): la ficha y Cerca de ti. */
+export function groupByLineAndDirection(
+  arrivals: readonly LiveArrival[],
+  services: ReadonlyMap<string, LiveServiceMatch>,
+): ArrivalGroup[] {
+  return groupArrivals(arrivals, (arrival) => {
+    const match = services.get(arrival.route);
+    return match ? `${match.route.id}#${match.direction.directionId}` : `${arrival.route}|${arrival.direction ?? ''}`;
+  });
+}
+
 export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Props) {
   // Paradero solo con líneas que la fuente no sigue (Coronel–Lota): App no
   // la consulta y aquí solo se avisa.
@@ -141,10 +152,7 @@ function TrackedLiveArrivals({
   // Una fila por línea y sentido: en un paradero grande la fuente anuncia
   // hasta ~30 micros (27 en Rotonda Aeropuerto, la 60M seis veces). La 201 y
   // la 201 AU de un sentido calzan con el mismo sentido del visor: van juntas.
-  const groups = groupArrivals(view.arrivals, (arrival) => {
-    const match = services.get(arrival.route);
-    return match ? `${match.route.id}#${match.direction.directionId}` : `${arrival.route}|${arrival.direction ?? ''}`;
-  });
+  const groups = groupByLineAndDirection(view.arrivals, services);
   const ageIsOld = view.ageMs != null && view.ageMs > STALE_AFTER_MS;
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
@@ -358,15 +366,19 @@ function TrackedLiveArrivals({
 /**
  * La próxima micro de una línea y sentido: arriba la insignia, el destino y
  * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
- * que la siguen (fila con hora, line-row.tsx).
+ * que la siguen (fila con hora, line-row.tsx). `compact` (Cerca de ti): un
+ * renglón, con la insignia chica y «sin GPS» junto a la hora si es estimada;
+ * sin distancia, patente ni las que siguen. «sale 19:20» ya dice que espera
+ * en la cabecera.
  */
-function ArrivalRow({
+export function ArrivalRow({
   group,
   match,
   onShowOnMap,
   now,
   fetchedAt,
   stale,
+  compact = false,
 }: {
   group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
@@ -376,6 +388,7 @@ function ArrivalRow({
   /** Consulta del dato: una micro que la fuente ya no anuncia es de antes. */
   fetchedAt: number | null;
   stale: boolean;
+  compact?: boolean;
 }) {
   const arrival = group.next;
   const minutes = minutesUntil(arrival, now);
@@ -400,15 +413,18 @@ function ArrivalRow({
       destination={destination}
       name={destination ? undefined : directionFallback(arrival.direction)}
       livery={match ? routeLiveryName(match.route) : undefined}
+      badgeSize={compact ? 'sm' : undefined}
       marks={
-        arrival.universalAccess || arrival.electric ? (
+        arrival.universalAccess || arrival.electric || (compact && !arrival.realtime) ? (
           <>
+            {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
             {arrival.universalAccess && <AccessSymbol />}
             {arrival.electric && <ElectricSymbol />}
           </>
         ) : undefined
       }
       detail={
+        compact ? undefined : (
         // Sin GPS va primero: es lo que distingue la fila.
         <>
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
@@ -431,9 +447,10 @@ function ArrivalRow({
             <span>sin distancia informada</span>
           )}
         </>
+        )
       }
       arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
-      timeNote={group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
+      timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}

@@ -93,6 +93,11 @@ interface LineRowContentProps extends LineIdentity {
   marks?: ReactNode;
   /** Minutos de una llegada (en vivo o estimada por la fuente): la fila es una fila con hora. */
   arrival?: LineArrival;
+  /**
+   * La insignia chica, solo el código: en una tarjeta sobre el mapa (Cerca de
+   * ti), donde cada llegada va en un renglón.
+   */
+  badgeSize?: 'sm';
   /** Una hora que no es una llegada («11:40», «cada ~5 min»): también hace de la fila una fila con hora. */
   time?: ReactNode;
   /**
@@ -151,10 +156,10 @@ export function LineRowContent(props: LineRowContentProps) {
  * tercera columna con todo eso dejaba al destino y al detalle en ~5 rem y los
  * partía en cuatro o cinco renglones.
  */
-function TimedLineRowContent({ code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote }: LineRowContentProps) {
+function TimedLineRowContent({ code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, badgeSize }: LineRowContentProps) {
   return (
     <>
-      <RouteBadge code={code} color={color} livery={livery} />{' '}
+      {badgeSize === 'sm' ? <RouteBadge code={code} color={color} size="sm" className="self-center" /> : <RouteBadge code={code} color={color} livery={livery} />}{' '}
       {/* El destino puede ocupar dos renglones antes de cortarse: en una fila con hora es lo que más se lee. */}
       <div className="min-w-0 text-cuerpo font-medium leading-5">
         <span className="line-clamp-2 break-words">
@@ -216,7 +221,7 @@ const TIMED_ROW = 'grid grid-cols-[max-content_minmax(0,1fr)_auto] gap-x-2';
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, wrapName, ...data } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, wrapName, badgeSize, ...data } = props;
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
@@ -235,6 +240,7 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
         timeNote={timeNote}
         trailing={trailing}
         wrapName={wrapName}
+        badgeSize={badgeSize}
       />
     </ListRow>
   );

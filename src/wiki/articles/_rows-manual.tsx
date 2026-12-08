@@ -134,9 +134,14 @@ export function RowsSection() {
             />
           </List>
         </Sample>
-        <Sample label="Sin sentido, con el nombre de la línea: recorridos cerca de un lugar.">
+        <Sample label="Sin sentido, con el nombre de la línea: recorridos cerca de un lugar, bajo su paradero más cercano (la distancia va una vez, en el paradero).">
           <List lines>
-            <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" livery={['Vía', 'Láctea']} detail={<Detail>Micro · 120 m</Detail>} onClick={() => {}} />
+            <li className="col-span-full flex items-baseline gap-1.5 pb-1 pt-1 text-detalle leading-4 text-muted-foreground">
+              <span className="min-w-0 truncate font-medium text-foreground">Av. Collao esq Chiloé</span>
+              <span className="shrink-0 tabular-nums">120 m · 2 min a pie</span>
+            </li>
+            <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" livery={['Vía', 'Láctea']} onClick={() => {}} />
+            <LineRow code="02C" color="#b38800" destination="Mirador del Pacífico" livery={['Hualpensan']} onClick={() => {}} />
           </List>
         </Sample>
         <Sample label="En un renglón, dentro de otro botón: resultado del buscador de recorridos." className="space-y-2 py-2.5">
@@ -289,7 +294,7 @@ export function RowsSection() {
           ],
           [
             'Solo el código',
-            'La misma letra, sin nombre: en el selector de sentido, dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos, y bajo el encabezado de una línea en la barra. La chica (13 px) donde van varias en un renglón: fila de paradero, Cerca de ti, isla del paradero seguido, globo del mapa.',
+            'La misma letra, sin nombre: en el selector de sentido si los sentidos tienen códigos distintos, dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos, y bajo el encabezado de una línea en la barra. La chica (13 px) donde van varias en un renglón o en una tarjeta sobre el mapa: fila de paradero, llegadas de Cerca de ti, isla del paradero seguido, globo del mapa.',
           ],
         ]}
       />
@@ -371,15 +376,15 @@ export function RowsSection() {
           ],
           [
             'Ficha del recorrido',
-            'La cabecera y Sentidos llevan la insignia con el nombre de la línea. El selector, la lista de paraderos y los horarios, el sentido como insignia (solo el código) y «a destino». La lista de paraderos es un trazado propio, sin insignias: casi todos combinan con otras líneas y las insignias en cada uno tapaban el orden.',
+            'La cabecera y Sentidos llevan la insignia con el nombre de la línea; el sobretítulo no repite el medio si la insignia ya lo dice («Biotrén») ni la empresa si es el nombre de la insignia. El selector, la lista de paraderos y los horarios, el sentido como insignia (solo el código) y «a destino»; si los dos sentidos tienen el mismo código, el selector dice solo «a destino». La lista de paraderos es un trazado propio, sin insignias: casi todos combinan con otras líneas y las insignias en cada uno tapaban el orden.',
           ],
-          ['Ficha de un lugar', 'Paradero compacto con distancia; después, línea con nombre, sin sentido, con tipo y distancia.'],
-          ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
+          ['Ficha de un lugar', 'Paradero compacto con distancia; después, los recorridos que pasan cerca, agrupados bajo su paradero más cercano (nombre y distancia a pie, una vez): línea con nombre y sus dos puntas o «a destino», sin tipo ni distancia en cada fila.'],
+          ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo como filas con hora de un renglón: hasta tres líneas y sentidos, con la insignia chica, «a destino» y la hora («sin GPS» a su lado si es estimada); sin distancia, patente ni las que siguen.'],
           [
             'Barra de recorridos',
-            'La insignia «como en la micro»: el código grande y el nombre al lado, en sus renglones. Cada recorrido, una fila de línea con esa insignia, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo. Cada línea de micros, su insignia en gris con el número y el nombre, y bajo ella sus recorridos solo con el código (la línea ya está nombrada). Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna. «En el mapa», las insignias con nombre, cada una con su «x».',
+            'La insignia «como en la micro»: el código grande y el nombre al lado, en sus renglones. Cada recorrido, una fila de línea con esa insignia, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo solo si la insignia no lo dice («Transportes Tomé» bajo la 411 «Tomé – Dichato», «Operador sin confirmar»). Cada línea de micros, su insignia en gris con el número y el nombre, y bajo ella sus recorridos solo con el código (la línea ya está nombrada). Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna. «En el mapa», las insignias con nombre, cada una con su «x».',
           ],
-          ['Buscador', 'Línea en un renglón (insignia con nombre y sentido o nombre corto); paradero compacto con código e insignias, sin distancia.'],
+          ['Buscador', 'Línea en un renglón (insignia con nombre y «a destino» si va en un solo sentido o si se buscó un destino; si no, sus dos puntas); el medio, solo en los interurbanos. Paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],
           ['Globo del mapa', 'Micro: insignia (solo el código: el globo no crece) y «a destino». Paradero: pictograma y nombre, y debajo las insignias de sus líneas, hasta 6 y «+N».'],
           ['Imágenes para compartir', 'La misma anatomía dibujada: insignia y «a destino» o «termina aquí», una línea por renglón.'],

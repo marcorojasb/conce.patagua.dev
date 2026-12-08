@@ -336,12 +336,18 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
     await sidebarSearch.fill('ruta del mar');
     await visible(sidebar.getByRole('button', { name: /^Línea 31 Ruta del Mar,/ }), 'line 31 Ruta del Mar');
     await visible(sidebar.getByRole('button', { name: /^Línea 32 Ruta del Mar,/ }), 'line 32 Ruta del Mar');
-    // Interurbanos con su corredor en la insignia y su operador confirmado debajo.
+    // Interurbanos con su corredor en la insignia y, debajo, su operador solo si dice algo más:
+    // «Transportes Tomé» bajo «411 Tomé – Dichato», nada bajo «401 Tomé» (no se repite).
     await sidebarSearch.fill('');
+    const interurban = sidebar.locator('section[aria-label="Interurbanos"] li');
     await visible(
-      sidebar.locator('section[aria-label="Interurbanos"] li').filter({ hasText: /401\s*Tomé/ }).first().getByText('Transportes Tomé', { exact: false }),
-      'Tomé interurbano shows its corridor and operator',
+      interurban.filter({ hasText: /411\s*Tomé/ }).first().getByText('Transportes Tomé', { exact: false }),
+      '411 shows its operator',
     );
+    await visible(interurban.filter({ hasText: /^\s*302/ }).first().getByText('Operador sin confirmar'), '302 says its operator is not confirmed');
+    if (/Transportes Tomé/.test(await interurban.filter({ hasText: /^\s*401\s*Tomé/ }).first().innerText())) {
+      fail('«Transportes Tomé» repeats the badge «401 Tomé» in the sidebar.');
+    }
   }),
 );
 
@@ -1179,9 +1185,9 @@ step('S14 la 201: salidas del operador todos los días, no las 420 del programa'
     const days = page.getByRole('group', { name: UI.weekday });
     await days.getByRole('button', { name: /^Sáb/ }).click();
     await visible(departuresBoard(page), '201 departures board on Saturday');
-    await surfaceWith(page, /kupos\.cl \(05-12-2026\)/, '201 Saturday board cites the Saturday list');
+    await surfaceWith(page, /kupos\.cl \(5 dic 2026\)/, '201 Saturday board cites the Saturday list');
     await days.getByRole('button', { name: /^Dom/ }).click();
-    await surfaceWith(page, /kupos\.cl \(domingo 06-12-2026/, '201 Sunday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026/, '201 Sunday board cites the Sunday list');
     await visible(departuresBoard(page), '201 departures board on Sunday');
     const sunday = await surface(page).first().innerText();
     if (/cada 10 min/.test(sunday)) fail('201 on Sunday still shows the program frequency.');
@@ -1287,7 +1293,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no distingue los buses con acceso universal/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25 nov 2026\) · no distingue los buses con acceso universal/, '201 board cites its source');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
@@ -1312,7 +1318,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       await visible(board.locator('table').nth(1), 'L2 board with both directions');
       const trains = await board.locator('time').count();
       if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
-      await surfaceWith(page, /EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+      await surfaceWith(page, /EFE · itinerario vigente desde 15 jul 2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
       await wait(1_000);
       const l2 = await boardLayout(board);
       if (l2.scrollTop !== 0 || !l2.daysInView || !l2.nextInView) {
@@ -1407,13 +1413,13 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
     await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(05-12-2026\) · .*sábados/, '201 Saturday board cites its source');
+    await surfaceWith(page, /kupos\.cl \(5 dic 2026\) · .*sábados/, '201 Saturday board cites its source');
   });
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(domingo 06-12-2026, igual el festivo 08-12-2026\) · .*domingos y festivos/, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026, igual el festivo 8 dic 2026\) · .*domingos y festivos/, '201 Sunday board cites its source');
   });
 });
 
@@ -1547,7 +1553,7 @@ step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora»
     if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
     // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
     await visible(
-      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{2}-\d{2}-\d{4}/ }),
+      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
       'both sources, with the program date, in the summary',
     );
     const why = sheet.getByRole('button', { name: UI.whySchedule });
@@ -1682,7 +1688,7 @@ step('D2 tablero en el teléfono: el sentido elegido a media altura se ve al exp
     const board = departuresBoard(page);
     const pickSantaJuana = async () => {
       await board.first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => fail('201 board on a phone'));
-      await page.getByRole('group', { name: UI.direction }).getByRole('button', { name: '201 a Santa Juana' }).click();
+      await page.getByRole('group', { name: UI.direction }).getByRole('button', { name: 'a Santa Juana' }).click();
       await waitForUrl(page, (u) => u.searchParams.has('dir'), 'Expected "201 → Santa Juana" to set dir');
       await visible(board.locator('[aria-current="time"]'), 'next departure toward Santa Juana');
       await wait(1_000);
@@ -3226,20 +3232,19 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     await visible(pins, 'nearby stop pins on the map');
     // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
     await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
-    // PRUE50 (30Q) espera en la cabecera: va con su hora de salida, no con los minutos de la fuente.
-    await visible(
-      card.locator('[data-nearby-live="live"] [data-realtime="waiting"]').filter({ hasText: /en cabecera, sale \d{2}:\d{2}/ }),
-      'a bus waiting at its terminal shows its departure time',
-    );
-    // La leyenda explica solo las marcas que se ven.
-    const legend = await card.locator('[data-nearby-live="live"]').evaluate((el) => ({
-      gps: el.querySelector('[data-realtime="gps"]') != null,
-      estimate: el.querySelector('[data-realtime="estimate"]') != null,
-      text: el.querySelector('p')?.textContent ?? '',
-    }));
-    if (legend.gps !== legend.text.includes('con GPS') || legend.estimate !== legend.text.includes('sin GPS')) {
-      fail(`"Cerca de ti" legend "${legend.text}" does not match the marks shown (GPS ${legend.gps}, without GPS ${legend.estimate}).`);
+    // La misma fila con hora de la ficha del paradero (no insignias sueltas con una leyenda «verde: con GPS»):
+    // Un renglón por llegada, con la insignia chica: sin la que sigue (PRUE50) ni la patente, así la tarjeta cabe con su pie.
+    const live = card.locator('[data-nearby-live="live"]');
+    if ((await live.locator('[data-later-passes], [data-row-below], [data-livery]').count()) > 0) {
+      fail('"Cerca de ti" arrivals take more than one line (later passes, a second floor or the named badge).');
     }
+    const rows = await card.locator('[data-nearby-live="live"] [data-realtime]').evaluateAll((els) =>
+      els.map((el) => ({ kind: el.getAttribute('data-realtime'), text: el.textContent ?? '' })),
+    );
+    if (rows.length > 3) fail(`"Cerca de ti" shows ${rows.length} rows of arrivals (expected at most 3).`);
+    const unmarked = rows.filter((row) => row.kind === 'estimate' && !row.text.includes('sin GPS'));
+    if (unmarked.length > 0) fail(`An arrival without GPS in "Cerca de ti" does not say so: ${unmarked[0].text}`);
+    if (/verde: con GPS/.test(await card.innerText())) fail('"Cerca de ti" still explains its marks with a legend.');
     if (!liveStops.length) fail('The nearest stop was not queried for live arrivals.');
     // De noche puede no venir ninguna: basta con que el mapa esté marcando.
     await page
@@ -3406,10 +3411,11 @@ step('R1 ficha de recorrido: cómo pagar y Dónde recargar abre la capa', () =>
 );
 
 // En «Cómo pagar», la fecha de la tarifa se partía en el guion («23-» y
-// «feb-2025»): en la 30QE de 422 a 440 px y en la 401 de 320 a 324 px.
-step('R2 tarifa: las fechas de la nota no se cortan en el guion, de 320 a 440 px', () =>
+// «feb-2025»): en la 30QE de 422 a 440 px y en la 401 de 320 a 324 px. Con la
+// fecha única del visor («23 feb 2025») se cortaría en los espacios.
+step('R2 tarifa: las fechas de la nota no se cortan, de 320 a 440 px', () =>
   withSession({ mobile: true, viewport: { width: 440, height: 900 }, url: '/?route=30QE' }, async ({ page }) => {
-    for (const [code, date] of [['30QE', '23-feb-2025'], ['401', '23-feb-2025'], ['L2', '2-ene-2026']] as const) {
+    for (const [code, date] of [['30QE', '23 feb 2025'], ['401', '23 feb 2025'], ['L2', '2 ene 2026']] as const) {
       if (code !== '30QE') await goto(page, `/?route=${code}`);
       await surface(page)
         .getByText(new RegExp(literal(date)))
@@ -3457,7 +3463,7 @@ const MARCHA_BLANCA_DAY_4 = '2026-12-04T10:30:00-03:00';
 
 step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tarjeta BusApp, no en el Biotrén ni en la 302', () =>
   withSession({ url: '/?route=30QE', clock: MARCHA_BLANCA_DAY_4 }, async ({ page }) => {
-    const label = 'Marcha blanca: día 4 de 90; efectivo hasta el 28-02-2027';
+    const label = 'Marcha blanca: día 4 de 90; efectivo hasta el 28 feb 2027';
     const fare = page.locator('[data-fare-busapp="mixed"]');
     await visible(fare.getByRole('img', { name: label, exact: true }), '30QE payment timeline');
     await visible(fare.getByText('quedan 87 días', { exact: true }), '30QE days left');
@@ -3485,7 +3491,7 @@ step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tar
 step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-2027, solo la línea de la etapa', async () => {
   await withSession({ url: '/?route=30QE', clock: '2027-02-20T10:30:00-03:00' }, async ({ page }) => {
     const fare = page.locator('[data-fare-busapp="mixed"]');
-    await visible(fare.getByRole('img', { name: 'Marcha blanca: día 82 de 90; efectivo hasta el 28-02-2027', exact: true }), 'timeline on day 82');
+    await visible(fare.getByRole('img', { name: 'Marcha blanca: día 82 de 90; efectivo hasta el 28 feb 2027', exact: true }), 'timeline on day 82');
     await visible(fare.getByText('quedan 9 días', { exact: true }), '9 days left');
     const days = await fare.locator('[data-fare-cash-days]').getAttribute('data-fare-cash-days');
     if (days !== '9') fail(`Expected data-fare-cash-days="9" on 20-02-2027, got ${days}.`);
@@ -4364,19 +4370,22 @@ step('U3 barra lateral: el final de la lista se marca (data-at-end) al llegar ab
   }),
 );
 
-step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS» (móvil)', () =>
+step('U4 Cerca de ti solo con micros con GPS: filas con hora sin «sin GPS» y que caben en la tarjeta (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA, live: 'onlyGps' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
     const live = page.locator('[data-nearby-card] [data-nearby-live="live"]');
     await visible(live.locator('[data-realtime="gps"]').first(), 'arrivals with GPS in "Cerca de ti"');
-    const legend = await live.evaluate((el) => ({
-      estimate: el.querySelector('[data-realtime="estimate"]') != null,
-      text: el.querySelector('p')?.textContent ?? '',
-    }));
-    if (legend.estimate) fail('The onlyGps fixture still shows an estimate without GPS.');
-    if (!legend.text.includes('con GPS') || legend.text.includes('sin GPS')) {
-      fail(`With only GPS arrivals the legend reads "${legend.text}".`);
-    }
+    const state = await live.evaluate((el) => {
+      const card = el.closest('[data-nearby-card]')!.getBoundingClientRect();
+      return {
+        estimate: el.querySelector('[data-realtime="estimate"]') != null,
+        text: el.textContent ?? '',
+        outside: [...el.querySelectorAll('[data-realtime]')].filter((row) => row.getBoundingClientRect().right > card.right + 0.5).length,
+      };
+    });
+    if (state.estimate) fail('The onlyGps fixture still shows an estimate without GPS.');
+    if (state.text.includes('sin GPS')) fail(`With only GPS arrivals "Cerca de ti" still says «sin GPS»: ${state.text}`);
+    if (state.outside > 0) fail(`${state.outside} arrival rows overflow the "Cerca de ti" card.`);
   }),
 );
 

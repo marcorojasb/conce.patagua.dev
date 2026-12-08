@@ -26,7 +26,7 @@ import {
   type RuralService,
 } from '@/data/rural-services';
 import { useClock } from '@/hooks/use-clock';
-import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
+import { formatIsoDate } from '@/lib/chile-time';
 import {
   departuresOn,
   formatClp,
@@ -44,12 +44,6 @@ const EYEBROW = (
     Bus rural subsidiado
   </>
 );
-
-/** "2025-10-30" → "30 oct 2025". */
-function readableDate(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  return `${Number(day)} ${MONTH_ABBREVIATIONS[Number(month) - 1]} ${year}`;
-}
 
 const placeName = (id: string) => RURAL_PLACES[id]?.name ?? id;
 
@@ -69,7 +63,7 @@ function DocumentLink({ doc }: { doc: RuralDocument }) {
   return (
     <>
       <ExternalAnchor href={dtprDocumentUrl(doc.documentId)}>{doc.label}</ExternalAnchor>
-      <span className="whitespace-nowrap text-muted-foreground"> · {readableDate(doc.date)}</span>
+      <span className="whitespace-nowrap text-muted-foreground"> · {formatIsoDate(doc.date)}</span>
     </>
   );
 }
@@ -249,7 +243,7 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
             <Fact label="Subsidio mensual">
               <span className="tabular-nums">{formatClp(contract.monthlyClp)}</span>
               {contract.months && <span className="text-muted-foreground"> · {contract.months} meses</span>}
-              {contract.until && <span className="whitespace-nowrap text-muted-foreground"> · hasta el {readableDate(contract.until)}</span>}
+              {contract.until && <span className="whitespace-nowrap text-muted-foreground"> · hasta el {formatIsoDate(contract.until)}</span>}
             </Fact>
             <Fact label="Bases">
               <DocumentLink doc={contract.bases} />
@@ -273,7 +267,7 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
               ...[contract.bases, contract.award, ...service.documents].map((doc) => ({
                 href: dtprDocumentUrl(doc.documentId),
                 label: doc.label,
-                aside: readableDate(doc.date),
+                aside: formatIsoDate(doc.date),
               })),
               ...(service.links ?? []),
               { href: DTPR_TENDERS_URL, label: 'DTPR · Consulta de licitaciones (rurales del Biobío)' },

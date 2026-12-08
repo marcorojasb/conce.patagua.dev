@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chileClock, CHILE_HOLIDAYS, formatIsoDate, holidayWeekdaysAround, isChileHoliday } from '@/lib/chile-time';
+import { chileClock, CHILE_HOLIDAYS, formatIsoDate, holidayWeekdaysAround, isChileHoliday, VISOR_DATE_IN_TEXT } from '@/lib/chile-time';
 
 describe('chileClock', () => {
   it('reads Chile wall time when the UTC instant is already the next day (CLST, -03)', () => {
@@ -21,9 +21,19 @@ describe('chileClock', () => {
 });
 
 describe('formatIsoDate', () => {
-  it('escribe día-mes-año, con el día sin cero adelante', () => {
-    expect(formatIsoDate('2026-12-01')).toBe('1-12-2026');
-    expect(formatIsoDate('2025-12-31')).toBe('31-12-2025');
+  it('escribe «1 dic 2026»: día sin cero adelante, mes abreviado sin punto', () => {
+    expect(formatIsoDate('2026-12-01')).toBe('1 dic 2026');
+    expect(formatIsoDate('2025-12-31')).toBe('31 dic 2025');
+  });
+
+  it('sin día, solo mes y año', () => {
+    expect(formatIsoDate('2025-04')).toBe('abr 2025');
+  });
+
+  it('VISOR_DATE_IN_TEXT encuentra la fecha dentro de un texto', () => {
+    expect('kupos.cl (domingo 6 dic 2026, igual el festivo 8 dic 2026)'.match(VISOR_DATE_IN_TEXT)?.[0]).toBe('6 dic 2026');
+    expect('vigente desde el 23 feb 2025: adulto'.split(VISOR_DATE_IN_TEXT)).toEqual(['vigente desde el ', '23 feb 2025', ': adulto']);
+    expect('L 1-12-2026'.match(VISOR_DATE_IN_TEXT)).toBeNull();
   });
 });
 

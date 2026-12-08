@@ -48,9 +48,9 @@ describe('data quality report', () => {
     });
     const operatorLists = report.issues.filter((i) => i.title === 'Itinerario del operador' && i.routeId === 'gtfs-route-949');
     expect(operatorLists.map((i) => i.detail)).toEqual([
-      expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25-11-2026\) en vez de las 486 del programa/),
-      expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 05-12-2026\) en vez de las 206 del programa/),
-      expect.stringMatching(/el domingo y los festivos .*\(41 salidas, kupos\.cl, 06-12-2026\) en vez de las 185 del programa/),
+      expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25 nov 2026\) en vez de las 486 del programa/),
+      expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 5 dic 2026\) en vez de las 206 del programa/),
+      expect.stringMatching(/el domingo y los festivos .*\(41 salidas, kupos\.cl, 6 dic 2026\) en vez de las 185 del programa/),
     ]);
     expect(find('Flota curada con recorrido inexistente')).toBeUndefined();
     expect(find('Itinerario del operador sin sentido GTFS')).toBeUndefined();

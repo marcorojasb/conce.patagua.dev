@@ -22,7 +22,7 @@ import {
   type CorridorGeometry,
 } from '@/data/interurban-corridors';
 import { RURAL_SERVICE_BY_CODE } from '@/data/rural-services';
-import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
+import { formatIsoDate } from '@/lib/chile-time';
 import type { CorridorDetailSheetProps } from '@/types/ui-contracts';
 
 const EYEBROW = (
@@ -31,12 +31,6 @@ const EYEBROW = (
     Corredor interurbano
   </>
 );
-
-/** "2026-11-25" → "25 nov 2026". */
-function readableDate(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  return `${Number(day)} ${MONTH_ABBREVIATIONS[Number(month) - 1]} ${year}`;
-}
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -189,7 +183,7 @@ export function CorridorDetailSheet({ chrome, corridorId, onFocus, traceError, o
           </ul>
         </section>
 
-        <AboutDataFold source={['Sin GTFS ni GPS', `cotejado el ${readableDate(corridor.checked)}`]}>
+        <AboutDataFold source={['Sin GTFS ni GPS', `cotejado el ${formatIsoDate(corridor.checked)}`]}>
           <p>
             Son buses privados, sin contrato con el Ministerio: no publican horario ni paraderos y no hay GPS. El trazado
             es aproximado: une la salida y la llegada por los caminos de OpenStreetMap (© sus colaboradores, ODbL).
