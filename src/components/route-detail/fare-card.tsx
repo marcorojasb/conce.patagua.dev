@@ -63,7 +63,7 @@ function BusappHowToPay({
   onShowRecharge: () => void;
 }) {
   return (
-    <div className="mt-1 text-[12px] leading-snug" data-fare-busapp={phase}>
+    <div className="mt-1 text-detalle leading-snug" data-fare-busapp={phase}>
       {phase === 'mixed' ? (
         // data-fare-cash-days: en las dos últimas semanas con efectivo, cuántos días quedan (hoy incluido).
         <div className="mt-2" data-fare-cash-days={cashDaysLeft(now) ?? undefined}>
@@ -123,8 +123,8 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
       <SectionLabel icon={<Pictogram kind="tarjeta" />}>Tarifa</SectionLabel>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[15px] font-semibold tabular-nums">{fare.value}</span>
-          <span className="text-[12px] text-muted-foreground">{fare.unit}</span>
+          <span className="text-destacado font-semibold tabular-nums">{fare.value}</span>
+          <span className="text-detalle text-muted-foreground">{fare.unit}</span>
         </div>
         {fare.payment && (
           <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
@@ -135,7 +135,7 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
       {fare.busapp ? (
         <BusappHowToPay fare={fare} phase={phase} now={now} onShowRecharge={onShowRecharge} />
       ) : (
-        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+        <p className="mt-1 text-detalle leading-snug text-muted-foreground">
           <FareNote note={fare.note} />
         </p>
       )}

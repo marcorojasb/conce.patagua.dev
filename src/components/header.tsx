@@ -73,7 +73,7 @@ export function AppHeader({
         <Isotipo className="size-8 shrink-0 md:size-9" />
         {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">
-          <Title className="truncate text-[15px] font-semibold tracking-tight">
+          <Title className="truncate text-destacado font-semibold tracking-tight">
             {phoneTitle ? (
               <>
                 <span className="sm:hidden">{phoneTitle}</span>
@@ -83,7 +83,7 @@ export function AppHeader({
               logotypeTitle(title)
             )}
           </Title>
-          <div className="hidden truncate text-[11px] text-muted-foreground md:block">{subtitle}</div>
+          <div className="hidden truncate text-nota text-muted-foreground md:block">{subtitle}</div>
         </div>
       </div>
 
@@ -166,7 +166,7 @@ export function Header({
         ref={searchButtonRef}
         type="button"
         onClick={() => setCommandOpen(true)}
-        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
+        className="group relative flex size-10 shrink-0 items-center justify-center rounded-md text-cuerpo leading-5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring md:h-9 md:w-full md:max-w-[320px] md:justify-start md:gap-2 md:border md:bg-muted/40 md:px-3"
         aria-keyshortcuts="Meta+K Control+K"
         data-search-button
       >

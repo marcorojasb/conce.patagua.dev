@@ -37,7 +37,7 @@ function pickApp(): ReactNode {
 createRoot(rootElement).render(
   <StrictMode>
     <TooltipProvider delayDuration={200}>
-      <Suspense fallback={<div className="grid h-full place-items-center text-sm text-muted-foreground">Cargando…</div>}>
+      <Suspense fallback={<div className="grid h-full place-items-center text-cuerpo leading-5 text-muted-foreground">Cargando…</div>}>
         {pickApp()}
       </Suspense>
     </TooltipProvider>

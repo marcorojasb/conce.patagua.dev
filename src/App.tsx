@@ -396,7 +396,7 @@ export default function App() {
       <a
         href="#mapa"
         data-skip-link
-        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-cuerpo leading-5 font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
       >
         Saltar al mapa
       </a>

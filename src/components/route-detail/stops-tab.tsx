@@ -58,7 +58,7 @@ export function StopsTab({
       {!direction && directions.length > 1 ? (
         // "Ambos": el mapa sigue con los dos sentidos y la URL sin `dir`.
         <section aria-label={route.type === 'biotren' ? 'Estaciones por sentido' : 'Paraderos por sentido'}>
-          <p className="mb-1 text-[11px] text-muted-foreground">Toca {place} para ver su ficha.</p>
+          <p className="mb-1 text-nota text-muted-foreground">Toca {place} para ver su ficha.</p>
           <div className="divide-y">
             {directions.map((d, i) => (
               <DirectionStops key={d.key} route={route} direction={d} defaultOpen={i === 0} onSelectStop={onSelectStop} />
@@ -83,7 +83,7 @@ export function StopsTab({
                 ? 'Estaciones en orden'
                 : 'Paraderos en orden'}
           </SectionLabel>
-          <p className="mb-2 text-[11px] text-muted-foreground">
+          <p className="mb-2 text-nota text-muted-foreground">
             {route.directions?.length === 1 && 'El GTFS publica un solo sentido. '}
             Toca {place} para ver su ficha.
           </p>
@@ -121,8 +121,8 @@ function DirectionStops({
           className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
         />
         <span className="min-w-0 flex-1">
-          <DirectionSign route={route} direction={direction} className="text-sm font-semibold" />
-          <span className="mt-0.5 block text-[12px] tabular-nums text-muted-foreground">
+          <DirectionSign route={route} direction={direction} className="text-destacado leading-5 font-semibold" />
+          <span className="mt-0.5 block text-detalle tabular-nums text-muted-foreground">
             {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
           </span>
         </span>
@@ -171,12 +171,12 @@ function StopList({
                 />
               </span>
               <span className="min-w-0 flex-1">
-                {endpoint && <span className="block text-[11px] text-muted-foreground">{endpoint}</span>}
-                <span className={cn('block text-sm leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
+                {endpoint && <span className="block text-nota text-muted-foreground">{endpoint}</span>}
+                <span className={cn('block text-cuerpo leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
                   {stop.name}
                 </span>
               </span>
-              <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
+              <span aria-hidden className="shrink-0 pt-0.5 text-nota text-muted-foreground tabular-nums">
                 {i + 1}
               </span>
             </button>

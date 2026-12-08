@@ -182,9 +182,9 @@ export function InfoTab({
                     <div className="min-w-0 flex-1">
                       <ToDestination
                         destination={direction.destination}
-                        className={cn('block text-sm', active ? 'font-semibold' : 'font-medium')}
+                        className={cn('block text-cuerpo leading-5', active ? 'font-semibold' : 'font-medium')}
                       />
-                      <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                      <div className="mt-0.5 text-nota text-muted-foreground tabular-nums">
                         {details.join(' · ')}
                       </div>
                     </div>
@@ -195,7 +195,7 @@ export function InfoTab({
             })}
           </ul>
           {route.directions?.length === 1 && (
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+            <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
               El GTFS publica un solo sentido para este recorrido.
             </p>
           )}
@@ -349,7 +349,7 @@ function TodayCards({
           aria-expanded={whyOpen}
           aria-controls={whyOpen ? whyId : undefined}
           onClick={() => setWhyOpen((open) => !open)}
-          className="mt-1 flex min-h-8 items-center gap-1.5 rounded-sm text-left text-[12px] text-muted-foreground hover:text-foreground focus-ring max-md:min-h-10"
+          className="mt-1 flex min-h-8 items-center gap-1.5 rounded-sm text-left text-detalle text-muted-foreground hover:text-foreground focus-ring max-md:min-h-10"
         >
           <ChevronRight
             aria-hidden
@@ -358,7 +358,7 @@ function TodayCards({
           ¿Por qué «según el programa»?
         </button>
         {whyOpen && (
-          <p id={whyId} className="pl-5 text-[12px] leading-snug text-muted-foreground">
+          <p id={whyId} className="pl-5 text-detalle leading-snug text-muted-foreground">
             {PROGRAM_SENTENCE}
           </p>
         )}

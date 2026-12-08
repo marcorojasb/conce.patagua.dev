@@ -85,7 +85,7 @@ const shortName = (route: Route) => routeShortName(route).replace(' ↔ ', ' �
 
 // En el teléfono el texto queda dentro de un objetivo táctil de 40 px.
 const TEXT_BUTTON =
-  'inline-flex min-h-10 min-w-10 items-center gap-1 rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
+  'inline-flex min-h-10 min-w-10 items-center gap-1 rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
 const FOOTER_LINK =
   'inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm hover:text-foreground focus-ring md:min-h-0 md:min-w-0';
 // Lista de filas en columnas: insignia, texto, estado y casilla. Cada fila
@@ -315,7 +315,7 @@ export function Sidebar({
                 aria-label="Operando ahora"
                 title={onlyOperatingNow ? 'Mostrando solo lo que opera ahora' : 'Mostrar solo lo que opera ahora'}
                 className={cn(
-                  'flex h-10 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors duration-150 focus-ring motion-reduce:transition-none md:h-9',
+                  'flex h-10 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-cuerpo font-medium transition-colors duration-150 focus-ring motion-reduce:transition-none md:h-9',
                   onlyOperatingNow
                     ? 'border-foreground bg-foreground text-background'
                     : 'text-foreground/75 hover:bg-accent hover:text-foreground',
@@ -415,7 +415,7 @@ export function Sidebar({
                             onClick={() => setShowAllOnMap((v) => !v)}
                             aria-expanded={showAllOnMap}
                             aria-label={showAllOnMap ? 'Mostrar menos' : `Mostrar las ${onMap.length}`}
-                            className="min-h-10 rounded-md border bg-muted px-2 text-[12px] font-medium tabular-nums text-foreground/75 hover:text-foreground focus-ring md:min-h-[34px]"
+                            className="min-h-10 rounded-md border bg-muted px-2 text-detalle font-medium tabular-nums text-foreground/75 hover:text-foreground focus-ring md:min-h-[34px]"
                           >
                             {showAllOnMap ? 'Menos' : `+${hiddenChips}`}
                           </button>
@@ -423,12 +423,12 @@ export function Sidebar({
                       )}
                     </ul>
                   ) : (
-                    <p className="text-[13px] leading-snug text-muted-foreground">
+                    <p className="text-cuerpo leading-snug text-muted-foreground">
                       Ninguna línea. Marca la casilla de un recorrido para dibujarlo.
                     </p>
                   )}
                   {offScheduleCount > 0 && (
-                    <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
+                    <p className="mt-1.5 text-detalle leading-snug text-muted-foreground">
                       {offScheduleCount} fuera de horario (punteadas): no se dibujan ahora.
                     </p>
                   )}
@@ -482,7 +482,7 @@ export function Sidebar({
             </div>
           </ScrollArea>
 
-          <div className="flex items-center justify-between gap-3 whitespace-nowrap border-t px-3 py-0.5 text-[11px] text-muted-foreground md:py-2.5 md:text-[12px]">
+          <div className="flex items-center justify-between gap-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground md:py-2.5 md:text-detalle">
             <div className="flex items-center gap-3">
               <button type="button" onClick={onOpenPlanner} className={FOOTER_LINK}>
                 Planificador
@@ -541,7 +541,7 @@ function EmptyCatalog({
   }
   const action = cn(TEXT_BUTTON, 'text-foreground underline');
   return (
-    <div className="space-y-2 rounded-md border border-dashed px-3 py-4 text-center text-[13px] text-muted-foreground">
+    <div className="space-y-2 rounded-md border border-dashed px-3 py-4 text-center text-cuerpo text-muted-foreground">
       <p>{text}</p>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
         {onlyOperatingNow && (
@@ -706,10 +706,10 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
         >
           <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
           <span className="min-w-0">
-            <span id={detailId} className="line-clamp-2 break-words text-balance text-sm font-medium leading-5">
+            <span id={detailId} className="line-clamp-2 break-words text-balance text-cuerpo font-medium leading-5">
               {detail}
             </span>
-            <span className="block text-[12px] leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
+            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
           </span>
           {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos. */}
           <ChevronRight

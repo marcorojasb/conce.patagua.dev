@@ -156,7 +156,7 @@ function TimedLineRowContent({ code, color, destination, name, ends, livery, det
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
       {/* El destino puede ocupar dos renglones antes de cortarse: en una fila con hora es lo que más se lee. */}
-      <div className="min-w-0 text-sm font-medium leading-5">
+      <div className="min-w-0 text-cuerpo font-medium leading-5">
         <span className="line-clamp-2 break-words">
           {ends ? (
             <span className="font-normal text-muted-foreground">termina aquí</span>
@@ -178,11 +178,11 @@ function TimedLineRowContent({ code, color, destination, name, ends, livery, det
         {detail == null && timeNote != null ? (
           // Sin detalle no hay piso de abajo: lo que sigue a la hora va justo bajo ella.
           <span className="flex flex-col items-end">
-            {arrival ? <ArrivalTime {...arrival} className="text-[15px]" /> : time}
+            {arrival ? <ArrivalTime {...arrival} className="text-destacado" /> : time}
             <span className={TIME_NOTE}>{timeNote}</span>
           </span>
         ) : arrival ? (
-          <ArrivalTime {...arrival} className="text-[15px]" />
+          <ArrivalTime {...arrival} className="text-destacado" />
         ) : (
           time
         )}
@@ -197,11 +197,11 @@ function TimedLineRowContent({ code, color, destination, name, ends, livery, det
   );
 }
 
-const TIME_NOTE = 'text-[12px] leading-4 tabular-nums text-muted-foreground';
+const TIME_NOTE = 'text-detalle leading-4 tabular-nums text-muted-foreground';
 
 /** El piso de abajo de una fila con hora: el detalle y, si no cabe junto a él, lo que sigue a la hora en su propio renglón. */
 const TIMED_ROW_BELOW =
-  'col-span-full mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] leading-4 tabular-nums text-muted-foreground';
+  'col-span-full mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-detalle leading-4 tabular-nums text-muted-foreground';
 
 interface LineRowProps extends LineRowContentProps {
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;

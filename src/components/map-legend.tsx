@@ -131,7 +131,7 @@ function Row({
 }
 
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <li className="pb-1 pt-2 text-[11px] font-semibold text-foreground">{children}</li>;
+  return <li className="pb-1 pt-2 text-nota font-semibold text-foreground">{children}</li>;
 }
 
 /** Cuándo cerró la medición que está en el mapa, o que no hay tramos medidos. */
@@ -165,7 +165,7 @@ function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
         Línea cortada: la midió una sola micro
       </Row>
       {note && (
-        <li className="py-0.5 text-[11px] leading-tight text-muted-foreground" data-legend-speeds-note="">
+        <li className="py-0.5 text-nota leading-tight text-muted-foreground" data-legend-speeds-note="">
           {note}
         </li>
       )}
@@ -219,7 +219,7 @@ function LineRows({ routes }: { routes: readonly Route[] }) {
           onClick={toggle}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
+          className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 text-left text-detalle font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring md:min-h-7"
         >
           <span>
             Líneas en el mapa · <span className="tabular-nums">{routes.length}</span>
@@ -462,14 +462,14 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
       // Sin overflow-hidden: recortaba el anillo de foco del botón. En
       // escritorio, 15 rem (la del original medía ~10): más angosta que la
       // columna de "Micros en el mapa".
-      className={cn('surface-control text-[11px]', open && 'w-[min(20rem,calc(100vw-4.5rem))] md:w-60')}
+      className={cn('surface-control text-nota', open && 'w-[min(20rem,calc(100vw-4.5rem))] md:w-60')}
     >
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         className={cn(
-          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[13px] font-medium text-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
+          'flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-cuerpo font-medium text-foreground transition-colors hover:text-foreground focus-ring md:min-h-8',
           open ? 'rounded-t-lg' : 'rounded-lg',
         )}
       >

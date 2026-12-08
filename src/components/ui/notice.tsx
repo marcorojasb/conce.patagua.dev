@@ -26,7 +26,7 @@ export function Notice({ children, tone = 'muted', icon, className, ...data }: P
     <div
       {...data}
       className={cn(
-        'flex items-start gap-2 rounded-md p-2.5 text-[12px] leading-snug',
+        'flex items-start gap-2 rounded-md p-2.5 text-detalle leading-snug',
         TONES[tone],
         className,
       )}

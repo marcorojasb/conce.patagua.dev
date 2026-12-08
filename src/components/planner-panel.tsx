@@ -107,7 +107,7 @@ export function PlannerPanel({
       )}
 
       {!a || !b ? (
-        <p className="text-[12px] leading-snug text-muted-foreground">
+        <p className="text-detalle leading-snug text-muted-foreground">
           Elige el origen (A) y el destino (B) tocando el mapa: aquí aparecen los recorridos que
           van de A a B, en el sentido que sirve, subiendo y bajando a 400 m o menos.
         </p>
@@ -127,7 +127,7 @@ export function PlannerPanel({
                   {trips.slice(0, MAX_LISTED).map(tripRow)}
                 </List>
                 {trips.length > MAX_LISTED && (
-                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
+                  <p className="pt-1 text-center text-nota text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
                 )}
               </>
             )}
@@ -138,7 +138,7 @@ export function PlannerPanel({
                   {wider.slice(0, MAX_WIDER).map(tripRow)}
                 </List>
                 {wider.length > MAX_WIDER && (
-                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {wider.length - MAX_WIDER} más</p>
+                  <p className="pt-1 text-center text-nota text-muted-foreground">+ {wider.length - MAX_WIDER} más</p>
                 )}
               </section>
             )}
@@ -161,7 +161,7 @@ export function PlannerPanel({
               </section>
             )}
             {trips.length + wider.length + transfers.length > 0 && (
-              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+              <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
                 Pasaje adulto de una micro. En las urbanas, estudiante con TNE{' '}
                 {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
                 {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo: si combinas, pagas cada una.
@@ -169,7 +169,7 @@ export function PlannerPanel({
             )}
             {/* Los que pasan en el otro sentido no sirven: van al final, después de los que sí. */}
             {oppositeOnly.length > 0 && (
-              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-planner-opposite>
+              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-opposite>
                 {oppositeOnlySentence(oppositeOnly.length)}.
               </p>
             )}
@@ -279,7 +279,7 @@ function TripRow({
             <>
               {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
               {value.startsWith('$') && (
-                <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
+                <span className="shrink-0 text-detalle font-medium tabular-nums" data-planner-fare>
                   {value}
                 </span>
               )}
@@ -328,10 +328,10 @@ function TripPass({
   const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={route.id}>
-      <dl className="divide-y text-sm">
+      <dl className="divide-y text-cuerpo leading-5">
         <PassRow label="Sube en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>
           {board.name}
-          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
+          <span className="block text-detalle text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
         </PassRow>
         <PassRow label="Baja en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>{alight.name}</PassRow>
         <PassRow label="Trayecto" icon={<Pictogram kind={routeMode(route)} />}>
@@ -344,7 +344,7 @@ function TripPass({
           {pair ? (
             <>
               {formatClp(pair.adult)} <span className="text-muted-foreground">CLP adulto, este tramo</span>
-              {reducedFares(pair) && <span className="block text-[12px] text-muted-foreground">{reducedFares(pair)}</span>}
+              {reducedFares(pair) && <span className="block text-detalle text-muted-foreground">{reducedFares(pair)}</span>}
             </>
           ) : (
             <>
@@ -395,11 +395,11 @@ function reducedFares(pair: BiotrenFare): string | null {
 function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="flex shrink-0 items-center gap-1 self-start pt-px text-[12px] text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0">
+      <dt className="flex shrink-0 items-center gap-1 self-start pt-px text-detalle text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0">
         {icon}
         {label}
       </dt>
-      <dd className="min-w-0 text-right text-[13px] tabular-nums">{children}</dd>
+      <dd className="min-w-0 text-right text-cuerpo tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -457,7 +457,7 @@ function PointRow({
       <span
         className={cn(
           // Redondo, como el pin A/B del mapa y de la leyenda.
-          'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white',
+          'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-detalle font-semibold text-white',
           isOrigin ? 'bg-origin' : 'bg-destination',
         )}
         aria-hidden
@@ -465,22 +465,22 @@ function PointRow({
         {isOrigin ? 'A' : 'B'}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
+        <div className="text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
         {active ? (
-          <div className="flex items-center gap-1 text-[13px] font-medium">
+          <div className="flex items-center gap-1 text-cuerpo font-medium">
             <LocateFixed className="size-3.5 shrink-0" aria-hidden />
             Toca el mapa…
           </div>
         ) : described ? (
           <div
             // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
-            className={cn('truncate text-[13px] font-medium', !described.detail && 'tabular-nums')}
+            className={cn('truncate text-cuerpo font-medium', !described.detail && 'tabular-nums')}
             title={described.detail ?? described.label}
           >
             {described.label}
           </div>
         ) : (
-          <div className="text-[13px] text-muted-foreground">Sin elegir</div>
+          <div className="text-cuerpo text-muted-foreground">Sin elegir</div>
         )}
       </div>
       {active ? (
@@ -566,7 +566,7 @@ function TripsHeader({
     );
   }
   return (
-    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-nota text-muted-foreground">
       <span>
         {count} {count === 1 ? 'recorrido va' : 'recorridos van'} de A a B · en {pool}
       </span>
@@ -616,7 +616,7 @@ function TransferRow({
             className={cn('ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
           />
         </span>
-        <span className="text-[12px] leading-snug text-muted-foreground">{transferSummary(transfer)}</span>
+        <span className="text-detalle leading-snug text-muted-foreground">{transferSummary(transfer)}</span>
       </button>
       {open && (
         <TransferPass id={passId} transfer={transfer} phase={phase} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
@@ -669,7 +669,7 @@ function TransferPass({
   const leg = (trip: PlannedTrip, also: string | null) => (
     <>
       {directionCode(trip.route, trip.directionId)} a {trip.destination}
-      <span className="block text-[12px] text-muted-foreground">
+      <span className="block text-detalle text-muted-foreground">
         {trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`} · {formatKm(trip.km)}
         {also && <> · {also}</>}
       </span>
@@ -677,10 +677,10 @@ function TransferPass({
   );
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={transfer.key}>
-      <dl className="divide-y text-sm">
+      <dl className="divide-y text-cuerpo leading-5">
         <PassRow label="Sube en" icon={<Pictogram kind={stopKind(first)} />}>
           {first.board.name}
-          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(first.boardMeters)} min a pie desde A</span>
+          <span className="block text-detalle text-muted-foreground">{walkingMinutes(first.boardMeters)} min a pie desde A</span>
         </PassRow>
         <PassRow label="Primera" icon={<Pictogram kind={routeMode(first.route)} />}>
           {leg(first, alsoLabel(transfer.alsoFirst))}
@@ -690,7 +690,7 @@ function TransferPass({
         </PassRow>
         <PassRow label="Cambia en" icon={<Pictogram kind="peaton" />}>
           {first.alight.name}
-          <span className="block text-[12px] text-muted-foreground">
+          <span className="block text-detalle text-muted-foreground">
             {transferMeters < 15 ? 'y sube ahí mismo' : `${Math.round(transferMeters)} m a pie hasta ${second.board.name}`}
           </span>
         </PassRow>
@@ -699,13 +699,13 @@ function TransferPass({
         </PassRow>
         <PassRow label="Baja en" icon={<Pictogram kind={stopKind(second)} />}>
           {second.alight.name}
-          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(second.alightMeters)} min a pie hasta B</span>
+          <span className="block text-detalle text-muted-foreground">{walkingMinutes(second.alightMeters)} min a pie hasta B</span>
         </PassRow>
         <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
           {/* Dos pasajes: con el código de cada uno, porque una puede no tener monto («Sin tarifa única»). */}
           {legFare(fares[0], directionCode(first.route, first.directionId), true)} +{' '}
           {legFare(fares[1], directionCode(second.route, second.directionId), false)}
-          <span className="block text-[12px] text-muted-foreground">dos pasajes, sin transbordo</span>
+          <span className="block text-detalle text-muted-foreground">dos pasajes, sin transbordo</span>
         </PassRow>
       </dl>
       <div className="flex flex-wrap gap-2">
@@ -754,7 +754,7 @@ function MidpointSection({
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex min-h-10 items-center rounded-sm px-1 text-[11px] text-muted-foreground hover:text-foreground focus-ring md:min-h-0"
+              className="inline-flex min-h-10 items-center rounded-sm px-1 text-nota text-muted-foreground hover:text-foreground focus-ring md:min-h-0"
             >
               Quitar
             </button>
@@ -787,13 +787,13 @@ function MidpointSection({
             <StatTile compact label="A → M" value={formatDistanceMeters(midpoint.distanceFromAMeters)} />
             <StatTile compact label="M → B" value={formatDistanceMeters(midpoint.distanceToBMeters)} />
           </div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-nota text-muted-foreground">
             Punto medio:{' '}
             <span className="font-mono tabular-nums">
               {midpoint.midpoint[0].toFixed(5)}, {midpoint.midpoint[1].toFixed(5)}
             </span>
           </div>
-          <div className="text-[11px] leading-snug text-muted-foreground">
+          <div className="text-nota leading-snug text-muted-foreground">
             El punto medio es exacto sobre la mitad del recorrido a pie, no la línea recta entre A y B.
           </div>
         </>

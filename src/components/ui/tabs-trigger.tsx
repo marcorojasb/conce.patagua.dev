@@ -9,7 +9,7 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring md:h-8',
+      'inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md px-3 text-cuerpo font-medium transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring md:h-8',
       // La inactiva va en foreground/70 y no en muted-foreground, que sobre
       // bg-muted queda en 4,4:1 (bajo AA) en claro.
       'text-foreground/70 data-[state=inactive]:hover:text-foreground',

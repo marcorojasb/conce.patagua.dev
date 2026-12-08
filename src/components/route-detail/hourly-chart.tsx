@@ -78,7 +78,7 @@ export function HourlyChart({
           );
         })}
       </div>
-      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+      <div className="mt-1 flex gap-[2px] text-nota tabular-nums text-muted-foreground" aria-hidden>
         {hourly.map((_, hour) => (
           <span
             key={hour}
@@ -89,7 +89,7 @@ export function HourlyChart({
         ))}
       </div>
       {(peakText || nowText) && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-nota text-muted-foreground">
           {peakText}
           {peakText && nowText && ' · '}
           {nowText}

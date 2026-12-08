@@ -108,7 +108,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
     <section
       aria-label={`Paradero seguido: ${stop.name}`}
       data-stop-island={state}
-      className="surface-control flex w-[min(20rem,calc(100vw-4.5rem))] items-stretch text-[13px] animate-fade-in"
+      className="surface-control flex w-[min(20rem,calc(100vw-4.5rem))] items-stretch text-cuerpo animate-fade-in"
     >
       <button
         type="button"
@@ -161,11 +161,11 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
     );
   }
   if (passes.length === 0) {
-    return <span className="mt-0.5 block text-[12px] text-muted-foreground">{STATE_TEXT[state] ?? STATE_TEXT.empty}</span>;
+    return <span className="mt-0.5 block text-detalle text-muted-foreground">{STATE_TEXT[state] ?? STATE_TEXT.empty}</span>;
   }
   const stale = state === 'stale';
   return (
-    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-5" data-island-passes>
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-detalle leading-5" data-island-passes>
       {passes.map(({ code, color, arrival, minutes, departure, universal }, i) => {
         const gps = !departure && arrival.realtime;
         const label = departure ?? `${gps ? '' : '~'}${minutes === 0 ? 'ahora' : `${minutes} min`}`;

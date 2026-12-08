@@ -68,7 +68,7 @@ export const CommandInput = React.forwardRef<
       ref={ref}
       className={cn(
         // 16 px con el dedo, como Input: con menos, el iPhone amplía la página.
-        'flex h-10 w-full rounded-md bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 coarse:text-base',
+        'flex h-11 w-full rounded-md bg-transparent py-2 text-cuerpo outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 coarse:text-base',
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ export const CommandEmpty = React.forwardRef<
 >((props, ref) => (
   <CommandPrimitive.Empty
     ref={ref}
-    className="py-6 text-center text-sm text-muted-foreground"
+    className="py-6 text-center text-cuerpo leading-5 text-muted-foreground"
     {...props}
   />
 ));
@@ -110,7 +110,7 @@ export const CommandGroup = React.forwardRef<
     className={cn(
       'overflow-hidden p-1 text-foreground',
       // Encabezado de grupo en 12 px y gris, menos destacado que los resultados: no es la receta de SectionLabel (14 px).
-      '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
+      '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-detalle [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
       className,
     )}
     {...props}
@@ -125,7 +125,7 @@ export const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-10 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none md:min-h-8',
+      'relative flex min-h-10 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-cuerpo leading-5 outline-none md:min-h-8',
       'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
       'data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
       className,
@@ -138,7 +138,7 @@ CommandItem.displayName = CommandPrimitive.Item.displayName;
 export function CommandShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
-      className={cn('ml-auto text-xs text-muted-foreground', className)}
+      className={cn('ml-auto text-detalle leading-4 text-muted-foreground', className)}
       {...props}
     />
   );

@@ -283,7 +283,7 @@ export default function WallpaperTool({
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug text-muted-foreground">
+      <p className="text-detalle leading-snug text-muted-foreground">
         Elige estilo, capas y encuadre, y descarga un PNG en alta resolución. Lo que
         configures se mantiene si abres otra cosa y vuelves.
       </p>
@@ -324,7 +324,7 @@ export default function WallpaperTool({
 
       <div className="space-y-2 rounded-md border bg-card p-2.5">
         <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1 text-[11px] tabular-nums text-muted-foreground">
+          <label className="space-y-1 text-nota tabular-nums text-muted-foreground">
             Margen {framePadding}%
             <input
               type="range"
@@ -336,7 +336,7 @@ export default function WallpaperTool({
               className="w-full accent-foreground"
             />
           </label>
-          <label className="space-y-1 text-[11px] tabular-nums text-muted-foreground">
+          <label className="space-y-1 text-nota tabular-nums text-muted-foreground">
             Zoom {zoomDelta > 0 ? `+${zoomDelta}` : zoomDelta}
             <input
               type="range"
@@ -491,7 +491,7 @@ export default function WallpaperTool({
             className="mx-auto max-h-[360px] rounded border object-contain"
           />
         ) : (
-          <div className="grid h-40 place-items-center rounded border border-dashed text-[11px] text-muted-foreground">
+          <div className="grid h-40 place-items-center rounded border border-dashed text-nota text-muted-foreground">
             Sin vista previa todavía
           </div>
         )}
@@ -519,9 +519,9 @@ export default function WallpaperTool({
 function TwoLineOption({ label, detail }: { label: string; detail: string }) {
   return (
     <span className="min-w-0">
-      <span className="block text-xs font-semibold">{label}</span>
+      <span className="block text-detalle leading-4 font-semibold">{label}</span>
       {/* Sin opacidad extra: sobre el riel, la no elegida ya va en foreground/70 (AA justo). */}
-      <span className="block text-[11px] font-normal leading-snug">{detail}</span>
+      <span className="block text-nota font-normal leading-snug">{detail}</span>
     </span>
   );
 }
@@ -574,8 +574,8 @@ function LayerToggle({
       }`}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-[11px] text-muted-foreground">{detail}</div>
+        <div className="text-cuerpo leading-5 font-medium">{label}</div>
+        <div className="text-nota text-muted-foreground">{detail}</div>
       </div>
       <Switch
         checked={checked}
@@ -612,8 +612,8 @@ function SizeGroup({
           value: p.id,
           label: (
             <span className="flex w-full items-center justify-between gap-2">
-              <span className="text-sm font-normal">{p.label}</span>
-              <span className="text-[11px] font-normal tabular-nums opacity-75">
+              <span className="text-cuerpo leading-5 font-normal">{p.label}</span>
+              <span className="text-nota font-normal tabular-nums opacity-75">
                 {p.width}×{p.height}
               </span>
             </span>

@@ -166,10 +166,10 @@ export function DeparturesBoard({
                 <DirectionSign
                   route={route}
                   direction={direction}
-                  className="text-sm font-medium text-foreground [&>span:last-child]:whitespace-normal"
+                  className="text-cuerpo leading-5 font-medium text-foreground [&>span:last-child]:whitespace-normal"
                 />
                 {today !== null && (
-                  <span className="text-[12px] font-medium tabular-nums text-foreground">
+                  <span className="text-detalle font-medium tabular-nums text-foreground">
                     {next === undefined
                       ? 'Sin más salidas hoy'
                       : `Próxima ${formatServiceClock(next)} · ${next === today ? 'sale ahora' : `en ${formatHeadway(next - today)}`}`}
@@ -179,13 +179,13 @@ export function DeparturesBoard({
                   </span>
                 )}
               </div>
-              <p id={noteId} className="pb-2 text-[12px] leading-snug text-muted-foreground">
+              <p id={noteId} className="pb-2 text-detalle leading-snug text-muted-foreground">
                 Sale de {departures.origin} · {SOURCE_NOUN[departures.source]}
               </p>
               <table
                 aria-labelledby={headId}
                 aria-describedby={noteId}
-                className="w-full border-collapse text-[14px] leading-5 tabular-nums"
+                className="w-full border-collapse text-cuerpo leading-5 tabular-nums"
               >
                 <thead className="sr-only">
                   <tr>
@@ -205,7 +205,7 @@ export function DeparturesBoard({
                       <td className="py-1.5 pl-2.5 align-top">
                         {minutes.length === 0 ? (
                           // «10–11» se leía como 10:00 a 11:00: el tramo dice hasta qué minuto llega.
-                          <span className="text-[12px] text-muted-foreground">
+                          <span className="text-detalle text-muted-foreground">
                             {to > from ? `sin salidas hasta las ${hh(to)}:59` : 'sin salidas'}
                           </span>
                         ) : (
@@ -243,7 +243,7 @@ export function DeparturesBoard({
         })}
       </div>
       {sources.map((source) => (
-        <p key={source} className="mt-3 text-[12px] leading-snug text-muted-foreground">
+        <p key={source} className="mt-3 text-detalle leading-snug text-muted-foreground">
           {source}
         </p>
       ))}

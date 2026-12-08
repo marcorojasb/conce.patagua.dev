@@ -159,13 +159,13 @@ function LayerRow({
       : `${checked && load?.detail ? load.detail : layerDetail(layer, counts)} · ${layer.source}`;
   return (
     <div data-layer={layer.key}>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-cuerpo leading-5 transition-colors hover:bg-accent/50">
         <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
           {LAYER_ICON[layer.key]}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium leading-tight">{layer.label}</span>
-          <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
+          <span className="block text-nota leading-snug text-muted-foreground">{detail}</span>
         </span>
         {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
         {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
@@ -178,7 +178,7 @@ function LayerRow({
         <button
           type="button"
           onClick={() => onRetry(layer.load!)}
-          className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
+          className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-nota font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
         >
           <RotateCcw aria-hidden className="size-3" />
           Reintentar
@@ -315,7 +315,7 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
                   onSelect(t.id);
                 }}
                 className={cn(
-                  'flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-cuerpo leading-5 outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
                   isActive && 'bg-accent font-medium text-accent-foreground',
                 )}
               >
@@ -443,7 +443,7 @@ export function MapLayerControl({
               <Layers2 />
               {enabledCount > 0 && (
                 // Aro del color de fondo: se separa del botón también cuando éste va invertido.
-                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-medium leading-none tabular-nums text-background ring-2 ring-background">
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground px-1 text-nota font-medium leading-none tabular-nums text-background ring-2 ring-background">
                   {enabledCount}
                 </span>
               )}
@@ -523,11 +523,11 @@ export function MapLayerControl({
               este panel no se arrastra (las fichas sí). */}
           <div className="flex items-start justify-between gap-3 border-b px-5 pb-3 pt-4 sm:py-4">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
+              <div className="mb-1 flex items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
                 <Layers2 aria-hidden />
                 Mapa
               </div>
-              <h2 className="text-lg font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
+              <h2 className="text-titulo font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
             </div>
             {enabledCount > 1 && (
               <Button
@@ -539,7 +539,7 @@ export function MapLayerControl({
                   popoverRef.current?.focus({ preventScroll: true });
                   onLayersChange(ALL_OFF);
                 }}
-                className="-mt-1 h-10 shrink-0 px-2 text-[12px] text-muted-foreground hover:text-foreground md:h-8"
+                className="-mt-1 h-10 shrink-0 px-2 text-detalle text-muted-foreground hover:text-foreground md:h-8"
               >
                 Apagar todas
               </Button>

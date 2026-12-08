@@ -80,7 +80,7 @@ export function ServiceNoticesSheet({
           Quitar los avisos del mapa
         </Button>
       ) : (
-        ids.length > 0 && <p className="mt-3 text-[12px] text-muted-foreground">Quitados del mapa en esta visita.</p>
+        ids.length > 0 && <p className="mt-3 text-detalle text-muted-foreground">Quitados del mapa en esta visita.</p>
       )}
     </FloatingInfoPanel>
   );

@@ -152,7 +152,7 @@ export function ScheduleTab({
           label:
             groupOfDay(clock.day) === g.id ? (
               <>
-                {g.label} <span className="text-[11px] font-normal opacity-75">hoy</span>
+                {g.label} <span className="text-nota font-normal opacity-75">hoy</span>
               </>
             ) : (
               g.label
@@ -202,9 +202,9 @@ export function ScheduleTab({
                       <DirectionSign
                         route={route}
                         direction={direction}
-                        className="text-sm font-medium leading-tight"
+                        className="text-cuerpo font-medium leading-tight"
                       />
-                      <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                      <div className="mt-1 text-nota text-muted-foreground tabular-nums">
                         {range
                           ? [
                               direction.origin ? `sale de ${direction.origin}` : null,
@@ -279,8 +279,8 @@ export function ScheduleTab({
               const windows = formatWindows(direction.serviceWindows![day]);
               return (
                 <li key={direction.key} className="py-2">
-                  <DirectionSign route={route} direction={direction} className="text-sm font-medium leading-tight" />
-                  <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                  <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
+                  <div className="mt-1 text-nota text-muted-foreground tabular-nums">
                     {windows ? `sale ${windows} · no estaba en el programa de la DTPR` : 'sin servicio este día'}
                   </div>
                 </li>
@@ -315,8 +315,8 @@ function ServiceWindowsByDay({
       <ul className="-mt-1 divide-y">
         {directions.map((direction) => (
           <li key={direction.key} className="py-2">
-            <DirectionSign route={route} direction={direction} className="text-sm font-medium leading-tight" />
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px] tabular-nums">
+            <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-detalle tabular-nums">
               {DAY_GROUPS.map((group) => {
                 const windows = formatWindows(direction.serviceWindows![representativeDay(group.id, today)]);
                 return (
@@ -324,7 +324,7 @@ function ServiceWindowsByDay({
                     <dt className={group.id === todayGroup ? 'font-medium text-foreground' : 'text-muted-foreground'}>
                       {group.label}
                       {group.id === todayGroup && (
-                        <span className="text-[11px] font-normal opacity-75">{holidayToday ? ' hoy, festivo' : ' hoy'}</span>
+                        <span className="text-nota font-normal opacity-75">{holidayToday ? ' hoy, festivo' : ' hoy'}</span>
                       )}
                     </dt>
                     <dd className={windows ? 'text-foreground' : 'text-muted-foreground'}>{windows ?? 'sin servicio'}</dd>

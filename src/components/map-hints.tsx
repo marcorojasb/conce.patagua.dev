@@ -47,7 +47,7 @@ function useAnnounce(regionRef: RefObject<HTMLDivElement | null>, key: string | 
 // Las acciones miden 40 px de alto en el teléfono (32 en escritorio) y se
 // comen el relleno vertical del aviso con -my-1.5: el toque es grande y el
 // aviso sigue en una línea delgada.
-const CHIP = 'surface-control flex max-w-full items-center gap-2 px-3 py-1.5 text-[12px]';
+const CHIP = 'surface-control flex max-w-full items-center gap-2 px-3 py-1.5 text-detalle';
 const CHIP_ACTION =
   '-my-1.5 inline-flex min-h-10 shrink-0 items-center rounded-md px-1.5 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring md:min-h-8';
 

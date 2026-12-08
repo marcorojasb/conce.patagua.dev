@@ -102,7 +102,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
         )}
         {/* Con desviadas arriba no se dice «nada»: el horario sí trae pasadas, pero esas líneas hoy no paran aquí. */}
         {services.length > 0 && list.soon.length === 0 && list.detoured.length === 0 && (
-          <p className="mb-1 text-[12px] leading-snug text-muted-foreground">
+          <p className="mb-1 text-detalle leading-snug text-muted-foreground">
             Nada en los próximos {SOON_MINUTES} min según el horario.
           </p>
         )}
@@ -113,7 +113,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
         )}
         {list.detoured.length > 0 && (
           <div data-detoured-lines>
-            <p className={cn('flex items-start gap-1.5 text-[12px] leading-snug text-muted-foreground', list.soon.length > 0 && 'mt-2')}>
+            <p className={cn('flex items-start gap-1.5 text-detalle leading-snug text-muted-foreground', list.soon.length > 0 && 'mt-2')}>
               <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-stale" />
               {detouredHeading(list.detoured)}
             </p>
@@ -126,7 +126,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
               type="button"
               onClick={() => setLaterOpen(!showLater)}
               aria-expanded={showLater}
-              className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+              className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
               data-later-lines
             >
               <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', showLater && 'rotate-90')} />
@@ -210,7 +210,7 @@ function ScheduleLineRow({
         {...identity}
         detail={mixedDetour ? (entry.detour === 'notice' ? 'Por un aviso de desvío' : 'Lo ve el GPS') : undefined}
         time={
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-detalle text-muted-foreground">
             <AlertTriangle aria-hidden className="size-3.5 text-stale" />
             no pasa hoy
           </span>
@@ -221,7 +221,7 @@ function ScheduleLineRow({
   }
   if (entry.ends) return <LineRow {...identity} />;
   if (!service) {
-    return <LineRow {...identity} time={<span className="whitespace-nowrap text-[12px] text-muted-foreground">sin horario</span>} />;
+    return <LineRow {...identity} time={<span className="whitespace-nowrap text-detalle text-muted-foreground">sin horario</span>} />;
   }
   // Dentro de una ventana la hora exacta sería una proyección
   // (primera + k × intervalo): se muestra el intervalo, no una hora inventada.
@@ -231,7 +231,7 @@ function ScheduleLineRow({
       {...identity}
       detail={nextServiceDetail(service) || undefined}
       // Dentro de una ventana, cada cuánto pasa y no cuánto falta: «cada ~5 min» no se lee como una espera.
-      time={projected ? <span className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</span> : <PassClock service={service} />}
+      time={projected ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{service.headwayMin} min</span> : <PassClock service={service} />}
       timeNote={projected ? undefined : passWait(service)}
     />
   );
@@ -240,8 +240,8 @@ function ScheduleLineRow({
 /** La hora de la fila; la que calcula el visor, con «aprox.» en gris delante. */
 function PassClock({ service }: { service: NextStopService }) {
   return (
-    <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-      {isApproxPass(service) && <span className="text-[12px] font-normal text-muted-foreground">aprox. </span>}
+    <span className="whitespace-nowrap text-destacado leading-5 font-semibold tabular-nums">
+      {isApproxPass(service) && <span className="text-detalle font-normal text-muted-foreground">aprox. </span>}
       {formatServiceClock(service.scheduledMin)}
     </span>
   );
@@ -274,7 +274,7 @@ function LastServicesSection({
     <section aria-label="Últimas de hoy">
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
-        <p className="text-[12px] leading-snug tabular-nums text-muted-foreground">
+        <p className="text-detalle leading-snug tabular-nums text-muted-foreground">
           {afterLastSentence(next)}
         </p>
       ) : (
@@ -301,7 +301,7 @@ function LastServicesSection({
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="inline-flex min-h-10 items-center rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+          className="inline-flex min-h-10 items-center rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
         >
           {showAll ? 'Mostrar menos' : `Mostrar las ${lasts.pending.length}`}
         </button>

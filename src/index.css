@@ -107,6 +107,53 @@
   :where(*):where(:not(.leaflet-container, .leaflet-container *)) {
     touch-action: manipulation;
   }
+
+  /* Lo que se toca mide 44 × 44 px o más en una pantalla táctil, aunque el
+     dibujo sea más chico (una casilla, un interruptor, la × de una ficha):
+     una zona invisible centrada en el control lo agranda sin mover nada.
+     :where() no suma especificidad: la posición que ponga una clase
+     (absolute, fixed, sticky) manda sobre este relative. Fuera quedan los
+     enlaces dentro de un párrafo (la zona taparía el texto de al lado), las
+     marcas del mapa (Leaflet mide su propio toque) y su atribución.
+     El smoke U7 lo mide. */
+  @media (pointer: coarse) {
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *)) {
+      position: relative;
+    }
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *))::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 /* Movimiento reducido: entradas, transiciones y desplazamientos suaves pasan
