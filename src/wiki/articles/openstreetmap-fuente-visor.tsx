@@ -362,7 +362,7 @@ export default function OpenstreetmapFuenteVisor() {
 
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>Cobertura de paraderos OSM (<code>highway=bus_stop</code>) frente a los 2.239 paraderos del GTFS.</li>
+          <li>Cobertura de paraderos OSM (<code>highway=bus_stop</code>) frente a los 2.208 paraderos del GTFS que usa el visor.</li>
           <li>Inventario de relations <code>route=bus</code> en el Biobío (se espera 0).</li>
           <li>Migración del pipeline Biotrén a route_master 6857222 / 6857223.</li>
           <li>Q-ids de Wikidata para estaciones, terminales y POIs que faltan.</li>

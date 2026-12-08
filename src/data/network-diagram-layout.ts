@@ -66,7 +66,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Los Carrera, Prat, Chacabuco y Paicaví (girado como todo el plano, que
   // lleva la línea del tren en vertical), con cada corredor entrando por
   // donde entra de verdad: 21 de Mayo por Prat al poniente, junto a la
-  // estación del Biotrén; Paicaví, Andalién, el camino a Penco y Collao por
+  // estación del Biotrén; Paicaví, el camino a Penco y Collao por
   // la esquina de Paicaví con Los Carrera; Llacolén y Pedro de Valdivia por
   // el sur poniente.
   {
@@ -105,7 +105,7 @@ export const DIAGRAM_NODES: DiagramNodeLayout[] = [
   // Autopista: el Trébol (paraderos por la Autopista y por Jorge Alessandri)
   // queda al norte del centro, por Paicaví, y el aeropuerto al norte del
   // Trébol, junto a la bahía: las micros llegan a la rotonda de su acceso.
-  { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [42, 45], label: 'sw' },
+  { id: 'trebol', name: 'Mall Plaza\nTrébol', at: [-36.7909, -73.0663], radius: 450, xy: [42, 45], label: 'se' },
   { id: 'aeropuerto', name: 'Aeropuerto\nCarriel Sur', at: [-36.779, -73.059], radius: 350, xy: [46, 41], label: 'n' },
   // Talcahuano y Hualpén
   { id: 'condores', name: 'Los Cóndores', at: [-36.761, -73.0905], radius: 400, xy: [33, 40], label: 'e', labelIn: { urbanos: 'nw' } },
@@ -157,9 +157,11 @@ export const EXTRA_EDGES: readonly string[] = ['talcahuano|tumbes', 'hualpencill
 export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'condores|trebol': [[37, 40]],
   'centro|trebol': [[42, 50]],
-  'aeropuerto|centro': [[50, 41]],
   'collao|nonguen': [[63, 61]],
   'colon-hualpen|lorenzo-arenas': [[28, 45]],
+  // Sube con las de Hualpén y cruza la línea del tren entre UTF Santa María y
+  // Lorenzo Arenas, por debajo del rótulo de UTF.
+  'lorenzo-arenas|trebol': [[28, 46], [41, 46]],
   'colon-hualpen|condores': [[26, 45], [29, 42], [31, 42]],
   // 21 de Mayo va entre la línea del tren y el río, y cruza la línea recién
   // antes de la estación Concepción para entrar al centro por Prat.
@@ -315,14 +317,15 @@ export const WATER: WaterLayout = {
   // puentes de OpenStreetMap: los interurbanos 201, 302 y 304 por el Juan
   // Pablo II; las micros urbanas de Concepción a San Pedro por Llacolén (la
   // 24TR vuelve por el Bicentenario); la L2 por el ferroviario. El Industrial
-  // abrió en septiembre de 2025, después de la versión del GTFS. Cada cruce va
+  // abrió en septiembre de 2025 y ninguna línea del GTFS de Transapp (copia
+  // del 8-12-2026) lo cruza; la 20NF, nueva, va por Llacolén. Cada cruce va
   // donde el plano dibuja ese cruce (la L2, el tramo del centro a San Pedro y
   // los interurbanos), en el orden real del río.
   bridges: [
     { name: 'Industrial', crossing: 'abrió en 2025', xy: [15, 57], river: 'h', marker: [13.6, 57] },
     { name: 'Juan Pablo II', crossing: '201, 302, 304\ny la 23AQ', xy: [25, 57], river: 'h', marker: [23.4, 57] },
     { name: 'Ferroviario', crossing: 'Biotrén L2', xy: [33, 61], river: 'v', marker: [32.5, 59.5] },
-    { name: 'Llacolén', crossing: '18 recorridos', xy: [33, 64], river: 'v', marker: [33, 65.5] },
+    { name: 'Llacolén', crossing: '19 recorridos', xy: [33, 64], river: 'v', marker: [33, 65.5] },
     { name: 'Bicentenario', crossing: '23CH y 24TR', xy: [33, 69], river: 'v', marker: [33, 70.4] },
   ],
 };
@@ -359,10 +362,6 @@ export const STREET_LABELS: ReadonlyArray<{ edge: string; text: string; t?: numb
   { edge: 'higueras|talcahuano', text: 'Colón', t: 0.5 },
   { edge: 'condores|trebol', text: 'Autopista', t: 0.33 },
   { edge: 'centro|trebol', text: 'Paicaví', t: 0.5 },
-  // Las micros del aeropuerto (44AB, 44EU, 60XL, 60YK) no van por una sola
-  // calle: cruzan el sector Andalién por la Costanera Andalién y la rotonda
-  // Bellavista; las 44 siguen por la avenida Andalién y las 60 salen a Paicaví.
-  { edge: 'aeropuerto|centro', text: 'Andalién', t: 0.5 },
   { edge: 'centro|lorenzo-arenas', text: '21 de Mayo', t: 0.74, right: true },
   { edge: 'camino-penco|penco', text: 'Camino a Penco', t: 0.72 },
   { edge: 'coronel|lomas-coloradas', text: 'Ruta 160', t: 0.5 },

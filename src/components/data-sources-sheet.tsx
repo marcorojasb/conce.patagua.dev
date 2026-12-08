@@ -12,6 +12,7 @@ import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directo
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { NETWORK_COPY_DATE, NETWORK_SINCE } from '@/data/bus-feeds';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
 
 interface Source {
@@ -29,35 +30,42 @@ function buildSources(): Source[] {
   const microCount = ROUTES.filter((r) => r.type === 'micro').length;
   const biotrenCount = ROUTES.filter((r) => r.type === 'biotren').length;
   const gtfs = GTFS_CONCEPCION_SOURCE;
-  const gtfsExpired = new Date().toISOString().slice(0, 10) > gtfs.feedEndDate;
+  const programExpired = new Date().toISOString().slice(0, 10) > (gtfs.program.feedEndDate ?? '');
+  const withoutProgram = gtfs.withoutProgram.join(', ');
 
   return [
     {
-      title: 'GTFS oficial Gran Concepción · DTPR',
+      title: 'GTFS de la app Transapp · red vigente (copia fija)',
       detail:
-        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl: trazado y paraderos de cada sentido y un programa de salidas por día, para la red urbana y los interurbanos 201 (Santa Juana; el feed trae aparte la 201-AU, que son sus buses con acceso universal, y el visor la junta con la 201), 401/401Y/411/421 (Tomé y Dichato) y 302/304 (Lota). Versión «${gtfs.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.feedStartDate)} al ${formatIsoDate(gtfs.feedEndDate)}` +
-        (gtfsExpired
-          ? ': ya venció, pero es la última publicación oficial y el visor la usa como el programa más reciente.'
-          : '.') +
-        ' El programa reparte las salidas a intervalo fijo de la primera a la última (en día hábil, cada 5 min en la mayoría de los sentidos): no es un itinerario, así que el visor muestra su frecuencia y su ventana y no cuenta salidas.' +
-        ' Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla. Los trazados se simplifican (~9 m), se usa la secuencia de paraderos más común de cada sentido (más los paraderos de las otras que quedan sobre su trazado: en la 201, los que solo tiene la 201-AU, como Los Pinares; y 330 líneas que paran en un paradero que el GTFS no les da, comprobadas con la fuente en vivo y el GPS de las micros, que la ficha marca como «sumadas») y se corrigen los letreros cruzados de 02AD, 02KP y 23BS; el resto se usa tal cual.',
-      count: `${microCount.toLocaleString('es-CL')} recorridos · ${GTFS_STOPS.length.toLocaleString('es-CL')} paraderos · ${gtfs.source}`,
-      link: { href: gtfs.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
+        `Líneas, recorridos, paraderos y horario de servicio de cada sentido por tipo de día (hábil, sábado y domingo o festivo), del GTFS que publica la app Transapp de la DTPR, con la red vigente desde el ${NETWORK_SINCE}. ` +
+        `El visor guarda una copia fija (la del ${NETWORK_COPY_DATE}) y la usa tal cual: no la consulta en vivo y se cambia a mano cuando Transapp publica otra. ` +
+        'Ese GTFS no trae salidas ni frecuencias, solo el horario de servicio. Trae las líneas que el GTFS de 2025 de la DTPR no tiene (' +
+        `${withoutProgram}) y los paraderos donde para hoy cada línea. El visor junta cada ida con su regreso en un recorrido (las nuevas, por sus cabeceras), le suma a la 201 los paraderos de sus buses con acceso universal (201 AU) y deja el destino del GTFS de la DTPR donde el sentido termina en el mismo lugar (Transapp le pone a veces el del otro sentido). Los trazados se simplifican (~3 m).`,
+      count: `${microCount.toLocaleString('es-CL')} recorridos · ${GTFS_STOPS.length.toLocaleString('es-CL')} paraderos`,
+      license: 'Transapp no declara licencia de datos',
+    },
+    {
+      title: 'GTFS oficial Gran Concepción · DTPR (frecuencia)',
+      detail:
+        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl, versión «${gtfs.program.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.program.feedStartDate ?? '')} al ${formatIsoDate(gtfs.program.feedEndDate ?? '')}` +
+        (programExpired ? ' (ya venció: es la última publicación oficial).' : '.') +
+        ' Es la red de 2025: el visor toma de ahí solo cada cuánto sale cada sentido y cuánto dura el viaje a cada hora, y reparte esas salidas en el horario de servicio de Transapp (la duración, ajustada al largo del recorrido nuevo). Es un programa a intervalo fijo, no un itinerario, así que el visor muestra su frecuencia y su ventana y no cuenta salidas. Las líneas que no estaban en 2025 quedan sin frecuencia. La 302 y la 304 (Lota), que Transapp no trae, salen enteras de aquí. Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla.',
+      link: { href: gtfs.program.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
       license: 'La DTPR no declara licencia de datos · información pública del Estado',
     },
     {
       title: 'GPS en vivo · fuente de la app Transapp (no oficial)',
       detail:
         'Dos consultas, ambas por la intermediaria del visor y nunca desde tu navegador directo a la fuente: al abrir un paradero, sus llegadas (/api/stop-arrivals: línea, sentido, minutos, posición GPS, patente y distancia en línea recta, no por la ruta); y con "Micros en el mapa: GPS en vivo", la posición de las micros de tus líneas (/api/route-vehicles, hasta 16 sentidos por consulta, cada 30 s mientras la pestaña está a la vista). No es un feed oficial ni documentado: puede caerse o responder vacío, y hay líneas que a ratos no transmiten; el mapa lo dice ("sin GPS ahora") y nunca lo rellena con estimaciones. Biotrén y 302/304 no se siguen. La intermediaria guarda 25 s cada paradero y 20 s cada sentido, con topes de 30 y 60 consultas por minuto a la fuente. Una llegada vale 10 min mostrando su edad; una posición en el mapa, 5 min, y desde los 2 min se marca como vieja. Como el GPS llega con casi un minuto de atraso, en el mapa cada micro avanza desde donde reportó a la velocidad medida de sus tramos en la última hora (ver Velocidad de las micros), con una estela de guiones desde el punto del reporte; esa posición es estimada y el tooltip lo dice. Una micro que no reportó no aparece.',
-      count: 'Calce con el GTFS: 2.202 de 2.239 paraderos (código P + stop_id) · 183 de 188 sentidos · sin 302/304',
+      count: 'Mismos códigos de paradero y nombres de servicio que el GTFS de Transapp · sin 302/304',
       license: 'Fuente no oficial · sin licencia de datos publicada',
     },
     {
       title: 'Micros según el programa (estimación, no GPS)',
       detail:
-        'Con "Micros en el mapa: Horario" el visor proyecta dónde DEBERÍA estar cada bus o tren según el programa: GTFS oficial DTPR para los buses (interurbanos incluidos) e itinerarios oficiales de EFE para el Biotrén. Es una estimación: atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las 1.894 inscritas en el perímetro. En las líneas con flota oficial conocida (201, Tomé, 11, 63 y 80) se ralean las salidas del programa para no dibujar más micros que buses; la 201 usa de lunes a viernes la lista de venta del operador. Van redondas y planas, con aro blanco; las micros con GPS, cuadradas con anillo verde, y las dos nunca se dibujan juntas.',
+        'Con "Micros en el mapa: Horario" el visor proyecta dónde DEBERÍA estar cada bus o tren según el programa: para los buses (interurbanos incluidos), las salidas que arma con el horario de servicio de Transapp y la frecuencia del GTFS de la DTPR (las líneas sin frecuencia no aparecen) e itinerarios oficiales de EFE para el Biotrén. Es una estimación: atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las 1.894 inscritas en el perímetro. En las líneas con flota oficial conocida (201, Tomé, 11, 63 y 80) se ralean las salidas del programa para no dibujar más micros que buses; la 201 usa de lunes a viernes la lista de venta del operador. Van redondas y planas, con aro blanco; las micros con GPS, cuadradas con anillo verde, y las dos nunca se dibujan juntas.',
       count: 'Calculado en el navegador cada 1 s desde el programa (raleado según la flota donde se conoce)',
-      license: 'Capa derivada · GTFS DTPR + itinerarios EFE + salidas a la venta de la 201',
+      license: 'Capa derivada · GTFS de Transapp y de la DTPR + itinerarios EFE + salidas a la venta de la 201',
     },
     {
       title: 'EFE · itinerarios del Biotrén',
@@ -152,7 +160,7 @@ const PENDING: Source[] = [
   {
     title: 'GTFS DTPR con programa 2026',
     detail:
-      'La versión publicada es el programa del 28-02-2025. La red que sigue la app de Transapp en 2026 ya tiene 11 servicios que no calzan con ese GTFS (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B, 80V): diez no aparecen como recorrido en el visor y la 02L solo como la variante 02L-Y (2 viajes en día hábil). Cuando la DTPR publique una versión nueva, el proceso diario abrirá una solicitud de cambios con los datos y entrarán al visor al aprobarla.',
+      'La versión publicada en dtpr.gob.cl es el programa del 28-02-2025, de la red de 2025. El visor ya dibuja la red vigente con el GTFS de la app Transapp, pero ese no trae salidas: las líneas nuevas de 2026 no tienen frecuencia y las demás usan la de 2025. Cuando la DTPR publique una versión nueva, el proceso diario abrirá una solicitud de cambios con los datos y entrará al visor al aprobarla.',
     link: { href: 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/', label: 'dtpr.gob.cl · GTFS Gran Concepción' },
   },
   {
@@ -164,17 +172,17 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. El GTFS oficial no lo dice (el campo wheelchair_accessible viene vacío en todos los viajes), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
+      'Piso bajo, rampa y espacio para silla de ruedas. Ningún GTFS lo dice (en el de la DTPR el campo wheelchair_accessible viene vacío en todos los viajes y el de Transapp no lo trae), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
   },
   {
     title: 'Qué micros son eléctricas',
     detail:
-      'El GTFS oficial no lo dice; la fuente en vivo tiene un campo por bus, aunque en diciembre de 2026 no venía marcado en ningún bus del Gran Concepción. Cuando venga, el visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa, y también el símbolo de accesibilidad, porque las eléctricas de la zona son de acceso universal. Las estimaciones de Horario no lo saben.',
+      'Ningún GTFS lo dice; la fuente en vivo tiene un campo por bus, aunque en diciembre de 2026 no venía marcado en ningún bus del Gran Concepción. Cuando venga, el visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa, y también el símbolo de accesibilidad, porque las eléctricas de la zona son de acceso universal. Las estimaciones de Horario no lo saben.',
   },
   {
     title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',
     detail:
-      'El GTFS oficial ya trae los interurbanos 201, 401/401Y/411/421 y 302/304. Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
+      'Los GTFS ya traen los interurbanos 201 y 401/401Y/411/421 (Transapp) y 302/304 (DTPR). Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa son solo un pin con enlace al wiki, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
   },
   {
     title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
@@ -210,7 +218,7 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
 
       <Notice>
         Si encuentras un error en un paradero o recorrido de micro, repórtalo a la
-        DTPR, que publica el GTFS (tt@mtt.gob.cl). Para terminales, lugares o
+        DTPR, responsable de la red y de la app Transapp (tt@mtt.gob.cl). Para terminales, lugares o
         estaciones del Biotrén, sigue siendo útil{' '}
         <a
           className="underline underline-offset-2 hover:text-foreground"
@@ -255,8 +263,9 @@ function TermsOfUse() {
           caerse o cambiar sin aviso.
         </li>
         <li>
-          Los horarios son el programa del GTFS de la DTPR; en la 201, la lista de venta del operador (en festivo, la del domingo), y
-          en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
+          Los horarios de las micros son el horario de servicio del GTFS de Transapp con la frecuencia del programa de 2025
+          de la DTPR (las líneas nuevas de 2026, sin frecuencia); en la 201, la lista de venta del operador (en festivo, la
+          del domingo), y en el Biotrén, el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
           micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
         </li>
         <li>

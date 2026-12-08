@@ -7,7 +7,7 @@
 // mapa la suma el diálogo, que se carga aparte.
 
 import { SHARE_TAGLINE, type LineShareCard } from '@/brand/share-card';
-import { FEED_PROGRAM_DATE } from '@/components/route-detail/data-notes';
+import { routeTraceSource } from '@/data/bus-feeds';
 import { formatKm, routeDirections } from '@/components/route-detail/schedule-data';
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
@@ -21,7 +21,7 @@ export const SHARE_SITE = 'conce.patagua.dev';
 export function traceSource(route: Route): string {
   if (route.type === 'biotren') return 'itinerario de EFE y OpenStreetMap';
   if (route.id.startsWith('gtfs-route-')) {
-    return FEED_PROGRAM_DATE ? `GTFS de la DTPR del ${FEED_PROGRAM_DATE}` : 'GTFS de la DTPR';
+    return routeTraceSource(route);
   }
   return 'OpenStreetMap y descripción oficial del servicio';
 }

@@ -235,16 +235,18 @@ export default function MicrosUrbanasGranConcepcion() {
 
       <Section title="Límites">
         <PendingBanner>
-          <strong>El feed está vencido.</strong> Su calendario declarado va de
-          2024-01-01 a 2025-12-31 y es la última publicación oficial; el visor lo
-          usa sin filtrar por fecha y lo avisa. Detalle en{' '}
+          <strong>El feed de la DTPR está vencido.</strong> Su calendario declarado va
+          de 2024-01-01 a 2025-12-31 y es la última publicación oficial. Los conteos
+          de este artículo son de ese feed, al 25-nov-2026. Detalle en{' '}
           <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>.
         </PendingBanner>
         <p>
-          La red cambió en 2026. La fuente en vivo ya sigue 11 servicios que el GTFS
-          no trae: 02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. De la
-          02L el feed solo tiene la variante 02L-Y. Hasta que la DTPR publique otro
-          feed, esos servicios no tienen trazado ni horario en el visor.
+          La red cambió en 2026: hay 11 servicios que el feed de la DTPR no trae
+          (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V). Desde el
+          8-dic-2026 el visor toma la red del GTFS que publica la app Transapp, que
+          sí los trae: aparecen como 02LH, 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV,
+          con su recorrido, sus paraderos y su horario de servicio, pero sin
+          frecuencia, porque no estaban en el programa de 2025 de la DTPR.
         </p>
       </Section>
 

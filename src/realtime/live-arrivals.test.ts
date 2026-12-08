@@ -446,12 +446,12 @@ describe('calce con el visor', () => {
     expect(isUniversalAccessService('20A')).toBe(false);
   });
 
-  it('cada servicio de la fuente calza con un sentido del GTFS, salvo los nuevos', () => {
+  it('cada servicio de la fuente calza con un sentido del visor (la red sale del GTFS de Transapp)', () => {
     const routes = GTFS_BUS_ROUTES.map((r) => route(r.ref, (r.directions ?? []) as unknown as RouteDirection[]));
     const index = indexLiveServices(routes);
     expect(SOURCE_SERVICES).toHaveLength(194);
     const unmatched = SOURCE_SERVICES.filter((name) => !index.has(name));
-    expect(unmatched).toEqual(['02H', '02L', '20F', '20N', '30H', '30Z', '50SY', '70FY', '70HY', '80B', '80V']);
+    expect(unmatched).toEqual([]);
     // Y ningún sentido del visor queda con dos nombres de la fuente.
     const names = routes.flatMap((r) => (r.directions ?? []).map((d) => visorServiceName(r.code, d)));
     const used = names.filter((n): n is string => n != null);

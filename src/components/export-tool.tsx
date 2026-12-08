@@ -163,7 +163,8 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
 
       <Notice>
         Cita las fuentes en cualquier publicación: los recorridos y paraderos de micros
-        vienen del GTFS oficial de DTPR (no declara licencia); terminales, lugares y
+        vienen del GTFS que publica la app Transapp (la 302 y la 304, del GTFS oficial
+        de la DTPR; ninguno declara licencia); terminales, lugares y
         trazado del Biotrén, de OpenStreetMap bajo ODbL.
       </Notice>
     </div>

@@ -144,7 +144,7 @@ export function InfoTab({
           </ul>
           {route.directions?.length === 1 && (
             <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              El GTFS oficial publica un solo sentido para este recorrido.
+              El GTFS publica un solo sentido para este recorrido.
             </p>
           )}
         </section>

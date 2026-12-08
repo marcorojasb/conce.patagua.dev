@@ -42,7 +42,7 @@ function corridorName(edge: string): string {
 
 const corridors = NETWORK_DIAGRAM.corridors;
 const drawn = corridors.filter((c) => !EXTRA_EDGES.includes(c.edge));
-const feedDate = NETWORK_DIAGRAM.source.feedVersion.replace(/\D+/g, '').replace(/(\d{4})(\d{2})(\d{2})/, '$3-$2-$1');
+const feedDate = NETWORK_DIAGRAM.source.date.split('-').reverse().join('-');
 const stations = new Set([...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]).size;
 
 const DOWNLOADS = [
@@ -94,7 +94,7 @@ export default function PlanoRedGranConcepcion() {
           { label: 'Biotrén', value: `L1 · L2 · ${stations} estaciones` },
           { label: 'Tramos de micros', value: `${drawn.length} con ${MIN_CORRIDOR_ROUTES} recorridos o más` },
           { label: 'Interurbanos', value: NETWORK_DIAGRAM.interurban.map((n) => n.codes.join('/')).join(' · ') },
-          { label: 'Fuente', value: `GTFS DTPR del ${feedDate}` },
+          { label: 'Fuente', value: `GTFS de Transapp del ${feedDate}` },
           {
             label: 'Descargar',
             value: (
@@ -153,7 +153,7 @@ export default function PlanoRedGranConcepcion() {
       <figure className="space-y-2 md:-mx-8">
         <PosterFrame />
         <figcaption className="text-[12px] text-muted-foreground">
-          Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la DTPR del {feedDate}.
+          Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la app Transapp (copia del {feedDate}).
           Para imprimir, descarga el{' '}
           <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>
             PDF
@@ -299,8 +299,8 @@ export default function PlanoRedGranConcepcion() {
             y los colectivos.
           </li>
           <li>
-            Los cambios de la red de 2026: el GTFS oficial es de febrero de 2025 y su calendario venció el
-            31-12-2025 (ver <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
+            Las salidas: el GTFS de Transapp trae la red de 2026 pero no cada cuánto pasa cada línea (ver{' '}
+            <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
           </li>
           <li>
             Los interurbanos a Florida y Yumbel, que no están en el GTFS, y las extensiones del Biotrén en estudio
@@ -310,8 +310,8 @@ export default function PlanoRedGranConcepcion() {
       </CollapsibleSection>
 
       <Sources>
-        <SourceLink href={NETWORK_DIAGRAM.source.feed}>
-          DTPR · GTFS oficial Gran Concepción (versión del {feedDate}): recorridos urbanos e interurbanos
+        <SourceLink href={NETWORK_DIAGRAM.source.url}>
+          Transapp · GTFS de la app (copia del {feedDate}): recorridos urbanos e interurbanos
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">
           OpenStreetMap · estaciones del Biotrén (© colaboradores de OpenStreetMap)

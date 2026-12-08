@@ -599,18 +599,20 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
 });
 
 step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
-  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00', playwrightClock: true }, async ({ page }) => {
-    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:00');
+  // A las 21:05 la primera de «Últimas de hoy» pasa antes de las 21:15 (con la
+  // red de Transapp, la 70H a las 21:14).
+  withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:05:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:05');
     const [first] = await lastServiceRows(page);
-    if (!first || first.minutes > 21 * 60 + 10) fail(`Expected a last service by 21:10 at 37477: ${first?.text}`);
+    if (!first || first.minutes > 21 * 60 + 15) fail(`Expected a last service by 21:15 at 37477: ${first?.text}`);
     await page.clock.fastForward('11:00');
     const deadline = Date.now() + 10_000;
     let rows = await lastServiceRows(page);
-    while (rows[0] && rows[0].minutes < 21 * 60 + 11 && Date.now() < deadline) {
+    while (rows[0] && rows[0].minutes < 21 * 60 + 16 && Date.now() < deadline) {
       await wait(250);
       rows = await lastServiceRows(page);
     }
-    if (rows[0] && rows[0].minutes < 21 * 60 + 11) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
+    if (rows[0] && rows[0].minutes < 21 * 60 + 16) fail(`11 min later a passed last service is still listed: ${rows[0].text}`);
   }),
 );
 
@@ -720,7 +722,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
     // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
-    if (!text.includes('Servicio programado entre las 06:00 y las 00:59')) fail(`Expected the service window from 06:00 to 00:59: ${text}`);
+    if (!text.includes('Servicio programado entre las 05:00 y las 00:59')) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
     if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
     // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
     const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
@@ -1440,7 +1442,7 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
 
 // El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
 // «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
-// no proyecta una salida del intervalo fijo, y el calendario vencido queda a
+// no proyecta una salida del intervalo fijo, y la fecha del programa queda a
 // la vista.
 step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
@@ -1449,7 +1451,11 @@ step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora»
     const info = await sheet.innerText();
     if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
     if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
-    await visible(sheet.locator('[data-about-data] > summary').filter({ hasText: /calendario vencido/ }), 'expired calendar in the summary');
+    // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
+    await visible(
+      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{2}-\d{2}-\d{4}/ }),
+      'both sources, with the program date, in the summary',
+    );
     const why = sheet.getByRole('button', { name: UI.whySchedule });
     await why.click();
     if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');

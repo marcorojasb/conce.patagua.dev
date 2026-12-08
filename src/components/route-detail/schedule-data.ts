@@ -31,8 +31,6 @@ export interface DirectionView {
   /** Solo patrones estáticos (Biotrén): estación de salida. */
   origin?: string;
   stops: Stop[];
-  /** Paraderos de `stops` que el GTFS no trae para el sentido (src/data/stop-line-additions.ts). */
-  extraStopIds?: readonly string[];
   km: number;
 }
 
@@ -47,7 +45,6 @@ export function routeDirections(route: Route): DirectionView[] {
           code: directionCode(route, d.directionId),
           destination: d.destination ?? d.headsign,
           stops: d.stops,
-          ...(d.extraStopIds ? { extraStopIds: d.extraStopIds } : {}),
           km: pathKilometers(d.path),
         }),
       )
