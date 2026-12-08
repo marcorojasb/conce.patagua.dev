@@ -26,6 +26,11 @@ const LINE_ITEM = 'col-span-full grid grid-cols-subgrid';
 
 const LinesContext = createContext(false);
 
+/** Si la fila está dentro de una lista de filas de línea (y toma sus columnas). */
+export function useInLineList(): boolean {
+  return useContext(LinesContext);
+}
+
 /** `lines`: una lista de filas de línea, con las insignias del mismo ancho (LINE_COLUMNS). */
 export function List({ className, lines = false, ...props }: HTMLAttributes<HTMLUListElement> & { lines?: boolean }) {
   const list = <ul className={cn('divide-y', lines && LINE_COLUMNS, className)} {...props} />;

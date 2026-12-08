@@ -501,8 +501,11 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
       fail('The GPS en vivo view mixes in the schedule.');
     }
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
-    // «a» y el destino con mayúscula: no «a 211 m».
-    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
+    // «a» y el destino con mayúscula: no «a 211 m» (en una fila con hora la
+    // «a» va pegada al destino con un espacio duro, por eso `\s`). La hora va
+    // en el renglón del destino y la patente debajo (line-row.tsx). A los
+    // 40 s del fixture, según cuánto corrió el reloj, «1 min» o «llegando».
+    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba\s\p{Lu}[\s\S]*(?:\b1 min|llegando)\n[\s\S]*patente PRUE20/u, 'live arrivals block');
     await noDisclaimer('GPS en vivo');
     // Una fila por línea y sentido: la próxima y, debajo de sus minutos, las que siguen.
     const liveRows = page.locator('[data-live-state="live"] li[data-realtime]');
@@ -756,8 +759,9 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
 /** Texto de la fila de la 201 hacia Concepción en una sección del paradero, en una línea. */
 async function row201(page: Page, section: string): Promise<string> {
   // La fila de línea separa la insignia (código y nombre de la línea) y el sentido con un espacio que se lee:
-  // «201 Santa Juana a Concepción…» (no «a Santa Juana»).
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 Santa Juana a Concepción/ }).first();
+  // «201 Santa Juana a Concepción…» (no «a Santa Juana»). En una fila con hora la «a» va pegada al destino
+  // con un espacio duro (no queda sola al final del renglón): `\s` lo toma.
+  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 Santa Juana a\sConcepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
