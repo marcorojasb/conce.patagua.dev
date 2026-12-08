@@ -70,10 +70,16 @@ const TOOLS: ToolButton[] = [
   { id: 'wallpaper', label: 'Fondo de pantalla', Icon: ImageDown },
 ];
 
-// En móvil la columna solo muestra el planificador; el resto de las
-// herramientas va al menú "Más herramientas" para no tapar el mapa.
-const MOBILE_TOOL: ToolId = 'planner';
-const OVERFLOW_TOOLS = TOOLS.filter((t) => t.id !== MOBILE_TOOL);
+// A la vista, lo de todos los días: el planificador y la tarjeta. Lo de
+// nicho (operadores, calidad de datos, descargas, fondo) va al menú «Más
+// herramientas», también en el computador: seis íconos fijos tapaban el mapa
+// y competían con lo que se usa siempre (plan de unificación, PR 9). En el
+// teléfono la tarjeta también va al menú: un botón más en la columna le
+// quitaba 2,5 rem a la ficha (que deja libre la columna, floating-info-panel).
+const SHOWN_TOOLS: readonly ToolId[] = ['planner', 'card'];
+const PHONE_TOOL: ToolId = 'planner';
+const PINNED_TOOLS = TOOLS.filter((t) => SHOWN_TOOLS.includes(t.id));
+const OVERFLOW_TOOLS = TOOLS.filter((t) => t.id !== PHONE_TOOL);
 
 // Riel: botones de 40 px agrupados en bloques (mapa / herramientas), como el
 // zoom de Leaflet (index.css): una sola superficie por bloque, con líneas
@@ -217,18 +223,25 @@ function LayersPopover(props: Pick<MapLayerControlProps, 'counts' | 'layers' | '
   );
 }
 
-/** Menú de herramientas secundarias, solo en móvil. */
+/** Las opciones que se ven (la tarjeta está en el menú solo en el teléfono). */
+function menuItems(menu: HTMLElement | null): HTMLElement[] {
+  return Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []).filter((el) => el.getClientRects().length > 0);
+}
+
+/** Menú de las herramientas de nicho («Más herramientas»), en el teléfono y en el computador. */
 function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerControlProps['activePanel']; onSelect: (tool: ToolId) => void }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const activeInMenu = OVERFLOW_TOOLS.some((t) => t.id === activePanel);
+  // La tarjeta está en el menú solo en el teléfono: encendida, «Más» se enciende solo ahí.
+  const activeInMenu = OVERFLOW_TOOLS.some((t) => t.id === activePanel && !SHOWN_TOOLS.includes(t.id));
+  const cardInMenu = activePanel === 'card';
 
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+    menuItems(menuRef.current)[0]?.focus();
     // En fase de captura: ningún stopPropagation del mapa impide que tocar fuera lo cierre.
     const onPointerDown = (event: PointerEvent) => {
       if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
@@ -256,7 +269,7 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
       setOpen(false);
       return;
     }
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = menuItems(menuRef.current);
     if (items.length === 0) return;
     const current = items.indexOf(document.activeElement as HTMLElement);
     const next =
@@ -277,21 +290,23 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
   return (
     // relative: el menú se abre junto a su botón (hacia arriba, sobre la ficha
     // que pueda haber abajo), no junto al primer botón de la columna.
-    <div ref={wrapperRef} className="relative sm:hidden" onKeyDown={onKeyDown}>
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => setOpen((value) => !value)}
-        aria-label="Más herramientas"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        className={cn(BTN_CLASS, 'rounded-b-lg', (open || activeInMenu) && BTN_ON)}
-      >
-        <Ellipsis />
-      </Button>
+    <div ref={wrapperRef} className="relative" onKeyDown={onKeyDown}>
+      <Tooltip content="Más herramientas" side="left">
+        <Button
+          ref={buttonRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setOpen((value) => !value)}
+          aria-label="Más herramientas"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          className={cn(BTN_CLASS, 'rounded-b-lg', (open || activeInMenu) && BTN_ON, !open && !activeInMenu && cardInMenu && 'max-sm:bg-foreground max-sm:text-background')}
+        >
+          <Ellipsis />
+        </Button>
+      </Tooltip>
       {open && (
         <div
           ref={menuRef}
@@ -316,6 +331,7 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
                 }}
                 className={cn(
                   'flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-cuerpo leading-5 outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  SHOWN_TOOLS.includes(t.id) && 'sm:hidden',
                   isActive && 'bg-accent font-medium text-accent-foreground',
                 )}
               >
@@ -414,9 +430,11 @@ export function MapLayerControl({
 
   return (
     <>
+      {/* Con «Más herramientas» abierto la columna sube sobre las fichas (z-30): en el
+          computador el menú se abre sobre la ficha o el panel de al lado. */}
       <div
         data-map-rail
-        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-2 md:right-3 md:top-3 md:gap-3"
+        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-2 has-[[role=menu]]:z-[37] md:right-3 md:top-3 md:gap-3"
       >
         <div className={GROUP_CLASS}>
           <Tooltip content="Centrar Gran Concepción" side="left">
@@ -465,7 +483,7 @@ export function MapLayerControl({
         </div>
 
         <div className={GROUP_CLASS}>
-          {TOOLS.map((t, i) => {
+          {PINNED_TOOLS.map((t, i) => {
             const isActive = activePanel === t.id;
             return (
               <Tooltip key={t.id} content={t.label} side="left">
@@ -476,13 +494,7 @@ export function MapLayerControl({
                   onClick={() => onToggleTool(t.id)}
                   aria-label={t.label}
                   aria-pressed={isActive}
-                  className={cn(
-                    BTN_CLASS,
-                    i === 0 && 'rounded-t-lg',
-                    i === TOOLS.length - 1 && 'sm:rounded-b-lg',
-                    t.id !== MOBILE_TOOL && 'hidden sm:inline-flex',
-                    isActive && BTN_ON,
-                  )}
+                  className={cn(BTN_CLASS, i === 0 && 'rounded-t-lg', t.id !== PHONE_TOOL && 'hidden sm:inline-flex', isActive && BTN_ON)}
                 >
                   <t.Icon />
                 </Button>

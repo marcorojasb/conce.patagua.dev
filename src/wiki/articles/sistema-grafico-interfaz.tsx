@@ -803,14 +803,16 @@ export default function SistemaGraficoInterfaz() {
             del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
           </li>
           <li>
-            «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
-            nombre al lado) y una «x» que la saca del mapa;
-            tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
-            derecha del título, «Quitar todo». El visor abre sin líneas: entonces dice cómo agregar una. Pasadas las once, «+N».
+            Un renglón con lo que está dibujado: «9 en el mapa» y, a la derecha, «Quitar todo». «9 en el mapa» es un
+            filtro, como «Ahora»: apretado, el catálogo muestra solo esas líneas, cada una en su fila con la casilla
+            marcada (también las que «Ahora» saca del dibujo, y las micros sin abrir su grupo). Las líneas dibujadas
+            no se repiten en insignias aparte: antes salían dos veces, como insignias con «x» y otra vez en su fila. Si
+            hay líneas fuera de horario, debajo dice cuántas no se dibujan. El visor abre sin líneas: entonces dice
+            cómo agregar una.
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
-            la insignia «como en la micro», su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la
+            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto de «Operando ahora» y la
             casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
             ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
@@ -821,8 +823,20 @@ export default function SistemaGraficoInterfaz() {
             está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
             mapa.
           </li>
-          <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
+          <li>
+            Pie: Planificador, Fuentes de datos, Wiki y Código abierto (el repositorio en GitHub; en el visor no va en
+            la cabecera).
+          </li>
         </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
+        <p>
+          A la derecha del mapa, dos bloques de botones de 40 px. Arriba, lo del mapa: pantalla completa, Capas y
+          «Cómo usar el mapa». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
+          tarjeta BusApp; las de nicho (Operadores, Calidad de datos, Descargar datos y Fondo de pantalla) van en el
+          menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
+          «Más herramientas») encendido.
+        </p>
       </Section>
 
       <RowsSection />

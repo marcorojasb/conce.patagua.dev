@@ -1,15 +1,16 @@
 // Barra de recorridos (manual: /wiki/sistema-grafico-interfaz, «Anatomía de la
 // barra de recorridos»). De arriba abajo: el buscador con «Ahora» (solo lo que
-// opera) y el selector de medio; «En el mapa», lo que está dibujado, en
-// insignias que se quitan con la «x»; antes, si hay, «Favoritos» (líneas y
-// paraderos con la estrella de su ficha, guardados en este navegador); y el
+// opera) y el selector de medio; antes, si hay, «Favoritos» (líneas y
+// paraderos con la estrella de su ficha, guardados en este navegador); un
+// renglón «N en el mapa · Quitar todo» (apretado, el catálogo muestra solo lo
+// dibujado: antes eran insignias que repetían las filas marcadas); y el
 // catálogo por medio (Biotrén,
 // interurbanos, micros por línea), con filas de línea del sistema y una
 // casilla por fila para dejarla o sacarla del mapa. Tocar una fila abre su
 // ficha.
 
 import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, LayoutGrid, Search, X } from 'lucide-react';
+import { ChevronRight, Clock, LayoutGrid, Map as MapIcon, Search, X } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { List } from '@/components/ui/list';
@@ -56,9 +57,6 @@ const FILTERS: Array<{ value: ListFilter; label: string; icon: ReactNode }> = [
   { value: 'interurban', label: 'Interurbanos', icon: <Pictogram kind="interurbano" /> },
   { value: 'biotren', label: 'Biotrén', icon: <Pictogram kind="biotren" /> },
 ];
-
-/** "En el mapa" muestra hasta aquí sin pedirlo (cuatro renglones); el resto, con «+N». */
-const ON_MAP_CHIPS = 11;
 
 type ListGroup = GroupSearchResult<Route>;
 
@@ -122,10 +120,11 @@ export function Sidebar({
 }: SidebarProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListFilter>('all');
-  const [showAllOnMap, setShowAllOnMap] = useState(false);
+  // «N en el mapa» apretado: el catálogo muestra solo lo dibujado.
+  const [onlyOnMap, setOnlyOnMap] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  // Quitar algo de "En el mapa" desmonta el botón pulsado; el foco vuelve a la
-  // sección para no caer en <body>.
+  // Sacar una línea con «solo las del mapa» desmonta su fila; el foco vuelve
+  // al renglón «N en el mapa» para no caer en <body>.
   const onMapRef = useRef<HTMLElement>(null);
   // Líneas abiertas a mano. Al buscar, la línea que calza por número o
   // empresa ya viene abierta, y lo que se abre o cierra vale solo para esa
@@ -154,7 +153,24 @@ export function Sidebar({
       micro: searchGroups(groupByLine(ofKind('micro')), q),
     };
   }, [routes, filter, q, routesVersion]);
+  // Todo lo que está en el mapa, en orden de agregado; las que "Operando
+  // ahora" saca del dibujo se listan igual.
+  const onMap = useMemo(() => {
+    void routesVersion;
+    const byId = new Map(routes.map((r) => [r.id, r]));
+    return visibleRouteIds.map((id) => byId.get(id)).filter((r): r is Route => !!r);
+  }, [routes, visibleRouteIds, routesVersion]);
+  const showOnlyOnMap = onlyOnMap && onMap.length > 0 && !searching;
   const sections = useMemo((): Catalog => {
+    if (showOnlyOnMap) {
+      // Todo lo dibujado, de cualquier medio y aunque «Ahora» lo saque del dibujo.
+      const ofKind = (kind: Exclude<ListFilter, 'all'>) => onMap.filter((r) => kindOf(r) === kind);
+      return {
+        biotren: ofKind('biotren'),
+        interurban: searchGroups(groupByCorridor(ofKind('interurban')), ''),
+        micro: searchGroups(groupByLine(ofKind('micro')), ''),
+      };
+    }
     if (!onlyOperatingNow) return matching;
     const operating = (groups: ListGroup[]) =>
       groups.flatMap((g) => {
@@ -166,17 +182,10 @@ export function Sidebar({
       interurban: operating(matching.interurban),
       micro: operating(matching.micro),
     };
-  }, [matching, onlyOperatingNow]);
+  }, [matching, onlyOperatingNow, showOnlyOnMap, onMap]);
   const matchingCount = routeCount(matching);
   const filteredCount = routeCount(sections);
 
-  // Todo lo que está en el mapa, en orden de agregado; las que "Operando
-  // ahora" saca del dibujo se listan igual, atenuadas.
-  const onMap = useMemo(() => {
-    void routesVersion;
-    const byId = new Map(routes.map((r) => [r.id, r]));
-    return visibleRouteIds.map((id) => byId.get(id)).filter((r): r is Route => !!r);
-  }, [routes, visibleRouteIds, routesVersion]);
   const offScheduleCount = onMap.filter((r) => hiddenByFilter.has(r.id)).length;
   // Favoritos que existen en el visor (las micros, recién al llegar su chunk).
   const favorites = useFavorites();
@@ -193,9 +202,6 @@ export function Sidebar({
     return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
   }, [favorites.stops, routesVersion]);
   const favoritesCount = favoriteRoutes.length + favoriteStops.length;
-  // Con una sola de más, se muestra entera en vez de «+1».
-  const chipLimit = onMap.length > ON_MAP_CHIPS + 1 ? ON_MAP_CHIPS : onMap.length;
-  const onMapShown = showAllOnMap ? onMap : onMap.slice(0, chipLimit);
 
   const isOpen = (group: ListGroup) => (group.match === 'open') !== expanded.has(expandKey(q, group.key));
   const toggleGroup = useCallback(
@@ -210,6 +216,14 @@ export function Sidebar({
     [q],
   );
 
+  const removeDrawn = useCallback(
+    (id: string) => {
+      onToggleVisible(id);
+      onMapRef.current?.focus();
+    },
+    [onToggleVisible],
+  );
+
   const routeItem = (route: Route, detail?: string, inLine?: boolean) => (
     <RouteItem
       key={route.id}
@@ -219,14 +233,15 @@ export function Sidebar({
       selected={selectedRouteId === route.id}
       detail={detail}
       onSelect={onSelectRoute}
-      onToggleVisible={onToggleVisible}
+      onToggleVisible={showOnlyOnMap ? removeDrawn : onToggleVisible}
     />
   );
 
   // Una línea con su encabezado o, buscando, si solo calzan recorridos
-  // sueltos, sus filas solas: la insignia ya dice de qué línea son.
+  // sueltos, sus filas solas: la insignia ya dice de qué línea son. Solo lo
+  // del mapa, también las filas solas: así se ven todas sin abrir grupos.
   const lineItems = (group: ListGroup) =>
-    searching && !group.match ? (
+    showOnlyOnMap || (searching && !group.match) ? (
       group.routes.map((route) => routeItem(route))
     ) : (
       <LineGroupItem
@@ -241,21 +256,11 @@ export function Sidebar({
       </LineGroupItem>
     );
 
-  const removeFromOnMap = useCallback(
-    (id: string) => {
-      onToggleVisible(id);
-      onMapRef.current?.focus();
-    },
-    [onToggleVisible],
-  );
-
   const clearSearch = () => {
     setQuery('');
     // El botón desaparece al vaciar: el foco vuelve al buscador.
     searchRef.current?.focus();
   };
-
-  const hiddenChips = onMap.length - chipLimit;
 
   return (
     <>
@@ -335,7 +340,10 @@ export function Sidebar({
               label="Filtrar la lista"
               value={filter}
               options={FILTERS}
-              onChange={setFilter}
+              onChange={(value) => {
+                setFilter(value);
+                setOnlyOnMap(false);
+              }}
               className="[&>button]:flex-auto"
             />
           </div>
@@ -377,61 +385,45 @@ export function Sidebar({
               )}
 
               {!searching && (
-                <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none">
-                  <SectionLabel
-                    aside={
-                      onMap.length > 0 && (
-                        <span className="-my-3 flex md:my-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClearAll();
-                              onMapRef.current?.focus();
-                            }}
-                            className={TEXT_BUTTON}
-                          >
-                            Quitar todo
-                          </button>
-                        </span>
-                      )
-                    }
-                  >
-                    En el mapa · {onMap.length}
-                  </SectionLabel>
+                <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none" data-on-map={onMap.length}>
                   {onMap.length > 0 ? (
-                    <ul className="flex flex-wrap gap-x-2 gap-y-1.5">
-                      {onMapShown.map((route) => (
-                        <OnMapChip
-                          key={route.id}
-                          route={route}
-                          selected={selectedRouteId === route.id}
-                          offSchedule={hiddenByFilter.has(route.id)}
-                          onSelect={onSelectRoute}
-                          onRemove={removeFromOnMap}
-                        />
-                      ))}
-                      {hiddenChips > 0 && (
-                        <li className="flex">
-                          <button
-                            type="button"
-                            onClick={() => setShowAllOnMap((v) => !v)}
-                            aria-expanded={showAllOnMap}
-                            aria-label={showAllOnMap ? 'Mostrar menos' : `Mostrar las ${onMap.length}`}
-                            className="min-h-10 rounded-md border bg-muted px-2 text-detalle font-medium tabular-nums text-foreground/75 hover:text-foreground focus-ring md:min-h-[34px]"
-                          >
-                            {showAllOnMap ? 'Menos' : `+${hiddenChips}`}
-                          </button>
-                        </li>
-                      )}
-                    </ul>
+                    <div className="flex items-center justify-between gap-2">
+                      {/* Un filtro, como «Ahora»: apretado, el catálogo muestra solo lo dibujado. */}
+                      <button
+                        type="button"
+                        onClick={() => setOnlyOnMap((v) => !v)}
+                        aria-pressed={showOnlyOnMap}
+                        title={showOnlyOnMap ? 'Mostrando solo las líneas del mapa' : 'Mostrar solo las líneas del mapa'}
+                        className={cn(
+                          'flex h-10 items-center gap-1.5 rounded-md border px-2.5 text-cuerpo font-medium tabular-nums transition-colors duration-150 focus-ring motion-reduce:transition-none md:h-8',
+                          showOnlyOnMap
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'text-foreground/75 hover:bg-accent hover:text-foreground',
+                        )}
+                      >
+                        <MapIcon className="size-3.5 shrink-0" aria-hidden />
+                        {onMap.length} en el mapa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearAll();
+                          setOnlyOnMap(false);
+                          onMapRef.current?.focus();
+                        }}
+                        className={TEXT_BUTTON}
+                      >
+                        Quitar todo
+                      </button>
+                    </div>
                   ) : (
                     <p className="text-cuerpo leading-snug text-muted-foreground">
-                      Ninguna línea. Marca la casilla de un recorrido para dibujarlo.
+                      Ninguna línea en el mapa. Marca la casilla de un recorrido para dibujarlo.
                     </p>
                   )}
                   {offScheduleCount > 0 && (
                     <p className="mt-1.5 text-detalle leading-snug text-muted-foreground">
-                      {offScheduleCount} fuera de horario (punteadas): no se dibujan ahora.
+                      {offScheduleCount} fuera de horario: no se dibujan ahora.
                     </p>
                   )}
                 </section>
@@ -503,7 +495,7 @@ export function Sidebar({
               rel="noopener noreferrer"
               className={FOOTER_LINK}
             >
-              Código abierto
+              Código abierto<span className="sr-only"> en GitHub (abre en otra pestaña)</span>
             </a>
           </div>
         </div>
@@ -566,57 +558,6 @@ function EmptyCatalog({
     </div>
   );
 }
-
-interface OnMapChipProps {
-  route: Route;
-  selected: boolean;
-  /** En el mapa pero fuera del dibujo por "Operando ahora". */
-  offSchedule: boolean;
-  onSelect: (id: string) => void;
-  onRemove: (id: string) => void;
-}
-
-/**
- * Una línea dibujada: su insignia con el nombre de la línea, que abre la
- * ficha, y la «x», que la saca del mapa. Fuera de horario, atenuada y con
- * contorno punteado: está elegida pero no se dibuja.
- */
-const OnMapChip = memo(function OnMapChip({ route, selected, offSchedule, onSelect, onRemove }: OnMapChipProps) {
-  const code = routePillCode(route);
-  const name = routeShortName(route);
-  return (
-    <li className="flex items-center" data-off-schedule={offSchedule || undefined}>
-      <button
-        type="button"
-        onClick={() => onSelect(route.id)}
-        aria-current={selected ? 'true' : undefined}
-        title={offSchedule ? `${name} · fuera de horario, no se dibuja` : name}
-        className={cn(
-          'flex min-h-10 items-center rounded-md focus-ring md:min-h-0',
-          offSchedule && 'opacity-50 [&>span:first-child]:outline-dashed [&>span:first-child]:outline-1 [&>span:first-child]:outline-offset-1 [&>span:first-child]:outline-muted-foreground',
-          selected && '[&>span:first-child]:ring-2 [&>span:first-child]:ring-foreground [&>span:first-child]:ring-offset-1 [&>span:first-child]:ring-offset-background',
-        )}
-      >
-        {/* Las insignias de «En el mapa» miden lo que su nombre: no van en columna. */}
-        <RouteBadge code={code} color={route.color} livery={routeLiveryName(route)} className="min-w-0" />
-        <span className="sr-only">
-          {' '}
-          {name}
-          {offSchedule ? ', fuera de horario' : ''}
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onRemove(route.id)}
-        aria-label={`Quitar ${code} del mapa`}
-        title="Quitar del mapa"
-        className="grid h-10 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-8 md:w-6"
-      >
-        <X className="size-3.5" />
-      </button>
-    </li>
-  );
-});
 
 interface RouteItemProps {
   route: Route;
@@ -711,7 +652,7 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
         >
           <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
           <span className="min-w-0">
-            <span id={detailId} className="line-clamp-2 break-words text-balance text-cuerpo font-medium leading-5">
+            <span id={detailId} className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
               {detail}
             </span>
             <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>

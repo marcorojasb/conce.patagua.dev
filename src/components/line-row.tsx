@@ -108,8 +108,8 @@ interface LineRowContentProps extends LineIdentity {
   /** A la derecha, si no es una hora: un estado o el chevron. */
   trailing?: ReactNode;
   /**
-   * El nombre corto en hasta dos renglones parejos en vez de cortado: en la
-   * barra de recorridos, donde el segundo destino es lo que distingue la fila.
+   * El nombre corto (o «a destino») en hasta dos renglones parejos en vez de
+   * cortado: en la barra de recorridos, donde el final es lo que distingue la fila.
    */
   wrapName?: boolean;
 }
@@ -121,8 +121,18 @@ interface LineRowContentProps extends LineIdentity {
 export function LineRowContent(props: LineRowContentProps) {
   if (props.arrival != null || props.time != null) return <TimedLineRowContent {...props} />;
   const { code, color, destination, name, ends, livery, detail, marks, trailing, wrapName } = props;
-  const wraps = wrapName && name != null && destination == null && !ends;
-  const title = wraps ? name : lineTitle({ destination, name, ends });
+  // wrapName: hasta dos renglones en vez de cortar con «…» (la barra, con insignias con nombre).
+  const wraps = wrapName && !ends && (name != null || destination != null);
+  const title = !wraps ? (
+    lineTitle({ destination, name, ends })
+  ) : destination != null ? (
+    <>
+      <span className="to-word">a</span>{'\u00a0'}
+      {destination}
+    </>
+  ) : (
+    name
+  );
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}

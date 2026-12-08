@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils';
 export function ListRowText({ title, children, wrap = false }: { title: ReactNode; children?: ReactNode; wrap?: boolean }) {
   return (
     <div className="min-w-0 flex-1">
-      {/* wrap: hasta dos renglones parejos (un título de texto, sin partes que se corten solas). */}
-      <div className={cn('text-cuerpo font-medium leading-5', wrap ? 'line-clamp-2 break-words text-balance' : 'truncate')}>{title}</div>
+      {/* wrap: renglones parejos, hasta tres (junto a una insignia con nombre «P. Valdivia ↔ Consultorio Sta. Sabina» no cabe en dos). */}
+      <div className={cn('text-cuerpo font-medium leading-5', wrap ? 'line-clamp-3 break-words text-balance' : 'truncate')}>{title}</div>
       {children != null && (
         <div className="flex min-w-0 items-center gap-1.5 text-detalle leading-4 tabular-nums text-muted-foreground">
           {children}

@@ -13,8 +13,6 @@ import type { HeaderProps } from '@/types/ui-contracts';
 // El buscador (cmdk + diálogo) se descarga la primera vez que se abre.
 const CommandPalette = lazy(() => import('@/components/command-palette'));
 
-const REPO_URL = 'https://github.com/marcorojasb/conce.patagua.dev';
-
 interface AppHeaderProps {
   /** A la izquierda de la marca: la barra lateral en el visor, volver en el wiki. */
   leading: ReactNode;
@@ -28,8 +26,9 @@ interface AppHeaderProps {
   /** El visor rotula la página con la marca; en el wiki el h1 es el del artículo. */
   titleAs?: 'h1' | 'div';
   subtitle: string;
-  repoUrl: string;
-  repoLabel: string;
+  /** El wiki lo lleva en la cabecera; el visor, solo al pie de la barra («Código abierto»). */
+  repoUrl?: string;
+  repoLabel?: string;
   /** Sin el enlace al repositorio bajo sm (el wiki lo tiene en cada artículo: «Editar en GitHub»). */
   repoHiddenOnPhone?: boolean;
   theme: Theme;
@@ -91,14 +90,16 @@ export function AppHeader({
 
       {children}
 
-      <Tooltip content={repoLabel} side="bottom">
-        <Button asChild variant="ghost" size="icon" className={cn('shrink-0', repoHiddenOnPhone && 'max-sm:hidden')}>
-          <a href={repoUrl} target="_blank" rel="noopener noreferrer">
-            <Github className="size-[18px]" aria-hidden />
-            <span className="sr-only">{repoLabel} (abre en otra pestaña)</span>
-          </a>
-        </Button>
-      </Tooltip>
+      {repoUrl && (
+        <Tooltip content={repoLabel} side="bottom">
+          <Button asChild variant="ghost" size="icon" className={cn('shrink-0', repoHiddenOnPhone && 'max-sm:hidden')}>
+            <a href={repoUrl} target="_blank" rel="noopener noreferrer">
+              <Github className="size-[18px]" aria-hidden />
+              <span className="sr-only">{repoLabel} (abre en otra pestaña)</span>
+            </a>
+          </Button>
+        </Tooltip>
+      )}
 
       <Tooltip content={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'} side="bottom">
         <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label="Cambiar tema" className="shrink-0">
@@ -154,11 +155,8 @@ export function Header({
       title="conce.patagua.dev"
       titleAs="h1"
       subtitle="Visor del Gran Concepción"
-      repoUrl={REPO_URL}
-      repoLabel="Repositorio en GitHub"
-      // En el teléfono el repositorio queda en el pie de la barra lateral («Código abierto»):
-      // con el ícono aquí, a 360 px la marca se cortaba en «conce.patagu…».
-      repoHiddenOnPhone
+      // El repositorio va solo al pie de la barra lateral («Código abierto»): en la
+      // cabecera repetía el enlace y a 360 px cortaba la marca en «conce.patagu…».
       theme={theme}
       onToggleTheme={onToggleTheme}
     >
