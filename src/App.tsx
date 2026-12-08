@@ -41,6 +41,7 @@ import { getMapViewport } from '@/lib/map-viewport';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
+import { clearFavorites, restoreFavorites } from '@/lib/favorites';
 import type {
   DirectionId,
   LatLng,
@@ -244,6 +245,14 @@ export default function App() {
       run: () => setPrefs({ lines: before }),
     });
   }, [setPrefs, pushNotice]);
+  const onClearFavorites = useCallback(() => {
+    const before = clearFavorites();
+    const count = before.lines.length + before.stops.length;
+    pushNotice(`Quitados ${count} ${count === 1 ? 'favorito' : 'favoritos'}`, {
+      label: 'Deshacer',
+      run: () => restoreFavorites(before),
+    });
+  }, [pushNotice]);
   const onShowOperatorRoutes = useCallback(
     (operator: string) => {
       const before = getNavState().prefs.lines;
@@ -412,8 +421,10 @@ export default function App() {
           onToggleVisible={onToggleVisible}
           onSetVisible={onSetVisible}
           onClearAll={onClearAll}
+          onClearFavorites={onClearFavorites}
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRouteFromList}
+          onSelectStop={onSelectStopFromList}
           onlyOperatingNow={prefs.onlyOperating}
           onToggleOnlyOperatingNow={onToggleOnlyOperating}
           onOpenPlanner={onOpenPlanner}

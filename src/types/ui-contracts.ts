@@ -416,8 +416,11 @@ export interface SidebarProps {
   onToggleVisible: (id: string) => void;
   onSetVisible: (ids: readonly string[], visible: boolean) => void;
   onClearAll: () => void;
+  /** «Quitar todos» de Favoritos (con Deshacer). */
+  onClearFavorites: () => void;
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
+  onSelectStop: (id: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;

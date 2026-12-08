@@ -738,6 +738,10 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>Título: el nombre, en 18 px y seminegrita. Debajo, en 13 px, el código en mono y un dato corto.</li>
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
+          <li>
+            Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
+            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar.
+          </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
         </ol>
@@ -752,6 +756,11 @@ export default function SistemaGraficoInterfaz() {
             El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
             queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
             medio con sus pictogramas.
+          </li>
+          <li>
+            «Favoritos», solo si hay: las líneas que la persona marcó con la estrella de su ficha, como filas del
+            catálogo (con su casilla), y después sus paraderos, como filas de paradero que abren la ficha. A la derecha
+            del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
           </li>
           <li>
             «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el

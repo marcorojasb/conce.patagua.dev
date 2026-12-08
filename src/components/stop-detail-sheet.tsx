@@ -21,6 +21,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VehicleSwatch } from '@/components/map/map-swatches';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { FavoriteButton } from '@/components/favorite-button';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
@@ -140,20 +141,23 @@ export function StopDetailSheet({
       }
       description={stopSummary(stop, routes, isBiotrenStation)}
       headerTools={
-        routes.length > 0 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
-            title="Compartir: enlace o imagen para redes"
-            onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
-            data-stop-share
-          >
-            <Share2 className="size-[18px]" aria-hidden />
-            <span className="sr-only">Compartir</span>
-          </Button>
-        )
+        <>
+          <FavoriteButton stop={stop.id} />
+          {routes.length > 0 && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="text-muted-foreground hover:text-foreground"
+              title="Compartir: enlace o imagen para redes"
+              onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
+              data-stop-share
+            >
+              <Share2 className="size-[18px]" aria-hidden />
+              <span className="sr-only">Compartir</span>
+            </Button>
+          )}
+        </>
       }
       actions={
         <div className={PLACE_ACTIONS_ROW}>

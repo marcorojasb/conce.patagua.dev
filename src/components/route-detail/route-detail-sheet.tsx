@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { FavoriteButton } from '@/components/favorite-button';
 import { RouteBadge } from '@/components/route-badge';
 import { useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -245,10 +246,11 @@ function OutOfServiceChip({ first }: { first: boolean }) {
   );
 }
 
-/** Compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
+/** Favorito, compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
 function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
+      <FavoriteButton line={code} />
       <Button
         type="button"
         size="icon"
