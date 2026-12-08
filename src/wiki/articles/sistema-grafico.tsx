@@ -608,17 +608,25 @@ export default function SistemaGrafico() {
               </>,
             ],
             [
-              'Códigos',
+              'Código de línea',
               <>
-                <span className="font-mono">JetBrains Mono</span>: código de línea, de paradero, coordenadas y número
-                de tarjeta. Nada más.
+                <span className="font-condensed font-bold">Roboto Condensed</span> en 700, la letra de la insignia: 22 px en
+                la insignia y 13 px en la chica, la lengüeta de una micro en el mapa y el pin de un corredor. Donde se
+                escribe un código suelto (una tabla del wiki), la misma letra.
               </>,
             ],
             [
               'Nombre de línea',
               <>
-                <span className="font-condensed font-medium">Roboto Condensed</span> en 500: solo el nombre de la línea bajo
-                el código en la insignia («San Remo»), a 11 px, en un renglón donde la fila es ancha y en hasta dos en las fichas. Nada más.
+                <span className="font-condensed font-medium">Roboto Condensed</span> en 500 a 11 px: el nombre de la línea al
+                lado del código en la insignia, en los renglones con que va pintada la micro («San / Pedro»). Nada más.
+              </>,
+            ],
+            [
+              'Otros códigos',
+              <>
+                <span className="font-mono">JetBrains Mono</span>: código de paradero, coordenadas y número de tarjeta.
+                Nada más.
               </>,
             ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
@@ -634,7 +642,7 @@ export default function SistemaGrafico() {
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
           <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
           <div className="text-[14px]">
-            <span className="font-mono text-[13px]">10A</span> <ToDestination destination="Centinela" /> ·{' '}
+            <RouteBadge code="10A" color="#b10086" size="sm" /> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
           </div>
           <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
@@ -820,7 +828,7 @@ export default function SistemaGrafico() {
             [
               'Sentido',
               <>
-                Junto a la insignia, como en un letrero: <span className="font-mono text-[13px]">201</span>{' '}
+                Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
                 <ToDestination destination="Santa Juana" className="font-medium" />. La «a» va en peso normal y gris
                 secundario, el destino en el peso del renglón, y no lleva flecha. Dentro de una frase se dice
                 «hacia»: «Paraderos hacia Santa Juana».

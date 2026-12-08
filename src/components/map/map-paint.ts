@@ -37,8 +37,8 @@ export const BEARING_STEPS = 16;
 export const BADGE_CONTOUR = 'rgba(15, 23, 42, 0.45)';
 /** Sombra de las insignias con GPS (las estimadas son planas). */
 export const GPS_SHADOW = { color: 'rgba(0, 0, 0, 0.35)', blur: 4, offsetY: 1 } as const;
-/** Lengüeta con el código del sentido (zoom ≥ 15). */
-export const VEHICLE_TAB_FONT = '500 11px "JetBrains Mono", ui-monospace, monospace';
+/** Lengüeta con el código del sentido (zoom ≥ 15), con la letra de la insignia chica. */
+export const VEHICLE_TAB_FONT = '700 13px "Roboto Condensed", Inter, ui-sans-serif, sans-serif';
 export const VEHICLE_TAB_HEIGHT = 18;
 /** Esquina de la insignia GPS, como fracción del lado. */
 const GPS_CORNER = 0.28;

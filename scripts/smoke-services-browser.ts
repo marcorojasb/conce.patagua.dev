@@ -4110,7 +4110,7 @@ step('U4 Cerca de ti solo con micros con GPS: la leyenda no explica «~: sin GPS
   }),
 );
 
-step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud y Educación tienen ficha', async () => {
+step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud, Educación y las terminales tienen ficha', async () => {
   await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
     const sheet = surface(page).first();
     const stops = sheet.locator(DATA.placeStops);
@@ -4138,6 +4138,19 @@ step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; 
     await visible(pin, 'selected place pin on the map');
     await page.keyboard.press('Escape');
     await gone(pin, 'pin of the closed place sheet');
+  });
+  // La terminal es como un lugar: sus paraderos y recorridos cerca, con la insignia «como en la micro».
+  await withSession({ url: '/?terminal=osm-way-135488014' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /Estación Intermodal Concepción/, 'terminal sheet from a link');
+    await visible(sheet.locator(DATA.placeStops).getByRole('button').first(), 'nearby stops of a terminal');
+    await visible(sheet.locator(DATA.placeRoutes).locator('[data-livery]').first(), 'route badges near a terminal');
+    const raw = await sheet.innerText();
+    if (/OSM ID|-?\d{2}\.\d{5}, -?\d{2}\.\d{5}/.test(raw)) fail(`The terminal sheet still shows the OSM ID or coordinates: ${raw.slice(0, 200)}`);
+    const firstRoute = sheet.locator(DATA.placeRoutes).getByRole('button').first();
+    const code = (await firstRoute.locator('[data-livery] > span').first().innerText()).trim();
+    await firstRoute.click();
+    await surfaceWith(page, new RegExp(code.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')), `a nearby route (${code}) opens its route sheet`);
   });
 });
 

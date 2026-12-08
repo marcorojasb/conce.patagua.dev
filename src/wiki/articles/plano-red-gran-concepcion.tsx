@@ -240,7 +240,7 @@ export default function PlanoRedGranConcepcion() {
                 {streetOf(c.edge) && <div className="text-[12px] text-muted-foreground">por {streetOf(c.edge)}</div>}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">{c.codes.length}</td>
-              <td className="px-3 py-2 font-mono text-[12px] leading-snug">{c.codes.join(' · ')}</td>
+              <td className="px-3 py-2 font-condensed text-[13px] font-bold leading-snug">{c.codes.join(' · ')}</td>
             </tr>
           ))}
         </DataTable>

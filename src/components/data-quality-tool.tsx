@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Info, Route as RouteIcon } from 'lucide-react';
+import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
+import { ROUTES_BY_ID } from '@/data/routes';
 import { useStickyState } from '@/hooks/use-sticky-state';
 import {
   buildDataQualityReport,
@@ -154,7 +156,13 @@ function ProgramList({
               aria-label={`Ver la ficha del recorrido ${row.code}`}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring"
             >
-              <span className="w-14 shrink-0 font-mono text-[12px] font-medium text-foreground">{row.code}</span>
+              <RouteBadge
+                code={row.code}
+                color={ROUTES_BY_ID.get(row.routeId)?.color ?? ''}
+                neutral={!ROUTES_BY_ID.has(row.routeId)}
+                size="sm"
+                className="min-w-12"
+              />
               <span className="min-w-0 flex-1 leading-snug">
                 {programHeadways(row.headways)} · pico {row.weekdayPeak}
                 {row.fleet && (
