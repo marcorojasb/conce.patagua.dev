@@ -30,6 +30,7 @@ import {
 import { BIOTREN_L1_TRACK, BIOTREN_L2_TRACK } from '@/data/biotren-track.generated';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '@/data/route-identity';
 import { interurbanOperator } from '@/data/bus-lines';
+import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
@@ -99,15 +100,24 @@ function staticServiceSpans(routeId: string): ServiceSpans {
 // sentidos) los tramos salen de ella y no del programa del GTFS: así "Operando
 // ahora" calza con la ficha del recorrido y con el mapa (la 201 de lunes a
 // viernes: 06:15 a 01:02, no 05:38 a 02:33; el sábado, 06:30 a 00:59; el
-// domingo, 06:30 a 00:27). `holidaySpans` es lo que vale en un feriado: la
-// lista de los festivos (la del domingo en la 201) cualquier día de la semana,
-// o el programa del GTFS si algún sentido no la tiene.
+// domingo, 06:30 a 00:27). `holidaySpans` es lo que vale en un feriado
+// cualquier día de la semana: la lista de los festivos (la del domingo en la
+// 201) o, si algún sentido no la tiene, el programa; en las líneas de
+// Transapp, el del domingo (`runsSundayOnHolidays`). La 302 y la 304 no
+// llevan: en festivo siguen con su día.
 function withOperatorSpans(
   routeId: string,
   spans: ServiceSpans | undefined,
+  sundayOnHolidays: boolean,
 ): Pick<Route, 'serviceSpans' | 'holidaySpans'> {
+  const programHolidaySpans =
+    spans && sundayOnHolidays
+      ? spans.map(() => spans[HOLIDAY_PROGRAM_DAY].map(([start, end]): [number, number] => [start, end]))
+      : undefined;
   const timetables = operatorTimetablesOfRoute(routeId);
-  if (!spans || timetables.length === 0) return { serviceSpans: spans };
+  if (!spans || timetables.length === 0) {
+    return programHolidaySpans ? { serviceSpans: spans, holidaySpans: programHolidaySpans } : { serviceSpans: spans };
+  }
   const days: ScheduledTrip[][] = [[], [], [], [], [], [], []];
   for (const timetable of timetables) {
     for (const kind of timetable.days) for (const index of DAY_INDEXES[kind]) days[index].push(...timetable.trips);
@@ -119,7 +129,7 @@ function withOperatorSpans(
   const holidayTrips = holidayLists.flatMap((t) => t.trips);
   return {
     serviceSpans: spans.map((daySpans, day) => (days[day].length > 0 ? operatorSpans[day] : daySpans)),
-    holidaySpans: everyDirection ? serviceSpansFromTrips(spans.map(() => holidayTrips)) : spans,
+    holidaySpans: everyDirection ? serviceSpansFromTrips(spans.map(() => holidayTrips)) : (programHolidaySpans ?? spans),
   };
 }
 
@@ -214,7 +224,7 @@ function busRouteToRoute(b: BusRoute): Route {
     // que seguidos forman el circuito completo sin saltos visibles.
     path: directions.flatMap((d) => d.path),
     directions,
-    ...withOperatorSpans(b.id, b.serviceSpans),
+    ...withOperatorSpans(b.id, b.serviceSpans, runsSundayOnHolidays({ id: b.id, code: b.ref })),
     network: b.network,
     digitized: b.digitized,
   };

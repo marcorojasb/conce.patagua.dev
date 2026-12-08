@@ -38,7 +38,7 @@ import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
 import { BasemapLayer, MAP_MAX_ZOOM } from '@/components/map/basemap-layer';
 import { attachMapInteraction, type MapInteraction } from '@/components/map/map-interaction';
-import { centerOnPoint, coveredBySurface } from '@/components/map/map-cover';
+import { centerOnPoint, coveredByRail, coveredBySurface } from '@/components/map/map-cover';
 import { attachKeepInView, type KeepInView } from '@/components/map/keep-in-view';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
@@ -95,7 +95,8 @@ function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfac
         const bounds = L.latLngBounds(token.target.path);
         const padding = {
           paddingTopLeft: L.point(60 + covered.left, 60 + covered.top),
-          paddingBottomRight: L.point(60 + covered.right, 60 + covered.bottom),
+          // Los botones del mapa también tapan: en el teléfono no los cubre la hoja.
+          paddingBottomRight: L.point(60 + Math.max(covered.right, coveredByRail(map)), 60 + covered.bottom),
         };
         if (reduceMotion) map.fitBounds(bounds, { ...padding, animate: false });
         else map.flyToBounds(bounds, { ...padding, duration: 0.7 });
@@ -371,7 +372,13 @@ function MapContent(props: ConceMapProps) {
         theme={theme}
         actions={actions}
       />
-      <InterurbanCorridorsLayer enabled={layers.corridors} selectedId={selectedCorridorId} actions={actions} />
+      <InterurbanCorridorsLayer
+        enabled={layers.corridors}
+        selectedId={selectedCorridorId}
+        retryKey={layerRetryKeys.corridors}
+        loadStatus={layerLoad.corridors}
+        actions={actions}
+      />
       <RechargeLayer
         enabled={layers.recharge}
         retryKey={layerRetryKeys.recharge}

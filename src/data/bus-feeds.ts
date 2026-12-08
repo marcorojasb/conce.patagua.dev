@@ -43,3 +43,24 @@ export function routeTraceSource(route: Pick<Route, 'code'>): string {
       : 'GTFS de la DTPR'
     : `GTFS de Transapp del ${NETWORK_COPY_DATE}`;
 }
+
+/**
+ * Transapp corre los festivos con el horario del domingo: los
+ * `calendar_dates` de su GTFS cambian el servicio L por el D en cada uno. Sus
+ * líneas van así en todo el visor (barra, mapa, fichas y micros estimadas).
+ * La 302 y la 304 salen de la DTPR, cuyo calendario no dice nada de los
+ * festivos: siguen con su día de la semana, como Biotrén. Qué día es festivo
+ * lo dice `CHILE_HOLIDAYS` (src/lib/chile-time.ts), no la lista de Transapp,
+ * que no corre San Pedro y San Pablo al lunes ni trae Pueblos Indígenas.
+ */
+export function runsSundayOnHolidays(route: Pick<Route, 'id' | 'code'>): boolean {
+  return route.id.startsWith('gtfs-route-') && routeFeed(route) === 'transapp';
+}
+
+/** Domingo (0 = lunes): el día del programa que vale en un festivo para las líneas de Transapp. */
+export const HOLIDAY_PROGRAM_DAY = 6;
+
+/** Día del programa con que sale el recorrido un día de la semana, festivo o no. */
+export function programDayOf(route: Pick<Route, 'id' | 'code'>, day: number, holiday: boolean): number {
+  return holiday && runsSundayOnHolidays(route) ? HOLIDAY_PROGRAM_DAY : day;
+}

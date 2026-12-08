@@ -172,6 +172,51 @@ describe('próximas pasadas desde ventanas GTFS', () => {
     });
     expect(snapshot.services).toEqual([]);
   });
+
+  describe('en festivo (Transapp los corre como domingo)', () => {
+    // Martes 06:00–10:00 cada 15; domingo 08:00–10:00 cada 30. El 8-12-2026 es
+    // martes festivo; el 15-12, un martes cualquiera (diciembre, CLST -03).
+    const windowsOf = (routeId: string): StopServiceWindow[] => [
+      [routeId, HEADSIGN_10A, 1, 360, 600, 15, 17],
+      [routeId, HEADSIGN_10A, 6, 480, 600, 30, 5],
+    ];
+    const next = (route: Route, iso: string) =>
+      getNextStopServices({ stopId: 'gtfs-stop-1', routes: [route], windows: windowsOf(route.id), now: new Date(iso) })
+        .services[0];
+    // La 302 (Lota) sale de la DTPR, cuyo calendario no trae festivos.
+    const LOTA: Route = { ...busRoute('gtfs-route-1044'), code: '302' };
+
+    it('una línea de Transapp sale con la ventana del domingo; la 302, con la de su día', () => {
+      expect(next(ROUTE, '2026-12-15T07:00:00-03:00')).toMatchObject({ scheduledMin: 420, headwayMin: 15 });
+      expect(next(ROUTE, '2026-12-08T07:00:00-03:00')).toMatchObject({ scheduledMin: 480, headwayMin: 30, windowEdge: 'first' });
+      expect(next(LOTA, '2026-12-08T07:00:00-03:00')).toMatchObject({ scheduledMin: 420, headwayMin: 15 });
+    });
+
+    it('«Últimas de hoy» y la tira por hora del festivo también son las del domingo', () => {
+      const input = { stopId: 'gtfs-stop-1', routes: [ROUTE], windows: windowsOf(ROUTE.id) };
+      const lasts = getLastStopServices({ ...input, now: new Date('2026-12-08T09:50:00-03:00') });
+      expect(lasts.pending[0]).toMatchObject({ scheduledMin: 600, headwayMin: 30 });
+      const on = (hourly: number[]) => hourly.flatMap((v, hour) => (v ? [hour] : []));
+      expect(on(serviceHoursOfDay(input, 1, true))).toEqual(on(serviceHoursOfDay(input, 6)));
+      expect(on(serviceHoursOfDay(input, 1, true))).toEqual([8, 9, 10]);
+      expect(on(serviceHoursOfDay({ ...input, routes: [LOTA], windows: windowsOf(LOTA.id) }, 1, true))).toEqual([6, 7, 8, 9, 10]);
+    });
+
+    it('un lunes festivo después del domingo vuelve a usar la ventana del domingo', () => {
+      // Domingo 20-06-2027 a las 21:00 (CLT -04): mañana es Pueblos Indígenas.
+      const windows: StopServiceWindow[] = [
+        ['gtfs-route-835', HEADSIGN_10A, 0, 360, 600, 15, 17],
+        ['gtfs-route-835', HEADSIGN_10A, 6, 480, 600, 30, 5],
+      ];
+      const snapshot = getNextStopServices({
+        stopId: 'gtfs-stop-1',
+        routes: [ROUTE],
+        windows,
+        now: new Date('2027-06-20T21:00:00-04:00'),
+      });
+      expect(snapshot.services[0]).toMatchObject({ scheduledMin: 1440 + 480, headwayMin: 30 });
+    });
+  });
 });
 
 describe('próximas pasadas de Biotrén (itinerario EFE)', () => {

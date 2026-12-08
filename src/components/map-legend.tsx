@@ -3,9 +3,10 @@
 // map-swatches.tsx, el mismo código (o el mismo HTML de los pines) que pinta
 // el mapa: la muestra es el símbolo. Las micros van primero (la del modo
 // activo de "Micros en el mapa", de cerca y de lejos): que una estimada no es
-// GPS tiene que verse sin desplazar. Las líneas van tras su propio botón,
-// plegado (en escritorio ya están en la barra), y las claves de cada capa
-// temática, mientras esa capa está encendida.
+// GPS tiene que verse sin desplazar. Después, las claves de cada capa
+// temática mientras está encendida (la última prendida arriba), y al final
+// los símbolos de siempre y las líneas, tras su propio botón, plegado (en
+// escritorio ya están en la barra).
 //
 // Abierta de entrada solo en escritorio ancho (≥ 1024 px) y compacta (~180 px
 // de alto): abierta con todo tapaba el doble de mapa que la del original y,
@@ -19,7 +20,6 @@ import { RouteBadge } from '@/components/route-badge';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
-import { corridorPinHtml } from '@/components/interurban-corridors-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
 import {
@@ -44,6 +44,8 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { chileClock } from '@/lib/chile-time';
 import {
+  CORRIDOR_COLOR,
+  CORRIDOR_LINE,
   COVERAGE_BINS,
   COVERAGE_OPACITY,
   FUTURE_LINE,
@@ -402,11 +404,17 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
   ),
 };
 
-function LayerKeys({ layers, theme }: { layers: MapLegendProps['layers']; theme: Theme }) {
-  return MAP_LAYERS.map((layer) => {
-    const Block = LAYER_KEYS[layer.key];
-    if (!Block || !layers[layer.key]) return null;
-    return <Block key={layer.key} layers={layers} theme={theme} title={layer.legendTitle ?? layer.label} />;
+/** Las capas encendidas que tienen clave en la leyenda, en el orden del registro. */
+function keyedLayers(layers: MapLegendProps['layers']): MapLayerKey[] {
+  return MAP_LAYERS.filter((layer) => LAYER_KEYS[layer.key] && layers[layer.key]).map((layer) => layer.key);
+}
+
+function LayerKeys({ order, layers, theme }: { order: readonly MapLayerKey[]; layers: MapLegendProps['layers']; theme: Theme }) {
+  return order.map((key) => {
+    const Block = LAYER_KEYS[key];
+    const layer = MAP_LAYERS.find((l) => l.key === key);
+    if (!Block || !layer || !layers[key]) return null;
+    return <Block key={key} layers={layers} theme={theme} title={layer.legendTitle ?? layer.label} />;
   });
 }
 
@@ -422,6 +430,18 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
   if (collapsed !== wasCollapsed) {
     setWasCollapsed(collapsed);
     setPeek(false);
+  }
+  // Las claves de capa van arriba, la recién prendida primero (antes quedaban
+  // al fondo, bajo el tope de alto, y había que bajar para ver su escala), y
+  // prender una capa con clave abre la leyenda (revisión general, 8-12-2026).
+  const keyed = keyedLayers(layers);
+  const [keyOrder, setKeyOrder] = useState<MapLayerKey[]>(keyed);
+  const [keyedSeen, setKeyedSeen] = useState(keyed.join(' '));
+  if (keyed.join(' ') !== keyedSeen) {
+    const added = keyed.filter((key) => !keyOrder.includes(key));
+    setKeyedSeen(keyed.join(' '));
+    setKeyOrder([...added, ...keyOrder.filter((key) => keyed.includes(key))]);
+    if (added.length > 0 && !collapsed) setExpanded(true);
   }
   const open = collapsed ? peek : expanded;
   const toggle = () => (collapsed ? setPeek((v) => !v) : setExpanded((v) => !v));
@@ -487,6 +507,8 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               </VehicleRow>
             </>
           )}
+          <LayerKeys order={keyOrder} layers={layers} theme={theme} />
+          {keyOrder.length > 0 && <GroupTitle>Recorridos y paraderos</GroupTitle>}
           {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido (color de la línea)</Row>}
           <Row swatch={<StopSwatch color={top && displayRouteColor(top.color, theme)} />} data-legend-symbol="stop">
             Paradero <span className="text-muted-foreground">(aro de su línea)</span>
@@ -511,10 +533,19 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {layers.corridors && INTERURBAN_CORRIDORS.length > 0 && (
             <Row
-              swatch={<PinSwatch html={corridorPinHtml(INTERURBAN_CORRIDORS[0], false)} scale={0.7} className="[&>div::after]:hidden" />}
+              swatch={
+                <LineSwatch
+                  color={CORRIDOR_COLOR[theme]}
+                  dash={CORRIDOR_LINE.dash}
+                  weight={CORRIDOR_LINE.weight}
+                  cap="butt"
+                  casing={false}
+                  width={32}
+                />
+              }
               data-legend-symbol="corridor"
             >
-              Corredor sin recorrido oficial (sin GTFS)
+              Bus interurbano privado <span className="text-muted-foreground">(sin horario, trazado aproximado)</span>
             </Row>
           )}
           {layers.rural && (
@@ -566,7 +597,6 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             </Row>
           )}
           {routes.length > 0 && <LineRows routes={routes} />}
-          <LayerKeys layers={layers} theme={theme} />
         </ul>
       )}
     </section>

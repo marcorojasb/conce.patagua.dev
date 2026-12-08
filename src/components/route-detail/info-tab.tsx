@@ -27,6 +27,7 @@ import {
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
+import { programDayOf } from '@/data/bus-feeds';
 import { knownFleetOfRoute } from '@/data/fleets';
 import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
@@ -94,7 +95,13 @@ export function InfoTab({
         ) : data ? (
           <TodayCards route={route} data={data} holidayToday={holidayToday} now={now} routeCard={routeCard} />
         ) : directions.some((direction) => direction.serviceWindows) ? (
-          <NoFrequencyCards route={route} directions={directions} now={now} routeCard={routeCard} />
+          <NoFrequencyCards
+            route={route}
+            directions={directions}
+            holidayToday={holidayToday}
+            now={now}
+            routeCard={routeCard}
+          />
         ) : (
           <div className="space-y-2">
             <Notice icon={<Info />}>
@@ -116,8 +123,10 @@ export function InfoTab({
               const daySchedules = data?.byDirection.get(direction.key);
               const day = daySchedules ? summarizeDay(daySchedules, today) : null;
               const range = day ? formatRange(day.first, day.last) : null;
-              // Sin frecuencia: a qué horas sale hoy, según Transapp.
-              const windows = direction.serviceWindows ? formatWindows(direction.serviceWindows[today]) : null;
+              // Sin frecuencia: a qué horas sale hoy, según Transapp (en festivo, como el domingo).
+              const windows = direction.serviceWindows
+                ? formatWindows(direction.serviceWindows[programDayOf(route, today, holidayToday)])
+                : null;
               const details = [
                 direction.origin ? `desde ${direction.origin}` : null,
                 `${direction.stops.length} ${stopsNoun(route, direction.stops.length)}`,
@@ -181,17 +190,20 @@ export function InfoTab({
 function NoFrequencyCards({
   route,
   directions,
+  holidayToday,
   now,
   routeCard,
 }: {
   route: Route;
   directions: DirectionView[];
+  holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
 }) {
   const { day, minutes } = chileClock(now);
-  // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas.
-  const windows = mergeWindows(windowsOfDay(directions, day));
+  // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
+  // (en festivo, las del domingo).
+  const windows = mergeWindows(windowsOfDay(directions, programDayOf(route, day, holidayToday)));
   const first = windows[0]?.[0] ?? null;
   const last = windows[windows.length - 1]?.[1] ?? null;
   // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
@@ -212,7 +224,13 @@ function NoFrequencyCards({
           label="Horario"
           value={formatRange(first, last) ?? 'Sin servicio'}
           detail={
-            first === null ? 'no sale hoy' : gaps.length > 0 ? `sin salidas de ${gaps.join(' y de ')}` : 'salidas desde la cabecera'
+            first === null
+              ? holidayToday
+                ? 'no sale en festivo'
+                : 'no sale hoy'
+              : gaps.length > 0
+                ? `sin salidas de ${gaps.join(' y de ')}`
+                : 'salidas desde la cabecera'
           }
         />
         <StatTile label="Frecuencia" value="Sin dato" detail="no está en el programa" />

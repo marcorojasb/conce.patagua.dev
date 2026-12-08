@@ -205,9 +205,10 @@ export default function ConcepcionTome() {
           </tr>
         </DataTable>
         <p className="text-[12px] text-muted-foreground">
-          El GTFS no declara festivos: un feriado se muestra con el horario
-          normal de ese día. Los refuerzos de mayo de 2025 son posteriores al
-          programa y pueden no estar reflejados.
+          El GTFS de la DTPR no declara festivos; el de Transapp los corre con
+          el horario del domingo, y así los muestra el visor. Los refuerzos de
+          mayo de 2025 son posteriores al programa y pueden no estar
+          reflejados.
         </p>
         <Sources>
           <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">

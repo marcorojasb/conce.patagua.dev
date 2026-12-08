@@ -39,7 +39,8 @@ export type Selection =
   | { kind: 'rural'; id: string };
 
 export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
-export type PanelId = ToolId | 'sources';
+/** `notices`: la ficha de avisos de servicio (desvíos), que abre el chip del mapa. */
+export type PanelId = ToolId | 'sources' | 'notices';
 
 /** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
 export type MicrosMode = 'schedule' | 'gps' | 'off';
@@ -212,7 +213,17 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'health' | 'recharge' | 'future' | 'speeds' | 'rural';
+export type LoadableLayer =
+  | 'coverage'
+  | 'cycleways'
+  | 'greenspace'
+  | 'schools'
+  | 'health'
+  | 'recharge'
+  | 'future'
+  | 'speeds'
+  | 'rural'
+  | 'corridors';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -436,7 +447,7 @@ export interface RouteDetailSheetProps {
   /** null = ambos sentidos (así se dibuja). */
   directionId: DirectionId | null;
   onDirectionChange: (directionId: DirectionId | null) => void;
-  /** Chapa "No está en tu mapa · Agregar" / "Fuera de horario". */
+  /** Botón «Agregar al mapa» / «Quitar del mapa» y chip «Fuera de horario ahora» si el filtro la oculta. */
   membership: { onMap: boolean; hiddenByFilter: boolean; onAdd: () => void; onRemove: () => void };
   onFocusRoute: () => void;
   onSelectStop: (id: string) => void;
@@ -487,6 +498,11 @@ export interface CorridorDetailSheetProps {
   chrome: SurfaceChrome;
   corridorId: string;
   onFocus: () => void;
+  /** Falló el trazado en el mapa: la ficha lo dice y ofrece reintentar. */
+  traceError: boolean;
+  onRetryTrace: () => void;
+  /** Abre la ficha de un bus rural subsidiado que también llega al pueblo. */
+  onSelectRural: (code: string) => void;
 }
 
 export interface FutureProjectSheetProps {

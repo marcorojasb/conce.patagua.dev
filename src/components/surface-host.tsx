@@ -48,6 +48,9 @@ const FutureProjectSheet = lazy(() =>
 const RuralServiceSheet = lazy(() =>
   import('@/components/rural-service-sheet').then((m) => ({ default: m.RuralServiceSheet })),
 );
+const ServiceNoticesSheet = lazy(() =>
+  import('@/components/service-notices-sheet').then((m) => ({ default: m.ServiceNoticesSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -83,6 +86,9 @@ interface SurfaceHostProps {
   /** Falló el trazado de los buses rurales (la ficha del servicio lo avisa). */
   ruralTraceError: boolean;
   onRetryRuralTrace: () => void;
+  /** Falló el trazado de los corredores interurbanos (la ficha del corredor lo avisa). */
+  corridorTraceError: boolean;
+  onRetryCorridorTrace: () => void;
 }
 
 function selectRoute(onSelect: SurfaceHostProps['onSelect']) {
@@ -134,8 +140,15 @@ function renderSurface({
   onRetryFutureTrace,
   ruralTraceError,
   onRetryRuralTrace,
+  corridorTraceError,
+  onRetryCorridorTrace,
 }: SurfaceHostProps) {
   if (panel === 'sources') return <DataSourcesSheet chrome={chrome} />;
+  if (panel === 'notices') {
+    return (
+      <ServiceNoticesSheet chrome={chrome} onSelectRoute={selectRoute(onSelect)} onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')} />
+    );
+  }
   if (panel) {
     return (
       <FloatingToolsPanel
@@ -231,7 +244,17 @@ function renderSurface({
       );
     }
     case 'corridor':
-      return <CorridorDetailSheet key={selection.id} chrome={chrome} corridorId={selection.id} onFocus={focusOn(selection)} />;
+      return (
+        <CorridorDetailSheet
+          key={selection.id}
+          chrome={chrome}
+          corridorId={selection.id}
+          onFocus={focusOn(selection)}
+          traceError={corridorTraceError}
+          onRetryTrace={onRetryCorridorTrace}
+          onSelectRural={(code) => onSelect({ kind: 'rural', id: code }, 'list')}
+        />
+      );
     case 'project':
       return (
         <FutureProjectSheet

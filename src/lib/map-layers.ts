@@ -62,8 +62,10 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   corridors: {
     param: 'corredores',
     label: 'Corredores interurbanos',
-    detail: 'Florida y Yumbel, sin recorrido oficial',
-    source: 'recopilación propia',
+    detail: 'Buses privados a Florida y Yumbel, trazado aproximado',
+    source: 'wiki del visor y OpenStreetMap',
+    load: 'corridors',
+    loadingText: 'Cargando trazados…',
   },
   rural: {
     param: 'rurales',

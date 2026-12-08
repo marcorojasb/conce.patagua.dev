@@ -103,6 +103,7 @@ const PANEL_PARAM: Record<PanelId, string> = {
   export: 'exportar',
   wallpaper: 'fondo',
   sources: 'fuentes',
+  notices: 'avisos',
 };
 const PANEL_BY_PARAM = new Map(Object.entries(PANEL_PARAM).map(([id, param]) => [param, id as PanelId]));
 
@@ -484,6 +485,7 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   export: 'Descargar datos',
   wallpaper: 'Fondo de pantalla',
   sources: 'Fuentes de datos',
+  notices: 'Avisos de servicio',
 };
 
 export interface SurfaceLabels {

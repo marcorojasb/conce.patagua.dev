@@ -85,19 +85,22 @@ export function RouteDetailSheet({
   };
 
   const mode = routeMode(route);
-  const lineName = routeLineName(route);
+  // La empresa ya va en la insignia cuando es el nombre de la línea (urbanas).
+  const operator = route.operator !== routeLineName(route) ? route.operator : null;
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
     <FloatingInfoPanel
       chrome={chrome}
       title={capitalize(routeShortName(route))}
+      // Sin empresa que decir ni filtro que la oculte, no hay renglón: la ficha sube.
       description={
-        <>
-          {/* La empresa ya va en la insignia cuando es el nombre de la línea (urbanas). */}
-          {route.operator !== lineName && route.operator}
-          <MembershipChips onMap={membership.onMap} hiddenByFilter={membership.hiddenByFilter} first={route.operator === lineName} />
-        </>
+        operator || membership.hiddenByFilter ? (
+          <>
+            {operator}
+            {membership.hiddenByFilter && <OutOfServiceChip first={!operator} />}
+          </>
+        ) : undefined
       }
       scroll={false}
       eyebrow={
@@ -223,21 +226,21 @@ function SheetTabs({
   );
 }
 
-/** "No está en tu mapa" / "Fuera de horario ahora": por qué el mapa la dibuja como la dibuja. */
-function MembershipChips({ onMap, hiddenByFilter, first }: { onMap: boolean; hiddenByFilter: boolean; first: boolean }) {
-  if (onMap && !hiddenByFilter) return null;
+/**
+ * «Fuera de horario ahora» cuando el filtro «Operando ahora» la saca de la
+ * red. Si está o no en tu mapa no lleva chip: lo dice el botón «Agregar al
+ * mapa» / «Quitar del mapa».
+ */
+function OutOfServiceChip({ first }: { first: boolean }) {
   return (
-    <span className={cn('inline-flex flex-wrap gap-1 align-middle', !first && 'ml-1.5')}>
-      {!onMap && <StatusChip tone="dashed">No está en tu mapa</StatusChip>}
-      {hiddenByFilter && (
-        <StatusChip
-          tone="stale"
-          icon={<Clock aria-hidden />}
-          title="«Operando ahora» la saca de la red; se dibuja igual mientras está abierta"
-        >
-          Fuera de horario ahora
-        </StatusChip>
-      )}
+    <span className={cn('inline-flex align-middle', !first && 'ml-1.5')}>
+      <StatusChip
+        tone="stale"
+        icon={<Clock aria-hidden />}
+        title="«Operando ahora» la saca de la red; se dibuja igual mientras está abierta"
+      >
+        Fuera de horario ahora
+      </StatusChip>
     </span>
   );
 }

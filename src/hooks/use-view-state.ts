@@ -14,7 +14,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
-import { CORRIDOR_BY_ID } from '@/data/interurban-corridors';
+import { CORRIDOR_BY_ID, corridorBounds } from '@/data/interurban-corridors';
 import {
   DEFAULT_VISIBLE_ROUTE_IDS,
   ROUTES,
@@ -155,9 +155,7 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
     case 'corridor': {
       const corridor = CORRIDOR_BY_ID.get(selection.id);
       if (!corridor) return null;
-      return corridor.terminal
-        ? { kind: 'bounds', path: [corridor.terminal, corridor.anchor] }
-        : { kind: 'point', lat: corridor.anchor[0], lng: corridor.anchor[1], zoom: 11 };
+      return { kind: 'bounds', path: corridorBounds(corridor) };
     }
     case 'project': {
       // El encuadre viene con los datos: centrar no espera el chunk de la geometría.

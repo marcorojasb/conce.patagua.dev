@@ -44,7 +44,8 @@
     "manual:pdf": "node --experimental-strip-types --no-warnings scripts/build-manual-pdf.ts",
     "previews:build": "node --experimental-strip-types --no-warnings scripts/build-link-previews.ts",
     "doctor": "react-doctor",
-    "sync:rural-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-rural-routes.ts"
+    "sync:rural-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-rural-routes.ts",
+    "sync:corridor-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-corridor-routes.ts"
   },
   "dependencies": {
     "@fontsource/roboto-condensed": "^5.3.1",
