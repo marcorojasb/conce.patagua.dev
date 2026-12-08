@@ -757,7 +757,7 @@ export default function SistemaGraficoInterfaz() {
             «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
             nombre al lado) y una «x» que la saca del mapa;
             tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
-            derecha del título, «Quitar todo» y, si se cambió, «Restaurar». Pasadas las once, «+N».
+            derecha del título, «Quitar todo». El visor abre sin líneas: entonces dice cómo agregar una. Pasadas las once, «+N».
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:

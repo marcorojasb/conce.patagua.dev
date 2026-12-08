@@ -80,7 +80,7 @@ export interface MapLayersState {
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
 export interface ViewPrefs {
-  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null = conjunto por defecto. */
+  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null (sin `lineas=`) = ninguna. */
   lines: string[] | null;
   onlyOperating: boolean;
   micros: MicrosMode;
@@ -413,10 +413,8 @@ export interface SidebarProps {
   visibleRouteIds: readonly string[];
   /** De las visibles, las que "Operando ahora" saca del mapa. */
   hiddenByFilter: ReadonlySet<string>;
-  isDefaultLines: boolean;
   onToggleVisible: (id: string) => void;
   onSetVisible: (ids: readonly string[], visible: boolean) => void;
-  onRestoreDefault: () => void;
   onClearAll: () => void;
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;

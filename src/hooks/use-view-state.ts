@@ -16,7 +16,6 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
 import { CORRIDOR_BY_ID, corridorBounds } from '@/data/interurban-corridors';
 import {
-  DEFAULT_VISIBLE_ROUTE_IDS,
   ROUTES,
   ROUTES_BY_ID,
   findRoute,
@@ -49,7 +48,7 @@ import {
   type StoredMapView,
   type SurfaceLabels,
 } from '@/lib/view-state';
-import { linesEqualDefault, type LinesCatalog } from '@/lib/visible-lines';
+import type { LinesCatalog } from '@/lib/visible-lines';
 import { findStop } from '@/lib/stop-index';
 import type { FlyToTarget, FlyToToken } from '@/types/transport';
 import type {
@@ -64,7 +63,7 @@ import type {
   ViewState,
 } from '@/types/ui-contracts';
 
-export const LINES_CATALOG: LinesCatalog = { routes: ROUTES, defaultIds: DEFAULT_VISIBLE_ROUTE_IDS };
+export const LINES_CATALOG: LinesCatalog = { routes: ROUTES };
 
 interface NavSnapshot {
   state: ViewState;
@@ -100,7 +99,6 @@ function resolveCtx(): ResolveContext {
 
 const SERIALIZE_CTX: SerializeContext = {
   routeCode: (id) => ROUTES_BY_ID.get(id)?.code ?? null,
-  isDefaultLines: (lines) => linesEqualDefault(lines, LINES_CATALOG, microRoutesReady),
 };
 
 export const SURFACE_LABELS: SurfaceLabels = {
