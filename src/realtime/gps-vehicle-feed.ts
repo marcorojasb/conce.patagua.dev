@@ -35,6 +35,11 @@ import type { DirectionId, MapVehicle, VehicleFeed } from '@/types/ui-contracts'
 export interface StopGpsArrivals {
   arrivals: ReadonlyArray<LiveArrival & { position: { lat: number; lng: number } }>;
   ageMs: number;
+  /**
+   * Consulta de ese dato (ms Unix). Una micro que la fuente dejó de anunciar
+   * trae la posición de la última vez que lo hizo (`seenAt`), más vieja.
+   */
+  fetchedAt: number;
   /** Dato de más de GPS_STALE_AFTER_MS: se dibujan con anillo ámbar. */
   stale: boolean;
 }
@@ -46,9 +51,11 @@ export interface StopGpsArrivals {
  * para lo que la ficha dice del mapa.
  */
 export function stopGpsOnMap(view: LiveView): StopGpsArrivals | null {
-  if (view.ageMs == null || view.ageMs > GPS_MAX_AGE_MS) return null;
+  if (view.ageMs == null || view.fetchedAt == null || view.ageMs > GPS_MAX_AGE_MS) return null;
   const arrivals = gpsArrivals(view);
-  return arrivals.length > 0 ? { arrivals, ageMs: view.ageMs, stale: view.ageMs > GPS_STALE_AFTER_MS } : null;
+  return arrivals.length > 0
+    ? { arrivals, ageMs: view.ageMs, fetchedAt: view.fetchedAt, stale: view.ageMs > GPS_STALE_AFTER_MS }
+    : null;
 }
 
 export interface GpsMapInput {
@@ -178,20 +185,25 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
     add(toMapVehicle(route, target.directionId, { ...v, departure: departureById.get(v.id) ?? null }, speeds), v.plate, v.ageMs);
   }
 
-  const stopAgeMs = stop?.ageMs ?? 0;
   for (const { match, arrival, id, departure } of fromStop) {
+    // Una que la fuente ya no anuncia en el paradero trae la posición de la
+    // última vez que lo hizo: si su línea la reporta, vale ese reporte.
+    const unannounced = stop != null && arrival.seenAt < stop.fetchedAt;
+    if (unannounced && arrival.plate && indexByPlate.has(arrival.plate)) continue;
+    const ageMs = stop ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt) : 0;
+    if (ageMs > GPS_MAX_AGE_MS) continue;
     const vehicle = toMapVehicle(match.route, match.direction.directionId, {
       id,
       lat: arrival.position.lat,
       lng: arrival.position.lng,
       bearing: null,
       plate: arrival.plate,
-      ageMs: stopAgeMs,
+      ageMs,
       departure,
       universalAccess: arrival.universalAccess,
       electric: arrival.electric,
     }, speeds);
-    add(vehicle, arrival.plate, stopAgeMs);
+    add(vehicle, arrival.plate, ageMs);
   }
   return out;
 }

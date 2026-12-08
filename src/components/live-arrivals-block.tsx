@@ -21,6 +21,7 @@ import {
   formatAge,
   groupArrivals,
   indexLiveServices,
+  isUnannounced,
   isUniversalAccessService,
   liveServiceLabel,
   liveView,
@@ -157,6 +158,7 @@ function TrackedLiveArrivals({
                 group={group}
                 match={services.get(group.next.route)}
                 now={now}
+                fetchedAt={view.fetchedAt}
                 stale={view.kind === 'stale' || offline}
               />
             ))}
@@ -293,11 +295,14 @@ function ArrivalRow({
   group,
   match,
   now,
+  fetchedAt,
   stale,
 }: {
   group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
   now: number;
+  /** Consulta del dato: una micro que la fuente ya no anuncia es de antes. */
+  fetchedAt: number | null;
   stale: boolean;
 }) {
   const arrival = group.next;
@@ -305,8 +310,13 @@ function ArrivalRow({
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
+  // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
+  // distancia es de la última vez que la anunció y se dice de cuándo.
+  // Sin cortar «a 155 m» ni «hace 40 s»: la cifra no queda lejos de su unidad.
+  const keep = (text: string) => text.replace(/ /g, '\u00a0');
+  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${keep(formatAge(now - arrival.seenAt))}` : '';
   const details = [
-    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
+    arrival.distanceM != null ? `${keep(`a ${formatDistance(arrival.distanceM)}`)}${distanceAge}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
   ].filter(Boolean);
   const destination = match?.direction.destination;
