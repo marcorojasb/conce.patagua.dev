@@ -1,5 +1,6 @@
 import { ChevronRight, Info } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
@@ -36,6 +37,7 @@ import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
 import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
+import { useGpsFleet } from '@/realtime/gps-fleet';
 import type { Route } from '@/types/transport';
 
 export function InfoTab({
@@ -70,6 +72,7 @@ export function InfoTab({
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
     );
+  const accessTile = <UniversalAccessTile code={route.code} />;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
@@ -86,14 +89,25 @@ export function InfoTab({
             <Skeleton className="h-[78px]" />
             <Skeleton className="h-[78px]" />
             {routeCard}
+            {accessTile}
           </div>
         ) : schedule.status === 'error' ? (
           <div className="space-y-2">
             <ScheduleError retry={schedule.retry} />
-            <div className="grid grid-cols-2 gap-2">{routeCard}</div>
+            <div className="grid grid-cols-2 gap-2">
+              {routeCard}
+              {accessTile}
+            </div>
           </div>
         ) : data ? (
-          <TodayCards route={route} data={data} holidayToday={holidayToday} now={now} routeCard={routeCard} />
+          <TodayCards
+            route={route}
+            data={data}
+            holidayToday={holidayToday}
+            now={now}
+            routeCard={routeCard}
+            accessTile={accessTile}
+          />
         ) : directions.some((direction) => direction.serviceWindows) ? (
           <NoFrequencyCards
             route={route}
@@ -101,6 +115,7 @@ export function InfoTab({
             holidayToday={holidayToday}
             now={now}
             routeCard={routeCard}
+            accessTile={accessTile}
           />
         ) : (
           <div className="space-y-2">
@@ -108,7 +123,10 @@ export function InfoTab({
               Este recorrido no tiene horario publicado en los datos abiertos que usa
               el visor, así que no podemos indicar a qué hora pasa.
             </Notice>
-            <div className="grid grid-cols-2 gap-2">{routeCard}</div>
+            <div className="grid grid-cols-2 gap-2">
+              {routeCard}
+              {accessTile}
+            </div>
           </div>
         )}
       </section>
@@ -193,12 +211,14 @@ function NoFrequencyCards({
   holidayToday,
   now,
   routeCard,
+  accessTile,
 }: {
   route: Route;
   directions: DirectionView[];
   holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
+  accessTile: ReactNode;
 }) {
   const { day, minutes } = chileClock(now);
   // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
@@ -245,6 +265,7 @@ function NoFrequencyCards({
           detail={status.detail}
         />
         {routeCard}
+        {accessTile}
       </div>
     </div>
   );
@@ -256,12 +277,14 @@ function TodayCards({
   holidayToday,
   now,
   routeCard,
+  accessTile,
 }: {
   route: Route;
   data: RouteScheduleData;
   holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
+  accessTile: ReactNode;
 }) {
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
@@ -321,6 +344,7 @@ function TodayCards({
           {nowTile}
           {routeCard}
           {fleetTile}
+          {accessTile}
         </div>
         {/* Fuera del tile: su detalle cabe en una línea y la explicación abre junto al botón. */}
         <button
@@ -362,6 +386,31 @@ function TodayCards({
       {nowTile}
       {routeCard}
       {fleetTile}
+      {accessTile}
     </div>
+  );
+}
+
+/**
+ * Cuántas de las micros que el GPS vio en el recorrido en los últimos 14 días
+ * traen el símbolo de acceso universal en la fuente en vivo (/api/fleet). Solo
+ * si el recolector tiene una cuenta al día y vio micros en este recorrido.
+ */
+function UniversalAccessTile({ code }: { code: string }) {
+  const fleet = useGpsFleet();
+  const counts = fleet?.routes.get(code);
+  if (!fleet || !counts) return null;
+  return (
+    <StatTile
+      className="col-span-2"
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          <AccessSymbol className="size-3" />
+          Acceso universal
+        </span>
+      }
+      value={`${counts.universal} de ${counts.vehicles} ${counts.vehicles === 1 ? 'micro' : 'micros'}`}
+      detail={`vistas por GPS en ${fleet.days} días, según la fuente en vivo`}
+    />
   );
 }
