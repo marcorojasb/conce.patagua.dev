@@ -1759,9 +1759,9 @@ step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tram
   }),
 );
 
-// Teléfono plegable de 280 px: «Centrar en el mapa» queda en su ícono (mismo
-// nombre accesible) y los botones de la cabecera, con los íconos junto a la
-// "×", se ven enteros.
+// Teléfono plegable de 280 px: las dos acciones («Agregar al mapa» y
+// «Centrar», que se llama «Centrar en el mapa») y los íconos junto a la "×"
+// se ven enteros.
 step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -4452,6 +4452,92 @@ step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (b
   if (found.length > 0) fail(`Touch targets under 44 px on the phone:\n${found.join('\n')}`);
 });
 
+step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto a la ×, «Sobre estos datos» al pie y cabecera que se encoge al bajar', () =>
+  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    for (const [what, path, count, about] of [
+      ['paradero', '/?stop=gtfs-stop-37477', 3, false],
+      ['línea', '/?route=201', 2, true],
+      ['lugar', '/?poi=osm-way-264669448', 3, false],
+      ['terminal', '/?terminal=osm-way-135488014', 3, false],
+      ['corredor', '/?corredor=concepcion-florida', 1, true],
+      ['bus rural', `/?rural=${RURAL.code}`, 1, true],
+      ['proyecto', `/?proyecto=${FUTURE_PROJECT.id}`, 1, true],
+    ] as const) {
+      await goto(page, path);
+      const sheet = surface(page).first();
+      const actions = sheet.locator('[data-sheet-actions]');
+      await visible(actions, `${what}: action row`);
+      const row = await actions.evaluate((el) =>
+        [...el.children].map((child) => {
+          const box = child.getBoundingClientRect();
+          const label = child.querySelector<HTMLElement>('.truncate');
+          return {
+            name: (child.getAttribute('aria-label') ?? child.textContent ?? '').trim(),
+            tag: child.tagName.toLowerCase(),
+            top: Math.round(box.top),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+            cut: label ? label.scrollWidth > label.clientWidth + 1 : false,
+          };
+        }),
+      );
+      if (row.length !== count) fail(`${what}: expected ${count} actions, got ${row.length} (${row.map((b) => b.name).join(', ')}).`);
+      if (row.length > 3) fail(`${what}: more than three actions.`);
+      if (new Set(row.map((b) => b.top)).size > 1) fail(`${what}: the actions wrap to a second row.`);
+      if (new Set(row.map((b) => `${b.width}x${b.height}`)).size > 1) fail(`${what}: the actions are not the same size (${row.map((b) => `${b.width}x${b.height}`).join(', ')}).`);
+      const cut = row.filter((b) => b.cut).map((b) => b.name);
+      if (cut.length > 0) fail(`${what}: cut action labels at 390 px: ${cut.join(', ')}.`);
+      // Lo que no es una acción del viaje (wiki, OSM, reportar) va junto a la «×», nunca en la fila.
+      const links = row.filter((b) => b.tag === 'a').map((b) => b.name);
+      if (links.length > 0) fail(`${what}: links in the action row: ${links.join(', ')}.`);
+      if (about) {
+        const fold = sheet.locator('[data-about-data]').first();
+        await visible(fold.locator('summary').filter({ hasText: 'Sobre estos datos' }), `${what}: «Sobre estos datos» fold`);
+        if (await fold.evaluate((el) => (el as HTMLDetailsElement).open)) fail(`${what}: «Sobre estos datos» opens unfolded.`);
+      }
+    }
+
+    // Al bajar por la ficha la cabecera deja el eyebrow y el título; arriba del todo vuelven la descripción y las acciones.
+    await goto(page, '/?route=201');
+    const sheet = surface(page).first();
+    const collapsible = sheet.locator('[data-sheet-collapsible]');
+    await visible(collapsible, 'route sheet header');
+    const scrollTo = (top: number) =>
+      sheet.evaluate((el, y) => {
+        const viewport = [...el.querySelectorAll<HTMLElement>('[data-radix-scroll-area-viewport]')]
+          .filter((v) => v.checkVisibility())
+          .sort((a, b) => b.clientHeight - a.clientHeight)[0];
+        if (viewport) viewport.scrollTop = y;
+      }, top);
+    await scrollTo(200);
+    await page
+      .locator('[data-sheet-collapsible][data-compact="true"][inert]')
+      .waitFor({ timeout: 5_000 })
+      .catch(() => fail('The sheet header did not shrink after scrolling 200 px on the phone.'));
+    await scrollTo(0);
+    await page
+      .locator('[data-sheet-collapsible][data-compact="false"]')
+      .waitFor({ timeout: 5_000 })
+      .catch(() => fail('The sheet header did not open again back at the top.'));
+    await visible(sheet.getByRole('button', { name: UI.addToMap, exact: true }), '«Agregar al mapa» back at the top');
+  }).then(() =>
+    // A 320 px cada botón mide lo que su texto: los tres del paradero y del lugar caben enteros en una fila.
+    withSession({ mobile: true, viewport: { width: 320, height: 568 }, url: '/' }, async ({ page }) => {
+      for (const path of ['/?stop=gtfs-stop-37477', '/?poi=osm-way-264669448']) {
+        await goto(page, path);
+        const actions = surface(page).first().locator('[data-sheet-actions]');
+        await visible(actions, `action row at 320 px (${path})`);
+        const bad = await actions.evaluate((el) => {
+          const tops = new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top)));
+          const cut = [...el.querySelectorAll<HTMLElement>('.truncate')].filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent);
+          return [...(tops.size > 1 ? ['two rows'] : []), ...cut.map((c) => `cut «${c}»`)];
+        });
+        if (bad.length > 0) fail(`Action row at 320 px (${path}): ${bad.join(', ')}.`);
+      }
+    }),
+  ),
+);
+
 step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud, Educación y las terminales tienen ficha', async () => {
   await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -4561,7 +4647,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U7, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U8, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

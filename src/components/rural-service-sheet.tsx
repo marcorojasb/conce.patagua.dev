@@ -1,16 +1,19 @@
 // Ficha de un bus rural subsidiado (src/data/rural-services.ts). Lo primero
-// es qué se sabe de hoy y de dónde sale el dibujo; después las salidas de hoy
-// y de la semana una por una (nunca una frecuencia: son de una a seis al día),
-// las tarifas por tramo, el contrato y los documentos de la DTPR. De los
-// operadores que son personas naturales solo se dice eso y el decreto.
+// es qué se sabe de hoy; después las salidas de hoy y de la semana una por una
+// (nunca una frecuencia: son de una a seis al día), las tarifas por tramo y el
+// contrato. De dónde sale el dibujo y los documentos de la DTPR van al pie, en
+// «Sobre estos datos». De los operadores que son personas naturales solo se
+// dice eso y el decreto.
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, Crosshair, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import { Pictogram } from '@/components/brand/pictogram';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import {
   DTPR_TENDERS_URL,
@@ -202,22 +205,17 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
       title={service.name}
       eyebrow={EYEBROW}
       description={`${service.code} · comuna de ${service.commune}`}
+      headerTools={<WikiLinkButton kind="slug" slug={RURAL_WIKI_SLUG} iconOnly />}
       actions={
-        <div className="flex flex-wrap gap-1.5">
-          <WikiLinkButton kind="slug" slug={RURAL_WIKI_SLUG} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-        </div>
+        <SheetActions>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <div data-rural-service={service.code} className="space-y-4">
         <Notice tone={service.status === 'unknown' ? 'warning' : 'muted'} icon={service.status === 'unknown' ? <AlertTriangle /> : undefined}>
           <p className="font-medium text-foreground">{service.statusText}</p>
-          <p className="mt-1">
-            Horario y tarifas de las bases de licitación ({contract.bases.label}); la SEREMI puede haberlos cambiado. {traceText(service)}
-          </p>
+          <p className="mt-1">Horario y tarifas de las bases: la SEREMI puede haberlos cambiado.</p>
         </Notice>
 
         {traceError && (
@@ -266,24 +264,22 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
           )}
         </section>
 
-        <section aria-label="Fuentes">
-          <SectionLabel aside="Leídas el 7 dic 2026">Fuentes</SectionLabel>
-          <ul className="divide-y border-y text-detalle leading-snug">
-            {[contract.bases, contract.award, ...service.documents].map((doc) => (
-              <li key={doc.documentId} className="py-1.5">
-                <DocumentLink doc={doc} />
-              </li>
-            ))}
-            {service.links?.map((link) => (
-              <li key={link.href} className="py-1.5">
-                <ExternalAnchor href={link.href}>{link.label}</ExternalAnchor>
-              </li>
-            ))}
-            <li className="py-1.5">
-              <ExternalAnchor href={DTPR_TENDERS_URL}>DTPR · Consulta de licitaciones (rurales del Biobío)</ExternalAnchor>
-            </li>
-          </ul>
-        </section>
+        <AboutDataFold source={['Bases de licitación', 'DTPR', 'leídas el 7 dic 2026']}>
+          <p>
+            Horario y tarifas de las bases de licitación ({contract.bases.label}). {traceText(service)}
+          </p>
+          <SourceList
+            items={[
+              ...[contract.bases, contract.award, ...service.documents].map((doc) => ({
+                href: dtprDocumentUrl(doc.documentId),
+                label: doc.label,
+                aside: readableDate(doc.date),
+              })),
+              ...(service.links ?? []),
+              { href: DTPR_TENDERS_URL, label: 'DTPR · Consulta de licitaciones (rurales del Biobío)' },
+            ]}
+          />
+        </AboutDataFold>
       </div>
     </FloatingInfoPanel>
   );

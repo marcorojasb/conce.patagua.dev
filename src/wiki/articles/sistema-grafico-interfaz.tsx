@@ -5,10 +5,11 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowRight, Info } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
+import { SheetActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
@@ -682,19 +683,34 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Botones"
-            rule="Uno principal por ficha como mucho (relleno). El resto, con borde o sin fondo. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            rule="En la fila de acciones de una ficha, hasta tres con borde, del mismo ancho y en una fila, con textos de una o dos palabras («Centrar», «Desde aquí»): el nombre accesible dice el resto («Centrar en el mapa»). Relleno, a lo más uno por herramienta, para la acción que la completa. Sin fondo, para ir a otra parte de la misma ficha. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            className="flex-col items-stretch"
           >
-            <Button type="button" size="sm">
-              Seguir
-            </Button>
-            <Button type="button" size="sm" variant="outline">
-              <Pictogram kind="en-vivo" className="size-3.5 text-live" />
-              Ver en el mapa con GPS en vivo
-            </Button>
-            <Button type="button" size="sm" variant="ghost">
-              Ver horario
-              <ArrowRight className="size-3.5" />
-            </Button>
+            <div className="w-[21rem] max-w-full">
+              <SheetActions>
+                <Button type="button" size="sm" variant="outline">
+                  <Radio className="size-3.5 shrink-0" />
+                  <span className="truncate">Seguir</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowUpFromDot className="size-3.5 shrink-0 text-origin" />
+                  <span className="truncate">Desde aquí</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowDownToDot className="size-3.5 shrink-0 text-destination" />
+                  <span className="truncate">Hasta aquí</span>
+                </Button>
+              </SheetActions>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm">
+                Consultar saldo
+              </Button>
+              <Button type="button" size="sm" variant="ghost">
+                Ver horario
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
           </Specimen>
 
           <Specimen
@@ -730,8 +746,8 @@ export default function SistemaGraficoInterfaz() {
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de una ficha</h3>
         <p>
-          Paradero, recorrido, terminal o punto: todas las fichas tienen el mismo orden, para que se lean sin
-          pensar.
+          Paradero, recorrido, lugar, terminal, aeropuerto, corredor, bus rural o proyecto: todas las fichas tienen el
+          mismo orden y las mismas piezas, para que se lean sin pensar.
         </p>
         <ol className="ml-5 list-decimal space-y-1">
           <li>
@@ -741,17 +757,34 @@ export default function SistemaGraficoInterfaz() {
             Título: el nombre, en 18 px («título») y seminegrita. Debajo, en 13 px («cuerpo»), el código en mono y un
             dato corto.
           </li>
-          <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>
-            Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
-            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar. Todos
+            Acciones: lo que se hace con el mapa o el viaje («Seguir», «Desde aquí», «Hasta aquí», «Agregar al mapa»,
+            «Centrar»), hasta tres botones con borde, iguales y en una sola fila; uno solo ocupa la mitad. Bajo 390 px
+            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan.
+          </li>
+          <li>
+            Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
+            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
+            línea, reportar. Todos
             miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
             otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
             el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
           </li>
+          <li>
+            Arriba del contenido, a lo más una nota de una línea, y solo si cambia el viaje: «Todavía no existe.», «Sin
+            paraderos publicados», un servicio sin contrato vigente.
+          </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
-          <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
+          <li>
+            Al pie, plegado, «Sobre estos datos»: cerrado dice de dónde sale todo en una línea (la fuente y su fecha);
+            abierto, cómo se armó el dibujo y las fuentes con su enlace, en 12 px y en el color secundario. La
+            explicación técnica va ahí, nunca arriba.
+          </li>
         </ol>
+        <p>
+          En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
+          acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>

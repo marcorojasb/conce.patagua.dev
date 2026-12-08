@@ -25,7 +25,8 @@ import { VehicleSwatch } from '@/components/map/map-swatches';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
 import { StopDetourNotice } from '@/components/service-notice';
 import { stopShareCard } from '@/components/stop-share-card';
@@ -161,16 +162,16 @@ export function StopDetailSheet({
               <span className="sr-only">Compartir</span>
             </Button>
           )}
+          {isBiotrenStation && <WikiLinkButton kind="slug" slug="biotren" iconOnly />}
         </>
       }
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
+        <SheetActions>
           {followable && (
             <Button
               type="button"
               size="sm"
               variant={following ? 'secondary' : 'outline'}
-              className="shrink-0"
               aria-pressed={following}
               title={following ? 'Dejar de seguir este paradero' : 'Ver sus próximas micros sobre el mapa al cerrar la ficha'}
               onClick={() => (following ? unfollowStop() : followStop(stop.id))}
@@ -180,8 +181,7 @@ export function StopDetailSheet({
             </Button>
           )}
           <PlanHereButtons point={point} place="este paradero" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          {isBiotrenStation && <WikiLinkButton kind="slug" slug="biotren" className="shrink-0" />}
-        </div>
+        </SheetActions>
       }
       contentClassName="space-y-6"
     >
