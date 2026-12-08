@@ -16,14 +16,27 @@ describe('aeropuerto Carriel Sur', () => {
     expect(distanceMeters([AIRPORT.lat, AIRPORT.lng], [stop!.lat, stop!.lng])).toBeLessThan(700);
   });
 
-  it('cada línea que pasa calza con una línea del visor, salvo las que el GTFS no tiene (30Z)', () => {
+  it('cada línea que pasa calza con una línea del visor', () => {
     const services = indexLiveServices(routes.ROUTES);
     const unmatched = AIRPORT.lines.filter((l) => !services.has(l.service)).map((l) => l.service);
-    expect(unmatched).toEqual(['30Z']);
+    expect(unmatched).toEqual([]);
     expect(new Set(AIRPORT.lines.map((l) => l.service)).size).toBe(AIRPORT.lines.length);
   });
 
-  it('no lista la 60K: el GTFS la hace parar ahí, pero el GPS no la ve pasar', () => {
+  it('el GTFS de Transapp para en su paradero las mismas líneas que la lista comprobada con el GPS', () => {
+    const services = indexLiveServices(routes.ROUTES);
+    const lines = AIRPORT.lines.map((l) => {
+      const match = services.get(l.service)!;
+      return match.direction.stops.some((stop) => stop.id === AIRPORT.stopId);
+    });
+    expect(lines).toEqual(AIRPORT.lines.map(() => true));
+    const gtfs = routes.ROUTES.flatMap((route) =>
+      (route.directions ?? []).filter((d) => d.stops.some((stop) => stop.id === AIRPORT.stopId)),
+    );
+    expect(gtfs).toHaveLength(AIRPORT.lines.length);
+  });
+
+  it('no lista la 60K: el GTFS de la DTPR la hacía parar ahí, pero el GPS no la ve pasar', () => {
     expect(AIRPORT.lines.some((l) => l.service.startsWith('60K'))).toBe(false);
   });
 });

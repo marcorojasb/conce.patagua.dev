@@ -26,6 +26,9 @@
 
 import { chileClock } from '@/lib/chile-time';
 import type { Route, RouteDirection } from '@/types/transport';
+import { SUFFIXED_SERVICE, SUFFIXED_WITH_DIRECTION, visorServiceName, visorServiceNames } from './source-names';
+
+export { liveStopCode, visorServiceName, visorServiceNames } from './source-names';
 
 export type LiveDirection = 'I' | 'R';
 
@@ -264,14 +267,8 @@ function arrivalOrder(arrival: LiveArrival): number {
 }
 
 // ── Nombres de servicio ─────────────────────────────────────────────────────
-// La fuente nombra cada sentido por separado, como el letrero de la micro:
-// las urbanas con la variante ("20A" es el 20VA de regreso, "02CY" el 02C-Y)
-// y las interurbanas y el Biobús con el sentido pegado ("401I", "201AUR",
-// "B02R"). En "11R" o "63I" la última letra es parte de la variante, no el
-// sentido. Las alertas a veces omiten el sufijo ("Servicio 201AU (Regreso)").
-
-const SUFFIXED_SERVICE = /^(?:\d{3}|B\d{2})(?:AU)?$/;
-const SUFFIXED_WITH_DIRECTION = /^(?:\d{3}|B\d{2})(?:AU)?([IR])$/;
+// Reglas en service-names.ts. Las alertas a veces omiten el sufijo
+// ("Servicio 201AU (Regreso)").
 
 /** Nombre canónico del servicio: "201 AU" + R → "201AUR", "20A" → "20A". */
 export function liveServiceName(route: string, direction: LiveDirection | null): string {
@@ -609,68 +606,6 @@ export function gpsArrivals(view: LiveView): Array<LiveArrival & { position: { l
 // ── Calce con los datos del visor ───────────────────────────────────────────
 
 /**
- * Paraderos que la fuente renombró como "parada ficticia" (PF): mismo nombre
- * y a menos de 40 m del GTFS de DTPR, según la tabla de la fuente del
- * 21-nov-2026.
- */
-const STOP_CODE_RENAMED: Record<string, string> = {
-  '38812': 'PF-00003',
-  '39592': 'PF-00004',
-  '40350': 'PF40350',
-  '40545': 'PF40545',
-  '42890': 'PF42890',
-  '42898': 'PF42898',
-};
-
-/**
- * stopCode de la fuente para un paradero del visor: "P" + stop_id del GTFS de
- * DTPR ("37520" → "P37520", "PV42001" → "PPV42001"). Así calzan 2.202 de los
- * 2.239 paraderos del GTFS; 6 más con `STOP_CODE_RENAMED` y 31 no existen en
- * la fuente. Fuera del GTFS (estaciones del Biotrén) no hay código.
- */
-export function liveStopCode(stopId: string): string | null {
-  const match = /^gtfs-stop-([A-Za-z0-9-]+)$/.exec(stopId);
-  if (!match) return null;
-  return STOP_CODE_RENAMED[match[1]] ?? `P${match[1]}`;
-}
-
-/**
- * Líneas del GTFS de DTPR que la fuente en vivo no sigue (Coronel–Lota: sus
- * paraderos existen pero sin recorridos, comprobado el 24-nov-2026).
- */
-const NOT_IN_LIVE_SOURCE = new Set(['302', '304']);
-
-/**
- * Nombre en la fuente para un sentido de un recorrido del visor, o null si la
- * fuente no lo sigue. Sigue el orden de las letras del código, que es el que
- * usa la fuente y el que calza con las secuencias de paradas: en "23BS" la B
- * es el sentido 0 ("I") y la S el 1 ("R"). No se usa la variante del letrero
- * del GTFS porque en 02AD, 02KP y 23BS viene cruzada entre sentidos.
- */
-export function visorServiceName(
-  code: string,
-  direction: Pick<RouteDirection, 'directionId'>,
-): string | null {
-  const base = code.toUpperCase().replace(/[\s-]+/g, '');
-  const first = direction.directionId === 0;
-  if (NOT_IN_LIVE_SOURCE.has(base)) return null;
-  if (SUFFIXED_SERVICE.test(base)) return base + (first ? 'I' : 'R');
-  if (/^\d{3}Y$/.test(base)) return base;
-  // "02C-Y", "80J-Y": una sola variante con la Y pegada.
-  if (/^\d{2}[A-Z]-Y$/i.test(code.trim().replace(/\s+/g, ''))) return base;
-  const pair = /^(\d{2})([A-Z])([A-Z])$/.exec(base);
-  if (pair) return pair[1] + (first ? pair[2] : pair[3]);
-  return /^\d{2}[A-Z]$/.test(base) ? base : null;
-}
-
-/**
- * La 201-AU es la 201: son sus buses con acceso universal (MERGED_ROUTE_REFS
- * en scripts/lib/gtfs-transform.ts). La fuente los sigue como servicio aparte
- * ("201AUI", "201AUR").
- */
-const UNIVERSAL_ACCESS_SERVICE: Readonly<Record<string, string>> = { '201': '201AU' };
-
-/**
  * Ícono de micro que la fuente manda por bus (`resourceId`, en llegadas y en
  * micros con GPS) y que la app Red Regional, de la misma fuente, dibuja como
  * bus con acceso universal. Lo traen todos los buses de la 201 AU y algunos
@@ -696,14 +631,6 @@ export function isUniversalAccessService(service: string): boolean {
  */
 export function isUniversalAccessVehicle(service: string, resourceId: unknown, isElectric?: unknown): boolean {
   return isUniversalAccessService(service) || resourceId === UNIVERSAL_ACCESS_RESOURCE_ID || isElectric === true;
-}
-
-/** Nombres en la fuente para un sentido: el de la línea y, en la 201, el de sus buses con acceso universal. */
-export function visorServiceNames(code: string, direction: Pick<RouteDirection, 'directionId'>): string[] {
-  const name = visorServiceName(code, direction);
-  if (!name) return [];
-  const universal = UNIVERSAL_ACCESS_SERVICE[code.toUpperCase().replace(/[\s-]+/g, '')];
-  return universal ? [name, universal + (direction.directionId === 0 ? 'I' : 'R')] : [name];
 }
 
 /**

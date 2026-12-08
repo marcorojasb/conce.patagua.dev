@@ -4,7 +4,7 @@ import { EFE_VALID_FROM, STATIC_SERVICE_PATTERNS, type StaticServicePattern } fr
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
 import { formatServiceClock } from '@/lib/stop-services';
 import { directionCode } from '@/lib/route-labels';
-import type { LatLngTuple, Route, RouteSchedule, Stop } from '@/types/transport';
+import type { LatLngTuple, Route, RouteSchedule, ServiceSpan, ServiceSpans, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
 // Los horarios salen del mismo índice que el modo Horario del mapa (GTFS con
@@ -31,9 +31,9 @@ export interface DirectionView {
   /** Solo patrones estáticos (Biotrén): estación de salida. */
   origin?: string;
   stops: Stop[];
-  /** Paraderos de `stops` que el GTFS no trae para el sentido (src/data/stop-line-additions.ts). */
-  extraStopIds?: readonly string[];
   km: number;
+  /** Sentido sin frecuencia (línea nueva de 2026): a qué horas sale de su cabecera, por día. */
+  serviceWindows?: ServiceSpans;
 }
 
 export function routeDirections(route: Route): DirectionView[] {
@@ -47,8 +47,8 @@ export function routeDirections(route: Route): DirectionView[] {
           code: directionCode(route, d.directionId),
           destination: d.destination ?? d.headsign,
           stops: d.stops,
-          ...(d.extraStopIds ? { extraStopIds: d.extraStopIds } : {}),
           km: pathKilometers(d.path),
+          ...(d.serviceWindows ? { serviceWindows: d.serviceWindows } : {}),
         }),
       )
       .sort((a, b) => (a.directionId ?? 0) - (b.directionId ?? 0));
@@ -213,6 +213,33 @@ export function formatRange(first: number | null, last: number | null): string |
   if (first === null || last === null) return null;
   return `${formatServiceClock(first)}–${formatServiceClock(last)}`;
 }
+
+/** Ventanas ordenadas, juntas las que se tocan o se pisan. */
+export function mergeWindows(windows: readonly ServiceSpan[]): ServiceSpan[] {
+  const merged: ServiceSpan[] = [];
+  for (const [start, end] of [...windows].sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return merged;
+}
+
+/** Ventanas de salida, juntas las que se tocan: "06:00–09:00 y 16:00–19:00"; null sin ninguna. */
+export function formatWindows(windows: readonly ServiceSpan[]): string | null {
+  const ranges = mergeWindows(windows).map(([start, end]) => formatRange(start, end)!);
+  if (ranges.length === 0) return null;
+  return ranges.length === 1 ? ranges[0] : `${ranges.slice(0, -1).join(', ')} y ${ranges[ranges.length - 1]}`;
+}
+
+/** Ventanas de un día juntando los sentidos sin frecuencia del recorrido. */
+export function windowsOfDay(directions: readonly DirectionView[], day: number): ServiceSpan[] {
+  return directions.flatMap((direction) => direction.serviceWindows?.[day] ?? []);
+}
+
+/** Aviso de las líneas sin frecuencia: qué se sabe y qué no. */
+export const NO_FREQUENCY_SENTENCE =
+  'Es una línea nueva de 2026 que no estaba en el programa de la DTPR: se sabe a qué horas sale de su cabecera, según el GTFS de Transapp, pero no cada cuánto pasa.';
 
 export function formatKm(km: number): string {
   return `${km.toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;

@@ -14,10 +14,10 @@
 //    de EFE en static-service-patterns.ts. Re-generate: `npm run sync:biotren-track`.
 //
 //  ✔ Micros urbanas e interurbanos 201 (Santa Juana), 401/401Y/411/421
-//    (Tomé) y 302/304 (Lota) — GTFS oficial de la DTPR (versión del
-//    2025-02-28; calendario declarado hasta el 2025-12-31, la última
-//    publicación). Cada recorrido trae sus dos sentidos. Re-generate:
-//    `npm run sync:gtfs`.
+//    (Tomé) y 302/304 (Lota) — red de la copia fija del GTFS de Transapp
+//    (data/transapp/gtfs.json) con la frecuencia del programa del GTFS
+//    oficial de la DTPR (2025-02-28); la 302 y la 304, enteras de la DTPR.
+//    Ver src/data/bus-feeds.ts. Re-generate: `npm run sync:gtfs`.
 //
 //  ✘ Taxibús / colectivo — no open dataset exists for the metro area.
 
@@ -186,7 +186,7 @@ function busRouteToRoute(b: BusRoute): Route {
       destination: d.destination,
       path: densifyPath(d.path, ROAD_MAX_SEGMENT_METERS),
       stops: resolveStops(d.stopIds),
-      ...(d.extraStopIds ? { extraStopIds: d.extraStopIds } : {}),
+      ...(d.serviceWindows ? { serviceWindows: d.serviceWindows } : {}),
     }),
   );
   // Un paradero que solo toca el regreso también es del recorrido: la ficha
@@ -221,7 +221,7 @@ function busRouteToRoute(b: BusRoute): Route {
 }
 
 // Mutable arrays/Maps: arrancamos con Biotrén (chico, se prerenderea
-// eagerly). Los 102 recorridos GTFS llegan después vía dynamic import. La
+// eagerly). Las 107 líneas GTFS llegan después vía dynamic import. La
 // identidad del array NO cambia — los consumidores que mantienen una
 // referencia ven los nuevos elementos cuando aparecen; el contador de
 // versión + subscripción debajo dispara los re-renders.
