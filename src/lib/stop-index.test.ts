@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { RETIRED_STOP_IDS } from '@/data/gtfs-stops';
 import { GTFS_STOPS } from '@/data/gtfs-stops.generated';
 import * as routes from '@/data/routes';
 import { STOPS } from '@/data/routes';
@@ -40,9 +41,9 @@ describe('findStop', () => {
   });
 
   it('todos los paraderos del GTFS tienen recorrido, también los que solo tiene la 201-AU (Los Pinares)', () => {
-    // Menos las «Parada ficticia» (puntos de paso del horario), que gtfs-stops.ts deja fuera.
-    const missing = GTFS_STOPS.filter((p) => !STOPS.some((s) => s.id === p.id));
-    expect(missing.filter((p) => !/parada ficticia/i.test(p.name ?? '')).map((p) => p.sourceId)).toEqual([]);
+    // Menos los que ya no existen (gtfs-stops.ts los deja fuera).
+    const missing = GTFS_STOPS.filter((p) => !RETIRED_STOP_IDS.has(p.id) && !STOPS.some((s) => s.id === p.id));
+    expect(missing.map((p) => p.sourceId)).toEqual([]);
     expect(findStop('gtfs-stop-20307')?.routes).toEqual(['gtfs-route-949']);
     // El buscador (command-palette) busca en STOPS: antes «los pinares» no daba nada.
     expect(searchStops(STOPS, 'los pinares').map((s) => s.id)).toContain('gtfs-stop-20307');

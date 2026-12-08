@@ -1,23 +1,28 @@
 // Barra de recorridos (manual: /wiki/sistema-grafico-interfaz, «Anatomía de la
 // barra de recorridos»). De arriba abajo: el buscador con «Ahora» (solo lo que
 // opera) y el selector de medio; «En el mapa», lo que está dibujado, en
-// insignias que se quitan con la «x»; y el catálogo por medio (Biotrén,
+// insignias que se quitan con la «x»; antes, si hay, «Favoritos» (líneas y
+// paraderos con la estrella de su ficha, guardados en este navegador); y el
+// catálogo por medio (Biotrén,
 // interurbanos, micros por línea), con filas de línea del sistema y una
 // casilla por fila para dejarla o sacarla del mapa. Tocar una fila abre su
 // ficha.
 
 import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, LayoutGrid, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronRight, Clock, LayoutGrid, Search, X } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { List } from '@/components/ui/list';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatusDot } from '@/components/ui/status-dot';
 import { Pictogram } from '@/components/brand/pictogram';
+import { useFavorites } from '@/components/favorite-button';
 import { LineRowContent } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
-import { useRoutesVersion } from '@/data/routes';
+import { StopRow } from '@/components/stop-row';
+import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import {
   groupByCorridor,
@@ -34,8 +39,10 @@ import {
   type GroupSearchResult,
   type RouteGroup,
 } from '@/lib/route-labels';
+import { findStop } from '@/lib/stop-index';
+import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { cn } from '@/lib/utils';
-import type { Route } from '@/types/transport';
+import type { Route, StopWithRoutes } from '@/types/transport';
 import type { SidebarProps } from '@/types/ui-contracts';
 
 type ListFilter = 'all' | 'micro' | 'interurban' | 'biotren';
@@ -99,13 +106,13 @@ export function Sidebar({
   routes,
   visibleRouteIds,
   hiddenByFilter,
-  isDefaultLines,
   onToggleVisible,
   onSetVisible,
-  onRestoreDefault,
   onClearAll,
+  onClearFavorites,
   selectedRouteId,
   onSelectRoute,
+  onSelectStop,
   onlyOperatingNow,
   onToggleOnlyOperatingNow,
   onOpenPlanner,
@@ -169,6 +176,21 @@ export function Sidebar({
     return visibleRouteIds.map((id) => byId.get(id)).filter((r): r is Route => !!r);
   }, [routes, visibleRouteIds, routesVersion]);
   const offScheduleCount = onMap.filter((r) => hiddenByFilter.has(r.id)).length;
+  // Favoritos que existen en el visor (las micros, recién al llegar su chunk).
+  const favorites = useFavorites();
+  const favoriteRoutes = useMemo(() => {
+    void routesVersion;
+    const found = favorites.lines.flatMap((code) => {
+      const match = findRoute(code);
+      return match ? [match.route] : [];
+    });
+    return [...new Set(found)];
+  }, [favorites.lines, routesVersion]);
+  const favoriteStops = useMemo(() => {
+    void routesVersion;
+    return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
+  }, [favorites.stops, routesVersion]);
+  const favoritesCount = favoriteRoutes.length + favoriteStops.length;
   // Con una sola de más, se muestra entera en vez de «+1».
   const chipLimit = onMap.length > ON_MAP_CHIPS + 1 ? ON_MAP_CHIPS : onMap.length;
   const onMapShown = showAllOnMap ? onMap : onMap.slice(0, chipLimit);
@@ -318,39 +340,56 @@ export function Sidebar({
 
           <ScrollArea className="min-w-0 flex-1 scroll-fade-y">
             <div className="min-w-0 space-y-5 px-3 pb-4 pt-3">
+              {!searching && favoritesCount > 0 && (
+                <section aria-label="Favoritos" data-favorites>
+                  <SectionLabel
+                    aside={
+                      <span className="-my-3 flex md:my-0">
+                        <button type="button" onClick={onClearFavorites} className={TEXT_BUTTON}>
+                          Quitar todos
+                        </button>
+                      </span>
+                    }
+                  >
+                    Favoritos · {favoritesCount}
+                  </SectionLabel>
+                  {favoriteRoutes.length > 0 && (
+                    <ul className={cn(ROW_COLUMNS, 'divide-y')}>{favoriteRoutes.map((route) => routeItem(route))}</ul>
+                  )}
+                  {favoriteStops.length > 0 && (
+                    <List className={cn(favoriteRoutes.length > 0 && 'border-t')}>
+                      {favoriteStops.map((stop) => (
+                        <StopRow
+                          key={stop.id}
+                          name={stop.name}
+                          code={stopCode(stop.id)}
+                          kind={stop.routes.some((id) => ROUTES_BY_ID.get(id)?.type === 'biotren') ? 'estacion' : 'paradero'}
+                          lines={linesAtStop(stop.id)}
+                          maxBadges={5}
+                          onClick={() => onSelectStop(stop.id)}
+                        />
+                      ))}
+                    </List>
+                  )}
+                </section>
+              )}
+
               {!searching && (
                 <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none">
                   <SectionLabel
                     aside={
-                      (onMap.length > 0 || !isDefaultLines) && (
-                        <span className="-my-3 flex gap-3 md:my-0">
-                          {!isDefaultLines && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onRestoreDefault();
-                                onMapRef.current?.focus();
-                              }}
-                              aria-label="Restaurar vista inicial"
-                              title="Volver a las líneas del inicio"
-                              className={TEXT_BUTTON}
-                            >
-                              <RotateCcw className="size-3" aria-hidden />
-                              Restaurar
-                            </button>
-                          )}
-                          {onMap.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onClearAll();
-                                onMapRef.current?.focus();
-                              }}
-                              className={TEXT_BUTTON}
-                            >
-                              Quitar todo
-                            </button>
-                          )}
+                      onMap.length > 0 && (
+                        <span className="-my-3 flex md:my-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearAll();
+                              onMapRef.current?.focus();
+                            }}
+                            className={TEXT_BUTTON}
+                          >
+                            Quitar todo
+                          </button>
                         </span>
                       )
                     }

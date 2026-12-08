@@ -12,6 +12,7 @@
 // salida desde la cabecera con su duración. La pasada por una estación
 // intermedia se interpola según la distancia recorrida hasta ella, y la fila
 // conserva la salida desde la cabecera para no presentarla como dato oficial.
+// En festivo, la L1 corre como el domingo y la L2 no corre (BIOTREN_HOLIDAY).
 //
 // La 201 (lista de venta del operador, operator-timetables.ts): sus ventanas
 // son del programa a intervalo fijo del GTFS (cada 5 a 10 min), así que se
@@ -42,7 +43,7 @@
 
 import { programDayOf } from '@/data/bus-feeds';
 import { operatorListRuns, operatorTimetablesOfRoute } from '@/data/operator-timetables';
-import { STATIC_SERVICE_PATTERNS, type StaticServiceDay } from '@/data/static-service-patterns';
+import { STATIC_SERVICE_PATTERNS, staticPatternRuns, type StaticServiceDay } from '@/data/static-service-patterns';
 import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
 import { expandFrequencyWindow } from '@/realtime/static-service-schedules';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
@@ -180,11 +181,6 @@ function dayKind(day: number): StaticServiceDay {
   return day < 5 ? 'weekday' : day === 5 ? 'saturday' : 'sunday';
 }
 
-/** La lista o el itinerario corre ese día de la semana (0 = lunes). */
-function runsOn(days: readonly StaticServiceDay[], day: number): boolean {
-  return days.includes(dayKind(day));
-}
-
 /**
  * Fracción (0..1) del recorrido en sentido `forward` a la que queda la parada,
  * medida en línea recta entre paradas consecutivas. null si no es del recorrido.
@@ -307,8 +303,8 @@ function eachStopPass(
       offerTrips(
         `${route.id}|${pattern.direction}`,
         { routeId: route.id, destination, source: pattern.trips ? 'static-trips' : 'static-frequency' },
-        // El itinerario EFE no dice nada de los festivos: va por el día de la semana.
-        (day) => runsOn(pattern.days, day),
+        // En festivo, la regla del Biotrén (BIOTREN_HOLIDAY): la L1 como el domingo, la L2 sin trenes.
+        (day, holiday) => staticPatternRuns(pattern, dayKind(day), holiday),
         expandFrequencyWindow(pattern),
         fraction,
         origin,

@@ -80,7 +80,7 @@ export interface MapLayersState {
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
 export interface ViewPrefs {
-  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null = conjunto por defecto. */
+  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null (sin `lineas=`) = ninguna. */
   lines: string[] | null;
   onlyOperating: boolean;
   micros: MicrosMode;
@@ -124,8 +124,16 @@ export interface FloatingInfoPanelProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
-  /** Íconos secundarios (wiki, reportar) arriba a la derecha, antes de la "×"; se ocultan con la hoja asomada. */
+  /**
+   * Íconos secundarios (favorito, Compartir, wiki, Reportar) arriba a la derecha,
+   * antes de la "×"; se ocultan con la hoja asomada. Usan `SHEET_TOOL`.
+   */
   headerTools?: ReactNode;
+  /**
+   * Qué hay en la primera línea del eyebrow: texto (16 px, por defecto) o la
+   * insignia de una línea (30 px). Los íconos se centran en esa línea.
+   */
+  eyebrowLine?: 'text' | 'badge';
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -413,13 +421,14 @@ export interface SidebarProps {
   visibleRouteIds: readonly string[];
   /** De las visibles, las que "Operando ahora" saca del mapa. */
   hiddenByFilter: ReadonlySet<string>;
-  isDefaultLines: boolean;
   onToggleVisible: (id: string) => void;
   onSetVisible: (ids: readonly string[], visible: boolean) => void;
-  onRestoreDefault: () => void;
   onClearAll: () => void;
+  /** «Quitar todos» de Favoritos (con Deshacer). */
+  onClearFavorites: () => void;
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
+  onSelectStop: (id: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;

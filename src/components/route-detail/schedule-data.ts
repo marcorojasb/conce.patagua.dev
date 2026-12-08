@@ -1,6 +1,11 @@
 import type { KnownFleet } from '@/data/fleets';
 import { operatorListRuns, operatorTimetablesOfRoute, type OperatorTimetable } from '@/data/operator-timetables';
-import { EFE_VALID_FROM, STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
+import {
+  EFE_VALID_FROM,
+  STATIC_SERVICE_PATTERNS,
+  staticPatternRuns,
+  type StaticServicePattern,
+} from '@/data/static-service-patterns';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
 import { formatServiceClock } from '@/lib/stop-services';
 import { directionCode } from '@/lib/route-labels';
@@ -176,8 +181,9 @@ export function departuresForDay(
     };
   }
   if (route.type !== 'biotren') return null;
+  // En festivo, el patrón que corre según BIOTREN_HOLIDAY (la L1, el del domingo; la L2, ninguno).
   const pattern = PATTERNS_BY_ROUTE.get(route.id)?.find(
-    (p) => p.direction === direction.key && p.days.includes(group) && p.confidence === 'official',
+    (p) => p.direction === direction.key && staticPatternRuns(p, group, holiday) && p.confidence === 'official',
   );
   if (!pattern?.trips) return null;
   return {

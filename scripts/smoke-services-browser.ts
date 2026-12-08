@@ -50,6 +50,8 @@ const { displayRouteColor } = await import('../src/lib/route-colors.ts');
 const { FUTURE_PROJECT_COLOR, SCHOOL_COLOR } = await import('../src/lib/map-theme.ts');
 
 const ROUTE_30QE = byRef('30QE');
+/** El visor abre sin líneas: estas (Biotrén e interurbanos) son las con que abría antes, para los pasos que necesitan micros de «mis líneas». */
+const BIOTREN_AND_INTERURBANS = 'lineas=L1,L2,201,302,304,401,401Y,411,421';
 // El mapa pinta el color de pantalla (tono oficial, luminosidad del tema); el smoke corre en claro.
 const COLOR_30QE = displayRouteColor(ROUTE_30QE.colour ?? '#0d7215', 'light');
 
@@ -439,7 +441,8 @@ step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea re
 );
 
 step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS en vivo) y el mapa también', () =>
-  withSession({ url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
+  // Con líneas en el mapa: en Horario se estiman las de «mis líneas» (sin ninguna, el mapa no estima micros).
+  withSession({ url: `/?stop=gtfs-stop-37477&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     // Horario (el modo de entrada): próximas pasadas y programa, sin llegadas en vivo.
     const tabs = page.locator(DATA.stopView);
     await visible(tabs, 'Horario / GPS en vivo tabs in the stop sheet');
@@ -459,10 +462,14 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
       }
     };
     await noDisclaimer('Horario');
-    // Recorridos que pasan: filas <li> de una lista dividida por líneas, sin una tarjeta con borde por fila.
+    // En Horario, una sola lista: las pasadas traen todas las líneas del paradero y cada fila abre la suya,
+    // así que «Recorridos que pasan» no se repite debajo (stop-schedule-list.ts). Filas <li> de una lista
+    // dividida por líneas, sin una tarjeta con borde por fila.
     const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
-    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" rows');
-    const rowProblems = await routeRows.evaluate((section) => {
+    if ((await routeRows.count()) > 0) fail('The Horario view repeats «Recorridos que pasan» below the schedule list.');
+    const nextRows = page.locator('section[aria-label="Próximas pasadas según el horario"]');
+    await visible(nextRows.getByRole('button').first(), 'schedule list rows that open their line');
+    const rowProblems = await nextRows.evaluate((section) => {
       const list = section.querySelector('ul');
       if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
       if (list.children.length === 0) return ['empty list'];
@@ -522,7 +529,7 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
     // Las 3 micros del paradero con GPS y posición (ni la estimada PRUE21 ni la sin señal).
     const gps = await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
     if (gps.estimated !== '0') fail(`GPS mode drew estimated vehicles: ${JSON.stringify(gps)}`);
-    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" in the GPS en vivo view too');
+    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" in the GPS en vivo view');
 
     // Y de vuelta: el control del mapa también cambia la ficha.
     await page.locator(DATA.microsControl).getByRole('radio', { name: UI.modeSchedule, exact: true }).click();
@@ -581,13 +588,13 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     await visible(section, '"Últimas de hoy" at 21:00');
     // En la vista Horario, debajo de «Próximas pasadas» y antes del programa por hora; sin llegadas en vivo.
     const order = await page.evaluate(() =>
-      ['Próximas pasadas según el horario', 'Últimas de hoy', 'Programa por hora', 'Recorridos que pasan'].map((name) => {
+      ['Próximas pasadas según el horario', 'Últimas de hoy', 'Programa por hora'].map((name) => {
         const all = [...document.querySelectorAll('[data-surface] *')];
         return all.findIndex((el) => el.matches(`section[aria-label="${name}"]`));
       }),
     );
     if (!(order[0] >= 0 && order.every((at, i) => i === 0 || at > order[i - 1]))) {
-      fail(`Section order (next, last, hourly, routes): ${order.join(', ')}`);
+      fail(`Section order (next, last, hourly): ${order.join(', ')}`);
     }
     if ((await page.locator('[data-surface] [data-live-state], [data-surface] [data-realtime]').count()) > 0) fail('The Horario view mixes in live arrivals.');
     if ((await section.locator('li').getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
@@ -794,6 +801,12 @@ async function row201(page: Page, section: string): Promise<string> {
   // La fila de línea separa la insignia (código y nombre de la línea) y el sentido con un espacio que se lee:
   // «201 Santa Juana a Concepción…» (no «a Santa Juana»). En una fila con hora la «a» va pegada al destino
   // con un espacio duro (no queda sola al final del renglón): `\s` lo toma.
+  // En «Próximas pasadas» lo que pasa en más de 30 min va plegado: se abre si hace falta.
+  const box = page.locator(`section[aria-label="${section}"]`);
+  await visible(box, `"${section}"`);
+  await gone(box.locator('[role="status"]'), `"${section}" loaded`);
+  const fold = box.locator('[data-later-lines][aria-expanded="false"]');
+  if (await fold.count()) await fold.click();
   const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 Santa Juana a\sConcepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
@@ -869,6 +882,24 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
   });
 });
 
+step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el porqué dicho una vez, y abren su línea', () =>
+  // Lientur esq. Barros Arana el 8-12-2026 a mediodía: el aviso del cerro La Virgen saca de ahí 28 líneas.
+  withSession({ url: '/?stop=gtfs-stop-39600', clock: '2026-12-08T12:00:00-03:00' }, async ({ page }) => {
+    const section = page.locator('section[aria-label="Próximas pasadas según el horario"]');
+    const group = section.locator('[data-detoured-lines]');
+    await visible(group, 'detoured lines at 39600');
+    const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
+    if (!/^\d+ líneas desviadas hoy: no pasan por aquí \(aviso de desvío\)\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
+    const rows = group.locator('[data-detoured="notice"]');
+    if ((await rows.count()) < 20) fail(`Expected the ~28 lines of the notice as detoured rows, got ${await rows.count()}`);
+    // El porqué no se repite en cada fila, y no se dice «nada en los próximos 30 min» cuando el horario sí trae pasadas.
+    if (await group.getByText(/aviso de desvío/).count() !== 1) fail('The detour reason is repeated on the rows.');
+    if (await section.getByText(/^Nada en los próximos/).count()) fail('«Nada en los próximos 30 min» shown above detoured lines.');
+    await rows.filter({ hasText: /^14U/ }).first().click();
+    await waitForUrl(page, (u) => param(u, 'route') != null && param(u, 'stop') == null, 'Expected the detoured row to open its line');
+  }),
+);
+
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}&micros=gps` }, async ({ page, liveStops }) => {
     // En GPS lo dice, y sin pestañas: no hay vista en vivo a la que cambiar; debajo, el horario.
@@ -912,7 +943,7 @@ step('S8 capas con carga diferida: cobertura y áreas verdes', () =>
 );
 
 step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
-  withSession({ url: '/' }, async ({ page, vehicleQueries }) => {
+  withSession({ url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page, vehicleQueries }) => {
     const group = page.getByRole('radiogroup', { name: UI.microsMode });
     await visible(group.getByRole('radio', { name: UI.modeSchedule, checked: true }), 'Horario checked by default');
     const mine = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'estimates of my lines');
@@ -2028,7 +2059,8 @@ function sameColumn(where: string, { widths, textStarts }: { widths: number[]; t
 step('S23 insignia «como en la micro»: cada nombre en sus renglones y del mismo ancho en cada lista', async () => {
   if (LIVERIES.length < 30) fail(`Expected every line name, got ${LIVERIES.length}.`);
   for (const mobile of [false, true]) {
-    await withSession({ mobile, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
+    // «Recorridos que pasan» va con las llegadas en vivo (en Horario, las líneas están en la lista de pasadas).
+    await withSession({ mobile, url: '/?stop=gtfs-stop-37477&micros=gps' }, async ({ page }) => {
       const where = `"Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`;
       const badges = page.locator('section[aria-label="Recorridos que pasan"] [data-livery]');
       const named = badges.filter({ has: page.locator('[data-line-name]') }).first();
@@ -2137,7 +2169,7 @@ step('N6 Capas no toca la selección; Escape y Atrás cierran solo Capas', () =>
 );
 
 step('N7 "Operando ahora" de noche: foco, aviso, catálogo vacío y conteos', () =>
-  withSession({ clock: NIGHT, url: '/?route=30QE&activos=1' }, async ({ page }) => {
+  withSession({ clock: NIGHT, url: `/?route=30QE&activos=1&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     await surfaceWith(page, /Fuera de horario ahora/, 'route sheet says it is out of service');
     const chip = page.locator('[data-map-hint="operating"]');
     await visible(chip.filter({ hasText: /Operando ahora · \d+ líneas? ocultas?/ }), 'operating filter chip');
@@ -2164,7 +2196,7 @@ step('N8 elegir el recorrido abierto otra vez no lo cierra', () =>
   }),
 );
 
-step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga y wiki', () =>
+step('N9 líneas: elegir no agrega; operadores con Deshacer; quitar todo; recarga y wiki', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
     await surfaceWith(page, /30Q\/E/, 'route sheet');
     await visible(page.getByRole('button', { name: UI.addToMap }), 'sheet offers "Agregar al mapa"');
@@ -2177,7 +2209,7 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga 
     await visible(panel, 'operators panel stays open');
     await waitForUrl(page, (u) => u.searchParams.has('lineas'), 'Expected lineas= after adding an operator');
     await page.locator('[data-map-notice]').getByRole('button', { name: 'Deshacer' }).click();
-    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected Deshacer to restore the default lines');
+    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected Deshacer to go back to no lines');
     // El panel quedó encima de la ficha: Atrás vuelve a ella y "Agregar al mapa" la suma.
     await page.goBack();
     await surfaceWith(page, /30Q\/E/, 'route sheet after Back from the operators panel');
@@ -2188,8 +2220,43 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; restaurar; recarga 
     await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
     await page.goBack({ waitUntil: 'load' });
     await waitForUrl(page, (u) => (param(u, 'lineas') ?? '').includes('30QE'), 'lineas= survives a round trip to the wiki');
-    await page.getByRole('button', { name: 'Restaurar vista inicial' }).click();
-    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected "Restaurar vista inicial" to drop lineas=');
+    await page.getByRole('button', { name: 'Quitar todo' }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), 'Expected "Quitar todo" to drop lineas=');
+  }),
+);
+
+step('FV1 favoritos: estrella en la ficha de línea y de paradero, «Favoritos» en la barra y el buscador, recarga, «Quitar todos» con Deshacer y nada en la URL', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    await surfaceWith(page, /30Q\/E/, 'route sheet');
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const favorites = sidebar.locator('section[data-favorites]');
+    if ((await favorites.count()) > 0) fail('«Favoritos» shows in the sidebar with no favorites.');
+    await surface(page).getByRole('button', { name: UI.favoriteSave }).click();
+    await visible(surface(page).getByRole('button', { name: UI.favoriteRemove }), 'route star saved');
+    await goto(page, '/?stop=gtfs-stop-37477');
+    await surface(page).getByRole('button', { name: UI.favoriteSave }).click();
+    await visible(surface(page).getByRole('button', { name: UI.favoriteRemove }), 'stop star saved');
+    // Siguen tras recargar, en la barra (la línea con su casilla, el paradero con su código).
+    await page.reload({ waitUntil: 'load' });
+    await visible(favorites.locator('li').filter({ hasText: /30Q\/E/ }), 'favorite line in the sidebar after a reload');
+    await visible(favorites.locator('li').filter({ hasText: /37477/ }), 'favorite stop in the sidebar after a reload');
+    // Sin escribir nada, el buscador los pone primero.
+    await openPalette(page);
+    const group = page.locator('[data-palette-favorites]');
+    await visible(group.locator('[cmdk-item]').filter({ hasText: /30Q\/E/ }), 'favorite line in the palette');
+    await visible(group.locator('[cmdk-item]').filter({ hasText: /37477/ }), 'favorite stop in the palette');
+    await page.keyboard.press('Escape');
+    // Un favorito no es una línea en el mapa ni va a la URL.
+    const url = new URL(page.url());
+    if (url.searchParams.has('lineas')) fail('Saving a line as favorite added it to the map.');
+    if (/37477.*37477|30QE/.test(url.search)) fail(`Favorites leaked into the URL: ${url.search}`);
+    await favorites.getByRole('button', { name: 'Quitar todos' }).click();
+    await gone(favorites, '«Favoritos» after «Quitar todos»');
+    if ((await page.evaluate(() => localStorage.getItem('conce.favoritos'))) !== null) fail('«Quitar todos» left favorites in localStorage.');
+    await page.locator('[data-map-notice]').getByRole('button', { name: 'Deshacer' }).click();
+    await visible(favorites.locator('li').filter({ hasText: /30Q\/E/ }), '«Favoritos» back after Deshacer');
+    const stored = (await page.evaluate(() => localStorage.getItem('conce.favoritos'))) ?? '';
+    if (!stored.includes('30QE') || !stored.includes('gtfs-stop-37477')) fail(`Deshacer did not store the favorites again: ${stored}`);
   }),
 );
 
@@ -2303,16 +2370,23 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, ver el par
   });
 });
 
-step('N16 planificador con el mapa de entrada: busca en todas las líneas, y «Solo las del mapa» vuelve al Biotrén e interurbanos', () =>
+step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del mapa»; con líneas, solo en esas', () =>
   withSession({}, async ({ page }) => {
-    // Sin «lineas=» el mapa tiene las de entrada: antes respondía «Ninguno va» a un viaje de la 30Q/E.
-    await goto(page, plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''));
+    // El visor abre sin líneas: buscar solo en las del mapa respondería siempre «Ninguno va».
+    const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
+    await goto(page, trip.url.replace(/&lineas=[^&]+/, ''));
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-    await visible(planner.locator(DATA.plannerTrip).first(), 'trips with the default map lines');
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line by default');
-    await planner.getByRole('button', { name: 'Solo las del mapa' }).click();
-    await visible(planner.getByText(/Ninguno va de A a B en|de A a B · en (?!todas)/), 'pool back to the map lines');
-    await visible(planner.getByRole('button', { name: 'Buscar en todas' }), 'toggle to every line again');
+    await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
+    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line without lines on the map');
+    if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
+      fail('«Solo las del mapa» offered with no lines on the map.');
+    }
+    // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
+    await goto(page, trip.url);
+    await visible(planner.getByText(/de A a B · en la única línea del mapa/), 'pool is the map line');
+    await planner.getByRole('button', { name: 'Buscar en todas' }).click();
+    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line after «Buscar en todas»');
+    await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
   }),
 );
 
@@ -2833,7 +2907,7 @@ step('G14 leyenda con muchas líneas a 1280×720: la micro estimada se ve sin de
 );
 
 step('G13 móvil: "Micros en el mapa" plegado en una fila, con la cuenta a la vista', () =>
-  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
     await visible(control, '"Micros en el mapa"');
     const box = await control.boundingBox();
@@ -2929,7 +3003,7 @@ for (const [label, options, mobile] of [
   ['390×664', { mobile: true, viewport: { width: 390, height: 664 } }, true],
 ] as const) {
   step(`G16 Horario (${label}): «Toda la red» no mueve el selector del alcance`, () =>
-    withSession({ ...options, url: '/' }, async ({ page }) => {
+    withSession({ ...options, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
       const control = page.locator(DATA.microsControl);
       await visible(control, '"Micros en el mapa"');
       if (mobile) await control.getByRole('button', { name: UI.microsStatus }).click();
@@ -2997,13 +3071,14 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
 );
 
 step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
-  await withSession({ url: '/?micros=gps', vehicles: 'empty' }, async ({ page }) => {
+  // El visor abre sin líneas: el estado vacío del GPS es el de unas líneas elegidas.
+  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'empty' }, async ({ page }) => {
     await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty GPS state');
     await visible(page.getByRole('button', { name: 'Cambiar a Horario' }), '"Cambiar a Horario"');
     const data = await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
     if (data.gps !== '0' || data.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(data)}`);
   });
-  await withSession({ url: '/?micros=gps', vehicles: 'unconfigured' }, async ({ page }) => {
+  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'unconfigured' }, async ({ page }) => {
     await waitForBody(page, /El GPS en vivo no está activado en este servidor/, 'unconfigured GPS state');
   });
   // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
@@ -3135,7 +3210,7 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
 );
 
 step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Toda la red» no esconde ninguna (móvil)', () =>
-  withSession({ mobile: true, url: '/', geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
+  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}`, geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
     const meta = control.locator('[data-micros-meta]');
     await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
@@ -4329,7 +4404,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

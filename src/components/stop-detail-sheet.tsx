@@ -9,8 +9,10 @@ import {
   Share2,
 } from 'lucide-react';
 import type { StopShareCard } from '@/brand/share-card';
+import { BiotrenFaresFromStation } from '@/components/biotren-fares-from-station';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { SHEET_TOOL } from '@/components/sheet-context';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
 import { stopCode } from '@/lib/stop-lines';
@@ -21,6 +23,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VehicleSwatch } from '@/components/map/map-swatches';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { FavoriteButton } from '@/components/favorite-button';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
@@ -34,6 +37,7 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
+import { stopHolidayNoteOf } from '@/data/holiday-service';
 import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
@@ -119,6 +123,7 @@ export function StopDetailSheet({
   const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
   const scheduleProps: ScheduleViewProps = {
     stopId: stop.id,
+    onSelectRoute,
     routes,
     hasRoutes,
     windows,
@@ -140,20 +145,23 @@ export function StopDetailSheet({
       }
       description={stopSummary(stop, routes, isBiotrenStation)}
       headerTools={
-        routes.length > 0 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
-            title="Compartir: enlace o imagen para redes"
-            onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
-            data-stop-share
-          >
-            <Share2 className="size-[18px]" aria-hidden />
-            <span className="sr-only">Compartir</span>
-          </Button>
-        )
+        <>
+          <FavoriteButton stop={stop.id} />
+          {routes.length > 0 && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={SHEET_TOOL}
+              title="Compartir: enlace o imagen para redes"
+              onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
+              data-stop-share
+            >
+              <Share2 className="size-[18px]" aria-hidden />
+              <span className="sr-only">Compartir</span>
+            </Button>
+          )}
+        </>
       }
       actions={
         <div className={PLACE_ACTIONS_ROW}>
@@ -215,7 +223,12 @@ export function StopDetailSheet({
         </>
       )}
 
-      {hasRoutes && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
+      {/* En Horario la lista de pasadas ya trae todas las líneas (stop-schedule-list.ts): esta va con las llegadas en vivo o si el horario no cargó. */}
+      {hasRoutes && ((liveTracked && view === 'gps') || !!windows.error) && (
+        <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
+      )}
+
+      {isBiotrenStation && <BiotrenFaresFromStation stopId={stop.id} />}
 
       {hasAbout && wikidata && (
         <section aria-label="Sobre la estación">
@@ -262,6 +275,7 @@ export function StopDetailSheet({
 
 interface ScheduleViewProps {
   stopId: string;
+  onSelectRoute: (id: string, directionId?: DirectionId) => void;
   routes: Route[];
   hasRoutes: boolean;
   windows: StopWindowsState;
@@ -272,11 +286,15 @@ interface ScheduleViewProps {
 }
 
 /** La vista «Horario»: próximas pasadas y últimas de hoy, y el programa por hora. Solo el programa: nada de la fuente en vivo. */
-function ScheduleView({ stopId, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+function ScheduleView({ stopId, onSelectRoute, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+  // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
+  const { day, holiday } = serviceDayHour(new Date(now));
+  const holidayNote = holiday ? stopHolidayNoteOf(routes, DAY_NAMES[day]) : null;
   return (
     <>
+      {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
       {hasRoutes ? (
-        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} />
+        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} />
       ) : (
         <Notice icon={<Info />}>
           Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
@@ -482,8 +500,9 @@ function FrequencyBlock({
   // la lista): ese día la tira sale de las mismas fuentes que «Próximas
   // pasadas» y «Últimas de hoy», para no contradecirlas.
   const listed = operatorListRoutesAt(routes, stopId, day, holiday).map(routePillCode);
-  // En festivo, las líneas de Transapp salen como el domingo y la 302 y la 304
-  // como su día: la tira también sale de las fuentes, recorrido por recorrido.
+  // En festivo, las líneas de Transapp salen como el domingo, la 302 y la 304
+  // como su día y el Biotrén según EFE: la tira también sale de las fuentes,
+  // recorrido por recorrido.
   const sundayHoliday = holiday && routes.some((route) => runsSundayOnHolidays(route));
   const bySource = listed.length > 0 || sundayHoliday;
   const fromSources = bySource && !windows.loading && !windows.error;

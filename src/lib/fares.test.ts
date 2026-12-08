@@ -11,9 +11,9 @@ describe('routeFare', () => {
     expect(routeFare(urban, 'mixed').note).toContain('$190');
   });
 
-  it('Biotrén: por zona y con Conecta, nunca BusApp', () => {
+  it('Biotrén: por tramo y con Conecta, nunca BusApp', () => {
     expect(routeFare({ type: 'biotren', network: 'Biotrén' }, 'electronic')).toMatchObject({
-      value: '$420 – $850',
+      value: '$420 – $970',
       payment: 'Tarjeta Conecta',
       busapp: false,
     });

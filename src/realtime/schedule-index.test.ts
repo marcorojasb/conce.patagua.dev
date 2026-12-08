@@ -13,6 +13,8 @@ import {
   scheduleIndexWithHolidays,
   withOperatorTimetables,
 } from '@/realtime/schedule-index';
+import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
+import { STATIC_HOLIDAY_SCHEDULES, STATIC_ROUTE_SCHEDULES } from '@/realtime/static-service-schedules';
 import type { ScheduledTrip } from '@/types/transport';
 
 const SJ_CON = 'gtfs-route-949#0';
@@ -174,9 +176,32 @@ describe('feriados', () => {
 
   it('loadHolidaySchedules sale del mismo chunk, con las líneas del chunk de recorridos', async () => {
     const loaded = await loadHolidaySchedules();
-    expect(Object.keys(loaded).sort()).toEqual(Object.keys(holiday).sort());
+    expect(Object.keys(loaded).sort()).toEqual([...Object.keys(holiday), ...Object.keys(STATIC_HOLIDAY_SCHEDULES)].sort());
     expect(loaded[SJ_CON]).toEqual(holiday[SJ_CON]);
     expect(loaded[TOME]).toEqual(holiday[TOME]);
     expect(await loadHolidaySchedules()).toBe(loaded);
+  });
+});
+
+describe('el Biotrén en feriado (EFE Sur)', () => {
+  const idsOf = (routeId: string) => STATIC_SERVICE_PATTERNS.filter((p) => p.routeId === routeId);
+
+  it('la L2 no corre: todos sus patrones, vacíos los siete días', () => {
+    const patterns = idsOf('bt-l2');
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const { id } of patterns) expect(STATIC_HOLIDAY_SCHEDULES[id]).toEqual([[], [], [], [], [], [], []]);
+  });
+
+  it('la L1 corre con el patrón del domingo (Tren Laja–Talcahuano) y los demás vacíos', () => {
+    for (const pattern of idsOf('bt-l1')) {
+      const schedule = STATIC_HOLIDAY_SCHEDULES[pattern.id];
+      const sunday = STATIC_ROUTE_SCHEDULES[pattern.id][6];
+      for (let day = 0; day < 7; day++) {
+        expect(schedule[day]).toEqual(pattern.days.includes('sunday') ? sunday : []);
+      }
+    }
+    // Desde el Mercado, las cuatro del domingo: 08:30, 12:30, 16:01 y 20:01 (las del feriado según Sabes.cl, 2024).
+    const fromMercado = STATIC_HOLIDAY_SCHEDULES['bt-l1-mercado-hualqui-sunday'];
+    expect(fromMercado[1].map(([start]) => start)).toEqual([510, 750, 961, 1201]);
   });
 });

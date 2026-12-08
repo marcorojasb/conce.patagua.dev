@@ -1,4 +1,9 @@
-import { STATIC_SERVICE_PATTERNS, type StaticServicePattern } from '@/data/static-service-patterns';
+import {
+  BIOTREN_HOLIDAY,
+  STATIC_SERVICE_PATTERNS,
+  staticPatternRuns,
+  type StaticServicePattern,
+} from '@/data/static-service-patterns';
 import type { RouteSchedule, ScheduledTrip } from '@/types/transport';
 
 export const DAY_INDEXES = {
@@ -43,3 +48,24 @@ export function buildStaticRouteSchedules(
 }
 
 export const STATIC_ROUTE_SCHEDULES = buildStaticRouteSchedules();
+
+/**
+ * Lo que vale en un festivo, todos los días de la semana, en los patrones de
+ * las líneas con regla de festivo (BIOTREN_HOLIDAY): en la L1, el del domingo
+ * con sus viajes y los demás vacíos; en la L2, todos vacíos. Va junto a
+ * `holidaySchedulesOf` (schedule-index.ts).
+ */
+export function buildStaticHolidaySchedules(
+  patterns: StaticServicePattern[] = STATIC_SERVICE_PATTERNS,
+): Record<string, RouteSchedule> {
+  const schedules: Record<string, RouteSchedule> = {};
+  for (const pattern of patterns) {
+    if (!BIOTREN_HOLIDAY[pattern.routeId]) continue;
+    const runs = staticPatternRuns(pattern, 'weekday', true);
+    const trips = runs ? expandFrequencyWindow(pattern) : [];
+    schedules[pattern.id] = Array.from({ length: 7 }, () => trips.map(([start, duration]): ScheduledTrip => [start, duration])) as RouteSchedule;
+  }
+  return schedules;
+}
+
+export const STATIC_HOLIDAY_SCHEDULES = buildStaticHolidaySchedules();

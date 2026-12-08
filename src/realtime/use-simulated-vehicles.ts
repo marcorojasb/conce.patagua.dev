@@ -49,7 +49,7 @@ const statusListeners = new Set<() => void>();
 export interface SimulationSchedules {
   /** Por clave de simulación (`<routeId>#<directionId>` o id de patrón), raleados según la flota donde se conoce. */
   schedules: Record<string, RouteSchedule>;
-  /** Lo que vale en un feriado (holidaySchedulesOf: el domingo en Transapp, la lista de los festivos en la 201), raleado igual. */
+  /** Lo que vale en un feriado (holidaySchedulesOf: el domingo en Transapp, la lista de los festivos en la 201; el Biotrén según EFE), raleado igual. */
   holidaySchedules: Record<string, RouteSchedule>;
 }
 

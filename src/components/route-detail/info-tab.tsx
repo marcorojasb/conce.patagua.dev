@@ -29,6 +29,7 @@ import {
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
 import { programDayOf } from '@/data/bus-feeds';
+import { holidayNoteOf, holidayServiceOf } from '@/data/holiday-service';
 import { knownFleetOfRoute } from '@/data/fleets';
 import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
@@ -76,6 +77,8 @@ export function InfoTab({
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
+  // El Biotrén y la 302/304 dicen qué pasa en el festivo (holiday-service.ts).
+  const holidayNote = holidayToday ? holidayNoteOf(route, DAY_NAMES[today]) : null;
 
   return (
     <div className="space-y-4">
@@ -83,6 +86,11 @@ export function InfoTab({
         <SectionLabel aside={`hoy, ${DAY_NAMES[today]}${holidayToday ? ' festivo' : ''}`}>
           Servicio
         </SectionLabel>
+        {holidayNote && (
+          <Notice icon={<Info />} className="mb-2">
+            {holidayNote}
+          </Notice>
+        )}
         {schedule.status === 'loading' ? (
           <div className="grid grid-cols-2 gap-2" aria-busy="true" aria-label="Cargando horario">
             <Skeleton className="h-[78px]" />
@@ -361,7 +369,12 @@ function TodayCards({
   let departuresDetail: string;
   if (operatorToday) departuresDetail = 'según el operador';
   else if (data.estimated) departuresDetail = 'estimadas hoy';
-  else if (route.type === 'biotren') departuresDetail = 'itinerario de EFE';
+  else if (route.type === 'biotren')
+    departuresDetail = !holidayToday
+      ? 'itinerario de EFE'
+      : holidayServiceOf(route) === 'none'
+        ? 'sin trenes en festivo'
+        : 'itinerario del domingo';
   else departuresDetail = 'programadas hoy';
 
   return (
@@ -369,7 +382,7 @@ function TodayCards({
       <StatTile
         label="Horario"
         value={range ?? 'Sin servicio'}
-        detail={range ? 'primera y última salida' : 'no hay salidas hoy'}
+        detail={range ? 'primera y última salida' : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
       />
       <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
       {nowTile}

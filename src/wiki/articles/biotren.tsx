@@ -1,6 +1,7 @@
 // Biotrén, tren urbano operacional del Gran Concepción.
 // L1 Hualqui ↔ Mercado de Talcahuano, L2 Coronel ↔ Concepción,
-// 25 estaciones (OSM; Concepción la comparten L1 y L2), tarifas Z1-Z10 vigentes desde 2-ene-2026, horarios
+// 25 estaciones (OSM; Concepción la comparten L1 y L2), tarifas por tramo Z1-Z10 vigentes desde 2-ene-2026
+// (matriz en src/data/biotren-fares.ts), horarios
 // de los itinerarios oficiales de EFE vigentes desde 15-jul-2026 (transcritos
 // tren por tren en src/data/static-service-patterns.ts).
 // Extensiones futuras → `biotren-extensiones-proyectos`.
@@ -20,6 +21,8 @@ import {
   Timeline,
   VerifiedBanner,
 } from './_components';
+import { BIOTREN_FARE_SOURCES, BIOTREN_SAME_ZONE_ADULT, BIOTREN_ZONE_FARES } from '@/data/biotren-fares';
+import { formatClp } from '@/lib/fares';
 import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
@@ -29,8 +32,8 @@ export default function Biotren() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <VerifiedBanner>
         <strong>Verificado parcialmente con fuentes primarias.</strong>{' '}
-        Estaciones, trazado, operador, tarifas Z1-Z10 desde 2-ene-2026 ($420-$850
-        adulto) e itinerarios EFE desde el 15-jul-2026.{' '}
+        Estaciones, trazado, operador, tarifas Z1-Z10 hacia Concepción desde
+        2-ene-2026 ($420-$880 adulto) e itinerarios EFE desde el 15-jul-2026.{' '}
         <strong>Pendientes</strong>: demanda diaria por línea, monto del
         subsidio MTT e integración tarifaria con BusPay (sin anuncio al
         25-nov-2026).
@@ -41,7 +44,7 @@ export default function Biotren() {
         items={[
           { label: 'Líneas', value: 'L1 · L2' },
           { label: 'Estaciones', value: '25 (OSM)' },
-          { label: 'Tarifa adulto', value: '$420–$850 (Z1–Z10)' },
+          { label: 'Tarifa adulto', value: '$420–$970 según el tramo' },
           { label: 'Operador', value: 'EFE Trenes Metropolitanos' },
           { label: 'Trenes lun–vie', value: 'L1 37 · L2 104 (itinerario EFE)' },
           { label: 'Mapa', value: <><MapLink route="L1">L1</MapLink>{' · '}<MapLink route="L2">L2</MapLink></> },
@@ -60,8 +63,9 @@ export default function Biotren() {
             en Concepción.
           </>,
           <>
-            Tarifas por zonas <strong>Z1–Z10</strong> desde el 2-ene-2026
-            (adulto $420–$850). Se paga con tarjeta Conecta, no con BusPay.
+            Se cobra por tramo, según la zona de subida y la de bajada
+            (<strong>Z1–Z10</strong> desde el 2-ene-2026; adulto $420–$970).
+            Se paga con tarjeta Conecta, no con BusPay.
           </>,
           <>
             Itinerarios EFE desde el 15-jul-2026: en día hábil, L1 corre 37
@@ -173,7 +177,8 @@ export default function Biotren() {
           items={[
             ['Qué cuenta', 'Solo trenes de cabecera a cabecera. L1 suma 4 servicios Tren Laja–Talcahuano por sentido en día hábil; los servicios cortos de día hábil (hasta Arenal, Leonera, Los Canelos o Cristo Redentor) no se simulan.'],
             ['Tiempo de viaje', 'L1 56–67 min de cabecera a cabecera; L2 42–45 min.'],
-            ['Limitación', 'Sin GTFS ni ubicación en vivo: atrasos, cancelaciones, contingencias y horarios de feriado no aparecen.'],
+            ['Feriados', 'El Biotrén no hace servicio: la L2 no corre y por la vía de la L1 solo pasan los cuatro Tren Laja–Talcahuano por sentido, los mismos del domingo. Así lo muestra el visor cada feriado.'],
+            ['Limitación', 'Sin GTFS ni ubicación en vivo: atrasos, cancelaciones, contingencias y cambios puntuales de un feriado no aparecen.'],
           ]}
         />
         <Sources>
@@ -182,6 +187,12 @@ export default function Biotren() {
           </SourceLink>
           <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/static-service-patterns.ts">
             Transcripción tren por tren · src/data/static-service-patterns.ts
+          </SourceLink>
+          <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2025/09/17/asi-operara-metro-de-santiago-y-trenes-de-regiones-por-fiestas-patrias-rm-reforzara-buses-red.shtml">
+            BioBioChile · Biotren no corre en feriados (17-sept-2025)
+          </SourceLink>
+          <SourceLink href="https://sabes.cl/2024/09/13/funcionara-biotren-fiestas-patrias-dias-contaran-servicio">
+            Sabes.cl · En feriado, la L2 sin servicio y la L1 solo con el Tren Laja–Talcahuano (13-sept-2024)
           </SourceLink>
         </Sources>
       </Section>
@@ -228,8 +239,24 @@ export default function Biotren() {
           energía e IPC no aplicado en pandemia. Al 25-nov-2026 no
           hay un reajuste posterior publicado.
         </p>
+        <p>
+          <strong>Cómo se calcula.</strong> Cada estación está en una de diez
+          zonas: de la Z1 (Hualqui) a la Z5 (Talcahuano) por la L1, Concepción
+          y Lorenzo Arenas en la Z3, y de la Z6 (Juan Pablo II) a la Z10
+          (Coronel) por la L2. El pasaje depende de la zona donde se sube y la
+          zona donde se baja, y es el mismo en los dos sentidos. Un viaje entre
+          la L1 y la L2, con transbordo en Concepción, paga un solo pasaje: el
+          de sus dos extremos. Por ejemplo, de Chiguayante (Z2) a El Arenal
+          (Z5) son $550 adulto, $180 estudiante y $280 persona mayor; de
+          Hualqui (Z1) a Coronel (Z10), $970, el más caro de la red.
+        </p>
+        <p>
+          En el visor, la ficha de cada estación dice cuánto cuesta ir desde
+          ahí a cada zona (adulto, estudiante y persona mayor) y el
+          planificador pone el pasaje del tramo en cada viaje en Biotrén.
+        </p>
         <p className="text-[13px] text-muted-foreground">
-          Pasaje adulto entre Concepción y cada zona.
+          Pasaje adulto entre Concepción y cada zona (tabla de EFE).
         </p>
         <DataTable fitsPhone columns={['Zona', 'Estaciones', { label: 'Adulto', numeric: true }]} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-2">
           <tr><td className="font-mono">Z1</td><td>Hualqui (terminal sur L1)</td><td className="text-right tabular-nums">$550</td></tr>
@@ -241,11 +268,33 @@ export default function Biotren() {
           <tr><td className="font-mono">Z7</td><td>Costa Mar, El Parque, Lomas Coloradas, Cardenal Raúl Silva Henríquez (L2)</td><td className="text-right tabular-nums">$570</td></tr>
           <tr><td className="font-mono">Z8</td><td>Hito Galvarino, Los Canelos (L2)</td><td className="text-right tabular-nums">$850</td></tr>
           <tr><td className="font-mono">Z9</td><td>Huinca, Cristo Redentor (L2)</td><td className="text-right tabular-nums">$850</td></tr>
-          <tr><td className="font-mono">Z10</td><td>Laguna Quiñenco, Coronel (L2)</td><td className="text-right tabular-nums">$850</td></tr>
+          <tr><td className="font-mono">Z10</td><td>Laguna Quiñenco, Coronel (L2)</td><td className="text-right tabular-nums">$880</td></tr>
+        </DataTable>
+        <p className="text-[13px] text-muted-foreground">
+          Pasaje adulto entre cada par de zonas, en cualquier sentido. Dentro
+          de una misma zona EFE solo publica Concepción–Lorenzo Arenas.
+        </p>
+        <DataTable
+          columns={['Zona', ...BIOTREN_ZONE_FARES.map((_, i) => ({ label: `Z${i + 1}`, numeric: true as const }))]}
+          bodyClassName="divide-y text-[12px] [&_td]:px-3 [&_td]:py-1.5"
+        >
+          {BIOTREN_ZONE_FARES.map((row, i) => (
+            <tr key={i}>
+              <td className="font-mono">Z{i + 1}</td>
+              {row.map((cell, j) => {
+                const sameZone = i === j ? BIOTREN_SAME_ZONE_ADULT[i + 1] : undefined;
+                return (
+                  <td key={j} className={i === j ? 'text-right text-muted-foreground tabular-nums' : 'text-right tabular-nums'}>
+                    {cell ? formatClp(cell[0]) : sameZone != null ? formatClp(sameZone) : '—'}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
         </DataTable>
         <KeyValueList
           items={[
-            ['Descuentos', 'TNE 67% (media y superior; básica liberada). Adultos mayores 50% los 365 días.'],
+            ['Descuentos', 'TNE 67% (media y superior; básica liberada). Adultos mayores 50% los 365 días. El monto de cada tramo está en la ficha de cada estación del visor.'],
             ['Pago', 'Tarjeta Conecta ($2.500; se recarga en boleterías, máquinas, app y efe.cl). No es la tarjeta de los buses urbanos.'],
             [
               'Integración con buses',
@@ -265,8 +314,13 @@ export default function Biotren() {
           <SourceLink href="https://www.efe.cl/efe-sur-informa-nueva-estructura-tarifaria-del-biotren-a-partir-del-2-de-enero-de-2026/">
             EFE Trenes · 30-dic-2025, Nueva estructura tarifaria Biotrén vigente 2-ene-2026
           </SourceLink>
+          {BIOTREN_FARE_SOURCES.map((source) => (
+            <SourceLink key={source.href} href={source.href}>
+              {source.label}
+            </SourceLink>
+          ))}
           <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2025/12/30/efe-sur-anuncia-alza-en-la-tarifa-del-biotren-para-2026-revisa-a-cuanto-subira-el-pasaje.shtml">
-            BioBioChile · 30-dic-2025, tarifa de cada zona hacia Concepción (Hualqui $500→$550; Coronel $780→$850)
+            BioBioChile · 30-dic-2025, alza por zona (su Coronel, $850, no calza con la tabla de EFE: $880)
           </SourceLink>
           <SourceLink href="https://www.efe.cl/nuestros-servicios/biotren/tarifas-del-servicio/">
             EFE Trenes · Tarifas del servicio Biotrén (calculadora)
@@ -276,10 +330,14 @@ export default function Biotren() {
           </SourceLink>
         </Sources>
         <PendingBanner>
-          <strong>Por confirmar:</strong> el pasaje entre dos estaciones
-          cuando ninguna es Concepción (por ejemplo, Chiguayante–Talcahuano).
-          La calculadora de EFE lo da tramo por tramo. Cierre: cuadro
-          tarifario en estación o PDF de EFE Sur.
+          <strong>Por confirmar:</strong> los pares de zonas sin Concepción
+          (por ejemplo, Chiguayante–Talcahuano) salen de la matriz de
+          mibiotren.cl, un sitio no oficial; calza con la tabla de EFE en los
+          nueve pares con Concepción y con la calculadora de EFE en
+          Hualqui–Coronel ($970, revisado el 8-dic-2026), pero falta cotejar
+          el resto. Tampoco se sabe el pasaje dentro de una misma zona (salvo
+          Concepción–Lorenzo Arenas, $420 adulto): el visor lo deja «sin
+          dato». Cierre: cuadro tarifario en estación o PDF de EFE Sur.
         </PendingBanner>
       </Section>
 
@@ -406,8 +464,7 @@ export default function Biotren() {
         </p>
         <p className="text-[13px] text-muted-foreground">
           No están: los servicios cortos de día hábil (Arenal, Leonera, Los
-          Canelos, Cristo Redentor), atrasos y cancelaciones, el cuadro
-          tarifario y las{' '}
+          Canelos, Cristo Redentor), atrasos y cancelaciones y las{' '}
           <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">
             extensiones propuestas
           </a>
@@ -456,7 +513,7 @@ export default function Biotren() {
             },
             {
               date: '2-ene-2026',
-              event: 'Entra en vigencia la estructura Z1-Z10 ($420-$850 adulto), alza promedio $60 por viaje.',
+              event: 'Entra en vigencia la estructura Z1-Z10 ($420-$880 adulto hacia Concepción), alza promedio $60 por viaje.',
               source: { href: 'https://www.efe.cl/efe-sur-informa-nueva-estructura-tarifaria-del-biotren-a-partir-del-2-de-enero-de-2026/', label: 'EFE Sur · 30-dic-2025' },
             },
           ]}
@@ -488,8 +545,8 @@ export default function Biotren() {
           </li>
         </ul>
         <p className="text-[13px]">
-          <strong>Datos pendientes:</strong> pasaje entre estaciones fuera de
-          Concepción; demanda diaria por línea; si sigue Biobici; fechas de inauguración L1 (1999 vs 2005)
+          <strong>Datos pendientes:</strong> cotejo oficial de la matriz entre
+          zonas y pasaje dentro de una misma zona; demanda diaria por línea; si sigue Biobici; fechas de inauguración L1 (1999 vs 2005)
           y L2 (2009); subsidio MTT anual; capacidad de los Xtrapolis;
           accidentalidad en pasos a nivel; integración con BusPay. Cierre:
           Ley de Transparencia a EFE y SUBTRANS Biobío, cuadro tarifario en
@@ -513,7 +570,7 @@ export default function Biotren() {
           </li>
         </ul>
         <p className="text-[13px]">
-          ¿Tienes el cuadro tarifario Z1-Z10, la demanda 2025-2026 o la
+          ¿Tienes el cuadro tarifario oficial Z1-Z10, la demanda 2025-2026 o la
           memoria anual de EFE? Abre un pull request en{' '}
           <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren.tsx">
             github.com/marcorojasb/conce.patagua.dev
