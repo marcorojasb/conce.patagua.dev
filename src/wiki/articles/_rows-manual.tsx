@@ -161,7 +161,7 @@ export function RowsSection() {
         items={[
           [
             'Micros urbanas',
-            'La empresa de la línea como se dice: San Remo, Vía Láctea, Cóndor. Sin «Buses» delante, salvo donde separa dos líneas: Buses San Pedro (22; la 23 es San Pedro del Mar) y Buses Ruta del Mar (32; la 31 es Ruta del Mar). La 17, «Expreso Chiguayante». En la 50, la de cada recorrido (Campanil o Denavi Sur).',
+            'El nombre que lleva pintado la micro: San Remo, Vía Láctea, Nueva Sotrapel. Sin «Buses» ni «Mini Buses» delante: Cóndor, Hualpencillo, San Pedro (22) y San Pedro del Mar (23); la 31 y la 32, las dos Ruta del Mar (casi la misma empresa: las separa el número). La 17, «Expreso Chiguayante» en estas dos formas (en un renglón, «Expresos» no cabe). En la 50, la de cada recorrido (Campanil o Denavi Sur).',
           ],
           ['Interurbanos', 'Su corredor: Santa Juana (201), Lota (302, 304), Tomé (401, 401Y, 421). La 411 termina en Dichato: «Tomé – Dichato».'],
           ['Biotrén', '«Biotrén», bajo L1 o L2.'],
@@ -183,7 +183,7 @@ export function RowsSection() {
           ],
           [
             'Solo el código',
-            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido), en el selector de sentido, en la barra lateral (ya agrupa por línea con su nombre), en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
+            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido), en el selector de sentido, en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
           ],
         ]}
       />
@@ -275,6 +275,10 @@ export function RowsSection() {
           ],
           ['Ficha de un lugar', 'Paradero compacto con distancia; después, línea con nombre, sin sentido, con tipo y distancia.'],
           ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
+          [
+            'Barra de recorridos',
+            'La insignia «como en la micro»: el código grande y el nombre al lado, en sus renglones. Cada recorrido, una fila de línea con esa insignia, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo. Cada línea de micros, su insignia en gris con el número y el nombre, y bajo ella sus recorridos solo con el código (la línea ya está nombrada). Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna. «En el mapa», las insignias con nombre, cada una con su «x».',
+          ],
           ['Buscador', 'Línea en un renglón (insignia con nombre y sentido o nombre corto); paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],
           ['Globo del mapa', 'Micro: insignia (solo el código: el globo no crece) y «a destino». Paradero: pictograma y nombre, y debajo las insignias de sus líneas, hasta 6 y «+N».'],

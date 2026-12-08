@@ -327,16 +327,17 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
       sidebar.getByRole('button', { name: /^Línea 10 Vía Láctea, 6 recorridos/, expanded: true }),
       'sidebar opens "Línea 10 Vía Láctea" when searching the company',
     );
-    await visible(sidebar.getByRole('button', { name: /^10A\/N Centinela\s↔\sLos Bloques/ }), 'row 10A/N with its destinations');
-    // La 31 y la 32 son empresas distintas aunque el GTFS diga "Ruta del Mar" en las dos.
+    // Bajo el encabezado de la línea la insignia va solo con el código.
+    await visible(sidebar.getByRole('button', { name: /^10A\/N\s*Centinela\s↔\sLos Bloques/ }), 'row 10A/N with its destinations');
+    // La 31 y la 32 se llaman igual («Ruta del Mar»): las separa el número.
     await sidebarSearch.fill('ruta del mar');
     await visible(sidebar.getByRole('button', { name: /^Línea 31 Ruta del Mar,/ }), 'line 31 Ruta del Mar');
-    await visible(sidebar.getByRole('button', { name: /^Línea 32 Buses Ruta del Mar,/ }), 'line 32 Buses Ruta del Mar');
-    // Interurbanos con su operador confirmado.
+    await visible(sidebar.getByRole('button', { name: /^Línea 32 Ruta del Mar,/ }), 'line 32 Ruta del Mar');
+    // Interurbanos con su corredor en la insignia y su operador confirmado debajo.
     await sidebarSearch.fill('');
     await visible(
-      sidebar.getByRole('group', { name: 'Interurbanos de Tomé' }).getByText('Transportes Tomé', { exact: false }),
-      'Tomé corridor shows its operator',
+      sidebar.locator('section[aria-label="Interurbanos"] li').filter({ hasText: /401\s*Tomé/ }).first().getByText('Transportes Tomé', { exact: false }),
+      'Tomé interurbano shows its corridor and operator',
     );
   }),
 );

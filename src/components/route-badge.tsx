@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { routeColorVars } from '@/lib/route-colors';
+import type { LiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -19,6 +20,18 @@ interface Props {
    * para el manual, que muestra las dos en cualquier pantalla.
    */
   form?: 'auto' | 'narrow' | 'wide';
+  /**
+   * La línea entera (sus recorridos tienen colores distintos): en gris y con
+   * borde, con la misma forma. Encabezado de una línea en la barra de recorridos.
+   */
+  neutral?: boolean;
+  /**
+   * La forma «como en la micro»: el código grande y el nombre al lado, en
+   * los renglones con que va pintado (routeLiveryName: «San / Pedro»,
+   * «Ruta / Las Playas»). Manda sobre `name` y `form`. Vacío, solo el código
+   * grande: un recorrido bajo el encabezado de su línea, que ya lo nombra.
+   */
+  livery?: LiveryName | readonly [];
 }
 
 // Con nombre: ancho de la insignia y renglones del nombre, por forma. `auto`
@@ -56,20 +69,48 @@ const NAMED_FORMS = {
  * los comprueba con cada nombre; uno nuevo que no quepa se acorta a mano en
  * BADGE_NAMES, nunca se corta.
  */
-export function RouteBadge({ code, color, name, className, size = 'md', form = 'auto' }: Props) {
+export function RouteBadge({ code, color, name, className, size = 'md', form = 'auto', neutral = false, livery }: Props) {
   const named = size === 'md' && !!name;
   const [width, lines] = NAMED_FORMS[form];
+  const colors = neutral
+    ? 'border-border bg-muted text-foreground'
+    : 'border-transparent bg-[var(--route)] text-[color:var(--route-fg)] dark:bg-[var(--route-dark)] dark:text-[color:var(--route-fg-dark)]';
+  if (livery && size === 'md') {
+    return (
+      <Badge
+        variant="outline"
+        data-livery
+        className={cn('h-8 shrink-0 justify-start gap-1.5 rounded-md py-0 pl-1.5 pr-2', colors, className)}
+        style={neutral ? undefined : routeColorVars(color)}
+      >
+        <span className="font-condensed text-[25px] font-bold leading-none tracking-[-0.01em]">{code}</span>
+        {livery.length > 0 && (
+          <>
+            {' '}
+            <span data-line-name className="flex flex-col whitespace-nowrap font-condensed text-[11px] font-medium leading-3 tracking-normal">
+              {livery.map((line, i) => (
+                <span key={i}>
+                  {i > 0 && ' '}
+                  {line}
+                </span>
+              ))}
+            </span>
+          </>
+        )}
+      </Badge>
+    );
+  }
   return (
     <Badge
       variant="outline"
       className={cn(
-        'shrink-0 justify-center rounded-md border-transparent font-mono font-medium tabular-nums',
-        'bg-[var(--route)] text-[color:var(--route-fg)] dark:bg-[var(--route-dark)] dark:text-[color:var(--route-fg-dark)]',
+        'shrink-0 justify-center rounded-md font-mono font-medium tabular-nums',
+        colors,
         size === 'md' ? 'min-w-[3.625rem] px-1.5 text-xs' : 'min-w-[2.75rem] px-1 py-0 text-[11px] leading-4',
         named && cn('flex-col gap-0 overflow-hidden px-1 py-[3px] leading-4', width),
         className,
       )}
-      style={routeColorVars(color)}
+      style={neutral ? undefined : routeColorVars(color)}
     >
       {named ? (
         <>

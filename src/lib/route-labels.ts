@@ -1,5 +1,13 @@
 // Ruta relativa con extensión: scripts/validate-map-links.ts carga este archivo con Node, sin el alias "@/".
-import { BADGE_NAME_BY_ROUTE, BADGE_NAMES, BUS_LINES, INTERURBAN_NETWORKS, type BusLine } from '../data/bus-lines.ts';
+import {
+  BADGE_NAME_BY_ROUTE,
+  BADGE_NAMES,
+  BUS_LINES,
+  INTERURBAN_NETWORKS,
+  LIVERY_BY_NAME,
+  LIVERY_LINES,
+  type BusLine,
+} from '../data/bus-lines.ts';
 import { routeCodeKey } from './route-code-key.ts';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
@@ -352,6 +360,36 @@ export function groupByCorridor<R extends GroupableRoute>(routes: readonly R[]):
       routes: list,
     };
   }).sort((a, b) => compareRouteCodes(a.routes[0].code, b.routes[0].code));
+}
+
+/** Un nombre en los renglones de la insignia «como en la micro»: los de la tabla, o uno solo. */
+export type LiveryName = readonly [string] | readonly [string, string];
+
+function liveryOf(name: string): LiveryName {
+  return LIVERY_BY_NAME[name] ?? [name];
+}
+
+/**
+ * El nombre de la línea como va pintado en la micro, en sus renglones, para
+ * la insignia «como en la micro» («22 | San / Pedro», «30 | Ruta / Las
+ * Playas»): urbanas, la identificación de su unidad de negocio (en la 50, la
+ * empresa de cada recorrido); interurbanos, su corredor; Biotrén, «Biotrén».
+ * undefined si no se sabe.
+ */
+export function routeLiveryName(route: Pick<Route, 'code' | 'type' | 'operator' | 'network'>): LiveryName | undefined {
+  if (route.type === 'biotren' || isInterurban(route) || BADGE_NAME_BY_ROUTE[routeCodeKey(route.code)]) {
+    const name = routeLineName(route);
+    return name ? liveryOf(name) : undefined;
+  }
+  const line = curatedLine(lineFamily(route.code));
+  if (line && !line.operatorPerRoute) return LIVERY_LINES[line.number];
+  const operator = route.operator && route.operator !== 'Operador sin confirmar' ? route.operator : undefined;
+  return operator ? liveryOf(operator) : undefined;
+}
+
+/** La línea entera «como en la micro» («22 | San / Pedro»); los corredores, su nombre. */
+export function lineLiveryName(group: Pick<RouteGroup<GroupableRoute>, 'number' | 'name'>): LiveryName {
+  return (group.number && LIVERY_LINES[group.number]) || liveryOf(group.name);
 }
 
 /** Nombre corto de una comuna para la segunda línea del encabezado, que en un teléfono de 360 px no cabe entera. */

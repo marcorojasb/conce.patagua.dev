@@ -10,6 +10,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
@@ -20,6 +21,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
+import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { POI_LABEL } from '@/components/map/pin-html';
@@ -310,6 +312,41 @@ function SegmentedSample() {
   );
 }
 
+/** Una línea con dos recorridos: la casilla del grupo queda a medias si hay uno solo marcado. */
+function CheckboxSample() {
+  const [on, setOn] = useState<readonly boolean[]>([true, false]);
+  const group: CheckboxState = on.every(Boolean) ? true : on.some(Boolean) ? 'mixed' : false;
+  const row = 'flex items-center justify-between gap-3 text-[13px]';
+  return (
+    <div className="w-full max-w-xs">
+      <div className={cn(row, 'font-semibold')}>
+        Línea 10 entera
+        <Checkbox checked={group} onCheckedChange={(v) => setOn([v, v])} aria-label="Ver toda la línea 10 en el mapa (muestra)" />
+      </div>
+      {['10A/N', '10B/O'].map((code, i) => (
+        <div key={code} className={cn(row, 'ml-2 border-l pl-2')}>
+          <span className="font-mono">{code}</span>
+          <Checkbox
+            checked={on[i]}
+            onCheckedChange={(v) => setOn(on.map((x, j) => (j === i ? v : x)))}
+            aria-label={`Ver ${code} en el mapa (muestra)`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SwitchSample() {
+  const [on, setOn] = useState(true);
+  return (
+    <label className="flex w-full max-w-xs cursor-pointer items-center justify-between gap-3 text-[13px] font-medium">
+      Velocidad de las micros
+      <Switch checked={on} onCheckedChange={setOn} />
+    </label>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the manual's order and copy review coherent.
 export default function SistemaGraficoInterfaz() {
   const theme = useCurrentTheme();
@@ -472,7 +509,7 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. La pequeña (11 px) va en filas densas y solo con el código."
+            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. En la barra de recorridos va «como en la micro»: el código grande (Roboto Condensed 700 a 25 px) y el nombre al lado en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante; en una lista, todas del ancho de la más ancha. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La pequeña (11 px) va en filas densas y solo con el código."
           >
             <RouteBadge code="24M" color="#0071ca" name="San Remo" />
             <RouteBadge code="17A" color="#0d7215" name="Expreso Chiguayante" />
@@ -480,6 +517,9 @@ export default function SistemaGraficoInterfaz() {
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
             <RouteBadge code="L1" color="#0284c7" />
+            <RouteBadge code="22X/E" color="#0071ca" livery={['San', 'Pedro']} />
+            <RouteBadge code="30Q/E" color="#0d7215" livery={['Ruta', 'Las Playas']} />
+            <RouteBadge code="22" color="" livery={['San', 'Pedro']} neutral />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />
           </Specimen>
@@ -663,6 +703,21 @@ export default function SistemaGraficoInterfaz() {
             <SegmentedSample />
           </Specimen>
 
+          <Specimen
+            name="Casilla"
+            rule="Elegir varias cosas de una lista: qué líneas van en el mapa, en la barra de recorridos. La casilla de un grupo queda a medias si solo algunas de sus filas están marcadas, y marcarla marca todas. Marcada en el color del texto, con el visto: nunca en el color de la línea ni en el de la marca. Va a la derecha de la fila, siempre en la misma columna; tocar el resto de la fila hace otra cosa (abre la ficha)."
+            className="items-start"
+          >
+            <CheckboxSample />
+          </Specimen>
+
+          <Specimen
+            name="Interruptor"
+            rule="Prender o apagar una capa del mapa o un ajuste, en un panel de ajustes (Capas). Con su nombre a la izquierda; todo el renglón lo cambia. Junto a un buscador, donde no hay renglón para él, un botón que queda apretado («Ahora»)."
+          >
+            <SwitchSample />
+          </Specimen>
+
           <Specimen name="Tecla" rule="Atajos de teclado, en mono a 11 px. Solo en el escritorio.">
             <span className="flex items-center gap-1 text-[13px]">
               <Kbd>Ctrl</Kbd>
@@ -685,6 +740,39 @@ export default function SistemaGraficoInterfaz() {
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
+        </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
+        <p>
+          La barra de la izquierda sirve para dos cosas: elegir qué líneas se dibujan y abrir la ficha de una línea.
+          Sin título: se explica por lo que tiene. De arriba abajo:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1">
+          <li>
+            El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
+            queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
+            medio con sus pictogramas.
+          </li>
+          <li>
+            «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
+            nombre al lado) y una «x» que la saca del mapa;
+            tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
+            derecha del título, «Quitar todo» y, si se cambió, «Restaurar». Pasadas las once, «+N».
+          </li>
+          <li>
+            El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
+            la insignia «como en la micro», su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la
+            casilla del mapa. Un interurbano dice debajo su operador. Las insignias de una lista miden lo que la más
+            ancha, así el texto de todas las filas empieza en la misma columna.
+          </li>
+          <li>
+            Cada línea de micros es un grupo que se abre (la flecha, a la derecha): la insignia de la línea entera
+            en gris, «22 San Pedro» como en la micro (sus recorridos tienen colores distintos), de qué comuna a qué
+            comuna llega y cuántos recorridos tiene. Abierta, sus recorridos van solo con el código: la línea ya
+            está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
+            mapa.
+          </li>
+          <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
         </ol>
       </Section>
 
