@@ -12,7 +12,7 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { FUTURE_BACKING_LABEL, FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
-import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
+import { formatIsoDate } from '@/lib/chile-time';
 import type { FutureProjectSheetProps } from '@/types/ui-contracts';
 
 const PROJECT_EYEBROW = (
@@ -21,13 +21,6 @@ const PROJECT_EYEBROW = (
     Proyecto
   </>
 );
-
-/** "2026-10-14" → "14-oct-2026"; "2025-04" → "abr-2025" (como en el wiki). */
-function shortDate(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  const name = MONTH_ABBREVIATIONS[Number(month) - 1] ?? month;
-  return day ? `${Number(day)}-${name}-${year}` : `${name}-${year}`;
-}
 
 const LINK_CLASS =
   'rounded-sm text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground focus-ring';
@@ -90,7 +83,7 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
             <ExternalAnchor href={project.act.href}>{project.act.label}</ExternalAnchor>
             <span className="text-muted-foreground tabular-nums">
               {' · '}
-              {project.act.accessed ? `consultada el ${shortDate(project.act.date)}` : shortDate(project.act.date)}
+              {project.act.accessed ? `consultada el ${formatIsoDate(project.act.date)}` : formatIsoDate(project.act.date)}
             </span>
           </Fact>
           {project.next && <Fact label="Próximo hito">{project.next}</Fact>}
@@ -108,12 +101,12 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
           <Fact label="Organismo">{project.agency}</Fact>
         </dl>
 
-        <AboutDataFold source={[FUTURE_PRECISION_LABEL[project.precision], `verificado el ${shortDate(project.checkedAt)}`]}>
+        <AboutDataFold source={[FUTURE_PRECISION_LABEL[project.precision], `verificado el ${formatIsoDate(project.checkedAt)}`]}>
           <p>{project.precisionNote}</p>
           <SourceList
             items={project.sources.map((source) => ({
               ...source,
-              aside: source.accessed ? `consultada el ${shortDate(source.date)}` : shortDate(source.date),
+              aside: source.accessed ? `consultada el ${formatIsoDate(source.date)}` : formatIsoDate(source.date),
             }))}
           />
         </AboutDataFold>

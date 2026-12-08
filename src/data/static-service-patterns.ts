@@ -49,7 +49,7 @@ const SUNDAY: StaticServiceDay[] = ['sunday'];
 // Solo entran corridas de cabecera a cabecera: la simulación interpola cada
 // viaje sobre el trazado completo, así que los servicios cortos de lunes a
 // viernes quedan fuera y se nombran en la nota de cada patrón.
-export const EFE_VALID_FROM = '15-07-2026';
+export const EFE_VALID_FROM = '15 jul 2026';
 const EFE_UPLOADS = 'https://www.efe.cl/wp-content/uploads/2026/07/';
 
 type EfeRun = readonly [departure: string, arrival: string];

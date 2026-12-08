@@ -308,10 +308,10 @@ export function GpsDetourDetails({
   );
 }
 
-/** «Hacia Candelaria» del sentido desviado, o el código si no tiene destino. */
+/** «24F a Candelaria», el sentido desviado como junto a su insignia, o el código si no tiene destino. */
 function directionName(route: Route, directionId: 0 | 1): string {
   const direction = route.directions?.find((d) => d.directionId === directionId);
-  return direction?.destination ? `Hacia ${direction.destination} (${directionCode(route, directionId)})` : directionCode(route, directionId);
+  return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
 }
 
 /** Nota en la ficha de una línea: qué sentido va desviado hoy y por dónde. */

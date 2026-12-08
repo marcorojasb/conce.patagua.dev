@@ -863,7 +863,10 @@ export default function SistemaGrafico() {
             ['Palabras', '«micro» (no «bus» en la interfaz), «paradero», «Biotrén», «colectivo», «recorrido» y «línea».'],
             ['Horas', '24 horas: «14:05». Minutos: «en 4 min», «hace 6 min».'],
             ['Frases', 'Completas y en oración. Sin signos de exclamación, sin mayúsculas para destacar.'],
-            ['Origen del dato', 'Siempre dicho: «según horario», «en vivo», «según el operador».'],
+            [
+              'Origen del dato',
+              'El estado, junto al dato: «en vivo», «estimado, sin GPS». La fuente, una vez: al pie de cada ficha, en «Sobre estos datos», y en Fuentes de datos; nunca en cada fila.',
+            ],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
             [
               'Sentido',
@@ -871,8 +874,55 @@ export default function SistemaGrafico() {
                 Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
                 <ToDestination destination="Santa Juana" className="font-medium" />. La «a» va en peso normal y gris
                 secundario, el destino en el peso del renglón, y no lleva flecha. Dentro de una frase se dice
-                «hacia»: «Paraderos hacia Santa Juana».
+                «hacia»: «Paraderos hacia Santa Juana». «Hacia Mirador del Pacífico» solo como título de la ficha de un
+                recorrido de un solo sentido.
               </>,
+            ],
+          ]}
+        />
+
+        <h3 className="pt-2 text-[14px] font-semibold">Hoja de estilo de textos</h3>
+        <p>
+          Cada cosa se escribe de una sola forma en todo el visor, y cada forma sale de una sola función del código: si
+          cambia, cambia en todas partes.
+        </p>
+        <KeyValueList
+          items={[
+            [
+              'Fechas',
+              <>
+                «1 dic 2026»: el día sin cero, el mes abreviado sin punto y el año. Sin día, «abr 2025». Nunca
+                «01-12-2026» ni «1-dic-2026» (el wiki cita sus fuentes con la suya). No se cortan entre dos renglones.{' '}
+                <code className="font-mono">formatIsoDate</code>.
+              </>,
+            ],
+            [
+              'Dos puntas',
+              <>
+                Con «↔»: «Concepción ↔ Santa Juana», «Chiguayante ↔ Talcahuano». Una línea que va en un solo sentido no
+                tiene dos puntas: se escribe «a Mirador del Pacífico». <code className="font-mono">placePair</code>,{' '}
+                <code className="font-mono">routeRowText</code>.
+              </>,
+            ],
+            [
+              'Lugares en orden',
+              'Con «–» entre espacios: los pueblos por los que pasa un bus rural, en orden, y los nombres que la micro escribe así («Tomé – Dichato»). Nunca para las dos puntas de un recorrido.',
+            ],
+            ['Rangos de horas', 'Con «–» pegado: «06:30–22:30». Frecuencia: «cada ~5 min»; «~» es «más o menos».'],
+            [
+              'Separador',
+              '«·» entre datos de un mismo renglón: «120 m · 2 min a pie». Nunca dos en seguida ni al final.',
+            ],
+            [
+              'Empresa',
+              <>
+                Solo si la insignia no la dice: la 201 ya dice «Santa Juana»; la 411 «Tomé – Dichato» dice debajo
+                «Transportes Tomé», y la 302 «Operador sin confirmar». <code className="font-mono">routeOperatorNote</code>.
+              </>,
+            ],
+            [
+              'Medio',
+              'No se repite si la insignia o la lista ya lo dicen: «Biotrén» no va sobre la insignia «L1 Biotrén», ni «Micro» en cada fila de una lista de micros. En el buscador, solo los interurbanos dicen que lo son.',
             ],
           ]}
         />

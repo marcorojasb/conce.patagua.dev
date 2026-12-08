@@ -39,7 +39,7 @@ import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { stopHolidayNoteOf } from '@/data/holiday-service';
-import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { directionCode, ROUTE_MODE_LABEL, routeLiveryName, routeMode, routeOperatorNote, routePillCode, routeRowText } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
@@ -438,27 +438,30 @@ function RouteRow({
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
-  const lineName = routeLineName(route);
-  const operator = route.operator !== lineName ? route.operator : null;
+  // Lo que la insignia no dice: la empresa si no es su nombre y, de un
+  // interurbano, que lo es. «Micro» en cada fila no distinguía nada.
+  const operator = routeOperatorNote(route);
+  const note = operator ?? (mode === 'interurbano' ? ROUTE_MODE_LABEL[mode] : null);
   return (
     <LineRow
       code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
       color={route.color}
-      destination={direction && !ends ? (direction.destination ?? direction.headsign) : undefined}
-      name={direction ? undefined : routeShortName(route)}
+      destination={direction ? (!ends ? (direction.destination ?? direction.headsign) : undefined) : routeRowText(route).destination}
+      name={direction ? undefined : routeRowText(route).name}
       ends={ends}
       livery={routeLiveryName(route)}
       detail={
-        <>
-          {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el medio en palabras. */}
-          <Pictogram
-            kind={mode}
-            className="size-[11px] shrink-0"
-            aria-hidden={operator ? undefined : true}
-            aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
-          />
-          <span className="truncate">{operator ?? ROUTE_MODE_LABEL[mode]}</span>
-        </>
+        note ? (
+          <>
+            <Pictogram
+              kind={mode}
+              className="size-[11px] shrink-0"
+              aria-hidden={operator ? undefined : true}
+              aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
+            />
+            <span className="truncate">{note}</span>
+          </>
+        ) : undefined
       }
       trailing={
         <>

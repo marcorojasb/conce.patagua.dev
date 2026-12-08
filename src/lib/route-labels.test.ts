@@ -295,14 +295,14 @@ describe('groupByLine', () => {
     expect(line('65').operators).toEqual(['Cóndor']);
     expect(line('22').name).toBe('San Pedro');
     expect(line('12').name).toBe('Nueva Sotrapel');
-    expect(groupDetail(line('14'))).toBe('Chiguayante – Talcahuano');
+    expect(groupDetail(line('14'))).toBe('Chiguayante ↔ Talcahuano');
     expect(groupDetail(line('72'))).toBe('Concepción');
   });
 
   it('en la segunda línea, San Pedro de la Paz va corta para que quepa en un teléfono', () => {
-    expect(groupDetail(line('21'))).toBe('San Pedro – Concepción');
-    expect(groupDetail(line('20'))).toBe('San Pedro – Talcahuano');
-    expect(groupDetail(line('40'))).toBe('Hualpén – San Pedro');
+    expect(groupDetail(line('21'))).toBe('San Pedro ↔ Concepción');
+    expect(groupDetail(line('20'))).toBe('San Pedro ↔ Talcahuano');
+    expect(groupDetail(line('40'))).toBe('Hualpén ↔ San Pedro');
     // La lista completa (el title del encabezado) y la búsqueda siguen con el nombre entero.
     expect(line('21').communes).toContain('San Pedro de la Paz');
   });

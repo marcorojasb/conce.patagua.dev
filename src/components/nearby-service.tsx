@@ -2,10 +2,11 @@
 // lugar (poi-detail-sheet.tsx) y la de una terminal. Primero los paraderos
 // cercanos, a cuántos minutos a pie y qué líneas paran en cada uno; después
 // los recorridos que paran en esos paraderos (no los que solo pasan cerca sin
-// detenerse). Las distancias son en línea recta, como en Cerca de ti (lo dicen
-// las Condiciones de uso, no un pie en la ficha).
+// detenerse), agrupados por el paradero más cercano donde paran. Las
+// distancias son en línea recta, como en Cerca de ti (lo dicen las
+// Condiciones de uso, no un pie en la ficha).
 
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Pictogram } from '@/components/brand/pictogram';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -16,7 +17,7 @@ import { ROUTES_BY_ID, STOPS, useRoutesVersion } from '@/data/routes';
 import { plural } from '@/lib/micros-meta';
 import { walkLabel } from '@/lib/nearby';
 import { nearestPoints } from '@/lib/nearest-stop';
-import { ROUTE_MODE_LABEL, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeLiveryName, routePillCode, routeRowText } from '@/lib/route-labels';
 import { stopCode } from '@/lib/stop-lines';
 import { stopLineRefs } from '@/lib/stop-search';
 import type { Route } from '@/types/transport';
@@ -37,10 +38,15 @@ function nearbyService(point: LatLng) {
     });
     return { stop: item, meters, routes };
   });
-  // Cada recorrido, con el paradero más cercano donde para.
-  const routes = new Map<string, { route: Route; meters: number }>();
-  for (const { meters, routes: serving } of stops) {
-    for (const route of serving) if (!routes.has(route.id)) routes.set(route.id, { route, meters });
+  // Cada recorrido va con el paradero más cercano donde para, y los recorridos
+  // se agrupan por ese paradero: su nombre y la distancia se dicen una vez,
+  // no en cada fila («para a 580 m · 8 min a pie» seis veces seguidas).
+  const seen = new Set<string>();
+  const byStop: Array<{ stop: (typeof stops)[number]['stop']; meters: number; routes: Route[] }> = [];
+  for (const { stop, meters, routes: serving } of stops) {
+    const fresh = serving.filter((route) => !seen.has(route.id));
+    for (const route of fresh) seen.add(route.id);
+    if (fresh.length > 0) byStop.push({ stop, meters, routes: fresh });
   }
   return {
     stops: stops.slice(0, STOPS_SHOWN).map(({ stop, meters, routes: serving }) => ({
@@ -48,8 +54,22 @@ function nearbyService(point: LatLng) {
       meters,
       lines: stopLineRefs(stop.id, serving),
     })),
-    routes: [...routes.values()],
+    byStop,
+    routeCount: seen.size,
   };
+}
+
+/** Los grupos de paradero que caben en ROUTES_SHOWN filas, sin partir el último. */
+function firstRoutes<T extends { routes: Route[] }>(groups: readonly T[], max: number): T[] {
+  const out: T[] = [];
+  let shown = 0;
+  for (const group of groups) {
+    if (shown >= max) break;
+    const routes = group.routes.slice(0, max - shown);
+    out.push({ ...group, routes });
+    shown += routes.length;
+  }
+  return out;
 }
 
 export function NearbyService({
@@ -65,10 +85,12 @@ export function NearbyService({
   // versión en las deps, las listas se quedan con lo del primer paint.
   const routesVersion = useRoutesVersion();
   const { lat, lng } = point;
-  const { stops, routes } = useMemo(() => {
+  const { stops, byStop, routeCount } = useMemo(() => {
     void routesVersion;
     return nearbyService({ lat, lng });
   }, [lat, lng, routesVersion]);
+  const shownGroups = firstRoutes(byStop, ROUTES_SHOWN);
+  const shown = shownGroups.reduce((n, group) => n + group.routes.length, 0);
 
   return (
     <>
@@ -93,33 +115,34 @@ export function NearbyService({
         )}
       </section>
 
-      {routes.length > 0 && (
+      {routeCount > 0 && (
         <section aria-label="Recorridos que paran cerca" data-place-routes>
-          <SectionLabel icon={<Pictogram kind="micro" />} aside={plural(routes.length, 'recorrido', 'recorridos')}>
+          <SectionLabel icon={<Pictogram kind="micro" />} aside={plural(routeCount, 'recorrido', 'recorridos')}>
             Recorridos que paran cerca
           </SectionLabel>
+          {/* Una sola lista, con el paradero como encabezado de sus filas: las insignias de todos los grupos miden lo mismo. */}
           <List lines className="-mt-1">
-            {routes.slice(0, ROUTES_SHOWN).map(({ route, meters }) => (
-              <LineRow
-                key={route.id}
-                code={routePillCode(route)}
-                color={route.color}
-                name={routeShortName(route)}
-                livery={routeLiveryName(route)}
-                detail={
-                  <span className="flex items-center gap-1">
-                    <Pictogram kind={routeMode(route)} className="size-3 shrink-0" />
-                    {ROUTE_MODE_LABEL[routeMode(route)]} · para a {walkLabel(meters)}
-                  </span>
-                }
-                onClick={() => onSelectRoute(route.id)}
-              />
+            {shownGroups.map(({ stop, meters, routes }) => (
+              <Fragment key={stop.id}>
+                <li className="col-span-full flex items-baseline gap-1.5 pb-1 pt-3 text-detalle leading-4 text-muted-foreground first:pt-1" data-place-routes-stop>
+                  <span className="min-w-0 truncate font-medium text-foreground">{stop.name ?? 'Paradero'}</span>
+                  <span className="shrink-0 tabular-nums">{walkLabel(meters)}</span>
+                </li>
+                {routes.map((route) => (
+                  <LineRow
+                    key={route.id}
+                    code={routePillCode(route)}
+                    color={route.color}
+                    {...routeRowText(route)}
+                    livery={routeLiveryName(route)}
+                    onClick={() => onSelectRoute(route.id)}
+                  />
+                ))}
+              </Fragment>
             ))}
           </List>
-          {routes.length > ROUTES_SHOWN && (
-            <p className="pt-1 text-center text-nota text-muted-foreground">
-              + {routes.length - ROUTES_SHOWN} recorridos más
-            </p>
+          {routeCount > shown && (
+            <p className="pt-1 text-center text-nota text-muted-foreground">+ {routeCount - shown} recorridos más</p>
           )}
         </section>
       )}

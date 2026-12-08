@@ -20,7 +20,16 @@ import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
 import { RouteDetourNotice } from '@/components/service-notice';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { Pictogram } from '@/components/brand/pictogram';
-import { ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import {
+  fold,
+  ROUTE_MODE_LABEL,
+  routeLineName,
+  routeLiveryName,
+  routeMode,
+  routeOperatorNote,
+  routePillCode,
+  routeShortName,
+} from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
@@ -87,8 +96,12 @@ export function RouteDetailSheet({
   };
 
   const mode = routeMode(route);
-  // La empresa ya va en la insignia cuando es el nombre de la línea (urbanas).
-  const operator = route.operator !== routeLineName(route) ? route.operator : null;
+  // La empresa, si la insignia no la dice ya: nada bajo «201 Santa Juana» si
+  // es «Transportes Santa Juana», «EFE Sur» y no «EFE Sur · Biotrén».
+  const operator = routeOperatorNote(route);
+  // El medio, si la insignia no lo dice ya («L1 Biotrén»).
+  const lineName = routeLineName(route);
+  const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
@@ -115,10 +128,12 @@ export function RouteDetailSheet({
         <div className="flex h-[30px] flex-wrap items-center gap-x-1.5 gap-y-4 overflow-hidden">
           <RouteBadge code={routePillCode(route)} color={route.color} livery={routeLiveryName(route)} />
           {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <Pictogram kind={mode} />
-            {ROUTE_MODE_LABEL[mode]}
-          </span>
+          {modeLabel && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Pictogram kind={mode} />
+              {modeLabel}
+            </span>
+          )}
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}

@@ -30,8 +30,7 @@ import {
   routeCodeKey,
   routeLiveryName,
   routePillCode,
-  routeMode,
-  routeShortName,
+  routeRowText,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
 import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
@@ -59,8 +58,25 @@ function variantHit(route: Route, query: string): RouteDirection | null {
 }
 
 /** Rótulo a la derecha de cada recorrido, como las secciones de la barra lateral. */
+/** El medio en palabras, para buscar «micro», «interurbano» o «biotrén». */
 function kindLabel(route: Route): string {
   return isInterurban(route) ? 'Interurbano' : ROUTE_TYPES[route.type].short;
+}
+
+/**
+ * El medio a la derecha, solo de un interurbano: la insignia dice su corredor
+ * («302 Lota»), no que es interurbano. De una micro o del Biotrén la insignia
+ * ya lo dice: el pictograma lo repetía en cada fila.
+ */
+function RouteKind({ route }: { route: Route }) {
+  if (!isInterurban(route)) return null;
+  return (
+    <CommandShortcut className="flex shrink-0 items-center gap-1">
+      <Pictogram kind="interurbano" className="size-3.5" />
+      {/* En el teléfono solo el pictograma: la insignia con el nombre ya ocupa un tercio de la fila. */}
+      <span className="max-sm:sr-only">Interurbano</span>
+    </CommandShortcut>
+  );
 }
 
 // Bajo 640 px la paleta tapa la pantalla entera (sin el 18 % de arriba ni las
@@ -285,14 +301,11 @@ export default function CommandPalette({
                 <LineLabel
                   code={routePillCode(r)}
                   color={r.color}
-                  name={routeShortName(r)}
+                  {...routeRowText(r)}
                   livery={routeLiveryName(r)}
                   className="contents"
                 />
-                <CommandShortcut className="flex shrink-0 items-center gap-1">
-                  <Pictogram kind={routeMode(r)} className="size-3.5" />
-                  <span className="max-sm:sr-only">{kindLabel(r)}</span>
-                </CommandShortcut>
+                <RouteKind route={r} />
               </CommandItem>
             ))}
             {favoriteItems.stops.map((s) => (
@@ -350,16 +363,11 @@ export default function CommandPalette({
                   <LineLabel
                     code={hit ? directionCode(r, hit.directionId) : routePillCode(r)}
                     color={r.color}
-                    destination={hit ? (hit.destination ?? hit.headsign) : undefined}
-                    name={hit ? undefined : routeShortName(r)}
+                    {...(hit ? { destination: hit.destination ?? hit.headsign } : routeRowText(r))}
                     livery={routeLiveryName(r)}
                     className={cn('contents', hit && 'font-medium')}
                   />
-                  <CommandShortcut className="flex shrink-0 items-center gap-1">
-                    <Pictogram kind={routeMode(r)} className="size-3.5" />
-                    {/* En el teléfono solo el pictograma: la insignia con el nombre ya ocupa un tercio de la fila. */}
-                    <span className="max-sm:sr-only">{kindLabel(r)}</span>
-                  </CommandShortcut>
+                  <RouteKind route={r} />
                 </CommandItem>
               );
             })}

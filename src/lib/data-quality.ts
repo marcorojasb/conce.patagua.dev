@@ -7,6 +7,7 @@ import { STATIC_SERVICE_PATTERNS } from '../data/static-service-patterns.ts';
 import { KNOWN_FLEETS, URBAN_PERIMETER_FLEET, knownFleetOfRoute } from '../data/fleets.ts';
 import { OPERATOR_TIMETABLES } from '../data/operator-timetables.ts';
 import { densifyPath, distanceToPathMeters, maxSegmentMeters } from './geo.ts';
+import { VISOR_DATE_IN_TEXT } from './chile-time.ts';
 import { compareRouteCodes } from './route-labels.ts';
 import { fixedIntervalProgram, peakInTransit } from './schedule-program.ts';
 import type { LatLngTuple, ScheduledTrip, Stop } from '../types/transport.ts';
@@ -409,9 +410,9 @@ function checkFixedIntervalPrograms(
       if (ofDay.length === 0) continue;
       const operatorTrips = ofDay.reduce((sum, t) => sum + t.trips.length, 0);
       const gtfsTrips = ofDay.reduce((sum, t) => sum + ROUTE_DIRECTION_SCHEDULES[t.scheduleKey][day].length, 0);
-      // "kupos.cl, 25-11-2026": sitio de la lista y fecha en que se leyó.
+      // «kupos.cl, 25 nov 2026»: sitio de la lista y fecha en que se leyó.
       const [{ sourceUrl, sourceLabel }] = ofDay;
-      const readOn = [new URL(sourceUrl).hostname.replace(/^www\./, ''), sourceLabel.match(/\d{2}-\d{2}-\d{4}/)?.[0]]
+      const readOn = [new URL(sourceUrl).hostname.replace(/^www\./, ''), sourceLabel.match(VISOR_DATE_IN_TEXT)?.[0]]
         .filter(Boolean)
         .join(', ');
       issue(

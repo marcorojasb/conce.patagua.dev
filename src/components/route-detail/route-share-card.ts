@@ -34,8 +34,8 @@ export function traceSource(route: Route): string {
 function fareSource(route: Route): string {
   if (route.type === 'biotren') return 'tarifa de EFE por zona';
   if (route.network === 'Interurbano Santa Juana') return 'tarifa licitada (DTPR ELC0007)';
-  if (route.network === 'Interurbano Tomé') return 'tarifa del reajuste del 23-02-2025';
-  return 'tarifa urbana del 23-02-2025';
+  if (route.network === 'Interurbano Tomé') return 'tarifa reajustada el 23 feb 2025';
+  return 'tarifa urbana del 23 feb 2025';
 }
 
 export function routeShareCard(route: Route, now: Date): LineShareCard {

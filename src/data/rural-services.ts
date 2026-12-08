@@ -266,7 +266,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
     status: 'awarded',
     statusText: 'Adjudicado el 30 oct 2025 a una persona natural; la fecha de inicio no está publicada.',
     notes: [
-      'El primer contrato (D.Ex. 3770/2023, Transportes MG SpA) partió el 22-01-2024 con 2 salidas por sentido de lunes a viernes y 1 el sábado.',
+      'El primer contrato (D.Ex. 3770/2023, Transportes MG SpA) partió el 22 ene 2024 con 2 salidas por sentido de lunes a viernes y 1 el sábado.',
       'En El Patagual pasa junto al paradero «Camino el Patagual» de la 201 (P20317 y P20318).',
     ],
     documents: [{ label: 'D.Ex. 3770/2023', documentId: 21424747, date: '2023-10-19' }],
@@ -317,7 +317,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
           florida: 1030, 'el-sauco': 1030, 'campo-lindo': 1030, 'san-miguel': 1030, villamavida: 1030,
           constanza: 830, 'santa-pilar': 830, 'san-ignacio': 830, 'el-laurel': 830, 'san-valentin': 830, 'el-triangulo': 830,
         }),
-        note: 'Es el «nocturno» a Florida: corre desde el 26-09-2022 como ruta 2 de este contrato. Las tarifas también nombran San Juan ($1.030) y Aguas de la Gloria ($830).',
+        note: 'Es el «nocturno» a Florida: corre desde el 26 sep 2022 como ruta 2 de este contrato. Las tarifas también nombran San Juan ($1.030) y Aguas de la Gloria ($830).',
       },
     ],
     operator: { kind: 'person' },
@@ -330,7 +330,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
     status: 'awarded',
     statusText: 'Adjudicado el 27 ene 2026 a una persona natural; la fecha de inicio no está publicada.',
     notes: [
-      'Contratos anteriores: D.Ex. 1381/2021 (36 meses; el nocturno se sumó el 26-09-2022) y D.Ex. 2482/2024 (18 meses), ambos de personas naturales.',
+      'Contratos anteriores: D.Ex. 1381/2021 (36 meses; el nocturno se sumó el 26 sep 2022) y D.Ex. 2482/2024 (18 meses), ambos de personas naturales.',
       'Las bases piden dos buses, de 23 y 28 asientos, con terminal en Concepción.',
     ],
     documents: [
@@ -517,7 +517,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
     statusText: 'Corre con el contrato de diciembre de 2023; su relicitación está en evaluación.',
     notes: [
       'Las bases de la relicitación (D.Ex. 4211/2026) mueven la cabecera a Curamávida y dejan dos rutas y 8 viajes por semana.',
-      'El primer llamado quedó desierto (D.Ex. 3652/2026). El segundo abrió el 29-10-2026 con dos ofertas y sigue en evaluación.',
+      'El primer llamado quedó desierto (D.Ex. 3652/2026). El segundo abrió el 29 oct 2026 con dos ofertas y sigue en evaluación.',
     ],
     documents: [
       { label: 'D.Ex. 4211/2026', documentId: 23308967, date: '2026-10-09' },

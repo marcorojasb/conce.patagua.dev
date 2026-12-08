@@ -14,7 +14,7 @@ import {
   type NextStopService,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
-import { routeLiveryName, routeShortName } from '@/lib/route-labels';
+import { routeLiveryName, routeRowText } from '@/lib/route-labels';
 import { SOON_MINUTES, stopScheduleList, type StopLineEntry } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
@@ -197,8 +197,9 @@ function ScheduleLineRow({
   const identity = {
     code: entry.variant ?? route?.code ?? entry.routeId,
     color: route?.color ?? '#71717a',
-    destination: entry.ends ? undefined : entry.destination,
-    name: entry.destination == null && route ? routeShortName(route) : undefined,
+    // Sin el destino de la pasada, el de la línea: «a X» si va en un solo sentido, sus puntas si no.
+    destination: entry.ends ? undefined : (entry.destination ?? (route ? routeRowText(route).destination : undefined)),
+    name: entry.destination == null && route ? routeRowText(route).name : undefined,
     ends: entry.ends,
     livery: route ? routeLiveryName(route) : undefined,
     onClick: () => onSelectRoute(entry.routeId, entry.directionId),

@@ -32,12 +32,68 @@ export function routeShortName(route: Pick<Route, 'code' | 'name' | 'directions'
     .map((d) => d.destination)
     .filter((d): d is string => !!d);
   if (destinations.length === 2 && destinations[0] !== destinations[1]) {
-    return `${destinations[0]} ↔ ${destinations[1]}`;
+    return placePair(destinations[0], destinations[1]);
   }
   if (destinations.length >= 1) return `Hacia ${destinations[0]}`;
   const code = route.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const stripped = route.name.replace(new RegExp(`^(Biotrén\\s+)?${code}\\s*[:·]\\s*`), '');
   return stripped || route.name;
+}
+
+/**
+ * El destino de un recorrido de un solo sentido («Mirador del Pacífico»):
+ * junto a su insignia se escribe «a Mirador del Pacífico», como cualquier
+ * sentido, y no «Hacia …» (hoja de estilo de textos del manual). null si
+ * tiene dos sentidos con destino distinto o ninguno.
+ */
+export function routeOneWayDestination(route: Pick<Route, 'directions'>): string | null {
+  const destinations = directionsInOrder(route)
+    .map((d) => d.destination)
+    .filter((d): d is string => !!d);
+  if (destinations.length === 2 && destinations[0] !== destinations[1]) return null;
+  return destinations[0] ?? null;
+}
+
+/**
+ * El texto de un recorrido junto a su insignia, en una fila: «a Mirador del
+ * Pacífico» si va en un solo sentido (`destination`, la fila pone la «a») y
+ * «Palomares ↔ Hualqui» si va y vuelve (`name`). Como título de su ficha, solo,
+ * sigue siendo routeShortName («Hacia Mirador del Pacífico»).
+ */
+export function routeRowText(route: Pick<Route, 'code' | 'name' | 'directions'>): { destination?: string; name?: string } {
+  const one = routeOneWayDestination(route);
+  return one ? { destination: one } : { name: routeShortName(route) };
+}
+
+/** Dos lugares que un recorrido o una línea une, de punta a punta: «Concepción ↔ Tomé». Nunca «–» ni «/». */
+export function placePair(from: string, to: string): string {
+  return `${from} ↔ ${to}`;
+}
+
+/** Palabras de empresa que no distinguen nada: «Transportes Santa Juana» bajo la insignia «Santa Juana». */
+const COMPANY_WORDS = /^(?:empresa\s+de\s+)?(?:transportes?|buses|expresos?|sociedad|l[ií]nea)\s+/i;
+
+/**
+ * La empresa, solo si dice algo que el nombre de la línea (la insignia) no
+ * dice: sin «Biotrén» en «EFE Sur · Biotrén» y nada cuando es ese nombre con
+ * «Transportes» o «Buses» delante («Transportes Santa Juana» bajo «201 Santa
+ * Juana»). «Operador sin confirmar» se dice siempre.
+ */
+export function operatorNote(operator: string | undefined | null, lineName: string | undefined): string | null {
+  const text = operator?.trim();
+  if (!text) return null;
+  if (!lineName) return text;
+  const rest = text
+    .split(/\s+·\s+/)
+    .filter((part) => fold(part) !== fold(lineName))
+    .join(' · ');
+  if (!rest || fold(rest.replace(COMPANY_WORDS, '')) === fold(lineName)) return null;
+  return rest;
+}
+
+/** operatorNote de un recorrido, contra el nombre de su insignia. */
+export function routeOperatorNote(route: Pick<Route, 'code' | 'type' | 'operator' | 'network'>): string | null {
+  return operatorNote(route.operator, routeLineName(route));
 }
 
 /**
@@ -397,16 +453,17 @@ const SHORT_COMMUNE: Readonly<Record<string, string>> = { 'San Pedro de la Paz':
 
 /**
  * Segunda línea del encabezado. Línea: de qué comuna a qué comuna llega
- * ("Chiguayante – Talcahuano", "San Pedro – Concepción"; la lista completa,
+ * ("Chiguayante ↔ Talcahuano", "San Pedro ↔ Concepción"; la lista completa,
  * con Concepción al medio y los nombres enteros, va en el title). Corredor:
  * su operador.
  */
 export function groupDetail(group: Pick<RouteGroup<GroupableRoute>, 'kind' | 'communes' | 'operator'>): string {
   if (group.kind === 'corridor') return group.operator ?? 'Operador sin confirmar';
   const { communes } = group;
+  // De punta a punta, como un recorrido (placePair): «Chiguayante ↔ Talcahuano».
   return (communes.length > 2 ? [communes[0], communes[communes.length - 1]] : communes)
     .map((commune) => SHORT_COMMUNE[commune] ?? commune)
-    .join(' – ');
+    .join(' ↔ ');
 }
 
 /**

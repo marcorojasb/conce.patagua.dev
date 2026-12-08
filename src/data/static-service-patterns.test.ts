@@ -15,7 +15,7 @@ function starts(id: string): number[] {
 
 const hhmm = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 
-describe('Biotrén static patterns (itinerarios EFE vigentes desde 15-07-2026)', () => {
+describe('Biotrén static patterns (itinerarios EFE vigentes desde 15 jul 2026)', () => {
   it('carries the official departure count per line, direction and day', () => {
     // Solo corridas de cabecera a cabecera; los servicios cortos van en la nota.
     const counts = Object.fromEntries(biotren.map((p) => [p.id, p.trips?.length]));
@@ -63,7 +63,7 @@ describe('Biotrén static patterns (itinerarios EFE vigentes desde 15-07-2026)',
       expect(p.confidence, p.id).toBe('official');
       expect(p.sourceKind, p.id).toBe('official');
       expect(p.sourceUrl, p.id).toMatch(/^https:\/\/www\.efe\.cl\/wp-content\/uploads\/2026\/07\/.+\.jpg$/);
-      expect(p.sourceLabel, p.id).toContain('15-07-2026');
+      expect(p.sourceLabel, p.id).toContain('15 jul 2026');
       expect(trips.map(([start]) => start), p.id).toEqual([...trips.map(([start]) => start)].sort((a, b) => a - b));
       expect(new Set(trips.map(([start]) => start)).size, p.id).toBe(trips.length);
       expect(trips.every(([, duration]) => duration >= 40 && duration <= 70), p.id).toBe(true);

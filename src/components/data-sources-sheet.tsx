@@ -70,20 +70,20 @@ function buildSources(): Source[] {
     {
       title: 'EFE · itinerarios del Biotrén',
       detail:
-        'Horario de cada tren de L1 (Hualqui ↔ Mercado Talcahuano) y L2 (Coronel ↔ Concepción), transcrito tren por tren desde los itinerarios oficiales vigentes desde el 15-07-2026 (lunes a viernes, sábado y domingo). El itinerario no dice nada de los feriados: según EFE Sur el Biotrén no corre, así que la L2 queda sin trenes y la L1 solo con los Tren Laja–Talcahuano del domingo (BioBioChile, 17-09-2025; Sabes.cl, 13-09-2024). EFE no publica GTFS. También vienen de EFE el orden y los nombres oficiales de las 25 estaciones (12 en L1 y 14 en L2, con Concepción compartida).',
+        'Horario de cada tren de L1 (Hualqui ↔ Mercado Talcahuano) y L2 (Coronel ↔ Concepción), transcrito tren por tren desde los itinerarios oficiales vigentes desde el 15 jul 2026 (lunes a viernes, sábado y domingo). El itinerario no dice nada de los feriados: según EFE Sur el Biotrén no corre, así que la L2 queda sin trenes y la L1 solo con los Tren Laja–Talcahuano del domingo (BioBioChile, 17 sep 2025; Sabes.cl, 13 sep 2024). EFE no publica GTFS. También vienen de EFE el orden y los nombres oficiales de las 25 estaciones (12 en L1 y 14 en L2, con Concepción compartida).',
       count: 'Día hábil: L1 37 trenes · L2 104 trenes (de cabecera a cabecera)',
       link: { href: 'https://www.efe.cl/itinerario-biotren/', label: 'efe.cl/itinerario-biotren' },
     },
     {
       title: 'Transportes Santa Juana · salidas de la 201',
       detail:
-        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5-12-2026 (33 y 34), el domingo 6-12-2026 (20 y 21) y el martes festivo 8-12-2026 (las del domingo). El visor la usa todos los días para la 201 en vez del programa del GTFS; en festivo, la del domingo. No dice qué salidas hacen los buses con acceso universal.',
+        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25 nov 2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5 dic 2026 (33 y 34), el domingo 6 dic 2026 (20 y 21) y el martes festivo 8 dic 2026 (las del domingo). El visor la usa todos los días para la 201 en vez del programa del GTFS; en festivo, la del domingo. No dice qué salidas hacen los buses con acceso universal.',
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
       title: 'BusApp · centros de atención y puntos de recarga',
       detail:
-        `Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago electrónico de las micros (marcha blanca desde el 1-12-2026, solo electrónico desde el 1-03-2027). Sale de la API pública del buscador "Dónde recargar" de mibusapp.cl (BusApp, Busmatick), revisada cada noche. El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no guarda el nombre del local, porque muchos están a nombre de una persona. Descarta los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y junta los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}). No es un dato abierto con licencia declarada.`,
+        `Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago electrónico de las micros (marcha blanca desde el 1 dic 2026, solo electrónico desde el 1 mar 2027). Sale de la API pública del buscador "Dónde recargar" de mibusapp.cl (BusApp, Busmatick), revisada cada noche. El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no guarda el nombre del local, porque muchos están a nombre de una persona. Descarta los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y junta los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}). No es un dato abierto con licencia declarada.`,
       count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${formatIsoDate(chileDate(new Date(BUSAPP_SOURCE.fetchedAt)))}`,
       link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
       license: 'Información pública del operador · sin licencia de datos declarada',
@@ -160,7 +160,7 @@ const PENDING: Source[] = [
   {
     title: 'GTFS DTPR con programa 2026',
     detail:
-      'La versión publicada en dtpr.gob.cl es el programa del 28-02-2025, de la red de 2025. El visor ya dibuja la red vigente con el GTFS de la app Transapp, pero ese no trae salidas: las líneas nuevas de 2026 no tienen frecuencia y las demás usan la de 2025. Cuando la DTPR publique una versión nueva, el proceso diario abrirá una solicitud de cambios con los datos y entrará al visor al aprobarla.',
+      'La versión publicada en dtpr.gob.cl es el programa del 28 feb 2025, de la red de 2025. El visor ya dibuja la red vigente con el GTFS de la app Transapp, pero ese no trae salidas: las líneas nuevas de 2026 no tienen frecuencia y las demás usan la de 2025. Cuando la DTPR publique una versión nueva, el proceso diario abrirá una solicitud de cambios con los datos y entrará al visor al aprobarla.',
     link: { href: 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/', label: 'dtpr.gob.cl · GTFS Gran Concepción' },
   },
   {
@@ -187,7 +187,7 @@ const PENDING: Source[] = [
   {
     title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
     detail:
-      'El pago electrónico (BusApp) partió el 1-12-2026 en marcha blanca, con efectivo hasta el 28-02-2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201 $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
+      'El pago electrónico (BusApp) partió el 1 dic 2026 en marcha blanca, con efectivo hasta el 28 feb 2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201 $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
   },
 ];
 

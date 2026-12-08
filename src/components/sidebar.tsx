@@ -33,6 +33,8 @@ import {
   rankRoutes,
   routeDirectionsLabel,
   routeLiveryName,
+  routeOneWayDestination,
+  routeOperatorNote,
   routePillCode,
   routeShortName,
   searchGroups,
@@ -464,9 +466,10 @@ export function Sidebar({
                   >
                     Interurbanos
                   </SectionLabel>
-                  {/* El corredor ya va en la insignia («401 · Tomé»): una fila por recorrido, con su operador. */}
+                  {/* El corredor ya va en la insignia («401 · Tomé»): una fila por recorrido y, debajo, su operador si
+                      dice algo más que la insignia («Operador sin confirmar», no «Transportes Tomé» bajo «401 Tomé»). */}
                   <ul className={cn(ROW_COLUMNS, 'divide-y')}>
-                    {sections.interurban.flatMap((group) => group.routes.map((route) => routeItem(route, groupDetail(group))))}
+                    {sections.interurban.flatMap((group) => group.routes.map((route) => routeItem(route, routeOperatorNote(route) ?? undefined)))}
                   </ul>
                 </section>
               )}
@@ -649,7 +652,9 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
         <LineRowContent
           code={routePillCode(route)}
           color={route.color}
-          name={shortName(route)}
+          // Un solo sentido: «a Concepción», como junto a cualquier insignia; dos: sus puntas.
+          destination={routeOneWayDestination(route) ?? undefined}
+          name={routeOneWayDestination(route) ? undefined : shortName(route)}
           wrapName
           livery={inLine ? [] : routeLiveryName(route)}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
