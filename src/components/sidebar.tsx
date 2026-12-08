@@ -607,7 +607,8 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, named = fa
           name={shortName(route)}
           wrapName
           lineName={named ? routeLineName(route) : undefined}
-          detail={detail && <span className="truncate">{detail}</span>}
+          // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
+          detail={detail && <span className={cn('truncate', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
         />
       </button>
