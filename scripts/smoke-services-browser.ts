@@ -15,6 +15,7 @@ import type { Browser, Locator, Page } from 'playwright';
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
+import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
@@ -2570,6 +2571,19 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
   await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
     await waitForBody(page, /cuenta del 8 dic 2026\)/, 'snapshot fleet count when the live one is missing');
+
+    // La lista de micros: buscar una patente con ficha del registro.
+    const bus = FLEET_REGISTRY.find((item) => item.make && item.year && item.routes.length > 0);
+    if (!bus) fail('The fleet list has no bus with its registry record.');
+    await page.getByLabel('Patente, línea o recorrido').fill(bus.plate.slice(0, 5));
+    await waitForBody(page, /\d+ micros?\./, 'fleet search result count');
+    const row = page.locator('tr', { hasText: bus.plate }).first();
+    await visible(row, `fleet list row for ${bus.plate}`);
+    const cells = (await row.locator('td').allInnerTexts()).map((t) => t.trim());
+    if (cells[1] !== bus.routes.join(', ') || !cells[2].startsWith(bus.make!) || cells[3] !== String(bus.year)) {
+      fail(`Fleet row reads ${JSON.stringify(cells)} for ${bus.plate}.`);
+    }
+    if (/responsable del servicio:/i.test(await page.locator('main').innerText())) fail('The article shows a service responsible.');
   });
 });
 
