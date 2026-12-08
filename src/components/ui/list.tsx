@@ -2,7 +2,7 @@
 // por fila (AGENTS.md). Con onClick la fila es un botón; sin él es solo
 // contenido, un <li> sin acción (nada que tocar que no haga nada).
 
-import { createContext, useContext, type HTMLAttributes, type ReactNode } from 'react';
+import { createContext, useContext, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export { ListRowText } from './list-row-text';
@@ -40,7 +40,7 @@ export function List({ className, lines = false, ...props }: HTMLAttributes<HTML
 interface ListRowProps {
   /** En fila: la insignia, un ListRowText y lo de la derecha (hora, precio, estado o chevron). */
   children: ReactNode;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
   /** Bajo el botón, dentro del mismo <li>: lo que acompaña a la fila sin ser parte de su acción. */
   after?: ReactNode;

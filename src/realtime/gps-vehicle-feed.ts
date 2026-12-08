@@ -130,6 +130,21 @@ function toMapVehicle(
 }
 
 /**
+ * Id en el mapa de una micro que llega al paradero: "<SERVICIO>:<I|R>#<patente>",
+ * el mismo que trae desde su línea (o, sin patente, el de su viaje). Con él la
+ * ficha del paradero le pide al mapa ir a esa micro (vehicle-focus.ts).
+ */
+export function stopArrivalVehicleId(
+  arrival: Pick<LiveArrival, 'route' | 'direction' | 'plate' | 'tripId' | 'arrivalAt'>,
+  match: LiveServiceMatch,
+): string {
+  const direction = arrival.direction ?? (match.direction.directionId === 0 ? 'I' : 'R');
+  return arrival.plate
+    ? `${arrival.route}:${direction}#${arrival.plate}`
+    : `${arrival.route}:${direction}#viaje-${arrival.tripId ?? arrival.arrivalAt}`;
+}
+
+/**
  * Micros con GPS para el mapa. Se dibujan las de menos de 5 min (viejas
  * pasados 2 min); un servicio que no está entre los consultados o sin
  * recorrido conocido se salta. El id es "<SERVICIO>:<I|R>#<patente>" en los
@@ -169,10 +184,7 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   for (const arrival of stop?.arrivals ?? []) {
     const match = input.liveServices.get(arrival.route);
     if (!match) continue;
-    const direction = arrival.direction ?? (match.direction.directionId === 0 ? 'I' : 'R');
-    const id = arrival.plate
-      ? `${arrival.route}:${direction}#${arrival.plate}`
-      : `${arrival.route}:${direction}#viaje-${arrival.tripId ?? arrival.arrivalAt}`;
+    const id = stopArrivalVehicleId(arrival, match);
     const departure = departureLabel(arrival, now);
     if (departure) departureById.set(id, departure);
     fromStop.push({ match, arrival, id, departure });

@@ -104,6 +104,7 @@ export class VehicleCanvasLayer extends L.Canvas {
   private unsubscribe: (() => void) | null = null;
   private vehicles: readonly MapVehicle[] = [];
   private focus: FocusIndex | null = null;
+  private spotlight: string | null = null;
   /** "Cerca de ti": destaca las micros que vienen a sus paraderos (sin foco de selección). */
   private approach: Approach | null = null;
   private theme: Theme = 'light';
@@ -288,6 +289,22 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.drawNow();
   }
 
+  /**
+   * La micro que se pidió ver desde la ficha (vehicle-focus.ts), mientras su
+   * globo está abierto: se dibuja destacada y encima de las demás aunque su
+   * línea no esté en tu mapa, si no quedaba atenuada bajo otra.
+   */
+  setSpotlight(id: string | null): void {
+    if (id === this.spotlight) return;
+    this.spotlight = id;
+    this.drawNow();
+  }
+
+  /** Una micro de la fuente actual, se dibuje o no (puede estar fuera de vista); null si no está. */
+  findVehicle(matches: (vehicle: MapVehicle) => boolean): MapVehicle | null {
+    return this.vehicles.find(matches) ?? null;
+  }
+
   /** Una micro dibujada en el último cuadro y dónde quedó; null si no se dibujó (fuera de vista, oculta o ya no está). */
   drawnVehicle(id: string): DrawnVehicle | null {
     return this.drawn.get(id) ?? null;
@@ -414,7 +431,12 @@ export class VehicleCanvasLayer extends L.Canvas {
     let coming = 0;
     let hidden = 0;
     for (const vehicle of visible) {
-      const emphasis = approach ? approachEmphasis(vehicle, approach) : vehicleEmphasis(vehicle, this.focus);
+      const emphasis =
+        vehicle.id === this.spotlight
+          ? 'focus'
+          : approach
+            ? approachEmphasis(vehicle, approach)
+            : vehicleEmphasis(vehicle, this.focus);
       if (emphasis === 'hidden') {
         hidden += 1;
         continue;
@@ -434,6 +456,8 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.drawnAt = drawnAt;
     this.drawn = drawn;
     const sorted = sortForDraw(items);
+    const lit = this.spotlight ? sorted.findIndex((item) => item.vehicle.id === this.spotlight) : -1;
+    if (lit >= 0) sorted.push(...sorted.splice(lit, 1));
     this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
     const diameter = vehicleDiameterForZoom(zoom);
     const trails =

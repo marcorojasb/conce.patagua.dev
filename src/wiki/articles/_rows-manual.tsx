@@ -170,6 +170,10 @@ export function RowsSection() {
             '4. Abajo',
             'A todo el ancho de la fila, a 12 px y en gris: el detalle (estimado sin GPS, en cabecera, distancia y patente, de dónde sale) y, a la derecha, lo que sigue a la hora («luego 8 y 15 min», «en 12 min»). Cada dato entero: si no caben, baja el que sigue, nunca una cifra lejos de su unidad. Sin detalle, lo que sigue a la hora va justo bajo ella.',
           ],
+          [
+            '5. Tocarla',
+            'Una llegada con GPS que el mapa dibuja es un botón: el mapa va a esa micro, la dibuja destacada encima de las demás y abre su globo (en el teléfono la hoja baja a la mitad si tapaba el mapa). Las estimadas sin GPS y las del horario no se tocan: no hay una micro que mostrar.',
+          ],
         ]}
       />
       <div className="grid gap-2">
