@@ -11,13 +11,6 @@ import { ListRow, ListRowText } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
 import type { LiveryName } from '@/lib/route-labels';
 
-/**
- * Contenedor de la fila para la forma de la insignia con nombre (RouteBadge):
- * dos pisos si la fila es angosta, un renglón desde 28 rem. Va en la fila
- * entera (no en la insignia, que se mediría a sí misma).
- */
-export const LINE_ROW_CONTAINER = '[container-type:inline-size]';
-
 export interface LineIdentity {
   /** Lo que se lee en la insignia: routePillCode para la línea, directionCode para un sentido. */
   code: string;
@@ -28,9 +21,7 @@ export interface LineIdentity {
   name?: string;
   /** El sentido termina en este paradero: «termina aquí», en gris. */
   ends?: boolean;
-  /** Nombre de la línea bajo el código de la insignia (routeLineName: «San Remo»). */
-  lineName?: string;
-  /** La insignia «como en la micro», con el nombre al lado (routeLiveryName); manda sobre lineName. */
+  /** El nombre de la línea al lado del código, como en la micro (routeLiveryName: «San / Remo»). */
   livery?: LiveryName | readonly [];
 }
 
@@ -64,13 +55,13 @@ export function LineLabel({
   destination,
   name,
   ends,
-  lineName,
+  livery,
   size = 'md',
   className,
 }: LineIdentity & { size?: 'sm' | 'md'; className?: string }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} name={lineName} size={size} /> {lineTitle({ destination, name, ends })}
+      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends })}
     </span>
   );
 }
@@ -114,12 +105,12 @@ interface LineRowContentProps extends LineIdentity {
  * Lo de adentro de una fila de línea, sin el contenedor: para un botón que
  * no es una ListRow (el viaje del planificador, que despliega su pase).
  */
-export function LineRowContent({ code, color, destination, name, ends, lineName, livery, detail, marks, arrival, trailing, wrapName }: LineRowContentProps) {
+export function LineRowContent({ code, color, destination, name, ends, livery, detail, marks, arrival, trailing, wrapName }: LineRowContentProps) {
   const wraps = wrapName && name != null && destination == null && !ends;
   const title = wraps ? name : lineTitle({ destination, name, ends });
   return (
     <>
-      <RouteBadge code={code} color={color} name={lineName} livery={livery} />{' '}
+      <RouteBadge code={code} color={color} livery={livery} />{' '}
       <ListRowText
         wrap={wraps}
         title={
@@ -135,8 +126,13 @@ export function LineRowContent({ code, color, destination, name, ends, lineName,
       >
         {detail}
       </ListRowText>
-      {arrival && <ArrivalTime {...arrival} className="text-[15px]" />}
-      {trailing}
+      {/* Lo de la derecha en una sola pieza: en una lista de filas de línea es la tercera columna. */}
+      {(arrival || trailing) && (
+        <span className="flex shrink-0 items-center justify-end gap-2">
+          {arrival && <ArrivalTime {...arrival} className="text-[15px]" />}
+          {trailing}
+        </span>
+      )}
     </>
   );
 }
@@ -148,16 +144,15 @@ interface LineRowProps extends LineRowContentProps {
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, lineName, livery, detail, marks, arrival, trailing, ...data } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, arrival, trailing, ...data } = props;
   return (
-    <ListRow onClick={onClick} className={cn(LINE_ROW_CONTAINER, className)} {...data}>
+    <ListRow onClick={onClick} className={className} {...data}>
       <LineRowContent
         code={code}
         color={color}
         destination={destination}
         name={name}
         ends={ends}
-        lineName={lineName}
         livery={livery}
         detail={detail}
         marks={marks}

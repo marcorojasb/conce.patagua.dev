@@ -90,7 +90,7 @@ const ROW_ITEM = 'col-span-full grid grid-cols-subgrid items-center';
 // Fila con acción: el fondo al pasar el puntero sobresale 8 px a la izquierda,
 // así el texto queda alineado con el título de la sección (como ListRow).
 const ROW_BUTTON =
-  '-ml-2 col-span-3 grid min-h-11 min-w-0 grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10';
+  '-ml-2 col-span-3 grid min-h-11 min-w-0 grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10 [&>[data-livery]]:justify-start';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- La barra lateral junta buscador, filtros y las secciones de la lista; partirla solo reparte el mismo estado en más props.
 export function Sidebar({
@@ -555,7 +555,8 @@ const OnMapChip = memo(function OnMapChip({ route, selected, offSchedule, onSele
           selected && '[&>span:first-child]:ring-2 [&>span:first-child]:ring-foreground [&>span:first-child]:ring-offset-1 [&>span:first-child]:ring-offset-background',
         )}
       >
-        <RouteBadge code={code} color={route.color} livery={routeLiveryName(route)} />
+        {/* Las insignias de «En el mapa» miden lo que su nombre: no van en columna. */}
+        <RouteBadge code={code} color={route.color} livery={routeLiveryName(route)} className="min-w-0" />
         <span className="sr-only">
           {' '}
           {name}

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { MicroPictogram } from '@/components/brand/pictogram';
-import { LINE_ROW_CONTAINER, LineLabel, LineRow } from '@/components/line-row';
+import { LineLabel, LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow, type StopLine } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -65,7 +65,7 @@ export function RowsSection() {
         items={[
           [
             '1. Insignia',
-            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Debajo, el nombre de la línea (ver «Nombre de la línea en la insignia»).',
+            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Al lado, el nombre de la línea (ver «Nombre de la línea en la insignia»).',
           ],
           [
             '2. Sentido',
@@ -87,12 +87,12 @@ export function RowsSection() {
       />
       <div className="grid gap-2">
         <Sample label="Completa, con acción: «Recorridos que pasan» en la ficha del paradero.">
-          <List>
+          <List lines>
             <LineRow
               code="10A"
               color="#b10086"
               destination="Centinela"
-              lineName="Vía Láctea"
+              livery={['Vía', 'Láctea']}
               detail={<Detail>Micro</Detail>}
               trailing={
                 <>
@@ -106,7 +106,7 @@ export function RowsSection() {
               code="17A"
               color="#0d7215"
               destination="Cerro Verde"
-              lineName="Expreso Chiguayante"
+              livery={['Expresos', 'Chiguayante']}
               detail={<Detail>Micro</Detail>}
               trailing={
                 <>
@@ -120,7 +120,7 @@ export function RowsSection() {
               code="30E"
               color="#0d7215"
               ends
-              lineName="Ruta Las Playas"
+              livery={['Ruta', 'Las Playas']}
               detail={<Detail>Micro</Detail>}
               trailing={
                 <>
@@ -133,19 +133,19 @@ export function RowsSection() {
           </List>
         </Sample>
         <Sample label="Con tiempo real o con horario: las llegadas y las próximas pasadas del paradero. En vivo en verde; sin GPS, con «~».">
-          <List>
-            <LineRow code="10A" color="#b10086" destination="Centinela" lineName="Vía Láctea" detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
-            <LineRow code="30Q" color="#0d7215" destination="Penco Chico" lineName="Ruta Las Playas" detail="estimada por la fuente" arrival={{ minutes: 7, live: false }} />
+          <List lines>
+            <LineRow code="10A" color="#b10086" destination="Centinela" livery={['Vía', 'Láctea']} detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
+            <LineRow code="30Q" color="#0d7215" destination="Penco Chico" livery={['Ruta', 'Las Playas']} detail="estimada por la fuente" arrival={{ minutes: 7, live: false }} />
           </List>
         </Sample>
         <Sample label="Sin sentido, con el nombre de la línea: recorridos cerca de un lugar.">
-          <List>
-            <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" lineName="Vía Láctea" detail={<Detail>Micro · 120 m</Detail>} onClick={() => {}} />
+          <List lines>
+            <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" livery={['Vía', 'Láctea']} detail={<Detail>Micro · 120 m</Detail>} onClick={() => {}} />
           </List>
         </Sample>
-        <Sample label="En un renglón, dentro de otro botón: resultado del buscador de recorridos." className={cn('space-y-2 py-2.5', LINE_ROW_CONTAINER)}>
-          <LineLabel code="201" color="#0f766e" destination="Santa Juana" lineName="Santa Juana" className="text-sm font-medium" />
-          <LineLabel code="L2" color="#075985" name="Concepción ↔ Coronel" lineName="Biotrén" className="text-sm" />
+        <Sample label="En un renglón, dentro de otro botón: resultado del buscador de recorridos." className="space-y-2 py-2.5">
+          <LineLabel code="201" color="#0f766e" destination="Santa Juana" livery={['Santa', 'Juana']} className="text-sm font-medium" />
+          <LineLabel code="L2" color="#075985" name="Concepción ↔ Coronel" livery={['Biotrén']} className="text-sm" />
         </Sample>
         <Sample label="Solo el código: un sentido dentro de la ficha de su propia línea (Recorrido, Horarios), donde la cabecera ya la nombra." className="space-y-2 py-2.5">
           <LineLabel code="24M" color="#0071ca" destination="Los Fresnos" className="text-sm font-medium" />
@@ -155,54 +155,45 @@ export function RowsSection() {
       <h3 className="pt-2 text-[14px] font-semibold">Nombre de la línea en la insignia</h3>
       <p>
         En el Gran Concepción la línea se conoce por su nombre: la 24M es «la San Remo», la 10A «la Vía Láctea».
-        Por eso la insignia de una fila de línea lleva el nombre debajo del código, como lo pinta la micro.
+        Por eso la insignia de una fila de línea lleva el nombre al lado del código, como lo pinta la micro: el
+        número grande y el nombre en sus dos renglones («22 | San / Pedro», «30 | Ruta / Las Playas»).
       </p>
       <KeyValueList
         items={[
           [
             'Micros urbanas',
-            'El nombre que lleva pintado la micro: San Remo, Vía Láctea, Nueva Sotrapel. Sin «Buses» ni «Mini Buses» delante: Cóndor, Hualpencillo, San Pedro (22) y San Pedro del Mar (23); la 31 y la 32, las dos Ruta del Mar (casi la misma empresa: las separa el número). La 17, «Expreso Chiguayante» en estas dos formas (en un renglón, «Expresos» no cabe). En la 50, la de cada recorrido (Campanil o Denavi Sur).',
+            'El nombre que lleva pintado la micro, con el mismo corte de renglón: Vía / Láctea, Nueva / Sotrapel, Expresos / Chiguayante. Sin «Buses» ni «Mini Buses» delante: Cóndor, Hualpencillo, San / Pedro (22) y San Pedro / del Mar (23); la 31 y la 32, las dos Ruta / del Mar (casi la misma empresa: las separa el número). En la 50, la de cada recorrido (Campanil o Denavi / Sur). Un nombre de una palabra va en un renglón.',
           ],
-          ['Interurbanos', 'Su corredor: Santa Juana (201), Lota (302, 304), Tomé (401, 401Y, 421). La 411 termina en Dichato: «Tomé – Dichato».'],
-          ['Biotrén', '«Biotrén», bajo L1 o L2.'],
+          ['Interurbanos', 'Su corredor: Santa / Juana (201), Lota (302, 304), Tomé (401, 401Y, 421). La 411 termina en Dichato: «Tomé – / Dichato».'],
+          ['Biotrén', '«Biotrén», al lado de L1 o L2.'],
           [
             'Letra',
-            'Roboto Condensed en 500 a 11 px, centrado. La letra angosta es solo para este nombre. El ancho de la insignia es fijo, así el destino de cada fila empieza en la misma columna.',
+            'Roboto Condensed: el código en 700 a 22 px y el nombre en 500 a 11 px, a la izquierda. La letra angosta es solo para la insignia.',
           ],
           [
-            'Fila angosta',
-            'Toda ficha, en el teléfono y en el computador (la ficha mide 380 px, casi lo mismo que un teléfono), y el buscador del teléfono. Dos pisos: el código y, debajo, el nombre en hasta dos renglones parejos, en 4,25 rem. El ancho lo fija la palabra más larga, Hualpencillo (54,6 px): la insignia crece 10 px sobre la de solo código y el destino no se corta. 27 nombres van en un renglón y 15 en dos.',
-          ],
-          [
-            'Fila ancha',
-            'Desde 28 rem: el buscador del computador y el wiki. El nombre en un renglón, en 6,5 rem: cabe el más largo, Expreso Chiguayante (91,5 px), con 2,5 px de holgura. Lo decide el ancho de la fila, no el aparato.',
+            'Ancho',
+            'Con nombre, lo que miden su código y su nombre, con el contenido a la izquierda como la placa de la micro; solo con el código, al menos 3,75 rem y centrado. En una lista de filas de línea (recorridos y próximas pasadas del paradero, llegadas, planificador, buscador, barra de recorridos) las filas comparten columnas y las insignias miden lo que la más ancha de esa lista: el destino empieza en la misma columna en todas. En el código, una List con `lines`.',
           ],
           [
             'Si no cabe',
-            'El nombre nunca se corta y la insignia no se ensancha. Si una línea nueva trae un nombre más largo que Expreso Chiguayante, o una palabra más larga que Hualpencillo, se le da a mano una forma corta en la tabla de líneas.',
+            'El nombre nunca se corta ni se achica. Si con una línea nueva la insignia pasa de 8,5 rem (la más ancha hoy: 42F/W con Hualpencillo), se le da a mano otro corte de renglón en la tabla de líneas (LIVERY_LINES); la prueba S23 mide cada nombre.',
           ],
           [
             'Solo el código',
-            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido), en el selector de sentido, en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
+            'La misma letra, sin nombre: en el selector de sentido, dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos, y bajo el encabezado de una línea en la barra. La chica (13 px) donde van varias en un renglón: fila de paradero, Cerca de ti, isla del paradero seguido, globo del mapa.',
           ],
         ]}
       />
-      <div className="grid gap-2">
-        {(['narrow', 'wide'] as const).map((form) => (
-          <Sample
-            key={form}
-            label={form === 'narrow' ? 'Fila angosta (fichas, buscador del teléfono): dos pisos.' : 'Fila ancha (buscador del computador, wiki): un renglón.'}
-            className="flex flex-wrap items-center gap-1.5 py-2.5"
-          >
-            <RouteBadge code="24M/F" color="#0071ca" name="San Remo" form={form} />
-            <RouteBadge code="17A/W" color="#0d7215" name="Expreso Chiguayante" form={form} />
-            <RouteBadge code="42F/W" color="#ce5504" name="Hualpencillo" form={form} />
-            <RouteBadge code="411" color="#155e75" name="Tomé – Dichato" form={form} />
-            <RouteBadge code="201" color="#0f766e" name="Santa Juana" form={form} />
-            <RouteBadge code="L1" color="#0284c7" name="Biotrén" form={form} />
-          </Sample>
-        ))}
-      </div>
+      <Sample label="Con nombre, como en la micro; sin nombre; y la chica de las filas densas." className="flex flex-wrap items-center gap-1.5 py-2.5">
+        <RouteBadge code="24M" color="#0071ca" livery={['San', 'Remo']} />
+        <RouteBadge code="17A" color="#0d7215" livery={['Expresos', 'Chiguayante']} />
+        <RouteBadge code="42F" color="#ce5504" livery={['Hualpencillo']} />
+        <RouteBadge code="411" color="#155e75" livery={['Tomé –', 'Dichato']} />
+        <RouteBadge code="201" color="#0f766e" livery={['Santa', 'Juana']} />
+        <RouteBadge code="L1" color="#0284c7" livery={['Biotrén']} />
+        <RouteBadge code="24M" color="#0071ca" />
+        <RouteBadge code="24M" color="#0071ca" size="sm" />
+      </Sample>
 
       <h3 className="pt-2 text-[14px] font-semibold">Fila de paradero</h3>
       <KeyValueList
@@ -257,7 +248,7 @@ export function RowsSection() {
       <div className="dark rounded-md border bg-background px-3 py-1 text-foreground">
         <List>
           <StopRow name="Av. Collao esq Chiloé" code="37477" meters={247} lines={COLLAO} density="full" onClick={() => {}} />
-          <LineRow code="10A" color="#b10086" destination="Centinela" lineName="Vía Láctea" detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
+          <LineRow code="10A" color="#b10086" destination="Centinela" livery={['Vía', 'Láctea']} detail="a 600 m · patente PRUE20" arrival={{ minutes: 2, live: true }} />
         </List>
       </div>
       <p className={CAPTION}>Las mismas filas en el tema oscuro.</p>

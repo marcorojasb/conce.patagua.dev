@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, Clock, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { List } from '@/components/ui/list';
+import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -18,7 +18,7 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
-import { directionCode, routeLineName, routeMode } from '@/lib/route-labels';
+import { directionCode, routeLiveryName, routeMode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
@@ -101,7 +101,7 @@ export function PlannerPanel({
             />
             {trips.length > 0 && (
               <>
-                <List className="-mt-1">
+                <List lines className="-mt-1">
                   {trips.slice(0, MAX_LISTED).map((trip) => (
                     <TripRow
                       key={trip.route.id}
@@ -199,21 +199,24 @@ function TripRow({
   const { route } = trip;
   const fare = routeFare(route, phase);
   return (
-    <li data-planner-match={route.id} data-planner-direction={trip.directionKey}>
+    <li data-planner-match={route.id} data-planner-direction={trip.directionKey} className="col-span-full grid grid-cols-subgrid">
       {/* Toda la fila abre el pase; ir a la ficha del recorrido es una acción del pase. */}
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={open ? passId : undefined}
-        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-0"
+        className={cn(
+          LINE_SUBGRID,
+          '-mx-2 min-h-11 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-0',
+        )}
       >
         {/* La fila de línea; el resumen puede ir en dos líneas: las paradas no se cortan detrás de la tarifa. */}
         <LineRowContent
           code={directionCode(route, trip.directionId)}
           color={route.color}
           destination={trip.destination}
-          lineName={routeLineName(route)}
+          livery={routeLiveryName(route)}
           detail={
             <span className="min-w-0">
               <Pictogram kind={routeMode(route)} className="mr-1 inline size-3 align-[-1px]" />
@@ -237,7 +240,9 @@ function TripRow({
         />
       </button>
       {open && (
-        <TripPass id={passId} trip={trip} fare={fare} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+        <div className="col-span-full">
+          <TripPass id={passId} trip={trip} fare={fare} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+        </div>
       )}
     </li>
   );

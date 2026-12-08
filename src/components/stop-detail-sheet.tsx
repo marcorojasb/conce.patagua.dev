@@ -32,7 +32,7 @@ import { BIOTREN_WIKIDATA } from '@/data/wikidata.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
-import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
@@ -349,7 +349,7 @@ function RoutesSection({
       >
         Recorridos que pasan
       </SectionLabel>
-      <List className="-mt-1">
+      <List lines className="-mt-1">
         {rows.map(({ route, direction }) => (
           <RouteRow
             key={`${route.id}#${direction?.directionId ?? ''}`}
@@ -437,7 +437,7 @@ function RouteRow({
       destination={direction && !ends ? (direction.destination ?? direction.headsign) : undefined}
       name={direction ? undefined : routeShortName(route)}
       ends={ends}
-      lineName={lineName}
+      livery={routeLiveryName(route)}
       detail={
         <>
           {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el medio en palabras. */}
