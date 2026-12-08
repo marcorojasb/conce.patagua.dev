@@ -1,6 +1,7 @@
-// Lo que tapan la superficie abierta y los controles de arriba a la izquierda,
-// y cómo centrar un punto en la parte del mapa que queda a la vista. Lo usan
-// los vuelos pedidos por la navegación (conce-map.tsx) y "Mi ubicación".
+// Lo que tapan la superficie abierta, los controles de arriba a la izquierda y
+// los botones de la derecha, y cómo centrar un punto en la parte del mapa que
+// queda a la vista. Lo usan los vuelos pedidos por la navegación
+// (conce-map.tsx) y "Mi ubicación".
 
 import L from 'leaflet';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
@@ -41,6 +42,18 @@ function coveredByOverlay(rect: DOMRect, maxTop: number): Pick<Covered, 'top' | 
     return { top: Math.min(Math.max(0, height), rect.height * maxTop), left: 0 };
   }
   return { top: 0, left: Math.min(Math.max(0, width), rect.width * 0.4) };
+}
+
+/**
+ * Lo que tapan los botones del mapa ([data-map-rail], arriba a la derecha),
+ * contado desde el borde derecho. Al encuadrar un recorrido o un corredor su
+ * extremo (y el pin del pueblo, centrado en él) no debe quedar bajo ellos.
+ */
+export function coveredByRail(map: L.Map): number {
+  const rect = map.getContainer().getBoundingClientRect();
+  const rail = document.querySelector('[data-map-rail]')?.getBoundingClientRect();
+  if (!rail || rail.width === 0 || rail.height === 0) return 0;
+  return Math.min(Math.max(0, rect.right - rail.left + COVER_GAP_PX), rect.width * 0.3);
 }
 
 /**
