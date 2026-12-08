@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
+import { GTFS_STOPS, STOP_NAME_BY_ID } from '@/data/gtfs-stops';
 import { GTFS_STOPS as SOURCE_STOPS } from '@/data/gtfs-stops.generated';
 import { tidyStopName } from '@/lib/stop-name';
 
@@ -90,11 +90,12 @@ describe('tidyStopName', () => {
 });
 
 describe('paraderos de la interfaz', () => {
-  it('deja fuera las «Parada ficticia» del GTFS (puntos de paso del horario)', () => {
-    const timingPoints = SOURCE_STOPS.filter((stop) => /parada ficticia/i.test(stop.name ?? ''));
-    expect(timingPoints.length).toBeGreaterThan(0);
-    const shown = new Set(GTFS_STOPS.map((stop) => stop.id));
-    for (const stop of timingPoints) expect(shown.has(stop.id)).toBe(false);
-    expect(GTFS_STOPS.length).toBe(SOURCE_STOPS.length - timingPoints.length);
+  it('muestra las «Parada ficticia» del GTFS con su nombre arreglado: son paraderos de verdad', () => {
+    const misnamed = SOURCE_STOPS.filter((stop) => /parada ficticia/i.test(stop.name ?? ''));
+    expect(misnamed.map((stop) => stop.id).sort()).toEqual(Object.keys(STOP_NAME_BY_ID).sort());
+    expect(GTFS_STOPS.length).toBe(SOURCE_STOPS.length);
+    const byId = new Map(GTFS_STOPS.map((stop) => [stop.id, stop.name] as const));
+    for (const [id, name] of Object.entries(STOP_NAME_BY_ID)) expect(byId.get(id)).toBe(name);
+    expect(GTFS_STOPS.some((stop) => /ficticia/i.test(stop.name ?? ''))).toBe(false);
   });
 });

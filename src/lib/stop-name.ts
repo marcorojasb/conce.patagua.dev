@@ -24,8 +24,8 @@
 //   en castellano («Concepcion», «Maipu», «Estacion»). Una palabra que no
 //   está en la lista queda como viene: no se adivina.
 // - Erratas comprobadas una por una («Rodriguezz», «TERMINAR RURAL»,
-//   «Treinte De Octubre»). Las «Parada ficticia» (puntos de paso del
-//   horario, no paraderos) no llegan aquí: gtfs-stops.ts las deja fuera.
+//   «Treinte De Octubre»). Las dos «Parada ficticia» llevan un nombre por
+//   id en gtfs-stops.ts (STOP_NAME_BY_ID).
 
 /** Siglas que siguen en mayúsculas. */
 const ACRONYMS = new Set(['JJVV', 'CESFAM', 'CECOF', 'UDLA', 'UNAB', 'YMCA']);
