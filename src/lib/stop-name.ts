@@ -290,6 +290,7 @@ const WORDS: Record<string, string> = {
   Cousioo: 'Cousiño',
   Finladia: 'Finlandia',
   Igancio: 'Ignacio',
+  Lietur: 'Lientur',
   Nonhuen: 'Nonguén',
   Puierto: 'Puerto',
   Rodriguezz: 'Rodríguez',

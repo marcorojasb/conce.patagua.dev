@@ -60,6 +60,7 @@ describe('tidyStopName', () => {
   it('pone las tildes de la lista y corrige las erratas comprobadas', () => {
     expect(tidyStopName('Hospital Regional De Concepcion')).toBe('Hospital Regional de Concepción');
     expect(tidyStopName('Manuel Rodriguezz esq Esperanza Poniente')).toBe('Manuel Rodríguez esq. Esperanza Poniente');
+    expect(tidyStopName('Lietur - Barros Arana')).toBe('Lientur - Barros Arana');
     expect(tidyStopName('TERMINAR RURAL')).toBe('Terminal Rural');
     expect(tidyStopName('Treinte De Octubre esq Pje Tres')).toBe('Treinta de Octubre esq. Pje. Tres');
     expect(tidyStopName('Vasco Nunez De Balboa esq Calle Uno Oriente')).toBe('Vasco Núñez de Balboa esq. Calle Uno Oriente');
