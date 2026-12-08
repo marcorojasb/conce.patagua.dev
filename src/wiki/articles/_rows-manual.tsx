@@ -161,7 +161,7 @@ export function RowsSection() {
         items={[
           [
             'Micros urbanas',
-            'La empresa de la línea como se dice: San Remo, Vía Láctea, Cóndor. Sin «Buses» delante, salvo donde separa dos líneas: Buses San Pedro (22; la 23 es San Pedro del Mar) y Buses Ruta del Mar (32; la 31 es Ruta del Mar). La 17, «Expreso Chiguayante». En la 50, la de cada recorrido (Campanil o Denavi Sur).',
+            'El nombre que lleva pintado la micro: San Remo, Vía Láctea, Nueva Sotrapel. Sin «Buses» ni «Mini Buses» delante: Cóndor, Hualpencillo, San Pedro (22) y San Pedro del Mar (23); la 31 y la 32, las dos Ruta del Mar (casi la misma empresa: las separa el número). La 17, «Expreso Chiguayante» en estas dos formas (en un renglón, «Expresos» no cabe). En la 50, la de cada recorrido (Campanil o Denavi Sur).',
           ],
           ['Interurbanos', 'Su corredor: Santa Juana (201), Lota (302, 304), Tomé (401, 401Y, 421). La 411 termina en Dichato: «Tomé – Dichato».'],
           ['Biotrén', '«Biotrén», bajo L1 o L2.'],
@@ -171,7 +171,7 @@ export function RowsSection() {
           ],
           [
             'Fila angosta',
-            'Toda ficha, en el teléfono y en el computador (la ficha mide 380 px, casi lo mismo que un teléfono), la barra de recorridos y el buscador del teléfono. Dos pisos: el código y, debajo, el nombre en hasta dos renglones parejos, en 4,25 rem. El ancho lo fija la palabra más larga, Hualpencillo (54,6 px): la insignia crece 10 px sobre la de solo código y el destino no se corta. 27 nombres van en un renglón y 15 en dos.',
+            'Toda ficha, en el teléfono y en el computador (la ficha mide 380 px, casi lo mismo que un teléfono), y el buscador del teléfono. Dos pisos: el código y, debajo, el nombre en hasta dos renglones parejos, en 4,25 rem. El ancho lo fija la palabra más larga, Hualpencillo (54,6 px): la insignia crece 10 px sobre la de solo código y el destino no se corta. 27 nombres van en un renglón y 15 en dos.',
           ],
           [
             'Fila ancha',
@@ -277,7 +277,7 @@ export function RowsSection() {
           ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
           [
             'Barra de recorridos',
-            'Cada recorrido, una fila de línea con la insignia con nombre (dos pisos), su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo. Cada línea de micros, su insignia en gris con el número y el nombre. «En el mapa», las insignias con nombre, cada una con su «x».',
+            'La insignia «como en la micro»: el código grande y el nombre al lado, en sus renglones. Cada recorrido, una fila de línea con esa insignia, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo. Cada línea de micros, su insignia en gris con el número y el nombre, y bajo ella sus recorridos solo con el código (la línea ya está nombrada). Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna. «En el mapa», las insignias con nombre, cada una con su «x».',
           ],
           ['Buscador', 'Línea en un renglón (insignia con nombre y sentido o nombre corto); paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],

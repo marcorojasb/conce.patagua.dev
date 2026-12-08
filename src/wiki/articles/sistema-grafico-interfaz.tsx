@@ -509,7 +509,7 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas, la barra de recorridos) y en un renglón en una ancha. La línea entera (el encabezado de una línea en la barra) va en gris y con borde, con la misma forma: sus recorridos tienen colores distintos. La pequeña (11 px) va en filas densas y solo con el código."
+            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. En la barra de recorridos va «como en la micro»: el código grande (Roboto Condensed 700 a 25 px) y el nombre al lado en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante; en una lista, todas del ancho de la más ancha. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La pequeña (11 px) va en filas densas y solo con el código."
           >
             <RouteBadge code="24M" color="#0071ca" name="San Remo" />
             <RouteBadge code="17A" color="#0d7215" name="Expreso Chiguayante" />
@@ -517,7 +517,9 @@ export default function SistemaGraficoInterfaz() {
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
             <RouteBadge code="L1" color="#0284c7" />
-            <RouteBadge code="24" color="" name="San Remo" neutral />
+            <RouteBadge code="22X/E" color="#0071ca" livery={['San', 'Pedro']} />
+            <RouteBadge code="30Q/E" color="#0d7215" livery={['Ruta', 'Las Playas']} />
+            <RouteBadge code="22" color="" livery={['San', 'Pedro']} neutral />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />
           </Specimen>
@@ -752,19 +754,23 @@ export default function SistemaGraficoInterfaz() {
             medio con sus pictogramas.
           </li>
           <li>
-            «En el mapa»: lo que está dibujado, cada línea con su insignia con nombre y una «x» que la saca del mapa;
+            «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
+            nombre al lado) y una «x» que la saca del mapa;
             tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
             derecha del título, «Quitar todo» y, si se cambió, «Restaurar». Pasadas las once, «+N».
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
-            insignia con nombre, su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla
-            del mapa. Un interurbano dice debajo su operador.
+            la insignia «como en la micro», su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la
+            casilla del mapa. Un interurbano dice debajo su operador. Las insignias de una lista miden lo que la más
+            ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
           <li>
-            Cada línea de micros es un grupo que se abre: la insignia de la línea entera en gris (sus recorridos
-            tienen colores distintos), de qué comuna a qué comuna llega y cuántos recorridos tiene. Su casilla pone
-            o saca la línea entera, a medias si solo algunos recorridos están en el mapa.
+            Cada línea de micros es un grupo que se abre (la flecha, a la derecha): la insignia de la línea entera
+            en gris, «22 San Pedro» como en la micro (sus recorridos tienen colores distintos), de qué comuna a qué
+            comuna llega y cuántos recorridos tiene. Abierta, sus recorridos van solo con el código: la línea ya
+            está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
+            mapa.
           </li>
           <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
         </ol>

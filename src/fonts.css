@@ -48,6 +48,19 @@
 }
 
 /*
+ * Roboto Condensed 700, solo para el código grande de la insignia «como en la
+ * micro» («22 | San / Pedro»): el número pintado en las micros es una letra
+ * angosta y gruesa (no la del manual de la DTPR: esta es la nuestra).
+ */
+@font-face {
+  font-family: 'Roboto Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2') format('woff2');
+}
+
+/*
  * La variable trae el eje opsz y el navegador lo movería solo con el tamaño
  * (títulos más apretados, como Inter Display). Google Fonts servía el corte
  * de texto (opsz 14) en todos los tamaños: así se sigue viendo igual.

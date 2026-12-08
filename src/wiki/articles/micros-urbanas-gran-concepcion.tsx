@@ -23,14 +23,14 @@ const LINK = 'underline underline-offset-2';
 const WIKI_PE = 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n';
 
 const ZONES: Array<[string, string, string]> = [
-  ['Chiguayante', '10–17', '10 Vía Láctea · 11 Vía Futuro · 12 Sotrapel · 13 Vía Siglo XXI · 14 Chiguayante Sur · 16 Vía Universo · 17 Expresos Chiguayante'],
-  ['Hualqui', '18, 80–81', '18 Buses Palomares · 80 Las Galaxias · 81 Vía del Sol'],
-  ['San Pedro de la Paz', '20–24', '20 Nueva Llacolén · 21 Riviera Biobío · 22 Buses San Pedro · 23 San Pedro del Mar · 24 San Remo'],
-  ['Penco', '30–32', '30 Ruta Las Playas · 31 y 32 Ruta del Mar (dos empresas distintas)'],
-  ['Hualpén', '02, 40–44', '02 Hualpensan · 40 Las Golondrinas · 41 Mini Verde · 42 Buses Hualpencillo · 43 Flota Las Lilas · 44 Flota Centauro'],
-  ['Talcahuano', '50–56', '50 Buses Campanil (y Denavi Sur) · 52 Géminis Sur · 56 Base Naval'],
-  ['Concepción Norte', '60–65', '60 Buses Tucapel · 62 Mi Expreso · 63 Rengo Lientur · 65 Buses Cóndor'],
-  ['Concepción Oriente', '70–72', '70 Las Bahías · 71 Buses Puchacay · 72 Pedro de Valdivia'],
+  ['Chiguayante', '10–17', '10 Vía Láctea · 11 Vía Futuro · 12 Nueva Sotrapel · 13 Vía Siglo XXI · 14 Chiguayante Sur · 16 Vía Universo · 17 Expresos Chiguayante'],
+  ['Hualqui', '18, 80–81', '18 Palomares · 80 Las Galaxias · 81 Vía del Sol'],
+  ['San Pedro de la Paz', '20–24', '20 Nueva Llacolén · 21 Riviera Bío Bío · 22 San Pedro · 23 San Pedro del Mar · 24 San Remo'],
+  ['Penco', '30–32', '30 Ruta Las Playas · 31 y 32 Ruta del Mar'],
+  ['Hualpén', '02, 40–44', '02 Hualpensan · 40 Las Golondrinas · 41 Mini Verde · 42 Hualpencillo · 43 Flota Las Lilas · 44 Flota Centauro'],
+  ['Talcahuano', '50–56', '50 Campanil (y Denavi Sur) · 52 Géminis Sur · 56 Base Naval'],
+  ['Concepción Norte', '60–65', '60 Tucapel · 62 Mi Expreso · 63 Rengo Lientur · 65 Cóndor'],
+  ['Concepción Oriente', '70–72', '70 Las Bahías · 71 Puchacay · 72 Pedro de Valdivia'],
   ['Concepción Poniente', '90', '90 Nueva Sol Yet'],
   ['Biobús', 'B0 (B01, B02)', 'Única unidad con micros naranjas; sin letras por sentido'],
 ];

@@ -24,10 +24,10 @@ import {
   groupByLine,
   groupDetail,
   isInterurban,
-  lineBadgeName,
+  lineLiveryName,
   rankRoutes,
   routeDirectionsLabel,
-  routeLineName,
+  routeLiveryName,
   routePillCode,
   routeShortName,
   searchGroups,
@@ -81,10 +81,16 @@ const TEXT_BUTTON =
   'inline-flex min-h-10 min-w-10 items-center gap-1 rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
 const FOOTER_LINK =
   'inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm hover:text-foreground focus-ring md:min-h-0 md:min-w-0';
+// Lista de filas en columnas: insignia, texto, estado y casilla. Cada fila
+// (subgrid) toma las columnas de la lista, así la insignia «como en la
+// micro», que mide lo que su nombre, deja el texto de todas las filas
+// alineado en la más ancha.
+const ROW_COLUMNS = 'grid grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-1.5';
+const ROW_ITEM = 'col-span-full grid grid-cols-subgrid items-center';
 // Fila con acción: el fondo al pasar el puntero sobresale 8 px a la izquierda,
 // así el texto queda alineado con el título de la sección (como ListRow).
 const ROW_BUTTON =
-  '-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10';
+  '-ml-2 col-span-3 grid min-h-11 min-w-0 grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- La barra lateral junta buscador, filtros y las secciones de la lista; partirla solo reparte el mismo estado en más props.
 export function Sidebar({
@@ -180,10 +186,11 @@ export function Sidebar({
     [q],
   );
 
-  const routeItem = (route: Route, detail?: string) => (
+  const routeItem = (route: Route, detail?: string, inLine?: boolean) => (
     <RouteItem
       key={route.id}
       route={route}
+      inLine={inLine}
       visible={visibleSet.has(route.id)}
       selected={selectedRouteId === route.id}
       detail={detail}
@@ -206,7 +213,7 @@ export function Sidebar({
         onToggleExpanded={toggleGroup}
         onSetVisible={onSetVisible}
       >
-        {group.routes.map((route) => routeItem(route))}
+        {group.routes.map((route) => routeItem(route, undefined, true))}
       </LineGroupItem>
     );
 
@@ -406,7 +413,7 @@ export function Sidebar({
                   <SectionLabel icon={<Pictogram kind="biotren" />} aside={sections.biotren.length}>
                     Biotrén
                   </SectionLabel>
-                  <ul className="divide-y">{sections.biotren.map((route) => routeItem(route))}</ul>
+                  <ul className={cn(ROW_COLUMNS, 'divide-y')}>{sections.biotren.map((route) => routeItem(route))}</ul>
                 </section>
               )}
 
@@ -419,7 +426,7 @@ export function Sidebar({
                     Interurbanos
                   </SectionLabel>
                   {/* El corredor ya va en la insignia («401 · Tomé»): una fila por recorrido, con su operador. */}
-                  <ul className="divide-y">
+                  <ul className={cn(ROW_COLUMNS, 'divide-y')}>
                     {sections.interurban.flatMap((group) => group.routes.map((route) => routeItem(route, groupDetail(group))))}
                   </ul>
                 </section>
@@ -430,7 +437,7 @@ export function Sidebar({
                   <SectionLabel icon={<Pictogram kind="micro" />} aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
                     Micros urbanas
                   </SectionLabel>
-                  <ul className="divide-y">{sections.micro.map(lineItems)}</ul>
+                  <ul className={cn(ROW_COLUMNS, 'divide-y')}>{sections.micro.map(lineItems)}</ul>
                 </section>
               )}
             </div>
@@ -548,7 +555,7 @@ const OnMapChip = memo(function OnMapChip({ route, selected, offSchedule, onSele
           selected && '[&>span:first-child]:ring-2 [&>span:first-child]:ring-foreground [&>span:first-child]:ring-offset-1 [&>span:first-child]:ring-offset-background',
         )}
       >
-        <RouteBadge code={code} color={route.color} name={routeLineName(route)} form="narrow" />
+        <RouteBadge code={code} color={route.color} livery={routeLiveryName(route)} />
         <span className="sr-only">
           {' '}
           {name}
@@ -574,6 +581,8 @@ interface RouteItemProps {
   selected: boolean;
   /** Segunda línea: el operador de un interurbano (la insignia dice el corredor). */
   detail?: string;
+  /** Bajo el encabezado de su línea, que ya la nombra: la insignia solo con el código. */
+  inLine?: boolean;
   onSelect: (id: string) => void;
   onToggleVisible: (id: string) => void;
 }
@@ -585,10 +594,10 @@ interface RouteItemProps {
  * «Operando ahora» y, aparte, la casilla que la deja o la saca del mapa.
  * Tocar la fila abre su ficha.
  */
-const RouteItem = memo(function RouteItem({ route, visible, selected, detail, onSelect, onToggleVisible }: RouteItemProps) {
+const RouteItem = memo(function RouteItem({ route, visible, selected, detail, inLine, onSelect, onToggleVisible }: RouteItemProps) {
   const operating = isRouteOperatingNow(route);
   return (
-    <li className="flex min-w-0 items-center gap-1">
+    <li className={ROW_ITEM}>
       <button
         type="button"
         onClick={() => onSelect(route.id)}
@@ -602,7 +611,7 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, on
           color={route.color}
           name={shortName(route)}
           wrapName
-          lineName={routeLineName(route)}
+          livery={inLine ? [] : routeLiveryName(route)}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
           detail={detail && <span className={cn('truncate', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
@@ -641,8 +650,8 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
   const detail = groupDetail(group);
   const detailId = useId();
   return (
-    <li className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1">
+    <li className={ROW_ITEM}>
+      <div className={ROW_ITEM}>
         <button
           type="button"
           onClick={() => onToggleExpanded(group.key)}
@@ -655,6 +664,14 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
           title={group.communes.join(', ') || undefined}
           className={ROW_BUTTON}
         >
+          <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
+          <span className="min-w-0">
+            <span id={detailId} className="line-clamp-2 break-words text-balance text-sm font-medium leading-5">
+              {detail}
+            </span>
+            <span className="block text-[12px] leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
+          </span>
+          {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos. */}
           <ChevronRight
             aria-hidden
             className={cn(
@@ -662,13 +679,6 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
               expanded && 'rotate-90',
             )}
           />
-          <RouteBadge code={group.number ?? group.key} color="" name={lineBadgeName(group)} form="narrow" neutral />
-          <span className="min-w-0 flex-1">
-            <span id={detailId} className="line-clamp-2 break-words text-balance text-sm font-medium leading-5">
-              {detail}
-            </span>
-            <span className="block text-[12px] leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
-          </span>
         </button>
         <Checkbox
           checked={state}
@@ -677,7 +687,7 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
           title={state === true ? 'Quitar del mapa' : 'Mostrar en el mapa'}
         />
       </div>
-      {expanded && <ul className="mb-1.5 ml-2 border-l pl-2">{children}</ul>}
+      {expanded && <ul className={cn(ROW_COLUMNS, 'col-span-full mb-1.5 ml-2 border-l pl-2')}>{children}</ul>}
     </li>
   );
 }

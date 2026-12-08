@@ -9,6 +9,7 @@ import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
+import type { LiveryName } from '@/lib/route-labels';
 
 /**
  * Contenedor de la fila para la forma de la insignia con nombre (RouteBadge):
@@ -29,6 +30,8 @@ export interface LineIdentity {
   ends?: boolean;
   /** Nombre de la línea bajo el código de la insignia (routeLineName: «San Remo»). */
   lineName?: string;
+  /** La insignia «como en la micro», con el nombre al lado (routeLiveryName); manda sobre lineName. */
+  livery?: LiveryName | readonly [];
 }
 
 /** Minutos para que llegue: en vivo (GPS) o estimada por la fuente sin GPS. */
@@ -111,12 +114,12 @@ interface LineRowContentProps extends LineIdentity {
  * Lo de adentro de una fila de línea, sin el contenedor: para un botón que
  * no es una ListRow (el viaje del planificador, que despliega su pase).
  */
-export function LineRowContent({ code, color, destination, name, ends, lineName, detail, marks, arrival, trailing, wrapName }: LineRowContentProps) {
+export function LineRowContent({ code, color, destination, name, ends, lineName, livery, detail, marks, arrival, trailing, wrapName }: LineRowContentProps) {
   const wraps = wrapName && name != null && destination == null && !ends;
   const title = wraps ? name : lineTitle({ destination, name, ends });
   return (
     <>
-      <RouteBadge code={code} color={color} name={lineName} />{' '}
+      <RouteBadge code={code} color={color} name={lineName} livery={livery} />{' '}
       <ListRowText
         wrap={wraps}
         title={
@@ -145,7 +148,7 @@ interface LineRowProps extends LineRowContentProps {
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, lineName, detail, marks, arrival, trailing, ...data } = props;
+  const { code, color, destination, name, ends, lineName, livery, detail, marks, arrival, trailing, ...data } = props;
   return (
     <ListRow onClick={onClick} className={cn(LINE_ROW_CONTAINER, className)} {...data}>
       <LineRowContent
@@ -155,6 +158,7 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
         name={name}
         ends={ends}
         lineName={lineName}
+        livery={livery}
         detail={detail}
         marks={marks}
         arrival={arrival}
