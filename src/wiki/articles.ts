@@ -152,6 +152,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/micros-urbanas-gran-concepcion')),
   },
   {
+    slug: 'micros-alto-estandar',
+    title: 'Micros de alto estándar',
+    summary:
+      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué trae cada tanda y cuáles vienen.',
+    section: 'urbanos',
+    updated: '2026-12-08',
+    keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado'],
+    Component: lazy(() => import('./articles/micros-alto-estandar')),
+  },
+  {
     slug: 'plano-red-gran-concepcion',
     title: 'Plano esquemático de la red',
     summary:

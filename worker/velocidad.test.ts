@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readDetours, readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
+import { readDetours, readFleet, readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -107,6 +107,67 @@ describe('worker/velocidad', () => {
     expect(readDetours({ ...raw, generatedAt: '2026-12-08T14:00:00Z' }, now)?.detours).toHaveLength(1);
     expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({ network: NETWORK, generatedAt: null, detours: [] });
     expect(readDetours({ network: NETWORK })).toBeNull();
+  });
+
+  it('sirve la cuenta de la flota por línea y recorrido, sin ids de micros ni servicios, con una hora de caché', async () => {
+    const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const binding = collector({
+      '/fleet': {
+        v: 1,
+        network: NETWORK,
+        generatedAt,
+        days: 14,
+        vehicles: 1588,
+        universal: 60,
+        electric: null,
+        lines: [
+          { line: '22', operator: 'San Pedro', vehicles: 50, universal: 14, electric: null, universalByService: { '22E': 9 } },
+          { line: '30', operator: 'Ruta Las Playas ', vehicles: 94, universal: 11, electric: 0 },
+          { line: '<b>', operator: 'x', vehicles: 3, universal: 1, electric: null },
+          { line: '42', operator: '<script>', vehicles: 34, universal: 10, electric: null },
+          { line: '50', operator: 'Campanil', vehicles: 2, universal: 5, electric: null },
+          { line: '52', operator: 'Pedro de Valdivia', vehicles: 0, universal: 0, electric: null },
+        ],
+        routes: { '22XE': [20, 6], '30ZH': [40, 5], 'no vale': [3, 1], '42A': [3, 4], '42B': [3, 1.5], '42C': [3, 1, 'ABCD12'] },
+        plates: ['ABCD12'],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/fleet'].GET!(new Request('https://x.test/api/fleet'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      generatedAt,
+      days: 14,
+      vehicles: 1588,
+      universal: 60,
+      electric: null,
+      lines: [
+        { line: '22', operator: 'San Pedro', vehicles: 50, universal: 14, electric: null },
+        { line: '30', operator: 'Ruta Las Playas', vehicles: 94, universal: 11, electric: 0 },
+        { line: '42', operator: '', vehicles: 34, universal: 10, electric: null },
+      ],
+      routes: { '22XE': [20, 6], '30ZH': [40, 5] },
+    });
+    expect(binding.paths).toEqual(['/fleet']);
+  });
+
+  it('una cuenta de la flota vieja (el recolector dejó de rehacerla) sale sin líneas', () => {
+    const now = Date.parse('2026-12-08T15:00:00Z');
+    const raw = {
+      network: NETWORK,
+      generatedAt: '2026-12-04T15:00:00Z',
+      days: 14,
+      vehicles: 10,
+      universal: 2,
+      electric: null,
+      lines: [{ line: '22', operator: 'San Pedro', vehicles: 10, universal: 2, electric: null }],
+      routes: { '22XE': [10, 2] },
+    };
+    expect(readFleet(raw, now)).toMatchObject({ vehicles: 0, universal: 0, lines: [], routes: {} });
+    expect(readFleet({ ...raw, generatedAt: '2026-12-07T15:00:00Z' }, now)?.routes).toEqual({ '22XE': [10, 2] });
+    expect(readFleet({ network: NETWORK, generatedAt: null, days: 14, lines: [] }, now)?.lines).toEqual([]);
+    expect(readFleet({ network: NETWORK })).toBeNull();
   });
 
   it('solo deja pasar tramos y cifras bien formados, nunca otros campos', () => {

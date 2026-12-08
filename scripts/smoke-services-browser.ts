@@ -1699,6 +1699,22 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
   }),
 );
 
+step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal según el GPS, solo si hay cuenta', async () => {
+  await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
+    await surfaceWith(page, /Acceso universal\s+14 de 15 micros\s+vistas por GPS en 14 días/, '22XE universal access count');
+    if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
+    // Un recorrido que no está en la cuenta no lleva la cifra.
+    await goto(page, '/?route=80BV');
+    await surfaceWith(page, /hoy, /, '80BV Info');
+    if (/Acceso universal/.test(await surface(page).first().innerText())) fail('80BV shows a universal access count it does not have.');
+  });
+  // Sin cuenta (el recolector no la tiene al día), nada.
+  await withSession({ url: '/?route=22XE' }, async ({ page }) => {
+    await surfaceWith(page, /hoy, /, '22XE Info without a fleet count');
+    if (/Acceso universal/.test(await surface(page).first().innerText())) fail('22XE shows a universal access count without one.');
+  });
+});
+
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // "30Q" es la variante del sentido 0: abre el recorrido 30QE en ese sentido.
@@ -2507,6 +2523,21 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
 // que lleva a su sección sin sumar historial, «Véase también» y migas que
 // cambian de página sin recargar, fuentes citadas al pie y el buscador del
 // índice, que abre el primer resultado con Enter.
+step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, sin ella, la del 8 dic 2026', async () => {
+  await withSession({ viewport: { width: 1440, height: 900 }, fleet: 'fixtures' }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
+    await waitForBody(page, /60 de 1\.588 micros/, 'fleet count in the article');
+    await waitForBody(page, /se rehace cada día/, 'live fleet count note');
+    const row = page.locator('tr', { hasText: 'Buses San Pedro' }).first();
+    const cells = (await row.locator('td').allInnerTexts()).map((t) => t.trim());
+    if (cells[2] !== '14' || cells[3] !== '50') fail(`Line 22 row reads ${JSON.stringify(cells)} (expected 14 of 50).`);
+  });
+  await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
+    await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
+    await waitForBody(page, /cuenta del 8 dic 2026\)/, 'snapshot fleet count when the live one is missing');
+  });
+});
+
 step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie, portada y buscador', () =>
   withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
@@ -4249,7 +4280,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

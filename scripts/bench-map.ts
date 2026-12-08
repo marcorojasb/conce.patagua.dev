@@ -419,6 +419,9 @@ async function runScenario(
       if (pathname === '/api/detours') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
       }
+      if (pathname === '/api/fleet') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });
+      }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });

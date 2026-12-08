@@ -11,6 +11,7 @@ import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture } from '../../src/realtime/gps-detours.fixtures.ts';
+import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
 
 export const MORNING = '2026-05-18T08:30:00-04:00';
@@ -114,6 +115,8 @@ export interface OpenOptions {
   speeds?: 'fixtures' | 'unconfigured';
   /** /api/detours: sin desvíos (por omisión) o los de ejemplo de src/realtime/gps-detours.fixtures.ts. */
   detours?: 'empty' | 'fixtures';
+  /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
+  fleet?: 'empty' | 'fixtures';
 }
 
 export interface Session {
@@ -252,6 +255,13 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
         options.detours === 'fixtures'
           ? gpsDetoursFixture(nowMs)
           : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), detours: [] };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/fleet') {
+      const body =
+        options.fleet === 'fixtures'
+          ? gpsFleetFixture(nowMs)
+          : { network: 'fixture', generatedAt: null, days: 14, vehicles: 0, universal: 0, electric: null, lines: [], routes: {} };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     session.unexpected.push(url.pathname + url.search);
