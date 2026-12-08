@@ -123,6 +123,7 @@ export function StopDetailSheet({
   const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
   const scheduleProps: ScheduleViewProps = {
     stopId: stop.id,
+    onSelectRoute,
     routes,
     hasRoutes,
     windows,
@@ -222,7 +223,10 @@ export function StopDetailSheet({
         </>
       )}
 
-      {hasRoutes && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
+      {/* En Horario la lista de pasadas ya trae todas las líneas (stop-schedule-list.ts): esta va con las llegadas en vivo o si el horario no cargó. */}
+      {hasRoutes && ((liveTracked && view === 'gps') || !!windows.error) && (
+        <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
+      )}
 
       {isBiotrenStation && <BiotrenFaresFromStation stopId={stop.id} />}
 
@@ -271,6 +275,7 @@ export function StopDetailSheet({
 
 interface ScheduleViewProps {
   stopId: string;
+  onSelectRoute: (id: string, directionId?: DirectionId) => void;
   routes: Route[];
   hasRoutes: boolean;
   windows: StopWindowsState;
@@ -281,7 +286,7 @@ interface ScheduleViewProps {
 }
 
 /** La vista «Horario»: próximas pasadas y últimas de hoy, y el programa por hora. Solo el programa: nada de la fuente en vivo. */
-function ScheduleView({ stopId, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+function ScheduleView({ stopId, onSelectRoute, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
   // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
   const { day, holiday } = serviceDayHour(new Date(now));
   const holidayNote = holiday ? stopHolidayNoteOf(routes, DAY_NAMES[day]) : null;
@@ -289,7 +294,7 @@ function ScheduleView({ stopId, routes, hasRoutes, windows, now, hourly, hourlyL
     <>
       {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
       {hasRoutes ? (
-        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} />
+        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} />
       ) : (
         <Notice icon={<Info />}>
           Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial

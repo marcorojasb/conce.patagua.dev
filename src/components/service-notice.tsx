@@ -369,6 +369,38 @@ export function RouteDetourNotice({ route, className }: { route: Route; classNam
 }
 
 /** Nota en la ficha de un paradero: las líneas que hoy no pasan por él. */
+/** Los sentidos de estas líneas que pasan por el paradero y que el desvío deja fuera. */
+function detourLinesAtStop(stopId: string, routes: readonly Route[], detour: ServiceDetour): DetourLine[] {
+  return routes.flatMap((route) =>
+    (route.directions ?? []).flatMap((direction) => {
+      if (!direction.stops.some((s) => s.id === stopId)) return [];
+      const service = visorServiceNames(route.code, direction).find((name) => detour.lines.includes(name));
+      return service
+        ? [{ service, code: directionCode(route, direction.directionId), color: route.color, routeId: route.id, directionId: direction.directionId }]
+        : [];
+    }),
+  );
+}
+
+/**
+ * Los sentidos («routeId#directionId») que hoy no pasan por este paradero:
+ * por un aviso vigente o porque el GPS los ve saltárselo. Los lee el Horario
+ * del paradero para no prometer una pasada que el aviso de arriba niega.
+ */
+export function useStopDetouredDirections(
+  stopId: string,
+  routes: readonly Route[],
+  now: number,
+): ReadonlyMap<string, 'notice' | 'gps'> {
+  const gps = stopGpsDetours(stopId, useGpsDetours(now));
+  const out = new Map<string, 'notice' | 'gps'>();
+  for (const d of gps) out.set(`${d.routeId}#${d.directionId}`, 'gps');
+  for (const { detour } of stopDetours(stopId, now)) {
+    for (const line of detourLinesAtStop(stopId, routes, detour)) out.set(`${line.routeId}#${line.directionId}`, 'notice');
+  }
+  return out;
+}
+
 export function StopDetourNotice({
   stopId,
   routes,
@@ -403,15 +435,7 @@ export function StopDetourNotice({
         </div>
       )}
       {matches.map(({ notice, detour }) => {
-        const lines: DetourLine[] = routes.flatMap((route) =>
-          (route.directions ?? []).flatMap((direction) => {
-            if (!direction.stops.some((s) => s.id === stopId)) return [];
-            const service = visorServiceNames(route.code, direction).find((name) => detour.lines.includes(name));
-            return service
-              ? [{ service, code: directionCode(route, direction.directionId), color: route.color, routeId: route.id, directionId: direction.directionId }]
-              : [];
-          }),
-        );
+        const lines = detourLinesAtStop(stopId, routes, detour);
         if (lines.length === 0) return null;
         return (
           <Notice key={`${notice.id}-${detour.label}`} tone="warning" icon={<AlertTriangle />}>
