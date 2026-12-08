@@ -4,7 +4,9 @@
 // (headsign oficial) y día, la primera y la última pasada con el intervalo
 // mediano. Esas dos son horas del programa; las de en medio se proyectan como
 // primera + k·intervalo, así que son aproximadas. Las ventanas de ayer que
-// pasan de 24:00 siguen valiendo de madrugada.
+// pasan de 24:00 siguen valiendo de madrugada. En festivo, las líneas de
+// Transapp salen con las ventanas del domingo (`programDayOf`, bus-feeds.ts);
+// la 302 y la 304, con las de su día.
 //
 // Biotrén (sin GTFS): los patrones de static-service-patterns.ts traen cada
 // salida desde la cabecera con su duración. La pasada por una estación
@@ -38,6 +40,7 @@
 // aparte de las llegadas en vivo (pestaña «GPS en vivo»), así que aquí no se
 // mira la fuente en vivo.
 
+import { programDayOf } from '@/data/bus-feeds';
 import { operatorListRuns, operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, type StaticServiceDay } from '@/data/static-service-patterns';
 import type { StopServiceWindow } from '@/data/gtfs-stop-services.generated';
@@ -248,21 +251,25 @@ function eachStopPass(
   const routesById = new Map(routes.map((route) => [route.id, route] as const));
   for (const [routeId, headsign, windowDay, first, last, headway, count] of windows ?? []) {
     const route = routesById.get(routeId);
-    const offset = offsets.find((o) => dayAt(o) === windowDay);
-    if (!route || count <= 0 || offset === undefined) continue;
+    if (!route || count <= 0) continue;
     const direction = route.directions?.find((d) => d.headsign === headsign);
-    if (windowSkipped(routeId, direction, stopId, windowDay, holidays.has(offset))) continue;
-    const base = offset * DAY_MIN;
-    for (const pass of windowPasses(first + base, last + base, headway)) {
-      offer(`${routeId}|${headsign}`, pass, {
-        routeId,
-        variant: direction?.variant,
-        destination: direction?.destination ?? headsign,
-        source: 'gtfs-window',
-        headwayMin: headway > 0 ? headway : undefined,
-        passesInDay: count,
-        windowEdge: pass === first + base ? 'first' : pass === last + base ? 'last' : undefined,
-      });
+    // En festivo, las líneas de Transapp salen con la ventana del domingo: un
+    // mismo domingo puede valer para más de un día de los que se miran.
+    for (const offset of offsets) {
+      if (programDayOf(route, dayAt(offset), holidays.has(offset)) !== windowDay) continue;
+      if (windowSkipped(routeId, direction, stopId, windowDay, holidays.has(offset))) continue;
+      const base = offset * DAY_MIN;
+      for (const pass of windowPasses(first + base, last + base, headway)) {
+        offer(`${routeId}|${headsign}`, pass, {
+          routeId,
+          variant: direction?.variant,
+          destination: direction?.destination ?? headsign,
+          source: 'gtfs-window',
+          headwayMin: headway > 0 ? headway : undefined,
+          passesInDay: count,
+          windowEdge: pass === first + base ? 'first' : pass === last + base ? 'last' : undefined,
+        });
+      }
     }
   }
 

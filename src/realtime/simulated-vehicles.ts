@@ -145,8 +145,9 @@ function geometryFor(route: SimulationRouteInput): RouteGeometry {
 /**
  * Computes the set of vehicles that should be in transit at `now` for the
  * given routes, using the per-direction schedule dataset. En un feriado, las
- * claves de `holidaySchedules` (las que tienen lista del operador) van con lo
- * de ese día en él: la lista de los festivos o, sin ella, el programa del GTFS.
+ * claves de `holidaySchedules` van con lo de ese día en él: las líneas de
+ * Transapp, con el programa del domingo; las que tienen lista del operador,
+ * con la de los festivos o, sin ella, con ese programa.
  */
 export function computeActiveVehicles(
   now: Date,

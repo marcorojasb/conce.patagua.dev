@@ -112,7 +112,29 @@ describe('la 201 en feriado', () => {
     // La última del festivo (22:30 desde Concepción) llega a las 00:27 del miércoles.
     expect(isRouteOperatingAt(route, new Date('2026-12-09T00:20:00-03:00'))).toBe(true);
     expect(isRouteOperatingAt(route, new Date('2026-12-09T00:40:00-03:00'))).toBe(false);
-    // Sin lista del operador no hay tramos de feriado.
-    expect(routes.findRoute('30QE')!.route.holidaySpans).toBeUndefined();
+  });
+});
+
+describe('las líneas de Transapp en feriado van como el domingo', () => {
+  beforeAll(async () => {
+    await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
+  });
+
+  it('todos los días de la semana, los tramos del domingo', () => {
+    const route = routes.findRoute('30QE')!.route;
+    expect(route.holidaySpans).toEqual(route.serviceSpans!.map(() => route.serviceSpans![6]));
+  });
+
+  it('la 20N/F no sale los domingos: un martes festivo a las 16:30 no opera, un martes cualquiera sí', () => {
+    const route = routes.findRoute('20NF')!.route;
+    expect(route.serviceSpans![6]).toEqual([]);
+    expect(isRouteOperatingAt(route, new Date('2026-12-15T16:30:00-03:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T16:30:00-03:00'))).toBe(false);
+  });
+
+  it('la 302 y la 304 (DTPR, sin festivos en su calendario) siguen con su día', () => {
+    for (const code of ['302', '304']) expect(routes.findRoute(code)!.route.holidaySpans).toBeUndefined();
+    // El 302 parte a las 07:01 de lunes a viernes y a las 08:01 el domingo.
+    expect(isRouteOperatingAt(routes.findRoute('302')!.route, new Date('2026-12-08T07:30:00-03:00'))).toBe(true);
   });
 });

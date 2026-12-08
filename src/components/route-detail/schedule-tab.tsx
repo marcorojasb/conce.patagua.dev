@@ -24,6 +24,7 @@ import {
   type DirectionView,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
+import { programDayOf, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { chileClock } from '@/lib/chile-time';
 import {
   departuresByHour,
@@ -81,7 +82,12 @@ export function ScheduleTab({
     return (
       <div className="space-y-4">
         <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
-        <ServiceWindowsByDay route={route} directions={windowDirections} today={clock.day} />
+        <ServiceWindowsByDay
+          route={route}
+          directions={windowDirections}
+          today={programDayOf(route, clock.day, schedule.holidayToday)}
+          holidayToday={schedule.holidayToday}
+        />
         <AboutData route={route} schedule={schedule} now={now} />
       </div>
     );
@@ -104,6 +110,8 @@ export function ScheduleTab({
   // programa); los otros tipos de día se muestran como son.
   const data = isToday ? (schedule.today ?? schedule.data) : schedule.data;
   const holiday = isToday && schedule.holidayToday;
+  // Hoy festivo en una línea de Transapp: el programa es el del domingo.
+  const sundayToday = holiday && runsSundayOnHolidays(route);
   const summary = summarizeDay(data.all, day);
   const program = summarizeProgramDay([...data.byDirection.values()], day);
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
@@ -150,7 +158,9 @@ export function ScheduleTab({
       />
 
       {summary.departures === 0 ? (
-        <Notice icon={<Info />}>Sin salidas el {DAY_NAMES[day]}.</Notice>
+        <Notice icon={<Info />}>
+          {sundayToday ? 'Hoy es festivo y sale como el domingo: sin salidas.' : `Sin salidas el ${DAY_NAMES[day]}.`}
+        </Notice>
       ) : (
         <>
           {showTotals &&
@@ -216,7 +226,12 @@ export function ScheduleTab({
           {program ? (
             <div data-schedule-program>
               <Notice icon={<Info />}>
-                {holiday && 'Hoy es festivo y la lista del operador no cubre los festivos: vale el programa. '}
+                {holiday &&
+                  (data.operatorTimetables.length > 0
+                    ? `Hoy es festivo y la lista del operador no cubre los festivos: vale el programa${sundayToday ? ' del domingo' : ''}. `
+                    : sundayToday
+                      ? 'Hoy es festivo: vale el programa del domingo. '
+                      : '')}
                 {programNote(route)}
               </Notice>
             </div>
@@ -278,10 +293,13 @@ function ServiceWindowsByDay({
   route,
   directions,
   today,
+  holidayToday,
 }: {
   route: Route;
   directions: DirectionView[];
+  /** Día del programa de hoy: en festivo, el domingo (`programDayOf`). */
   today: number;
+  holidayToday: boolean;
 }) {
   const todayGroup = groupOfDay(today);
   return (
@@ -298,7 +316,9 @@ function ServiceWindowsByDay({
                   <Fragment key={group.id}>
                     <dt className={group.id === todayGroup ? 'font-medium text-foreground' : 'text-muted-foreground'}>
                       {group.label}
-                      {group.id === todayGroup && <span className="text-[11px] font-normal opacity-75"> hoy</span>}
+                      {group.id === todayGroup && (
+                        <span className="text-[11px] font-normal opacity-75">{holidayToday ? ' hoy, festivo' : ' hoy'}</span>
+                      )}
                     </dt>
                     <dd className={windows ? 'text-foreground' : 'text-muted-foreground'}>{windows ?? 'sin servicio'}</dd>
                   </Fragment>
