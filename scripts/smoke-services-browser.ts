@@ -508,7 +508,8 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba\s\p{Lu}[\s\S]*(?:\b1 min|llegando)\n[\s\S]*patente PRUE20/u, 'live arrivals block');
     await noDisclaimer('GPS en vivo');
     // Una fila por línea y sentido: la próxima y, debajo de sus minutos, las que siguen.
-    const liveRows = page.locator('[data-live-state="live"] li[data-realtime]');
+    // Las que el mapa dibuja son botones (el data-* pasa al botón): no se busca solo el <li>.
+    const liveRows = page.locator('[data-live-state="live"] [data-realtime]');
     if ((await liveRows.count()) !== 2) fail(`Expected one live row per line and direction (62H, 30Q), got ${await liveRows.count()}.`);
     // La 62H que sigue (PRUE21) viene sin GPS: «~» como en los minutos de la fila.
     await visible(liveRows.filter({ hasText: '62H' }).locator('[data-later-passes]').filter({ hasText: /^luego ~\d+ min sin GPS$/ }), '62H later pass without GPS');
@@ -530,6 +531,37 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"]'), 'next services back in Horario');
   }),
 );
+
+step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en el computador y en el teléfono', async () => {
+  for (const mobile of [false, true]) {
+    await withSession({ url: '/?stop=gtfs-stop-37477&micros=gps', mobile }, async ({ page }) => {
+      const where = mobile ? 'phone' : 'desktop';
+      const rows = page.locator('[data-live-state="live"] [data-realtime]');
+      await visible(rows.first(), `live arrivals (${where})`);
+      // Fixture: la 62H llega con GPS y posición (patente de mentira PRUE20).
+      const row = rows.filter({ hasText: '62H' });
+      if ((await row.evaluate((el) => el.tagName)) !== 'BUTTON') fail(`The 62H arrival (GPS, on the map) is not a button (${where}).`);
+      await visible(page.locator('[data-gps-on-map]').filter({ hasText: /Toca una para verla en el mapa/ }), `the GPS note says the rows can be tapped (${where})`);
+      await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
+      if (mobile) await row.tap();
+      else await row.click();
+      const tip = page.locator('.leaflet-tooltip.map-tooltip-wrap');
+      await visible(tip.filter({ hasText: 'PRUE20' }), `globo of the tapped 62H (${where})`);
+      // Tras el vuelo el globo sigue abierto y la micro queda en la parte del mapa que no tapa la ficha.
+      await wait(1_500);
+      if (!(await tip.filter({ hasText: 'PRUE20' }).isVisible())) fail(`The globo of the tapped micro closed by itself (${where}).`);
+      const tipBox = await tip.boundingBox();
+      const sheetBox = await page.locator('[data-surface]').boundingBox();
+      if (!tipBox || !sheetBox) fail(`No box for the globo or the sheet (${where}).`);
+      const covered = mobile
+        ? tipBox.y + tipBox.height > sheetBox.y + 1
+        : tipBox.x < sheetBox.x + sheetBox.width - 1 && tipBox.x + tipBox.width > sheetBox.x + 1;
+      if (covered) fail(`The tapped micro ended under the sheet (${where}): globo ${JSON.stringify(tipBox)}, sheet ${JSON.stringify(sheetBox)}.`);
+      // La ficha del paradero sigue abierta: ir a la micro no la cambia.
+      await visible(page.locator('[data-live-state="live"]'), `the stop sheet stays open (${where})`);
+    });
+  }
+});
 
 /** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
 async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {

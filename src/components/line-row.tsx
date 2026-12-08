@@ -4,7 +4,7 @@
 // o lo que la fila necesite. La misma en la ficha del paradero, la del
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
@@ -204,7 +204,7 @@ const TIMED_ROW_BELOW =
   'col-span-full mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] leading-4 tabular-nums text-muted-foreground';
 
 interface LineRowProps extends LineRowContentProps {
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
 }
 
