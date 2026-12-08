@@ -130,7 +130,7 @@ export default function MicrosUrbanasGranConcepcion() {
           {ZONES.map(([zone, range, companies]) => (
             <tr key={zone}>
               <td className="px-3 py-2 font-medium">{zone}</td>
-              <td className="px-3 py-2 font-mono text-[12px]">{range}</td>
+              <td className="px-3 py-2 font-condensed text-[13px] font-bold">{range}</td>
               <td className="px-3 py-2 text-[12px] text-muted-foreground">{companies}</td>
             </tr>
           ))}

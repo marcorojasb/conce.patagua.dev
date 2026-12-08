@@ -463,6 +463,9 @@ export interface TerminalDetailSheetProps {
   chrome: SurfaceChrome;
   terminal: Terminal;
   onFocus: () => void;
+  /** Paraderos y recorridos cerca, como en la ficha de un lugar. */
+  onSelectStop: (id: string) => void;
+  onSelectRoute: (id: string) => void;
   /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con la terminal como A o B. */
   onPlanFrom: (point: LatLng) => void;
   onPlanTo: (point: LatLng) => void;

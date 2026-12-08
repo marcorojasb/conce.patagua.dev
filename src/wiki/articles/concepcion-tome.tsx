@@ -6,21 +6,7 @@
 //   - Allá: régimen (decreto MTT, operador, tarifa con polinomio, BusPay
 //     institucional, sanciones DTPR). Todo dato regulatorio aquí enlaza a esa ficha.
 
-import {
-  ArticleSummary,
-  CollapsibleSection,
-  DataTable,
-  FactStrip,
-  IssueNotice,
-  KeyValueList,
-  NewsPulse,
-  PendingBanner,
-  Section,
-  SourceLink,
-  Sources,
-  Timeline,
-  VerifiedBanner,
-} from './_components';
+import { ArticleSummary, CollapsibleSection, DataTable, FactStrip, IssueNotice, KeyValueList, NewsPulse, PendingBanner, Section, ServiceCode, SourceLink, Sources, Timeline, VerifiedBanner } from './_components';
 import { MapLink } from '@/wiki/map-link';
 
 const LINK = 'underline underline-offset-2';
@@ -243,7 +229,7 @@ export default function ConcepcionTome() {
         </p>
         <DataTable columns={['Código', 'Origen, destino', 'Observaciones']}>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">401</td>
+            <td className="px-3 py-2"><ServiceCode>401</ServiceCode></td>
             <td className="px-3 py-2">Concepción (T. Manuel Rodríguez) ↔ Tomé Alto</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Troncal, ~64 paradas. Sale por Av. Chacabuco y vuelve por Av.
@@ -251,7 +237,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">401Y</td>
+            <td className="px-3 py-2"><ServiceCode>401Y</ServiceCode></td>
             <td className="px-3 py-2">Tomé (Bellavista) → Concepción</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Variante de punta de mañana; en el GTFS solo trae el sentido
@@ -259,7 +245,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">411</td>
+            <td className="px-3 py-2"><ServiceCode>411</ServiceCode></td>
             <td className="px-3 py-2">Concepción ↔ Dichato (vía Tomé)</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Extensión al balneario, con tarifa propia ($830 desde
@@ -267,7 +253,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">421</td>
+            <td className="px-3 py-2"><ServiceCode>421</ServiceCode></td>
             <td className="px-3 py-2">Concepción ↔ Av. Estadio (Tomé urbano)</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Desde nov-2022, solo hora punta; no llega a Tomé Alto.

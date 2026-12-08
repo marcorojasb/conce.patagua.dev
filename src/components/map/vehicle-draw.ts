@@ -213,7 +213,7 @@ export function setSpriteScale(scale: number): void {
   sprites.clear();
 }
 
-/** Borra los sprites (al cargar JetBrains Mono, para rehacer las lengüetas con ella). */
+/** Borra los sprites (al cargar Roboto Condensed, para rehacer las lengüetas con ella). */
 export function clearSprites(): void {
   sprites.clear();
 }
