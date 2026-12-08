@@ -15,18 +15,19 @@ export function activeServiceNotices(now: number, notices: readonly ServiceNotic
 }
 
 /** «21:00» en Chile. */
-function clockLabel(ms: number): string {
+export function clockLabel(ms: number): string {
   const minutes = Math.floor(chileClock(new Date(ms)).minutes);
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
-/** «hoy», «mañana» o «el martes 8». */
-function dayLabel(ms: number, now: number): string {
+/** «hoy», «mañana», «ayer» o «el martes 8». */
+export function dayLabel(ms: number, now: number): string {
   const day = chileDate(new Date(ms));
   if (day === chileDate(new Date(now))) return 'hoy';
   if (day === chileDate(new Date(now + 86_400_000))) return 'mañana';
+  if (day === chileDate(new Date(now - 86_400_000))) return 'ayer';
   return `el ${WEEKDAYS[chileClock(new Date(ms)).day]} ${Number(day.slice(8))}`;
 }
 
