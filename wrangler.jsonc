@@ -37,7 +37,17 @@
   // sin URL pública): /api/speeds y /api/speed-segments lo leen por aquí
   // (worker/velocidad.ts).
   "services": [{ "binding": "VELOCIDAD", "service": "conce-velocidad" }],
-  "observability": { "enabled": true },
+  // Registros del Worker: quedan los errores y console.log del código, sin el
+  // registro por llamada (`invocation_logs`), que guarda la consulta entera
+  // con sus cabeceras (IP, navegador) por 3 días. Lo que hace falta para
+  // escalar lo cuenta `USO`, abajo.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // El contador de uso (`USO`, recordUse en worker/index.ts) espera aquí: con
+  // el binding de Workers Analytics Engine el deploy de producción falló, y la
+  // cuenta tiene que activar Analytics Engine en el panel antes de volver a
+  // ponerlo. Mientras, el Worker funciona igual y no cuenta nada. Para
+  // activarlo, devolver:
+  //   "analytics_engine_datasets": [{ "binding": "USO", "dataset": "conce_uso" }],
   // Las ramas que no son main suben una versión de prueba con `wrangler
   // preview`, que exige este bloque. Vacío: la prueba usa lo de arriba, sin
   // variables ni secrets (sus llegadas en vivo responden 503 "no configurado").

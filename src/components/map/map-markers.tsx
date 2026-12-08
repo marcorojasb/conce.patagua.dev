@@ -16,8 +16,13 @@ import { STOPS } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { TERMINALS } from '@/data/terminals.generated';
 import { POIS } from '@/data/pois.generated';
+import { AIRPORT } from '@/data/airport';
 import { categorize } from '@/hooks/use-air-quality';
+import { usePlace } from '@/hooks/use-place';
+import { HEALTH_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
 import {
+  airportPinHtml,
+  layerPlacePinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   POI_LABEL,
@@ -25,7 +30,8 @@ import {
   terminalPinHtml,
   type PlannerPinLabel,
 } from '@/components/map/pin-html';
-import { walkingMinutes, type NearbyState } from '@/lib/nearby';
+import { walkingMinutes, walkLabel, type NearbyState } from '@/lib/nearby';
+import { linesAtStop } from '@/lib/stop-lines';
 import { hideMapTooltip, leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import type { RoutingResult } from '@/lib/routing';
 import type { LatLng, MapLayersState, MapTarget, Selection } from '@/types/ui-contracts';
@@ -79,6 +85,17 @@ function terminalIcon(active: boolean): L.DivIcon {
     L.divIcon({
       className: 'terminal-marker-wrap',
       html: terminalPinHtml(active),
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }),
+  );
+}
+
+function airportIcon(active: boolean): L.DivIcon {
+  return cachedIcon(`airport|${active}`, () =>
+    L.divIcon({
+      className: 'terminal-marker-wrap',
+      html: airportPinHtml(active),
       iconSize: [22, 22],
       iconAnchor: [11, 11],
     }),
@@ -148,7 +165,8 @@ export const PointMarker = memo(function PointMarker({
       if (actions.current.pick) return;
       // Un paradero (Cerca de ti) lleva su pictograma, como en las paradas de las líneas.
       const mark = kind === 'stop' ? ({ kind: 'pictogram', id: 'paradero' } as const) : undefined;
-      showMapTooltip(map, position, { primary: title, secondary: subtitle, mark }, 'feature', { onTap: open });
+      const lines = kind === 'stop' ? linesAtStop(id) : undefined;
+      showMapTooltip(map, position, { primary: title, secondary: subtitle, mark, lines }, 'feature', { onTap: open });
     };
     return {
       click: (e) => {
@@ -223,7 +241,7 @@ export const NearbyStopPins = memo(function NearbyStopPins({
             lng={stop.lng}
             icon={nearbyStopIcon(minutes)}
             title={stop.name ?? 'Paradero'}
-            subtitle={`Cerca de ti · ${minutes} min a pie · llegadas`}
+            subtitle={`Cerca de ti · ${walkLabel(meters)}`}
             kind="stop"
             id={stop.id}
             actions={actions}
@@ -234,6 +252,28 @@ export const NearbyStopPins = memo(function NearbyStopPins({
     </>
   );
 });
+
+/** El establecimiento de Salud o Educación con la ficha abierta (los centros de atracción tienen su pin). */
+function SelectedPlaceMarker({ placeId }: { placeId: string }) {
+  const { place } = usePlace(placeId);
+  if (!place || place.source === 'poi' || place.source === 'airport') return null;
+  const icon =
+    place.source === 'health'
+      ? layerPlaceIcon('health', HEALTH_COLOR)
+      : layerPlaceIcon('education', SCHOOL_COLOR[place.source === 'school' ? 'school' : place.education.kind]);
+  return <StaticMarker lat={place.lat} lng={place.lng} icon={icon} zIndexOffset={500} />;
+}
+
+function layerPlaceIcon(kind: 'health' | 'education', color: string): L.DivIcon {
+  return cachedIcon(`place|${kind}|${color}`, () =>
+    L.divIcon({
+      className: 'poi-marker-wrap',
+      html: layerPlacePinHtml(kind, color),
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    }),
+  );
+}
 
 /** Paradero abierto: siempre marcado, aunque ninguno de sus recorridos esté en el mapa. */
 function SelectedStopMarker({ stopId }: { stopId: string }) {
@@ -365,6 +405,19 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
           actions={actions}
         />
       ))}
+      {/* El aeropuerto va con los terminales y con los centros de atracción. */}
+      {(layers.terminals || layers.pois || selectedPoi === AIRPORT.id) && (
+        <PointMarker
+          lat={AIRPORT.lat}
+          lng={AIRPORT.lng}
+          icon={airportIcon(selectedPoi === AIRPORT.id)}
+          title={AIRPORT.name}
+          subtitle="Aeropuerto · ver cómo llegar en micro"
+          kind="poi"
+          id={AIRPORT.id}
+          actions={actions}
+        />
+      )}
       {pois.map((p) => (
         <PointMarker
           key={p.id}
@@ -380,6 +433,7 @@ export const MapMarkers = memo(function MapMarkers({ selection, layers, airQuali
       ))}
       {layers.airQuality && <AirQualityMarkers stations={airQuality} actions={actions} />}
       {selection?.kind === 'stop' && <SelectedStopMarker stopId={selection.id} />}
+      {selectedPoi && <SelectedPlaceMarker key={selectedPoi} placeId={selectedPoi} />}
       <PlannerPins a={planner.a} b={planner.b} midpoint={planner.midpoint} actions={actions} />
     </>
   );

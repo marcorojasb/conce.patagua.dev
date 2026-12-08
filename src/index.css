@@ -95,7 +95,6 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
 
   /* Dos toques seguidos amplían la página en el iPhone: sobre un botón (la
@@ -107,6 +106,53 @@
      touch-action: none y maneja pellizcos y dobles toques. */
   :where(*):where(:not(.leaflet-container, .leaflet-container *)) {
     touch-action: manipulation;
+  }
+
+  /* Lo que se toca mide 44 × 44 px o más en una pantalla táctil, aunque el
+     dibujo sea más chico (una casilla, un interruptor, la × de una ficha):
+     una zona invisible centrada en el control lo agranda sin mover nada.
+     :where() no suma especificidad: la posición que ponga una clase
+     (absolute, fixed, sticky) manda sobre este relative. Fuera quedan los
+     enlaces dentro de un párrafo (la zona taparía el texto de al lado), las
+     marcas del mapa (Leaflet mide su propio toque) y su atribución.
+     El smoke U7 lo mide. */
+  @media (pointer: coarse) {
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *)) {
+      position: relative;
+    }
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *))::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 
@@ -512,7 +558,7 @@
   color: #fff;
   font-size: 9px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   transition: transform 120ms ease;
 }
@@ -535,7 +581,6 @@
   border: 3px solid hsl(var(--background));
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 .planner-pin::after {
@@ -635,9 +680,10 @@
   padding: 0 4px;
   background: var(--route);
   color: var(--route-fg);
-  font-family: theme('fontFamily.mono');
-  font-size: 11px;
-  font-weight: 500;
+  /* La insignia chica del visor (RouteBadge sm): Roboto Condensed 700. */
+  font-family: theme('fontFamily.condensed');
+  font-size: 13px;
+  font-weight: 700;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -677,6 +723,20 @@
 .map-tooltip-electric path {
   fill: hsl(var(--popover));
 }
+/* Las líneas de un paradero: sus insignias en una fila, como la fila de
+   paradero compacta (StopRow), y «+N» si no caben. */
+.map-tooltip-lines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+}
+.map-tooltip-more {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .map-tooltip-middle {
   display: flex;
   align-items: flex-start;
@@ -710,35 +770,42 @@
   line-height: 15px;
 }
 
-/* Interurban corridor pins — sit above the urban network to signal that
-   the entity is "off-map" (no GTFS shape). Larger than micro stops, with
-   a tag-like silhouette so they read as labels, not waypoints. */
+/* Llegada de un corredor interurbano sin GTFS (Florida, Yumbel): placa neutra
+   con el pictograma y el pueblo, como un rótulo; su piquito marca el punto.
+   El ancho lo da el ícono (corridorPinWidth). */
 .interurban-pin {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  gap: 4px;
+  width: 100%;
   height: 26px;
+  padding: 0 6px;
   border-radius: 6px;
-  background: var(--pin-bg, #52525b);
+  background: #52525b;
   color: #fff;
   border: 2px solid hsl(var(--background));
-  font-size: 11px;
-  font-weight: 700;
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: transform 120ms ease;
 }
+.interurban-pin svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
 @media (hover: hover) and (pointer: fine) {
   .interurban-pin:hover {
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 }
 .interurban-pin.is-active {
-  transform: scale(1.15);
+  transform: scale(1.1);
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.35),
     0 0 0 3px hsl(var(--foreground) / 0.35);
@@ -750,7 +817,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 5px solid transparent;
-  border-top-color: var(--pin-bg, #52525b);
+  border-top-color: #52525b;
 }
 
 /* Wiki article rhythm — manual equivalent of shadcn/typeset's size/leading/flow
@@ -832,5 +899,17 @@
   100% {
     --scroll-fade-top: 20px;
     --scroll-fade-bottom: 0px;
+  }
+}
+
+/* SegmentedControl chico con pictogramas (filtro de la barra lateral): al lado
+   del texto mientras cabe (barra de 340 px); en un riel más angosto (barra de
+   320 px, teléfono de 360 px o menos), arriba del texto, sin agrandar el ancho. */
+@container (max-width: 309px) {
+  [data-segmented-icons] > button {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-block: 0.25rem;
+    line-height: 1;
   }
 }

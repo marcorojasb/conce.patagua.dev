@@ -157,19 +157,19 @@ describe('simulated vehicles en feriado', () => {
   const listed: RouteSchedule = [[[420, 60]], [[420, 60]], [[420, 60]], [[420, 60]], [[420, 60]], emptyDay, emptyDay];
   const program: RouteSchedule = [[[300, 60]], [[300, 60]], [[300, 60]], [[300, 60]], [[300, 60]], emptyDay, emptyDay];
   const schedules = { 'gtfs-route-test#0': listed };
-  const holidayPrograms = { 'gtfs-route-test#0': program };
+  const holidaySchedules = { 'gtfs-route-test#0': program };
 
   it('el martes 8-12-2026 (feriado) la clave con lista va con el programa', () => {
     const at0530 = new Date('2026-12-08T05:30:00-03:00');
     const at0730 = new Date('2026-12-08T07:30:00-03:00');
-    expect(computeActiveVehicles(at0530, routes, schedules, holidayPrograms)).toHaveLength(1);
-    expect(computeActiveVehicles(at0730, routes, schedules, holidayPrograms)).toHaveLength(0);
+    expect(computeActiveVehicles(at0530, routes, schedules, holidaySchedules)).toHaveLength(1);
+    expect(computeActiveVehicles(at0730, routes, schedules, holidaySchedules)).toHaveLength(0);
   });
 
   it('un martes cualquiera sigue la lista', () => {
     const at0530 = new Date('2026-12-15T05:30:00-03:00');
     const at0730 = new Date('2026-12-15T07:30:00-03:00');
-    expect(computeActiveVehicles(at0530, routes, schedules, holidayPrograms)).toHaveLength(0);
-    expect(computeActiveVehicles(at0730, routes, schedules, holidayPrograms)).toHaveLength(1);
+    expect(computeActiveVehicles(at0530, routes, schedules, holidaySchedules)).toHaveLength(0);
+    expect(computeActiveVehicles(at0730, routes, schedules, holidaySchedules)).toHaveLength(1);
   });
 });

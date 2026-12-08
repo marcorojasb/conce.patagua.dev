@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchStops, searchWords, stopLineCodes, stopLineRefs } from './stop-search';
+import { searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -54,22 +54,65 @@ describe('searchStops', () => {
   it('no devuelve nada sin palabras', () => {
     expect(names('  ·  ')).toEqual([]);
   });
-});
 
-describe('stopLineCodes', () => {
-  const direction = (directionId: 0 | 1, variant: string, stopIds: string[]) =>
-    ({ directionId, variant, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<Route['directions']>[number];
-  const route10 = { code: '10AN', directions: [direction(0, '10A', ['norte', 'cabecera']), direction(1, '10N', ['sur', 'cabecera'])] };
-  const route30 = { code: '30QE', directions: [direction(0, '30Q', ['norte']), direction(1, '30E', ['sur'])] };
-
-  it('da el letrero del sentido que se detiene: distingue las dos veredas', () => {
-    expect(stopLineCodes('norte', [route10, route30])).toEqual(['10A', '30Q']);
-    expect(stopLineCodes('sur', [route10, route30])).toEqual(['10N', '30E']);
+  it('la b y la v valen lo mismo', () => {
+    const stops = [{ name: 'Paicavi esq Martinez De Rosas' }, { name: 'Barros Arana esq Castellon' }];
+    expect(searchStops(stops, 'paicabi').map((s) => s.name)).toEqual(['Paicavi esq Martinez De Rosas']);
+    expect(searchStops(stops, 'varros arana').map((s) => s.name)).toEqual(['Barros Arana esq Castellon']);
   });
 
-  it('da el de la línea si se detienen los dos sentidos o no cargaron', () => {
-    expect(stopLineCodes('cabecera', [route10])).toEqual(['10A/N']);
-    expect(stopLineCodes('norte', [{ code: '201', directions: undefined }])).toEqual(['201']);
+  it('entiende las siglas de las universidades y la Plaza de la Independencia', () => {
+    const places = [
+      { name: 'Universidad del Bío-Bío' },
+      { name: 'Universidad de Concepción' },
+      { name: 'Universidad Católica de la Santísima Concepción Campus San Andrés' },
+      { name: 'Plaza de Armas (Entre San Martín y Barros Arana)' },
+    ];
+    const found = (query: string) => searchStops(places, query).map((s) => s.name);
+    expect(found('UBB')).toEqual(['Universidad del Bío-Bío']);
+    // La UCSC también dice «Universidad … Concepción»: va después.
+    expect(found('udec')[0]).toBe('Universidad de Concepción');
+    expect(found('U. de C.')[0]).toBe('Universidad de Concepción');
+    expect(found('ucsc')).toEqual(['Universidad Católica de la Santísima Concepción Campus San Andrés']);
+    expect(found('plaza independencia')).toEqual(['Plaza de Armas (Entre San Martín y Barros Arana)']);
+    expect(found('Plaza de la Independencia')).toEqual(['Plaza de Armas (Entre San Martín y Barros Arana)']);
+  });
+});
+
+describe('stopCodeQuery', () => {
+  it('lee el código como lo muestra la ficha o el letrero', () => {
+    expect(stopCodeQuery('38520')).toBe('38520');
+    expect(stopCodeQuery('P38520')).toBe('38520');
+    expect(stopCodeQuery('Código 38520')).toBe('38520');
+    expect(stopCodeQuery('cod. 38520')).toBe('38520');
+    expect(stopCodeQuery('paradero 38520')).toBe('38520');
+  });
+
+  it('no confunde un nombre o un número corto con un código', () => {
+    expect(stopCodeQuery('Freire 1200 esquina')).toBeNull();
+    expect(stopCodeQuery('12')).toBeNull();
+    expect(stopCodeQuery('collao')).toBeNull();
+  });
+});
+
+describe('searchStopsByCode', () => {
+  const CODED = [
+    { id: 'gtfs-stop-38520' },
+    { id: 'gtfs-stop-385201' },
+    { id: 'gtfs-stop-1385' },
+    { id: 'terminal-38520' },
+  ];
+  const ids = (query: string) => searchStopsByCode(CODED, query).map((s) => s.id);
+
+  it('pone primero el código exacto y luego los que empiezan igual', () => {
+    expect(ids('38520')).toEqual(['gtfs-stop-38520', 'gtfs-stop-385201']);
+    expect(ids('3852')).toEqual(['gtfs-stop-38520', 'gtfs-stop-385201']);
+  });
+
+  it('con tres cifras solo el exacto, y nada si no parece código', () => {
+    expect(ids('385')).toEqual([]);
+    expect(ids('Código 1385')).toEqual(['gtfs-stop-1385']);
+    expect(ids('freire')).toEqual([]);
   });
 });
 
@@ -90,13 +133,16 @@ describe('stopLineRefs', () => {
     expect(stopLineRefs('sur', [route10])).toEqual([{ routeId: 'r10', code: '10N', color: '#b10086', destination: 'Vía Láctea' }]);
   });
 
-  it('sin destino si se detienen los dos sentidos o el paradero es el final', () => {
+  it('sin destino si se detienen los dos sentidos; en el final, «termina aquí»', () => {
     expect(stopLineRefs('cabecera', [route10])).toEqual([{ routeId: 'r10', code: '10A/N', color: '#b10086' }]);
-    expect(stopLineRefs('final-a', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086' }]);
+    expect(stopLineRefs('final-a', [route10])).toEqual([{ routeId: 'r10', code: '10A', color: '#b10086', ends: true }]);
   });
 
-  it('cada letrero una vez y con los mismos códigos que stopLineCodes', () => {
+  it('cada letrero una vez; el de la línea si los sentidos no cargaron', () => {
     const twice = [route10, { ...route10, id: 'r10-copia' }];
-    expect(stopLineRefs('norte', twice).map((r) => r.code)).toEqual(stopLineCodes('norte', twice));
+    expect(stopLineRefs('norte', twice).map((r) => r.code)).toEqual(['10A']);
+    expect(stopLineRefs('norte', [{ id: 'r201', code: '201', color: '#0f766e', directions: undefined }])).toEqual([
+      { routeId: 'r201', code: '201', color: '#0f766e' },
+    ]);
   });
 });

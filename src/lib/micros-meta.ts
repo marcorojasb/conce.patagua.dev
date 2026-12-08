@@ -65,13 +65,13 @@ export function scheduleMeta(simulation: SimulationStatus, noLines: boolean): st
 export function scheduleProgramNote(simulation: SimulationStatus): { text: string; detail: string } | null {
   if (simulation.count <= simulation.nonGtfsCount) return null;
   if (simulation.urbanCount > URBAN_PERIMETER_FLEET.buses) {
-    const text = `El programa oficial de la DTPR reparte salidas a intervalo fijo y pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas en el perímetro: en la calle hay menos.`;
+    const text = `El programa de la DTPR reparte salidas a intervalo fijo y pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas en el perímetro: en la calle hay menos.`;
     return { text, detail: text };
   }
   return {
     text: 'En la calle suele haber menos micros.',
     detail:
-      'El programa oficial de la DTPR reparte salidas a intervalo fijo: en la calle puede haber otra cantidad de micros, casi siempre menos. Solo las líneas con flota conocida se recortan a ella.',
+      'El programa de 2025 de la DTPR, repartido en el horario de servicio de Transapp, saca las micros a intervalo fijo: en la calle puede haber otra cantidad de micros, casi siempre menos. Solo las líneas con flota conocida se recortan a ella, y las nuevas de 2026, sin frecuencia, no aparecen.',
   };
 }
 

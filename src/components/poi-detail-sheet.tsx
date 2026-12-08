@@ -1,22 +1,20 @@
-import { useMemo } from 'react';
-import {
-  Crosshair,
-  ExternalLink,
-  GraduationCap,
-  HeartPulse,
-  ShoppingBag,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { List, ListRow, ListRowText } from '@/components/ui/list';
+// Ficha de lugar: un centro de atracción (hospital, universidad, mall) o un
+// establecimiento de las capas Salud y Educación (el aeropuerto tiene la suya,
+// airport-sheet.tsx). Debajo, los paraderos y recorridos cerca
+// (nearby-service.tsx, igual que en la ficha de una terminal).
+
+import { useEffect, useRef } from 'react';
+import { GraduationCap, HeartPulse, ShoppingBag } from 'lucide-react';
 import { Notice } from '@/components/ui/notice';
-import { SectionLabel } from '@/components/ui/section-label';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
-import { RouteBadge } from '@/components/route-badge';
-import { ROUTES, ROUTE_TYPES, useRoutesVersion } from '@/data/routes';
-import { distanceMeters } from '@/lib/geo';
-import { routePillCode, routeShortName } from '@/lib/route-labels';
-import type { Poi, PoiCategory, Route } from '@/types/transport';
+import { AirportSheet } from '@/components/airport-sheet';
+import { NearbyService } from '@/components/nearby-service';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
+import { SCHOOL_KIND_LABEL, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
+import { usePlace } from '@/hooks/use-place';
+import { placeOsmUrl, type Place } from '@/lib/places';
+import type { PoiCategory } from '@/types/transport';
 import type { PoiDetailSheetProps } from '@/types/ui-contracts';
 
 export const POI_CATEGORY_LABEL: Record<PoiCategory, string> = {
@@ -33,108 +31,92 @@ export const POI_CATEGORY_ICON: Record<PoiCategory, typeof HeartPulse> = {
   mall: ShoppingBag,
 };
 
-const NEARBY_RADIUS_M = 400;
+/** Lo que es el lugar (sobre el título) y su segunda línea. */
+type NearbyPlace = Exclude<Place, { source: 'airport' }>;
 
-function nearbyRoutes(poi: Poi): Array<{ route: Route; minDistance: number }> {
-  const matches: Array<{ route: Route; minDistance: number }> = [];
-  for (const r of ROUTES) {
-    let best = Infinity;
-    for (const p of r.path) {
-      const d = distanceMeters([poi.lat, poi.lng], [p[0], p[1]]);
-      if (d < best) best = d;
-      if (best <= 10) break;
+function describe(place: NearbyPlace): { Icon: typeof HeartPulse; eyebrow: string; detail: string | null } {
+  switch (place.source) {
+    case 'poi':
+      return {
+        Icon: POI_CATEGORY_ICON[place.poi.category],
+        eyebrow: `Centro de atracción · ${POI_CATEGORY_LABEL[place.poi.category]}`,
+        detail: null,
+      };
+    case 'health': {
+      const h = place.health;
+      const owner = `${h.public ? 'Público' : 'Privado'}${h.emergency ? ', con urgencia' : ''}`;
+      return {
+        Icon: HeartPulse,
+        eyebrow: `Salud · ${h.type}`,
+        detail: [owner, [h.address, h.commune].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      };
     }
-    if (best <= NEARBY_RADIUS_M) {
-      matches.push({ route: r, minDistance: best });
-    }
+    case 'school':
+      return { Icon: GraduationCap, eyebrow: `Educación · ${SCHOOL_KIND_LABEL.school}`, detail: officialSchoolDetail(place.school) };
+    case 'education':
+      return {
+        Icon: GraduationCap,
+        eyebrow: `Educación · ${SCHOOL_KIND_LABEL[place.education.kind]}`,
+        detail: osmSchoolDetail(place.education),
+      };
   }
-  matches.sort((a, b) => a.minDistance - b.minDistance);
-  return matches;
 }
 
-export function PoiDetailSheet({ chrome, poi, onFocus, onSelectRoute, onPlanFrom, onPlanTo }: PoiDetailSheetProps) {
-  // `ROUTES` se muta in-place al llegar el chunk de micros: sin la versión en
-  // las deps, la lista de recorridos cercanos se queda con lo del primer paint.
-  const routesVersion = useRoutesVersion();
-  const nearby = useMemo(() => {
-    void routesVersion;
-    return nearbyRoutes(poi);
-  }, [poi, routesVersion]);
-  const CategoryIcon = POI_CATEGORY_ICON[poi.category];
-  const osmUrl = `https://www.openstreetmap.org/${poi.osmType}/${poi.osmId}`;
+export function PoiDetailSheet({ placeId, ...props }: PoiDetailSheetProps) {
+  const { place, missing, failed, loaded } = usePlace(placeId);
+  const onFocus = useRef(props.onFocus);
+  onFocus.current = props.onFocus;
+  // Llegó por enlace sin su capa: el mapa no sabía dónde mirar hasta cargarlo.
+  useEffect(() => {
+    if (loaded && place) onFocus.current();
+  }, [loaded, place]);
+
+  if (!place) {
+    return (
+      <FloatingInfoPanel
+        chrome={props.chrome}
+        title={missing ? 'Lugar no encontrado' : failed ? 'No se pudo cargar el lugar' : 'Cargando lugar…'}
+      >
+        {missing && <Notice>Este lugar ya no está en los datos del visor.</Notice>}
+        {failed && <Notice>Revisa la conexión y vuelve a abrirlo.</Notice>}
+      </FloatingInfoPanel>
+    );
+  }
+  return place.source === 'airport' ? <AirportSheet {...props} /> : <PlaceSheet place={place} {...props} />;
+}
+
+function PlaceSheet({
+  chrome,
+  place,
+  onFocus,
+  onSelectStop,
+  onSelectRoute,
+  onPlanFrom,
+  onPlanTo,
+}: Omit<PoiDetailSheetProps, 'placeId'> & { place: NearbyPlace }) {
+  const { Icon, eyebrow, detail } = describe(place);
+  const osmUrl = placeOsmUrl(place);
 
   return (
     <FloatingInfoPanel
       chrome={chrome}
-      title={poi.name}
+      title={place.name}
       eyebrow={
         <>
-          <CategoryIcon className="size-3.5" />
-          <span>Centro de atracción · {POI_CATEGORY_LABEL[poi.category]}</span>
+          <Icon className="size-3.5" />
+          <span>{eyebrow}</span>
         </>
       }
-      description={
-        <span className="font-mono text-xs">
-          {poi.lat.toFixed(5)}, {poi.lng.toFixed(5)}
-        </span>
-      }
+      description={detail ?? undefined}
+      headerTools={osmUrl && <OsmLinkTool href={osmUrl} />}
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
-          <PlanHereButtons point={poi} place="este lugar" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={osmUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5" aria-hidden />
-              Ver en OSM
-              <span className="sr-only"> (abre en otra pestaña)</span>
-            </a>
-          </Button>
-        </div>
+        <SheetActions>
+          <PlanHereButtons point={place} place="este lugar" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
-      <div>
-        <SectionLabel aside={`${nearby.length} encontrados`}>
-          Recorridos a ≤{NEARBY_RADIUS_M} m
-        </SectionLabel>
-        {nearby.length === 0 ? (
-          <Notice>
-            Ningún recorrido del visor pasa a menos de {NEARBY_RADIUS_M} m. Se buscó en
-            todas las líneas, no solo en las que tienes en el mapa.
-          </Notice>
-        ) : (
-          <>
-            <List className="-mt-1">
-              {nearby.slice(0, 20).map(({ route, minDistance }) => {
-                const Icon = ROUTE_TYPES[route.type].Icon;
-                return (
-                  <ListRow key={route.id} onClick={() => onSelectRoute(route.id)}>
-                    <RouteBadge code={routePillCode(route)} color={route.color} />
-                    <ListRowText title={routeShortName(route)}>
-                      <Icon className="size-[11px] shrink-0" />
-                      {ROUTE_TYPES[route.type].short}
-                      <span aria-hidden>·</span>
-                      <span>{Math.round(minDistance)} m</span>
-                    </ListRowText>
-                  </ListRow>
-                );
-              })}
-            </List>
-            {nearby.length > 20 && (
-              <p className="pt-1 text-center text-[11px] text-muted-foreground">
-                + {nearby.length - 20} recorridos más
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      <Notice>
-        Cálculo de proximidad por vértice del trazado. No considera distancia caminable
-        ni accesibilidad peatonal, solo proximidad euclidiana al polyline.
-      </Notice>
+      <NearbyService point={place} onSelectStop={onSelectStop} onSelectRoute={onSelectRoute} />
     </FloatingInfoPanel>
   );
 }

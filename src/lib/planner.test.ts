@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { oppositeOnlySentence, planTrips, plannerPoolLabel } from '@/lib/planner';
+import { oppositeOnlySentence, planJourney, planTransfers, planTrips, plannerPoolLabel } from '@/lib/planner';
 import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
 
 // Una calle de oeste a este a la latitud -36,82: 0,004° de longitud son ~356 m.
@@ -133,5 +133,53 @@ describe('oppositeOnlySentence', () => {
   it('concuerda en número', () => {
     expect(oppositeOnlySentence(1)).toBe('1 recorrido pasa cerca, pero en el otro sentido');
     expect(oppositeOnlySentence(2)).toBe('2 recorridos pasan cerca, pero en el otro sentido');
+  });
+});
+
+// Una calle de sur a norte que cruza la de oeste a este en lngAt(3).
+const latAt = (i: number) => LAT + i * 0.0036;
+function northStops(prefix: string, lng: number, indexes: number[]): Stop[] {
+  return indexes.map((i) => ({ id: `${prefix}${i}`, name: `${prefix}${i}`, lat: latAt(i), lng }));
+}
+
+describe('planTransfers y planJourney', () => {
+  // Hacia el este por la calle de siempre; hacia el norte desde el cruce (100 m al este del paradero I3).
+  const eastbound = route('al-este', { directions: [direction(0, 'Este', outbound)] });
+  const northbound = route('al-norte', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
+  const a: [number, number] = [LAT, lngAt(0)];
+  const b: [number, number] = [latAt(4), lngAt(3) + 0.0011];
+
+  it('sin directo, combina dos micros: sube cerca de A, cambia a pie y baja cerca de B', () => {
+    expect(planTrips(a, b, [eastbound, northbound]).trips).toEqual([]);
+    const [only, ...rest] = planTransfers(a, b, [eastbound, northbound]);
+    expect(rest).toEqual([]);
+    expect(only.key).toBe('al-este#0>al-norte#0');
+    expect([only.first.board.id, only.first.alight.id, only.second.board.id, only.second.alight.id]).toEqual(['I0', 'I3', 'N0', 'N4']);
+    expect(only.transferMeters).toBeGreaterThan(90);
+    expect(only.transferMeters).toBeLessThan(110);
+    expect([only.first.stopsBetween, only.second.stopsBetween]).toEqual([3, 4]);
+  });
+
+  it('no cambia si el paradero de la otra queda a más de 250 m, ni de un recorrido al mismo', () => {
+    const farNorth = route('al-norte-lejos', { directions: [direction(0, 'Norte', northStops('F', lngAt(5) + 0.004, [0, 1, 2, 3, 4]))] });
+    expect(planTransfers(a, [latAt(4), lngAt(5) + 0.004], [eastbound, farNorth])).toEqual([]);
+    expect(planTransfers(a, b, [eastbound])).toEqual([]);
+  });
+
+  it('junta en una combinación las que suben, cambian y bajan en los mismos paraderos', () => {
+    const twin = route('al-norte-gemela', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
+    const transfers = planTransfers(a, b, [eastbound, northbound, twin]);
+    expect(transfers).toHaveLength(1);
+    expect(transfers[0].alsoSecond.map((r) => r.id)).toEqual(['al-norte-gemela']);
+    expect(transfers[0].alsoFirst).toEqual([]);
+  });
+
+  it('con un directo no busca más; sin él, ofrece caminar hasta 800 m y las combinaciones', () => {
+    expect(planJourney(east, west, [twoWay])).toEqual(planTrips(east, west, [twoWay]));
+    // B a ~600 m al norte del último paradero de la ida: a 400 m no sirve, a 800 m sí.
+    const plan = planJourney(a, [LAT + 0.0054, lngAt(5)], [eastbound, northbound]);
+    expect(plan.trips).toEqual([]);
+    expect(plan.wider?.map((t) => t.route.id)).toEqual(['al-este']);
+    expect(plan.transfers).toBeDefined();
   });
 });

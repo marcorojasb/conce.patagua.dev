@@ -1,13 +1,14 @@
 // Tarifas de cada red y cómo se pagan: la ficha del recorrido, el
 // planificador y "Tarjeta BusApp" leen de aquí.
 
+import { BIOTREN_ADULT_RANGE } from '@/lib/biotren-fares';
 import type { BusPaymentPhase } from '@/lib/bus-payment';
 import { isInterurban } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
 export type FareKind = 'adult' | 'senior' | 'student';
 
-/** Tarifa urbana desde el 23-feb-2025; el pago electrónico no la cambió. */
+/** Tarifa urbana desde el 23 feb 2025; el pago electrónico no la cambió. */
 export const URBAN_FARES: Record<FareKind, { label: string; amount: number }> = {
   adult: { label: 'Adulto', amount: 580 },
   senior: { label: 'Persona mayor', amount: 290 },
@@ -48,10 +49,10 @@ const BUSAPP_CHIP: Record<BusPaymentPhase, string> = {
 export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaymentPhase): Fare {
   if (route.type === 'biotren') {
     return {
-      value: '$420 – $850',
-      unit: 'CLP adulto, por zona',
+      value: `${formatClp(BIOTREN_ADULT_RANGE.min)} – ${formatClp(BIOTREN_ADULT_RANGE.max)}`,
+      unit: 'CLP adulto, por tramo',
       payment: 'Tarjeta Conecta',
-      note: 'Zonas Z1–Z10 vigentes desde el 2-ene-2026: el valor depende del tramo origen-destino. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
+      note: 'Tarifas vigentes desde el 2 ene 2026: se cobra según la zona de la estación donde se sube y la de la estación donde se baja (10 zonas). Abre una estación para ver el pasaje desde ahí a cada una de las otras. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
       busapp: false,
       validation: null,
     };
@@ -71,7 +72,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: '$780 – $830',
       unit: 'CLP adulto',
       payment: BUSAPP_CHIP[phase],
-      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana.',
+      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23 feb 2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana.',
       busapp: true,
       validation:
         phase === 'cash-only'
@@ -103,7 +104,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
     value: formatClp(URBAN_FARES.adult.amount),
     unit: 'CLP adulto',
     payment: BUSAPP_CHIP[phase],
-    note: `Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025: persona mayor ${formatClp(URBAN_FARES.senior.amount)} con su tarjeta, estudiante ${formatClp(URBAN_FARES.student.amount)} con TNE. El pago electrónico no la cambió.`,
+    note: `Tarifa urbana del Gran Concepción vigente desde el 23 feb 2025: persona mayor ${formatClp(URBAN_FARES.senior.amount)} con su tarjeta, estudiante ${formatClp(URBAN_FARES.student.amount)} con TNE. El pago electrónico no la cambió.`,
     busapp: true,
     validation: null,
   };

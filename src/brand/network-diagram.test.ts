@@ -7,6 +7,7 @@ import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
 import { networkDiagramParts } from '@/lib/network-diagram-edges';
 import { BRAND_COLORS } from './isotipo';
+import { POSTER_THEMES } from './network-diagram-files';
 import { DIAGRAM_MIN_TEXT, DIAGRAM_VIEWS, diagramFiles, networkDiagramScene, networkDiagramSvg, type DiagramBox, type DiagramView } from './network-diagram';
 import { WORDMARK_CONCE } from './wordmark';
 
@@ -30,10 +31,13 @@ describe('plano esquemático de la red: datos', () => {
     for (const name of [...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]) expect(BIOTREN_STATIONS[name], name).toBeDefined();
   });
 
-  it.each(VIEWS)('public/plano tiene el SVG de los datos de hoy: %s (si no: npm run diagram:build)', (view) => {
-    const file = readFileSync(join(process.cwd(), 'public', diagramFiles(view).svg), 'utf8');
-    expect(file).toBe(networkDiagramSvg(NETWORK_DIAGRAM, view) + '\n');
-  });
+  it.each(VIEWS.flatMap((view) => POSTER_THEMES.map((theme) => [view, theme] as const)))(
+    'public/plano tiene el SVG de los datos de hoy: %s, %s (si no: npm run diagram:build)',
+    (view, theme) => {
+      const file = readFileSync(join(process.cwd(), 'public', diagramFiles(view, theme).svg), 'utf8');
+      expect(file).toBe(networkDiagramSvg(NETWORK_DIAGRAM, view, theme) + '\n');
+    },
+  );
 });
 
 describe('planos por medio de transporte: cada uno muestra solo lo suyo', () => {
@@ -148,12 +152,17 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(DIAGRAM_MIN_TEXT);
   });
 
-  it('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa', () => {
-    const svg = networkDiagramSvg(NETWORK_DIAGRAM, view);
+  it.each(POSTER_THEMES)('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa (%s)', (theme) => {
+    const svg = networkDiagramSvg(NETWORK_DIAGRAM, view, theme);
     expect(svg).toContain('Visor ciudadano');
-    expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS oficial de la DTPR');
+    expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS de la app Transapp');
     expect(svg).toContain('OpenStreetMap');
     expect(svg).toContain(WORDMARK_CONCE.d);
     for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());
+  });
+
+  it('el oscuro es el mismo dibujo que el de papel, con otros colores', () => {
+    const shape = (svg: string) => svg.replace(/#[0-9a-f]{3,8}\b/gi, '#');
+    expect(shape(networkDiagramSvg(NETWORK_DIAGRAM, view, 'dark'))).toBe(shape(networkDiagramSvg(NETWORK_DIAGRAM, view)));
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
-import { bindMapTooltip, initMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
+import { bindMapTooltip, hideMapTooltip, initMapTooltip, moveMapTooltip, showMapTooltip } from '@/components/map/map-tooltip';
 import type { MapTooltipContent } from '@/components/map/tooltip-content';
 import { hitCanvas } from '@/components/map/canvas-hit';
 
@@ -102,6 +102,100 @@ describe('globo compartido con el dedo, sin nada que hacer', () => {
   });
 });
 
+describe('globo de una micro que cambia con un dedo apoyado encima', () => {
+  function micro() {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    initMapTooltip(map);
+    const content = (age: number): MapTooltipContent => ({ primary: '201 a Concepción', middle: { text: `GPS hace ${age} s` } });
+    showMapTooltip(map, [-36.82, -73.05], content(40), 'vehicle', { key: 'bus-1' });
+    const touch = (type: 'touchstart' | 'touchend', target: EventTarget) => {
+      const e = new Event(type, { bubbles: true });
+      Object.defineProperty(e, 'touches', { value: type === 'touchstart' ? [{}] : [] });
+      target.dispatchEvent(e);
+    };
+    const globe = () => container.querySelector('.map-tooltip')!;
+    return { map, container, content, touch, globe };
+  }
+
+  // Los touchmove van al nodo donde empezó el toque: fuera del documento no
+  // llegan al mapa y el arrastre que empezó sobre el globo se cortaba.
+  it('no rehace sus nodos hasta que el dedo se levanta', () => {
+    const { map, content, touch, globe } = micro();
+    const touched = globe().querySelector('.map-tooltip-middle-text')!;
+    touch('touchstart', touched);
+    moveMapTooltip(map, 'bus-1', [-36.821, -73.05], content(41));
+    expect(touched.isConnected).toBe(true);
+    expect(globe().textContent).toContain('GPS hace 40 s');
+    touch('touchend', touched);
+    expect(globe().textContent).toContain('GPS hace 41 s');
+  });
+
+  it('un toque fuera del globo no lo detiene, y cerrarlo con el dedo encima no lo deja trabado', () => {
+    const { map, container, content, touch, globe } = micro();
+    touch('touchstart', container);
+    moveMapTooltip(map, 'bus-1', [-36.821, -73.05], content(41));
+    expect(globe().textContent).toContain('GPS hace 41 s');
+    touch('touchstart', globe().firstElementChild!);
+    hideMapTooltip(map);
+    showMapTooltip(map, [-36.82, -73.05], content(42), 'vehicle', { key: 'bus-1' });
+    expect(globe().textContent).toContain('GPS hace 42 s');
+  });
+});
+
+describe('globo de una micro pedida desde la ficha del paradero', () => {
+  function fromSheet() {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const map = L.map(container).setView([-36.82, -73.05], 13);
+    cleanup.push(() => {
+      map.remove();
+      container.remove();
+    });
+    initMapTooltip(map);
+    const pointer = () => {
+      const e = new Event('pointerdown', { bubbles: true });
+      Object.defineProperty(e, 'pointerType', { value: 'touch' });
+      container.dispatchEvent(e);
+    };
+    const globe = () => container.querySelector('.map-tooltip-wrap')?.textContent ?? null;
+    return { map, pointer, globe };
+  }
+  const bus = (code: string): MapTooltipContent => ({ primary: `${code} a Lomas-Mall`, middle: { text: 'GPS hace 10 s' } });
+
+  // El toque fue en la ficha, no en el mapa: sin `touch` el globo seguiría las
+  // reglas del mouse y el clic de ese toque no lo dejaría abierto.
+  it('con el dedo queda abierto hasta tocar otro lugar del mapa, y avisa al cerrarse', () => {
+    const { map, pointer, globe } = fromSheet();
+    const closed = vi.fn();
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74', touch: true, onClose: closed });
+    expect(document.querySelector('.map-tooltip-wrap')!.classList.contains('is-tappable')).toBe(true);
+    // Volver a abrir el globo de la misma micro (tocándola en el mapa) no lo cuenta como cierre.
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74' });
+    expect(closed).not.toHaveBeenCalled();
+    pointer();
+    map.fire('preclick', { latlng: L.latLng(-36.83, -73.06) });
+    expect(globe()).toBeNull();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('pasar a otra micro también cierra el de la pedida', () => {
+    const { map, globe } = fromSheet();
+    const closed = vi.fn();
+    showMapTooltip(map, [-36.82, -73.05], bus('44A'), 'vehicle', { key: '44A:I#RTZZ74', touch: false, onClose: closed });
+    showMapTooltip(map, [-36.82, -73.05], bus('401'), 'vehicle', { key: '401:R#ABCD12' });
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(globe()).toContain('401');
+    hideMapTooltip(map);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('globo compartido con el mouse', () => {
   it('se abre al pasar y se cierra al salir', () => {
     const { layer, globe } = setup();
@@ -198,6 +292,15 @@ describe('contenido del globo, por filas', () => {
     expect((rows[1] as HTMLElement).dataset.tone).toBe('live');
     expect(text(rows[1])).toBe('GPS hace 50 s · estimada ~1,1 km más adelante');
     expect(text(rows[2])).toBe('Patente TLWX98');
+  });
+
+  it('paradero: las insignias de sus líneas en una fila y «+N» pasadas seis', () => {
+    const lines = ['10A', '11Q', '30Q', '62H', '70F', '72K', '80B', '90X'].map((code) => ({ code, color: '#0f766e' }));
+    const el = show({ mark: { kind: 'pictogram', id: 'paradero' }, primary: 'Av. Collao esq Chiloé', lines, secondary: 'Paradero · ver llegadas' });
+    const rows = [...el.children];
+    expect(rows.map((r) => r.className)).toEqual(['map-tooltip-primary', 'map-tooltip-lines', 'map-tooltip-secondary']);
+    expect(rows[1].querySelectorAll('.map-tooltip-badge')).toHaveLength(6);
+    expect(text(rows[1])).toBe('10A 11Q 30Q 62H 70F 72K +2');
   });
 
   it('los nombres van como texto, nunca como HTML', () => {

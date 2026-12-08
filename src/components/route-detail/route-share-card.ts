@@ -7,11 +7,11 @@
 // mapa la suma el diálogo, que se carga aparte.
 
 import { SHARE_TAGLINE, type LineShareCard } from '@/brand/share-card';
-import { FEED_PROGRAM_DATE } from '@/components/route-detail/data-notes';
+import { routeTraceSource } from '@/data/bus-feeds';
 import { formatKm, routeDirections } from '@/components/route-detail/schedule-data';
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
-import { routeCodeKey, routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeCodeKey, routeLiveryName, routePillCode, routeShortName } from '@/lib/route-labels';
 import { pillRouteColor } from '@/lib/route-colors';
 import type { Route } from '@/types/transport';
 
@@ -21,7 +21,7 @@ export const SHARE_SITE = 'conce.patagua.dev';
 export function traceSource(route: Route): string {
   if (route.type === 'biotren') return 'itinerario de EFE y OpenStreetMap';
   if (route.id.startsWith('gtfs-route-')) {
-    return FEED_PROGRAM_DATE ? `GTFS de la DTPR del ${FEED_PROGRAM_DATE}` : 'GTFS de la DTPR';
+    return routeTraceSource(route);
   }
   return 'OpenStreetMap y descripción oficial del servicio';
 }
@@ -34,8 +34,8 @@ export function traceSource(route: Route): string {
 function fareSource(route: Route): string {
   if (route.type === 'biotren') return 'tarifa de EFE por zona';
   if (route.network === 'Interurbano Santa Juana') return 'tarifa licitada (DTPR ELC0007)';
-  if (route.network === 'Interurbano Tomé') return 'tarifa del reajuste del 23-02-2025';
-  return 'tarifa urbana del 23-02-2025';
+  if (route.network === 'Interurbano Tomé') return 'tarifa reajustada el 23 feb 2025';
+  return 'tarifa urbana del 23 feb 2025';
 }
 
 export function routeShareCard(route: Route, now: Date): LineShareCard {
@@ -51,7 +51,7 @@ export function routeShareCard(route: Route, now: Date): LineShareCard {
   if (drawn && drawn.km > 0) facts.push({ label: 'Largo', value: formatKm(drawn.km) });
   return {
     kind: 'linea',
-    line: { code: routePillCode(route), color: pillRouteColor(route.color, 'light') },
+    line: { code: routePillCode(route), color: pillRouteColor(route.color, 'light'), livery: routeLiveryName(route) },
     name: routeShortName(route),
     directions: directions.slice(0, 2).map((d) => ({ code: d.code, headsign: d.destination })),
     path: path.length > 1 ? path : undefined,
@@ -81,7 +81,12 @@ export function routeLinkPreview(route: Route, now: Date): RouteLinkPreview {
   const full = routeShareCard(route, now);
   // La imagen no dibuja las cifras: si hay trazado, cita solo lo que muestra.
   const card = full.path ? { ...full, source: `${traceSource(route)}.` } : full;
-  const title = `${route.type === 'biotren' ? 'Biotrén' : 'Línea'} ${card.line.code} · ${card.name}`;
+  // Como se conoce la línea, con el nombre que lleva pintado: «Línea 22 San Pedro · …» (el Biotrén ya lo dice delante).
+  const livery = card.line.livery?.join(' ');
+  const title =
+    route.type === 'biotren'
+      ? `Biotrén ${card.line.code} · ${card.name}`
+      : `Línea ${card.line.code}${livery ? ` ${livery}` : ''} · ${card.name}`;
   const sameCode = card.directions.every((d) => d.code === card.line.code);
   const directions = sameCode
     ? card.directions.map((d, i) => `${i === 0 ? 'Hacia' : 'hacia'} ${d.headsign}`).join(' y ')

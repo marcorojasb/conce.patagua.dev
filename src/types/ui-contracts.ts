@@ -16,7 +16,6 @@ import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
-  Poi,
   Route,
   StopWithRoutes,
   Terminal,
@@ -40,7 +39,8 @@ export type Selection =
   | { kind: 'rural'; id: string };
 
 export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
-export type PanelId = ToolId | 'sources';
+/** `notices`: la ficha de avisos de servicio (desvíos), que abre el chip del mapa. */
+export type PanelId = ToolId | 'sources' | 'notices';
 
 /** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
 export type MicrosMode = 'schedule' | 'gps' | 'off';
@@ -80,7 +80,7 @@ export interface MapLayersState {
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
 export interface ViewPrefs {
-  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null = conjunto por defecto. */
+  /** Códigos de recorrido ("30QE", "L1") en orden de agregado; null (sin `lineas=`) = ninguna. */
   lines: string[] | null;
   onlyOperating: boolean;
   micros: MicrosMode;
@@ -124,8 +124,16 @@ export interface FloatingInfoPanelProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
-  /** Íconos secundarios (wiki, reportar) arriba a la derecha, antes de la "×"; se ocultan con la hoja asomada. */
+  /**
+   * Íconos secundarios (favorito, Compartir, wiki, Reportar) arriba a la derecha,
+   * antes de la "×"; se ocultan con la hoja asomada. Usan `SHEET_TOOL`.
+   */
   headerTools?: ReactNode;
+  /**
+   * Qué hay en la primera línea del eyebrow: texto (16 px, por defecto) o la
+   * insignia de una línea (30 px). Los íconos se centran en esa línea.
+   */
+  eyebrowLine?: 'text' | 'badge';
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -213,7 +221,17 @@ export const VEHICLE_STYLE = {
 
 // ── Mapa (dueño: B; lo usa A) ──────────────────────────────────────────────
 
-export type LoadableLayer = 'coverage' | 'cycleways' | 'greenspace' | 'schools' | 'health' | 'recharge' | 'future' | 'speeds' | 'rural';
+export type LoadableLayer =
+  | 'coverage'
+  | 'cycleways'
+  | 'greenspace'
+  | 'schools'
+  | 'health'
+  | 'recharge'
+  | 'future'
+  | 'speeds'
+  | 'rural'
+  | 'corridors';
 
 export type MapTarget =
   | { kind: 'route'; id: string }
@@ -357,7 +375,7 @@ export interface MapNotice {
 export interface MapHintsProps {
   /** Chip "Operando ahora · N ocultas · Quitar"; null sin el filtro. */
   operatingFilter: { hiddenCount: number; onClear: () => void } | null;
-  /** Capa de paraderos encendida: el chip se ve solo bajo zoom 14 (lo lee de map-viewport). */
+  /** Capa de paraderos encendida a mano en Capas: el chip se ve solo bajo zoom 14 (lo lee de map-viewport). */
   paraderosZoom: { onZoomIn: () => void } | null;
   pick: { target: 'a' | 'b'; onCancel: () => void } | null;
   /** Puntos A/B del planificador en el mapa con el planificador cerrado: "Ver" o "Quitar". */
@@ -403,13 +421,14 @@ export interface SidebarProps {
   visibleRouteIds: readonly string[];
   /** De las visibles, las que "Operando ahora" saca del mapa. */
   hiddenByFilter: ReadonlySet<string>;
-  isDefaultLines: boolean;
   onToggleVisible: (id: string) => void;
   onSetVisible: (ids: readonly string[], visible: boolean) => void;
-  onRestoreDefault: () => void;
   onClearAll: () => void;
+  /** «Quitar todos» de Favoritos (con Deshacer). */
+  onClearFavorites: () => void;
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
+  onSelectStop: (id: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;
@@ -437,7 +456,7 @@ export interface RouteDetailSheetProps {
   /** null = ambos sentidos (así se dibuja). */
   directionId: DirectionId | null;
   onDirectionChange: (directionId: DirectionId | null) => void;
-  /** Chapa "No está en tu mapa · Agregar" / "Fuera de horario". */
+  /** Botón «Agregar al mapa» / «Quitar del mapa» y chip «Fuera de horario ahora» si el filtro la oculta. */
   membership: { onMap: boolean; hiddenByFilter: boolean; onAdd: () => void; onRemove: () => void };
   onFocusRoute: () => void;
   onSelectStop: (id: string) => void;
@@ -450,8 +469,8 @@ export interface StopDetailSheetProps {
   stop: StopWithRoutes;
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
-  /** "Ver en el mapa con GPS en vivo": pasa el mapa a modo GPS. */
-  onShowGpsOnMap: () => void;
+  /** Pestañas «Horario» / «GPS en vivo» de la ficha: cambian el modo de las micros en el mapa. */
+  onMicrosChange: (mode: 'schedule' | 'gps') => void;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   /** "Al frente": abre el paradero del sentido contrario. */
   onSelectStop: (id: string) => void;
@@ -464,6 +483,9 @@ export interface TerminalDetailSheetProps {
   chrome: SurfaceChrome;
   terminal: Terminal;
   onFocus: () => void;
+  /** Paraderos y recorridos cerca, como en la ficha de un lugar. */
+  onSelectStop: (id: string) => void;
+  onSelectRoute: (id: string) => void;
   /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con la terminal como A o B. */
   onPlanFrom: (point: LatLng) => void;
   onPlanTo: (point: LatLng) => void;
@@ -471,8 +493,10 @@ export interface TerminalDetailSheetProps {
 
 export interface PoiDetailSheetProps {
   chrome: SurfaceChrome;
-  poi: Poi;
+  /** Centro de atracción o establecimiento de Salud o Educación (src/lib/places.ts). */
+  placeId: string;
   onFocus: () => void;
+  onSelectStop: (id: string) => void;
   onSelectRoute: (id: string) => void;
   /** «Salir desde aquí» / «Ir hasta aquí»: abre el planificador con el lugar como A o B. */
   onPlanFrom: (point: LatLng) => void;
@@ -483,6 +507,11 @@ export interface CorridorDetailSheetProps {
   chrome: SurfaceChrome;
   corridorId: string;
   onFocus: () => void;
+  /** Falló el trazado en el mapa: la ficha lo dice y ofrece reintentar. */
+  traceError: boolean;
+  onRetryTrace: () => void;
+  /** Abre la ficha de un bus rural subsidiado que también llega al pueblo. */
+  onSelectRural: (code: string) => void;
 }
 
 export interface FutureProjectSheetProps {

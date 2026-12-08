@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-cuerpo leading-5 font-medium transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -15,7 +15,7 @@ export const buttonVariants = cva(
       size: {
         // Móvil: todo objetivo táctil mide ≥ 40 px; escritorio conserva 32–36 px.
         default: 'h-10 px-4 py-2 md:h-9',
-        sm: 'h-10 rounded-md px-3 text-xs md:h-8',
+        sm: 'h-10 rounded-md px-3 text-detalle leading-4 md:h-8',
         lg: 'h-10 rounded-md px-6',
         icon: 'size-10 md:size-9',
         iconSm: 'size-10 md:size-8',

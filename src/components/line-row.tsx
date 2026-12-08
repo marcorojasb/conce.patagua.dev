@@ -4,11 +4,12 @@
 // o lo que la fila necesite. La misma en la ficha del paradero, la del
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
-import { ListRow, ListRowText } from '@/components/ui/list';
+import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
+import type { LiveryName } from '@/lib/route-labels';
 
 export interface LineIdentity {
   /** Lo que se lee en la insignia: routePillCode para la línea, directionCode para un sentido. */
@@ -18,12 +19,28 @@ export interface LineIdentity {
   destination?: string;
   /** Sin sentido: el nombre corto del recorrido (routeShortName). */
   name?: string;
+  /** El sentido termina en este paradero: «termina aquí», en gris. */
+  ends?: boolean;
+  /** El nombre de la línea al lado del código, como en la micro (routeLiveryName: «San / Remo»). */
+  livery?: LiveryName | readonly [];
 }
 
 /** Minutos para que llegue: en vivo (GPS) o estimada por la fuente sin GPS. */
 export interface LineArrival {
   minutes: number;
   live: boolean;
+  /** Con GPS, pero de un dato viejo: sin el verde (y sin «~», que es «sin GPS»). */
+  stale?: boolean;
+  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32»). */
+  label?: string;
+}
+
+/** Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre. */
+function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>): ReactNode {
+  if (ends) return <span className="min-w-0 truncate font-normal text-muted-foreground">termina aquí</span>;
+  if (destination != null) return <ToDestination destination={destination} />;
+  if (name != null) return <span className="min-w-0 truncate">{name}</span>;
+  return null;
 }
 
 /**
@@ -37,17 +54,14 @@ export function LineLabel({
   color,
   destination,
   name,
+  ends,
+  livery,
   size = 'md',
   className,
 }: LineIdentity & { size?: 'sm' | 'md'; className?: string }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} size={size} />{' '}
-      {destination != null ? (
-        <ToDestination destination={destination} />
-      ) : (
-        name != null && <span className="min-w-0 truncate">{name}</span>
-      )}
+      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends })}
     </span>
   );
 }
@@ -56,40 +70,188 @@ export function LineLabel({
  * Minutos de una llegada, alineados a la derecha. En vivo van en verde; sin
  * GPS, con «~» delante: la diferencia no queda solo en el color.
  */
-export function ArrivalTime({ minutes, live, className }: LineArrival & { className?: string }) {
-  const text = minutes <= 0 ? 'llegando' : `${minutes} min`;
+export function ArrivalTime({ minutes, live, stale, label, className }: LineArrival & { className?: string }) {
+  const green = live && !stale && label == null;
+  const estimate = !live && label == null;
   return (
     <span
-      className={cn('shrink-0 text-right font-semibold tabular-nums', live ? 'text-live' : 'text-foreground', className)}
-      title={live ? 'En vivo, con GPS' : 'Estimada por la fuente, sin GPS'}
+      className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}
+      title={label != null ? 'Espera en la cabecera' : live ? (stale ? 'Con GPS, dato viejo' : 'En vivo, con GPS') : 'Estimada por la fuente, sin GPS'}
     >
-      {!live && <span aria-hidden>~</span>}
-      {text}
-      <span className="sr-only">{live ? ', en vivo' : ', estimada sin GPS'}</span>
+      {estimate && <span aria-hidden>~</span>}
+      {/* Con un dato viejo no se sabe si llega o ya pasó: «debía llegar», no «llegando». */}
+      {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
+      {label == null && <span className="sr-only">{live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}</span>}
     </span>
   );
 }
 
-interface LineRowProps extends LineIdentity {
+interface LineRowContentProps extends LineIdentity {
   /** Segunda línea, a 12 px y en gris: tipo, operador, distancia, fuente. */
   detail?: ReactNode;
+  /** Símbolos de la micro (acceso universal, eléctrica): tras el sentido o, en una fila con hora, junto a la hora. */
+  marks?: ReactNode;
+  /** Minutos de una llegada (en vivo o estimada por la fuente): la fila es una fila con hora. */
   arrival?: LineArrival;
-  /** A la derecha, si no es una llegada: una hora, un estado o el chevron. */
+  /**
+   * La insignia chica, solo el código: en una tarjeta sobre el mapa (Cerca de
+   * ti), donde cada llegada va en un renglón.
+   */
+  badgeSize?: 'sm';
+  /** Una hora que no es una llegada («11:40», «cada ~5 min»): también hace de la fila una fila con hora. */
+  time?: ReactNode;
+  /**
+   * En una fila con hora, lo que sigue a la hora, bajo ella y a la derecha
+   * del detalle: «luego 8 y 15 min», «en 12 min».
+   */
+  timeNote?: ReactNode;
+  /** A la derecha, si no es una hora: un estado o el chevron. */
   trailing?: ReactNode;
-  onClick?: () => void;
+  /**
+   * El nombre corto (o «a destino») en hasta dos renglones parejos en vez de
+   * cortado: en la barra de recorridos, donde el final es lo que distingue la fila.
+   */
+  wrapName?: boolean;
+}
+
+/**
+ * Lo de adentro de una fila de línea, sin el contenedor: para un botón que
+ * no es una ListRow (el viaje del planificador, que despliega su pase).
+ */
+export function LineRowContent(props: LineRowContentProps) {
+  if (props.arrival != null || props.time != null) return <TimedLineRowContent {...props} />;
+  const { code, color, destination, name, ends, livery, detail, marks, trailing, wrapName } = props;
+  // wrapName: hasta dos renglones en vez de cortar con «…» (la barra, con insignias con nombre).
+  const wraps = wrapName && !ends && (name != null || destination != null);
+  const title = !wraps ? (
+    lineTitle({ destination, name, ends })
+  ) : destination != null ? (
+    <>
+      <span className="to-word">a</span>{'\u00a0'}
+      {destination}
+    </>
+  ) : (
+    name
+  );
+  return (
+    <>
+      <RouteBadge code={code} color={color} livery={livery} />{' '}
+      <ListRowText
+        wrap={wraps}
+        title={
+          marks ? (
+            <span className="flex min-w-0 items-center gap-1.5">
+              {title}
+              {marks}
+            </span>
+          ) : (
+            title
+          )
+        }
+      >
+        {detail}
+      </ListRowText>
+      {/* Lo de la derecha en una sola pieza: en una lista de filas de línea es la tercera columna. */}
+      {trailing && <span className="flex shrink-0 items-center justify-end gap-2">{trailing}</span>}
+    </>
+  );
+}
+
+/**
+ * Fila con hora (llegadas en vivo, próximas pasadas, últimas de hoy), en dos
+ * pisos. Arriba, lo que se busca de un vistazo: la insignia, «a destino» y la
+ * hora. Abajo, a todo el ancho de la fila, el detalle (distancia, patente, de
+ * dónde sale) y, a la derecha, lo que sigue a la hora («luego 8 y 15 min»).
+ * Con la insignia con nombre (hasta 8,5 rem) en una ficha de ~21 rem, una
+ * tercera columna con todo eso dejaba al destino y al detalle en ~5 rem y los
+ * partía en cuatro o cinco renglones.
+ */
+function TimedLineRowContent({ code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, badgeSize }: LineRowContentProps) {
+  return (
+    <>
+      {badgeSize === 'sm' ? <RouteBadge code={code} color={color} size="sm" className="self-center" /> : <RouteBadge code={code} color={color} livery={livery} />}{' '}
+      {/* El destino puede ocupar dos renglones antes de cortarse: en una fila con hora es lo que más se lee. */}
+      <div className="min-w-0 text-cuerpo font-medium leading-5">
+        <span className="line-clamp-2 break-words">
+          {ends ? (
+            <span className="font-normal text-muted-foreground">termina aquí</span>
+          ) : destination != null ? (
+            <>
+              {/* Sin espacio que corte: la «a» no queda sola al final del renglón. */}
+              <span className="to-word">a</span>
+              {'\u00a0'}
+              {destination}
+            </>
+          ) : (
+            name
+          )}
+        </span>
+      </div>
+      {/* Los símbolos son de esa micro, no de la línea: junto a su hora, como en «luego 9 ♿ y 30 min», Cerca de ti y la isla. */}
+      <span className="flex shrink-0 items-center justify-end gap-1.5 text-right">
+        {marks}
+        {detail == null && timeNote != null ? (
+          // Sin detalle no hay piso de abajo: lo que sigue a la hora va justo bajo ella.
+          <span className="flex flex-col items-end">
+            {arrival ? <ArrivalTime {...arrival} className="text-destacado" /> : time}
+            <span className={TIME_NOTE}>{timeNote}</span>
+          </span>
+        ) : arrival ? (
+          <ArrivalTime {...arrival} className="text-destacado" />
+        ) : (
+          time
+        )}
+      </span>
+      {detail != null && (
+        <div className={TIMED_ROW_BELOW} data-row-below>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">{detail}</span>
+          {timeNote != null && <span className="ml-auto text-right">{timeNote}</span>}
+        </div>
+      )}
+    </>
+  );
+}
+
+const TIME_NOTE = 'text-detalle leading-4 tabular-nums text-muted-foreground';
+
+/** El piso de abajo de una fila con hora: el detalle y, si no cabe junto a él, lo que sigue a la hora en su propio renglón. */
+const TIMED_ROW_BELOW =
+  'col-span-full mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-detalle leading-4 tabular-nums text-muted-foreground';
+
+interface LineRowProps extends LineRowContentProps {
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
 }
 
-/** Fila de una List: botón con onClick, contenido sin él (ListRow). */
-export function LineRow({ code, color, destination, name, detail, arrival, trailing, onClick, className, ...data }: LineRowProps) {
-  const title =
-    destination != null ? <ToDestination destination={destination} /> : name != null ? name : null;
+/**
+ * Una fila con hora fuera de una lista de filas de línea (List sin `lines`)
+ * arma su propia grilla de tres columnas; dentro de una, toma las de la lista.
+ */
+const TIMED_ROW = 'grid grid-cols-[max-content_minmax(0,1fr)_auto] gap-x-2';
+
+/** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
+export function LineRow({ onClick, className, ...props }: LineRowProps) {
+  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, wrapName, badgeSize, ...data } = props;
+  const inLineList = useInLineList();
+  const timed = arrival != null || time != null;
   return (
-    <ListRow onClick={onClick} className={className} {...data}>
-      <RouteBadge code={code} color={color} />{' '}
-      <ListRowText title={title}>{detail}</ListRowText>
-      {arrival && <ArrivalTime {...arrival} className="text-[15px]" />}
-      {trailing}
+    <ListRow onClick={onClick} className={cn(timed && !inLineList && TIMED_ROW, className)} {...data}>
+      <LineRowContent
+        code={code}
+        color={color}
+        destination={destination}
+        name={name}
+        ends={ends}
+        livery={livery}
+        detail={detail}
+        marks={marks}
+        arrival={arrival}
+        time={time}
+        timeNote={timeNote}
+        trailing={trailing}
+        wrapName={wrapName}
+        badgeSize={badgeSize}
+      />
     </ListRow>
   );
 }

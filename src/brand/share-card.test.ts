@@ -87,9 +87,14 @@ const NOTICE: NoticeShareCard = {
   source: 'datos de ejemplo',
 };
 
+/** La misma línea con el nombre que lleva pintado (routeLiveryName), al lado del código. */
+const NAMED_LINE: LineShareCard = { ...LINE, line: { ...LINE.line, livery: ['Expresos', 'Chiguayante'] } };
+
 const CASES: Array<[string, ShareCard, ShareFormat]> = [
   ['línea, publicación', LINE, 'feed'],
   ['línea, historia', LINE, 'historia'],
+  ['línea con nombre, publicación', NAMED_LINE, 'feed'],
+  ['línea con nombre, historia', NAMED_LINE, 'historia'],
   ['aviso, publicación', NOTICE, 'feed'],
   ['aviso, historia', NOTICE, 'historia'],
 ];
@@ -225,13 +230,33 @@ describe('vista previa del enlace', () => {
       const { ctx, texts } = fakeCtx();
       paintLinkPreview(ctx, { ...LINE, name: 'Nombre muy largo '.repeat(10), source });
       const code = texts.find((t) => t.text === 'EJ');
-      const name = texts.filter((t) => t.size === 42);
+      const name = texts.filter((t) => t.size === 40);
       expect(name.length, source).toBeGreaterThanOrEqual(2);
       expect(name.at(-1)?.text.endsWith('…')).toBe(true);
-      expect(name[0].y).toBeGreaterThan((code?.y ?? 0) + (code?.size ?? 0));
+      // El código se dibuja sobre su línea de base: el nombre empieza debajo.
+      expect(name[0].y).toBeGreaterThan(code?.y ?? 0);
       const sourceTop = texts.find((t) => t.text.startsWith('Fuente: '))?.y ?? 0;
-      expect((name.at(-1)?.y ?? 0) + 42).toBeLessThan(sourceTop - 24);
+      expect((name.at(-1)?.y ?? 0) + 40).toBeLessThan(sourceTop - 24);
     }
+  });
+
+  it('con el nombre de la línea: va al lado del código, en sus renglones, y el del recorrido sigue cabiendo en dos', () => {
+    // Fuente en dos renglones: el bloque de la línea queda en su alto más bajo.
+    const { ctx, texts } = fakeCtx();
+    paintLinkPreview(ctx, { ...NAMED_LINE, name: 'Los Fresnos ↔ Candelaria de ejemplo', source: 'una fuente larga '.repeat(6) });
+    const code = texts.find((t) => t.text === 'EJ');
+    const livery = ['Expresos', 'Chiguayante'].map((l) => texts.find((t) => t.text === l));
+    const name = texts.filter((t) => t.size === 40 && !livery.includes(t));
+    for (const l of livery) {
+      expect(l?.size).toBeGreaterThanOrEqual(SHARE_MIN_TEXT);
+      expect(l?.x).toBeGreaterThan(code?.x ?? 0);
+    }
+    // Los dos renglones, uno bajo el otro, a la altura del código (líneas de base).
+    expect(livery[1]?.y).toBeGreaterThan(livery[0]?.y ?? 0);
+    expect(livery[0]?.y).toBeLessThan(code?.y ?? 0);
+    expect(livery[1]?.y).toBeGreaterThanOrEqual((code?.y ?? 0) - 1);
+    expect(name.map((t) => t.text)).toEqual(['Los Fresnos ↔', 'Candelaria de ejemplo']);
+    expect(name[0].y).toBeGreaterThan(code?.y ?? 0);
   });
 
   it('sin fuente no dibuja', () => {

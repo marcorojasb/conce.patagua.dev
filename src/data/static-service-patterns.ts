@@ -49,7 +49,7 @@ const SUNDAY: StaticServiceDay[] = ['sunday'];
 // Solo entran corridas de cabecera a cabecera: la simulación interpola cada
 // viaje sobre el trazado completo, así que los servicios cortos de lunes a
 // viernes quedan fuera y se nombran en la nota de cada patrón.
-export const EFE_VALID_FROM = '15-07-2026';
+export const EFE_VALID_FROM = '15 jul 2026';
 const EFE_UPLOADS = 'https://www.efe.cl/wp-content/uploads/2026/07/';
 
 type EfeRun = readonly [departure: string, arrival: string];
@@ -354,3 +354,30 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
 // Los interurbanos 201/401/411/421 tuvieron aquí ventanas comunitarias
 // estimadas; ahora salen del GTFS oficial DTPR con horarios viaje a viaje.
 export const STATIC_SERVICE_PATTERNS: StaticServicePattern[] = BIOTREN_PATTERNS;
+
+/**
+ * El Biotrén en un festivo (CHILE_HOLIDAYS). El itinerario de EFE no lo dice,
+ * pero EFE Sur lo avisa cada feriado: «sus trenes no tienen recorrido durante
+ * los días feriado» (BioBioChile, 17-09-2025): la L2 no corre y en la L1 solo
+ * salen los Tren Laja–Talcahuano (Sabes.cl, 13-09-2024, con las salidas desde
+ * el Mercado de Talcahuano a las 08:30, 12:30, 16:01 y 20:01: justo las filas
+ * «Sáb/Dom» del domingo). Así que la L1 corre como el domingo y la L2 no corre.
+ */
+export const BIOTREN_HOLIDAY: Readonly<Record<string, 'sunday' | 'none'>> = {
+  'bt-l1': 'sunday',
+  'bt-l2': 'none',
+};
+
+/**
+ * El patrón corre ese tipo de día; en un festivo, según BIOTREN_HOLIDAY (en la
+ * L1, solo el del domingo; en la L2, ninguno). Sin regla, va por su día.
+ */
+export function staticPatternRuns(
+  pattern: Pick<StaticServicePattern, 'routeId' | 'days'>,
+  day: StaticServiceDay,
+  holiday: boolean,
+): boolean {
+  const rule = holiday ? BIOTREN_HOLIDAY[pattern.routeId] : undefined;
+  if (rule) return rule === 'sunday' && pattern.days.includes('sunday');
+  return pattern.days.includes(day);
+}

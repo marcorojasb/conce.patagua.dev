@@ -57,11 +57,11 @@ export function useWelcomeCard(): { visible: boolean; requested: boolean; hide: 
 
 /**
  * Tarjeta de inicio: dice qué se puede hacer en vez de describir el proyecto.
- * Las llegadas en vivo solo aparecen en paraderos GTFS, que no se ven en la
- * vista por defecto (Biotrén + interurbanos), así que hay un atajo directo.
- * En el teléfono queda lo justo (cómo abrir una ficha y las dos acciones)
- * para no tapar más de un tercio del mapa; el resto y las cifras (en mono,
- * como en el diseño original) desde `sm`.
+ * Las llegadas en vivo solo aparecen en paraderos GTFS y el visor abre sin
+ * líneas, así que hay un atajo directo a los paraderos.
+ * En el teléfono queda lo justo (cómo abrir una ficha, las dos acciones y qué
+ * son las micros de Horario) para no tapar más de un tercio del mapa; el resto
+ * y las cifras (en mono, como en el diseño original) desde `sm`.
  */
 export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
   const dismiss = () => {
@@ -75,11 +75,11 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* En el teléfono el rótulo queda para lectores de pantalla y arriba va qué hacer. */}
-          <h2 className="text-[12px] font-semibold text-foreground max-sm:sr-only">
+          <h2 className="text-detalle font-semibold text-foreground max-sm:sr-only">
             Concepción · Biobío
           </h2>
-          <p className="text-[13px] leading-snug sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</p>
-          <p className="mt-1 hidden text-[13px] leading-snug sm:block">
+          <p className="text-cuerpo leading-snug sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</p>
+          <p className="mt-1 hidden text-cuerpo leading-snug sm:block">
             Micros, Biotrén y paraderos del Gran Concepción, con llegadas en vivo.
           </p>
         </div>
@@ -96,27 +96,29 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
       </div>
 
       <div className="mt-2 grid gap-1.5 sm:mt-2.5">
-        <Button type="button" variant="outline" size="sm" className="justify-start gap-2" onClick={onSearch}>
-          <Search className="size-3.5" />
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onSearch}>
+          <Search className="size-3.5 shrink-0" />
           Buscar recorrido o paradero
           <span className="ml-auto hidden items-center gap-0.5 md:flex">
             <Kbd>{SEARCH_MODIFIER_KEY}</Kbd>
             <Kbd>K</Kbd>
           </span>
         </Button>
-        <Button type="button" variant="outline" size="sm" className="justify-start gap-2" onClick={onShowStops}>
-          <Pictogram kind="en-vivo" className="size-3.5 text-live" />
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onShowStops}>
+          <Pictogram kind="en-vivo" className="size-3.5 shrink-0 text-live" />
           Ver paraderos y llegadas en vivo
         </Button>
       </div>
 
-      <ul className="mt-2.5 hidden space-y-1 text-[12px] leading-snug text-muted-foreground sm:block">
-        <li>Toca una línea, un paradero o una micro para ver su ficha.</li>
-        <li>
+      {/* En el teléfono solo la de Horario y GPS: sin ella, las ~140 micros estimadas
+          del mapa de entrada se leían como micros con GPS (estudio de usuarios, 7-dic-2026). */}
+      <ul className="mt-2 space-y-1 text-detalle leading-snug text-muted-foreground sm:mt-2.5">
+        <li className="max-sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</li>
+        <li data-welcome-micros>
           Arriba eliges las micros: <span className="text-foreground">Horario</span> las estima;{' '}
           <span className="text-foreground">GPS en vivo</span> muestra solo las que transmiten.
         </li>
-        <li>Atrás deshace el último paso.</li>
+        <li className="max-sm:hidden">Atrás deshace el último paso.</li>
       </ul>
 
       <div className="mt-2.5 hidden grid-cols-2 gap-1.5 sm:grid">

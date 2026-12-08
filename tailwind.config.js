@@ -9,9 +9,22 @@ export default {
   },
   theme: {
     extend: {
+      // Escala de letras del visor (src/lib/type-scale.ts; el manual la explica y
+      // type-scale.test.ts falla si aparece otro tamaño). Solo el tamaño: la
+      // interlínea la pone cada uso (leading-*).
+      fontSize: {
+        nota: '11px',
+        detalle: '12px',
+        cuerpo: '13px',
+        destacado: '15px',
+        titulo: '18px',
+        insignia: '22px',
+      },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        // Solo el nombre de la línea en la insignia (RouteBadge).
+        condensed: ['"Roboto Condensed"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: 'hsl(var(--border) / <alpha-value>)',

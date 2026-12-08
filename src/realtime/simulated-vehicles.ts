@@ -1,5 +1,7 @@
-// Projects vehicle positions from scheduled trips: GTFS oficial DTPR (one
-// schedule per direction) and the official EFE itineraries for Biotrén.
+// Projects vehicle positions from scheduled trips: buses on the Transapp GTFS
+// paths with departures from the DTPR 2025 program (one schedule per
+// direction; see scripts/sync-gtfs-official.ts) and the official EFE
+// itineraries for Biotrén.
 //
 // "Simulated" because the data source is the static schedule, not real GPS:
 // a bus shown at point X is where its scheduled trip *should* be at the
@@ -50,7 +52,7 @@ export function buildSimulationRoutes(routes: readonly Route[]): SimulationRoute
         directionLabel: direction.variant ? `${direction.variant} → ${destination}` : `Hacia ${destination}`,
         sourceKind: 'gtfs',
         confidence: 'official',
-        sourceLabel: 'DTPR',
+        sourceLabel: 'programa DTPR',
       });
     }
   }
@@ -142,19 +144,20 @@ function geometryFor(route: SimulationRouteInput): RouteGeometry {
 
 /**
  * Computes the set of vehicles that should be in transit at `now` for the
- * given routes, using the per-direction schedule dataset. En un feriado de
- * lunes a viernes, las claves de `holidayPrograms` (las que tienen lista del
- * operador) van con el programa del GTFS.
+ * given routes, using the per-direction schedule dataset. En un feriado, las
+ * claves de `holidaySchedules` van con lo de ese día en él: las líneas de
+ * Transapp, con el programa del domingo; las que tienen lista del operador,
+ * con la de los festivos o, sin ella, con ese programa.
  */
 export function computeActiveVehicles(
   now: Date,
   routes: SimulationRouteInput[],
   regularSchedules: Readonly<Record<string, RouteSchedule>>,
-  holidayPrograms: Readonly<Record<string, RouteSchedule>> = {},
+  holidaySchedules: Readonly<Record<string, RouteSchedule>> = {},
 ): SimulatedVehicle[] {
   const { day, minutes: nowMin } = chileClock(now);
   const yesterday = (day + 6) % 7;
-  const schedules = scheduleIndexWithHolidays(regularSchedules, holidayPrograms, holidayWeekdaysAround(now));
+  const schedules = scheduleIndexWithHolidays(regularSchedules, holidaySchedules, holidayWeekdaysAround(now));
 
   const out: SimulatedVehicle[] = [];
 

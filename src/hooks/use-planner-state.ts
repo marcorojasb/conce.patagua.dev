@@ -14,7 +14,7 @@ import {
   setPrefs,
 } from '@/hooks/use-view-state';
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
-import { planTrips, type TripPlan } from '@/lib/planner';
+import { planJourney, type TripPlan } from '@/lib/planner';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { pickStep } from '@/lib/view-state';
 import type { Route } from '@/types/transport';
@@ -26,6 +26,8 @@ interface Options {
   overlay: Overlay;
   /** Líneas en el mapa (ya con el filtro de horario): donde se buscan coincidencias. */
   networkIds: readonly string[];
+  /** No hay líneas en el mapa: nadie eligió, así que se busca en todas. Con líneas elegidas, solo en esas. */
+  noLines: boolean;
   routesVersion: number;
   onSelectRoute: (id: string, dir?: DirectionId) => void;
   onSelectStop: (id: string) => void;
@@ -61,12 +63,17 @@ export function usePlannerState({
   b,
   overlay,
   networkIds,
+  noLines,
   routesVersion,
   onSelectRoute,
   onSelectStop,
   onNotice,
 }: Options): PlannerState {
-  const [searchAll, setSearchAll] = useState(false);
+  // null: sin elección, manda `noLines`. Buscar solo en las líneas de entrada
+  // (cuando el visor abría con el Biotrén y los interurbanos) respondía
+  // «Ninguno va» a viajes que hacen 16 micros urbanas (estudio de usuarios, 7-dic-2026).
+  const [searchAllChoice, setSearchAll] = useState<boolean | null>(null);
+  const searchAll = searchAllChoice ?? noLines;
   // El pase abierto es de estos A y B: con otros puntos se cierra solo.
   const [openTripState, setOpenTripState] = useState<{ key: string | null; routeId: string } | null>(null);
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
@@ -92,7 +99,7 @@ export function usePlannerState({
         if (route) pool.push(route);
       }
     }
-    return planTrips([a.lat, a.lng], [b.lat, b.lng], pool);
+    return planJourney([a.lat, a.lng], [b.lat, b.lng], pool);
   }, [a, b, searchAll, networkIds, routesVersion]);
 
   const abortMidpoint = useCallback(() => {

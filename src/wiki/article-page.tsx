@@ -7,10 +7,12 @@
 // un artículo nuevo las tiene sin escribir nada aparte.
 
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, History, Pencil } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/utils';
 import { ArticleTitle, readableDate } from './article-context';
+import { ARTICLE_PICTOGRAM } from './article-pictograms';
 import { SECTION_LABELS, type ArticleMeta } from './articles';
 import { followArticleLinks, followWikiLink, navigateTo, replaceHash, wikiPath } from './navigation';
 import { relatedArticles, sameSectionArticles } from './related';
@@ -256,6 +258,16 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
         <span className="whitespace-nowrap">Actualizado el {readableDate(article.updated)}</span>
         <span aria-hidden>·</span>
         <EditLink slug={article.slug} />
+        <span aria-hidden>·</span>
+        <a
+          href={`${REPO_BASE}/commits/main/src/wiki/articles/${article.slug}.tsx`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
+        >
+          <History className="size-3" aria-hidden />
+          Historial
+        </a>
       </div>
     </header>
   );
@@ -379,13 +391,17 @@ function ArticleFooter({
 
 /** Fila que lleva a un artículo: título y, si se pide, su resumen. */
 export function ArticleLink({ article, withSummary = false }: { article: ArticleMeta; withSummary?: boolean }) {
+  const pictogram = ARTICLE_PICTOGRAM[article.slug];
   return (
     <a
       href={wikiPath(article.slug)}
       onClick={(event) => followWikiLink(event, () => navigateTo(article.slug))}
       className="group block rounded-sm py-2.5 focus-ring"
     >
-      <span className="block text-[15px] font-medium leading-snug group-hover:underline">{article.title}</span>
+      <span className="flex items-baseline gap-1.5 text-[15px] font-medium leading-snug">
+        {pictogram && <Pictogram kind={pictogram} className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground" />}
+        <span className="group-hover:underline">{article.title}</span>
+      </span>
       {withSummary && (
         <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">{article.summary}</span>
       )}

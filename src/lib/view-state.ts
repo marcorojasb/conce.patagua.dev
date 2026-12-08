@@ -89,7 +89,6 @@ export interface ResolveContext {
 
 export interface SerializeContext {
   routeCode(id: string): string | null;
-  isDefaultLines(lines: readonly string[]): boolean;
 }
 
 // Caja del Gran Concepción: un A/B fuera de ella viene de un enlace roto.
@@ -103,6 +102,7 @@ const PANEL_PARAM: Record<PanelId, string> = {
   export: 'exportar',
   wallpaper: 'fondo',
   sources: 'fuentes',
+  notices: 'avisos',
 };
 const PANEL_BY_PARAM = new Map(Object.entries(PANEL_PARAM).map(([id, param]) => [param, id as PanelId]));
 
@@ -216,8 +216,14 @@ export function parseView(search: string, historyState: unknown): RawView {
   const cobertura = p.get('cobertura');
   const coverageThreshold: CoverageThreshold = cobertura === 'mal' ? 'underserved' : 'all';
   const layers: MapLayersState = { ...DEFAULT_LAYERS, coverageThreshold };
-  // Distancia al paradero lleva el umbral en el valor: `cobertura=mal` es solo las zonas mal servidas.
-  for (const { key, param } of MAP_LAYERS) layers[key] = key === 'coverage' ? cobertura === '1' || cobertura === 'mal' : p.get(param) === '1';
+  // `=1` la enciende, `=0` apaga una que viene encendida (Paraderos) y sin el
+  // parámetro queda como al abrir. Distancia al paradero lleva el umbral en el
+  // valor: `cobertura=mal` es solo las zonas mal servidas.
+  for (const { key, param } of MAP_LAYERS) {
+    const value = p.get(param);
+    if (key === 'coverage') layers.coverage = value === '1' || value === 'mal';
+    else if (value === '1' || value === '0') layers[key] = value === '1';
+  }
 
   const prefs: ViewPrefs = {
     lines: parseLines(p.get('lineas')),
@@ -360,13 +366,16 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   if (state.panel) parts.push(['panel', PANEL_PARAM[state.panel]]);
 
   const { prefs } = state;
-  if (prefs.lines && !ctx.isDefaultLines(prefs.lines)) parts.push(['lineas', prefs.lines.join(',')]);
+  // Sin líneas no va el parámetro: un `?lineas=` vacío abre igual que sin él.
+  if (prefs.lines && prefs.lines.length > 0) parts.push(['lineas', prefs.lines.join(',')]);
   if (prefs.onlyOperating) parts.push(['activos', '1']);
   if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
   if (prefs.scope === 'all') parts.push(['red', '1']);
+  // Solo lo que difiere de como abre el visor: un enlace sin capas abre con Paraderos.
   for (const { key, param } of MAP_LAYERS) {
-    if (!prefs.layers[key]) continue;
-    parts.push([param, key === 'coverage' && prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
+    if (prefs.layers[key] === DEFAULT_LAYERS[key]) continue;
+    if (!prefs.layers[key]) parts.push([param, '0']);
+    else parts.push([param, key === 'coverage' && prefs.layers.coverageThreshold === 'underserved' ? 'mal' : '1']);
   }
   if (prefs.planner.a) parts.push(['a', formatPoint(prefs.planner.a)]);
   if (prefs.planner.b) parts.push(['b', formatPoint(prefs.planner.b)]);
@@ -392,9 +401,9 @@ function samePoint(a: LatLng | null, b: LatLng | null): boolean {
 
 export function samePrefs(a: ViewPrefs, b: ViewPrefs): boolean {
   if (a === b) return true;
-  const sameLines =
-    a.lines === b.lines ||
-    (!!a.lines && !!b.lines && a.lines.length === b.lines.length && a.lines.every((code, i) => code === b.lines?.[i]));
+  // Sin la lista y con la lista vacía es lo mismo: ninguna línea.
+  const [linesA, linesB] = [a.lines ?? [], b.lines ?? []];
+  const sameLines = linesA.length === linesB.length && linesA.every((code, i) => code === linesB[i]);
   return (
     sameLines &&
     a.onlyOperating === b.onlyOperating &&
@@ -476,6 +485,7 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   export: 'Descargar datos',
   wallpaper: 'Fondo de pantalla',
   sources: 'Fuentes de datos',
+  notices: 'Avisos de servicio',
 };
 
 export interface SurfaceLabels {

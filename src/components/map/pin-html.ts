@@ -1,9 +1,9 @@
-// HTML de los pines DOM del mapa: terminal, lugar, centro de recarga, paradero
-// de «Cerca de ti» y puntos del planificador. Sin Leaflet ni datos GTFS, así lo
+// HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, centro de recarga, paradero
+// de «Cerca de ti», puntos del planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
 // pueden usar el mapa (map-markers.tsx, recharge-layer.tsx), la leyenda y el
 // manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
 // están en src/index.css (.terminal-marker, .poi-marker, .nearby-stop-pin,
-// .planner-pin).
+// .planner-pin, .interurban-pin).
 
 import { pictogramSvg } from '@/brand/pictograms';
 import { POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
@@ -34,9 +34,24 @@ export function terminalPinHtml(active: boolean): string {
   return `<div class="terminal-marker${active ? ' is-active' : ''}">${pictogramSvg('terminal')}</div>`;
 }
 
+/** Pin del aeropuerto: el de un terminal (placa de tinta) con el pictograma «aeropuerto». */
+export function airportPinHtml(active: boolean): string {
+  return `<div class="terminal-marker${active ? ' is-active' : ''}" data-airport>${pictogramSvg('aeropuerto')}</div>`;
+}
+
 /** Pin de lugar (hospital, universidad…): círculo del color de su categoría. */
 export function poiPinHtml(category: PoiCategory, active: boolean): string {
   return `<div class="poi-marker${active ? ' is-active' : ''}" style="--poi-bg:${POI_COLOR[category]};--poi-fg:#fff">${POI_SVG[category]}</div>`;
+}
+
+/**
+ * Establecimiento elegido de Salud o Educación (la ficha de lugar abierta): el
+ * pin de un lugar en el color de su punto en la capa, así se ve aunque la
+ * capa esté apagada.
+ */
+export function layerPlacePinHtml(icon: 'health' | 'education', color: string): string {
+  const svg = icon === 'health' ? POI_SVG.hospital : POI_SVG.university;
+  return `<div class="poi-marker is-active" data-selected-place style="--poi-bg:${color};--poi-fg:#fff">${svg}</div>`;
 }
 
 /** Centro de recarga de la tarjeta: placa (esquinas redondeadas) con el pictograma «recarga». */
@@ -59,4 +74,19 @@ export function plannerPinColor(label: PlannerPinLabel): string {
 /** Gota del planificador: A (origen), B (destino) o M (punto medio). */
 export function plannerPinHtml(label: PlannerPinLabel): string {
   return `<div class="planner-pin" style="--pin-bg:${plannerPinColor(label)}">${label}</div>`;
+}
+
+/** Ancho del pin de un corredor: pictograma, nombre del pueblo y márgenes (Inter 600 de 12 px, ~7 px por letra). */
+export function corridorPinWidth(destination: string): number {
+  return Math.ceil(36 + destination.length * 7.2);
+}
+
+/**
+ * Llegada de un corredor interurbano sin GTFS: placa neutra (zinc-600, texto
+ * blanco 7,7:1) con el pictograma «interurbano» y el pueblo al que va. Nunca
+ * el color de una línea con recorrido oficial.
+ */
+export function corridorPinHtml(destination: string, active: boolean): string {
+  const name = destination.replace(/[<>&"]/g, '');
+  return `<div class="interurban-pin${active ? ' is-active' : ''}">${pictogramSvg('interurbano')}<span>${name}</span></div>`;
 }

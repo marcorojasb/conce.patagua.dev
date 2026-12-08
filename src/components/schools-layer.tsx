@@ -1,9 +1,10 @@
 // Capa «Educación»: colegios del directorio oficial del Mineduc (con
 // dependencia, matrícula y niveles) y jardines, institutos y universidades de
 // OSM. Puntos en el único canvas del mapa con el globo compartido; los dos
-// datos bajan al prenderla.
+// datos bajan al prenderla. Un toque abre la ficha de lugar (paraderos y
+// recorridos cerca).
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { School, SchoolKind } from '@/data/schools.generated';
@@ -11,6 +12,8 @@ import type { OfficialSchool, SchoolDependency, SchoolLevel } from '@/data/schoo
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { SCHOOL_COLOR } from '@/lib/map-theme';
+import { loadEducationPlaces } from '@/lib/places';
+import type { MapActions } from '@/components/map/map-markers';
 
 export const SCHOOL_KIND_LABEL: Record<SchoolKind, string> = {
   kindergarten: 'Jardín infantil',
@@ -50,37 +53,33 @@ export function officialSchoolDetail(s: OfficialSchool): string {
   return [dependency, students, levels && levels[0].toUpperCase() + levels.slice(1), s.commune].filter(Boolean).join(' · ');
 }
 
-function osmDetail(s: School): string {
+export function osmSchoolDetail(s: School): string {
   return `${SCHOOL_KIND_LABEL[s.kind]}${s.operator ? ` · ${s.operator}` : ''}${
     s.religion && s.religion !== 'none' ? ` · ${s.religion}` : ''
   }`;
 }
 
 interface EducationPoint {
+  id: string;
   kind: SchoolKind;
   name: string;
-  detail: string;
   lat: number;
   lng: number;
 }
 
 let dataCache: readonly EducationPoint[] | null = null;
-let dataPromise: Promise<readonly EducationPoint[]> | null = null;
 function loadEducation(): Promise<readonly EducationPoint[]> {
   if (dataCache) return Promise.resolve(dataCache);
-  dataPromise ??= Promise.all([import('@/data/schools.generated'), import('@/data/school-directory.generated')]).then(
-    ([osm, mineduc]) => {
-      dataCache = [
-        ...mineduc.OFFICIAL_SCHOOLS.map((s) => ({ kind: 'school' as const, name: s.name, detail: officialSchoolDetail(s), lat: s.lat, lng: s.lng })),
-        // Las universidades al final: quedan encima de los colegios vecinos.
-        ...osm.SCHOOLS.filter((s) => s.kind !== 'school')
-          .sort((a, b) => (a.kind === 'university' ? 1 : 0) - (b.kind === 'university' ? 1 : 0))
-          .map((s) => ({ kind: s.kind, name: s.name, detail: osmDetail(s), lat: s.lat, lng: s.lng })),
-      ];
-      return dataCache;
-    },
-  );
-  return dataPromise;
+  return loadEducationPlaces().then(({ official, osm }) => {
+    dataCache = [
+      ...official.map((s) => ({ id: s.id, kind: 'school' as const, name: s.name, lat: s.lat, lng: s.lng })),
+      // Las universidades al final: quedan encima de los colegios vecinos.
+      ...[...osm]
+        .sort((a, b) => (a.kind === 'university' ? 1 : 0) - (b.kind === 'university' ? 1 : 0))
+        .map((s) => ({ id: s.id, kind: s.kind, name: s.name, lat: s.lat, lng: s.lng })),
+    ];
+    return dataCache;
+  });
 }
 
 /** Punto de un establecimiento (lo usan el mapa y la leyenda). Colores: SCHOOL_COLOR de map-theme.ts. */
@@ -98,13 +97,10 @@ interface Props {
   enabled: boolean;
   retryKey: number;
   loadStatus: LayerStatusControls;
+  actions: RefObject<MapActions>;
 }
 
-export function SchoolsLayer({
-  enabled,
-  retryKey,
-  loadStatus,
-}: Props) {
+export function SchoolsLayer({ enabled, retryKey, loadStatus, actions }: Props) {
   const map = useMap();
 
   useEffect(() => {
@@ -116,7 +112,8 @@ export function SchoolsLayer({
       if (cancelled) return;
       for (const s of items) {
         const marker = L.circleMarker([s.lat, s.lng], schoolMarkerStyle(s.kind));
-        bindMapTooltip(marker, map, () => ({ primary: s.name, secondary: s.detail, at: [s.lat, s.lng] }));
+        marker.on('click', () => actions.current.onSelect({ kind: 'poi', id: s.id }));
+        bindMapTooltip(marker, map, () => ({ primary: s.name, secondary: `${SCHOOL_KIND_LABEL[s.kind]} · ver paraderos cerca`, at: [s.lat, s.lng] }));
         group.addLayer(marker);
       }
       group.addTo(map);
@@ -130,7 +127,6 @@ export function SchoolsLayer({
       void loadEducation()
         .then(draw)
         .catch((err) => {
-          dataPromise = null;
           if (!cancelled) {
             loadStatus.fail(err, 'No se pudo cargar educación');
           }
@@ -144,7 +140,7 @@ export function SchoolsLayer({
       });
       group.remove();
     };
-  }, [enabled, map, loadStatus, retryKey]);
+  }, [enabled, map, loadStatus, retryKey, actions]);
 
   return null;
 }

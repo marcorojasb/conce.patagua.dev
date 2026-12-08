@@ -1,15 +1,18 @@
 // Plano esquemático de la red del Gran Concepción: Biotrén, corredores de
 // micros urbanas e interurbanos en un afiche propio (src/brand/network-diagram.ts).
 // El SVG se arma acá mismo con los datos generados (network-diagram.generated.ts),
-// así toma la letra de la página; el afiche para descargar es el mismo dibujo,
-// publicado en public/plano/ con `npm run diagram:build`.
+// así toma la letra de la página y el tema del sitio (en papel o sobre tinta);
+// el afiche para descargar es el mismo dibujo, publicado en public/plano/ con
+// `npm run diagram:build`.
 
 import { useEffect, useRef, useState } from 'react';
 import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramSvg } from '@/brand/network-diagram';
+import type { PosterTheme } from '@/brand/network-diagram-files';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
-import { MODE_VIEWS } from '@/brand/network-diagram-files';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { MODE_POSTERS } from '@/brand/network-diagram-files';
+import { useCurrentTheme } from '@/hooks/use-theme';
+import { DiagramCard, DiagramDownloads } from '@/wiki/diagram-card';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -22,7 +25,9 @@ import {
 } from './_components';
 
 const LINK = 'underline underline-offset-2';
-const SVG = networkDiagramSvg(NETWORK_DIAGRAM);
+// El de papel se arma al cargar el artículo; el oscuro, la primera vez que se pide.
+const SVGS: Partial<Record<PosterTheme, string>> = { light: networkDiagramSvg(NETWORK_DIAGRAM) };
+const posterSvg = (theme: PosterTheme) => (SVGS[theme] ??= networkDiagramSvg(NETWORK_DIAGRAM, 'red', theme));
 // Ancho con el que el texto más chico del afiche queda en 11 px.
 const MIN_WIDTH = Math.ceil((DIAGRAM_SIZE.width * 11) / DIAGRAM_MIN_TEXT);
 
@@ -37,7 +42,7 @@ function corridorName(edge: string): string {
 
 const corridors = NETWORK_DIAGRAM.corridors;
 const drawn = corridors.filter((c) => !EXTRA_EDGES.includes(c.edge));
-const feedDate = NETWORK_DIAGRAM.source.feedVersion.replace(/\D+/g, '').replace(/(\d{4})(\d{2})(\d{2})/, '$3-$2-$1');
+const feedDate = NETWORK_DIAGRAM.source.date.split('-').reverse().join('-');
 const stations = new Set([...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]).size;
 
 const DOWNLOADS = [
@@ -47,11 +52,12 @@ const DOWNLOADS = [
 ];
 
 /**
- * El afiche va siempre en papel, también en el tema oscuro. Con el texto más chico en 11 px es más ancho que
+ * El afiche va en el tema del sitio: en papel o sobre tinta. Con el texto más chico en 11 px es más ancho que
  * la columna: en pantallas anchas sale de la columna y cabe; si no, se desplaza de lado dentro del marco y
  * solo entonces entra al orden del tabulador (como DataTable).
  */
 function PosterFrame() {
+  const svg = posterSvg(useCurrentTheme());
   const frameRef = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
@@ -65,14 +71,14 @@ function PosterFrame() {
   return (
     <div
       ref={frameRef}
-      className="overflow-x-auto rounded-md border bg-white focus-ring"
+      className="overflow-x-auto rounded-md border bg-white focus-ring dark:bg-background"
       {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': 'Plano esquemático de la red (se desplaza de lado)' })}
     >
       <div
         className="[&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
         style={{ minWidth: MIN_WIDTH }}
         // SVG armado por el propio sitio (src/brand/network-diagram.ts) con datos del repo, sin datos de terceros.
-        dangerouslySetInnerHTML={{ __html: SVG }}
+        dangerouslySetInnerHTML={{ __html: svg }}
       />
     </div>
   );
@@ -88,7 +94,7 @@ export default function PlanoRedGranConcepcion() {
           { label: 'Biotrén', value: `L1 · L2 · ${stations} estaciones` },
           { label: 'Tramos de micros', value: `${drawn.length} con ${MIN_CORRIDOR_ROUTES} recorridos o más` },
           { label: 'Interurbanos', value: NETWORK_DIAGRAM.interurban.map((n) => n.codes.join('/')).join(' · ') },
-          { label: 'Fuente', value: `GTFS DTPR del ${feedDate}` },
+          { label: 'Fuente', value: `GTFS de Transapp del ${feedDate}` },
           {
             label: 'Descargar',
             value: (
@@ -134,17 +140,20 @@ export default function PlanoRedGranConcepcion() {
             camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el sur.
           </>,
           <>
-            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS oficial de la DTPR; la
+            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS de la app Transapp; la
             ubicación de cada lugar en el plano es un diseño propio.
           </>,
-          <>Se puede descargar en PDF para imprimir en A2, en PNG y en SVG.</>,
+          <>
+            Se puede descargar en PDF para imprimir en A2, en PNG y en SVG, y también en una versión oscura, sobre
+            fondo negro, que es la que se ve acá con el tema oscuro.
+          </>,
         ]}
       />
 
       <figure className="space-y-2 md:-mx-8">
         <PosterFrame />
         <figcaption className="text-[12px] text-muted-foreground">
-          Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la DTPR del {feedDate}.
+          Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la app Transapp (copia del {feedDate}).
           Para imprimir, descarga el{' '}
           <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>
             PDF
@@ -156,10 +165,12 @@ export default function PlanoRedGranConcepcion() {
       <Section title="Por medio de transporte">
         <p>
           El mismo plano, con un solo medio a la vez: el Biotrén con todas sus estaciones, los corredores de micros
-          urbanas y los interurbanos. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
+          urbanas y los interurbanos. Los buses rurales subsidiados van en un plano aparte, de toda la provincia
+          (de Caleta Chome a Florida y Espigado), con las localidades que une cada servicio según sus bases de
+          licitación. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
         </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {MODE_VIEWS.map((view) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {MODE_POSTERS.map((view) => (
             <DiagramCard key={view} view={view} />
           ))}
         </div>
@@ -169,8 +180,8 @@ export default function PlanoRedGranConcepcion() {
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             <strong>Biotrén</strong>: L1 de Mercado de Talcahuano a Hualqui y L2 de Concepción a Coronel, con
-            todas sus estaciones. Donde una estación queda junto a un lugar clave de las micros, una barra blanca
-            con borde negro marca la combinación.
+            todas sus estaciones. Donde una estación queda junto a un lugar clave de las micros, una barra hueca
+            con borde marca la combinación.
           </li>
           <li>
             <strong>Micros urbanas</strong>: cada tramo gris va de un lugar clave al siguiente y su ancho dice
@@ -201,6 +212,14 @@ export default function PlanoRedGranConcepcion() {
               <div className="text-[12px] text-muted-foreground">{d.note}</div>
             </li>
           ))}
+          <li className="px-3 py-2 text-[13px] leading-snug">
+            <span className="font-medium">Versión oscura</span>:{' '}
+            <DiagramDownloads view="red" theme="dark" className={`${LINK} font-medium`} />
+            <div className="text-[12px] text-muted-foreground">
+              El mismo plano sobre fondo negro, con los colores del tema oscuro del visor. Para pantallas; para
+              imprimir conviene el de papel.
+            </div>
+          </li>
         </ul>
         <p className="text-[12px] text-muted-foreground">
           Se puede imprimir y compartir citando la fuente que lleva al pie. El logotipo identifica a
@@ -221,7 +240,7 @@ export default function PlanoRedGranConcepcion() {
                 {streetOf(c.edge) && <div className="text-[12px] text-muted-foreground">por {streetOf(c.edge)}</div>}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">{c.codes.length}</td>
-              <td className="px-3 py-2 font-mono text-[12px] leading-snug">{c.codes.join(' · ')}</td>
+              <td className="px-3 py-2 font-condensed text-[13px] font-bold leading-snug">{c.codes.join(' · ')}</td>
             </tr>
           ))}
         </DataTable>
@@ -280,8 +299,8 @@ export default function PlanoRedGranConcepcion() {
             y los colectivos.
           </li>
           <li>
-            Los cambios de la red de 2026: el GTFS oficial es de febrero de 2025 y su calendario venció el
-            31-12-2025 (ver <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
+            Las salidas: el GTFS de Transapp trae la red de 2026 pero no cada cuánto pasa cada línea (ver{' '}
+            <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
           </li>
           <li>
             Los interurbanos a Florida y Yumbel, que no están en el GTFS, y las extensiones del Biotrén en estudio
@@ -291,8 +310,8 @@ export default function PlanoRedGranConcepcion() {
       </CollapsibleSection>
 
       <Sources>
-        <SourceLink href={NETWORK_DIAGRAM.source.feed}>
-          DTPR · GTFS oficial Gran Concepción (versión del {feedDate}): recorridos urbanos e interurbanos
+        <SourceLink href={NETWORK_DIAGRAM.source.url}>
+          Transapp · GTFS de la app (copia del {feedDate}): recorridos urbanos e interurbanos
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">
           OpenStreetMap · estaciones del Biotrén (© colaboradores de OpenStreetMap)

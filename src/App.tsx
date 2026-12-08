@@ -16,6 +16,7 @@ import { Sidebar } from '@/components/sidebar';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
+import { ServiceNoticeChip } from '@/components/service-notice';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { POIS } from '@/data/pois.generated';
@@ -39,7 +40,8 @@ import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedS
 import { getMapViewport } from '@/lib/map-viewport';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
-import { hiddenByFilter, linesEqualDefault, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
+import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
+import { clearFavorites, restoreFavorites } from '@/lib/favorites';
 import type {
   DirectionId,
   LatLng,
@@ -77,7 +79,6 @@ export default function App() {
     void routesVersion;
     return resolveLines(prefs.lines, LINES_CATALOG).ids;
   }, [prefs.lines, routesVersion]);
-  const isDefaultLines = linesEqualDefault(prefs.lines, LINES_CATALOG, routesVersion > 0);
   // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto.
   const minute = useClock(60_000, prefs.onlyOperating);
   const hiddenIds = useMemo(() => {
@@ -153,8 +154,14 @@ export default function App() {
 
   // ── Capas ─────────────────────────────────────────────────────────────────
   const layers = useMapLayerStatuses(prefs.layers.airQuality);
+  // Paraderos viene encendida: el aviso de acercar el mapa para verlos sale
+  // solo si alguien la encendió en Capas, no en cada visita a toda la ciudad.
+  const [paraderosTurnedOn, setParaderosTurnedOn] = useState(false);
   const onLayersChange = useCallback(
-    (patch: Partial<MapLayersState>) => setPrefs((p) => ({ layers: { ...p.layers, ...patch } })),
+    (patch: Partial<MapLayersState>) => {
+      if (patch.paraderos === true) setParaderosTurnedOn(true);
+      setPrefs((p) => ({ layers: { ...p.layers, ...patch } }));
+    },
     [setPrefs],
   );
   const onLayersOpenChange = useCallback(
@@ -202,6 +209,7 @@ export default function App() {
     b: prefs.planner.b,
     overlay,
     networkIds,
+    noLines: visibleIds.length === 0,
     routesVersion,
     onSelectRoute: onSelectRouteFromList,
     onSelectStop: onSelectStopFromList,
@@ -227,7 +235,6 @@ export default function App() {
     [hideWelcome, setPrefs],
   );
   const onSetLineVisible = useCallback((id: string, visible: boolean) => onSetVisible([id], visible), [onSetVisible]);
-  const onRestoreDefault = useCallback(() => setPrefs({ lines: null }), [setPrefs]);
   const onClearAll = useCallback(() => {
     const before = getNavState().prefs.lines;
     const count = resolveLines(before, LINES_CATALOG).ids.length;
@@ -238,6 +245,14 @@ export default function App() {
       run: () => setPrefs({ lines: before }),
     });
   }, [setPrefs, pushNotice]);
+  const onClearFavorites = useCallback(() => {
+    const before = clearFavorites();
+    const count = before.lines.length + before.stops.length;
+    pushNotice(`Quitados ${count} ${count === 1 ? 'favorito' : 'favoritos'}`, {
+      label: 'Deshacer',
+      run: () => restoreFavorites(before),
+    });
+  }, [pushNotice]);
   const onShowOperatorRoutes = useCallback(
     (operator: string) => {
       const before = getNavState().prefs.lines;
@@ -261,10 +276,10 @@ export default function App() {
   const onClearOperatingFilter = useCallback(() => setPrefs({ onlyOperating: false }), [setPrefs]);
   const onModeChange = useCallback((micros: MicrosMode) => setPrefs({ micros }), [setPrefs]);
   const onScopeChange = useCallback((scope: SimulationScope) => setPrefs({ scope }), [setPrefs]);
-  const onShowGpsOnMap = useCallback(() => setPrefs({ micros: 'gps' }), [setPrefs]);
   const onToggleTool = useCallback((tool: ToolId) => togglePanel(tool), [togglePanel]);
   const onOpenPlanner = useCallback(() => openPanel('planner'), [openPanel]);
   const onOpenSources = useCallback(() => openPanel('sources'), [openPanel]);
+  const onOpenNotices = useCallback(() => openPanel('notices'), [openPanel]);
   const onRecenter = useCallback(
     () => flyMapTo({ kind: 'point', lat: CONCE_CENTER.lat, lng: CONCE_CENTER.lng, zoom: 12 }),
     [],
@@ -349,8 +364,8 @@ export default function App() {
     [prefs.onlyOperating, hiddenIds.size, onClearOperatingFilter],
   );
   const paraderosHint = useMemo(
-    () => (prefs.layers.paraderos ? { onZoomIn: onParaderosZoomIn } : null),
-    [prefs.layers.paraderos, onParaderosZoomIn],
+    () => (prefs.layers.paraderos && paraderosTurnedOn ? { onZoomIn: onParaderosZoomIn } : null),
+    [prefs.layers.paraderos, paraderosTurnedOn, onParaderosZoomIn],
   );
   // A/B del planificador con el planificador cerrado: los pines siguen en el
   // mapa (y en el enlace) hasta que se quitan; el aviso dice de qué son.
@@ -361,7 +376,8 @@ export default function App() {
     [hasPlannerPoints, panel, onOpenPlanner, onClearPlannerPoints],
   );
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
-  const showWelcome = welcome.visible && !overlay && (welcome.requested || !surfaceOpen);
+  // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
+  const showWelcome = welcome.visible && !overlay && (welcome.requested || (!surfaceOpen && !locationOn));
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
@@ -375,6 +391,15 @@ export default function App() {
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
+      {/* Con teclado, la lista de ~100 recorridos de la barra lateral queda antes del mapa:
+          el primer Tab ofrece saltarla (estudio de usuarios, 7-dic-2026). */}
+      <a
+        href="#mapa"
+        data-skip-link
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-cuerpo leading-5 font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
+      >
+        Saltar al mapa
+      </a>
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -393,20 +418,21 @@ export default function App() {
           routes={ROUTES}
           visibleRouteIds={visibleIds}
           hiddenByFilter={hiddenIds}
-          isDefaultLines={isDefaultLines}
           onToggleVisible={onToggleVisible}
           onSetVisible={onSetVisible}
-          onRestoreDefault={onRestoreDefault}
           onClearAll={onClearAll}
+          onClearFavorites={onClearFavorites}
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRouteFromList}
+          onSelectStop={onSelectStopFromList}
           onlyOperatingNow={prefs.onlyOperating}
           onToggleOnlyOperatingNow={onToggleOnlyOperating}
           onOpenPlanner={onOpenPlanner}
           onOpenSources={onOpenSources}
         />
 
-        <main className="relative flex-1">
+        <main id="mapa" tabIndex={-1} className="relative flex-1 outline-none">
+          <h1 className="sr-only">Mapa del transporte público del Gran Concepción</h1>
           <ConceMap
             theme={theme}
             networkRouteIds={networkIds}
@@ -477,6 +503,12 @@ export default function App() {
                 onDismissNotice={notices.dismiss}
               />
             </OverlayItem>
+            {/* Desvíos vigentes: un chip que abre su ficha (antes, tarjetas que tapaban el mapa). En el teléfono con una ficha abierta, en la ficha. */}
+            {!(surfaceOpen && !isDesktop) && panel !== 'notices' && (
+              <OverlayItem>
+                <ServiceNoticeChip onOpen={onOpenNotices} />
+              </OverlayItem>
+            )}
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
             {!(surfaceOpen && !isDesktop) && (
               <OverlayItem>
@@ -529,7 +561,7 @@ export default function App() {
         onRefineRoute={refineRoute}
         onSetLineVisible={onSetLineVisible}
         onShowOperatorRoutes={onShowOperatorRoutes}
-        onShowGpsOnMap={onShowGpsOnMap}
+        onMicrosChange={onModeChange}
         onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}
@@ -538,6 +570,8 @@ export default function App() {
         onRetryFutureTrace={layers.onRetryFutureTrace}
         ruralTraceError={layers.ruralTraceError}
         onRetryRuralTrace={layers.onRetryRuralTrace}
+        corridorTraceError={layers.corridorTraceError}
+        onRetryCorridorTrace={layers.onRetryCorridorTrace}
       />
     </div>
   );

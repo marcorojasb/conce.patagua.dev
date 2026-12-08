@@ -30,26 +30,24 @@ describe('rótulos de las horas del paradero', () => {
     expect(isApproxPass(service({ source: 'static-frequency' }))).toBe(true);
   });
 
-  it('las de la lista o del itinerario llevan la fuente, y fuera de la cabecera la salida desde ella', () => {
+  it('las de la lista o del itinerario, sin repetir la fuente: fuera de la cabecera, la salida desde ella', () => {
     const fromCoronel = service({ source: 'static-trips', origin: { name: 'Coronel', departureMin: 355 } });
-    expect(nextServiceDetail(fromCoronel, 'biotren')).toBe('sale de Coronel 05:55 · itinerario EFE');
-    expect(lastServiceDetail(fromCoronel, 'biotren')).toBe('sale de Coronel 05:55 · itinerario EFE');
+    expect(nextServiceDetail(fromCoronel)).toBe('sale de Coronel 05:55');
+    expect(lastServiceDetail(fromCoronel)).toBe('sale de Coronel 05:55');
     const atSantaJuana = service({ source: 'static-trips' });
-    expect(nextServiceDetail(atSantaJuana, 'micro')).toBe('sale de aquí · lista del operador');
-    expect(lastServiceDetail(atSantaJuana, 'micro')).toBe('sale de aquí · lista del operador');
+    expect(nextServiceDetail(atSantaJuana)).toBe('sale de aquí');
+    expect(lastServiceDetail(atSantaJuana)).toBe('sale de aquí');
     const estimated = service({ source: 'static-frequency', origin: { name: 'Coronel', departureMin: 355 } });
-    expect(lastServiceDetail(estimated, 'biotren')).toBe('sale de Coronel 05:55 · estimada según frecuencia publicada');
-    expect(nextServiceDetail(service({ source: 'static-frequency' }), 'biotren')).toBe(
-      'sale de aquí · estimada según frecuencia publicada',
-    );
+    expect(lastServiceDetail(estimated)).toBe('sale de Coronel 05:55');
+    expect(nextServiceDetail(service({ source: 'static-frequency' }))).toBe('sale de aquí');
   });
 
   it('las del programa dicen de qué parte de la ventana son', () => {
-    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40 }), 'micro')).toBe('primera pasada del día');
-    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 1 }), 'micro')).toBe('única pasada del día');
-    expect(nextServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('última pasada del día');
-    expect(nextServiceDetail(service({ headwayMin: 10 }), 'micro')).toBe('en servicio · intervalo según el programa');
-    expect(lastServiceDetail(service({ windowEdge: 'last' }), 'micro')).toBe('según el programa');
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40 }))).toBe('primera pasada del día');
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 1 }))).toBe('única pasada del día');
+    expect(nextServiceDetail(service({ windowEdge: 'last' }))).toBe('última pasada del día');
+    expect(nextServiceDetail(service({ headwayMin: 10 }))).toBe('');
+    expect(lastServiceDetail(service({ windowEdge: 'last' }))).toBe('');
   });
 });
 
@@ -84,18 +82,18 @@ describe('«Próxima» del pase del planificador', () => {
 });
 
 describe('frase cuando ya pasó la última de todas las líneas', () => {
-  it('con la próxima del programa, su hora y la fuente; pasada la medianoche y a más de una hora, «mañana»', () => {
-    expect(afterLastSentence(service({ scheduledMin: 348, minutesUntil: 288, windowEdge: 'first' }), 'micro')).toBe(
-      `${PASSED}; la próxima pasa a las 05:48 (según el programa).`,
+  it('con la próxima del programa, su hora sin la fuente; pasada la medianoche y a más de una hora, «mañana»', () => {
+    expect(afterLastSentence(service({ scheduledMin: 348, minutesUntil: 288, windowEdge: 'first' }))).toBe(
+      `${PASSED}; la próxima pasa a las 05:48.`,
     );
-    expect(afterLastSentence(service({ scheduledMin: 1440 + 348, minutesUntil: 408, windowEdge: 'first' }), 'micro')).toBe(
-      `${PASSED}; la próxima pasa mañana a las 05:48 (según el programa).`,
+    expect(afterLastSentence(service({ scheduledMin: 1440 + 348, minutesUntil: 408, windowEdge: 'first' }))).toBe(
+      `${PASSED}; la próxima pasa mañana a las 05:48.`,
     );
   });
 
   it('sin hora si la próxima es una proyección dentro de una ventana, o si no hay', () => {
-    expect(afterLastSentence(service({ headwayMin: 10 }), 'micro')).toBe(`${PASSED}.`);
-    expect(afterLastSentence(null, undefined)).toBe(`${PASSED}.`);
+    expect(afterLastSentence(service({ headwayMin: 10 }))).toBe(`${PASSED}.`);
+    expect(afterLastSentence(null)).toBe(`${PASSED}.`);
   });
 
   it('en una estación del Biotrén a la 01:00: «aprox.», la salida desde Coronel y el itinerario EFE', () => {
@@ -125,8 +123,8 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
     });
     // Con solo estas tres estaciones la interpolación da 06:24 (con todas, en la ficha, 06:22).
     const [next] = getNextStopServices({ stopId: 'lomas', routes: [L2], windows: undefined, now }).services;
-    expect(afterLastSentence(next, 'biotren')).toBe(
-      `${PASSED}; la próxima pasa aprox. a las 06:24 (sale de Coronel 05:55 · itinerario EFE).`,
+    expect(afterLastSentence(next)).toBe(
+      `${PASSED}; la próxima pasa aprox. a las 06:24 (sale de Coronel 05:55).`,
     );
   });
 
@@ -140,12 +138,12 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
     });
 
     // 2026-11-24 es martes; en noviembre Chile está en CLST (-03).
-    it('el martes a las 23:30 la próxima es de mañana, con la salida desde Santa Juana y la lista del operador', () => {
+    it('el martes a las 23:30 la próxima es de mañana, con la salida desde Santa Juana', () => {
       const input = { stopId: STOP, routes: routes201, windows: STOP_SERVICE_WINDOWS[STOP], now: new Date('2026-11-24T23:30:00-03:00') };
       expect(getLastStopServices(input)).toMatchObject({ pending: [], show: true });
       const [next] = getNextStopServices(input).services;
-      expect(afterLastSentence(next, 'micro')).toBe(
-        `${PASSED}; la próxima pasa mañana aprox. a las 06:33 (sale de Santa Juana 06:30 · lista del operador).`,
+      expect(afterLastSentence(next)).toBe(
+        `${PASSED}; la próxima pasa mañana aprox. a las 06:33 (sale de Santa Juana 06:30).`,
       );
     });
   });
@@ -170,12 +168,12 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
 
   it('las pasadas de 00 h son el final del día que cruza la medianoche, no su comienzo', () => {
     const monday = day('gtfs-stop-37477', 0);
-    // El programa trae pasadas a las 00 h y desde las 06 h.
+    // El programa trae pasadas a las 00 h y desde las 05 h.
     expect(monday[0]).toBeGreaterThan(0);
-    expect(monday.slice(1, 6).every((n) => n === 0)).toBe(true);
-    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 06:00 y las 00:59');
-    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 02:59');
-    expect(scheduledHoursSentence(day('gtfs-stop-10217', 0))).toBe('Servicio programado entre las 05:00 y las 23:59');
+    expect(monday.slice(1, 5).every((n) => n === 0)).toBe(true);
+    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 05:00 y las 00:59');
+    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 01:59');
+    expect(scheduledHoursSentence(day('gtfs-stop-13025566', 0))).toBe('Servicio programado entre las 05:00 y las 23:59');
     expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
   });
 

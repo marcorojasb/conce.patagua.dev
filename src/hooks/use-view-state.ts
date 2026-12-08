@@ -14,17 +14,16 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
-import { CORRIDOR_BY_ID } from '@/data/interurban-corridors';
+import { CORRIDOR_BY_ID, corridorBounds } from '@/data/interurban-corridors';
 import {
-  DEFAULT_VISIBLE_ROUTE_IDS,
   ROUTES,
   ROUTES_BY_ID,
   findRoute,
   microRoutesReady,
   useRoutesVersion,
 } from '@/data/routes';
-import { POIS } from '@/data/pois.generated';
 import { RURAL_SERVICE_BY_CODE, ruralServiceBounds } from '@/data/rural-services';
+import { mayBePlace, placeNow } from '@/lib/places';
 import { TERMINALS } from '@/data/terminals.generated';
 import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
 import { distanceMeters } from '@/lib/geo';
@@ -49,7 +48,7 @@ import {
   type StoredMapView,
   type SurfaceLabels,
 } from '@/lib/view-state';
-import { linesEqualDefault, type LinesCatalog } from '@/lib/visible-lines';
+import type { LinesCatalog } from '@/lib/visible-lines';
 import { findStop } from '@/lib/stop-index';
 import type { FlyToTarget, FlyToToken } from '@/types/transport';
 import type {
@@ -64,7 +63,7 @@ import type {
   ViewState,
 } from '@/types/ui-contracts';
 
-export const LINES_CATALOG: LinesCatalog = { routes: ROUTES, defaultIds: DEFAULT_VISIBLE_ROUTE_IDS };
+export const LINES_CATALOG: LinesCatalog = { routes: ROUTES };
 
 interface NavSnapshot {
   state: ViewState;
@@ -90,7 +89,7 @@ function resolveCtx(): ResolveContext {
     },
     stopExists: (id) => stopById(id) != null,
     terminalExists: (id) => TERMINALS.some((t) => t.id === id),
-    poiExists: (id) => POIS.some((p) => p.id === id),
+    poiExists: mayBePlace,
     corridorExists: (id) => CORRIDOR_BY_ID.has(id),
     projectExists: (id) => FUTURE_PROJECT_BY_ID.has(id),
     ruralExists: (code) => RURAL_SERVICE_BY_CODE.has(code),
@@ -100,7 +99,6 @@ function resolveCtx(): ResolveContext {
 
 const SERIALIZE_CTX: SerializeContext = {
   routeCode: (id) => ROUTES_BY_ID.get(id)?.code ?? null,
-  isDefaultLines: (lines) => linesEqualDefault(lines, LINES_CATALOG, microRoutesReady),
 };
 
 export const SURFACE_LABELS: SurfaceLabels = {
@@ -110,7 +108,7 @@ export const SURFACE_LABELS: SurfaceLabels = {
   },
   stop: (id) => stopById(id)?.name ?? null,
   terminal: (id) => TERMINALS.find((t) => t.id === id)?.name ?? null,
-  poi: (id) => POIS.find((p) => p.id === id)?.name ?? null,
+  poi: (id) => placeNow(id)?.name ?? null,
   corridor: (id) => CORRIDOR_BY_ID.get(id)?.title ?? null,
   project: (id) => FUTURE_PROJECT_BY_ID.get(id)?.title ?? null,
   rural: (code) => (RURAL_SERVICE_BY_CODE.has(code) ? `Bus rural ${code}` : null),
@@ -148,15 +146,14 @@ export function flyTargetFor(selection: Selection): FlyToTarget | null {
       return terminal ? { kind: 'point', lat: terminal.lat, lng: terminal.lng, zoom: 16 } : null;
     }
     case 'poi': {
-      const poi = POIS.find((p) => p.id === selection.id);
-      return poi ? { kind: 'point', lat: poi.lat, lng: poi.lng, zoom: 16 } : null;
+      // Uno de Salud o Educación sin su capa cargada: la ficha centra al cargarlo.
+      const place = placeNow(selection.id);
+      return place ? { kind: 'point', lat: place.lat, lng: place.lng, zoom: 16 } : null;
     }
     case 'corridor': {
       const corridor = CORRIDOR_BY_ID.get(selection.id);
       if (!corridor) return null;
-      return corridor.terminal
-        ? { kind: 'bounds', path: [corridor.terminal, corridor.anchor] }
-        : { kind: 'point', lat: corridor.anchor[0], lng: corridor.anchor[1], zoom: 11 };
+      return { kind: 'bounds', path: corridorBounds(corridor) };
     }
     case 'project': {
       // El encuadre viene con los datos: centrar no espera el chunk de la geometría.

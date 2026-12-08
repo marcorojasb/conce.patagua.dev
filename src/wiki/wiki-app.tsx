@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, List, X } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { AppHeader } from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -15,9 +16,11 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { useTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import { ArticlePage, REPO_BASE } from './article-page';
-import { articlesIn, findArticle, SECTIONS } from './articles';
+import { ARTICLE_PICTOGRAM } from './article-pictograms';
+import { ARTICLES, articlesIn, findArticle, SECTIONS } from './articles';
 import { followWikiLink, getSlugFromPath, isPlainClick, navigateTo, wikiDepth, wikiPath } from './navigation';
 import { WikiHome } from './wiki-home';
+import { WikiNotFound } from './wiki-not-found';
 import { WikiSearch } from './wiki-search';
 
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
@@ -48,7 +51,7 @@ export default function WikiApp() {
   const article = slug ? findArticle(slug) : null;
 
   // El wiki se abre con una carga completa desde el visor: no hay título anterior que devolver.
-  const title = article ? `${article.title} · ${WIKI_TITLE}` : WIKI_TITLE;
+  const title = article ? `${article.title} · ${WIKI_TITLE}` : slug ? `No encontramos esta página · ${WIKI_TITLE}` : WIKI_TITLE;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -92,7 +95,7 @@ export default function WikiApp() {
           <ScrollArea className="flex-1">
             <div className="p-3">
               <WikiSearch onSelect={(next) => navigateTo(next)}>
-                <WikiNav slug={slug} onSelect={navigateTo} />
+                <WikiNav slug={slug} onSelect={(next, hash) => navigateTo(next, hash)} />
               </WikiSearch>
             </div>
           </ScrollArea>
@@ -100,7 +103,13 @@ export default function WikiApp() {
 
         <main ref={mainRef} className="relative min-w-0 flex-1">
           <ScrollArea className="h-full">
-            {article ? <ArticlePage key={article.slug} article={article} scroller={scroller} /> : <WikiHome />}
+            {article ? (
+              <ArticlePage key={article.slug} article={article} scroller={scroller} />
+            ) : slug ? (
+              <WikiNotFound key={slug} slug={slug} />
+            ) : (
+              <WikiHome />
+            )}
           </ScrollArea>
         </main>
       </div>
@@ -125,18 +134,42 @@ function getCurrentSlug(): string | null {
   return getSlugFromPath(window.location.pathname);
 }
 
+/** Un artículo cualquiera que no sea el que se está leyendo. */
+function randomArticle(current: string | null): string {
+  const others = ARTICLES.filter((a) => a.slug !== current);
+  return others[Math.floor(Math.random() * others.length)].slug;
+}
+
 function WikiNav({
   slug,
   onSelect,
 }: {
   slug: string | null;
-  onSelect: (slug: string | null) => void;
+  onSelect: (slug: string | null, hash?: string) => void;
 }) {
   return (
     <nav aria-label="Índice del wiki" className="mt-3 space-y-4">
-      <NavLink target={null} current={slug === null} onSelect={onSelect}>
-        Portada
-      </NavLink>
+      <ul className="space-y-px">
+        <li>
+          <NavLink target={null} current={slug === null} onSelect={onSelect}>
+            Portada
+          </NavLink>
+        </li>
+        <li>
+          <a
+            href="/wiki#cambios-recientes"
+            onClick={(event) => followWikiLink(event, () => onSelect(null, '#cambios-recientes'))}
+            className={NAV_LINK}
+          >
+            Cambios recientes
+          </a>
+        </li>
+        <li>
+          <button type="button" onClick={() => onSelect(randomArticle(slug))} className={cn(NAV_LINK, 'w-full text-left')}>
+            Artículo al azar
+          </button>
+        </li>
+      </ul>
       {SECTIONS.map((section) => {
         const items = articlesIn(section.id);
         if (items.length === 0) return null;
@@ -147,7 +180,7 @@ function WikiNav({
               {items.map((a) => (
                 <li key={a.slug}>
                   <NavLink target={a.slug} current={a.slug === slug} onSelect={onSelect}>
-                    {a.title}
+                    <ArticleTitleWithPictogram slug={a.slug} title={a.title} />
                   </NavLink>
                 </li>
               ))}
@@ -159,7 +192,22 @@ function WikiNav({
   );
 }
 
+const NAV_LINK =
+  'block rounded-md px-3 py-2.5 text-[14px] leading-snug transition-colors focus-ring hover:bg-accent/50 md:py-1.5 md:text-[13px]';
+
 /** Enlace real: se abre en otra pestaña con el menú o un modificador. */
+/** Título de un artículo en el índice, con el pictograma de su medio si lo tiene. */
+function ArticleTitleWithPictogram({ slug, title }: { slug: string; title: string }) {
+  const pictogram = ARTICLE_PICTOGRAM[slug];
+  if (!pictogram) return title;
+  return (
+    <span className="flex items-baseline gap-1.5">
+      <Pictogram kind={pictogram} className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground" />
+      <span>{title}</span>
+    </span>
+  );
+}
+
 function NavLink({
   target,
   current,
@@ -175,10 +223,7 @@ function NavLink({
     <a
       href={wikiPath(target)}
       onClick={(event) => followWikiLink(event, () => onSelect(target))}
-      className={cn(
-        'block rounded-md px-3 py-2.5 text-[14px] leading-snug transition-colors focus-ring md:py-1.5 md:text-[13px]',
-        current ? 'bg-accent font-medium text-accent-foreground' : 'hover:bg-accent/50',
-      )}
+      className={cn(NAV_LINK, current && 'bg-accent font-medium text-accent-foreground hover:bg-accent')}
       aria-current={current ? 'page' : undefined}
     >
       {children}
@@ -235,9 +280,9 @@ function IndexSheet({ slug }: { slug: string | null }) {
           >
             <WikiNav
               slug={slug}
-              onSelect={(next) => {
+              onSelect={(next, hash) => {
                 setOpenOn(null);
-                navigateTo(next);
+                navigateTo(next, hash);
               }}
             />
           </WikiSearch>

@@ -26,9 +26,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RURAL_PLACES, RURAL_SERVICES, type RuralRoute } from '../src/data/rural-services.ts';
-import { dijkstra, type AdjEntry } from './lib/dijkstra.ts';
-import { distanceMeters, pointToSegmentMeters, type LatLng } from './lib/geo.ts';
+import type { LatLng } from './lib/geo.ts';
 import { overpass } from './lib/overpass.ts';
+import { lineKm, roadGraph, round, same, stitchLegs, type RoadGraph } from './lib/road-graph.ts';
 import { sharedSegments } from './lib/shared-segments.ts';
 import { simplify } from './lib/simplify.ts';
 
@@ -56,14 +56,6 @@ const BBOX_MARGIN_DEG = 0.03;
 // ~5 m: mantiene las curvas de los caminos rurales y recorta las rectas.
 const SIMPLIFY_TOLERANCE = 5e-5;
 
-interface OsmWay {
-  type: 'way';
-  id: number;
-  nodes?: number[];
-  geometry?: Array<{ lat: number; lon: number }>;
-  tags?: Record<string, string>;
-}
-
 interface OsmRelation {
   type: 'relation';
   id: number;
@@ -81,15 +73,6 @@ interface Geometry {
   /** Sin simplificar: los tramos compartidos se buscan por vértice. */
   lines: LatLng[][];
   km: number;
-}
-
-const round = (p: LatLng): LatLng => [Number(p[0].toFixed(5)), Number(p[1].toFixed(5))];
-const same = (a: LatLng, b: LatLng) => a[0] === b[0] && a[1] === b[1];
-
-function lineKm(line: LatLng[]): number {
-  let m = 0;
-  for (let i = 1; i < line.length; i++) m += distanceMeters(line[i - 1], line[i]);
-  return m / 1000;
 }
 
 // ── Relaciones de OSM ───────────────────────────────────────────────────────
@@ -141,105 +124,15 @@ async function relationGeometry(relationId: number): Promise<Geometry> {
 
 // ── Trazado aproximado ──────────────────────────────────────────────────────
 
-interface Graph {
-  coords: Map<number, LatLng>;
-  adj: Map<number, AdjEntry[]>;
-}
-
-async function roadGraph(points: LatLng[]): Promise<Graph> {
-  const lats = points.map((p) => p[0]);
-  const lngs = points.map((p) => p[1]);
-  const bbox = [
-    Math.min(...lats) - BBOX_MARGIN_DEG,
-    Math.min(...lngs) - BBOX_MARGIN_DEG,
-    Math.max(...lats) + BBOX_MARGIN_DEG,
-    Math.max(...lngs) + BBOX_MARGIN_DEG,
-  ]
-    .map((v) => v.toFixed(4))
-    .join(',');
-  const classes = Object.keys(ROAD_COST).join('|');
-  const data = await overpass<OsmWay>(
-    `[out:json][timeout:180];way["highway"~"^(${classes})$"]["access"!~"^(private|no)$"](${bbox});out body geom;`,
-  );
-  const coords = new Map<number, LatLng>();
-  const adj = new Map<number, AdjEntry[]>();
-  const link = (from: number, to: number, w: number) => {
-    const list = adj.get(from) ?? [];
-    const existing = list.find((e) => e.to === to);
-    if (!existing) list.push({ to, w });
-    else if (w < existing.w) existing.w = w;
-    adj.set(from, list);
-  };
-  for (const way of data.elements) {
-    if (way.type !== 'way' || !way.nodes || !way.geometry || way.nodes.length !== way.geometry.length) continue;
-    const cost = ROAD_COST[way.tags?.highway ?? ''] ?? 2;
-    for (let i = 0; i < way.nodes.length; i++) coords.set(way.nodes[i], [way.geometry[i].lat, way.geometry[i].lon]);
-    for (let i = 1; i < way.nodes.length; i++) {
-      const a = way.nodes[i - 1];
-      const b = way.nodes[i];
-      const w = cost * distanceMeters(coords.get(a)!, coords.get(b)!);
-      // Sin sentido de tránsito: el trazado es aproximado y llega al nodo del
-      // pueblo, que en el centro puede quedar en una calle de un solo sentido.
-      link(a, b, w);
-      link(b, a, w);
-    }
-  }
-  console.log(`  → ${data.elements.length} vías, ${coords.size} nodos`);
-  return { coords, adj };
-}
-
-/** Franja alrededor del tramo recto entre dos localidades: los caminos rurales dan vueltas. */
-function corridorHalfWidth(a: LatLng, b: LatLng): number {
-  return Math.min(6000, Math.max(2500, 0.6 * distanceMeters(a, b)));
-}
-
-/** Camino más corto entre dos localidades dentro de la franja; si no hay, prueba con una el doble de ancha. */
-function legNodes(graph: Graph, a: LatLng, b: LatLng): number[] {
-  for (const factor of [1, 2]) {
-    const half = factor * corridorHalfWidth(a, b);
-    const allowed = new Set<number>();
-    for (const [id, c] of graph.coords) if (pointToSegmentMeters(c, a, b) <= half) allowed.add(id);
-    const start = nearestNode(graph, allowed, a);
-    const end = nearestNode(graph, allowed, b);
-    const nodes = start != null && end != null ? dijkstra(graph.adj, start, end, allowed) : [];
-    if (nodes.length >= 2) return nodes;
-  }
-  return [];
-}
-
-function nearestNode(graph: Graph, allowed: Set<number>, target: LatLng): number | null {
-  let best: { id: number; d: number } | null = null;
-  for (const id of allowed) {
-    if (!graph.adj.has(id)) continue;
-    const d = distanceMeters(graph.coords.get(id)!, target);
-    if (!best || d < best.d) best = { id, d };
-  }
-  // Una localidad a más de 1,5 km de todo camino no se une: mejor cortar la línea.
-  return best && best.d <= 1500 ? best.id : null;
-}
-
-function approximateGeometry(route: RuralRoute, graph: Graph): Geometry {
+function approximateGeometry(route: RuralRoute, graph: RoadGraph): Geometry {
   const stops = route.places
     .map((id) => ({ id, at: RURAL_PLACES[id]?.at }))
     .filter((p): p is { id: string; at: LatLng } => p.at != null);
-  const lines: LatLng[][] = [];
-  let current: LatLng[] = [];
-  for (let i = 1; i < stops.length; i++) {
-    const a = stops[i - 1];
-    const b = stops[i];
-    const nodes = legNodes(graph, a.at, b.at);
-    if (nodes.length < 2) {
-      console.warn(`  ! ${route.id}: sin camino entre ${a.id} y ${b.id}; la línea se corta`);
-      if (current.length > 1) lines.push(current);
-      current = [];
-      continue;
-    }
-    for (const id of nodes) {
-      const c = graph.coords.get(id)!;
-      if (current.length === 0 || !same(current[current.length - 1], c)) current.push(c);
-    }
-  }
-  if (current.length > 1) lines.push(current);
+  const lines = stitchLegs(
+    graph,
+    stops.map((s) => s.at),
+    (i) => console.warn(`  ! ${route.id}: sin camino entre ${stops[i - 1].id} y ${stops[i].id}; la línea se corta`),
+  );
   return { source: 'approximate', lines, km: lines.reduce((sum, l) => sum + lineKm(l), 0) };
 }
 
@@ -276,12 +169,12 @@ async function main(): Promise<void> {
   const geometries = new Map<string, Geometry>();
   for (const service of RURAL_SERVICES) {
     const approximate = service.routes.filter((r) => r.osmRelation == null);
-    let graph: Graph | null = null;
+    let graph: RoadGraph | null = null;
     if (approximate.length > 0) {
       console.log(`${service.code}: calles y caminos de OSM…`);
       const points = approximate.flatMap((r) => r.places.map((id) => RURAL_PLACES[id]?.at).filter((p): p is LatLng => p != null));
       // react-doctor-disable-next-line react-doctor/async-await-in-loop -- Un pedido a Overpass a la vez: los espejos públicos limitan la concurrencia.
-      graph = await roadGraph(points);
+      graph = await roadGraph(points, { roadCost: ROAD_COST, marginDeg: BBOX_MARGIN_DEG });
     }
     for (const route of service.routes) {
       const relation = route.osmRelation;

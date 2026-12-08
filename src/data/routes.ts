@@ -14,10 +14,10 @@
 //    de EFE en static-service-patterns.ts. Re-generate: `npm run sync:biotren-track`.
 //
 //  ✔ Micros urbanas e interurbanos 201 (Santa Juana), 401/401Y/411/421
-//    (Tomé) y 302/304 (Lota) — GTFS oficial de la DTPR (versión del
-//    2025-02-28; calendario declarado hasta el 2025-12-31, la última
-//    publicación). Cada recorrido trae sus dos sentidos. Re-generate:
-//    `npm run sync:gtfs`.
+//    (Tomé) y 302/304 (Lota) — red de la copia fija del GTFS de Transapp
+//    (data/transapp/gtfs.json) con la frecuencia del programa del GTFS
+//    oficial de la DTPR (2025-02-28); la 302 y la 304, enteras de la DTPR.
+//    Ver src/data/bus-feeds.ts. Re-generate: `npm run sync:gtfs`.
 //
 //  ✘ Taxibús / colectivo — no open dataset exists for the metro area.
 
@@ -30,18 +30,20 @@ import {
 import { BIOTREN_L1_TRACK, BIOTREN_L2_TRACK } from '@/data/biotren-track.generated';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '@/data/route-identity';
 import { interurbanOperator } from '@/data/bus-lines';
+import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
-import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
+import { BIOTREN_HOLIDAY, STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
-import { isInterurban, lineOperatorName, routeCodeKey } from '@/lib/route-labels';
-import { buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
+import { lineOperatorName, routeCodeKey } from '@/lib/route-labels';
+import { buildStaticHolidaySchedules, buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
 import type {
   BusRoute,
   MapCenter,
   Route,
   RouteDirection,
+  RouteSchedule,
   RouteType,
   RouteTypeId,
   ScheduledTrip,
@@ -87,34 +89,55 @@ const BIOTREN_L2_HOURS = '05:55 — 23:32 (Lun-Vie) · 06:30 — 22:12 (Sáb) ·
 const RAIL_MAX_SEGMENT_METERS = 300;
 const ROAD_MAX_SEGMENT_METERS = 300;
 
-// Tramos con servicio de Biotrén desde los itinerarios EFE (ambos sentidos).
-function staticServiceSpans(routeId: string): ServiceSpans {
-  const days: ScheduledTrip[][] = [[], [], [], [], [], [], []];
-  const schedules = buildStaticRouteSchedules(STATIC_SERVICE_PATTERNS.filter((p) => p.routeId === routeId));
-  for (const schedule of Object.values(schedules)) schedule.forEach((trips, day) => days[day].push(...trips));
-  return serviceSpansFromTrips(days);
+// Tramos con servicio de Biotrén desde los itinerarios EFE (ambos sentidos)
+// y, en un festivo, los de BIOTREN_HOLIDAY: la L1 como el domingo, la L2 sin
+// trenes (así la barra y el mapa no la dan «operando» un feriado).
+function staticServiceSpans(routeId: string): Pick<Route, 'serviceSpans' | 'holidaySpans'> {
+  const patterns = STATIC_SERVICE_PATTERNS.filter((p) => p.routeId === routeId);
+  const spansOf = (schedules: Record<string, RouteSchedule>) => {
+    const days: ScheduledTrip[][] = [[], [], [], [], [], [], []];
+    for (const schedule of Object.values(schedules)) schedule.forEach((trips, day) => days[day].push(...trips));
+    return serviceSpansFromTrips(days);
+  };
+  const serviceSpans = spansOf(buildStaticRouteSchedules(patterns));
+  if (!BIOTREN_HOLIDAY[routeId]) return { serviceSpans };
+  return { serviceSpans, holidaySpans: spansOf(buildStaticHolidaySchedules(patterns)) };
 }
 
 // Los días con lista del operador (operator-timetables.ts, que cubre los dos
 // sentidos) los tramos salen de ella y no del programa del GTFS: así "Operando
 // ahora" calza con la ficha del recorrido y con el mapa (la 201 de lunes a
 // viernes: 06:15 a 01:02, no 05:38 a 02:33; el sábado, 06:30 a 00:59; el
-// domingo, 06:30 a 00:27). Los del programa quedan en `holidaySpans`, para los
-// feriados.
+// domingo, 06:30 a 00:27). `holidaySpans` es lo que vale en un feriado
+// cualquier día de la semana: la lista de los festivos (la del domingo en la
+// 201) o, si algún sentido no la tiene, el programa; en las líneas de
+// Transapp, el del domingo (`runsSundayOnHolidays`). La 302 y la 304 no
+// llevan: en festivo siguen con su día (ninguna fuente dice otra cosa).
 function withOperatorSpans(
   routeId: string,
   spans: ServiceSpans | undefined,
+  sundayOnHolidays: boolean,
 ): Pick<Route, 'serviceSpans' | 'holidaySpans'> {
+  const programHolidaySpans =
+    spans && sundayOnHolidays
+      ? spans.map(() => spans[HOLIDAY_PROGRAM_DAY].map(([start, end]): [number, number] => [start, end]))
+      : undefined;
   const timetables = operatorTimetablesOfRoute(routeId);
-  if (!spans || timetables.length === 0) return { serviceSpans: spans };
+  if (!spans || timetables.length === 0) {
+    return programHolidaySpans ? { serviceSpans: spans, holidaySpans: programHolidaySpans } : { serviceSpans: spans };
+  }
   const days: ScheduledTrip[][] = [[], [], [], [], [], [], []];
   for (const timetable of timetables) {
     for (const kind of timetable.days) for (const index of DAY_INDEXES[kind]) days[index].push(...timetable.trips);
   }
   const operatorSpans = serviceSpansFromTrips(days);
+  const holidayLists = timetables.filter((t) => t.holidays);
+  const everyDirection =
+    new Set(holidayLists.map((t) => t.scheduleKey)).size === new Set(timetables.map((t) => t.scheduleKey)).size;
+  const holidayTrips = holidayLists.flatMap((t) => t.trips);
   return {
     serviceSpans: spans.map((daySpans, day) => (days[day].length > 0 ? operatorSpans[day] : daySpans)),
-    holidaySpans: spans,
+    holidaySpans: everyDirection ? serviceSpansFromTrips(spans.map(() => holidayTrips)) : (programHolidaySpans ?? spans),
   };
 }
 
@@ -142,7 +165,7 @@ const BIOTREN_ROUTES: Route[] = [
     frequencyByDay: BIOTREN_L1_FREQUENCY,
     stops: BIOTREN_L1_STOPS,
     path: densifyPath(BIOTREN_L1_TRACK, RAIL_MAX_SEGMENT_METERS),
-    serviceSpans: staticServiceSpans('bt-l1'),
+    ...staticServiceSpans('bt-l1'),
   },
   {
     id: 'bt-l2',
@@ -156,7 +179,7 @@ const BIOTREN_ROUTES: Route[] = [
     frequencyByDay: BIOTREN_L2_FREQUENCY,
     stops: BIOTREN_L2_STOPS,
     path: densifyPath(BIOTREN_L2_TRACK, RAIL_MAX_SEGMENT_METERS),
-    serviceSpans: staticServiceSpans('bt-l2'),
+    ...staticServiceSpans('bt-l2'),
   },
 ];
 
@@ -181,6 +204,7 @@ function busRouteToRoute(b: BusRoute): Route {
       destination: d.destination,
       path: densifyPath(d.path, ROAD_MAX_SEGMENT_METERS),
       stops: resolveStops(d.stopIds),
+      ...(d.serviceWindows ? { serviceWindows: d.serviceWindows } : {}),
     }),
   );
   // Un paradero que solo toca el regreso también es del recorrido: la ficha
@@ -208,14 +232,14 @@ function busRouteToRoute(b: BusRoute): Route {
     // que seguidos forman el circuito completo sin saltos visibles.
     path: directions.flatMap((d) => d.path),
     directions,
-    ...withOperatorSpans(b.id, b.serviceSpans),
+    ...withOperatorSpans(b.id, b.serviceSpans, runsSundayOnHolidays({ id: b.id, code: b.ref })),
     network: b.network,
     digitized: b.digitized,
   };
 }
 
 // Mutable arrays/Maps: arrancamos con Biotrén (chico, se prerenderea
-// eagerly). Los 102 recorridos GTFS llegan después vía dynamic import. La
+// eagerly). Las 107 líneas GTFS llegan después vía dynamic import. La
 // identidad del array NO cambia — los consumidores que mantienen una
 // referencia ven los nuevos elementos cuando aparecen; el contador de
 // versión + subscripción debajo dispara los re-renders.
@@ -240,13 +264,6 @@ function buildStopIndex(routes: Route[]): StopWithRoutes[] {
 }
 
 export const STOPS: StopWithRoutes[] = buildStopIndex(ROUTES);
-
-// Visibles por defecto: Biotrén + interurbanos oficiales. Los interurbanos
-// vienen en el chunk GTFS, así que se agregan cuando llega (misma lista,
-// mutada como ROUTES); App los suma a lo visible en ese momento. Las micros
-// urbanas siguen siendo opt-in desde la barra lateral: todas prendidas
-// saturan el mapa.
-export const DEFAULT_VISIBLE_ROUTE_IDS: string[] = BIOTREN_ROUTES.map((r) => r.id);
 
 export interface RouteMatch {
   route: Route;
@@ -296,7 +313,6 @@ function appendMicros(routes: Route[]): void {
   if (microRoutesReady) return;
   ROUTES.push(...routes);
   for (const r of routes) ROUTES_BY_ID.set(r.id, r);
-  DEFAULT_VISIBLE_ROUTE_IDS.push(...routes.filter(isInterurban).map((r) => r.id));
   // Extend the stops index with the new routes' stops in place — same
   // array identity so paradero detail sheets keep working.
   const stopIndex = new Map(STOPS.map((s) => [s.id, s]));

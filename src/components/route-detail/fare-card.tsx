@@ -12,7 +12,7 @@ import {
   cashDaysLeft,
   type BusPaymentPhase,
 } from '@/lib/bus-payment';
-import { formatIsoDate } from '@/lib/chile-time';
+import { formatIsoDate, VISOR_DATE_IN_TEXT } from '@/lib/chile-time';
 import { routeFare, type Fare } from '@/lib/fares';
 import type { Route } from '@/types/transport';
 import { Pictogram } from '@/components/brand/pictogram';
@@ -27,14 +27,14 @@ function phaseLine(phase: Exclude<BusPaymentPhase, 'mixed'>): string {
 }
 
 /**
- * Nota de la tarifa con sus fechas («23-feb-2025») sin cortes de línea: el
- * guion común permite cortar ahí y dejaba «23-» en una línea y «feb-2025» en
- * la otra. Un span y no guiones no separables, que no se buscan ni se copian igual.
+ * Texto de la tarifa con sus fechas («23 feb 2025») sin cortes de línea: se
+ * cortaban en «23 feb» y «2025». Un span y no espacios no separables, que no
+ * se buscan ni se copian igual.
  */
 function FareNote({ note }: { note: string }) {
   return (
     <>
-      {note.split(/(\d{1,2}-[a-z]{3}-\d{4})/).map((part, i) =>
+      {note.split(VISOR_DATE_IN_TEXT).map((part, i) =>
         i % 2 === 1 ? (
           <span key={i} className="whitespace-nowrap">
             {part}
@@ -63,14 +63,16 @@ function BusappHowToPay({
   onShowRecharge: () => void;
 }) {
   return (
-    <div className="mt-1 text-[12px] leading-snug" data-fare-busapp={phase}>
+    <div className="mt-1 text-detalle leading-snug" data-fare-busapp={phase}>
       {phase === 'mixed' ? (
         // data-fare-cash-days: en las dos últimas semanas con efectivo, cuántos días quedan (hoy incluido).
         <div className="mt-2" data-fare-cash-days={cashDaysLeft(now) ?? undefined}>
           <PaymentTimeline now={now} />
         </div>
       ) : (
-        <p>{phaseLine(phase)}</p>
+        <p>
+          <FareNote note={phaseLine(phase)} />
+        </p>
       )}
       {fare.validation && <p className="mt-1">{fare.validation}</p>}
       <div className="flex flex-wrap items-center gap-x-4">
@@ -90,8 +92,9 @@ function BusappHowToPay({
         <ul className="mt-0.5 list-disc space-y-0.5 pl-9">
           {phase === 'cash-only' && (
             <li>
-              Marcha blanca del {START} al {CASH_LAST_DAY}: efectivo o pago electrónico. Desde el {ELECTRONIC_ONLY},
-              solo pago electrónico.
+              <FareNote
+                note={`Marcha blanca del ${START} al ${CASH_LAST_DAY}: efectivo o pago electrónico. Desde el ${ELECTRONIC_ONLY}, solo pago electrónico.`}
+              />
             </li>
           )}
           <li>
@@ -120,11 +123,11 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
   const fare = routeFare(route, phase);
   return (
     <section>
-      <SectionLabel>Tarifa</SectionLabel>
+      <SectionLabel icon={<Pictogram kind="tarjeta" />}>Tarifa</SectionLabel>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[15px] font-semibold tabular-nums">{fare.value}</span>
-          <span className="text-[12px] text-muted-foreground">{fare.unit}</span>
+          <span className="text-destacado font-semibold tabular-nums">{fare.value}</span>
+          <span className="text-detalle text-muted-foreground">{fare.unit}</span>
         </div>
         {fare.payment && (
           <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
@@ -135,7 +138,7 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
       {fare.busapp ? (
         <BusappHowToPay fare={fare} phase={phase} now={now} onShowRecharge={onShowRecharge} />
       ) : (
-        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+        <p className="mt-1 text-detalle leading-snug text-muted-foreground">
           <FareNote note={fare.note} />
         </p>
       )}

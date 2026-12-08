@@ -23,7 +23,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import type { Browser, Page } from 'playwright';
-import { MAP_THEME, RECHARGE_COLOR, RURAL_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
+import { HEALTH_COLOR, MAP_THEME, RECHARGE_COLOR, RURAL_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
 import { MAP_PROBE_SCRIPT, probe, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
@@ -79,7 +79,8 @@ const ELEMENTS: ElementCase[] = [
   { name: 'trazado de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'line', zoom: 13, notColors: [...SPEEDS, ...CYCLEWAYS], dashed: false }, expect: 'sheet', globe: /Recorrido · ver la ficha/, ci: true },
   { name: 'parada de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
   { name: 'paradero', layer: 'lineas=&micros=off&paraderos=1', spec: { pick: 'circle', zoom: 17 }, expect: 'sheet', globe: /Paradero · ver llegadas/, ci: true },
-  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'globe', globe: /Jardín infantil|estudiantes|Instituto|Universidad/, ci: true },
+  { name: 'colegio', layer: 'lineas=&micros=off&educacion=1', spec: { pick: 'circle', zoom: 16, colors: SCHOOLS }, expect: 'sheet', globe: /ver paraderos cerca/, ci: true },
+  { name: 'salud', layer: 'lineas=&micros=off&salud=1', spec: { pick: 'circle', zoom: 16, colors: lower([HEALTH_COLOR]) }, expect: 'sheet', globe: /ver paraderos cerca/, ci: false },
   { name: 'ciclovía', layer: 'lineas=&micros=off&ciclovias=1', spec: { pick: 'line', zoom: 16, colors: CYCLEWAYS }, expect: 'globe', globe: /./, ci: false },
   { name: 'área verde', layer: 'lineas=&micros=off&verdes=1', spec: { pick: 'point', zoom: 16, at: [-36.83408, -73.0511] }, expect: 'globe', globe: /Parque|Plaza|Jardín|Bosque|Reserva| ha/, ci: true },
   { name: 'punto de recarga', layer: 'lineas=&micros=off&recarga=1', spec: { pick: 'circle', zoom: 17, colors: lower([RECHARGE_COLOR]) }, expect: 'globe', globe: /^Recarga BusApp/, ci: false },
@@ -102,7 +103,8 @@ const CONTEXTS = [
 ] as const;
 
 function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {
-  if (ctx.id === 'solo') return `/?${el.layer}`;
+  // Paraderos viene encendida al abrir: «solo» la apaga, salvo que sea el elemento.
+  if (ctx.id === 'solo') return `/?${el.layer}${new URLSearchParams(el.layer).has('paraderos') ? '' : '&paraderos=0'}`;
   // Las capas del elemento ganan sobre las del contexto (mismo parámetro: el último).
   const params = new URLSearchParams(ctx.extra);
   for (const [k, v] of new URLSearchParams(el.layer)) {
@@ -135,6 +137,8 @@ function expectedSelection(g: Globe): { key: (typeof SELECTION_KEYS)[number]; ch
   if (secondary === 'Paradero · ver llegadas') return { key: 'stop', check: (sel, sheet) => (sel.stop ?? sel.paradero) !== undefined && titled(sheet) };
   if (secondary === 'Terminal · ver detalles') return { key: 'terminal', check: (sel) => sel.terminal !== undefined };
   if (secondary.endsWith('· ver cómo llegar')) return { key: 'poi', check: (sel) => sel.poi !== undefined };
+  // Salud y Educación: la misma ficha de lugar, con el nombre del establecimiento.
+  if (secondary.endsWith('· ver paraderos cerca')) return { key: 'poi', check: (sel, sheet) => sel.poi !== undefined && titled(sheet) };
   if (secondary.endsWith('· ver el corredor')) return { key: 'corredor', check: (sel) => sel.corredor !== undefined };
   if (secondary.startsWith('Proyecto ·')) return { key: 'proyecto', check: (sel) => sel.proyecto !== undefined };
   if (secondary.startsWith('Bus rural ')) return { key: 'rural', check: (sel) => sel.rural !== undefined };

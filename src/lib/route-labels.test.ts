@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ROUTE_MODE_LABEL,
+  routeMode,
   compareRouteCodes,
   directionCode,
   groupByCorridor,
@@ -15,11 +17,14 @@ import {
   routeMatchScore,
   routeDirectionsLabel,
   routeGroupContext,
+  routeLineName,
+  routeLiveryName,
+  lineLiveryName,
   routePillCode,
   routeShortName,
   searchGroups,
 } from '@/lib/route-labels';
-import { BUS_LINES, interurbanOperator } from '@/data/bus-lines';
+import { BADGE_NAME_BY_ROUTE, BADGE_NAMES, BUS_LINES, LIVERY_LINES, interurbanOperator } from '@/data/bus-lines';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -285,23 +290,26 @@ describe('groupByLine', () => {
   it('nombra la línea por su empresa y no por el letrero del GTFS', () => {
     expect(line('10').name).toBe('Vía Láctea');
     expect(line('14').name).toBe('Chiguayante Sur');
-    expect(line('65').name).toBe('Buses Cóndor');
-    expect(line('65').operators).toEqual(['Buses Cóndor']);
-    expect(groupDetail(line('14'))).toBe('Chiguayante – Talcahuano');
+    // Como la micro, sin «Buses» delante.
+    expect(line('65').name).toBe('Cóndor');
+    expect(line('65').operators).toEqual(['Cóndor']);
+    expect(line('22').name).toBe('San Pedro');
+    expect(line('12').name).toBe('Nueva Sotrapel');
+    expect(groupDetail(line('14'))).toBe('Chiguayante ↔ Talcahuano');
     expect(groupDetail(line('72'))).toBe('Concepción');
   });
 
   it('en la segunda línea, San Pedro de la Paz va corta para que quepa en un teléfono', () => {
-    expect(groupDetail(line('21'))).toBe('San Pedro – Concepción');
-    expect(groupDetail(line('20'))).toBe('San Pedro – Talcahuano');
-    expect(groupDetail(line('40'))).toBe('Hualpén – San Pedro');
+    expect(groupDetail(line('21'))).toBe('San Pedro ↔ Concepción');
+    expect(groupDetail(line('20'))).toBe('San Pedro ↔ Talcahuano');
+    expect(groupDetail(line('40'))).toBe('Hualpén ↔ San Pedro');
     // La lista completa (el title del encabezado) y la búsqueda siguen con el nombre entero.
     expect(line('21').communes).toContain('San Pedro de la Paz');
   });
 
-  it('separa la 31 y la 32 aunque el letrero diga "Ruta del Mar" en las dos', () => {
+  it('la 31 y la 32 son «Ruta del Mar»: las separa el número', () => {
     expect(line('31').name).toBe('Ruta del Mar');
-    expect(line('32').name).toBe('Buses Ruta del Mar');
+    expect(line('32').name).toBe('Ruta del Mar');
     expect(codes(line('31'))).toEqual(['31DF']);
     expect(codes(line('32'))).toEqual(['32EG', '32JK']);
   });
@@ -310,7 +318,10 @@ describe('groupByLine', () => {
     const fifty = line('50');
     expect(fifty.name).toBe('Campanil y Denavi Sur');
     expect(fifty.operators).toEqual(['Buses Campanil', 'Denavi Sur']);
-    const [su, yp] = fifty.routes;
+    // La 50S-Y, nueva en 2026, es de Campanil como la 50S.
+    const [sy, su, yp] = fifty.routes;
+    expect(codes(fifty)).toEqual(['50S-Y', '50SU', '50YP']);
+    expect(routeGroupContext(fifty, sy)).toBe('50 · Buses Campanil');
     expect(routeGroupContext(fifty, su)).toBe('50 · Buses Campanil');
     expect(routeGroupContext(fifty, yp)).toBe('50 · Denavi Sur');
     expect(routeGroupContext(line('10'), line('10').routes[0])).toBe('10 · Vía Láctea');
@@ -324,15 +335,84 @@ describe('groupByLine', () => {
 
 describe('lineOperatorName', () => {
   it('la empresa de la línea, no la del letrero, salvo en la 50', () => {
-    expect(lineOperatorName('65DQ', 'Buses Condor')).toBe('Buses Cóndor');
+    expect(lineOperatorName('65DQ', 'Buses Condor')).toBe('Cóndor');
     expect(lineOperatorName('31DF', 'Ruta del Mar')).toBe('Ruta del Mar');
-    expect(lineOperatorName('32EG', 'Ruta del Mar')).toBe('Buses Ruta del Mar');
+    expect(lineOperatorName('32EG', 'Ruta del Mar')).toBe('Ruta del Mar');
     expect(lineOperatorName('B02', 'Biobus')).toBe('Biobús');
     expect(lineOperatorName('50SU', 'Buses Campanil')).toBe('Buses Campanil');
     expect(lineOperatorName('50YP', 'Denavi Sur')).toBe('Denavi Sur');
     // Interurbanos y líneas fuera de la tabla: el del letrero (o ninguno).
     expect(lineOperatorName('401', undefined)).toBeUndefined();
     expect(lineOperatorName('57YP', 'Denavi Sur')).toBe('Denavi Sur');
+  });
+});
+
+describe('routeLineName', () => {
+  const urban = (code: string, operator: string) => ({ code, type: 'micro' as const, operator, network: 'GTFS Gran Concepción' });
+  it('el nombre de la línea bajo el código: la empresa, el corredor o Biotrén', () => {
+    expect(routeLineName(urban('24MF', 'San Remo'))).toBe('San Remo');
+    // Sin «Buses», también en la 22, la 23 y la 32.
+    expect(routeLineName(urban('65DQ', 'Buses Condor'))).toBe('Cóndor');
+    expect(routeLineName(urban('18PY', 'Buses Palomares'))).toBe('Palomares');
+    expect(routeLineName(urban('22XE', 'Buses San Pedro'))).toBe('San Pedro');
+    expect(routeLineName(urban('23AQ', 'San Pedro del Mar'))).toBe('San Pedro del Mar');
+    expect(routeLineName(urban('31DF', 'Ruta del Mar'))).toBe('Ruta del Mar');
+    expect(routeLineName(urban('32EG', 'Ruta del Mar'))).toBe('Ruta del Mar');
+    expect(routeLineName(urban('17AW', 'Expresos Chiguayante'))).toBe('Expresos Chiguayante');
+    // La 50 junta dos empresas: la de cada recorrido.
+    expect(routeLineName(urban('50YP', 'Denavi Sur'))).toBe('Denavi Sur');
+    expect(routeLineName(urban('50SU', 'Buses Campanil'))).toBe('Campanil');
+    expect(routeLineName({ code: '201', type: 'micro', operator: 'Transportes Santa Juana', network: 'Interurbano Santa Juana' })).toBe('Santa Juana');
+    expect(routeLineName({ code: '302', type: 'micro', operator: 'Operador sin confirmar', network: 'Interurbano Lota' })).toBe('Lota');
+    expect(routeLineName({ code: '401', type: 'micro', operator: 'Transportes Tomé', network: 'Interurbano Tomé' })).toBe('Tomé');
+    // La 411 es del corredor de Tomé y termina en Dichato.
+    expect(routeLineName({ code: '411', type: 'micro', operator: 'Transportes Tomé', network: 'Interurbano Tomé' })).toBe('Tomé – Dichato');
+    expect(routeLineName({ code: 'L1', type: 'biotren', operator: 'EFE Sur · Biotrén' })).toBe('Biotrén');
+    // Sin empresa conocida, sin nombre (no «Operador sin confirmar» en la insignia).
+    expect(routeLineName(urban('99X', 'Operador sin confirmar'))).toBeUndefined();
+  });
+
+  it('toda línea del GTFS tiene nombre', () => {
+    for (const r of GTFS) expect(routeLineName({ ...r, type: 'micro' }), r.code).toBeTruthy();
+  });
+
+  it('cada ajuste a mano corresponde a una línea o empresa que existe', () => {
+    const names = new Set(GTFS.map((r) => lineOperatorName(r.code, r.operator) ?? r.operator));
+    for (const name of Object.keys(BADGE_NAMES)) expect(names, name).toContain(name);
+    for (const code of Object.keys(BADGE_NAME_BY_ROUTE)) expect(GTFS.some((r) => r.code === code), code).toBe(true);
+  });
+});
+
+describe('routeLiveryName y lineLiveryName', () => {
+  const urban = (code: string, operator: string) => ({ code, type: 'micro' as const, operator, network: 'GTFS Gran Concepción' });
+  it('el nombre como va en la micro, en sus renglones y sin «Buses»', () => {
+    expect(routeLiveryName(urban('22XE', 'Buses San Pedro'))).toEqual(['San', 'Pedro']);
+    expect(routeLiveryName(urban('30QE', 'Ruta Las Playas'))).toEqual(['Ruta', 'Las Playas']);
+    expect(routeLiveryName(urban('23AQ', 'San Pedro del Mar'))).toEqual(['San Pedro', 'del Mar']);
+    expect(routeLiveryName(urban('32EG', 'Ruta del Mar'))).toEqual(['Ruta', 'del Mar']);
+    expect(routeLiveryName(urban('65DQ', 'Buses Condor'))).toEqual(['Cóndor']);
+    // La 50, la empresa de cada recorrido.
+    expect(routeLiveryName(urban('50SU', 'Buses Campanil'))).toEqual(['Campanil']);
+    expect(routeLiveryName(urban('50YP', 'Denavi Sur'))).toEqual(['Denavi', 'Sur']);
+    expect(routeLiveryName({ code: '201', type: 'micro', operator: 'Transportes Santa Juana', network: 'Interurbano Santa Juana' })).toEqual(['Santa', 'Juana']);
+    expect(routeLiveryName({ code: '411', type: 'micro', operator: 'Transportes Tomé', network: 'Interurbano Tomé' })).toEqual(['Tomé –', 'Dichato']);
+    expect(routeLiveryName({ code: 'L1', type: 'biotren', operator: 'EFE Sur · Biotrén' })).toEqual(['Biotrén']);
+    expect(routeLiveryName(urban('99X', 'Operador sin confirmar'))).toBeUndefined();
+  });
+
+  it('cada línea tiene su nombre de micro, sin «Buses», y dice lo mismo que su nombre', () => {
+    for (const line of BUS_LINES) {
+      const livery = LIVERY_LINES[line.number];
+      expect(livery, line.number).toBeDefined();
+      expect(livery.join(' '), line.number).not.toMatch(/\bBuses\b/);
+      if (!line.operatorPerRoute) expect(livery.join(' '), line.number).toBe(line.name);
+    }
+    for (const r of GTFS) expect(routeLiveryName({ ...r, type: 'micro' }), r.code).toBeDefined();
+  });
+
+  it('la línea entera, con el nombre de su unidad de negocio', () => {
+    expect(lineLiveryName(line('22'))).toEqual(['San', 'Pedro']);
+    expect(lineLiveryName(line('50'))).toEqual(['Campanil']);
   });
 });
 
@@ -385,15 +465,15 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(chiguayante).toContain('18:closed');
     // La 80L sale de Chiguayante y lo dice su nombre oficial: va suelta.
     expect(chiguayante).toContain('80:80L');
-    // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero; en
-    // las demás ninguno lo dice (la 62 va a Lirquén, la 50 a Cosmito) y van
-    // cerradas, después, en orden de número.
-    expect(summary('penco')).toEqual(['30:30MB,30NC,30QE', '17:closed', '31:closed', '32:closed', '50:closed', '62:closed']);
+    // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero (la
+    // 30ZH, nueva en 2026, va a Penco - Lirquén); en las demás ninguno lo dice
+    // (la 62 va a Lirquén, la 50 a Cosmito) y van cerradas, después, en orden de número.
+    expect(summary('penco')).toEqual(['30:30MB,30NC,30QE,30ZH', '17:closed', '31:closed', '32:closed', '50:closed', '62:closed']);
   });
 
   it('una comuna muestra sueltos los recorridos cuyo letrero la nombra', () => {
     const hualqui = summary('hualqui');
-    expect(hualqui).toContain('80:80H,80J,80J-Y,80K,80Q');
+    expect(hualqui).toContain('80:80BV,80H,80J,80J-Y,80K,80Q');
     expect(searchGroups(LINES, 'hualqui').find((g) => g.number === '80')?.match).toBeNull();
   });
 
@@ -421,7 +501,7 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(summary('centinela')).toEqual(['10:10AN,10JL', '70:70F,70I']);
     expect(summary('10a')).toEqual(['10:10AN']);
     expect(summary('30Q/E')).toEqual(['30:30QE']);
-    expect(summary('lirquen')).toEqual(['30:30MB,30NC', '31:31DF', '62:62HM']);
+    expect(summary('lirquen')).toEqual(['30:30MB,30NC,30ZH', '31:31DF', '62:62HM']);
     expect(summary('xyz')).toEqual([]);
   });
 
@@ -487,5 +567,14 @@ describe('routeMatchScore y rankRoutes (orden de ⌘K)', () => {
     expect(routeMatchScore(byCode('401'), 'transportes tome')).toBe(3);
     expect(routeMatchScore(byCode('302'), '2')).toBeNull();
     expect(routeMatchScore(byCode('302'), '')).toBe(0);
+  });
+});
+
+describe('routeMode', () => {
+  it('separa los interurbanos de las micros: el GTFS los trae a todos como micro', () => {
+    expect(routeMode({ type: 'micro', network: 'Interurbano Santa Juana' })).toBe('interurbano');
+    expect(routeMode({ type: 'micro', network: undefined })).toBe('micro');
+    expect(routeMode({ type: 'biotren', network: undefined })).toBe('biotren');
+    expect(ROUTE_MODE_LABEL.interurbano).toBe('Interurbano');
   });
 });

@@ -7,9 +7,11 @@ import {
   formatHeadway,
   formatProgramHeadway,
   formatRange,
+  formatWindows,
   nowStatus,
   routeDirections,
   scheduleForRoute,
+  windowsOfDay,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
@@ -133,7 +135,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toConcepcion?.minutes).toHaveLength(53);
     expect(toSantaJuana?.minutes).toHaveLength(60);
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 400, 410]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no distingue los buses con acceso universal · /);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25 nov 2026\) · no distingue los buses con acceso universal · /);
     // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
     const data = dataOf(route);
     for (const direction of routeDirections(route)) {
@@ -143,26 +145,29 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     }
   });
 
-  it('la 201 en un feriado de lunes a viernes no tiene lista: vale el programa', () => {
+  it('la 201 en un feriado de lunes a viernes lista la del domingo', () => {
     const route = routeOf('201');
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true))).toEqual([null, null]);
+    const holiday = routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true));
+    expect(holiday).toEqual(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY)));
+    expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
+    expect(holiday[0]?.sourceLabel).toMatch(/igual el festivo 8 dic 2026\) · .*domingos y festivos$/);
   });
 
-  it('la 201 lista la del sábado y la del domingo; en festivo, ninguna', () => {
+  it('la 201 lista la del sábado y la del domingo; en festivo, la del domingo', () => {
     const route = routeOf('201');
     const [toConcepcion, toSantaJuana] = routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY));
     expect(toConcepcion).toMatchObject({ source: 'operator', origin: 'Santa Juana' });
     expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 421, 450]);
     expect(toSantaJuana?.minutes.slice(0, 3)).toEqual([450, 481, 510]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(05-12-2026\) · .*sábados/);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(5 dic 2026\) · .*sábados/);
     expect(countsOf(route, SATURDAY)).toEqual([33, 34]);
-    // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) vale el programa.
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual([null, null]);
-    const [sundayToConcepcion] = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
-    expect(sundayToConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(06-12-2026\) · .*domingos/);
+    const sunday = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
+    expect(sunday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(domingo 6 dic 2026, .*domingos/);
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
-    expect(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY, true))).toEqual([null, null]);
+    // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) va con la del domingo.
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual(sunday);
+    expect(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY, true))).toEqual(sunday);
   });
 
   it('la 30QE y la 401 no listan salidas ningún día', () => {
@@ -198,7 +203,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(fromCoronel).toMatchObject({
       source: 'efe',
       origin: 'Coronel',
-      sourceLabel: 'EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera',
+      sourceLabel: 'EFE · itinerario vigente desde 15 jul 2026 · solo corridas de cabecera a cabecera',
     });
     const l1 = routeOf('L1');
     expect(countsOf(l1, WEDNESDAY)).toEqual([19, 18]);
@@ -302,5 +307,58 @@ describe('tile Flota', () => {
     expect(fleetClause(fleetOf('80H'), codeOf)).toBe(
       'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80H, 80J, 80J-Y, 80K, 80L, 80Q, 80Z y la 80BV (fuera del GTFS)',
     );
+  });
+});
+
+describe('líneas nuevas sin frecuencia: a qué horas salen, sin salidas inventadas', () => {
+  it('formatWindows junta las ventanas que se tocan y nombra las demás', () => {
+    expect(formatWindows([[360, 540]])).toBe('06:00–09:00');
+    expect(
+      formatWindows([
+        [960, 1110],
+        [360, 540],
+        [480, 600],
+      ]),
+    ).toBe('06:00–10:00 y 16:00–18:30');
+    expect(
+      formatWindows([
+        [360, 420],
+        [600, 660],
+        [960, 1020],
+      ]),
+    ).toBe('06:00–07:00, 10:00–11:00 y 16:00–17:00');
+    expect(formatWindows([])).toBeNull();
+  });
+
+  it('la 20NF trae su horario de servicio de Transapp y ningún viaje del programa', () => {
+    const route = routeOf('20NF');
+    expect(scheduleForRoute(route, index)).toBeNull();
+    const directions = routeDirections(route);
+    expect(directions.map((d) => d.code)).toEqual(['20N', '20F']);
+    for (const direction of directions) {
+      expect(direction.serviceWindows, direction.code).toHaveLength(7);
+      expect(direction.serviceWindows![WEDNESDAY].length, direction.code).toBeGreaterThan(0);
+    }
+    // Solo días hábiles, en horas punta.
+    expect(windowsOfDay(directions, SATURDAY)).toEqual([]);
+    expect(windowsOfDay(directions, SUNDAY)).toEqual([]);
+    expect(formatWindows(windowsOfDay(directions, WEDNESDAY))).toMatch(/^06:00–\d{2}:\d{2} y 16:00–\d{2}:\d{2}$/);
+  });
+
+  it('en la 02LH solo el sentido sin programa (02L) trae ventanas; el 02H sale con el programa de la 02L-Y', () => {
+    const route = routeOf('02LH');
+    const [toBiobio, toMirador] = routeDirections(route);
+    expect([toBiobio.code, toMirador.code]).toEqual(['02L', '02H']);
+    expect(toBiobio.serviceWindows).toBeDefined();
+    expect(toMirador.serviceWindows).toBeUndefined();
+    const data = dataOf(route);
+    expect(data.byDirection.has(toBiobio.key)).toBe(false);
+    expect(summarizeDay(data.byDirection.get(toMirador.key)!, MONDAY).departures).toBeGreaterThan(0);
+  });
+
+  it('las líneas con programa no traen ventanas', () => {
+    for (const code of ['30QE', '201', '302']) {
+      for (const direction of routeDirections(routeOf(code))) expect(direction.serviceWindows, code).toBeUndefined();
+    }
   });
 });

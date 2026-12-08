@@ -101,13 +101,61 @@ describe('la 201 en feriado', () => {
     await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
   });
 
-  it('opera desde la primera salida del programa, antes que la lista del operador', () => {
+  it('va con la lista del domingo: un martes festivo parte a las 06:30, no a las 06:15', () => {
     const route = routes.findRoute('201')!.route;
     expect(route.holidaySpans).toBeDefined();
-    // La lista parte a las 06:15; el programa, antes de las 06:00.
-    expect(isRouteOperatingAt(route, new Date('2026-12-15T06:00:00-03:00'))).toBe(false);
-    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:00:00-03:00'))).toBe(true);
-    // Sábado sin lista: igual que antes.
-    expect(routes.findRoute('30QE')!.route.holidaySpans).toBeUndefined();
+    // Un martes cualquiera la lista parte a las 06:15 desde Concepción.
+    expect(isRouteOperatingAt(route, new Date('2026-12-15T06:20:00-03:00'))).toBe(true);
+    // El martes festivo, con la del domingo: la primera, 06:30 desde Santa Juana.
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:20:00-03:00'))).toBe(false);
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:40:00-03:00'))).toBe(true);
+    // La última del festivo (22:30 desde Concepción) llega a las 00:27 del miércoles.
+    expect(isRouteOperatingAt(route, new Date('2026-12-09T00:20:00-03:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, new Date('2026-12-09T00:40:00-03:00'))).toBe(false);
+  });
+});
+
+describe('las líneas de Transapp en feriado van como el domingo', () => {
+  beforeAll(async () => {
+    await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
+  });
+
+  it('todos los días de la semana, los tramos del domingo', () => {
+    const route = routes.findRoute('30QE')!.route;
+    expect(route.holidaySpans).toEqual(route.serviceSpans!.map(() => route.serviceSpans![6]));
+  });
+
+  it('la 20N/F no sale los domingos: un martes festivo a las 16:30 no opera, un martes cualquiera sí', () => {
+    const route = routes.findRoute('20NF')!.route;
+    expect(route.serviceSpans![6]).toEqual([]);
+    expect(isRouteOperatingAt(route, new Date('2026-12-15T16:30:00-03:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T16:30:00-03:00'))).toBe(false);
+  });
+
+  it('la 302 y la 304 (DTPR, sin festivos en su calendario) siguen con su día', () => {
+    for (const code of ['302', '304']) expect(routes.findRoute(code)!.route.holidaySpans).toBeUndefined();
+    // El 302 parte a las 07:01 de lunes a viernes y a las 08:01 el domingo.
+    expect(isRouteOperatingAt(routes.findRoute('302')!.route, new Date('2026-12-08T07:30:00-03:00'))).toBe(true);
+  });
+});
+
+describe('el Biotrén en feriado (EFE Sur)', () => {
+  const route = (id: string) => routes.ROUTES.find((r) => r.id === id)!;
+
+  it('la L2 no opera en todo el día festivo; un martes cualquiera, sí', () => {
+    const l2 = route('bt-l2');
+    expect(l2.holidaySpans).toEqual([[], [], [], [], [], [], []]);
+    expect(isRouteOperatingAt(l2, new Date('2026-12-15T12:00:00-03:00'))).toBe(true);
+    for (const time of ['07:00', '12:00', '18:00']) {
+      expect(isRouteOperatingAt(l2, new Date(`2026-12-08T${time}:00-03:00`))).toBe(false);
+    }
+  });
+
+  it('la L1 opera con los tramos del domingo: a las 14:00 de un martes no hay trenes, el festivo sí', () => {
+    const l1 = route('bt-l1');
+    expect(l1.holidaySpans).toEqual(l1.serviceSpans!.map(() => l1.serviceSpans![6]));
+    // Lunes a viernes no hay trenes entre 13:15 y 15:00; el domingo, el de las 12:30 desde el Mercado llega a las 13:26.
+    expect(isRouteOperatingAt(l1, new Date('2026-12-15T13:20:00-03:00'))).toBe(false);
+    expect(isRouteOperatingAt(l1, new Date('2026-12-08T13:20:00-03:00'))).toBe(true);
   });
 });

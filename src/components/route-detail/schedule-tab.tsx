@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -16,12 +16,16 @@ import {
   formatHeadway,
   formatProgramHeadway,
   formatRange,
+  formatWindows,
   groupOfDay,
+  NO_FREQUENCY_SENTENCE,
   representativeDay,
   type DayGroup,
   type DirectionView,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
+import { programDayOf, runsSundayOnHolidays } from '@/data/bus-feeds';
+import { holidayNoteOf } from '@/data/holiday-service';
 import { chileClock } from '@/lib/chile-time';
 import {
   departuresByHour,
@@ -32,6 +36,12 @@ import {
 } from '@/lib/route-schedule-summary';
 import { formatServiceClock } from '@/lib/stop-services';
 import type { Route } from '@/types/transport';
+
+const HOLIDAY_LIKE: Record<DayGroup, string> = {
+  weekday: 'un día hábil',
+  saturday: 'el sábado',
+  sunday: 'el domingo',
+};
 
 export function ScheduleTab({
   route,
@@ -66,6 +76,23 @@ export function ScheduleTab({
     );
   }
   if (schedule.status === 'error') return <ScheduleError retry={schedule.retry} />;
+  const windowDirections = directions.filter(
+    (direction) => direction.serviceWindows && (activeKey === null || direction.key === activeKey),
+  );
+  if (!schedule.data && windowDirections.length > 0) {
+    return (
+      <div className="space-y-4">
+        <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
+        <ServiceWindowsByDay
+          route={route}
+          directions={windowDirections}
+          today={programDayOf(route, clock.day, schedule.holidayToday)}
+          holidayToday={schedule.holidayToday}
+        />
+        <AboutData route={route} schedule={schedule} now={now} />
+      </div>
+    );
+  }
   if (!schedule.data) {
     return (
       <div className="space-y-4">
@@ -80,10 +107,14 @@ export function ScheduleTab({
 
   const day = representativeDay(group, clock.day);
   const isToday = day === clock.day;
-  // Hoy vale lo de hoy (en un feriado, el programa en vez de la lista del
-  // operador); los otros tipos de día se muestran como son.
+  // Hoy vale lo de hoy (en un feriado, la lista de los festivos o, sin ella, el
+  // programa); los otros tipos de día se muestran como son.
   const data = isToday ? (schedule.today ?? schedule.data) : schedule.data;
   const holiday = isToday && schedule.holidayToday;
+  // Hoy festivo en una línea de Transapp: el programa es el del domingo.
+  const sundayToday = holiday && runsSundayOnHolidays(route);
+  // El Biotrén y la 302/304 cuentan qué pasa en el festivo (holiday-service.ts).
+  const holidayNote = holiday ? holidayNoteOf(route, DAY_NAMES[day]) : null;
   const summary = summarizeDay(data.all, day);
   const program = summarizeProgramDay([...data.byDirection.values()], day);
   const currentHour = isToday ? Math.floor(clock.minutes / 60) : null;
@@ -104,6 +135,10 @@ export function ScheduleTab({
     const departures = departuresForDay(route, direction, day, holiday);
     return departures ? [{ direction, departures }] : [];
   });
+  // Un festivo entre semana con la lista de los festivos: a qué día se parece.
+  const holidayList = holiday ? data.operatorTimetables.find((t) => t.holidays) : undefined;
+  const holidayLike =
+    holidayList && !holidayList.days.includes(groupOfDay(day)) ? HOLIDAY_LIKE[holidayList.days[0]] : null;
 
   return (
     <div className="space-y-4">
@@ -117,7 +152,7 @@ export function ScheduleTab({
           label:
             groupOfDay(clock.day) === g.id ? (
               <>
-                {g.label} <span className="text-[11px] font-normal opacity-75">hoy</span>
+                {g.label} <span className="text-nota font-normal opacity-75">hoy</span>
               </>
             ) : (
               g.label
@@ -126,7 +161,10 @@ export function ScheduleTab({
       />
 
       {summary.departures === 0 ? (
-        <Notice icon={<Info />}>Sin salidas el {DAY_NAMES[day]}.</Notice>
+        <Notice icon={<Info />}>
+          {holidayNote ??
+            (sundayToday ? 'Hoy es festivo y sale como el domingo: sin salidas.' : `Sin salidas el ${DAY_NAMES[day]}.`)}
+        </Notice>
       ) : (
         <>
           {showTotals &&
@@ -164,9 +202,9 @@ export function ScheduleTab({
                       <DirectionSign
                         route={route}
                         direction={direction}
-                        className="text-sm font-medium leading-tight"
+                        className="text-cuerpo font-medium leading-tight"
                       />
-                      <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                      <div className="mt-1 text-nota text-muted-foreground tabular-nums">
                         {range
                           ? [
                               direction.origin ? `sale de ${direction.origin}` : null,
@@ -192,12 +230,23 @@ export function ScheduleTab({
           {program ? (
             <div data-schedule-program>
               <Notice icon={<Info />}>
-                {holiday && 'Hoy es festivo y la lista del operador no cubre los festivos: vale el programa. '}
+                {holiday &&
+                  (data.operatorTimetables.length > 0
+                    ? `Hoy es festivo y la lista del operador no cubre los festivos: vale el programa${sundayToday ? ' del domingo' : ''}. `
+                    : sundayToday
+                      ? 'Hoy es festivo: vale el programa del domingo. '
+                      : holidayNote
+                        ? `${holidayNote} `
+                        : '')}
                 {programNote(route)}
               </Notice>
             </div>
           ) : (
             <>
+              {holidayLike && boardBlocks.length > 0 && (
+                <Notice icon={<Info />}>Hoy es festivo: salen las mismas que {holidayLike}.</Notice>
+              )}
+              {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
               {boardBlocks.length > 0 && (
                 <section aria-label="Salidas">
                   {/* Sin margen: cada sentido trae su encabezado con aire arriba (va pegado al desplazar). */}
@@ -221,7 +270,71 @@ export function ScheduleTab({
         </>
       )}
 
+      {/* Un sentido sin frecuencia en una línea con programa en el otro (la 02L de la 02LH). */}
+      {windowDirections.length > 0 && (
+        <section aria-label="Sin frecuencia">
+          <SectionLabel aside={dayLabel}>Sin frecuencia</SectionLabel>
+          <ul className="-mt-1 divide-y">
+            {windowDirections.map((direction) => {
+              const windows = formatWindows(direction.serviceWindows![day]);
+              return (
+                <li key={direction.key} className="py-2">
+                  <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
+                  <div className="mt-1 text-nota text-muted-foreground tabular-nums">
+                    {windows ? `sale ${windows} · no estaba en el programa de la DTPR` : 'sin servicio este día'}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <AboutData route={route} schedule={schedule} now={now} withFleet={!programNoticeShown} />
     </div>
+  );
+}
+
+/** Horario de servicio por tipo de día de los sentidos sin frecuencia, del GTFS de Transapp. */
+function ServiceWindowsByDay({
+  route,
+  directions,
+  today,
+  holidayToday,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  /** Día del programa de hoy: en festivo, el domingo (`programDayOf`). */
+  today: number;
+  holidayToday: boolean;
+}) {
+  const todayGroup = groupOfDay(today);
+  return (
+    <section aria-label="Horario de servicio">
+      <SectionLabel aside="salidas desde la cabecera">Horario de servicio</SectionLabel>
+      <ul className="-mt-1 divide-y">
+        {directions.map((direction) => (
+          <li key={direction.key} className="py-2">
+            <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-detalle tabular-nums">
+              {DAY_GROUPS.map((group) => {
+                const windows = formatWindows(direction.serviceWindows![representativeDay(group.id, today)]);
+                return (
+                  <Fragment key={group.id}>
+                    <dt className={group.id === todayGroup ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                      {group.label}
+                      {group.id === todayGroup && (
+                        <span className="text-nota font-normal opacity-75">{holidayToday ? ' hoy, festivo' : ' hoy'}</span>
+                      )}
+                    </dt>
+                    <dd className={windows ? 'text-foreground' : 'text-muted-foreground'}>{windows ?? 'sin servicio'}</dd>
+                  </Fragment>
+                );
+              })}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

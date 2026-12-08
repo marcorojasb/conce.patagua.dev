@@ -1,7 +1,7 @@
 // Recorridos interurbanos del Gran Concepción: índice de servicios.
 // 201/201-AU, 401/401Y/411/421 y 302/304 vienen del GTFS oficial DTPR
 // (versión Gran Concepción20250228) que alimenta el visor. Florida y Yumbel no
-// tienen GTFS: solo pins en src/data/interurban-corridors.ts.
+// tienen GTFS: capa de corredores con trazado aproximado (src/data/interurban-corridors.ts).
 
 import { ArticleSummary, CollapsibleSection, DataTable, Section, SourceLink } from './_components';
 import { DiagramCard } from '@/wiki/diagram-card';
@@ -20,8 +20,9 @@ export default function RecorridosInterurbanos() {
             , con sus dos sentidos, paraderos y horario programado.
           </>,
           <>
-            Florida y Yumbel no publican GTFS. En el mapa aparecen solo como un
-            pin que enlaza a su ficha.
+            Florida y Yumbel no publican GTFS ni horario. En el mapa van en la
+            capa de corredores interurbanos, con un trazado aproximado por los
+            caminos y una ficha con dónde se toman, operadores, tiempo y tarifa.
           </>,
           <>
             Las llegadas en vivo no siguen la 302 ni la 304. El modo Horario de
@@ -93,7 +94,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 text-[12px]">
               <a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>
               {' · '}
-              <MapLink terminal="osm-way-597586612">Terminal Collao</MapLink>
+              <MapLink corridor="concepcion-florida">Mapa</MapLink>
             </td>
           </tr>
           <tr>
@@ -103,13 +104,13 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 text-[12px]">
               <a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>
               {' · '}
-              <MapLink terminal="osm-way-597586612">Terminal Collao</MapLink>
+              <MapLink corridor="concepcion-yumbel">Mapa</MapLink>
             </td>
           </tr>
         </DataTable>
         <p className="text-[12px] text-muted-foreground">
           El feed no distingue urbanos de interurbanos: el visor los rotula «Interurbano Santa Juana», «Interurbano Tomé»
-          e «Interurbano Lota». Florida y Yumbel solo aparecen como pin, curado en{' '}
+          e «Interurbano Lota». Florida y Yumbel van con trazado aproximado y sin horario, curados en{' '}
           <code className="font-mono">src/data/interurban-corridors.ts</code>.
         </p>
       </Section>
@@ -148,7 +149,7 @@ export default function RecorridosInterurbanos() {
             <SourceLink href="https://www.subtrans.gob.cl/">Subsecretaría de Transportes</SourceLink>
             : documentos normativos del sector.
           </li>
-          <li>OSM Overpass, para terminales y corredores sin GTFS (Florida, Yumbel).</li>
+          <li>OSM Overpass, para terminales y los caminos de los corredores sin GTFS (Florida, Yumbel).</li>
         </ul>
       </CollapsibleSection>
     </div>

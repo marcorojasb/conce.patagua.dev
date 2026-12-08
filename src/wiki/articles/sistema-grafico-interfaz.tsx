@@ -5,21 +5,23 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Info } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
+import { SheetActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
+import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
-import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
+import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { POI_LABEL } from '@/components/map/pin-html';
@@ -310,6 +312,41 @@ function SegmentedSample() {
   );
 }
 
+/** Una línea con dos recorridos: la casilla del grupo queda a medias si hay uno solo marcado. */
+function CheckboxSample() {
+  const [on, setOn] = useState<readonly boolean[]>([true, false]);
+  const group: CheckboxState = on.every(Boolean) ? true : on.some(Boolean) ? 'mixed' : false;
+  const row = 'flex items-center justify-between gap-3 text-[13px]';
+  return (
+    <div className="w-full max-w-xs">
+      <div className={cn(row, 'font-semibold')}>
+        Línea 10 entera
+        <Checkbox checked={group} onCheckedChange={(v) => setOn([v, v])} aria-label="Ver toda la línea 10 en el mapa (muestra)" />
+      </div>
+      {['10A/N', '10B/O'].map((code, i) => (
+        <div key={code} className={cn(row, 'ml-2 border-l pl-2')}>
+          <span className="font-mono">{code}</span>
+          <Checkbox
+            checked={on[i]}
+            onCheckedChange={(v) => setOn(on.map((x, j) => (j === i ? v : x)))}
+            aria-label={`Ver ${code} en el mapa (muestra)`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SwitchSample() {
+  const [on, setOn] = useState(true);
+  return (
+    <label className="flex w-full max-w-xs cursor-pointer items-center justify-between gap-3 text-[13px] font-medium">
+      Velocidad de las micros
+      <Switch checked={on} onCheckedChange={setOn} />
+    </label>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the manual's order and copy review coherent.
 export default function SistemaGraficoInterfaz() {
   const theme = useCurrentTheme();
@@ -321,12 +358,12 @@ export default function SistemaGraficoInterfaz() {
       <FactStrip
         items={[
           { label: 'Radio base', value: '8 px' },
-          { label: 'Toque mínimo', value: '40 px en el teléfono' },
+          { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
           { label: 'Superficies', value: '3, opacas' },
           { label: 'Texto mínimo', value: '11 px' },
           { label: 'Movimiento', value: '150 a 220 ms' },
         ]}
-        snapshot="7 dic 2026"
+        snapshot="8 dic 2026"
       />
 
       <ArticleSummary
@@ -404,8 +441,9 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">focus-ring</code>), en todo lo que se puede tocar.
           </li>
           <li>
-            En el teléfono, todo lo que se toca mide 40 px o más de alto (
-            <code className="font-mono">min-h-touch</code>, botones de 40 px); en el escritorio, 32 a 36 px.
+            En el teléfono, lo que se toca se dibuja de 40 px de alto y tiene una zona de 44 × 44 px o más con el dedo,
+            aunque el dibujo sea más chico: la pone una regla de <code className="font-mono">index.css</code> y un
+            enlace que hace de botón no va dentro de un párrafo. En el escritorio, 32 a 36 px.
           </li>
           <li>
             Con el dedo, los campos de texto van en 16 px (<code className="font-mono">coarse:text-base</code>): con
@@ -472,11 +510,16 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. La pequeña (11 px) va en filas densas."
+            rule="«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, con texto negro o blanco según el fondo, y al lado el nombre de la línea en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante y nunca cortado. Con nombre, el contenido va a la izquierda como la placa de la micro; en una lista, todas del ancho de la más ancha, así el destino de cada fila queda en la misma columna. Sin nombre, la misma letra centrada: un sentido dentro de la ficha de su línea. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La chica (13 px) va en filas densas, solo con el código."
           >
+            <RouteBadge code="22X" color="#0071ca" livery={['San', 'Pedro']} />
+            <RouteBadge code="30Q" color="#0d7215" livery={['Ruta', 'Las Playas']} />
+            <RouteBadge code="17A" color="#0d7215" livery={['Expresos', 'Chiguayante']} />
+            <RouteBadge code="201" color="#0f766e" livery={['Santa', 'Juana']} />
+            <RouteBadge code="L1" color="#0284c7" livery={['Biotrén']} />
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
-            <RouteBadge code="L1" color="#0284c7" />
+            <RouteBadge code="22" color="" livery={['San', 'Pedro']} neutral />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />
           </Specimen>
@@ -490,8 +533,9 @@ export default function SistemaGraficoInterfaz() {
                 principal en negrita con su marca delante (la insignia de la línea, la muestra del tramo o el
                 pictograma del paradero), una fila del medio a 12 px (el estado del dato, con su pictograma) y una
                 última a 11 px en el color secundario. En una micro, el destino va como «a Concepción», con la «a»
-                liviana y en gris, y sus atributos como símbolos con nombre. No pasa de 18 rem de ancho y, en una
-                micro, de tres filas: si algo no cabe, se acorta el texto.
+                liviana y en gris, y sus atributos como símbolos con nombre. En un paradero, la fila del medio son
+                las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N». No pasa
+                de 18 rem de ancho y, en una micro, de tres filas: si algo no cabe, se acorta el texto.
               </>
             }
           >
@@ -534,6 +578,15 @@ export default function SistemaGraficoInterfaz() {
               content={{
                 mark: { kind: 'pictogram', id: 'paradero' },
                 primary: 'Av. Los Carrera esq Av. Paicavi',
+                lines: [
+                  { code: '10A', color: '#b10086' },
+                  { code: '30Q', color: '#0d7215' },
+                  { code: '62H', color: '#1d4ed8' },
+                  { code: '13A', color: '#c2410c' },
+                  { code: '18Q', color: '#7e22ce' },
+                  { code: '41O', color: '#be123c' },
+                  { code: '57B', color: '#0e7490' },
+                ],
                 secondary: 'Paradero · ver llegadas',
               }}
             />
@@ -553,18 +606,20 @@ export default function SistemaGraficoInterfaz() {
             <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
               tarjeta o efectivo
             </StatusChip>
-            <StatusChip tone="dashed">No está en tu mapa</StatusChip>
+            <StatusChip tone="dashed" icon={<Accessibility />}>
+              Acceso limitado
+            </StatusChip>
           </Specimen>
 
           <Specimen
             name="Atributos de la micro"
-            rule="Junto al destino de una llegada en vivo, nunca en una estimación. Cada uno lleva su nombre para lectores de pantalla."
+            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Cada uno lleva su nombre para lectores de pantalla."
           >
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-              <ToDestination destination="Higueras" /> <AccessSymbol />
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <AccessSymbol /> 4 min
             </span>
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-              <ToDestination destination="Lirquén" /> <ElectricSymbol />
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <ElectricSymbol /> llegando
             </span>
           </Specimen>
 
@@ -599,7 +654,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Título de sección"
-            rule="En oración, 14 px y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
+            rule="En oración, 15 px («destacado») y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
             className="block"
           >
             <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />} aside="recién">
@@ -613,7 +668,7 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <List>
-              <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="ida · a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
+              <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
               <LineRow code="30Q" color="#0d7215" destination="Higueras" detail={<StatusChip tone="estimate">estimado, sin GPS</StatusChip>} arrival={{ minutes: 6, live: false }} />
             </List>
           </Specimen>
@@ -628,19 +683,34 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Botones"
-            rule="Uno principal por ficha como mucho (relleno). El resto, con borde o sin fondo. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            rule="En la fila de acciones de una ficha, hasta tres con borde, del mismo ancho y en una fila, con textos de una o dos palabras («Centrar», «Desde aquí»): el nombre accesible dice el resto («Centrar en el mapa»). Relleno, a lo más uno por herramienta, para la acción que la completa. Sin fondo, para ir a otra parte de la misma ficha. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            className="flex-col items-stretch"
           >
-            <Button type="button" size="sm">
-              Seguir
-            </Button>
-            <Button type="button" size="sm" variant="outline">
-              <Pictogram kind="en-vivo" className="size-3.5 text-live" />
-              Ver en el mapa con GPS en vivo
-            </Button>
-            <Button type="button" size="sm" variant="ghost">
-              Ver horario
-              <ArrowRight className="size-3.5" />
-            </Button>
+            <div className="w-[21rem] max-w-full">
+              <SheetActions>
+                <Button type="button" size="sm" variant="outline">
+                  <Radio className="size-3.5 shrink-0" />
+                  <span className="truncate">Seguir</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowUpFromDot className="size-3.5 shrink-0 text-origin" />
+                  <span className="truncate">Desde aquí</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowDownToDot className="size-3.5 shrink-0 text-destination" />
+                  <span className="truncate">Hasta aquí</span>
+                </Button>
+              </SheetActions>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm">
+                Consultar saldo
+              </Button>
+              <Button type="button" size="sm" variant="ghost">
+                Ver horario
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
           </Specimen>
 
           <Specimen
@@ -648,6 +718,21 @@ export default function SistemaGraficoInterfaz() {
             rule="Opciones que se excluyen en un riel gris; la elegida en el color de control, con sombra y negrita. Se maneja con las flechas."
           >
             <SegmentedSample />
+          </Specimen>
+
+          <Specimen
+            name="Casilla"
+            rule="Elegir varias cosas de una lista: qué líneas van en el mapa, en la barra de recorridos. La casilla de un grupo queda a medias si solo algunas de sus filas están marcadas, y marcarla marca todas. Marcada en el color del texto, con el visto: nunca en el color de la línea ni en el de la marca. Va a la derecha de la fila, siempre en la misma columna; tocar el resto de la fila hace otra cosa (abre la ficha)."
+            className="items-start"
+          >
+            <CheckboxSample />
+          </Specimen>
+
+          <Specimen
+            name="Interruptor"
+            rule="Prender o apagar una capa del mapa o un ajuste, en un panel de ajustes (Capas). Con su nombre a la izquierda; todo el renglón lo cambia. Junto a un buscador, donde no hay renglón para él, un botón que queda apretado («Ahora»)."
+          >
+            <SwitchSample />
           </Specimen>
 
           <Specimen name="Tecla" rule="Atajos de teclado, en mono a 11 px. Solo en el escritorio.">
@@ -661,18 +746,97 @@ export default function SistemaGraficoInterfaz() {
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de una ficha</h3>
         <p>
-          Paradero, recorrido, terminal o punto: todas las fichas tienen el mismo orden, para que se lean sin
-          pensar.
+          Paradero, recorrido, lugar, terminal, aeropuerto, corredor, bus rural o proyecto: todas las fichas tienen el
+          mismo orden y las mismas piezas, para que se lean sin pensar.
         </p>
         <ol className="ml-5 list-decimal space-y-1">
           <li>
             Sobretítulo: pictograma y tipo («Paradero», «Estación Biotrén», «Terminal / Estación intermodal»).
           </li>
-          <li>Título: el nombre, en 18 px y seminegrita. Debajo, en 13 px, el código en mono y un dato corto.</li>
-          <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
+          <li>
+            Título: el nombre, en 18 px («título») y seminegrita. Debajo, en 13 px («cuerpo»), el código en mono y un
+            dato corto.
+          </li>
+          <li>
+            Acciones: lo que se hace con el mapa o el viaje («Seguir», «Desde aquí», «Hasta aquí», «Agregar al mapa»,
+            «Centrar»), hasta tres botones con borde, iguales y en una sola fila; uno solo ocupa la mitad. Bajo 390 px
+            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan.
+          </li>
+          <li>
+            Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
+            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
+            línea, reportar. Todos
+            miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
+            otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
+            el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
+          </li>
+          <li>
+            Arriba del contenido, a lo más una nota de una línea, y solo si cambia el viaje: «Todavía no existe.», «Sin
+            paraderos publicados», un servicio sin contrato vigente.
+          </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
-          <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
+          <li>
+            Al pie, plegado, «Sobre estos datos»: cerrado dice de dónde sale todo en una línea (la fuente y su fecha);
+            abierto, cómo se armó el dibujo y las fuentes con su enlace, en 12 px y en el color secundario. La
+            explicación técnica va ahí, nunca arriba.
+          </li>
         </ol>
+        <p>
+          En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
+          acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
+        </p>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
+        <p>
+          La barra de la izquierda sirve para dos cosas: elegir qué líneas se dibujan y abrir la ficha de una línea.
+          Sin título: se explica por lo que tiene. De arriba abajo:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1">
+          <li>
+            El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
+            queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
+            medio con sus pictogramas.
+          </li>
+          <li>
+            «Favoritos», solo si hay: las líneas que la persona marcó con la estrella de su ficha, como filas del
+            catálogo (con su casilla), y después sus paraderos, como filas de paradero que abren la ficha. A la derecha
+            del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
+          </li>
+          <li>
+            Un renglón con lo que está dibujado: «9 en el mapa» y, a la derecha, «Quitar todo». «9 en el mapa» es un
+            filtro, como «Ahora»: apretado, el catálogo muestra solo esas líneas, cada una en su fila con la casilla
+            marcada (también las que «Ahora» saca del dibujo, y las micros sin abrir su grupo). Las líneas dibujadas
+            no se repiten en insignias aparte: antes salían dos veces, como insignias con «x» y otra vez en su fila. Si
+            hay líneas fuera de horario, debajo dice cuántas no se dibujan. El visor abre sin líneas: entonces dice
+            cómo agregar una.
+          </li>
+          <li>
+            El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
+            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto de «Operando ahora» y la
+            casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
+            ancha, así el texto de todas las filas empieza en la misma columna.
+          </li>
+          <li>
+            Cada línea de micros es un grupo que se abre (la flecha, a la derecha): la insignia de la línea entera
+            en gris, «22 San Pedro» como en la micro (sus recorridos tienen colores distintos), de qué comuna a qué
+            comuna llega y cuántos recorridos tiene. Abierta, sus recorridos van solo con el código: la línea ya
+            está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
+            mapa.
+          </li>
+          <li>
+            Pie: Planificador, Fuentes de datos, Wiki y Código abierto (el repositorio en GitHub; en el visor no va en
+            la cabecera).
+          </li>
+        </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
+        <p>
+          A la derecha del mapa, dos bloques de botones de 40 px. Arriba, lo del mapa: pantalla completa, Capas y
+          «Cómo usar el mapa». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
+          tarjeta BusApp; las de nicho (Operadores, Calidad de datos, Descargar datos y Fondo de pantalla) van en el
+          menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
+          «Más herramientas») encendido.
+        </p>
       </Section>
 
       <RowsSection />
@@ -857,7 +1021,7 @@ export default function SistemaGraficoInterfaz() {
             Si nombra un concepto de transporte, lleva su pictograma de{' '}
             <code className="font-mono">src/brand/pictograms.ts</code>; si es una acción, un ícono de Lucide.
           </li>
-          <li>Si se toca, 40 px de alto en el teléfono y el anillo de foco.</li>
+          <li>Si se toca, 40 px de alto en el teléfono (44 × 44 de zona con el dedo) y el anillo de foco.</li>
           <li>Agrega su muestra a esta página, con la regla de cuándo usarlo.</li>
         </ul>
       </CollapsibleSection>

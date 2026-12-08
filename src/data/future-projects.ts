@@ -107,7 +107,7 @@ export const FUTURE_PROJECTS: FutureProject[] = [
       href: 'https://www.efe.cl/licitacion/ingenieria-de-detalle-coronel-lota/',
       accessed: true,
     },
-    next: 'Fin de la ingeniería y del EIA en 2028, según Jorge Sabag, presidente del directorio de EFE Sur (Sabes.cl, 14-oct-2026); obras sin financiamiento comprometido.',
+    next: 'Fin de la ingeniería y del EIA en 2028, según Jorge Sabag, presidente del directorio de EFE Sur (Sabes.cl, 14 oct 2026); obras sin financiamiento comprometido.',
     // Sabag da 2028 como posible inicio de obras, sujeto al EIA y a recursos
     // en el presupuesto; Sabes.cl aclara que no es una fecha confirmada.
     years:
@@ -159,7 +159,7 @@ export const FUTURE_PROJECTS: FutureProject[] = [
     mode: 'corredor',
     // Se licita el estudio de ingeniería de detalle, no la obra.
     stage: 'diseño',
-    statusLabel: 'Ingeniería de detalle en licitación (ofertas hasta el 27-ene-2027); obras sin licitar',
+    statusLabel: 'Ingeniería de detalle en licitación (ofertas hasta el 27 ene 2027); obras sin licitar',
     agency: 'MOP · Dirección de Vialidad',
     backing: 'acto',
     act: {
@@ -168,9 +168,9 @@ export const FUTURE_PROJECTS: FutureProject[] = [
       date: '2026-11-30',
       href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf',
     },
-    next: 'Cierre de ofertas y apertura técnica el 27-ene-2027; apertura económica, con el presupuesto oficial del estudio, el 10-feb-2027 (aviso del Diario Oficial). Mercado Público estima adjudicar el 11-ago-2027; el seremi MOP José Piña espera que la consultoría parta en marzo de 2027 (Canal 9, 1-dic-2026).',
+    next: 'Cierre de ofertas y apertura técnica el 27 ene 2027; apertura económica, con el presupuesto oficial del estudio, el 10 feb 2027 (aviso del Diario Oficial). Mercado Público estima adjudicar el 11 ago 2027; el seremi MOP José Piña espera que la consultoría parta en marzo de 2027 (Canal 9, 1 dic 2026).',
     years:
-      'Estudio de 600 días (aviso del Diario Oficial); obras sin licitar. El MOP mantuvo la apertura de los corredores a fines de 2031 (comunicado del 6-ago-2026); el biministro de Obras Públicas y de Transportes, Louis de Grange, estimó después unos 2 meses de atraso en la Ruta 160 por el paso a obra pública (BioBioChile, 21-ago-2026).',
+      'Estudio de 600 días (aviso del Diario Oficial); obras sin licitar. El MOP mantuvo la apertura de los corredores a fines de 2031 (comunicado del 6 ago 2026); el biministro de Obras Públicas y de Transportes, Louis de Grange, estimó después unos 2 meses de atraso en la Ruta 160 por el paso a obra pública (BioBioChile, 21 ago 2026).',
     investment: {
       amount:
         'UF 4.414.000 sin IVA: presupuesto oficial de la concesión licitada en 2024 (obras, expropiaciones e ingeniería); la obra pública y el estudio no tienen monto publicado',

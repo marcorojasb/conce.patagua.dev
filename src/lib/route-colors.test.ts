@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import * as routes from '@/data/routes';
-import { MAP_THEME } from '@/lib/map-theme';
+import { CORRIDOR_COLOR, MAP_THEME } from '@/lib/map-theme';
 import { displayRouteColor, inkRouteColor, mixHex, pillRouteColor, routeColorVars } from '@/lib/route-colors';
+import { isInterurban } from '@/lib/route-labels';
 import { readableTextOn } from '@/lib/utils';
 import type { LatLngTuple, Theme } from '@/types/transport';
 
@@ -177,7 +177,7 @@ describe('identidad curada', () => {
     expect(byCode('10AN').officialColor).toBeUndefined();
   });
 
-  it('las líneas de la vista por defecto que comparten más de 10 km, y sus micros, se distinguen (ΔE OKLab ≥ 0.06)', () => {
+  it('Biotrén e interurbanos (colores curados) que comparten más de 10 km, y sus micros, se distinguen (ΔE OKLab ≥ 0.06)', () => {
     // Grilla de ~65 m: celdas que cruza cada trazado, interpolando cada tramo.
     const cell = (lat: number, lng: number) => `${Math.round(lat / 0.0006)}|${Math.round(lng / 0.00075)}`;
     const cells = (path: LatLngTuple[]) => {
@@ -191,7 +191,7 @@ describe('identidad curada', () => {
       });
       return set;
     };
-    const visible = routes.DEFAULT_VISIBLE_ROUTE_IDS.map((id) => routes.ROUTES_BY_ID.get(id)!);
+    const visible = routes.ROUTES.filter((r) => r.type === 'biotren' || isInterurban(r));
     expect(visible.map((r) => r.code)).toEqual(expect.arrayContaining(['L1', 'L2', '201', '302', '401', '421']));
     const grids = visible.map((r) => cells(r.path));
     let pairs = 0;
@@ -218,12 +218,12 @@ describe('identidad curada', () => {
     expect(pairs).toBeGreaterThanOrEqual(8);
   });
 
-  it('ningún color curado ni pin de corredor se confunde con GPS en vivo o dato viejo', () => {
+  it('ningún color curado ni el de los corredores se confunde con GPS en vivo o dato viejo', () => {
     const curated = curatedColors();
     expect(curated.length).toBe(9);
     for (const theme of THEMES) {
       const { live, stale } = MAP_THEME[theme];
-      const colors = [...curated.map((c) => displayRouteColor(c, theme)), ...INTERURBAN_CORRIDORS.map((c) => c.color)];
+      const colors = [...curated.map((c) => displayRouteColor(c, theme)), CORRIDOR_COLOR[theme]];
       for (const color of colors) {
         expect(deltaE(color, live), `${color} ${theme} live`).toBeGreaterThanOrEqual(0.03);
         expect(deltaE(color, stale), `${color} ${theme} stale`).toBeGreaterThanOrEqual(0.03);

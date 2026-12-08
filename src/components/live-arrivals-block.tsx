@@ -1,15 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
+import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
+import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useOnline } from '@/hooks/use-online';
 import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
@@ -17,7 +19,9 @@ import {
   STALE_AFTER_MS,
   departureLabel,
   formatAge,
+  groupArrivals,
   indexLiveServices,
+  isUnannounced,
   isUniversalAccessService,
   liveServiceLabel,
   liveView,
@@ -25,14 +29,21 @@ import {
   onlyUntrackedLines,
   servicesWithoutGps,
   UNIVERSAL_ACCESS_LABEL,
+  type ArrivalGroup,
   type LiveArrival,
   type LiveDirection,
   type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
-import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
-import { cn } from '@/lib/utils';
+import { stopArrivalVehicleId, stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
+import { focusVehicleOnMap } from '@/realtime/vehicle-focus';
+import { useSheet } from '@/components/sheet-context';
+import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
+import { chileClock } from '@/lib/chile-time';
+import { formatServiceClock } from '@/lib/stop-services';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
+import { routeLiveryName } from '@/lib/route-labels';
+import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
 interface Props {
@@ -45,6 +56,32 @@ interface Props {
 }
 
 const NEUTRAL_COLOR = '#71717a';
+/** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
+const LATER_SHOWN = 2;
+/** Lo que tarda la hoja del teléfono en bajar (duration-300 de FloatingInfoPanel): el mapa se mide al final. */
+const SHEET_SETTLE_MS = 320;
+/** Aire bajo la fila tocada al dejarla a la vista: el degradado del borde de la ficha (scroll-fade-y). */
+const ROW_MARGIN_PX = 28;
+
+/**
+ * La fila tocada sigue a la vista cuando la hoja baja a la mitad. Solo se
+ * corre el viewport de la ficha: scrollIntoView movería también los ancestros
+ * con overflow oculto (la hoja, el mapa).
+ */
+function keepRowInView(row: HTMLElement): void {
+  const viewport = row.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+  if (!viewport) return;
+  const box = row.getBoundingClientRect();
+  const view = viewport.getBoundingClientRect();
+  const delta =
+    box.bottom > view.bottom - ROW_MARGIN_PX
+      ? box.bottom - view.bottom + ROW_MARGIN_PX
+      : box.top < view.top + ROW_MARGIN_PX
+        ? box.top - view.top - ROW_MARGIN_PX
+        : 0;
+  if (delta === 0) return;
+  viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth' });
+}
 
 function formatDistance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
@@ -53,6 +90,17 @@ function formatDistance(meters: number): string {
 /** Sin un sentido que calce con el visor (y su destino): "Sentido ida"/"regreso". */
 function directionFallback(direction: LiveDirection | null): string {
   return direction ? `Sentido ${DIRECTION_LABEL[direction]}` : 'Sentido no informado';
+}
+
+/** Una fila por línea y sentido del visor (la 201 y la 201 AU de un sentido, juntas): la ficha y Cerca de ti. */
+export function groupByLineAndDirection(
+  arrivals: readonly LiveArrival[],
+  services: ReadonlyMap<string, LiveServiceMatch>,
+): ArrivalGroup[] {
+  return groupArrivals(arrivals, (arrival) => {
+    const match = services.get(arrival.route);
+    return match ? `${match.route.id}#${match.direction.directionId}` : `${arrival.route}|${arrival.direction ?? ''}`;
+  });
 }
 
 export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Props) {
@@ -86,6 +134,14 @@ function TrackedLiveArrivals({
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
   // muestra como cargando, nunca como "sin micros".
   const view = liveView(live.state, now, live.loading || live.stopCode == null);
+  // Sin red (el navegador lo sabe) el último dato se queda en pantalla: se
+  // dice por qué y sus horas dejan de verse en vivo aunque tenga menos de 2 min.
+  const online = useOnline();
+  const offline = !online && view.kind !== 'unconfigured';
+  // La hora del dato que se ve (en vivo o viejo), para decirla cuando no se pudo actualizar.
+  const dataClock = view.fetchedAt != null ? formatServiceClock(chileClock(new Date(view.fetchedAt)).minutes) : null;
+  const showsArrivals = view.kind === 'live' || view.kind === 'stale';
+  const updateFailed = dataClock != null && view.lastFailure != null && view.lastFailure !== 'unconfigured' && !offline;
   // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
   // este paradero: el calce se busca en toda la red, no solo en `routes`.
   const routesVersion = useRoutesVersion();
@@ -93,6 +149,10 @@ function TrackedLiveArrivals({
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  // Una fila por línea y sentido: en un paradero grande la fuente anuncia
+  // hasta ~30 micros (27 en Rotonda Aeropuerto, la 60M seis veces). La 201 y
+  // la 201 AU de un sentido calzan con el mismo sentido del visor: van juntas.
+  const groups = groupByLineAndDirection(view.arrivals, services);
   const ageIsOld = view.ageMs != null && view.ageMs > STALE_AFTER_MS;
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
@@ -102,13 +162,48 @@ function TrackedLiveArrivals({
   // regla del mapa; pasado eso la lista las sigue mostrando, el mapa no.
   const onMap = stopGpsOnMap(view);
   const withPosition = onMap?.arrivals.length ?? 0;
+  // Tocar una de esas micros lleva el mapa a ella y abre su globo (en modo
+  // GPS: si no, lo prende). En el teléfono la hoja baja a la mitad si tapaba
+  // el mapa; el mapa la encuadra en lo que queda a la vista.
+  const sheet = useSheet();
+  const showOnMap = (arrival: LiveArrival, match: LiveServiceMatch | undefined) => {
+    if (!onMap || !match || !arrival.realtime || !arrival.position) return undefined;
+    const { position } = arrival;
+    return (event: MouseEvent<HTMLButtonElement>) => {
+      const row = event.currentTarget;
+      if (micros !== 'gps') onShowGpsOnMap();
+      const request = {
+        id: stopArrivalVehicleId(arrival, match),
+        plate: arrival.plate,
+        lat: position.lat,
+        lng: position.lng,
+        touch: matchesMedia('(pointer: coarse)'),
+      };
+      if (!sheet.lower()) {
+        focusVehicleOnMap(request);
+        return;
+      }
+      window.setTimeout(() => {
+        keepRowInView(row);
+        focusVehicleOnMap(request);
+      }, SHEET_SETTLE_MS);
+    };
+  };
 
   return (
-    <section aria-label="Llegadas en vivo" data-live-state={view.kind}>
+    <section aria-label="Llegadas en vivo" data-live-state={view.kind} data-offline={offline || undefined}>
       <SectionLabel
-        icon={<Pictogram kind="en-vivo" className="text-live" />}
+        icon={<Pictogram kind="en-vivo" className={cn(offline || view.kind === 'stale' || view.lastFailure ? 'text-muted-foreground' : 'text-live')} />}
         aside={
-          view.ageMs == null ? undefined : ageIsOld ? (
+          offline ? (
+            <StatusChip tone="stale" icon={<WifiOff className="size-3" />}>
+              sin conexión
+            </StatusChip>
+          ) : updateFailed ? (
+            <StatusChip tone="stale" icon={<WifiOff className="size-3" />}>
+              sin actualizar
+            </StatusChip>
+          ) : view.ageMs == null ? undefined : ageIsOld ? (
             <StatusChip tone="stale">{formatAge(view.ageMs)}</StatusChip>
           ) : (
             formatAge(view.ageMs)
@@ -119,7 +214,7 @@ function TrackedLiveArrivals({
       </SectionLabel>
 
       <div className="space-y-2">
-        {view.kind === 'loading' && (
+        {view.kind === 'loading' && !offline && (
           <div className="space-y-1.5" role="status" aria-label="Consultando llegadas en vivo">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-14 w-full rounded-md" />
@@ -128,20 +223,44 @@ function TrackedLiveArrivals({
         )}
 
         {(view.kind === 'live' || view.kind === 'stale') && (
-          <ul className="-mt-1 divide-y">
-            {view.arrivals.map((arrival) => (
+          <List lines className="-mt-1">
+            {groups.map((group) => (
               <ArrivalRow
-                key={`${arrival.route}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? ''}`}
-                arrival={arrival}
-                match={services.get(arrival.route)}
+                key={`${group.next.route}-${group.next.direction ?? ''}`}
+                group={group}
+                match={services.get(group.next.route)}
+                onShowOnMap={showOnMap(group.next, services.get(group.next.route))}
                 now={now}
-                stale={view.kind === 'stale'}
+                fetchedAt={view.fetchedAt}
+                stale={view.kind === 'stale' || offline || view.lastFailure != null}
               />
             ))}
-          </ul>
+          </List>
         )}
 
-        {view.kind === 'stale' && (
+        {offline && (
+          <Notice tone="warning" icon={<WifiOff />} data-live-offline>
+            {showsArrivals && dataClock ? (
+              <>
+                Sin conexión: datos de las {dataClock}, y sus minutos se descuentan desde entonces. Se
+                actualiza solo cuando vuelva la señal.
+              </>
+            ) : (
+              <>Sin conexión. Se actualiza solo cuando vuelva la señal; mientras tanto, guíate por el horario.</>
+            )}
+          </Notice>
+        )}
+
+        {/* El equipo cree tener red pero la consulta falló (señal que se cae, red sin salida): antes la
+            ficha seguía igual, sin aviso, hasta que el dato se ponía viejo. */}
+        {updateFailed && (
+          <Notice tone="warning" icon={<WifiOff />} data-live-update-failed>
+            No se pudo actualizar: datos de las {dataClock}
+            {showsArrivals ? ', y sus minutos se descuentan desde entonces' : ''}. Se reintenta solo.
+          </Notice>
+        )}
+
+        {view.kind === 'stale' && !offline && !view.lastFailure && (
           <Notice tone="warning">
             Dato viejo: la fuente no entrega nada nuevo desde {formatAge(view.ageMs ?? 0)}. Los
             minutos se descuentan desde entonces.
@@ -150,11 +269,12 @@ function TrackedLiveArrivals({
 
         {withPosition > 0 &&
           (micros === 'gps' ? (
-            <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground" data-gps-on-map>
+            <p className="flex items-start gap-1.5 text-nota leading-snug text-muted-foreground" data-gps-on-map>
               <MapPinned className="mt-px size-3.5 shrink-0 text-live" aria-hidden />
               El mapa dibuja {withPosition === 1 ? 'esta micro' : `estas ${withPosition} micros`} con su
               posición GPS (cuadradas,{' '}
-              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).
+              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).{' '}
+              {withPosition === 1 ? 'Tócala para verla en el mapa.' : 'Toca una para verla en el mapa.'}
             </p>
           ) : (
             <Button
@@ -169,12 +289,6 @@ function TrackedLiveArrivals({
             </Button>
           ))}
 
-        {view.lastFailure && view.lastFailure !== 'unconfigured' && view.ageMs != null && (
-          <p className="text-[11px] text-muted-foreground">
-            La última consulta falló; se muestra el último dato recibido.
-          </p>
-        )}
-
         {view.kind === 'no-live-data' && (
           <Notice>Ninguna micro con GPS en camino ahora.</Notice>
         )}
@@ -186,7 +300,7 @@ function TrackedLiveArrivals({
           </Notice>
         )}
 
-        {view.kind === 'down' && (
+        {view.kind === 'down' && !offline && (
           <Notice tone="danger" icon={<WifiOff />}>
             Fuente en vivo caída o sin respuesta. Se reintenta sola
             {live.state.failures >= 3 ? ' cada 5 min' : ' en 1 min'}; mientras tanto, guíate por
@@ -214,7 +328,7 @@ function TrackedLiveArrivals({
             {view.notes.map((note) => {
               const match = services.get(note.route);
               return (
-                <li key={note.route} className="flex items-center gap-2 text-[12px] leading-snug">
+                <li key={note.route} className="flex items-center gap-2 text-detalle leading-snug">
                   <RouteBadge
                     code={liveServiceLabel(note.route, match)}
                     color={match?.route.color ?? NEUTRAL_COLOR}
@@ -245,78 +359,151 @@ function TrackedLiveArrivals({
         )}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        GPS de las micros vía Transapp/DTPR (fuente no oficial); distancias en línea recta.
-      </p>
     </section>
   );
 }
 
-function ArrivalRow({
-  arrival,
+/**
+ * La próxima micro de una línea y sentido: arriba la insignia, el destino y
+ * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
+ * que la siguen (fila con hora, line-row.tsx). `compact` (Cerca de ti): un
+ * renglón, con la insignia chica y «sin GPS» junto a la hora si es estimada;
+ * sin distancia, patente ni las que siguen. «sale 19:20» ya dice que espera
+ * en la cabecera.
+ */
+export function ArrivalRow({
+  group,
   match,
+  onShowOnMap,
   now,
+  fetchedAt,
   stale,
+  compact = false,
 }: {
-  arrival: LiveArrival;
+  group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
+  /** Solo las que el mapa dibuja en modo GPS: tocarla lleva el mapa a ella. */
+  onShowOnMap: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   now: number;
+  /** Consulta del dato: una micro que la fuente ya no anuncia es de antes. */
+  fetchedAt: number | null;
   stale: boolean;
+  compact?: boolean;
 }) {
+  const arrival = group.next;
   const minutes = minutesUntil(arrival, now);
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
+  // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
+  // distancia es de la última vez que la anunció y se dice de cuándo.
+  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
+  // Cada dato entero en su renglón: «a 155 m hace 40 s» y «patente FXVS87»
+  // bajan juntos si no caben, nunca la cifra lejos de su unidad.
   const details = [
-    match?.direction.destination && arrival.direction ? DIRECTION_LABEL[arrival.direction] : null,
-    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}` : null,
+    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}${distanceAge}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
-  ].filter(Boolean);
+  ].filter((text): text is string => text != null);
+  const destination = match?.direction.destination;
   return (
-    <li
-      className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 py-2"
+    <LineRow
+      onClick={onShowOnMap}
+      code={liveServiceLabel(arrival.route, match)}
+      color={match?.route.color ?? NEUTRAL_COLOR}
+      destination={destination}
+      name={destination ? undefined : directionFallback(arrival.direction)}
+      livery={match ? routeLiveryName(match.route) : undefined}
+      badgeSize={compact ? 'sm' : undefined}
+      marks={
+        arrival.universalAccess || arrival.electric || (compact && !arrival.realtime) ? (
+          <>
+            {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
+            {arrival.universalAccess && <AccessSymbol />}
+            {arrival.electric && <ElectricSymbol />}
+          </>
+        ) : undefined
+      }
+      detail={
+        compact ? undefined : (
+        // Sin GPS va primero: es lo que distingue la fila.
+        <>
+          {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
+          {departure && (
+            <StatusChip
+              tone="muted"
+              title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
+            >
+              en cabecera
+            </StatusChip>
+          )}
+          {details.length > 0 ? (
+            details.map((text, i) => (
+              <span key={text} className="whitespace-nowrap">
+                {text}
+                {i < details.length - 1 && ' ·'}
+              </span>
+            ))
+          ) : (
+            <span>sin distancia informada</span>
+          )}
+        </>
+        )
+      }
+      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
+      timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
-    >
-      <RouteBadge code={liveServiceLabel(arrival.route, match)} color={match?.route.color ?? NEUTRAL_COLOR} />
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          {match?.direction.destination ? (
-            <ToDestination destination={match.direction.destination} className="text-sm font-medium" />
-          ) : (
-            <span className="truncate text-sm font-medium">{directionFallback(arrival.direction)}</span>
-          )}
-          {arrival.universalAccess && <AccessSymbol />}
-          {arrival.electric && <ElectricSymbol />}
-        </div>
-        {/* Sin GPS va primero y nunca se corta: es lo que distingue la fila. */}
-        {(!arrival.realtime || departure) && (
-          <div className="mt-0.5 flex flex-wrap gap-1">
-            {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
-            {departure && (
-              <StatusChip
-                tone="muted"
-                title="La fuente le da minutos de llegada como si ya viniera; hasta que sale se muestra su hora de salida."
-              >
-                en cabecera
-              </StatusChip>
-            )}
-          </div>
-        )}
-        {/* Puede ocupar dos líneas: la patente no se pierde en pantallas angostas. */}
-        <div className="text-[11px] leading-snug text-muted-foreground">
-          {details.length > 0 ? details.join(' · ') : 'sin distancia informada'}
-        </div>
-      </div>
-      <div
-        className={cn(
-          'text-right text-[15px] font-semibold tabular-nums',
-          arrival.realtime && !stale && !departure ? 'text-live' : 'text-foreground',
-        )}
-      >
-        {departure ?? (minutes === 0 ? 'llegando' : `${minutes} min`)}
-      </div>
-    </li>
+    />
   );
 }
+
+/**
+ * «luego 11 y ~18 min»: las micros que siguen a la próxima en la misma línea
+ * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS y una que
+ * espera en la cabecera va con su hora de salida («luego sale 13:40»), no con
+ * los minutos que le da la fuente. El símbolo marca las de acceso universal.
+ */
+function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: number }) {
+  const passes = later.slice(0, LATER_SHOWN).map((arrival) => {
+    const departure = departureLabel(arrival, now);
+    const minutes = minutesUntil(arrival, now);
+    return { arrival, departure, minutes: departure == null && minutes > 0 ? minutes : null };
+  });
+  return (
+    <span className="whitespace-nowrap" data-later-passes>
+      luego{' '}
+        {passes.map(({ arrival, departure, minutes }, i) => {
+          const next = passes[i + 1];
+          const previous = passes[i - 1];
+          const separator = i === 0 ? '' : i === passes.length - 1 ? ' y ' : ', ';
+          let text: string;
+          if (minutes != null) {
+            // «11 y 18 min»: la unidad va al final de cada tramo de minutos.
+            text = `${minutes}${next?.minutes != null ? '' : ' min'}`;
+          } else if (departure != null) {
+            // «sale 13:40 y 14:00»: «sale» una vez.
+            text = previous?.departure?.startsWith('sale ') && departure.startsWith('sale ') ? departure.slice(5) : departure;
+          } else {
+            text = 'llegando';
+          }
+          const estimate = minutes != null && !arrival.realtime;
+          return (
+            <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
+              {separator}
+              {estimate && <span aria-hidden>~</span>}
+              {text}
+              {estimate && <span className="sr-only"> sin GPS</span>}
+              {arrival.universalAccess && (
+                <>
+                  {' '}
+                  <AccessSymbol className="inline-block size-3 align-[-2px]" />
+                </>
+              )}
+            </span>
+          );
+        })}
+    </span>
+  );
+}
+

@@ -8,7 +8,8 @@
 // Corre dentro de `npm run build` (también en Workers Builds), así las
 // imágenes salen siempre de los datos del build y no se guardan en el repo.
 // El lienzo es @napi-rs/canvas (Skia, sin navegador) con Inter de inter-ui y
-// JetBrains Mono de @fontsource, las mismas letras del visor, sin red.
+// JetBrains Mono y Roboto Condensed de @fontsource, las mismas letras del
+// visor, sin red.
 //
 // Los módulos del visor usan el alias "@/": se cargan con el SSR de Vite.
 
@@ -36,6 +37,8 @@ const FONTS = [
   'inter-ui/web/Inter-SemiBold.woff2',
   'inter-ui/web/Inter-Bold.woff2',
   '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2',
+  '@fontsource/roboto-condensed/files/roboto-condensed-latin-500-normal.woff2',
+  '@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2',
 ];
 // Cada archivo con un alias propio: con el alias igual a la familia («Inter»),
 // @napi-rs/canvas deja de elegir por peso y usa una sola cara para todo. Así,

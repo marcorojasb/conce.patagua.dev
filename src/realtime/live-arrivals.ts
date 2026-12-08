@@ -23,9 +23,15 @@
 //   muestra como "sin datos en vivo"; nunca se rellena con simuladas.
 // - Una micro cuyo viaje todavía no sale de la cabecera no trae minutos de
 //   llegada válidos (ver `tripDeparture`): se muestra su hora de salida.
+// - La fuente deja de anunciar una micro en un paradero apenas vence la hora
+//   que ella misma le estimó, aunque todavía no llegue: la micro sigue en la
+//   lista hasta que el visor la da por pasada (ver `carryUnannounced`).
 
 import { chileClock } from '@/lib/chile-time';
 import type { Route, RouteDirection } from '@/types/transport';
+import { SUFFIXED_SERVICE, SUFFIXED_WITH_DIRECTION, visorServiceName, visorServiceNames } from './source-names';
+
+export { liveStopCode, visorServiceName, visorServiceNames } from './source-names';
 
 export type LiveDirection = 'I' | 'R';
 
@@ -53,6 +59,12 @@ export interface LiveArrival {
   universalAccess: boolean;
   /** Bus eléctrico según la fuente (`isElectric: true`). */
   electric: boolean;
+  /**
+   * Consulta (ms Unix) en que la fuente la anunció por última vez: la del
+   * dato, salvo en una que la fuente dejó de anunciar antes de que pasara
+   * (`carryUnannounced`), cuya distancia y posición son de entonces.
+   */
+  seenAt: number;
 }
 
 export interface LiveRouteInfo {
@@ -189,6 +201,7 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
     realtime: p.realtime === true,
     universalAccess: isUniversalAccessVehicle(route, p.resourceId, p.isElectric),
     electric: p.isElectric === true,
+    seenAt: fetchedAt,
   };
 }
 
@@ -264,14 +277,8 @@ function arrivalOrder(arrival: LiveArrival): number {
 }
 
 // ── Nombres de servicio ─────────────────────────────────────────────────────
-// La fuente nombra cada sentido por separado, como el letrero de la micro:
-// las urbanas con la variante ("20A" es el 20VA de regreso, "02CY" el 02C-Y)
-// y las interurbanas y el Biobús con el sentido pegado ("401I", "201AUR",
-// "B02R"). En "11R" o "63I" la última letra es parte de la variante, no el
-// sentido. Las alertas a veces omiten el sufijo ("Servicio 201AU (Regreso)").
-
-const SUFFIXED_SERVICE = /^(?:\d{3}|B\d{2})(?:AU)?$/;
-const SUFFIXED_WITH_DIRECTION = /^(?:\d{3}|B\d{2})(?:AU)?([IR])$/;
+// Reglas en service-names.ts. Las alertas a veces omiten el sufijo
+// ("Servicio 201AU (Regreso)").
 
 /** Nombre canónico del servicio: "201 AU" + R → "201AUR", "20A" → "20A". */
 export function liveServiceName(route: string, direction: LiveDirection | null): string {
@@ -365,6 +372,30 @@ export function isGone(arrival: LiveArrival, now: number): boolean {
 /** Minutos que faltan: redondeado, nunca negativo. */
 export function minutesUntil(arrival: LiveArrival, now: number): number {
   return Math.max(0, Math.round((arrival.arrivalAt - now) / 60_000));
+}
+
+export interface ArrivalGroup {
+  next: LiveArrival;
+  /** Las que siguen, de la misma línea y sentido, en el orden del dato. */
+  later: LiveArrival[];
+}
+
+/**
+ * Una fila por línea y sentido: la próxima micro y las que la siguen. En un
+ * paradero grande la fuente anuncia hasta ~30 micros (27 en Rotonda
+ * Aeropuerto el 7-12-2026, la 60M seis veces). `keyOf` dice qué micros van en
+ * la misma fila (la 201 y la 201 AU de un sentido, juntas). Las filas quedan
+ * en el orden de su próxima micro.
+ */
+export function groupArrivals(arrivals: readonly LiveArrival[], keyOf: (arrival: LiveArrival) => string): ArrivalGroup[] {
+  const groups = new Map<string, ArrivalGroup>();
+  for (const arrival of arrivals) {
+    const key = keyOf(arrival);
+    const group = groups.get(key);
+    if (group) group.later.push(arrival);
+    else groups.set(key, { next: arrival, later: [] });
+  }
+  return [...groups.values()];
 }
 
 export function upcomingArrivals(snapshot: StopInfoSnapshot, now: number): LiveArrival[] {
@@ -472,6 +503,59 @@ function stillExpected(snapshot: StopInfoSnapshot, now: number): boolean {
   return snapshot.arrivals.some((a) => a.departsAt != null || !isGone(a, now));
 }
 
+// ── Micros que la fuente deja de anunciar antes de pasar ────────────────────
+// La fuente saca a una micro de la lista del paradero apenas vence la hora
+// que ella misma le estimó, no cuando la micro pasa, y esa hora es optimista
+// cerca del paradero («Llegando», 35 s, a 600 m). Comprobado el 8-12-2026 en
+// producción (6 paraderos, consultas cada 30 s y el GPS de cada línea): la
+// 24T FXVS87 salió de Roosevelt (Plaza San Juan Bosco, 49407) con su GPS a
+// 13 m de llegar, mientras el paradero siguiente (50034) la seguía
+// anunciando; la 40G FFTL54 salió de Paicaví esq. Manuel Gutiérrez a 607 m y
+// un minuto después seguía a 150 m. De 118 que salieron cerca y no volvieron,
+// 50 seguían antes del paradero: la mitad por 47 s o más y la más lenta por
+// 2 min 13 s. La fuente además omite a veces una micro lejana en una consulta
+// y la vuelve a traer en la siguiente.
+//
+// Por eso una micro que el dato anterior traía y el nuevo ya no trae (con
+// ningún servicio) sigue en la lista con lo último que se supo de ella, como
+// cualquier llegada: hasta que el visor la da por pasada (`isGone`, 2 min
+// después de su hora) y por a lo más UNANNOUNCED_HOLD_MS desde la última vez
+// que la fuente la anunció. Se reconoce por patente; sin patente, por
+// servicio y viaje; sin ninguno de los dos no se puede saber si es la misma y
+// no se conserva.
+
+/** Lo más que se conserva una micro desde la última vez que la fuente la anunció. */
+export const UNANNOUNCED_HOLD_MS = 3 * 60_000;
+
+function busKey(arrival: LiveArrival): string | null {
+  if (arrival.plate) return arrival.plate;
+  return arrival.tripId ? `${arrival.route}|${arrival.tripId}` : null;
+}
+
+/** Las micros de `previous` que `next` ya no anuncia y que todavía no pasan. */
+function carryUnannounced(previous: StopInfoSnapshot, next: StopInfoSnapshot): LiveArrival[] {
+  const now = next.fetchedAt;
+  const announced = new Set(next.arrivals.map(busKey));
+  return previous.arrivals.filter((arrival) => {
+    const key = busKey(arrival);
+    return key != null && !announced.has(key) && !isGone(arrival, now) && now - arrival.seenAt <= UNANNOUNCED_HOLD_MS;
+  });
+}
+
+/** El dato nuevo con las micros del anterior que ya no anuncia y no han pasado. */
+function withUnannounced(previous: StopInfoSnapshot | null, next: StopInfoSnapshot): StopInfoSnapshot {
+  if (!previous || snapshotAge(previous, next.fetchedAt) > SNAPSHOT_MAX_AGE_MS) return next;
+  const carried = carryUnannounced(previous, next);
+  if (carried.length === 0) return next;
+  const arrivals = [...next.arrivals, ...carried].sort((a, b) => arrivalOrder(a) - arrivalOrder(b));
+  return { ...next, arrivals };
+}
+
+/** La fuente ya no la anuncia: su distancia y posición son de la última vez que lo hizo. */
+export function isUnannounced(arrival: Pick<LiveArrival, 'seenAt'>, snapshotFetchedAt: number): boolean {
+  return arrival.seenAt < snapshotFetchedAt;
+}
+
 export function applySnapshot(
   state: LiveArrivalsState,
   snapshot: StopInfoSnapshot,
@@ -491,9 +575,10 @@ export function applySnapshot(
   if (suspiciousEmpty) {
     return { ...state, failures: 0, lastFailure: null, ignoredEmpty: state.ignoredEmpty + 1 };
   }
+  const merged = withUnannounced(previous, snapshot);
   return {
-    snapshot,
-    notes: mergeNotes(state.notes, snapshot),
+    snapshot: merged,
+    notes: mergeNotes(state.notes, merged),
     failures: 0,
     lastFailure: null,
     ignoredEmpty: 0,
@@ -526,6 +611,8 @@ export interface LiveView {
   notes: ServiceNote[];
   alerts: string[];
   ageMs: number | null;
+  /** Consulta del dato que se muestra (ms Unix); null sin dato vigente. */
+  fetchedAt: number | null;
   /** La última consulta falló pero se sigue mostrando un dato reciente. */
   lastFailure: LiveFailure | null;
 }
@@ -538,13 +625,14 @@ export function liveView(state: LiveArrivalsState, now: number, loading: boolean
       ? 'unconfigured'
       : 'down'
     : null;
-  const none = { arrivals: [], notes: [], alerts: [], ageMs: null, lastFailure: state.lastFailure };
+  const none = { arrivals: [], notes: [], alerts: [], ageMs: null, fetchedAt: null, lastFailure: state.lastFailure };
 
   if (usable) {
     const base = {
       notes: state.notes,
       alerts: snapshot.alerts,
       ageMs: snapshotAge(snapshot, now),
+      fetchedAt: snapshot.fetchedAt,
       lastFailure: state.lastFailure,
     };
     const arrivals = upcomingArrivals(snapshot, now);
@@ -585,68 +673,6 @@ export function gpsArrivals(view: LiveView): Array<LiveArrival & { position: { l
 // ── Calce con los datos del visor ───────────────────────────────────────────
 
 /**
- * Paraderos que la fuente renombró como "parada ficticia" (PF): mismo nombre
- * y a menos de 40 m del GTFS de DTPR, según la tabla de la fuente del
- * 21-nov-2026.
- */
-const STOP_CODE_RENAMED: Record<string, string> = {
-  '38812': 'PF-00003',
-  '39592': 'PF-00004',
-  '40350': 'PF40350',
-  '40545': 'PF40545',
-  '42890': 'PF42890',
-  '42898': 'PF42898',
-};
-
-/**
- * stopCode de la fuente para un paradero del visor: "P" + stop_id del GTFS de
- * DTPR ("37520" → "P37520", "PV42001" → "PPV42001"). Así calzan 2.202 de los
- * 2.239 paraderos del GTFS; 6 más con `STOP_CODE_RENAMED` y 31 no existen en
- * la fuente. Fuera del GTFS (estaciones del Biotrén) no hay código.
- */
-export function liveStopCode(stopId: string): string | null {
-  const match = /^gtfs-stop-([A-Za-z0-9-]+)$/.exec(stopId);
-  if (!match) return null;
-  return STOP_CODE_RENAMED[match[1]] ?? `P${match[1]}`;
-}
-
-/**
- * Líneas del GTFS de DTPR que la fuente en vivo no sigue (Coronel–Lota: sus
- * paraderos existen pero sin recorridos, comprobado el 24-nov-2026).
- */
-const NOT_IN_LIVE_SOURCE = new Set(['302', '304']);
-
-/**
- * Nombre en la fuente para un sentido de un recorrido del visor, o null si la
- * fuente no lo sigue. Sigue el orden de las letras del código, que es el que
- * usa la fuente y el que calza con las secuencias de paradas: en "23BS" la B
- * es el sentido 0 ("I") y la S el 1 ("R"). No se usa la variante del letrero
- * del GTFS porque en 02AD, 02KP y 23BS viene cruzada entre sentidos.
- */
-export function visorServiceName(
-  code: string,
-  direction: Pick<RouteDirection, 'directionId'>,
-): string | null {
-  const base = code.toUpperCase().replace(/[\s-]+/g, '');
-  const first = direction.directionId === 0;
-  if (NOT_IN_LIVE_SOURCE.has(base)) return null;
-  if (SUFFIXED_SERVICE.test(base)) return base + (first ? 'I' : 'R');
-  if (/^\d{3}Y$/.test(base)) return base;
-  // "02C-Y", "80J-Y": una sola variante con la Y pegada.
-  if (/^\d{2}[A-Z]-Y$/i.test(code.trim().replace(/\s+/g, ''))) return base;
-  const pair = /^(\d{2})([A-Z])([A-Z])$/.exec(base);
-  if (pair) return pair[1] + (first ? pair[2] : pair[3]);
-  return /^\d{2}[A-Z]$/.test(base) ? base : null;
-}
-
-/**
- * La 201-AU es la 201: son sus buses con acceso universal (MERGED_ROUTE_REFS
- * en scripts/lib/gtfs-transform.ts). La fuente los sigue como servicio aparte
- * ("201AUI", "201AUR").
- */
-const UNIVERSAL_ACCESS_SERVICE: Readonly<Record<string, string>> = { '201': '201AU' };
-
-/**
  * Ícono de micro que la fuente manda por bus (`resourceId`, en llegadas y en
  * micros con GPS) y que la app Red Regional, de la misma fuente, dibuja como
  * bus con acceso universal. Lo traen todos los buses de la 201 AU y algunos
@@ -672,14 +698,6 @@ export function isUniversalAccessService(service: string): boolean {
  */
 export function isUniversalAccessVehicle(service: string, resourceId: unknown, isElectric?: unknown): boolean {
   return isUniversalAccessService(service) || resourceId === UNIVERSAL_ACCESS_RESOURCE_ID || isElectric === true;
-}
-
-/** Nombres en la fuente para un sentido: el de la línea y, en la 201, el de sus buses con acceso universal. */
-export function visorServiceNames(code: string, direction: Pick<RouteDirection, 'directionId'>): string[] {
-  const name = visorServiceName(code, direction);
-  if (!name) return [];
-  const universal = UNIVERSAL_ACCESS_SERVICE[code.toUpperCase().replace(/[\s-]+/g, '')];
-  return universal ? [name, universal + (direction.directionId === 0 ? 'I' : 'R')] : [name];
 }
 
 /**

@@ -7,6 +7,11 @@
 //   GET /api/speeds          km/h y micros medidas por tramo en la última hora
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
+//   GET /api/detours         paraderos que una línea se está saltando hoy
+//                            según el GPS (desvíos), por línea y sentido
+//   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
+//                            y cuántas con acceso universal (lib/fleet.ts del
+//                            recolector, rehecha una vez al día)
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -23,6 +28,19 @@ export type SpeedsError = 'unconfigured' | 'upstream';
 /** Segundos en la caché del Worker: el recolector cierra un ciclo cada 15 min. */
 const SPEEDS_SECONDS = 60;
 const SEGMENTS_SECONDS = 86_400;
+/** El recolector rehace los desvíos una vez por hora, después de guardar en su base. */
+const DETOURS_SECONDS = 300;
+/** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
+const DETOURS_STALE_MS = 3 * 3_600_000;
+/** El recolector rehace la cuenta de la flota una vez al día. */
+const FLEET_SECONDS = 3_600;
+/** Una cuenta sin rehacer en tres días se da por vencida: sale sin líneas ni recorridos. */
+const FLEET_STALE_MS = 3 * 86_400_000;
+// Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
+const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
+// Código de una línea en el GTFS ("14ZU", "201", "B02").
+const ROUTE_CODE = /^[0-9A-Z-]{1,10}$/;
+const STOP_ID = /^[0-9A-Za-z_-]{1,24}$/;
 const TIMEOUT_MS = 5_000;
 // "<paradero>><paradero>", con el stop_id del GTFS.
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
@@ -212,6 +230,101 @@ export function readSegments(raw: unknown): SegmentsBody | null {
   return { version: raw.version, segments };
 }
 
+/** Un desvío de un sentido: los paraderos que se está saltando, desde cuándo y con cuántas micros. */
+export interface DetourItem {
+  /** Código de la línea en el GTFS. */
+  route: string;
+  directionId: 0 | 1;
+  /** stop_id del GTFS, en orden. */
+  stops: string[];
+  /** Micros distintas que se los saltaron después de la última que pasó. */
+  micros: number;
+  /** Desde cuándo lo ve el GPS (ISO). */
+  since: string;
+  lastJump: string;
+}
+
+export interface DetoursBody {
+  network: string;
+  generatedAt: string | null;
+  detours: DetourItem[];
+}
+
+/** Solo línea, sentido, paraderos, horas y cuántas micros: ni servicios internos ni metros del trazado. */
+export function readDetours(raw: unknown, now = Date.now()): DetoursBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.detours)) return null;
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const body: DetoursBody = { network: raw.network, generatedAt, detours: [] };
+  if (!generatedAt || now - Date.parse(generatedAt) > DETOURS_STALE_MS) return body;
+  for (const d of raw.detours) {
+    if (!isRecord(d) || typeof d.route !== 'string' || !ROUTE_CODE.test(d.route)) continue;
+    if (d.directionId !== 0 && d.directionId !== 1) continue;
+    const since = isoOrNull(d.since);
+    const lastJump = isoOrNull(d.lastJump);
+    if (!since || !lastJump || !Array.isArray(d.stops)) continue;
+    const stops = d.stops.filter((s): s is string => typeof s === 'string' && STOP_ID.test(s));
+    if (stops.length === 0 || count(d.micros) < 1) continue;
+    body.detours.push({ route: d.route, directionId: d.directionId, stops, micros: count(d.micros), since, lastJump });
+  }
+  return body;
+}
+
+export interface FleetLineBody {
+  /** Número de la línea ("30", "201", "B02"). */
+  line: string;
+  operator: string;
+  /** Micros distintas vistas en la línea en `days` días. */
+  vehicles: number;
+  /** De esas, cuántas con acceso universal según la fuente en vivo. */
+  universal: number;
+  /** Eléctricas; null mientras la fuente no lo marque. */
+  electric: number | null;
+}
+
+export interface FleetBody {
+  network: string;
+  generatedAt: string | null;
+  days: number;
+  vehicles: number;
+  universal: number;
+  electric: number | null;
+  lines: FleetLineBody[];
+  /** Por recorrido del visor (`code` del GTFS): [micros vistas, con acceso universal]. */
+  routes: Record<string, [number, number]>;
+}
+
+function countOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** Solo cifras por línea y recorrido: ni ids de micros ni servicios internos. */
+export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.lines)) return null;
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const days = count(raw.days);
+  const empty: FleetBody = { network: raw.network, generatedAt, days, vehicles: 0, universal: 0, electric: null, lines: [], routes: {} };
+  if (!generatedAt || now - Date.parse(generatedAt) > FLEET_STALE_MS) return empty;
+  const body: FleetBody = { ...empty, vehicles: count(raw.vehicles), universal: count(raw.universal), electric: countOrNull(raw.electric) };
+  for (const l of raw.lines) {
+    if (!isRecord(l) || typeof l.line !== 'string' || !ROUTE_CODE.test(l.line)) continue;
+    const operator = typeof l.operator === 'string' && OPERATOR.test(l.operator.trim()) ? l.operator.trim() : '';
+    const vehicles = count(l.vehicles);
+    const universal = count(l.universal);
+    if (vehicles < 1 || universal > vehicles) continue;
+    const electric = countOrNull(l.electric);
+    body.lines.push({ line: l.line, operator, vehicles, universal, electric: electric !== null && electric <= vehicles ? electric : null });
+  }
+  if (isRecord(raw.routes)) {
+    for (const [code, value] of Object.entries(raw.routes)) {
+      if (!ROUTE_CODE.test(code) || !Array.isArray(value) || value.length !== 2) continue;
+      const [vehicles, universal] = value.map(countOrNull);
+      if (vehicles === null || universal === null || vehicles < 1 || universal > vehicles) continue;
+      body.routes[code] = [vehicles, universal];
+    }
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -237,5 +350,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speeds': { GET: async () => fromCollector(binding, '/speeds', readSpeeds, SPEEDS_SECONDS) },
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
+    '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
+    '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
   };
 }

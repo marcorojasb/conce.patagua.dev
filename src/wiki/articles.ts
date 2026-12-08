@@ -11,6 +11,8 @@ export interface ArticleMeta {
   section: 'estructural' | 'interurbanos' | 'urbanos' | 'fuentes' | 'marca' | 'metodologia';
   /** Last edited date for the "actualizado" hint in the article header. */
   updated: string;
+  /** Palabras con que la gente lo busca y que no dicen el título ni el resumen («busapp», «tne»). */
+  keywords?: string[];
   /** Lazy-load the article body. */
   Component: LazyExoticComponent<ComponentType>;
   /**
@@ -56,6 +58,7 @@ export const ARTICLES: ArticleMeta[] = [
       'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
     updated: '2026-12-02',
+    keywords: ['busapp', 'recarga', 'saldo', 'tarifa', 'pasaje', 'tne', 'estudiante', 'adulto mayor', 'persona mayor'],
     Component: lazy(() => import('./articles/buspay')),
   },
   {
@@ -91,7 +94,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El servicio rural subsidiado entre Santa Juana y Concepción: quién lo opera, cuánto cuesta, cómo se ve en el visor y qué falta para el pago electrónico.',
     section: 'interurbanos',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/ruta-201-santa-juana')),
   },
   {
@@ -149,6 +152,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/micros-urbanas-gran-concepcion')),
   },
   {
+    slug: 'micros-alto-estandar',
+    title: 'Micros de alto estándar',
+    summary:
+      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
+    section: 'urbanos',
+    updated: '2026-12-08',
+    keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado', 'patente', 'flota', 'modelo', 'año', 'Renueva tu Micro', 'registro nacional'],
+    Component: lazy(() => import('./articles/micros-alto-estandar')),
+  },
+  {
     slug: 'plano-red-gran-concepcion',
     title: 'Plano esquemático de la red',
     summary:
@@ -164,7 +177,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El tren urbano del Gran Concepción: líneas, estaciones, tarifas por zona, itinerarios oficiales de EFE y cómo el visor proyecta cada tren sin usar GPS.',
     section: 'urbanos',
-    updated: '2026-11-25',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/biotren')),
   },
   {
@@ -209,7 +222,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El manual de normas gráficas de conce.patagua.dev: la marca «C de recorrido», colores, letra, los pictogramas propios de transporte, cómo se dibujan micros y paraderos, y los archivos para descargar.',
     section: 'marca',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/sistema-grafico')),
   },
   {
@@ -218,7 +231,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'marca',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
@@ -238,6 +251,15 @@ export const ARTICLES: ArticleMeta[] = [
     section: 'metodologia',
     updated: '2026-12-04',
     Component: lazy(() => import('./articles/sobre-este-wiki')),
+  },
+  {
+    slug: 'privacidad',
+    title: 'Privacidad y medición de visitas',
+    summary:
+      'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
+    section: 'metodologia',
+    updated: '2026-12-08',
+    Component: lazy(() => import('./articles/privacidad')),
   },
   {
     slug: 'editor-de-avisos',

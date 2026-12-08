@@ -51,7 +51,7 @@ describe('routeShareCard', () => {
     expect(card.ends).toEqual([card.directions[1].headsign, card.directions[0].headsign]);
     expect(card.facts.map((f) => f.label)).toEqual(['Tarifa adulto', 'Paraderos', 'Largo']);
     expect(card.facts[0].value).toBe('$580');
-    expect(card.source).toMatch(/^GTFS de la DTPR del \d{2}-\d{2}-\d{4}; tarifa urbana del 23-02-2025\.$/);
+    expect(card.source).toMatch(/^GTFS de Transapp del \d{1,2} [a-z]{3} \d{4}; tarifa urbana del 23 feb 2025\.$/);
     expect(card.link).toBe('conce.patagua.dev/?route=30QE');
   });
 
@@ -99,11 +99,11 @@ describe('vista previa del enlace de un recorrido', () => {
   it('título, descripción con sentidos y cifras, y texto alternativo', () => {
     const preview = routeLinkPreview(routeOf('30QE'), NOW);
     expect(preview.key).toBe('30QE');
-    expect(preview.title).toBe(`Línea ${routePillCode(routeOf('30QE'))} · ${preview.card.name}`);
+    expect(preview.title).toBe(`Línea ${routePillCode(routeOf('30QE'))} Ruta Las Playas · ${preview.card.name}`);
     expect(preview.description).toMatch(/^30[QE] hacia [^;]+; 30[QE] hacia .+\. Tarifa adulto: \$580 · Paraderos: \d+ · Largo: [\d,]+ km\. /);
     expect(preview.alt).toContain(preview.title);
     // La imagen no dibuja la tarifa: la fuente cita solo el trazado.
-    expect(preview.card.source).toMatch(/^GTFS de la DTPR del \d{2}-\d{2}-\d{4}\.$/);
+    expect(preview.card.source).toMatch(/^GTFS de Transapp del \d{1,2} [a-z]{3} \d{4}\.$/);
     expect(routeLinkPreview(routeOf('L1'), NOW).title).toMatch(/^Biotrén L1 · /);
     expect(routeLinkPreview(routeOf('L1'), NOW).description).toMatch(/^Hacia .+ y hacia .+\. /);
   });

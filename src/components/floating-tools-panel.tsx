@@ -156,8 +156,8 @@ function OperatorsTool({
                 style={routeColorVars(s.color)}
               />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{s.operator}</div>
-                <div className="text-[11px] tabular-nums text-muted-foreground">
+                <div className="truncate text-cuerpo leading-5 font-medium">{s.operator}</div>
+                <div className="text-nota tabular-nums text-muted-foreground">
                   {s.routesCount} {s.routesCount === 1 ? 'recorrido' : 'recorridos'} · {s.totalKm.toFixed(0)} km
                 </div>
               </div>
@@ -166,14 +166,14 @@ function OperatorsTool({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="shrink-0 px-2 text-[11px]"
+                  className="shrink-0 px-2 text-nota"
                   onClick={() => onShowOperatorRoutes(s.operator)}
                 >
                   <Plus className="size-3" />
                   Mostrar {s.routesCount} {s.routesCount === 1 ? 'recorrido' : 'recorridos'}
                 </Button>
               ) : (
-                <span className="shrink-0 text-[11px] text-muted-foreground">Todos en el mapa</span>
+                <span className="shrink-0 text-nota text-muted-foreground">Todos en el mapa</span>
               )}
             </li>
           );

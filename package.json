@@ -24,6 +24,7 @@
     "sync:biotren": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-biotren.ts",
     "sync:terminals": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-terminals.ts",
     "sync:biotren-track": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-biotren-track.ts",
+    "usage": "node --experimental-strip-types --no-warnings scripts/usage-report.ts",
     "sync:coverage": "node --experimental-strip-types --no-warnings scripts/extract-coverage-grid.ts",
     "sync:pois": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-pois.ts",
     "sync:wikidata": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-wikidata.ts",
@@ -43,9 +44,12 @@
     "manual:pdf": "node --experimental-strip-types --no-warnings scripts/build-manual-pdf.ts",
     "previews:build": "node --experimental-strip-types --no-warnings scripts/build-link-previews.ts",
     "doctor": "react-doctor",
-    "sync:rural-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-rural-routes.ts"
+    "sync:rural-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-rural-routes.ts",
+    "sync:corridor-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-corridor-routes.ts",
+    "sync:fleet-registry": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/sync-fleet-registry.ts"
   },
   "dependencies": {
+    "@fontsource/roboto-condensed": "^5.3.1",
     "@radix-ui/react-dialog": "^1.1.6",
     "@radix-ui/react-scroll-area": "^1.2.3",
     "@radix-ui/react-separator": "^1.1.2",

@@ -1,10 +1,12 @@
-import { Clock, Crosshair, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
+import { Clock, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { FavoriteButton } from '@/components/favorite-button';
 import { RouteBadge } from '@/components/route-badge';
-import { useSheet } from '@/components/sheet-context';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
+import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,9 +17,20 @@ import { pathKilometers, routeDirections } from '@/components/route-detail/sched
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
-import { ROUTE_TYPES } from '@/data/routes';
+import { RouteDetourNotice } from '@/components/service-notice';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { isInterurban, routePillCode, routeShortName } from '@/lib/route-labels';
+import { Pictogram } from '@/components/brand/pictogram';
+import {
+  fold,
+  ROUTE_MODE_LABEL,
+  routeLineName,
+  routeLiveryName,
+  routeMode,
+  routeOperatorNote,
+  routePillCode,
+  routeShortName,
+} from '@/lib/route-labels';
+import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 const REPORT_URL = 'https://github.com/pataguadev/conce.patagua.dev/issues';
@@ -82,26 +95,45 @@ export function RouteDetailSheet({
     onTabChange('recorrido');
   };
 
-  const TypeIcon = ROUTE_TYPES[route.type].Icon;
+  const mode = routeMode(route);
+  // La empresa, si la insignia no la dice ya: nada bajo «201 Santa Juana» si
+  // es «Transportes Santa Juana», «EFE Sur» y no «EFE Sur · Biotrén».
+  const operator = routeOperatorNote(route);
+  // El medio, si la insignia no lo dice ya («L1 Biotrén»).
+  const lineName = routeLineName(route);
+  const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
 
   return (
     <FloatingInfoPanel
       chrome={chrome}
       title={capitalize(routeShortName(route))}
+      // Sin empresa que decir ni filtro que la oculte, no hay renglón: la ficha sube.
       description={
-        <>
-          {route.operator}
-          <MembershipChips onMap={membership.onMap} hiddenByFilter={membership.hiddenByFilter} />
-        </>
+        operator || membership.hiddenByFilter ? (
+          <>
+            {operator}
+            {membership.hiddenByFilter && <OutOfServiceChip first={!operator} />}
+          </>
+        ) : undefined
       }
       scroll={false}
+      eyebrowLine="badge"
       eyebrow={
-        <div className="flex flex-wrap items-center gap-1.5">
-          <RouteBadge code={routePillCode(route)} color={route.color} />
-          <TypeIcon />
-          <span>{ROUTE_TYPES[route.type].label}</span>
-          {isInterurban(route) && <StatusChip tone="muted">{route.network}</StatusChip>}
+        // Una sola línea, la de la insignia (30 px), a la altura de los íconos de
+        // la cabecera: si el medio no cabe al lado (teléfono de 390 px con la
+        // estrella, Compartir, Reportar y la «×») baja a una segunda línea que
+        // queda oculta, en vez de empujar el título. Lo dice igual la insignia
+        // (color, «Biotrén», la red del interurbano) y el lector de pantalla lo lee.
+        <div className="flex h-[30px] flex-wrap items-center gap-x-1.5 gap-y-4 overflow-hidden">
+          <RouteBadge code={routePillCode(route)} color={route.color} livery={routeLiveryName(route)} />
+          {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
+          {modeLabel && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Pictogram kind={mode} />
+              {modeLabel}
+            </span>
+          )}
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
@@ -132,6 +164,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
+            <RouteDetourNotice route={route} className="mb-4" />
             <InfoTab
               route={route}
               directions={directions}
@@ -147,6 +180,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="recorrido" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
+            <RouteDetourNotice route={route} className="mb-4" />
             <StopsTab
               route={route}
               directions={directions}
@@ -215,34 +249,35 @@ function SheetTabs({
   );
 }
 
-/** "No está en tu mapa" / "Fuera de horario ahora": por qué el mapa la dibuja como la dibuja. */
-function MembershipChips({ onMap, hiddenByFilter }: { onMap: boolean; hiddenByFilter: boolean }) {
-  if (onMap && !hiddenByFilter) return null;
+/**
+ * «Fuera de horario ahora» cuando el filtro «Operando ahora» la saca de la
+ * red. Si está o no en tu mapa no lleva chip: lo dice el botón «Agregar al
+ * mapa» / «Quitar del mapa».
+ */
+function OutOfServiceChip({ first }: { first: boolean }) {
   return (
-    <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
-      {!onMap && <StatusChip tone="dashed">No está en tu mapa</StatusChip>}
-      {hiddenByFilter && (
-        <StatusChip
-          tone="stale"
-          icon={<Clock aria-hidden />}
-          title="«Operando ahora» la saca de la red; se dibuja igual mientras está abierta"
-        >
-          Fuera de horario ahora
-        </StatusChip>
-      )}
+    <span className={cn('inline-flex align-middle', !first && 'ml-1.5')}>
+      <StatusChip
+        tone="stale"
+        icon={<Clock aria-hidden />}
+        title="«Operando ahora» la saca de la red; se dibuja igual mientras está abierta"
+      >
+        Fuera de horario ahora
+      </StatusChip>
     </span>
   );
 }
 
-/** Compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
+/** Favorito, compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
 function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
+      <FavoriteButton line={code} />
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        className="text-muted-foreground hover:text-foreground"
+        className={SHEET_TOOL}
         title="Compartir: enlace o imagen para redes"
         onClick={onShare}
         data-route-share
@@ -255,7 +290,7 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         asChild
         size="icon"
         variant="ghost"
-        className="text-muted-foreground hover:text-foreground"
+        className={SHEET_TOOL}
         title="Reportar un problema con este recorrido"
       >
         <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
@@ -269,8 +304,8 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
 }
 
 /**
- * Acciones de la ficha en una sola fila. Bajo 390 px «Centrar en el mapa»
- * queda en su ícono, con el mismo nombre.
+ * Acciones de la ficha: las de todas las fichas (SheetActions), con borde y
+ * del mismo ancho. «Centrar» dice «Centrar en el mapa» en su nombre accesible.
  */
 function RouteActions({
   membership,
@@ -280,27 +315,19 @@ function RouteActions({
   onFocusRoute: () => void;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <SheetActions>
       {membership.onMap ? (
-        <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
-          <EyeOff className="size-3.5" />
-          Quitar del mapa
+        <Button size="sm" variant="outline" onClick={membership.onRemove}>
+          <EyeOff className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Quitar del mapa</span>
         </Button>
       ) : (
-        <Button size="sm" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onAdd}>
-          <Plus className="size-3.5" />
-          Agregar al mapa
+        <Button size="sm" variant="outline" onClick={membership.onAdd}>
+          <Plus className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Agregar al mapa</span>
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        className="shrink-0 max-sm:gap-1.5 max-sm:px-2 max-[389px]:min-w-10"
-        onClick={onFocusRoute}
-      >
-        <Crosshair className="size-3.5" />
-        <span className="max-[389px]:sr-only">Centrar en el mapa</span>
-      </Button>
-    </div>
+      <CenterOnMapButton onClick={onFocusRoute} />
+    </SheetActions>
   );
 }

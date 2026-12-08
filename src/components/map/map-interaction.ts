@@ -78,6 +78,13 @@ export interface MapInteractionHandlers {
 
 export interface MapInteraction {
   setPicking: (picking: boolean) => void;
+  /**
+   * Abre el globo de una micro pedida desde fuera del mapa (una llegada de la
+   * ficha del paradero), como si se hubiera tocado: lo sigue mientras avanza.
+   * `onClose`: cuando ese globo se cierra o pasa a otra cosa. Devuelve si lo
+   * abrió (eligiendo un punto del planificador no hay globos).
+   */
+  showVehicle: (vehicle: MapVehicle, touch: boolean, onClose?: () => void) => boolean;
   /** Tras cada cuadro de micros: el globo de una micro la sigue o se cierra si ya no está. */
   followVehicleTooltip: () => void;
   detach: () => void;
@@ -110,14 +117,14 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
     if (draggable) draggable.options.clickTolerance = touch ? TAP_SLOP_PX.touch : TAP_SLOP_PX.mouse;
   };
 
-  const showVehicle = (vehicle: MapVehicle) => {
+  const showVehicle = (vehicle: MapVehicle, touch?: boolean, onClose?: () => void) => {
     const drawn = handlers.drawnVehicle(vehicle.id);
     showMapTooltip(
       map,
       drawn ? [drawn.lat, drawn.lng] : [vehicle.lat, vehicle.lng],
       vehicleTooltipContent(vehicle),
       'vehicle',
-      { key: vehicle.id, onTap: () => handlers.onSelectVehicle(vehicle) },
+      { key: vehicle.id, onTap: () => handlers.onSelectVehicle(vehicle), ...(touch != null ? { touch } : {}), ...(onClose ? { onClose } : {}) },
     );
   };
 
@@ -216,6 +223,11 @@ export function attachMapInteraction(map: L.Map, handlers: MapInteractionHandler
 
   return {
     followVehicleTooltip,
+    showVehicle(vehicle, touch, onClose) {
+      if (picking) return false;
+      showVehicle(vehicle, touch, onClose);
+      return true;
+    },
     setPicking(next) {
       if (next === picking) return;
       picking = next;

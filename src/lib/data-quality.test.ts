@@ -48,22 +48,23 @@ describe('data quality report', () => {
     });
     const operatorLists = report.issues.filter((i) => i.title === 'Itinerario del operador' && i.routeId === 'gtfs-route-949');
     expect(operatorLists.map((i) => i.detail)).toEqual([
-      expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25-11-2026\) en vez de las 504 del programa/),
-      expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 05-12-2026\) en vez de las 197 del programa/),
-      expect.stringMatching(/el domingo .*\(41 salidas, kupos\.cl, 06-12-2026\) en vez de las 173 del programa/),
+      expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25 nov 2026\) en vez de las 486 del programa/),
+      expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 5 dic 2026\) en vez de las 206 del programa/),
+      expect.stringMatching(/el domingo y los festivos .*\(41 salidas, kupos\.cl, 6 dic 2026\) en vez de las 185 del programa/),
     ]);
     expect(find('Flota curada con recorrido inexistente')).toBeUndefined();
     expect(find('Itinerario del operador sin sentido GTFS')).toBeUndefined();
+    expect(find('Dos listas del operador para los festivos')).toBeUndefined();
 
     expect(report.programs.length).toBeGreaterThan(90);
     expect(report.programs.find((row) => row.code === '201')).toEqual({
       routeId: 'gtfs-route-949',
       code: '201',
-      headways: { weekday: [5, 5], saturday: [10, 10], sunday: [10, 10] },
-      // 420 de la 201 y 84 de la 201-AU, que el sync junta con ella.
-      weekdayTrips: 504,
+      headways: { weekday: [4, 4], saturday: null, sunday: [10, 10] },
+      // En las ventanas de Transapp, con el programa de la 201 y la 201-AU juntas.
+      weekdayTrips: 486,
       weekdayPeak: expect.any(Number),
-      fleet: { id: 'santa-juana', buses: 23, groupPeak: 86 },
+      fleet: { id: 'santa-juana', buses: 23, groupPeak: 85 },
     });
     expect(report.programs.some((row) => row.code === '201-AU')).toBe(false);
   });

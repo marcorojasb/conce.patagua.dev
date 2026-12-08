@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   children: ReactNode;
-  /** Ícono antes del texto: solo cuando dice un estado (p. ej. "en vivo"), no de adorno. */
+  /** Ícono antes del texto: solo cuando dice algo (el medio, el tipo de lugar o un estado como "en vivo"), no de adorno. */
   icon?: ReactNode;
   /** Dato a la derecha (conteo, hora, estado). */
   aside?: ReactNode;
@@ -12,14 +12,14 @@ interface Props {
 
 /**
  * Título de sección de las fichas y herramientas, con un dato opcional a la
- * derecha. A 14 px, no menos que las filas que encabeza (13–14 px): más chico
- * se perdía entre ellas en los paneles largos.
+ * derecha. En «destacado» (15 px), sobre las filas que encabeza («cuerpo»,
+ * 13 px): del mismo tamaño se perdía entre ellas en los paneles largos.
  */
 export function SectionLabel({ children, icon, aside, className }: Props) {
   return (
     <div
       className={cn(
-        'mb-2 flex items-baseline justify-between gap-2 text-[14px] font-semibold leading-tight text-foreground',
+        'mb-2 flex items-baseline justify-between gap-2 text-destacado font-semibold leading-tight text-foreground',
         className,
       )}
     >
@@ -27,7 +27,7 @@ export function SectionLabel({ children, icon, aside, className }: Props) {
         {icon}
         <span className="truncate">{children}</span>
       </span>
-      {aside != null && <span className="shrink-0 text-[12px] font-normal tabular-nums text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="shrink-0 text-detalle font-normal tabular-nums text-muted-foreground">{aside}</span>}
     </div>
   );
 }

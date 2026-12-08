@@ -1,7 +1,8 @@
 // Concepción ↔ Yumbel, corredor interurbano del valle central.
 // Eje principal: Ruta 146 (Autopista Valles del Biobío, ex Q-50-O).
 // Operadores privados de larga distancia, sin licitación DTPR específica y
-// sin GTFS: el visor solo tiene pins en src/data/interurban-corridors.ts.
+// sin GTFS: el visor lo dibuja con trazado aproximado
+// (src/data/interurban-corridors.ts, que copia de aquí operadores, tiempo y tarifa).
 // Hechos cotejados el 2026-11-25. Evento distintivo: Fiesta de San
 // Sebastián (20-ene y 20-mar).
 
@@ -160,7 +161,7 @@ export default function ConcepcionYumbel() {
 
       <Section title="Cobertura del visor">
         <p>
-          <strong>El corredor no está en el visor.</strong> El{' '}
+          <strong>No es un recorrido del visor.</strong> El{' '}
           <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS oficial</a>{' '}
           cubre la red urbana y los interurbanos 201 (Santa Juana), 401/411/421
           (Tomé) y 302/304 (Lota); ningún servicio representa a Yumbel, porque
@@ -168,12 +169,17 @@ export default function ConcepcionYumbel() {
         </p>
         <ul className="ml-5 list-disc space-y-0.5 text-[13px]">
           <li>
-            Sí aparecen el <strong>Terminal Camilo Henríquez</strong> (OSM way
-            114474600) y el <strong>Terminal Collao</strong> (OSM way
-            597586612); la Ruta 146 está como vía del basemap, no como ruta de
-            bus.
+            La capa de corredores interurbanos lo dibuja con un{' '}
+            <strong>trazado aproximado</strong>: del Terminal Collao (OSM way
+            597586612), junto a la entrada de la Ruta 146, por la autopista y la
+            Q-630 hasta el Terminal San Francisco de Yumbel (OSM way 116413519).
+            Sin paraderos ni horario.
           </li>
-          <li>Los terminales de Yumbel (San Sebastián, San Francisco) no están mapeados, por eso no hay MapLink hacia allá.</li>
+          <li>
+            Su ficha repite operadores, tiempo de viaje y tarifa de referencia de
+            este artículo. El Terminal Camilo Henríquez (OSM way 114474600) figura
+            en obra, por eso el visor no lo lista.
+          </li>
         </ul>
         <Sources>
           <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM way 114474600 · Terminal Camilo Henríquez</SourceLink>

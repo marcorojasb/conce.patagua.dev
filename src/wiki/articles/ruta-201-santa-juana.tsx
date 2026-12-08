@@ -33,10 +33,11 @@ export default function Ruta201SantaJuana() {
       <VerifiedBanner>
         <strong>Verificado con fuentes primarias.</strong> Licitación DTPR
         ELC0007, decreto MTT N°93/2023, ficha DTPR Biobío 2026 y prensa
-        regional; salidas de lunes a viernes, del sábado y del domingo según
-        la lista de venta del operador (kupos.cl, 25-nov, 5-dic y 6-dic-2026).{' '}
-        <strong>Pendientes</strong>: salidas de los festivos, duración del
-        contrato y tarifa vigente en 2026 (ver "Datos pendientes").
+        regional; salidas de lunes a viernes, del sábado, del domingo y de los
+        festivos según la lista de venta del operador (kupos.cl, 25-nov, 5-dic,
+        6-dic y 8-dic-2026).{' '}
+        <strong>Pendientes</strong>: duración del contrato y tarifa vigente en
+        2026 (ver "Datos pendientes").
       </VerifiedBanner>
 
       <FactStrip
@@ -48,7 +49,7 @@ export default function Ruta201SantaJuana() {
           { label: 'Flota', value: '23 buses (6 AU)' },
           { label: 'Salidas lun–vie', value: '113 (operador)' },
           { label: 'Salidas sábado', value: '67 (operador, 5-dic)' },
-          { label: 'Salidas domingo', value: '41 (operador, 6-dic)' },
+          { label: 'Salidas domingo y festivos', value: '41 (operador, 6 y 8-dic)' },
           { label: 'Desde', value: '15-jul-2024' },
           { label: 'Mapa', value: <MapLink route="201">201</MapLink> },
         ]}
@@ -124,13 +125,17 @@ export default function Ruta201SantaJuana() {
         <p>
           La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa
           del 28-feb-2025; su calendario venció el 31-dic-2025, pero es la
-          última publicación) como dos recorridos con el mismo trazado y los
-          mismos paraderos. El visor las junta en uno, la 201, porque la 201
-          AU son los buses de la 201 con acceso universal. La rotula
+          última publicación) como dos recorridos con el mismo trazado. Los
+          paraderos no son los mismos: la 201 AU tiene algunos que la 201 no
+          (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de
+          Lautaro), y al revés. El visor las junta en uno, la 201, porque la
+          201 AU son los buses de la 201 con acceso universal, y le da los
+          paraderos de las dos que quedan sobre el trazado. La rotula
           «Interurbano Santa Juana» y toma del GTFS el trazado y los
           paraderos por sentido. Las salidas no:
-          el GTFS trae un programa a intervalo fijo, no un itinerario. Salvo en
-          festivo, la ficha de la 201 usa la lista que vende el operador. El
+          el GTFS trae un programa a intervalo fijo, no un itinerario. Todos los
+          días, festivos incluidos, la ficha de la 201 usa la lista que vende el
+          operador. El
           modo <strong>Micros en el mapa · Horario</strong> estima dónde
           debería ir cada bus según esas salidas, sin pasar de los 23 buses de
           la flota: no es GPS.
@@ -139,10 +144,11 @@ export default function Ruta201SantaJuana() {
           items={[
             ['201, lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no dice qué salidas hacen los buses con acceso universal.'],
             ['201, sábado', '33 salidas desde Santa Juana (06:30 a 21:02) y 34 desde Concepción (07:30 a 23:02): casi siempre cada 30 min, con tramos cada 20 min a media mañana, a mediodía y en la tarde. Es la lista de kupos.cl del sábado 5-dic-2026, que se asume igual todos los sábados. La página desde Santa Juana se generó a las 06:12: puede que falten salidas anteriores.'],
-            ['201, domingo', '20 salidas desde Santa Juana (06:30 a 20:45) y 21 desde Concepción (07:45 a 22:30): casi siempre una por hora, con algunas extra a mediodía y en la tarde. Es la lista de kupos.cl del domingo 6-dic-2026, que se asume igual todos los domingos. La página desde Santa Juana también se generó a las 06:12: puede que falten salidas anteriores.'],
+            ['201, domingo y festivos', '20 salidas desde Santa Juana (06:30 a 20:45) y 21 desde Concepción (07:45 a 22:30): casi siempre una por hora, con algunas extra a mediodía y en la tarde. Es la lista de kupos.cl del domingo 6-dic-2026, que se asume igual todos los domingos y festivos. La página desde Santa Juana también se generó a las 06:12: puede que falten salidas anteriores.'],
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
             ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
-            ['Festivos', 'Ni el GTFS ni la lista del operador los declaran. En un festivo el visor deja la lista del operador y vuelve al programa del GTFS.'],
+            ['Festivos', 'El GTFS no los declara. El martes festivo 8-dic-2026 kupos.cl vendió las mismas salidas que el domingo: las 21 desde Concepción y, desde Santa Juana, las del domingo sin la de 06:30 (la página se generó a las 06:19, cuando esa ya pudo haber salido de la venta). En un festivo el visor usa la lista del domingo, caiga el día que caiga.'],
+            ['En vivo y lista, por separado', 'La ficha del paradero muestra la lista en la pestaña «Horario» y las 201 con GPS en «GPS en vivo», según el modo de las micros en el mapa. Una salida puede decir una hora en cada una: la lista dice cuándo debía salir y el GPS, cuándo sale la micro que espera en la cabecera.'],
           ]}
         />
         <p className="text-[12px] text-muted-foreground">
@@ -192,8 +198,9 @@ export default function Ruta201SantaJuana() {
           </div>
         </div>
         <p className="text-[12px] text-muted-foreground">
-          Mismo trazado y mismos paraderos: en el visor son un solo recorrido,
-          la 201 (buscar «201 AU» lleva a ella).
+          Mismo trazado, con algunos paraderos que solo tiene una de las dos:
+          en el visor son un solo recorrido, la 201, con los paraderos de
+          ambas (buscar «201 AU» lleva a ella).
         </p>
         <Sources>
           <SourceLink href="https://www.elconquistadorconcepcion.cl/2024/07/17/inauguran-nuevo-servicio-de-transporte-publico-que-conectara-concepcion-y-santa-juana-beneficiara-a-mas-de-14-mil-personas/">El Conquistador 17-jul-2024</SourceLink>
@@ -208,7 +215,7 @@ export default function Ruta201SantaJuana() {
             ['Concepción → Santa Juana', 'Jul-2024 (MTT): primera 06:45, última 23:20. Lista del operador, nov-2026: 06:15 a 23:05.'],
             ['Frecuencia máxima', '«La frecuencia máxima va a ser de 10 buses a la hora» (ministro Juan Carlos Muñoz, firma del contrato, 31-ene-2024). En la lista de nov-2026, hasta 6 por hora y sentido.'],
             ['Salidas diarias', 'Operador (kupos.cl, 25-nov-2026): 53 desde Santa Juana y 60 desde Concepción, de lunes a viernes; el sábado (5-dic-2026), 33 y 34; el domingo (6-dic-2026), 20 y 21. Prensa: «hasta 60 frecuencias diarias en ambas direcciones» al partir (jul-2024); desde Santa Juana, 63 en jul-2024 y 46 en ene-2025. Las 420 + 84 del GTFS son un programa a intervalo fijo, no salidas reales.'],
-            ['Fin de semana y festivos', 'Sábado según el operador (kupos.cl, 5-dic-2026): 06:30 a 21:02 desde Santa Juana y 07:30 a 23:02 desde Concepción, 67 salidas, algo más de la mitad que en día hábil, como decía la prensa. Domingo según el operador (kupos.cl, 6-dic-2026): 06:30 a 20:45 desde Santa Juana y 07:45 a 22:30 desde Concepción, 41 salidas. Los festivos no están publicados.'],
+            ['Fin de semana y festivos', 'Sábado según el operador (kupos.cl, 5-dic-2026): 06:30 a 21:02 desde Santa Juana y 07:30 a 23:02 desde Concepción, 67 salidas, algo más de la mitad que en día hábil, como decía la prensa. Domingo según el operador (kupos.cl, 6-dic-2026): 06:30 a 20:45 desde Santa Juana y 07:45 a 22:30 desde Concepción, 41 salidas. Festivo (kupos.cl, martes 8-dic-2026): las mismas del domingo.'],
             ['Tiempo de viaje', '1 h 54 min a 1 h 57 min según el operador (la de 07:01 desde Santa Juana, 2 h 23 min); ~2 h 46 min en el GTFS.'],
             ['Tiempo real', 'App Red Regional de Movilidad (buscar "201").'],
           ]}
@@ -408,7 +415,6 @@ export default function Ruta201SantaJuana() {
 
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>Salidas de los festivos (las listas del operador leídas son de un miércoles, un sábado y un domingo; el GTFS solo trae un programa a intervalo fijo).</li>
           <li>Qué salidas de la lista del operador hacen los buses con acceso universal (no lo dice).</li>
           <li>Salidas desde Santa Juana antes de las 06:30 (la página de la empresa en kupos.cl dice 05:30; la lista del día empieza a las 06:30).</li>
           <li>Tiempo de viaje medido en la calle (el operador declara 1 h 54 min a 1 h 57 min).</li>

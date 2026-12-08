@@ -16,14 +16,17 @@ interface Props {
   tone?: keyof typeof TONES;
   icon?: ReactNode;
   className?: string;
+  /** Marcas para las pruebas («data-live-offline»). */
+  [data: `data-${string}`]: string | boolean | undefined;
 }
 
 /** Caja de aviso o nota de las fichas y herramientas (un solo estilo por tono). */
-export function Notice({ children, tone = 'muted', icon, className }: Props) {
+export function Notice({ children, tone = 'muted', icon, className, ...data }: Props) {
   return (
     <div
+      {...data}
       className={cn(
-        'flex items-start gap-2 rounded-md p-2.5 text-[12px] leading-snug',
+        'flex items-start gap-2 rounded-md p-2.5 text-detalle leading-snug',
         TONES[tone],
         className,
       )}

@@ -14,6 +14,7 @@ import {
 } from '@/data/rural-services';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { formatClp, formatRuralDays, weeklyRows } from '@/lib/rural-schedule';
+import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 import {
   ArticleSummary,
@@ -206,6 +207,21 @@ export default function ServiciosRuralesSubsidiados() {
           <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026)</SourceLink>
           <SourceLink href={dtprDocumentUrl(22064694)}>CAM0002 · prórroga, D.Ex. 5723/2024</SourceLink>
         </Sources>
+      </Section>
+
+      <Section title="Plano esquemático">
+        <p>
+          Los siete servicios en un afiche de la provincia, con las localidades
+          que une cada uno en el orden de sus bases. El Biotrén, las micros
+          urbanas y los interurbanos están en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+            plano de la red
+          </a>
+          .
+        </p>
+        <div className="max-w-[260px]">
+          <DiagramCard view="rurales" caption={false} />
+        </div>
       </Section>
 
       <Section title="Fichas">

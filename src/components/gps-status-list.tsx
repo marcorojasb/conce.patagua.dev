@@ -60,7 +60,7 @@ export function GpsStatusList({ lines, id }: { lines: readonly GpsLineStatus[]; 
   const queried = shown.filter((line) => line.status !== 'untracked').length;
 
   return (
-    <div id={id} data-gps-status className="thin-scroll max-h-44 overflow-y-auto text-[11px] md:max-h-[30vh]">
+    <div id={id} data-gps-status className="thin-scroll max-h-44 overflow-y-auto text-nota md:max-h-[30vh]">
       <ul aria-label="GPS por línea" className="space-y-0.5">
         {shown.map((line) => (
           <LineRow key={line.routeId} line={line} />

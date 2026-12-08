@@ -44,6 +44,7 @@ export function useMapLayerStatuses(airQualityOn: boolean) {
   }, []);
   const onRetryFutureTrace = useCallback(() => onRetry('future'), [onRetry]);
   const onRetryRuralTrace = useCallback(() => onRetry('rural'), [onRetry]);
+  const onRetryCorridorTrace = useCallback(() => onRetry('corridors'), [onRetry]);
   return {
     load,
     status,
@@ -54,5 +55,7 @@ export function useMapLayerStatuses(airQualityOn: boolean) {
     onRetryFutureTrace,
     ruralTraceError: statuses.rural.error != null,
     onRetryRuralTrace,
+    corridorTraceError: statuses.corridors.error != null,
+    onRetryCorridorTrace,
   };
 }

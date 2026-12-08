@@ -57,7 +57,7 @@ const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacio
 
 type ScenarioId = 'default' | 'f20' | 'all' | 'gps-f20' | 'layers' | 'speeds';
 const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string; query?: string }> = {
-  default: { lines: 0, gps: false, label: 'vista inicial (Biotrén + interurbanos)' },
+  default: { lines: 0, gps: false, label: 'vista inicial (sin líneas)' },
   // Las 20 primeras líneas por número (02…42). Desde que la barra agrupa por
   // línea (2026-11) son otros recorridos que antes: no comparar f20 con
   // mediciones anteriores.
@@ -415,6 +415,12 @@ async function runScenario(
         speedBodies ??= speedFixtures();
         const body = pathname === '/api/speeds' ? speedBodies.speeds : speedBodies.segments;
         return r.fulfill({ status: 200, contentType: 'application/json', body });
+      }
+      if (pathname === '/api/detours') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
+      }
+      if (pathname === '/api/fleet') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });
       }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });

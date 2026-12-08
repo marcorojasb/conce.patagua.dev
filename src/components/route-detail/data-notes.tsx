@@ -1,21 +1,28 @@
-import { AlertTriangle, ExternalLink } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { AboutDataFold, SourceLink } from '@/components/about-data-fold';
 import { Button } from '@/components/ui/button';
-import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { Notice } from '@/components/ui/notice';
 import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
 import { knownFleetOfRoute } from '@/data/fleets';
-import { GTFS_CONCEPCION_SOURCE } from '@/data/gtfs-stops.generated';
+import {
+  NETWORK_COPY_DATE,
+  NETWORK_SINCE,
+  PROGRAM_DATE,
+  PROGRAM_END,
+  PROGRAM_URL,
+  PROGRAM_VERSION,
+  routeFeed,
+  routeHasProgram,
+} from '@/data/bus-feeds';
 import type { OperatorTimetable } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { EFE_VALID_FROM, type StaticServicePattern } from '@/data/static-service-patterns';
-import { formatIsoDate } from '@/lib/chile-time';
 import { routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
 export const PROGRAM_SENTENCE =
-  'El GTFS de la DTPR reparte las salidas a intervalo fijo entre la primera y la última: es un programa, no un itinerario. Las salidas reales pueden ser otras, casi siempre menos, y variar según la hora.';
+  'La frecuencia es la del programa de 2025 de la DTPR, que reparte las salidas a intervalo fijo: es un programa, no un itinerario. Las salidas reales pueden ser otras, casi siempre menos, y variar según la hora.';
 
 /** Letrero de un recorrido por su id ("30Q/E"), para nombrar los que comparten flota. */
 export function routeCodeOf(routeId: string): string | undefined {
@@ -29,11 +36,6 @@ export function programNote(route: Route): string {
   return fleet ? `${PROGRAM_SENTENCE} ${fleetClause(fleet, routeCodeOf)}, según ${fleet.sourceLabel}.` : PROGRAM_SENTENCE;
 }
 
-// DTPR versiona como "Gran Concepción20250228": la fecha del programa va al final.
-export const FEED_PROGRAM_DATE = (() => {
-  const match = /(\d{4})(\d{2})(\d{2})\s*$/.exec(GTFS_CONCEPCION_SOURCE.feedVersion);
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
-})();
 
 export function ScheduleError({ retry }: { retry: () => void }) {
   return (
@@ -45,19 +47,6 @@ export function ScheduleError({ retry }: { retry: () => void }) {
         </Button>
       </div>
     </Notice>
-  );
-}
-
-// En línea y no inline-flex: un rótulo largo se corta como el texto y el ícono sigue a la última palabra.
-const linkClass = 'underline underline-offset-2 hover:text-foreground';
-
-function SourceLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
-      {children}
-      <ExternalLink className="ml-0.5 inline size-3 -translate-y-px" aria-hidden />
-      <span className="sr-only"> (abre en otra pestaña)</span>
-    </a>
   );
 }
 
@@ -92,25 +81,7 @@ export function AboutData({
             </p>
           ),
         };
-  return (
-    <details className="group border-t pt-3 text-[12px] leading-snug text-muted-foreground" data-about-data>
-      <DisclosureSummary>
-        <span className="min-w-0">
-          <span className="block font-medium text-foreground">Sobre estos datos</span>
-          {/* Cada tramo entero en su línea: una fecha no se corta en el guion. */}
-          <span className="block">
-            {note.source.map((part, i) => (
-              <Fragment key={part}>
-                {i > 0 && ' · '}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
-          </span>
-        </span>
-      </DisclosureSummary>
-      <div className="mt-2 space-y-1.5 pl-5">{note.body}</div>
-    </details>
-  );
+  return <AboutDataFold source={note.source}>{note.body}</AboutDataFold>;
 }
 
 function gtfsNote(
@@ -120,30 +91,55 @@ function gtfsNote(
   now: Date,
   withFleet: boolean,
 ) {
-  const feed = GTFS_CONCEPCION_SOURCE;
-  const expired = Date.parse(`${feed.feedEndDate}T23:59:59-03:00`) < now.getTime();
+  const dtpr = routeFeed(route) === 'dtpr';
+  const program = routeHasProgram(route);
+  const expired = Date.parse(`${PROGRAM_END}T23:59:59-03:00`) < now.getTime();
   const fleet = withFleet ? knownFleetOfRoute(route.id) : null;
+  const programSource = PROGRAM_DATE ? `programa DTPR del ${PROGRAM_DATE}` : 'programa DTPR';
   const source = [
     ...(operatorTimetables.length > 0 ? [`kupos.cl (${operatorDays(operatorTimetables).short})`] : []),
-    FEED_PROGRAM_DATE ? `GTFS DTPR, programa del ${FEED_PROGRAM_DATE}` : 'GTFS DTPR',
-    ...(expired ? ['calendario vencido'] : []),
+    ...(dtpr
+      ? [PROGRAM_DATE ? `GTFS DTPR, programa del ${PROGRAM_DATE}` : 'GTFS DTPR', ...(expired ? ['calendario vencido'] : [])]
+      : [`GTFS de Transapp del ${NETWORK_COPY_DATE}`, program ? `frecuencia: ${programSource}` : 'sin frecuencia']),
   ];
+  const programLink = (
+    <SourceLink href={PROGRAM_URL}>DTPR · granconcepcion.zip</SourceLink>
+  );
   return {
     source,
     body: (
       <>
-        <p>
-          {hasSchedule ? 'Recorrido, paraderos y programa de salidas' : 'Recorrido y paraderos'} del GTFS
-          oficial de la DTPR{FEED_PROGRAM_DATE ? `, programa del ${FEED_PROGRAM_DATE}` : ''} (versión «
-          {feed.feedVersion}»): <SourceLink href={feed.url}>DTPR · granconcepcion.zip</SourceLink>
-        </p>
-        <p>
-          {expired
-            ? `Su calendario declarado (${formatIsoDate(feed.feedStartDate)} a ${formatIsoDate(feed.feedEndDate)}) ya venció, pero es la última programación publicada: puede no reflejar cambios posteriores.`
-            : `Calendario declarado vigente hasta el ${formatIsoDate(feed.feedEndDate)}.`}
-          {hasSchedule &&
-            ' Ese programa reparte las salidas a intervalo fijo; no es un itinerario ni son llegadas en vivo.'}
-        </p>
+        {dtpr ? (
+          <>
+            <p>
+              {hasSchedule ? 'Recorrido, paraderos y programa de salidas' : 'Recorrido y paraderos'} del GTFS
+              oficial de la DTPR{PROGRAM_DATE ? `, programa del ${PROGRAM_DATE}` : ''} (versión «{PROGRAM_VERSION}
+              »): {programLink}. El GTFS de Transapp, que el visor usa para las demás líneas, no la trae.
+            </p>
+            <p>
+              {expired
+                ? 'Su calendario declarado ya venció, pero es la última programación publicada: puede no reflejar cambios posteriores.'
+                : null}
+              {hasSchedule &&
+                ' Ese programa reparte las salidas a intervalo fijo; no es un itinerario ni son llegadas en vivo.'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Recorrido, paraderos y horario de servicio del GTFS que publica la app Transapp, con la red vigente
+              desde el {NETWORK_SINCE}. El visor guarda una copia fija, del {NETWORK_COPY_DATE}, y no la consulta
+              en vivo.
+            </p>
+            <p>
+              {program
+                ? <>Las salidas reparten ese horario con la frecuencia del programa oficial de la DTPR
+                    {PROGRAM_DATE ? ` del ${PROGRAM_DATE}` : ''} ({programLink}), el último publicado: es un
+                    programa a intervalo fijo de 2025, no un itinerario ni son llegadas en vivo.</>
+                : 'La línea no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué hora empieza y termina el servicio.'}
+            </p>
+          </>
+        )}
         {fleet && (
           <p>
             {fleetClause(fleet, routeCodeOf)}, según <SourceLink href={fleet.sourceUrl}>{fleet.sourceLabel}</SourceLink>.
@@ -152,8 +148,9 @@ function gtfsNote(
         {operatorTimetables.length > 0 && (
           <>
             <p>
-              {operatorDays(operatorTimetables).long}, salvo festivos, las salidas son las que vende el
-              operador, no las del GTFS.
+              {operatorDays(operatorTimetables).long},{' '}
+              {operatorTimetables.some((t) => t.holidays) ? 'festivos incluidos' : 'salvo festivos'}, las salidas
+              son las que vende el operador, no las del GTFS.
             </p>
             {/* Una página por sentido y una lectura por tipo de día: el rótulo los distingue. */}
             <SourceList

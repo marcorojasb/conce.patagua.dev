@@ -311,12 +311,12 @@ describe('lengüeta', () => {
     expect(vehicleTabLayout(19.2, true)).toEqual({ start: -3, textX: 16, dotX: 9, width: 45 });
   });
 
-  it('se pinta antes que la insignia, en mono; punto en vivo solo en el GPS al día', () => {
+  it('se pinta antes que la insignia, con la letra de la insignia chica; punto en vivo solo en el GPS al día', () => {
     const live = paint({ kind: 'gps', diameter: 26, code: '30E' });
     expect(live.ops[0]).toMatchObject({ op: 'fill', style: MAP_THEME.light.surface });
     const text = live.ops.find((o) => o.op === 'fillText');
     expect(text).toMatchObject({ text: '30E', font: VEHICLE_TAB_FONT, style: MAP_THEME.light.text });
-    expect(VEHICLE_TAB_FONT).toContain('JetBrains Mono');
+    expect(VEHICLE_TAB_FONT).toBe('700 13px "Roboto Condensed", Inter, ui-sans-serif, sans-serif');
     expect(fills(live).some((o) => o.style === MAP_THEME.light.live)).toBe(true);
     const tab = live.ops[0].shapes[0].args;
     expect(tab[0]).toBeCloseTo(20 + 13 - 3 + 0.5, 6);

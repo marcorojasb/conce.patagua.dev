@@ -7,8 +7,10 @@ import {
   formatAge,
   formatDeparture,
   gpsArrivals,
+  groupArrivals,
   htmlToText,
   isGone,
+  isUnannounced,
   liveView,
   minutesFromLabel,
   minutesUntil,
@@ -26,6 +28,7 @@ import {
   tripDeparture,
   visorServiceName,
   visorServiceNames,
+  UNANNOUNCED_HOLD_MS,
   type StopInfoSnapshot,
 } from '@/realtime/live-arrivals';
 import { stopInfoFixtures } from '@/realtime/live-arrivals.fixtures';
@@ -176,6 +179,38 @@ describe('minutos', () => {
   });
 });
 
+describe('una fila por línea y sentido', () => {
+  it('junta las micros de un mismo servicio: la próxima y las que siguen, en el orden de la próxima', () => {
+    const snap = snapshotOf(fixtures.withBuses);
+    const groups = groupArrivals(snap.arrivals, (a) => `${a.route}|${a.direction}`);
+    expect(groups.map((g) => [g.next.plate, g.later.map((a) => a.plate)])).toEqual([
+      ['PRUE20', ['PRUE21']],
+      ['PRUE10', ['PRUE50', 'PRUE30', 'PRUE40']],
+    ]);
+  });
+
+  it('la clave decide qué va junto: la 201 y la 201 AU de un sentido en una fila', () => {
+    const snap = snapshotOf({
+      predictions: [
+        { route: '201', direction: 'R', epochTime: NOW_S + 300 },
+        { route: '201AU', direction: 'R', epochTime: NOW_S + 600 },
+        { route: '201', direction: 'I', epochTime: NOW_S + 900 },
+      ],
+    });
+    const directions = [0, 1].map((directionId) => ({ directionId, headsign: '', path: [], stops: [] }));
+    const r201 = { id: 'r-201', code: '201', color: '#123456', directions } as unknown as Route;
+    const services = indexLiveServices([r201]);
+    const keyOf = (a: (typeof snap.arrivals)[number]) => {
+      const match = services.get(a.route);
+      return match ? `${match.route.id}#${match.direction.directionId}` : a.route;
+    };
+    expect(groupArrivals(snap.arrivals, keyOf).map((g) => [g.next.route, g.later.map((a) => a.route)])).toEqual([
+      ['201R', ['201AUR']],
+      ['201I', []],
+    ]);
+  });
+});
+
 describe('servicio y notas', () => {
   it('nombre canónico: el sentido solo va pegado en interurbanas y Biobús', () => {
     expect(liveServiceName('201AU', 'R')).toBe('201AUR');
@@ -230,6 +265,78 @@ describe('servicio y notas', () => {
       snapshotOf({ predictions: [{ route: '201AU', direction: 'R', epochTime: NOW_S + 600 }] }, NOW + 60_000),
     );
     expect(state.notes).toEqual([]);
+  });
+});
+
+describe('micros que la fuente deja de anunciar antes de pasar', () => {
+  // Como la 24T FXVS87 en Roosevelt (Plaza San Juan Bosco) el 8-12-2026: «Llegando» a 155 m y,
+  // 30 s después, fuera de la lista del paradero aunque su GPS seguía antes de llegar.
+  const arriving = { route: '24T', direction: 'I', licensePlate: 'FXVS87', tripId: '24T_I_D_0800', timeLabel: 'Llegando', distance: 155, realtime: true, latitude: -36.8215, longitude: -73.0368 };
+  const later = { route: '24T', direction: 'I', licensePlate: 'CYSD90', tripId: '24T_I_D_0840', timeLabel: '7 a 9 min' };
+
+  it('sigue en la lista con su último dato hasta que el visor la da por pasada', () => {
+    let state = applySnapshot(
+      INITIAL_LIVE_STATE,
+      snapshotOf({ predictions: [{ ...arriving, epochTime: NOW_S - 1 }, { ...later, epochTime: NOW_S + 500 }] }),
+    );
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...later, epochTime: NOW_S + 470 }] }, NOW + 30_000));
+    const view = liveView(state, NOW + 30_000, false);
+    expect(view.arrivals.map((a) => a.plate)).toEqual(['FXVS87', 'CYSD90']);
+    const held = view.arrivals[0];
+    expect(held).toMatchObject({ distanceM: 155, seenAt: NOW, position: { lat: -36.8215, lng: -73.0368 } });
+    expect(minutesUntil(held, NOW + 30_000)).toBe(0);
+    expect(isUnannounced(held, view.fetchedAt!)).toBe(true);
+    expect(isUnannounced(view.arrivals[1], view.fetchedAt!)).toBe(false);
+    // La regla de siempre: 2 min después de su hora ya pasó, aunque la consulta siguiente no llegue.
+    expect(liveView(state, NOW + 2 * 60_000 - 2_000, false).arrivals.map((a) => a.plate)).toContain('FXVS87');
+    expect(liveView(state, NOW + 2 * 60_000, false).arrivals.map((a) => a.plate)).toEqual(['CYSD90']);
+    // Y la consulta siguiente ya no la trae de vuelta.
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...later, epochTime: NOW_S + 440 }] }, NOW + 2 * 60_000));
+    expect(state.snapshot?.arrivals.map((a) => a.plate)).toEqual(['CYSD90']);
+  });
+
+  it('si la fuente la vuelve a anunciar, vale el dato nuevo, una sola vez', () => {
+    let state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf({ predictions: [{ ...later, epochTime: NOW_S + 187 }] }));
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...arriving, epochTime: NOW_S + 400 }] }, NOW + 30_000));
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...later, epochTime: NOW_S + 170, distance: 900 }] }, NOW + 60_000));
+    const cysd = state.snapshot?.arrivals.filter((a) => a.plate === 'CYSD90');
+    expect(cysd).toHaveLength(1);
+    expect(cysd?.[0]).toMatchObject({ distanceM: 900, seenAt: NOW + 60_000 });
+  });
+
+  it('una lejana que la fuente omite en una consulta sigue, a lo más 3 min desde que la anunció', () => {
+    const far = { ...later, epochTime: NOW_S + 25 * 60, timeLabel: '+ de 25 min' };
+    const other = { route: '22S', direction: 'I', licensePlate: 'LHWX31', timeLabel: '3 a 5 min' };
+    let state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf({ predictions: [far, { ...other, epochTime: NOW_S + 240 }] }));
+    for (let t = 30_000; t <= UNANNOUNCED_HOLD_MS; t += 30_000) {
+      state = applySnapshot(state, snapshotOf({ predictions: [{ ...other, epochTime: NOW_S + 600 }] }, NOW + t));
+      expect(state.snapshot?.arrivals.map((a) => a.plate)).toContain('CYSD90');
+    }
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...other, epochTime: NOW_S + 600 }] }, NOW + UNANNOUNCED_HOLD_MS + 30_000));
+    expect(state.snapshot?.arrivals.map((a) => a.plate)).toEqual(['LHWX31']);
+  });
+
+  it('no se conserva si la misma micro aparece con otro servicio, si ya pasó o si no se puede reconocer', () => {
+    const turned = { ...arriving, route: '24R', direction: 'R', tripId: '24R_R_D_0850', timeLabel: '+ de 25 min', epochTime: NOW_S + 1800 };
+    let state = applySnapshot(
+      INITIAL_LIVE_STATE,
+      snapshotOf({
+        predictions: [
+          { ...arriving, epochTime: NOW_S + 20 },
+          { route: '90Y', direction: 'I', epochTime: NOW_S + 30 },
+          { route: '22J', direction: 'I', licensePlate: 'RWTK95', epochTime: NOW_S - 110 },
+        ],
+      }),
+    );
+    state = applySnapshot(state, snapshotOf({ predictions: [turned] }, NOW + 30_000));
+    expect(state.snapshot?.arrivals.map((a) => `${a.route} ${a.plate}`)).toEqual(['24R FXVS87']);
+  });
+
+  it('sin patente se reconoce por servicio y viaje', () => {
+    const noPlate = { route: '72W', direction: 'R', tripId: '72W_R_D_0830', timeLabel: 'Llegando', epochTime: NOW_S + 20 };
+    let state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf({ predictions: [noPlate] }));
+    state = applySnapshot(state, snapshotOf({ predictions: [{ ...later, epochTime: NOW_S + 400 }] }, NOW + 30_000));
+    expect(state.snapshot?.arrivals.map((a) => a.tripId)).toEqual(['72W_R_D_0830', '24T_I_D_0840']);
   });
 });
 
@@ -413,12 +520,12 @@ describe('calce con el visor', () => {
     expect(isUniversalAccessService('20A')).toBe(false);
   });
 
-  it('cada servicio de la fuente calza con un sentido del GTFS, salvo los nuevos', () => {
+  it('cada servicio de la fuente calza con un sentido del visor (la red sale del GTFS de Transapp)', () => {
     const routes = GTFS_BUS_ROUTES.map((r) => route(r.ref, (r.directions ?? []) as unknown as RouteDirection[]));
     const index = indexLiveServices(routes);
     expect(SOURCE_SERVICES).toHaveLength(194);
     const unmatched = SOURCE_SERVICES.filter((name) => !index.has(name));
-    expect(unmatched).toEqual(['02H', '02L', '20F', '20N', '30H', '30Z', '50SY', '70FY', '70HY', '80B', '80V']);
+    expect(unmatched).toEqual([]);
     // Y ningún sentido del visor queda con dos nombres de la fuente.
     const names = routes.flatMap((r) => (r.directions ?? []).map((d) => visorServiceName(r.code, d)));
     const used = names.filter((n): n is string => n != null);

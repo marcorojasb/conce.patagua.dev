@@ -14,12 +14,14 @@ export const PICTOGRAM_STROKE = 2;
 
 export type PictogramId =
   | 'micro'
+  | 'interurbano'
   | 'biotren'
   | 'colectivo'
   | 'bicicleta'
   | 'peaton'
   | 'paradero'
   | 'terminal'
+  | 'aeropuerto'
   | 'tarjeta'
   | 'recarga'
   | 'efectivo'
@@ -48,7 +50,7 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
     id: 'micro',
     group: 'modo',
     label: 'Micro',
-    use: 'Bus urbano o interurbano: modo de una línea, llegadas, filtros y leyenda.',
+    use: 'Micro urbana: modo de una línea, llegadas, filtros y leyenda.',
     reference: 'ISO 7001 PI TF 006 (bus, vista frontal)',
     fill:
       'M7 2H17A3 3 0 0 1 20 5V17A1.5 1.5 0 0 1 18.5 18.5V20.5A1 1 0 0 1 17.5 21.5H16.5A1 1 0 0 1 15.5 20.5V18.5H8.5V20.5A1 1 0 0 1 7.5 21.5H6.5A1 1 0 0 1 5.5 20.5V18.5A1.5 1.5 0 0 1 4 17V5A3 3 0 0 1 7 2Z' +
@@ -56,6 +58,24 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
       'M7 7H17A1 1 0 0 1 18 8V12.5A1 1 0 0 1 17 13.5H7A1 1 0 0 1 6 12.5V8A1 1 0 0 1 7 7Z' +
       'M8.75 16A1.25 1.25 0 1 1 6.25 16A1.25 1.25 0 1 1 8.75 16Z' +
       'M17.75 16A1.25 1.25 0 1 1 15.25 16A1.25 1.25 0 1 1 17.75 16Z',
+  },
+  interurbano: {
+    id: 'interurbano',
+    group: 'modo',
+    label: 'Bus interurbano',
+    use: 'Buses interurbanos y rurales (201, 401, 302, corredores y buses rurales): filtros, fichas y leyenda.',
+    reference: 'ISO 7001 PI TF 006 en versión bus de carretera: espejos «orejas» y parabrisas de una pieza',
+    // Más angosto que la micro para dejar lugar a los espejos, sin el letrero
+    // de arriba y con el parabrisas alto: se distingue de la micro a 16 px.
+    fill:
+      'M8 2H16A2.5 2.5 0 0 1 18.5 4.5V17A1.5 1.5 0 0 1 17.5 18.4V20.5A1 1 0 0 1 16.5 21.5H15.5A1 1 0 0 1 14.5 20.5V18.5H9.5V20.5A1 1 0 0 1 8.5 21.5H7.5A1 1 0 0 1 6.5 20.5V18.4A1.5 1.5 0 0 1 5.5 17V4.5A2.5 2.5 0 0 1 8 2Z' +
+      'M8 3.5H16A1 1 0 0 1 17 4.5V12A1 1 0 0 1 16 13H8A1 1 0 0 1 7 12V4.5A1 1 0 0 1 8 3.5Z' +
+      'M9.35 15.75A1.1 1.1 0 1 1 7.15 15.75A1.1 1.1 0 1 1 9.35 15.75Z' +
+      'M16.85 15.75A1.1 1.1 0 1 1 14.65 15.75A1.1 1.1 0 1 1 16.85 15.75Z' +
+      'M10.75 15.25H13.25V16.25H10.75Z' +
+      'M2.25 8.5H3.75A0.75 0.75 0 0 1 4.5 9.25V11.75A0.75 0.75 0 0 1 3.75 12.5H2.25A0.75 0.75 0 0 1 1.5 11.75V9.25A0.75 0.75 0 0 1 2.25 8.5Z' +
+      'M20.25 8.5H21.75A0.75 0.75 0 0 1 22.5 9.25V11.75A0.75 0.75 0 0 1 21.75 12.5H20.25A0.75 0.75 0 0 1 19.5 11.75V9.25A0.75 0.75 0 0 1 20.25 8.5Z',
+    stroke: 'M5.5 4.25H4.5A1.5 1.5 0 0 0 3 5.75V8.5M18.5 4.25H19.5A1.5 1.5 0 0 1 21 5.75V8.5',
   },
   biotren: {
     id: 'biotren',
@@ -128,6 +148,15 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
       'M8.5 12.75H15.5V16H8.5Z' +
       'M10 17.75A0.9 0.9 0 1 1 8.2 17.75A0.9 0.9 0 1 1 10 17.75Z' +
       'M15.8 17.75A0.9 0.9 0 1 1 14 17.75A0.9 0.9 0 1 1 15.8 17.75Z',
+  },
+  aeropuerto: {
+    id: 'aeropuerto',
+    group: 'lugar',
+    label: 'Aeropuerto',
+    use: 'Aeropuerto Carriel Sur: su pin, su ficha y su paradero de micros.',
+    reference: 'ISO 7001 PI TF 001 (aeropuerto, avión visto desde arriba)',
+    fill:
+      'M19.64 4.36C20.32 5.05 19.87 6.12 19.1 6.88L15.05 10.93L17.88 20.63L16.51 22L12.08 13.91L8.11 17.88L8.64 21.16L7.57 22.23L5.43 18.57L1.77 16.43L2.84 15.36L6.12 15.89L10.09 11.92L2 7.49L3.37 6.12L13.07 8.95L17.12 4.9C17.88 4.13 18.95 3.68 19.64 4.36Z',
   },
   tarjeta: {
     id: 'tarjeta',

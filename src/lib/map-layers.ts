@@ -18,8 +18,10 @@ export type LayerCounts = MapLayerControlProps['counts'];
 
 export interface MapLayerDef {
   key: MapLayerKey;
-  /** `?<param>=1` en la URL. No cambiarlo: hay enlaces compartidos con él. */
+  /** `?<param>=1` en la URL (`=0` si viene encendida y se apaga). No cambiarlo: hay enlaces compartidos con él. */
   param: string;
+  /** Encendida al abrir el visor sin nada en la URL. */
+  onByDefault?: true;
   /** Nombre en el panel Capas (y nombre accesible de su interruptor). */
   label: string;
   /** Qué muestra, en una línea. */
@@ -48,19 +50,22 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     label: 'Paraderos',
     // Aparecen desde zoom 14 (paraderos-layer.tsx); el número no le dice nada a quien usa el mapa.
     detail: (c) => `${count(c.paraderos)} con llegadas en vivo; se ven al acercar el mapa`,
-    source: 'GTFS de la DTPR',
+    source: 'GTFS de Transapp',
+    onByDefault: true,
   },
   terminals: {
     param: 'terminales',
     label: 'Terminales',
-    detail: (c) => `${count(c.terminals)} terminales de buses`,
+    detail: (c) => `${count(c.terminals)} terminales de buses y el aeropuerto`,
     source: 'OpenStreetMap',
   },
   corridors: {
     param: 'corredores',
     label: 'Corredores interurbanos',
-    detail: 'Florida y Yumbel, sin recorrido oficial',
-    source: 'recopilación propia',
+    detail: 'Buses privados a Florida y Yumbel, trazado aproximado',
+    source: 'wiki del visor y OpenStreetMap',
+    load: 'corridors',
+    loadingText: 'Cargando trazados…',
   },
   rural: {
     param: 'rurales',
@@ -190,8 +195,8 @@ export function enabledLayerCount(layers: MapLayersState): number {
   return MAP_LAYERS.filter((layer) => layers[layer.key]).length;
 }
 
-/** Todas apagadas, con el umbral de la distancia al paradero de siempre. */
+/** Las de `onByDefault` encendidas (Paraderos) y el resto apagadas, con el umbral de la distancia al paradero de siempre. */
 export const DEFAULT_LAYERS: MapLayersState = {
-  ...(Object.fromEntries(MAP_LAYERS.map((layer) => [layer.key, false])) as Record<MapLayerKey, false>),
+  ...(Object.fromEntries(MAP_LAYERS.map((layer) => [layer.key, layer.onByDefault === true])) as Record<MapLayerKey, boolean>),
   coverageThreshold: 'all',
 };

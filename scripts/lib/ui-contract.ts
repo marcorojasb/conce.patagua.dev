@@ -14,6 +14,9 @@ export const UI = {
   sidebarToggle: 'Mostrar u ocultar barra lateral',
   addToMap: 'Agregar al mapa',
   remove: 'Quitar',
+  /** La estrella de la ficha de una línea o de un paradero (src/components/favorite-button.tsx). */
+  favoriteSave: 'Guardar en favoritos',
+  favoriteRemove: 'Quitar de favoritos',
 
   // Mapa
   layers: 'Capas del mapa',
@@ -35,6 +38,8 @@ export const UI = {
   microsStatus: 'Estado de las micros',
   modeSchedule: 'Horario',
   modeGps: 'GPS en vivo',
+  /** Pestañas de la ficha del paradero (role=tab, con los nombres de modeSchedule y modeGps). */
+  stopView: 'Próximas micros según',
   scopeMine: 'Mis líneas',
   scopeNetwork: 'Toda la red',
   hideMicros: 'Ocultar micros',
@@ -91,6 +96,12 @@ export const DATA = {
   plannerPass: '[data-planner-pass]',
   plannerNext: '[data-planner-next]',
   plannerOpposite: '[data-planner-opposite]',
+  /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
+  placeStops: '[data-place-stops]',
+  placeRoutes: '[data-place-routes]',
+  selectedPlace: '[data-selected-place]',
+  /** Pestañas Horario / GPS en vivo de la ficha del paradero. */
+  stopView: '[data-stop-view]',
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',

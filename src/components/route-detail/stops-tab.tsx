@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronRight, Info } from 'lucide-react';
 import { useState } from 'react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -57,7 +58,7 @@ export function StopsTab({
       {!direction && directions.length > 1 ? (
         // "Ambos": el mapa sigue con los dos sentidos y la URL sin `dir`.
         <section aria-label={route.type === 'biotren' ? 'Estaciones por sentido' : 'Paraderos por sentido'}>
-          <p className="mb-1 text-[11px] text-muted-foreground">Toca {place} para ver su ficha.</p>
+          <p className="mb-1 text-nota text-muted-foreground">Toca {place} para ver su ficha.</p>
           <div className="divide-y">
             {directions.map((d, i) => (
               <DirectionStops key={d.key} route={route} direction={d} defaultOpen={i === 0} onSelectStop={onSelectStop} />
@@ -68,19 +69,22 @@ export function StopsTab({
         <Notice icon={<Info />}>
           Este recorrido viene de OpenStreetMap sin lista de paraderos. Largo total:{' '}
           <span className="font-semibold text-foreground">{formatKm(km)}</span>.
-          Activa la capa de paraderos para ver los puntos cercanos.
+          Los paraderos cercanos se ven al acercar el mapa (capa Paraderos).
         </Notice>
       ) : (
         <section>
-          <SectionLabel aside={`${stops.length} · ${formatKm(km)}`}>
+          <SectionLabel
+            icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}
+            aside={`${stops.length} · ${formatKm(km)}`}
+          >
             {direction
               ? `${route.type === 'biotren' ? 'Estaciones' : 'Paraderos'} hacia ${direction.destination}`
               : route.type === 'biotren'
                 ? 'Estaciones en orden'
                 : 'Paraderos en orden'}
           </SectionLabel>
-          <p className="mb-2 text-[11px] text-muted-foreground">
-            {route.directions?.length === 1 && 'El GTFS oficial publica un solo sentido. '}
+          <p className="mb-2 text-nota text-muted-foreground">
+            {route.directions?.length === 1 && 'El GTFS publica un solo sentido. '}
             Toca {place} para ver su ficha.
           </p>
           <StopList route={route} stops={stops} onSelectStop={onSelectStop} />
@@ -117,8 +121,8 @@ function DirectionStops({
           className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
         />
         <span className="min-w-0 flex-1">
-          <DirectionSign route={route} direction={direction} className="text-sm font-semibold" />
-          <span className="mt-0.5 block text-[12px] tabular-nums text-muted-foreground">
+          <DirectionSign route={route} direction={direction} className="text-destacado leading-5 font-semibold" />
+          <span className="mt-0.5 block text-detalle tabular-nums text-muted-foreground">
             {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
           </span>
         </span>
@@ -129,7 +133,15 @@ function DirectionStops({
 }
 
 /** Paraderos en orden, unidos por la línea del recorrido. */
-function StopList({ route, stops, onSelectStop }: { route: Route; stops: Stop[]; onSelectStop: (id: string) => void }) {
+function StopList({
+  route,
+  stops,
+  onSelectStop,
+}: {
+  route: Route;
+  stops: Stop[];
+  onSelectStop: (id: string) => void;
+}) {
   const last = stops.length - 1;
   return (
     <ol style={routeColorVars(route.color)}>
@@ -159,12 +171,12 @@ function StopList({ route, stops, onSelectStop }: { route: Route; stops: Stop[];
                 />
               </span>
               <span className="min-w-0 flex-1">
-                {endpoint && <span className="block text-[11px] text-muted-foreground">{endpoint}</span>}
-                <span className={cn('block text-sm leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
+                {endpoint && <span className="block text-nota text-muted-foreground">{endpoint}</span>}
+                <span className={cn('block text-cuerpo leading-tight', endpoint ? 'font-semibold' : 'font-medium')}>
                   {stop.name}
                 </span>
               </span>
-              <span aria-hidden className="shrink-0 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
+              <span aria-hidden className="shrink-0 pt-0.5 text-nota text-muted-foreground tabular-nums">
                 {i + 1}
               </span>
             </button>

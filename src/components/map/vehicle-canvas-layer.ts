@@ -8,8 +8,9 @@
 // - Cada dibujo recorta por lat/lng antes de proyectar, ordena (atenuadas,
 //   viejas, normales, foco) y pinta en lotes según el zoom, con las formas y
 //   los colores del tema de map-paint.ts (setTheme redibuja).
-// - Las lengüetas (zoom ≥ 15) van en JetBrains Mono: al terminar de cargar la
-//   fuente se rehacen los sprites, que pudieron pintarse con la de respaldo.
+// - Las lengüetas (zoom ≥ 15) van en Roboto Condensed 700, la letra de la
+//   insignia: al terminar de cargar la fuente se rehacen los sprites, que
+//   pudieron pintarse con la de respaldo.
 // - No se redibuja mientras el mapa se arrastra o hace zoom: se guarda lo
 //   último y se dibuja al terminar: Leaflet vacía el canvas tras moveend,
 //   zoomend y viewreset y llama a _draw, que aquí dibuja las micros.
@@ -103,6 +104,7 @@ export class VehicleCanvasLayer extends L.Canvas {
   private unsubscribe: (() => void) | null = null;
   private vehicles: readonly MapVehicle[] = [];
   private focus: FocusIndex | null = null;
+  private spotlight: string | null = null;
   /** "Cerca de ti": destaca las micros que vienen a sus paraderos (sin foco de selección). */
   private approach: Approach | null = null;
   private theme: Theme = 'light';
@@ -162,7 +164,7 @@ export class VehicleCanvasLayer extends L.Canvas {
           this.requestDraw();
         })
         .catch(() => {
-          // Sin la fuente, las lengüetas quedan con la monoespaciada del sistema.
+          // Sin la fuente, las lengüetas quedan con la letra de respaldo.
         });
     }
     return this;
@@ -285,6 +287,22 @@ export class VehicleCanvasLayer extends L.Canvas {
    */
   _draw(): void {
     this.drawNow();
+  }
+
+  /**
+   * La micro que se pidió ver desde la ficha (vehicle-focus.ts), mientras su
+   * globo está abierto: se dibuja destacada y encima de las demás aunque su
+   * línea no esté en tu mapa, si no quedaba atenuada bajo otra.
+   */
+  setSpotlight(id: string | null): void {
+    if (id === this.spotlight) return;
+    this.spotlight = id;
+    this.drawNow();
+  }
+
+  /** Una micro de la fuente actual, se dibuje o no (puede estar fuera de vista); null si no está. */
+  findVehicle(matches: (vehicle: MapVehicle) => boolean): MapVehicle | null {
+    return this.vehicles.find(matches) ?? null;
   }
 
   /** Una micro dibujada en el último cuadro y dónde quedó; null si no se dibujó (fuera de vista, oculta o ya no está). */
@@ -413,7 +431,12 @@ export class VehicleCanvasLayer extends L.Canvas {
     let coming = 0;
     let hidden = 0;
     for (const vehicle of visible) {
-      const emphasis = approach ? approachEmphasis(vehicle, approach) : vehicleEmphasis(vehicle, this.focus);
+      const emphasis =
+        vehicle.id === this.spotlight
+          ? 'focus'
+          : approach
+            ? approachEmphasis(vehicle, approach)
+            : vehicleEmphasis(vehicle, this.focus);
       if (emphasis === 'hidden') {
         hidden += 1;
         continue;
@@ -433,6 +456,8 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.drawnAt = drawnAt;
     this.drawn = drawn;
     const sorted = sortForDraw(items);
+    const lit = this.spotlight ? sorted.findIndex((item) => item.vehicle.id === this.spotlight) : -1;
+    if (lit >= 0) sorted.push(...sorted.splice(lit, 1));
     this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
     const diameter = vehicleDiameterForZoom(zoom);
     const trails =

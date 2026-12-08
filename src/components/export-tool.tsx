@@ -116,14 +116,14 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug text-muted-foreground">
+      <p className="text-detalle leading-snug text-muted-foreground">
         Descarga lo elegido en un solo archivo{' '}
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+        <code className="rounded bg-muted px-1 py-0.5 font-mono text-nota">
           .geojson
         </code>{' '}
         para abrirlo en QGIS, Python (geopandas), R (sf) u otra herramienta de mapas. Cada
         elemento dice de qué capa es en el campo{' '}
-        <code className="font-mono text-[11px]">layer</code>, para filtrar.
+        <code className="font-mono text-nota">layer</code>, para filtrar.
       </p>
 
       <div className="overflow-hidden rounded-md border">
@@ -134,8 +134,8 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
               <li key={row.key}>
                 <label className="flex cursor-pointer items-center gap-2 px-3 py-2 transition-colors hover:bg-accent/40">
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{row.label}</div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-cuerpo leading-5 font-medium">{row.label}</div>
+                    <div className="text-nota text-muted-foreground">
                       {typeof row.detail === 'function' ? row.detail() : row.detail}
                     </div>
                   </div>
@@ -163,7 +163,8 @@ export default function ExportTool({ visibleRouteIds }: { visibleRouteIds: reado
 
       <Notice>
         Cita las fuentes en cualquier publicación: los recorridos y paraderos de micros
-        vienen del GTFS oficial de DTPR (no declara licencia); terminales, lugares y
+        vienen del GTFS que publica la app Transapp (la 302 y la 304, del GTFS oficial
+        de la DTPR; ninguno declara licencia); terminales, lugares y
         trazado del Biotrén, de OpenStreetMap bajo ODbL.
       </Notice>
     </div>

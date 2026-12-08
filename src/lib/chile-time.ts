@@ -61,10 +61,10 @@ export function chileDate(date: Date): string {
  * Feriados legales de Chile hasta julio de 2027 (Ley 2.977 y sus
  * modificaciones; Viernes y Sábado Santo según la Pascua; la Ley 19.668 corre
  * San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día de los Pueblos
- * Indígenas en el solsticio de invierno). Solo sirven para no aplicar en un
- * festivo la lista del operador, que se leyó en días hábiles, un sábado y un
- * domingo: AGENTS.md manda los festivos al programa del GTFS. Ninguno cae en
- * domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
+ * Indígenas en el solsticio de invierno). Solo sirven para que en un festivo
+ * la 201 vaya con la lista de los festivos del operador (la del domingo, igual
+ * el martes festivo 8-12-2026) y no con la de su día de la semana. Ninguno cae
+ * en domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
  */
 export const CHILE_HOLIDAYS: readonly string[] = [
   '2026-12-08', // Inmaculada Concepción
@@ -103,11 +103,24 @@ export function holidayWeekdaysAround(date: Date): number[] {
   return out;
 }
 
-/** Meses abreviados de las fechas cortas ("1 dic", "14-oct-2026"), sin punto como en el wiki. */
+/** Meses abreviados de las fechas cortas («1 dic», «14 oct 2026»), sin punto como en el wiki. */
 export const MONTH_ABBREVIATIONS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** "2026-12-01" → "1-12-2026", como se escriben las fechas de un cronograma en el visor. */
+/**
+ * La única forma de escribir una fecha en el visor (hoja de estilo de textos
+ * del manual): "2026-12-01" → «1 dic 2026», "2025-04" → «abr 2025». Antes
+ * convivían «1-12-2026», «01-12-2026», «1-dic-2026» y «1 dic 2026». El wiki
+ * cita sus fuentes con la suya («1-dic-2026»).
+ */
 export function formatIsoDate(iso: string): string {
   const [y, m, d] = iso.split('-');
-  return `${Number(d)}-${m}-${y}`;
+  const month = MONTH_ABBREVIATIONS[Number(m) - 1] ?? m;
+  return d ? `${Number(d)} ${month} ${y}` : `${month} ${y}`;
 }
+
+/**
+ * Una fecha del visor dentro de un texto («23 feb 2025»), en un grupo para
+ * `split`: la ficha la envuelve en un span sin cortes de línea, y el informe de
+ * datos saca de una fuente la fecha en que se leyó.
+ */
+export const VISOR_DATE_IN_TEXT = new RegExp(`(\\d{1,2} (?:${MONTH_ABBREVIATIONS.join('|')}) \\d{4})`);

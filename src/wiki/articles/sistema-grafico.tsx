@@ -11,6 +11,8 @@ import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
+  airportPinHtml,
+  corridorPinHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   poiPinHtml,
@@ -20,6 +22,7 @@ import {
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
   ArticleSummary,
@@ -163,6 +166,31 @@ const GROUP_LABEL: Record<PictogramGroup, string> = {
   dato: 'Estado del dato',
 };
 const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
+/** La escala de letras del visor, cada tamaño escrito en sí mismo. */
+function TypeScaleTable() {
+  return (
+    <ul className="divide-y rounded-md border bg-card">
+      {TYPE_SCALE.map((step) => (
+        <li key={step.role} className="flex items-baseline gap-3 px-3 py-2">
+          <span className="w-28 shrink-0 text-[12px] leading-snug tabular-nums text-muted-foreground">
+            <span className="block">{step.px} px</span>
+            <code className="block font-mono text-[11px]">text-{step.role}</code>
+          </span>
+          <span className="min-w-0">
+            <span
+              className={cn('block leading-tight', step.role === 'insignia' ? 'font-condensed font-bold' : 'font-medium')}
+              style={{ fontSize: step.px }}
+            >
+              {step.role === 'insignia' ? '30Q' : step.label}
+            </span>
+            <span className="block text-[12px] leading-snug text-muted-foreground">{step.use}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const TILE = 'flex flex-col items-center gap-1.5 rounded-md border bg-card px-2 py-3 text-center';
 
 function PictogramGrid() {
@@ -249,7 +277,7 @@ export default function SistemaGrafico() {
           { label: 'Marca', value: '«C de recorrido»' },
           { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
           { label: 'Grilla', value: '24 × 24, trazo 2' },
-          { label: 'Letra', value: 'Inter y JetBrains Mono' },
+          { label: 'Letra', value: 'Inter, JetBrains Mono y Roboto Condensed' },
           { label: 'Naturaleza', value: 'Propia, ciudadana' },
         ]}
         snapshot="5 dic 2026"
@@ -607,14 +635,33 @@ export default function SistemaGrafico() {
               </>,
             ],
             [
-              'Códigos',
+              'Código de línea',
               <>
-                <span className="font-mono">JetBrains Mono</span>: código de línea, de paradero, coordenadas y número
-                de tarjeta. Nada más.
+                <span className="font-condensed font-bold">Roboto Condensed</span> en 700, la letra de la insignia: 22 px en
+                la insignia y 13 px en la chica, y la lengüeta de una micro en el mapa. Donde se escribe un código suelto
+                (una tabla del wiki), la misma letra.
+              </>,
+            ],
+            [
+              'Nombre de línea',
+              <>
+                <span className="font-condensed font-medium">Roboto Condensed</span> en 500 a 11 px: el nombre de la línea al
+                lado del código en la insignia, en los renglones con que va pintada la micro («San / Pedro»). Nada más.
+              </>,
+            ],
+            [
+              'Otros códigos',
+              <>
+                <span className="font-mono">JetBrains Mono</span>: código de paradero, coordenadas y número de tarjeta.
+                Nada más.
               </>,
             ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
-            ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
+            [
+              'Tamaños',
+              'Cinco tamaños de Inter con nombre, más la letra de la insignia (abajo). Cada texto dice su papel, no un número: dos cosas del mismo rango se ven iguales en todas las pantallas. Ningún texto bajo 11 px, salvo los créditos del mapa.',
+            ],
+            ['Grosores', '400 el texto, 500 filas y botones, 600 títulos y horas. El 700 solo en la letra de la insignia.'],
             [
               'Lectura (wiki)',
               'El texto de un artículo va a 16 px en el teléfono y 15 px en pantallas anchas, con interlínea amplia y renglones de hasta 760 px; títulos de sección a 20 px con filete. La ficha, las tablas y las notas siguen en 12 a 14 px.',
@@ -623,13 +670,14 @@ export default function SistemaGrafico() {
             ['Fechas', '«25 nov 2026» para leer; «28 feb» en rótulos cortos; «28-02-2027» en datos técnicos.'],
           ]}
         />
+        <TypeScaleTable />
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
-          <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
-          <div className="text-[14px]">
-            <span className="font-mono text-[13px]">10A</span> <ToDestination destination="Centinela" /> ·{' '}
+          <div className="text-destacado font-semibold">Próximas pasadas</div>
+          <div className="text-cuerpo">
+            <RouteBadge code="10A" color="#b10086" size="sm" /> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
           </div>
-          <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
+          <div className="text-detalle text-muted-foreground">Según horario · paradero P37477</div>
         </div>
       </Section>
 
@@ -725,6 +773,11 @@ export default function SistemaGrafico() {
           Un modo no rellena al otro: con «GPS en vivo» el mapa no dibuja estimaciones, y una estimación nunca
           lleva atributos que solo sabe el GPS, como el acceso universal.
         </p>
+        <p>
+          La ficha del paradero sigue el mismo modo: con «Horario», las próximas pasadas y el programa por hora;
+          con «GPS en vivo», las llegadas en vivo. Las dos van en pestañas con los mismos nombres y la misma
+          micro de muestra, y cambiar de pestaña cambia también el mapa.
+        </p>
       </Section>
 
       <Section title="En el mapa">
@@ -748,6 +801,14 @@ export default function SistemaGrafico() {
           <SampleRow sample={<PinSwatch html={terminalPinHtml(false)} scale={1} />} title="Terminal de buses">
             Placa del color del fondo, con borde y pictograma «terminal» del color del texto.
           </SampleRow>
+          <SampleRow sample={<PinSwatch html={airportPinHtml(false)} scale={1} />} title="Aeropuerto">
+            El pin del terminal con el pictograma «aeropuerto». Su ficha lleva a su paradero de micros, con las
+            líneas que pasan de verdad (comprobadas con el GPS), no las del programa.
+          </SampleRow>
+          <SampleRow sample={<PinSwatch html={corridorPinHtml('Florida', false)} scale={1} />} title="Corredor interurbano sin GTFS">
+            Placa gris con el pictograma «interurbano» y el pueblo al que van los buses, donde llegan. El camino es
+            una línea gris discontinua (trazado aproximado); nunca el color de una línea con recorrido oficial.
+          </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».
           </SampleRow>
@@ -770,8 +831,9 @@ export default function SistemaGrafico() {
         <p>
           Los atributos de una micro con GPS van en las esquinas de arriba de su insignia: el acceso
           universal a la derecha (a todo zoom) y el rayo de micro eléctrica a la izquierda (cuando la micro se
-          dibuja como insignia). En la ficha del paradero y en el globo de la micro van junto al destino,
-          con su nombre para lectores de pantalla.
+          dibuja como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
+          ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, siempre con su
+          nombre para lectores de pantalla.
         </p>
       </Section>
 
@@ -783,7 +845,10 @@ export default function SistemaGrafico() {
             Un pictograma junto a su palabra es mudo para lectores de pantalla. Si va solo, lleva su nombre
             (<code className="font-mono">aria-label</code>).
           </li>
-          <li>Botones y filas que se tocan miden 40 px o más de alto en el teléfono.</li>
+          <li>
+            Todo lo que se toca tiene una zona de 44 × 44 px o más en una pantalla táctil, aunque el dibujo sea más
+            chico (una casilla, un interruptor, la × de una ficha). Los botones y las filas se dibujan de 40 px.
+          </li>
           <li>
             El Símbolo Internacional de Accesibilidad sale solo cuando la fuente en vivo marca el bus con
             acceso universal. Nunca en una estimación de horario, nunca por la marca o el modelo del bus.
@@ -798,16 +863,66 @@ export default function SistemaGrafico() {
             ['Palabras', '«micro» (no «bus» en la interfaz), «paradero», «Biotrén», «colectivo», «recorrido» y «línea».'],
             ['Horas', '24 horas: «14:05». Minutos: «en 4 min», «hace 6 min».'],
             ['Frases', 'Completas y en oración. Sin signos de exclamación, sin mayúsculas para destacar.'],
-            ['Origen del dato', 'Siempre dicho: «según horario», «en vivo», «según el operador».'],
+            [
+              'Origen del dato',
+              'El estado, junto al dato: «en vivo», «estimado, sin GPS». La fuente, una vez: al pie de cada ficha, en «Sobre estos datos», y en Fuentes de datos; nunca en cada fila.',
+            ],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
             [
               'Sentido',
               <>
-                Junto a la insignia, como en un letrero: <span className="font-mono text-[13px]">201</span>{' '}
+                Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
                 <ToDestination destination="Santa Juana" className="font-medium" />. La «a» va en peso normal y gris
                 secundario, el destino en el peso del renglón, y no lleva flecha. Dentro de una frase se dice
-                «hacia»: «Paraderos hacia Santa Juana».
+                «hacia»: «Paraderos hacia Santa Juana». «Hacia Mirador del Pacífico» solo como título de la ficha de un
+                recorrido de un solo sentido.
               </>,
+            ],
+          ]}
+        />
+
+        <h3 className="pt-2 text-[14px] font-semibold">Hoja de estilo de textos</h3>
+        <p>
+          Cada cosa se escribe de una sola forma en todo el visor, y cada forma sale de una sola función del código: si
+          cambia, cambia en todas partes.
+        </p>
+        <KeyValueList
+          items={[
+            [
+              'Fechas',
+              <>
+                «1 dic 2026»: el día sin cero, el mes abreviado sin punto y el año. Sin día, «abr 2025». Nunca
+                «01-12-2026» ni «1-dic-2026» (el wiki cita sus fuentes con la suya). No se cortan entre dos renglones.{' '}
+                <code className="font-mono">formatIsoDate</code>.
+              </>,
+            ],
+            [
+              'Dos puntas',
+              <>
+                Con «↔»: «Concepción ↔ Santa Juana», «Chiguayante ↔ Talcahuano». Una línea que va en un solo sentido no
+                tiene dos puntas: se escribe «a Mirador del Pacífico». <code className="font-mono">placePair</code>,{' '}
+                <code className="font-mono">routeRowText</code>.
+              </>,
+            ],
+            [
+              'Lugares en orden',
+              'Con «–» entre espacios: los pueblos por los que pasa un bus rural, en orden, y los nombres que la micro escribe así («Tomé – Dichato»). Nunca para las dos puntas de un recorrido.',
+            ],
+            ['Rangos de horas', 'Con «–» pegado: «06:30–22:30». Frecuencia: «cada ~5 min»; «~» es «más o menos».'],
+            [
+              'Separador',
+              '«·» entre datos de un mismo renglón: «120 m · 2 min a pie». Nunca dos en seguida ni al final.',
+            ],
+            [
+              'Empresa',
+              <>
+                Solo si la insignia no la dice: la 201 ya dice «Santa Juana»; la 411 «Tomé – Dichato» dice debajo
+                «Transportes Tomé», y la 302 «Operador sin confirmar». <code className="font-mono">routeOperatorNote</code>.
+              </>,
+            ],
+            [
+              'Medio',
+              'No se repite si la insignia o la lista ya lo dicen: «Biotrén» no va sobre la insignia «L1 Biotrén», ni «Micro» en cada fila de una lista de micros. En el buscador, solo los interurbanos dicen que lo son.',
             ],
           ]}
         />
@@ -872,7 +987,7 @@ export default function SistemaGrafico() {
       <CollapsibleSection title="Referencias y licencias">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            Inter y JetBrains Mono: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
+            Inter, JetBrains Mono y Roboto Condensed: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
             Inter Display.
           </li>
           <li>Íconos de acción: Lucide, licencia ISC.</li>
@@ -889,6 +1004,7 @@ export default function SistemaGrafico() {
         <Sources>
           <SourceLink href="https://rsms.me/inter/">Inter · Rasmus Andersson</SourceLink>
           <SourceLink href="https://www.jetbrains.com/lp/mono/">JetBrains Mono</SourceLink>
+          <SourceLink href="https://github.com/googlefonts/RobotoCondensed">Roboto Condensed</SourceLink>
           <SourceLink href="https://lucide.dev/license">Lucide · licencia</SourceLink>
           <SourceLink href="https://www.w3.org/TR/WCAG22/">WCAG 2.2 · W3C</SourceLink>
         </Sources>

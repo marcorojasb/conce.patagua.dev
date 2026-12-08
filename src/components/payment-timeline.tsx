@@ -37,7 +37,7 @@ export function PaymentTimeline({ now }: { now: Date }) {
   return (
     <div className="space-y-1" data-payment-timeline>
       {/* Los rótulos repiten lo que dicen la barra (su nombre) y la frase: el lector de pantalla los salta. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 text-[11px] leading-none text-muted-foreground">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 text-nota leading-none text-muted-foreground">
         <span aria-hidden className="relative col-start-2 h-3.5">
           <span className="absolute top-0 -translate-x-1/2 font-medium text-foreground" style={{ left: at }}>
             hoy

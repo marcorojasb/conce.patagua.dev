@@ -46,9 +46,9 @@ export const BUS_LINES: readonly BusLine[] = [
   { number: '11', name: 'Vía Futuro', communes: CHIGUAYANTE_TALCAHUANO },
   {
     number: '12',
-    name: 'Sotrapel',
+    name: 'Nueva Sotrapel',
     communes: ['Chiguayante', 'Concepción', 'Hualpén', 'Talcahuano'],
-    aliases: ['Nueva Sotrapel'],
+    aliases: ['Sotrapel'],
   },
   { number: '13', name: 'Vía Siglo XXI', communes: CHIGUAYANTE_TALCAHUANO, aliases: ['Siglo XXI'] },
   { number: '14', name: 'Chiguayante Sur', communes: CHIGUAYANTE_TALCAHUANO },
@@ -60,22 +60,23 @@ export const BUS_LINES: readonly BusLine[] = [
     aliases: ['Expreso Chiguayante'],
   },
   // Número de los 10, pero su terminal está en la zona Hualqui.
-  { number: '18', name: 'Buses Palomares', communes: ['Hualqui', 'Chiguayante', 'Concepción'] },
+  { number: '18', name: 'Palomares', communes: ['Hualqui', 'Chiguayante', 'Concepción'], aliases: ['Buses Palomares'] },
   { number: '20', name: 'Nueva Llacolén', communes: ['San Pedro de la Paz', 'Concepción', 'Talcahuano'] },
-  { number: '21', name: 'Riviera Biobío', communes: SAN_PEDRO_CONCEPCION, aliases: ['Riviera Bio Bío'] },
-  // "Buses" la separa de la comuna y de la 23.
-  { number: '22', name: 'Buses San Pedro', communes: SAN_PEDRO_CONCEPCION },
+  { number: '21', name: 'Riviera Bío Bío', communes: SAN_PEDRO_CONCEPCION, aliases: ['Riviera Biobío'] },
+  // Así la rotula la micro (no «Buses San Pedro»).
+  { number: '22', name: 'San Pedro', communes: SAN_PEDRO_CONCEPCION, aliases: ['Buses San Pedro'] },
   { number: '23', name: 'San Pedro del Mar', communes: SAN_PEDRO_CONCEPCION, aliases: ['Buses San Pedro del Mar'] },
   { number: '24', name: 'San Remo', communes: SAN_PEDRO_CONCEPCION },
   // Ruta Las Playas S.A. también opera la UN 50 (Campanil), que es otra línea.
   { number: '30', name: 'Ruta Las Playas', communes: ['Penco', 'Concepción', 'Hualpén', 'Talcahuano'] },
-  // La 31 y la 32 son empresas distintas aunque el letrero del GTFS diga
-  // "Ruta del Mar" en las dos: Wikipedia llama "Buses Ruta del Mar" a la 32.
+  // La 31 y la 32 son dos unidades de negocio de casi la misma empresa y el
+  // letrero del GTFS dice "Ruta del Mar" en las dos (la micro de la 32 dice
+  // "Buses Ruta del Mar"): las separa el número.
   { number: '31', name: 'Ruta del Mar', communes: ['Penco', 'Concepción', 'Talcahuano'] },
-  { number: '32', name: 'Buses Ruta del Mar', communes: ['Penco', 'Concepción', 'Talcahuano'] },
+  { number: '32', name: 'Ruta del Mar', communes: ['Penco', 'Concepción', 'Talcahuano'], aliases: ['Buses Ruta del Mar'] },
   { number: '40', name: 'Las Golondrinas', communes: ['Hualpén', 'Concepción', 'San Pedro de la Paz'] },
   { number: '41', name: 'Mini Verde', communes: HUALPEN_CONCEPCION, aliases: ['Buses Mini Verde'] },
-  { number: '42', name: 'Buses Hualpencillo', communes: HUALPEN_CONCEPCION, aliases: ['Mini Buses Hualpencillo'] },
+  { number: '42', name: 'Hualpencillo', communes: HUALPEN_CONCEPCION, aliases: ['Buses Hualpencillo', 'Mini Buses Hualpencillo'] },
   { number: '43', name: 'Flota Las Lilas', communes: HUALPEN_CONCEPCION },
   { number: '44', name: 'Flota Centauro', communes: HUALPEN_CONCEPCION },
   // La UN 50 es Buses Campanil; la 50YP reemplazó a la 57YP de Denavi Sur y
@@ -89,12 +90,12 @@ export const BUS_LINES: readonly BusLine[] = [
   },
   { number: '52', name: 'Géminis Sur', communes: ['Talcahuano', 'Concepción'], aliases: ['Buses Géminis Sur'] },
   { number: '56', name: 'Base Naval', communes: ['Talcahuano', 'Concepción'] },
-  { number: '60', name: 'Buses Tucapel', communes: ['Concepción', 'Hualpén'] },
+  { number: '60', name: 'Tucapel', communes: ['Concepción', 'Hualpén'], aliases: ['Buses Tucapel'] },
   { number: '62', name: 'Mi Expreso', communes: ['Talcahuano', 'Concepción', 'Penco'] },
   { number: '63', name: 'Rengo Lientur', communes: ['Concepción', 'San Pedro de la Paz'] },
-  { number: '65', name: 'Buses Cóndor', communes: ['Concepción', 'Hualpén'] },
+  { number: '65', name: 'Cóndor', communes: ['Concepción', 'Hualpén'], aliases: ['Buses Cóndor', 'Buses Condor'] },
   { number: '70', name: 'Las Bahías', communes: ['Concepción', 'Talcahuano'] },
-  { number: '71', name: 'Buses Puchacay', communes: ['Concepción', 'Hualpén'] },
+  { number: '71', name: 'Puchacay', communes: ['Concepción', 'Hualpén'], aliases: ['Buses Puchacay'] },
   { number: '72', name: 'Pedro de Valdivia', communes: ['Concepción'] },
   { number: '80', name: 'Las Galaxias', communes: ['Hualqui', 'Chiguayante', 'Concepción', 'Talcahuano'] },
   { number: '81', name: 'Vía del Sol', communes: ['Hualqui', 'Chiguayante', 'Concepción', 'Hualpén', 'Talcahuano'] },
@@ -102,6 +103,88 @@ export const BUS_LINES: readonly BusLine[] = [
   // UN B0, la única con micros naranjas; sus servicios son B01 y B02.
   { number: 'B0', name: 'Biobús', communes: ['Concepción', 'Talcahuano'] },
 ];
+
+/**
+ * El nombre como va pintado en la micro, en sus renglones, junto al número
+ * grande: «22 | San / Pedro», «30 | Ruta / Las Playas», sin «Buses» ni «Mini
+ * Buses» delante (decisión de diseño, 7-12-2026; la 32, «Buses Ruta del
+ * Mar» en la micro, queda «Ruta del Mar» como la 31). Es la
+ * identificación de cada unidad de negocio del Manual de Normas Gráficas del
+ * Perímetro de Exclusión (Res. Ex. DTPR 2166/2023, segunda versión por la Res.
+ * Ex. 266/2024), según las láminas de la tabla de unidades de negocio de
+ * Wikipedia («Perímetro de Exclusión del Gran Concepción», revisadas el
+ * 8-12-2026) y las micros (la 22, la 30 eléctrica). La micro va en
+ * mayúsculas y sin tildes; aquí, con las tildes. Sin «Buses», un nombre de
+ * una palabra va en un renglón. La B0 lleva el logo de Biobús. Forma «como
+ * en la micro» de RouteBadge.
+ */
+export const LIVERY_LINES: Readonly<Record<string, readonly [string] | readonly [string, string]>> = {
+  '02': ['Hualpensan'],
+  '10': ['Vía', 'Láctea'],
+  '11': ['Vía', 'Futuro'],
+  '12': ['Nueva', 'Sotrapel'],
+  '13': ['Vía', 'Siglo XXI'],
+  '14': ['Chiguayante', 'Sur'],
+  '16': ['Vía', 'Universo'],
+  '17': ['Expresos', 'Chiguayante'],
+  '18': ['Palomares'],
+  '20': ['Nueva', 'Llacolén'],
+  '21': ['Riviera', 'Bío Bío'],
+  '22': ['San', 'Pedro'],
+  '23': ['San Pedro', 'del Mar'],
+  '24': ['San', 'Remo'],
+  '30': ['Ruta', 'Las Playas'],
+  '31': ['Ruta', 'del Mar'],
+  '32': ['Ruta', 'del Mar'],
+  '40': ['Las', 'Golondrinas'],
+  '41': ['Mini', 'Verde'],
+  '42': ['Hualpencillo'],
+  '43': ['Flota', 'Las Lilas'],
+  '44': ['Flota', 'Centauro'],
+  '50': ['Campanil'],
+  '52': ['Géminis', 'Sur'],
+  '56': ['Base', 'Naval'],
+  '60': ['Tucapel'],
+  '62': ['Mi', 'Expreso'],
+  '63': ['Rengo', 'Lientur'],
+  '65': ['Cóndor'],
+  '70': ['Las', 'Bahías'],
+  '71': ['Puchacay'],
+  '72': ['Pedro', 'de Valdivia'],
+  '80': ['Las', 'Galaxias'],
+  '81': ['Vía', 'del Sol'],
+  '90': ['Nueva', 'Sol Yet'],
+  B0: ['Biobús'],
+};
+
+/**
+ * Lo mismo para los nombres que no son de una unidad de negocio: la empresa
+ * de cada recorrido de la 50 (la 50YP es de Denavi Sur), los corredores
+ * interurbanos y el Biotrén. Un nombre de una palabra va en un renglón.
+ */
+export const LIVERY_BY_NAME: Readonly<Record<string, readonly [string] | readonly [string, string]>> = {
+  'Buses Campanil': ['Campanil'],
+  'Denavi Sur': ['Denavi', 'Sur'],
+  'Santa Juana': ['Santa', 'Juana'],
+  'Tomé – Dichato': ['Tomé –', 'Dichato'],
+};
+
+/**
+ * Nombre bajo el código de la insignia (routeLineName) cuando no es el de la
+ * línea, ajustado a mano para que se lea como se dice: sin «Buses» delante
+ * (las líneas ya se llaman así: «Cóndor», «Ruta del Mar» la 31 y la 32). La
+ * 17 va en plural, «Expresos Chiguayante», como está pintada y como la nombran
+ * la prensa y el GTFS. Por nombre de la línea o, en la 50, de la empresa de
+ * cada recorrido.
+ */
+export const BADGE_NAMES: Readonly<Record<string, string>> = {
+  'Buses Campanil': 'Campanil',
+};
+
+/** Recorridos con nombre propio en la insignia: la 411, del corredor de Tomé, termina en Dichato. */
+export const BADGE_NAME_BY_ROUTE: Readonly<Record<string, string>> = {
+  '411': 'Tomé – Dichato',
+};
 
 export interface InterurbanNetwork {
   /** Red del GTFS ("Interurbano Tomé"). */

@@ -1,6 +1,7 @@
 // Capa de paraderos GTFS: ~2.100 puntos en el canvas compartido del mapa.
 //
-// Los marcadores se crean una vez cada vez que se enciende la capa y después
+// Encendida por defecto. Los marcadores se crean una vez, la primera vez que
+// se ven tras encender la capa (no en la vista de toda la ciudad), y después
 // solo cambian de estilo en el lugar (paradero abierto, atenuado con un
 // recorrido destacado, tema): antes cada cambio de selección los recreaba
 // todos. Se ven desde zoom 14; la capa escucha el zoom por su cuenta, sin
@@ -18,12 +19,12 @@ import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
+import { linesAtStop } from '@/lib/stop-lines';
 import { paraderoMarkerStyle } from '@/components/map/map-paint';
 import { PARADEROS_SHOWN_EVENT } from '@/components/map/route-network-layer';
+import { PARADEROS_MIN_ZOOM } from '@/lib/map-viewport';
 import type { MapActions } from '@/components/map/map-markers';
 import type { Theme } from '@/types/transport';
-
-export const PARADEROS_MIN_ZOOM = 14;
 
 interface Props {
   enabled: boolean;
@@ -59,25 +60,33 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
   useEffect(() => {
     if (!enabled) return;
     const group = L.featureGroup();
-    const markers = new Map<string, L.CircleMarker>();
-    const wanted = wantedRef.current;
-    for (const p of GTFS_STOPS) {
-      const marker = L.circleMarker([p.lat, p.lng], styleFor(p.id === wanted.selectedId, wanted.dim, wanted.theme));
-      marker.on('click', () => actions.current.onSelect({ kind: 'stop', id: p.id }));
-      bindMapTooltip(marker, map, () => ({
-        mark: { kind: 'pictogram', id: 'paradero' },
-        primary: p.name ?? 'Paradero',
-        secondary: 'Paradero · ver llegadas',
-        at: [p.lat, p.lng],
-      }));
-      markers.set(p.id, marker);
-      group.addLayer(marker);
-    }
-    markersRef.current = markers;
-    appliedRef.current = wanted;
+    // La capa viene encendida al abrir el visor, que abre lejos (zoom 13): los
+    // marcadores se crean la primera vez que el zoom los muestra.
+    const build = () => {
+      const markers = new Map<string, L.CircleMarker>();
+      const wanted = wantedRef.current;
+      for (const p of GTFS_STOPS) {
+        const marker = L.circleMarker([p.lat, p.lng], styleFor(p.id === wanted.selectedId, wanted.dim, wanted.theme));
+        marker.on('click', () => actions.current.onSelect({ kind: 'stop', id: p.id }));
+        bindMapTooltip(marker, map, () => ({
+          mark: { kind: 'pictogram', id: 'paradero' },
+          primary: p.name ?? 'Paradero',
+          lines: linesAtStop(p.id),
+          secondary: 'Paradero · ver llegadas',
+          at: [p.lat, p.lng],
+        }));
+        markers.set(p.id, marker);
+        group.addLayer(marker);
+      }
+      markersRef.current = markers;
+      appliedRef.current = wanted;
+      return markers;
+    };
+    let markers: Map<string, L.CircleMarker> | null = null;
     const syncZoom = () => {
       const show = map.getZoom() >= PARADEROS_MIN_ZOOM;
       if (show && !map.hasLayer(group)) {
+        markers ??= build();
         group.addTo(map);
         const selected = appliedRef.current?.selectedId;
         if (selected) markers.get(selected)?.bringToFront();

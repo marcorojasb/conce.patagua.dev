@@ -9,6 +9,7 @@ import {
   mostCommonKey,
   correctTripHeadsign,
   MERGED_ROUTE_REFS,
+  mergeStopPatterns,
   mergedTripHeadsign,
   parseHeadsign,
   routeNetwork,
@@ -233,5 +234,82 @@ describe('correctTripHeadsign', () => {
       'San Pedro del Mar 23B - Terminal Collao',
     );
     expect(correctTripHeadsign('10AN', 0, 'Vía Láctea 10A - Centinela')).toBe('Vía Láctea 10A - Centinela');
+  });
+});
+
+describe('mergeStopPatterns', () => {
+  // Una calle recta hacia el este; 0,01° de longitud son ~890 m a esta latitud.
+  const LAT = -36.9;
+  const street: Array<[number, number]> = [
+    [LAT, -73.0],
+    [LAT, -72.95],
+  ];
+  const onStreet = (lng: number): [number, number] => [LAT, lng];
+
+  it('agrega los paraderos de la otra secuencia donde el trazado pasa por ellos', () => {
+    const where: Record<number, [number, number]> = {
+      0: onStreet(-73.0),
+      1: onStreet(-72.99),
+      2: onStreet(-72.98),
+      3: onStreet(-72.97),
+      4: onStreet(-72.96),
+    };
+    const merge = mergeStopPatterns([0, 2, 4], [[0, 1, 3, 4]], street, (i) => where[i], 100);
+    expect(merge.stops).toEqual([0, 1, 2, 3, 4]);
+    expect(merge.added).toEqual([1, 3]);
+    expect(merge.offPath).toEqual([]);
+    // ~890 m entre uno y otro.
+    expect(merge.along.map((m) => Math.round(m / 10) * 10)).toEqual([0, 890, 1780, 2670, 3560]);
+  });
+
+  it('entre dos paraderos comunes, ordena también contra los que solo tiene la principal', () => {
+    const where: Record<number, [number, number]> = {
+      0: onStreet(-73.0),
+      1: onStreet(-72.99),
+      2: onStreet(-72.97),
+      3: onStreet(-72.96),
+      9: onStreet(-72.98),
+    };
+    expect(mergeStopPatterns([0, 1, 2, 3], [[0, 9, 3]], street, (i) => where[i], 100).stops).toEqual([0, 1, 9, 2, 3]);
+  });
+
+  it('deja fuera el paradero lejos del trazado (la otra secuencia va por otra calle)', () => {
+    const where: Record<number, [number, number]> = {
+      0: onStreet(-73.0),
+      1: onStreet(-72.96),
+      5: [LAT + 0.003, -72.98], // ~330 m al norte
+    };
+    const merge = mergeStopPatterns([0, 1], [[0, 5, 1]], street, (i) => where[i], 100);
+    expect(merge.stops).toEqual([0, 1]);
+    expect(merge.offPath).toEqual([5]);
+  });
+
+  it('en una ida y vuelta por la misma calle, lo ubica en la pasada que corresponde', () => {
+    // Va al este por LAT y vuelve al oeste 11 m al sur.
+    const back = LAT - 0.0001;
+    const loop: Array<[number, number]> = [
+      [LAT, -73.0],
+      [LAT, -72.98],
+      [back, -72.98],
+      [back, -73.0],
+    ];
+    const where: Record<number, [number, number]> = {
+      0: [LAT, -72.995], // ida
+      1: [LAT, -72.98], // vuelta en U
+      2: [back, -72.983], // vuelta
+      3: [back, -72.99], // vuelta
+      // Más cerca de la ida, pero en su secuencia va entre 1 y 3: es de la
+      // vuelta, después de 2. Contra todo el trazado quedaría antes de 2.
+      7: [LAT - 0.00004, -72.985],
+    };
+    const merge = mergeStopPatterns([0, 1, 2, 3], [[1, 7, 3]], loop, (i) => where[i], 100);
+    expect(merge.stops).toEqual([0, 1, 2, 7, 3]);
+  });
+
+  it('sin otras secuencias devuelve la principal tal cual', () => {
+    const where = (i: number) => onStreet(-73.0 + i * 0.01);
+    const merge = mergeStopPatterns([0, 1, 2], [], street, where, 100);
+    expect(merge).toMatchObject({ stops: [0, 1, 2], added: [], offPath: [] });
+    expect(merge.along).toHaveLength(3);
   });
 });

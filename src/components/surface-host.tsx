@@ -9,7 +9,6 @@
 
 import { lazy } from 'react';
 import { LazyBoundary } from '@/components/lazy-boundary';
-import { POIS } from '@/data/pois.generated';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { TERMINALS } from '@/data/terminals.generated';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
@@ -49,6 +48,9 @@ const FutureProjectSheet = lazy(() =>
 const RuralServiceSheet = lazy(() =>
   import('@/components/rural-service-sheet').then((m) => ({ default: m.RuralServiceSheet })),
 );
+const ServiceNoticesSheet = lazy(() =>
+  import('@/components/service-notices-sheet').then((m) => ({ default: m.ServiceNoticesSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -70,7 +72,8 @@ interface SurfaceHostProps {
   onRefineRoute: (patch: { tab?: RouteTab; dir?: DirectionId | null }) => void;
   onSetLineVisible: (id: string, visible: boolean) => void;
   onShowOperatorRoutes: (operator: string) => void;
-  onShowGpsOnMap: () => void;
+  /** Horario o GPS en vivo desde la ficha del paradero (el mismo modo que «Micros en el mapa»). */
+  onMicrosChange: (mode: 'schedule' | 'gps') => void;
   /** "Dónde recargar": enciende la capa Recarga BusApp. */
   onShowRecharge: () => void;
   onPlanFrom: (point: LatLng) => void;
@@ -83,6 +86,9 @@ interface SurfaceHostProps {
   /** Falló el trazado de los buses rurales (la ficha del servicio lo avisa). */
   ruralTraceError: boolean;
   onRetryRuralTrace: () => void;
+  /** Falló el trazado de los corredores interurbanos (la ficha del corredor lo avisa). */
+  corridorTraceError: boolean;
+  onRetryCorridorTrace: () => void;
 }
 
 function selectRoute(onSelect: SurfaceHostProps['onSelect']) {
@@ -126,7 +132,7 @@ function renderSurface({
   onRefineRoute,
   onSetLineVisible,
   onShowOperatorRoutes,
-  onShowGpsOnMap,
+  onMicrosChange,
   onShowRecharge,
   onPlanFrom,
   onPlanTo,
@@ -134,8 +140,15 @@ function renderSurface({
   onRetryFutureTrace,
   ruralTraceError,
   onRetryRuralTrace,
+  corridorTraceError,
+  onRetryCorridorTrace,
 }: SurfaceHostProps) {
   if (panel === 'sources') return <DataSourcesSheet chrome={chrome} />;
+  if (panel === 'notices') {
+    return (
+      <ServiceNoticesSheet chrome={chrome} onSelectRoute={selectRoute(onSelect)} onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')} />
+    );
+  }
   if (panel) {
     return (
       <FloatingToolsPanel
@@ -191,7 +204,7 @@ function renderSurface({
           stop={stop}
           live={live}
           micros={prefs.micros}
-          onShowGpsOnMap={onShowGpsOnMap}
+          onMicrosChange={onMicrosChange}
           onSelectRoute={selectRoute(onSelect)}
           onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
           onPlanFrom={onPlanFrom}
@@ -208,20 +221,22 @@ function renderSurface({
           chrome={chrome}
           terminal={terminal}
           onFocus={focusOn(selection)}
+          onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
+          onSelectRoute={(id) => onSelect({ kind: 'route', id, dir: null, tab: 'info' }, 'list')}
           onPlanFrom={onPlanFrom}
           onPlanTo={onPlanTo}
         />
       );
     }
     case 'poi': {
-      const poi = POIS.find((p) => p.id === selection.id);
-      if (!poi) return null;
+      // Los de Salud y Educación pueden llegar por enlace sin su capa: la ficha los carga.
       return (
         <PoiDetailSheet
-          key={poi.id}
+          key={selection.id}
           chrome={chrome}
-          poi={poi}
+          placeId={selection.id}
           onFocus={focusOn(selection)}
+          onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
           onSelectRoute={(id) => onSelect({ kind: 'route', id, dir: null, tab: 'info' }, 'list')}
           onPlanFrom={onPlanFrom}
           onPlanTo={onPlanTo}
@@ -229,7 +244,17 @@ function renderSurface({
       );
     }
     case 'corridor':
-      return <CorridorDetailSheet key={selection.id} chrome={chrome} corridorId={selection.id} onFocus={focusOn(selection)} />;
+      return (
+        <CorridorDetailSheet
+          key={selection.id}
+          chrome={chrome}
+          corridorId={selection.id}
+          onFocus={focusOn(selection)}
+          traceError={corridorTraceError}
+          onRetryTrace={onRetryCorridorTrace}
+          onSelectRural={(code) => onSelect({ kind: 'rural', id: code }, 'list')}
+        />
+      );
     case 'project':
       return (
         <FutureProjectSheet

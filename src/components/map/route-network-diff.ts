@@ -146,7 +146,7 @@ export const STATION_STOPS_MIN_ZOOM = 11;
 // alfombra de puntos que tapa los trazados, y rasterizarlas era la mitad del
 // costo de redibujar el canvas al encender una línea (≈ 180 de 320 ms con 20
 // familias y la CPU a 4x). Pasado este número aparecen recién desde zoom 14;
-// la vista inicial (Biotrén + interurbanos, ~400 paradas) no cambia.
+// unas pocas líneas elegidas (el Biotrén y los interurbanos son ~400 paradas) no cambian.
 export const DENSE_NETWORK_STOPS = 800;
 
 /** Zoom desde el que se dibujan las paradas de la red (no las del foco) según cuántas hay. */

@@ -1,0 +1,76 @@
+/*
+ * Letras servidas desde el mismo sitio, sin Google Fonts: el navegador no le
+ * pide nada a un tercero (ni le pasa la IP del visitante) y en 3G se ahorran
+ * dos conexiones nuevas antes del primer texto.
+ *
+ * Inter 4.1 variable (inter-ui, ejes opsz y wght) en el subconjunto latino:
+ * tildes, ñ, ¿¡, «», ·, – y —. Las flechas (→ ↔) y ⌘ no vienen y salen de la
+ * letra del sistema, igual que con Google Fonts. JetBrains Mono 400 y 500 de
+ * @fontsource, también latino.
+ * Licencia de las dos: SIL Open Font License 1.1.
+ */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('inter-ui/variable-latin/InterVariable-subset.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+
+/*
+ * Roboto Condensed 500 (@fontsource, latino), solo para el nombre de la línea
+ * bajo el código de la insignia («San Remo»): angosta para que todos, hasta
+ * «Expreso Chiguayante», quepan en un renglón a 11 px. Licencia SIL Open
+ * Font License 1.1.
+ */
+@font-face {
+  font-family: 'Roboto Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/roboto-condensed/files/roboto-condensed-latin-500-normal.woff2') format('woff2');
+}
+
+/*
+ * Roboto Condensed 700, solo para el código grande de la insignia «como en la
+ * micro» («22 | San / Pedro»): el número pintado en las micros es una letra
+ * angosta y gruesa (no la del manual de la DTPR: esta es la nuestra).
+ */
+@font-face {
+  font-family: 'Roboto Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2') format('woff2');
+}
+
+/*
+ * La variable trae el eje opsz y el navegador lo movería solo con el tamaño
+ * (títulos más apretados, como Inter Display). Google Fonts servía el corte
+ * de texto (opsz 14) en todos los tamaños: así se sigue viendo igual.
+ */
+html {
+  font-optical-sizing: none;
+}
+
+/*
+ * Tampoco van las variantes cv11 (a de un piso) y ss01 (cifras abiertas): el
+ * body las pedía desde el comienzo, pero Google Fonts no las traía y el sitio
+ * nunca las mostró. Con la letra completa habrían cambiado las a y las cifras.
+ */
