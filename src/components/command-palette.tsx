@@ -7,7 +7,8 @@ import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'r
 import { BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { LINE_ROW_CONTAINER, LineLabel } from '@/components/line-row';
+import { LineLabel } from '@/components/line-row';
+import { cn } from '@/lib/utils';
 import { StopRowContent } from '@/components/stop-row';
 import {
   CommandDialog,
@@ -25,7 +26,7 @@ import {
   isInterurban,
   rankRoutes,
   routeCodeKey,
-  routeLineName,
+  routeLiveryName,
   routePillCode,
   routeMode,
   routeShortName,
@@ -67,6 +68,12 @@ function kindLabel(route: Route): string {
 // abajo: la lista se acorta.
 const PALETTE_LAYOUT =
   'flex max-h-[calc(82dvh-0.5rem)] flex-col [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
+
+/** El grupo de recorridos con las columnas de una lista de filas de línea (LINE_COLUMNS de ui/list). */
+const ROUTE_GROUP =
+  '[&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-[max-content_minmax(0,1fr)_auto] [&_[cmdk-group-items]]:gap-x-2';
+/** Cada resultado toma esas columnas: la insignia y el nombre salen de LineLabel (`contents`) y el tipo va a la derecha. */
+const ROUTE_ITEM = 'col-span-full grid grid-cols-subgrid';
 
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;
@@ -260,14 +267,15 @@ export default function CommandPalette({
           </CommandGroup>
         )}
         {routeMatches.length > 0 && (
-          <CommandGroup heading="Recorridos">
+          // Las insignias del grupo, del ancho de la más ancha (LINE_COLUMNS): el sentido empieza a la misma altura.
+          <CommandGroup heading="Recorridos" className={ROUTE_GROUP}>
             {routeMatches.map((r) => {
               const hit = variantHit(r, query);
               return (
                 <CommandItem
                   key={r.id}
                   value={r.id}
-                  className={LINE_ROW_CONTAINER}
+                  className={ROUTE_ITEM}
                   onSelect={() => {
                     pick();
                     if (hit) onSelectRoute(r.id, hit.directionId);
@@ -279,12 +287,13 @@ export default function CommandPalette({
                     color={r.color}
                     destination={hit ? (hit.destination ?? hit.headsign) : undefined}
                     name={hit ? undefined : routeShortName(r)}
-                    lineName={routeLineName(r)}
-                    className={hit ? 'flex-1 font-medium' : 'flex-1'}
+                    livery={routeLiveryName(r)}
+                    className={cn('contents', hit && 'font-medium')}
                   />
                   <CommandShortcut className="flex shrink-0 items-center gap-1">
                     <Pictogram kind={routeMode(r)} className="size-3.5" />
-                    {kindLabel(r)}
+                    {/* En el teléfono solo el pictograma: la insignia con el nombre ya ocupa un tercio de la fila. */}
+                    <span className="max-sm:sr-only">{kindLabel(r)}</span>
                   </CommandShortcut>
                 </CommandItem>
               );

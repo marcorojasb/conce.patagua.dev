@@ -509,16 +509,15 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="Código en mono sobre el color de pantalla de la línea, con texto negro o blanco según el fondo. Ancho mínimo para que la columna de nombres quede alineada. En las filas de línea lleva debajo el nombre de la línea en Roboto Condensed a 11 px, en un ancho fijo y nunca cortado: en dos pisos en una fila angosta (las fichas) y en un renglón en una ancha. En la barra de recorridos va «como en la micro»: el código grande (Roboto Condensed 700 a 25 px) y el nombre al lado en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante; en una lista, todas del ancho de la más ancha. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La pequeña (11 px) va en filas densas y solo con el código."
+            rule="«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, con texto negro o blanco según el fondo, y al lado el nombre de la línea en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante y nunca cortado. Con nombre, el contenido va a la izquierda como la placa de la micro; en una lista, todas del ancho de la más ancha, así el destino de cada fila queda en la misma columna. Sin nombre, la misma letra centrada: un sentido dentro de la ficha de su línea. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La chica (13 px) va en filas densas, solo con el código."
           >
-            <RouteBadge code="24M" color="#0071ca" name="San Remo" />
-            <RouteBadge code="17A" color="#0d7215" name="Expreso Chiguayante" />
-            <RouteBadge code="201" color="#0f766e" name="Santa Juana" />
+            <RouteBadge code="22X" color="#0071ca" livery={['San', 'Pedro']} />
+            <RouteBadge code="30Q" color="#0d7215" livery={['Ruta', 'Las Playas']} />
+            <RouteBadge code="17A" color="#0d7215" livery={['Expresos', 'Chiguayante']} />
+            <RouteBadge code="201" color="#0f766e" livery={['Santa', 'Juana']} />
+            <RouteBadge code="L1" color="#0284c7" livery={['Biotrén']} />
             <RouteBadge code="10A" color="#b10086" />
             <RouteBadge code="02C-Y" color="#b38800" />
-            <RouteBadge code="L1" color="#0284c7" />
-            <RouteBadge code="22X/E" color="#0071ca" livery={['San', 'Pedro']} />
-            <RouteBadge code="30Q/E" color="#0d7215" livery={['Ruta', 'Las Playas']} />
             <RouteBadge code="22" color="" livery={['San', 'Pedro']} neutral />
             <RouteBadge code="201" color="#0f766e" size="sm" />
             <RouteBadge code="30Q" color="#0d7215" size="sm" />

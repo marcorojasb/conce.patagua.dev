@@ -12,7 +12,7 @@ import {
   type NextStopService,
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
-import { routeLineName } from '@/lib/route-labels';
+import { routeLiveryName } from '@/lib/route-labels';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
 import type { Route } from '@/types/transport';
@@ -73,7 +73,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
   } else {
     content = (
       <>
-        <List className="-mt-1">
+        <List lines className="-mt-1">
           {services.map((service) => {
             const route = routeById.get(service.routeId);
             // Dentro de una ventana la hora exacta sería una proyección
@@ -86,7 +86,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
-                lineName={route ? routeLineName(route) : undefined}
+                livery={route ? routeLiveryName(route) : undefined}
                 detail={nextServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">
@@ -171,7 +171,7 @@ function LastServicesSection({
           {afterLastSentence(next)}
         </p>
       ) : (
-        <List className="-mt-1">
+        <List lines className="-mt-1">
           {rows.map((service) => {
             const route = routeById.get(service.routeId);
             return (
@@ -180,7 +180,7 @@ function LastServicesSection({
                 code={service.variant ?? route?.code ?? service.routeId}
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
-                lineName={route ? routeLineName(route) : undefined}
+                livery={route ? routeLiveryName(route) : undefined}
                 detail={lastServiceDetail(service) || undefined}
                 trailing={
                   <div className="shrink-0 text-right">

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
 import { ArrivalTime, LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
+import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,7 +36,7 @@ import {
 import { stopGpsOnMap } from '@/realtime/gps-vehicle-feed';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
-import { routeLineName } from '@/lib/route-labels';
+import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
@@ -149,7 +150,7 @@ function TrackedLiveArrivals({
         )}
 
         {(view.kind === 'live' || view.kind === 'stale') && (
-          <ul className="-mt-1 divide-y">
+          <List lines className="-mt-1">
             {groups.map((group) => (
               <ArrivalRow
                 key={`${group.next.route}-${group.next.direction ?? ''}`}
@@ -159,7 +160,7 @@ function TrackedLiveArrivals({
                 stale={view.kind === 'stale' || offline}
               />
             ))}
-          </ul>
+          </List>
         )}
 
         {offline && (
@@ -315,7 +316,7 @@ function ArrivalRow({
       color={match?.route.color ?? NEUTRAL_COLOR}
       destination={destination}
       name={destination ? undefined : directionFallback(arrival.direction)}
-      lineName={match ? routeLineName(match.route) : undefined}
+      livery={match ? routeLiveryName(match.route) : undefined}
       marks={
         arrival.universalAccess || arrival.electric ? (
           <>

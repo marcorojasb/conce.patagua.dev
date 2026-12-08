@@ -1850,64 +1850,110 @@ step('S22 ⌘K en un teléfono horizontal: la paleta no pasa del borde de abajo'
   }),
 );
 
-// Todos los nombres de línea que puede llevar una insignia (routeLineName), más el del Biotrén.
-const { routeLineName } = await import('../src/lib/route-labels.ts');
-const LINE_NAMES = [
-  ...new Set([
-    'Biotrén',
-    ...GTFS_BUS_ROUTES.map((r) => routeLineName({ code: r.ref, type: 'bus', operator: r.operator, network: r.network })),
-  ]),
-].filter((name): name is string => !!name);
+// Todos los nombres «como en la micro» que puede llevar una insignia (routeLiveryName), más el del Biotrén.
+const { routeLiveryName } = await import('../src/lib/route-labels.ts');
+const LIVERIES = [
+  ...new Map(
+    [
+      ['Biotrén'] as const,
+      ...GTFS_BUS_ROUTES.map((r) => routeLiveryName({ code: r.ref, type: 'bus', operator: r.operator, network: r.network })),
+    ]
+      .filter((livery): livery is NonNullable<typeof livery> => !!livery)
+      .map((livery) => [livery.join(' / '), livery] as const),
+  ).values(),
+];
+/** El código más ancho que lleva una insignia con nombre (el de la línea con sus dos sentidos). */
+const WIDEST_CODE = '42F/W';
+/** Más ancha, en el teléfono el destino queda en pocas letras: se le da otro corte en LIVERY_LINES. */
+const MAX_NAMED_BADGE_PX = 136;
 
 /**
- * Pone cada nombre de línea en una copia de la insignia real de `sample` (la
- * letra y el CSS del visor, en la misma fila) y devuelve los que se cortan o
- * pasan de `maxLines` renglones, y el ancho de la insignia.
+ * Pone cada nombre en una copia de la insignia real de `sample` (la letra y el
+ * CSS del visor), con el código más ancho, y devuelve los que no quedan en sus
+ * renglones, cambian el alto de la insignia o la hacen pasar de
+ * MAX_NAMED_BADGE_PX, y la más ancha.
  */
-async function lineNamesThatDoNotFit(sample: Locator, maxLines: number): Promise<{ wrong: string[]; width: number }> {
+async function liveriesThatDoNotFit(sample: Locator): Promise<{ wrong: string[]; widest: string }> {
   return sample.evaluate(
-    async (span, { names, maxLines }) => {
+    async (badge, { liveries, code, maxWidth }) => {
       // Con la letra de respaldo (más ancha) mientras carga, la medida no sirve.
       await document.fonts.load('500 11px "Roboto Condensed"');
-      const badge = span.parentElement as HTMLElement;
+      await document.fonts.load('700 22px "Roboto Condensed"');
+      const height = badge.getBoundingClientRect().height;
       const wrong: string[] = [];
-      for (const name of names) {
+      let widest = { name: '', width: 0 };
+      for (const livery of liveries) {
+        // Fuera de la lista: la columna de una lista se estiraría con la copia.
         const copy = badge.cloneNode(true) as HTMLElement;
-        const text = copy.querySelector<HTMLElement>('[data-line-name]') as HTMLElement;
-        text.textContent = name;
-        badge.after(copy);
-        const lines = Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight));
-        const clipped = copy.scrollWidth > copy.clientWidth || copy.scrollHeight > copy.clientHeight;
-        if (clipped || lines > maxLines) wrong.push(`${name} (${lines} renglones${clipped ? ', cortado' : ''})`);
+        Object.assign(copy.style, { position: 'absolute', left: '0', top: '0', visibility: 'hidden' });
+        (copy.firstElementChild as HTMLElement).textContent = code;
+        const name = copy.querySelector<HTMLElement>('[data-line-name]') as HTMLElement;
+        name.replaceChildren(
+          ...livery.map((line, i) => {
+            const span = document.createElement('span');
+            span.textContent = (i > 0 ? ' ' : '') + line;
+            return span;
+          }),
+        );
+        document.body.append(copy);
+        const lineHeight = parseFloat(getComputedStyle(name).lineHeight);
+        const lines = Math.round(name.getBoundingClientRect().height / lineHeight);
+        const box = copy.getBoundingClientRect();
+        const label = livery.join(' / ');
+        if (lines !== livery.length) wrong.push(`${label} (${lines} renglones, van ${livery.length})`);
+        if (Math.abs(box.height - height) > 0.5) wrong.push(`${label} (alto ${box.height} px, no ${height})`);
+        if (box.width > maxWidth) wrong.push(`${label} (${Math.round(box.width)} px de ancho con ${code})`);
+        if (box.width > widest.width) widest = { name: label, width: Math.round(box.width) };
         copy.remove();
       }
-      return { wrong, width: Math.round(badge.getBoundingClientRect().width) };
+      return { wrong, widest: `${widest.name} ${widest.width} px` };
     },
-    { names: LINE_NAMES, maxLines },
+    { liveries: LIVERIES, code: WIDEST_CODE, maxWidth: MAX_NAMED_BADGE_PX },
   );
 }
 
-step('S23 insignia con el nombre de la línea: cada nombre cabe entero; dos pisos en las fichas, un renglón en el buscador del computador', async () => {
-  if (LINE_NAMES.length < 30) fail(`Expected every line name, got ${LINE_NAMES.length}.`);
-  // La ficha mide 380 px en el computador y el ancho de la pantalla en el teléfono: fila angosta, dos pisos de 4,25 rem.
+/** Ancho de cada insignia de una lista y dónde empieza el texto que la sigue: tienen que ser iguales en todas las filas. */
+async function badgeColumns(badges: Locator): Promise<{ widths: number[]; textStarts: number[] }> {
+  return badges.evaluateAll((list) => {
+    const widths: number[] = [];
+    const textStarts: number[] = [];
+    for (const badge of list) {
+      const box = badge.getBoundingClientRect();
+      widths.push(Math.round(box.width));
+      const next = badge.nextElementSibling;
+      if (next) textStarts.push(Math.round(next.getBoundingClientRect().left));
+    }
+    return { widths, textStarts };
+  });
+}
+
+function sameColumn(where: string, { widths, textStarts }: { widths: number[]; textStarts: number[] }): void {
+  if (widths.length < 2) fail(`Expected several named badges in ${where}, got ${widths.length}.`);
+  if (new Set(widths).size !== 1) fail(`Badges in ${where} are not all as wide as the widest: ${widths.join(', ')} px.`);
+  if (new Set(textStarts).size !== 1) fail(`Text after the badges in ${where} does not start in one column: ${textStarts.join(', ')} px.`);
+}
+
+step('S23 insignia «como en la micro»: cada nombre en sus renglones y del mismo ancho en cada lista', async () => {
+  if (LIVERIES.length < 30) fail(`Expected every line name, got ${LIVERIES.length}.`);
   for (const mobile of [false, true]) {
     await withSession({ mobile, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
-      const sample = page.locator('section[aria-label="Recorridos que pasan"] [data-line-name]').first();
-      await visible(sample, `named badge in "Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`);
-      const { wrong, width } = await lineNamesThatDoNotFit(sample, 2);
-      if (width !== 68) fail(`Named badge in the ${mobile ? 'phone' : 'desktop'} stop sheet is ${width} px wide (expected the 68 px two-floor form).`);
-      if (wrong.length) fail(`Line names that do not fit the two-floor badge (${mobile ? 'phone' : 'desktop'}): ${wrong.join(' | ')}`);
+      const where = `"Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`;
+      const badges = page.locator('section[aria-label="Recorridos que pasan"] [data-livery]');
+      const named = badges.filter({ has: page.locator('[data-line-name]') }).first();
+      await visible(named, `named badge in ${where}`);
+      const { wrong, widest } = await liveriesThatDoNotFit(named);
+      if (wrong.length) fail(`Line names that do not fit the badge (${mobile ? 'phone' : 'desktop'}): ${wrong.join(' | ')}`);
+      if (!mobile) console.log(`    widest named badge: ${widest}`);
+      sameColumn(where, await badgeColumns(badges));
     });
   }
-  // En el buscador del computador la fila pasa de 28 rem: un renglón de 6,5 rem.
+  // En el buscador, las insignias de los recorridos van en las columnas del grupo.
   await withSession({ url: '/' }, async ({ page }) => {
     await openPalette(page);
-    await page.getByPlaceholder(UI.searchPlaceholder).fill('24');
-    const sample = page.locator('[cmdk-item] [data-line-name]').first();
-    await visible(sample, 'named badge in the desktop palette');
-    const { wrong, width } = await lineNamesThatDoNotFit(sample, 1);
-    if (width !== 104) fail(`Named badge in the desktop palette is ${width} px wide (expected the 104 px one-line form).`);
-    if (wrong.length) fail(`Line names that do not fit the one-line badge: ${wrong.join(' | ')}`);
+    await page.getByPlaceholder(UI.searchPlaceholder).fill('Hualpén');
+    const badges = page.locator('[cmdk-item] [data-livery]');
+    await visible(badges.filter({ has: page.locator('[data-line-name]') }).first(), 'named badge in the palette');
+    sameColumn('the palette', await badgeColumns(badges));
   });
 });
 
@@ -3605,7 +3651,7 @@ function smallText(page: Page): Promise<string[]> {
   );
 }
 
-step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async () => {
+step('T2 títulos de sección de 14 px, insignia chica de 13 px y contadores de 11 px', async () => {
   await withSession({ url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page);
     const label = sheet.getByText('Sentidos', { exact: true });
@@ -3622,11 +3668,14 @@ step('T2 títulos de sección de 14 px e insignias y contadores de 11 px', async
   await withSession({ url: '/?lineas=24MF,401,421,L1,302&micros=gps&recarga=1' }, async ({ page }) => {
     const badge = page.locator('[data-gps-line]').first().locator(':scope > :first-child');
     await visible(badge, 'small route badge in the GPS detail');
-    const { size, minWidth } = await badge.evaluate((el) => {
+    // La misma letra que la grande (Roboto Condensed 700), más chica: 13 px y al menos 2,5 rem.
+    const { size, minWidth, family, weight } = await badge.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { size: parseFloat(s.fontSize), minWidth: parseFloat(s.minWidth) };
+      return { size: parseFloat(s.fontSize), minWidth: parseFloat(s.minWidth), family: s.fontFamily, weight: s.fontWeight };
     });
-    if (size !== 11 || minWidth !== 44) fail(`Small route badge is ${size} px with min-width ${minWidth} px (expected 11 and 44).`);
+    if (size !== 13 || minWidth !== 40 || !family.includes('Roboto Condensed') || weight !== '700') {
+      fail(`Small route badge is ${size} px ${weight} ${family} with min-width ${minWidth} px (expected 13 px Roboto Condensed 700, 40).`);
+    }
     const counter = page.getByRole('button', { name: UI.layers }).locator('span').filter({ hasText: /^\d+$/ });
     await visible(counter, 'Capas counter with a layer on');
     const counterBox = await counter.boundingBox();

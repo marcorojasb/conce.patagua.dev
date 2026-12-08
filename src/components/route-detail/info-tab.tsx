@@ -27,7 +27,7 @@ import { knownFleetOfRoute } from '@/data/fleets';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
-import { routeLineName } from '@/lib/route-labels';
+import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
 
@@ -125,7 +125,7 @@ export function InfoTab({
                     className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                   >
                     {/* La insignia con el nombre de la línea a la izquierda, a la altura de las dos líneas. */}
-                    <RouteBadge code={direction.code} color={route.color} name={routeLineName(route)} />{' '}
+                    <RouteBadge code={direction.code} color={route.color} livery={routeLiveryName(route)} />{' '}
                     <div className="min-w-0 flex-1">
                       <ToDestination
                         destination={direction.destination}

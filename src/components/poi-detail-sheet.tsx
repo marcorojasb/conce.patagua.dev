@@ -31,7 +31,7 @@ import { plural } from '@/lib/micros-meta';
 import { walkLabel } from '@/lib/nearby';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { placeOsmUrl, type Place } from '@/lib/places';
-import { ROUTE_MODE_LABEL, routeLineName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { ROUTE_MODE_LABEL, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
 import { stopCode } from '@/lib/stop-lines';
 import { stopLineRefs } from '@/lib/stop-search';
 import type { PoiCategory, Route } from '@/types/transport';
@@ -211,14 +211,14 @@ function PlaceSheet({
             Recorridos que paran cerca
           </SectionLabel>
           <>
-            <List className="-mt-1">
+            <List lines className="-mt-1">
               {routes.slice(0, ROUTES_SHOWN).map(({ route, meters }) => (
                 <LineRow
                   key={route.id}
                   code={routePillCode(route)}
                   color={route.color}
                   name={routeShortName(route)}
-                  lineName={routeLineName(route)}
+                  livery={routeLiveryName(route)}
                   detail={
                     <span className="flex items-center gap-1">
                       <Pictogram kind={routeMode(route)} className="size-3 shrink-0" />

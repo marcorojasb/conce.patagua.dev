@@ -20,6 +20,7 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { distanceMeters } from '@/lib/geo';
+import { routeLiveryName } from '@/lib/route-labels';
 import { stopCode } from '@/lib/stop-lines';
 import { DIRECTION_LABEL, indexLiveServices, liveServiceLabel } from '@/realtime/live-arrivals';
 import type { PoiDetailSheetProps } from '@/types/ui-contracts';
@@ -52,6 +53,7 @@ export function AirportSheet({
         destination: match?.direction.destination,
         name: match?.direction.destination ? undefined : `Sentido ${DIRECTION_LABEL[direction]}`,
         routeId: match?.route.id,
+        livery: match ? routeLiveryName(match.route) : undefined,
       };
     });
   }, [routesVersion]);
@@ -103,14 +105,15 @@ export function AirportSheet({
         <SectionLabel icon={<Pictogram kind="micro" />} aside={`GPS, ${CHECKED}`}>
           Micros que pasan
         </SectionLabel>
-        <List className="-mt-1">
-          {lines.map(({ service, code, color, destination, name, routeId }) => (
+        <List lines className="-mt-1">
+          {lines.map(({ service, code, color, destination, name, routeId, livery }) => (
             <LineRow
               key={service}
               code={code}
               color={color}
               destination={destination}
               name={name}
+              livery={livery}
               onClick={routeId ? () => onSelectRoute(routeId) : undefined}
             />
           ))}
