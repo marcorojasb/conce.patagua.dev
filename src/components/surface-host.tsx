@@ -208,6 +208,8 @@ function renderSurface({
           chrome={chrome}
           terminal={terminal}
           onFocus={focusOn(selection)}
+          onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
+          onSelectRoute={(id) => onSelect({ kind: 'route', id, dir: null, tab: 'info' }, 'list')}
           onPlanFrom={onPlanFrom}
           onPlanTo={onPlanTo}
         />

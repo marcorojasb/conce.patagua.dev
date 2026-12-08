@@ -15,6 +15,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
+import { RouteBadge } from '@/components/route-badge';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
@@ -105,7 +106,7 @@ function PlannerPinSwatch() {
         fontSize="9"
         fontWeight="700"
         fill="#ffffff"
-        className="font-mono"
+        className="font-sans"
       >
         A
       </text>
@@ -243,7 +244,7 @@ function LineList({ routes, theme }: { routes: readonly Route[]; theme: Theme })
           <span className="flex w-6 shrink-0 items-center justify-center">
             <LineSwatch color={displayRouteColor(route.color, theme)} />
           </span>
-          <span className="w-12 shrink-0 font-mono text-[11px] text-muted-foreground">{routePillCode(route)}</span>
+          <RouteBadge code={routePillCode(route)} color={route.color} size="sm" className="min-w-12" />
           <span className="min-w-0 truncate">{routeShortName(route)}</span>
         </li>
       ))}

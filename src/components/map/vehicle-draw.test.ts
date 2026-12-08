@@ -205,7 +205,7 @@ interface Copy {
 
 /**
  * Contexto 2D de mentira (las pruebas corren en Node, sin canvas): cada método
- * es un no-op, measureText da 6,6 px por carácter (JetBrains Mono a 11 px) y
+ * es un no-op, measureText da 6,6 px por carácter (un ancho fijo, para medir) y
  * drawImage anota dónde se copió cada sprite.
  */
 function fakeContext(copies: Copy[] = []): CanvasRenderingContext2D {

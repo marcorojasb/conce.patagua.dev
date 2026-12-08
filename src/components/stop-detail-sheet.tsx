@@ -24,6 +24,7 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
+import { StopDetourNotice } from '@/components/service-notice';
 import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { AIRPORT } from '@/data/airport';
@@ -176,6 +177,8 @@ export function StopDetailSheet({
       contentClassName="space-y-6"
     >
       <AccessibilityBadges stop={stop} />
+
+      <StopDetourNotice stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
 
       {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}

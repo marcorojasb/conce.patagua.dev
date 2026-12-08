@@ -170,14 +170,14 @@ export function IssueNotice({ title, children }: { title: ReactNode; children: R
 /**
  * Código de servicio: la insignia del visor (RouteBadge). Biotrén e
  * interurbanos llevan su color de identidad, el mismo de su píldora en el
- * visor (route-identity.ts, sin cargar el GTFS); las urbanas quedan neutras,
- * con la misma forma.
+ * visor (route-identity.ts, sin cargar el GTFS); las urbanas quedan neutras
+ * (en gris, como la línea entera en la barra), con la misma letra.
  */
 export function ServiceCode({ children }: { children: ReactNode }) {
   const color = typeof children === 'string' ? curatedRouteColor(children) : null;
-  if (color && typeof children === 'string') return <RouteBadge code={children} color={color} />;
+  if (typeof children === 'string') return <RouteBadge code={children} color={color ?? ''} neutral={!color} />;
   return (
-    <span className="inline-flex min-w-[3.625rem] shrink-0 items-center justify-center rounded-md border border-transparent bg-muted px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-foreground">
+    <span className="inline-flex h-[30px] min-w-[3.75rem] shrink-0 items-center justify-center rounded-md border bg-muted px-1.5 font-condensed text-[22px] font-bold leading-none text-foreground">
       {children}
     </span>
   );

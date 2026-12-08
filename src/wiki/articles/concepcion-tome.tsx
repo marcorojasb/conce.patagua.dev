@@ -6,21 +6,7 @@
 //   - Allá: régimen (decreto MTT, operador, tarifa con polinomio, BusPay
 //     institucional, sanciones DTPR). Todo dato regulatorio aquí enlaza a esa ficha.
 
-import {
-  ArticleSummary,
-  CollapsibleSection,
-  DataTable,
-  FactStrip,
-  IssueNotice,
-  KeyValueList,
-  NewsPulse,
-  PendingBanner,
-  Section,
-  SourceLink,
-  Sources,
-  Timeline,
-  VerifiedBanner,
-} from './_components';
+import { ArticleSummary, CollapsibleSection, DataTable, FactStrip, IssueNotice, KeyValueList, NewsPulse, PendingBanner, Section, ServiceCode, SourceLink, Sources, Timeline, VerifiedBanner } from './_components';
 import { MapLink } from '@/wiki/map-link';
 
 const LINK = 'underline underline-offset-2';
@@ -67,9 +53,10 @@ export default function ConcepcionTome() {
             .
           </>,
           <>
-            El visor los dibuja desde el GTFS oficial: trazado, paraderos y
-            programa de salidas (a intervalo fijo, no un itinerario). Sin
-            llegadas en vivo.
+            El visor los dibuja con el GTFS de la app Transapp (trazado,
+            paraderos y horario de servicio, desde el 8-dic-2026) y la
+            frecuencia del programa de la DTPR (a intervalo fijo, no un
+            itinerario). Sin llegadas en vivo.
           </>,
           <>
             Tarifa vigente conocida: <strong>$780</strong> a Tomé y{' '}
@@ -186,9 +173,10 @@ export default function ConcepcionTome() {
           última, así que las cifras de la tabla son las que reparte el
           programa, no las reales. La prensa habla de una cada 3 a 4 min en la
           punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). El
-          visor muestra la frecuencia y la ventana en la ficha de cada
-          recorrido y lo usa en <strong>Micros en el mapa · Horario</strong>,
-          que estima dónde debería ir cada bus: no es GPS.
+          visor muestra su frecuencia en la ficha de cada recorrido, dentro de
+          la ventana de servicio que publica Transapp (desde el 8-dic-2026),
+          y la usa en <strong>Micros en el mapa · Horario</strong>, que estima
+          dónde debería ir cada bus: no es GPS.
         </p>
         <DataTable columns={['Servicio', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>
@@ -243,7 +231,7 @@ export default function ConcepcionTome() {
         </p>
         <DataTable columns={['Código', 'Origen, destino', 'Observaciones']}>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">401</td>
+            <td className="px-3 py-2"><ServiceCode>401</ServiceCode></td>
             <td className="px-3 py-2">Concepción (T. Manuel Rodríguez) ↔ Tomé Alto</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Troncal, ~64 paradas. Sale por Av. Chacabuco y vuelve por Av.
@@ -251,7 +239,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">401Y</td>
+            <td className="px-3 py-2"><ServiceCode>401Y</ServiceCode></td>
             <td className="px-3 py-2">Tomé (Bellavista) → Concepción</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Variante de punta de mañana; en el GTFS solo trae el sentido
@@ -259,7 +247,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">411</td>
+            <td className="px-3 py-2"><ServiceCode>411</ServiceCode></td>
             <td className="px-3 py-2">Concepción ↔ Dichato (vía Tomé)</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Extensión al balneario, con tarifa propia ($830 desde
@@ -267,7 +255,7 @@ export default function ConcepcionTome() {
             </td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-mono font-medium">421</td>
+            <td className="px-3 py-2"><ServiceCode>421</ServiceCode></td>
             <td className="px-3 py-2">Concepción ↔ Av. Estadio (Tomé urbano)</td>
             <td className="px-3 py-2 text-muted-foreground text-[12px]">
               Desde nov-2022, solo hora punta; no llega a Tomé Alto.

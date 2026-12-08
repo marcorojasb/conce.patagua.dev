@@ -11,7 +11,7 @@ import { routeTraceSource } from '@/data/bus-feeds';
 import { formatKm, routeDirections } from '@/components/route-detail/schedule-data';
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
-import { routeCodeKey, routeLineName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeCodeKey, routeLiveryName, routePillCode, routeShortName } from '@/lib/route-labels';
 import { pillRouteColor } from '@/lib/route-colors';
 import type { Route } from '@/types/transport';
 
@@ -51,7 +51,7 @@ export function routeShareCard(route: Route, now: Date): LineShareCard {
   if (drawn && drawn.km > 0) facts.push({ label: 'Largo', value: formatKm(drawn.km) });
   return {
     kind: 'linea',
-    line: { code: routePillCode(route), color: pillRouteColor(route.color, 'light'), name: routeLineName(route) },
+    line: { code: routePillCode(route), color: pillRouteColor(route.color, 'light'), livery: routeLiveryName(route) },
     name: routeShortName(route),
     directions: directions.slice(0, 2).map((d) => ({ code: d.code, headsign: d.destination })),
     path: path.length > 1 ? path : undefined,
@@ -81,11 +81,12 @@ export function routeLinkPreview(route: Route, now: Date): RouteLinkPreview {
   const full = routeShareCard(route, now);
   // La imagen no dibuja las cifras: si hay trazado, cita solo lo que muestra.
   const card = full.path ? { ...full, source: `${traceSource(route)}.` } : full;
-  // Como se conoce la línea: «Línea 24M/F San Remo · …» (el Biotrén ya lo dice delante).
+  // Como se conoce la línea, con el nombre que lleva pintado: «Línea 22 San Pedro · …» (el Biotrén ya lo dice delante).
+  const livery = card.line.livery?.join(' ');
   const title =
     route.type === 'biotren'
       ? `Biotrén ${card.line.code} · ${card.name}`
-      : `Línea ${card.line.code}${card.line.name ? ` ${card.line.name}` : ''} · ${card.name}`;
+      : `Línea ${card.line.code}${livery ? ` ${livery}` : ''} · ${card.name}`;
   const sameCode = card.directions.every((d) => d.code === card.line.code);
   const directions = sameCode
     ? card.directions.map((d, i) => `${i === 0 ? 'Hacia' : 'hacia'} ${d.headsign}`).join(' y ')

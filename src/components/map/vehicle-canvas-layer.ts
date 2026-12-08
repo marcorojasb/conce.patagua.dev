@@ -8,8 +8,9 @@
 // - Cada dibujo recorta por lat/lng antes de proyectar, ordena (atenuadas,
 //   viejas, normales, foco) y pinta en lotes según el zoom, con las formas y
 //   los colores del tema de map-paint.ts (setTheme redibuja).
-// - Las lengüetas (zoom ≥ 15) van en JetBrains Mono: al terminar de cargar la
-//   fuente se rehacen los sprites, que pudieron pintarse con la de respaldo.
+// - Las lengüetas (zoom ≥ 15) van en Roboto Condensed 700, la letra de la
+//   insignia: al terminar de cargar la fuente se rehacen los sprites, que
+//   pudieron pintarse con la de respaldo.
 // - No se redibuja mientras el mapa se arrastra o hace zoom: se guarda lo
 //   último y se dibuja al terminar: Leaflet vacía el canvas tras moveend,
 //   zoomend y viewreset y llama a _draw, que aquí dibuja las micros.
@@ -162,7 +163,7 @@ export class VehicleCanvasLayer extends L.Canvas {
           this.requestDraw();
         })
         .catch(() => {
-          // Sin la fuente, las lengüetas quedan con la monoespaciada del sistema.
+          // Sin la fuente, las lengüetas quedan con la letra de respaldo.
         });
     }
     return this;

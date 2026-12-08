@@ -1,8 +1,12 @@
+// Ficha de una terminal o estación intermodal: como la de un lugar, con los
+// paraderos y recorridos cerca (nearby-service.tsx). Las coordenadas, la red
+// y el ID de OSM se fueron de la ficha: el enlace «Ver en OSM» lleva a ellos.
+
 import { Crosshair, ExternalLink } from 'lucide-react';
 import { TerminalPictogram } from '@/components/brand/pictogram';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { NearbyService } from '@/components/nearby-service';
 import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
 import { WikiLinkButton } from '@/components/wiki-link';
 import type { TerminalDetailSheetProps } from '@/types/ui-contracts';
@@ -14,7 +18,15 @@ const TERMINAL_EYEBROW = (
   </>
 );
 
-export function TerminalDetailSheet({ chrome, terminal, onFocus, onPlanFrom, onPlanTo }: TerminalDetailSheetProps) {
+export function TerminalDetailSheet({
+  chrome,
+  terminal,
+  onFocus,
+  onSelectStop,
+  onSelectRoute,
+  onPlanFrom,
+  onPlanTo,
+}: TerminalDetailSheetProps) {
   // IDs del dataset son `osm-node-…` o `osm-way-…`; el deep-link OSM
   // debe respetar el tipo del elemento, no asumir siempre node.
   const osmElement = terminal.id.startsWith('osm-way-') ? 'way' : 'node';
@@ -25,11 +37,7 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus, onPlanFrom, onP
       chrome={chrome}
       title={terminal.name}
       eyebrow={TERMINAL_EYEBROW}
-      description={
-        <span className="font-mono text-xs">
-          {terminal.lat.toFixed(5)}, {terminal.lng.toFixed(5)}
-        </span>
-      }
+      description={terminal.operator ? `Operador: ${terminal.operator}` : undefined}
       actions={
         <div className={PLACE_ACTIONS_ROW}>
           <PlanHereButtons point={terminal} place="esta terminal" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
@@ -48,31 +56,7 @@ export function TerminalDetailSheet({ chrome, terminal, onFocus, onPlanFrom, onP
         </div>
       }
     >
-      <dl className="divide-y text-sm">
-        <Row label="Red">
-          {terminal.network ? (
-            <Badge variant="secondary" className="font-mono">{terminal.network}</Badge>
-          ) : (
-            <span className="text-muted-foreground">Sin dato</span>
-          )}
-        </Row>
-        <Row label="Operador">
-          <span className="text-foreground">{terminal.operator ?? 'No informado'}</span>
-        </Row>
-        <Row label="OSM ID">
-          <span className="font-mono text-[11px] text-muted-foreground">{terminal.osmId}</span>
-        </Row>
-      </dl>
-
+      <NearbyService point={terminal} onSelectStop={onSelectStop} onSelectRoute={onSelectRoute} />
     </FloatingInfoPanel>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="text-right text-sm">{children}</dd>
-    </div>
   );
 }

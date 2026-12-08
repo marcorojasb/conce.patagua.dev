@@ -140,7 +140,7 @@ export default function PlanoRedGranConcepcion() {
             camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el sur.
           </>,
           <>
-            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS oficial de la DTPR; la
+            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS de la app Transapp; la
             ubicación de cada lugar en el plano es un diseño propio.
           </>,
           <>
@@ -240,7 +240,7 @@ export default function PlanoRedGranConcepcion() {
                 {streetOf(c.edge) && <div className="text-[12px] text-muted-foreground">por {streetOf(c.edge)}</div>}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">{c.codes.length}</td>
-              <td className="px-3 py-2 font-mono text-[12px] leading-snug">{c.codes.join(' · ')}</td>
+              <td className="px-3 py-2 font-condensed text-[13px] font-bold leading-snug">{c.codes.join(' · ')}</td>
             </tr>
           ))}
         </DataTable>

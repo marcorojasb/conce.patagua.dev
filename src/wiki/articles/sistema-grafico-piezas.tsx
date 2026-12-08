@@ -41,7 +41,7 @@ const EXAMPLE_PATH = Array.from({ length: 48 }, (_, i) => {
 
 const EXAMPLE_LINE: LineShareCard = {
   kind: 'linea',
-  line: { code: 'EJ', color: '#6d28d9', name: 'Línea de ejemplo' },
+  line: { code: 'EJ', color: '#6d28d9', livery: ['Línea de', 'ejemplo'] },
   name: 'Recorrido de ejemplo',
   directions: [
     { code: 'EJ1', headsign: 'Terminal de ejemplo' },
@@ -56,7 +56,7 @@ const EXAMPLE_LINE: LineShareCard = {
     { label: 'Largo', value: '21,3 km' },
   ],
   link: 'conce.patagua.dev/?ruta=EJ',
-  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
+  source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
 };
 
 const EXAMPLE_NOTICE: NoticeShareCard = {
@@ -86,7 +86,7 @@ const EXAMPLE_STOP: StopShareCard = {
     { code: 'EJ8', color: '#be123c', ends: true },
   ],
   link: 'conce.patagua.dev/wiki/sistema-grafico-piezas',
-  source: 'datos de ejemplo. En una pieza real: GTFS de la DTPR y su fecha.',
+  source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
 };
 
 /** Muestras de los colores y trazos del mapa de la pieza. */
@@ -259,7 +259,8 @@ export default function SistemaGraficoPiezas() {
             negro según el fondo). El turquesa queda solo en el isotipo.
           </li>
           <li>
-            Usa Inter; para los códigos, JetBrains Mono, y para el nombre de la línea, Roboto Condensed. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
+            Usa Inter; para el código y el nombre de una línea, Roboto Condensed, la letra de la insignia, y para el
+            código de un paradero, JetBrains Mono. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
             {SHARE_WIDTH}: unos 11 px cuando un teléfono la muestra a 360 px de ancho.
           </li>
           <li>Corta con «…» el texto que no cabe; nunca lo achica. Un aviso largo se resume y lleva el enlace.</li>
@@ -292,9 +293,9 @@ export default function SistemaGraficoPiezas() {
           <ol className="ml-5 list-decimal space-y-1.5">
             <li>Arriba, el logotipo corto a color y «{SHARE_TAGLINE}».</li>
             <li>
-              El bloque de la línea: el código en mono a 120 px con el nombre de la línea debajo (Roboto
-              Condensed a 52 px, como en la insignia) y, a su lado, el nombre del recorrido, sobre el color de la
-              insignia del visor.
+              El bloque de la línea, sobre el color de la insignia del visor: arriba, la insignia «como en la micro»,
+              con el código en Roboto Condensed 700 a 120 px y a su lado el nombre de la línea en los renglones con
+              que va pintado (500, 52 px); debajo, el nombre del recorrido.
             </li>
             <li>Un renglón por sentido, con su insignia y «a Santa Juana»: la «a» en 400 y gris, el destino en 600.</li>
             <li>
@@ -332,9 +333,8 @@ export default function SistemaGraficoPiezas() {
         <ol className="ml-5 list-decimal space-y-1.5">
           <li>Arriba a la izquierda, el logotipo corto y «{SHARE_TAGLINE}».</li>
           <li>
-            Debajo, el bloque de la línea: el código en mono arriba con el nombre de la línea debajo, y el nombre del
-            recorrido abajo. Con el nombre de la línea, el código va a 72 px para que el del recorrido siga cabiendo en
-            dos renglones.
+            Debajo, el bloque de la línea: arriba la insignia «como en la micro» (el código a 96 px y el nombre de la
+            línea a su lado, a 40 px) y abajo el nombre del recorrido, en los renglones que quepan.
           </li>
           <li>
             A la derecha, el mapa casi cuadrado, con las mismas reglas de la pieza. Si con el trazado al centro el
