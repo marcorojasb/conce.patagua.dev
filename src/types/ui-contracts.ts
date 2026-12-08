@@ -124,8 +124,16 @@ export interface FloatingInfoPanelProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
-  /** Íconos secundarios (wiki, reportar) arriba a la derecha, antes de la "×"; se ocultan con la hoja asomada. */
+  /**
+   * Íconos secundarios (favorito, Compartir, wiki, Reportar) arriba a la derecha,
+   * antes de la "×"; se ocultan con la hoja asomada. Usan `SHEET_TOOL`.
+   */
   headerTools?: ReactNode;
+  /**
+   * Qué hay en la primera línea del eyebrow: texto (16 px, por defecto) o la
+   * insignia de una línea (30 px). Los íconos se centran en esa línea.
+   */
+  eyebrowLine?: 'text' | 'badge';
   children: ReactNode;
   className?: string;
   contentClassName?: string;

@@ -740,7 +740,10 @@ export default function SistemaGraficoInterfaz() {
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>
             Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
-            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar.
+            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar. Todos
+            miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
+            otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
+            el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
           </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>

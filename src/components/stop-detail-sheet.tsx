@@ -11,6 +11,7 @@ import {
 import type { StopShareCard } from '@/brand/share-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { SHEET_TOOL } from '@/components/sheet-context';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
 import { stopCode } from '@/lib/stop-lines';
@@ -148,7 +149,7 @@ export function StopDetailSheet({
               type="button"
               size="icon"
               variant="ghost"
-              className="text-muted-foreground hover:text-foreground"
+              className={SHEET_TOOL}
               title="Compartir: enlace o imagen para redes"
               onClick={() => setShareCard(stopShareCard(stop, routes, isBiotrenStation))}
               data-stop-share

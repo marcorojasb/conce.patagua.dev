@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SHEET_TOOL } from '@/components/sheet-context';
 import {
   getFavorites,
   subscribeFavorites,
@@ -30,8 +31,8 @@ export function FavoriteButton(props: Props) {
       type="button"
       size="icon"
       variant="ghost"
-      // 44 px con el dedo.
-      className={cn('coarse:size-11', saved ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
+      // Del mismo tamaño que los demás íconos de la cabecera; guardada, en el color del texto.
+      className={cn(SHEET_TOOL, saved && 'text-foreground')}
       aria-label={label}
       title={saved ? 'Quitar de favoritos (en este equipo)' : 'Guardar en favoritos (en este equipo)'}
       onClick={() => (props.line != null ? toggleFavoriteLine(props.line) : toggleFavoriteStop(props.stop))}
