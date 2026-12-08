@@ -14,7 +14,6 @@ import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
-import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -610,13 +609,13 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Atributos de la micro"
-            rule="Junto al destino de una llegada en vivo, nunca en una estimación. Cada uno lleva su nombre para lectores de pantalla."
+            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Cada uno lleva su nombre para lectores de pantalla."
           >
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-              <ToDestination destination="Higueras" /> <AccessSymbol />
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <AccessSymbol /> 4 min
             </span>
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-              <ToDestination destination="Lirquén" /> <ElectricSymbol />
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <ElectricSymbol /> llegando
             </span>
           </Specimen>
 
@@ -665,7 +664,7 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <List>
-              <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="ida · a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
+              <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
               <LineRow code="30Q" color="#0d7215" destination="Higueras" detail={<StatusChip tone="estimate">estimado, sin GPS</StatusChip>} arrival={{ minutes: 6, live: false }} />
             </List>
           </Specimen>

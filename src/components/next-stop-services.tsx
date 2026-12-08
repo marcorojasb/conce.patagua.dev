@@ -88,24 +88,9 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
                 destination={service.destination}
                 livery={route ? routeLiveryName(route) : undefined}
                 detail={nextServiceDetail(service) || undefined}
-                trailing={
-                  <div className="shrink-0 text-right">
-                    {projected ? (
-                      <>
-                        {/* Cada cuánto pasa, no cuánto falta: «cada ~5 min» no se lee como una espera. */}
-                        <div className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</div>
-                      </>
-                    ) : (
-                      <>
-                        <PassClock service={service} />
-                        <div className="text-[11px] tabular-nums text-muted-foreground">
-                          {/* Pasada la medianoche y a más de una hora, la primera de mañana. */}
-                          {service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil)}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                }
+                // Dentro de una ventana, cada cuánto pasa y no cuánto falta: «cada ~5 min» no se lee como una espera.
+                time={projected ? <span className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</span> : <PassClock service={service} />}
+                timeNote={projected ? undefined : passWait(service)}
               />
             );
           })}
@@ -138,11 +123,16 @@ export function NextStopServicesBlock({ stopId, routes, windows, now }: Props) {
 /** La hora de la fila; la que calcula el visor, con «aprox.» en gris delante. */
 function PassClock({ service }: { service: NextStopService }) {
   return (
-    <div className="text-sm font-semibold tabular-nums">
+    <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
       {isApproxPass(service) && <span className="text-[12px] font-normal text-muted-foreground">aprox. </span>}
       {formatServiceClock(service.scheduledMin)}
-    </div>
+    </span>
   );
+}
+
+/** Bajo la hora: cuánto falta o, pasada la medianoche y a más de una hora, que es la primera de mañana. */
+function passWait(service: NextStopService): string {
+  return service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana' : formatWait(service.minutesUntil);
 }
 
 // De noche un paradero grande tiene más de 40 últimas: se ven las más
@@ -182,12 +172,8 @@ function LastServicesSection({
                 destination={service.destination}
                 livery={route ? routeLiveryName(route) : undefined}
                 detail={lastServiceDetail(service) || undefined}
-                trailing={
-                  <div className="shrink-0 text-right">
-                    <PassClock service={service} />
-                    <div className="text-[11px] tabular-nums text-muted-foreground">{formatWait(service.minutesUntil)}</div>
-                  </div>
-                }
+                time={<PassClock service={service} />}
+                timeNote={formatWait(service.minutesUntil)}
               />
             );
           })}

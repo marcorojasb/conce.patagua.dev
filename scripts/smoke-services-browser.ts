@@ -501,8 +501,9 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
       fail('The GPS en vivo view mixes in the schedule.');
     }
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
-    // «a» y el destino con mayúscula: no «a 211 m».
-    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*patente PRUE20[\s\S]*1 min/u, 'live arrivals block');
+    // «a» y el destino con mayúscula: no «a 211 m». La hora va en el renglón
+    // del destino y la patente debajo (fila con hora, line-row.tsx).
+    await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba \p{Lu}[\s\S]*\b1 min[\s\S]*patente PRUE20/u, 'live arrivals block');
     await noDisclaimer('GPS en vivo');
     // Una fila por línea y sentido: la próxima y, debajo de sus minutos, las que siguen.
     const liveRows = page.locator('[data-live-state="live"] li[data-realtime]');
