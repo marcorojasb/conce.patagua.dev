@@ -15,10 +15,14 @@ import {
   formatKm,
   formatProgramHeadway,
   formatRange,
+  formatWindows,
   groupOfDay,
+  mergeWindows,
+  NO_FREQUENCY_SENTENCE,
   nowStatus,
   PATTERNS_BY_ROUTE,
   stopsNoun,
+  windowsOfDay,
   type DirectionView,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
@@ -26,6 +30,7 @@ import type { ScheduleState } from '@/components/route-detail/use-route-schedule
 import { knownFleetOfRoute } from '@/data/fleets';
 import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
+import { formatServiceClock } from '@/lib/stop-services';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
 import { routeLiveryName } from '@/lib/route-labels';
@@ -88,6 +93,8 @@ export function InfoTab({
           </div>
         ) : data ? (
           <TodayCards route={route} data={data} holidayToday={holidayToday} now={now} routeCard={routeCard} />
+        ) : directions.some((direction) => direction.serviceWindows) ? (
+          <NoFrequencyCards route={route} directions={directions} now={now} routeCard={routeCard} />
         ) : (
           <div className="space-y-2">
             <Notice icon={<Info />}>
@@ -109,11 +116,21 @@ export function InfoTab({
               const daySchedules = data?.byDirection.get(direction.key);
               const day = daySchedules ? summarizeDay(daySchedules, today) : null;
               const range = day ? formatRange(day.first, day.last) : null;
+              // Sin frecuencia: a qué horas sale hoy, según Transapp.
+              const windows = direction.serviceWindows ? formatWindows(direction.serviceWindows[today]) : null;
               const details = [
                 direction.origin ? `desde ${direction.origin}` : null,
                 `${direction.stops.length} ${stopsNoun(route, direction.stops.length)}`,
                 formatKm(direction.km),
-                data ? (range ? `hoy ${range}` : 'hoy sin salidas') : null,
+                direction.serviceWindows
+                  ? windows
+                    ? `sale hoy ${windows}`
+                    : 'hoy sin servicio'
+                  : data
+                    ? range
+                      ? `hoy ${range}`
+                      : 'hoy sin salidas'
+                    : null,
               ].filter(Boolean);
               const active = direction.key === activeKey;
               return (
@@ -153,6 +170,64 @@ export function InfoTab({
       <FareCard route={route} now={now} onShowRecharge={onShowRecharge} />
 
       <AboutData route={route} schedule={schedule} now={now} />
+    </div>
+  );
+}
+
+/**
+ * Línea sin frecuencia (nueva de 2026): a qué horas sale de su cabecera según
+ * Transapp y si anda ahora, sin salidas ni frecuencia inventadas.
+ */
+function NoFrequencyCards({
+  route,
+  directions,
+  now,
+  routeCard,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  now: Date;
+  routeCard: ReactNode;
+}) {
+  const { day, minutes } = chileClock(now);
+  // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas.
+  const windows = mergeWindows(windowsOfDay(directions, day));
+  const first = windows[0]?.[0] ?? null;
+  const last = windows[windows.length - 1]?.[1] ?? null;
+  // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
+  const gaps = windows.slice(1).map(([start], i) => `${formatServiceClock(windows[i][1])} a ${formatServiceClock(start)}`);
+  // Operando ahora: lo mismo que la barra lateral (salidas más el viaje estimado).
+  const operatingNow = isRouteOperatingAt(route, now);
+  const current = windows.find(([start, end]) => start <= minutes && minutes <= end);
+  const nextStart = windows.find(([start]) => start > minutes)?.[0];
+  let status: { value: string; detail: string };
+  if (operatingNow && current) status = { value: 'En servicio', detail: `sale hasta las ${formatServiceClock(current[1])}` };
+  else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
+  else status = { value: 'Sin servicio', detail: nextStart !== undefined ? `vuelve ${formatServiceClock(nextStart)}` : 'sin más salidas hoy' };
+  return (
+    <div className="space-y-2" data-no-frequency>
+      <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile
+          label="Horario"
+          value={formatRange(first, last) ?? 'Sin servicio'}
+          detail={
+            first === null ? 'no sale hoy' : gaps.length > 0 ? `sin salidas de ${gaps.join(' y de ')}` : 'salidas desde la cabecera'
+          }
+        />
+        <StatTile label="Frecuencia" value="Sin dato" detail="no está en el programa" />
+        <StatTile
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <StatusDot on={operatingNow} label={operatingNow ? 'Operando ahora' : 'Fuera de horario ahora'} />
+              Ahora
+            </span>
+          }
+          value={status.value}
+          detail={status.detail}
+        />
+        {routeCard}
+      </div>
     </div>
   );
 }

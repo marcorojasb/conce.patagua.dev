@@ -51,6 +51,8 @@ export interface RouteDirection {
   destination?: string;
   path: LatLngTuple[];
   stops: Stop[];
+  /** Ventanas de salida de un sentido sin frecuencia (ver BusRouteDirection). */
+  serviceWindows?: ServiceSpans;
 }
 
 /**
@@ -231,6 +233,12 @@ export interface BusRouteDirection {
   path: LatLngTuple[];
   /** Paraderos del sentido, en orden (los del GTFS de Transapp). */
   stopIds: string[];
+  /**
+   * Solo en los sentidos sin programa de la DTPR (las líneas nuevas de 2026):
+   * a qué horas sale de su cabecera cada día (0 = lunes), del GTFS de
+   * Transapp. No dice cada cuánto: el visor no les inventa salidas.
+   */
+  serviceWindows?: ServiceSpans;
 }
 
 export type PoiCategory = 'hospital' | 'university' | 'college' | 'mall';

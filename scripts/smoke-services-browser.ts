@@ -1505,6 +1505,26 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
 // Nombres de la ficha: cada sentido de «Ambos» dice qué cuenta (sin cortar el
 // destino), ninguna región se llama como el grupo «Sentido», el tablero se
 // llama como su título y el día se dice una vez.
+// Las líneas nuevas de 2026 no estaban en el programa de la DTPR: la ficha dice
+// a qué horas salen (Transapp) y que no se sabe cada cuánto, sin salidas ni
+// frecuencia inventadas. La 20NF sale solo en días hábiles, en horas punta.
+step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin salidas inventadas', () =>
+  withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /línea nueva de 2026/, '20NF says it is new and has no frequency');
+    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
+    await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
+    const info = await sheet.innerText();
+    if (/no tiene horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    if (/próxima|cada \d+ min/.test(info)) fail(`20NF shows a departure or a frequency: ${info}`);
+    await page.getByRole('tab', { name: UI.tabSchedule }).click();
+    const hours = sheet.locator('section[aria-label="Horario de servicio"]');
+    await visible(hours, '20NF service hours by day type');
+    const text = (await hours.innerText()).replace(/\s+/g, ' ');
+    if (!/Lun–Vie hoy 06:00/.test(text) || !/Sáb sin servicio/.test(text)) fail(`20NF service hours by day: ${text}`);
+  }),
+);
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -4212,7 +4232,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S23 (S14d festivo), wiki W1–W2, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D4, polish U1–U6, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W2, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

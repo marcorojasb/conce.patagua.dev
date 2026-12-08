@@ -87,6 +87,7 @@ import type {
   Paradero,
   RouteSchedule,
   ScheduledTrip,
+  ServiceSpans,
 } from '../src/types/transport.ts';
 
 const SCRIPT = 'scripts/sync-gtfs-official.ts';
@@ -730,10 +731,12 @@ for (const line of lines) {
     const ratio = program && programLength ? length / programLength : 1;
     const estimate = Math.round(length / programSpeedMPerMin);
     const schedule = emptySchedule();
+    const windowsByDay: ServiceSpans = [[], [], [], [], [], [], []];
     for (let day = 0; day < 7; day++) {
       const row = rows.find((r) => r.dayType === DAY_TYPE_OF_DAY[day]);
       if (!row) continue;
       const windows = serviceWindows(row.schedule);
+      windowsByDay[day] = windows;
       const fallback = program ? PROGRAM_FALLBACK_DAYS[day].find((d) => program[d].length > 0) : undefined;
       if (!program || fallback === undefined) {
         for (const [start, end] of windows) spanDays[day].push([start, end - start + estimate]);
@@ -746,7 +749,11 @@ for (const line of lines) {
       spanDays[day].push(...schedule[day]);
     }
     if (schedule.some((day) => day.length > 0)) directionSchedules.set(key, schedule);
-    else directionsWithoutProgram.push(`${line.route.ref} ${direction.variant ?? direction.directionId}`);
+    else {
+      directionsWithoutProgram.push(`${line.route.ref} ${direction.variant ?? direction.directionId}`);
+      // Sin programa: la ficha dice a qué horas sale, sin inventarle salidas.
+      direction.serviceWindows = windowsByDay;
+    }
   }
   const route: GeneratedBusRoute = { ...line.route, directions: line.directions.map(({ direction }) => direction) };
   if (spanDays.some((trips) => trips.length > 0)) route.serviceSpans = serviceSpansFromTrips(spanDays);
