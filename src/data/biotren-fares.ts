@@ -7,7 +7,8 @@
 //   (comunicado del 30-dic-2025, reproducido por Diario Concepción).
 // - Resto de los pares (adulto, estudiante y persona mayor): la matriz que
 //   publica mibiotren.cl, un sitio no oficial; calza con la tabla de EFE en
-//   los nueve pares con Concepción. Falta cotejarla con la calculadora de efe.cl.
+//   los nueve pares con Concepción y en Hualqui–Coronel ($970), cotejado en la
+//   calculadora de efe.cl el 8-dic-2026. Falta cotejar el resto.
 // - Dentro de una misma zona solo se conoce Concepción ↔ Lorenzo Arenas
 //   ($420 adulto, tabla de EFE); los demás pares de una misma zona no están
 //   publicados y el visor no los inventa.

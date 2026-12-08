@@ -326,8 +326,9 @@ export default function Biotren() {
           <strong>Por confirmar:</strong> los pares de zonas sin Concepción
           (por ejemplo, Chiguayante–Talcahuano) salen de la matriz de
           mibiotren.cl, un sitio no oficial; calza con la tabla de EFE en los
-          nueve pares con Concepción, pero falta cotejarla con la calculadora
-          de EFE. Tampoco se sabe el pasaje dentro de una misma zona (salvo
+          nueve pares con Concepción y con la calculadora de EFE en
+          Hualqui–Coronel ($970, revisado el 8-dic-2026), pero falta cotejar
+          el resto. Tampoco se sabe el pasaje dentro de una misma zona (salvo
           Concepción–Lorenzo Arenas, $420 adulto): el visor lo deja «sin
           dato». Cierre: cuadro tarifario en estación o PDF de EFE Sur.
         </PendingBanner>
