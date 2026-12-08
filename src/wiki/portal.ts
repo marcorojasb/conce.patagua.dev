@@ -58,6 +58,7 @@ export const DID_YOU_KNOW: readonly DidYouKnow[] = [
     text: '… que el visor no sabe por GPS dónde va cada tren del [Biotrén]: lo calcula con el itinerario oficial de EFE?',
     slug: 'biotren',
   },
+  { text: '… que en el [Biotrén] las bicicletas comunes suben solo los domingos y las plegables, todos los días?', slug: 'biotren' },
   {
     text: '… que ninguno de los siete [buses rurales subsidiados] de la provincia está en el GTFS oficial?',
     slug: 'servicios-rurales-subsidiados',

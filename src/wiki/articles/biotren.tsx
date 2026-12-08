@@ -31,9 +31,9 @@ export default function Biotren() {
         <strong>Verificado parcialmente con fuentes primarias.</strong>{' '}
         Estaciones, trazado, operador, tarifas Z1-Z10 desde 2-ene-2026 ($420-$850
         adulto) e itinerarios EFE desde el 15-jul-2026.{' '}
-        <strong>Pendientes</strong>: demanda diaria, monto del subsidio MTT,
-        la tarifa de Z5 e integración tarifaria con BusPay (sin
-        anuncio al 25-nov-2026).
+        <strong>Pendientes</strong>: demanda diaria por línea, monto del
+        subsidio MTT e integración tarifaria con BusPay (sin anuncio al
+        25-nov-2026).
       </VerifiedBanner>
 
       <FactStrip
@@ -84,6 +84,16 @@ export default function Biotren() {
       <NewsPulse
         items={[
           {
+            date: '23-nov-2026',
+            title: 'Estudio sobre llevar bicicletas en el Biotrén',
+            detail:
+              'La iniciativa CLETS del Ministerio del Medio Ambiente encuesta en noviembre a unas 900 personas en estaciones y ciclovías, y mide flujos en 30 puntos de ocho comunas. Hoy las bicicletas comunes suben solo los domingos.',
+            source: {
+              href: 'https://sabes.cl/2026/11/23/el-biotren-deberia-aceptar-bicicletas-estudio-para-evaluar-su-integracion-se-aplicara-durante-noviembre/',
+              label: 'Sabes · 23-nov-2026',
+            },
+          },
+          {
             date: '20-oct-2026',
             title: 'Extensión a Penco y Lirquén: estudios, obras desde 2032 y servicio en 2034',
             detail:
@@ -104,13 +114,13 @@ export default function Biotren() {
             },
           },
           {
-            date: '7-abr-2026',
-            title: '10 trenes nuevos CRRC Sifang: la mayoría para Concepción-Coronel',
+            date: '20-may-2026',
+            title: 'Los dos primeros trenes CRRC Sifang empiezan a llevar pasajeros',
             detail:
-              'Cada tren llevaría 717 pasajeros (222 sentados). El subsecretario Martín Mackenna dijo que duplicará la capacidad hacia 2028; las dos primeras unidades llegarían a fines de abril para pruebas. Sin fecha de servicio.',
+              'Son 2 de los 10 trenes nuevos (717 pasajeros cada uno, la mayoría para Concepción-Coronel) y reemplazan a los antiguos UT‑440. EFE apunta a trenes dobles en punta hacia 2028, lo que obliga a alargar las estaciones.',
             source: {
-              href: 'https://www.meganoticias.cl/nacional/518866-nuevos-trenes-efe-para-el-servicio-de-concepcion-y-coronel-07-04-2026.html',
-              label: 'Meganoticias · 7-abr-2026',
+              href: 'https://www.24horas.cl/regiones/zona-centro/biobio/biotren-dice-adios-a-los-antiguos-trenes-ut-440-por-nuevos-convoyes-chinos',
+              label: '24horas · 20-may-2026',
             },
           },
         ]}
@@ -192,11 +202,18 @@ export default function Biotren() {
             ['Línea 2', <><strong>Coronel ↔ Concepción</strong> · ramal del carbón · 14 estaciones. <MapLink route="L2">Ver L2 →</MapLink></>],
             ['Operador', 'EFE Trenes Metropolitanos S.A. (EFE Sur; antes FESUR, 1995; reorganizada en 2017), con subsidio operacional.'],
             ['Tiempo real', 'App "EFE Trenes" y avisos en estaciones. EFE advierte en su página de tarifas (revisada el 25-nov-2026) que los tiempos de viaje están más largos que lo usual por ajustes operacionales.'],
+            ['Bicicletas', 'Las plegables suben todos los días; las comunes, solo los domingos. Biobici, el préstamo gratuito de bicicletas en estaciones que FESUR daba desde 2009, no aparece en el sitio actual de EFE y el de FESUR ya no existe: no hay fuente que diga si sigue.'],
           ]}
         />
         <Sources>
-          <SourceLink href="https://www.efetrenes.cl/biotren">
-            EFE Trenes · sitio oficial Biotrén
+          <SourceLink href="https://www.efe.cl/">
+            EFE · sitio oficial
+          </SourceLink>
+          <SourceLink href="https://sabes.cl/2026/11/23/el-biotren-deberia-aceptar-bicicletas-estudio-para-evaluar-su-integracion-se-aplicara-durante-noviembre/">
+            Sabes · 23-nov-2026, bicicletas a bordo y estudio de integración
+          </SourceLink>
+          <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2016/06/06/biotren-extiende-a-coronel-su-servicio-de-prestamo-gratuito-de-bicicletas.shtml">
+            BioBioChile · 6-jun-2016, Biobici llega a Coronel
           </SourceLink>
           <SourceLink href="https://es.wikipedia.org/wiki/Biotr%C3%A9n">
             Wikipedia · Biotrén
@@ -211,17 +228,20 @@ export default function Biotren() {
           energía e IPC no aplicado en pandemia. Al 25-nov-2026 no
           hay un reajuste posterior publicado.
         </p>
-        <DataTable fitsPhone columns={['Zona', 'Estaciones (extracto)', { label: 'Adulto', numeric: true }]} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-2">
+        <p className="text-[13px] text-muted-foreground">
+          Pasaje adulto entre Concepción y cada zona.
+        </p>
+        <DataTable fitsPhone columns={['Zona', 'Estaciones', { label: 'Adulto', numeric: true }]} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-2">
           <tr><td className="font-mono">Z1</td><td>Hualqui (terminal sur L1)</td><td className="text-right tabular-nums">$550</td></tr>
           <tr><td className="font-mono">Z2</td><td>La Leonera, Manquimávida, Pedro Medina, Chiguayante</td><td className="text-right tabular-nums">$510</td></tr>
-          <tr><td className="font-mono">Z3</td><td>Concepción, Lorenzo Arenas</td><td className="text-right tabular-nums">$420</td></tr>
+          <tr><td className="font-mono">Z3</td><td>Lorenzo Arenas</td><td className="text-right tabular-nums">$420</td></tr>
           <tr><td className="font-mono">Z4</td><td>UTFSM, Los Cóndores, Higueras</td><td className="text-right tabular-nums">$500</td></tr>
-          <tr><td className="font-mono">Z5</td><td>El Arenal, Mercado de Talcahuano</td><td className="text-right text-muted-foreground">por confirmar</td></tr>
-          <tr><td className="font-mono">Z6</td><td>Juan Pablo II, Diagonal Bío-Bío (L2)</td><td className="text-right tabular-nums">$570</td></tr>
-          <tr><td className="font-mono">Z7</td><td>Alborada, Costa Mar (L2)</td><td className="text-right tabular-nums">$570</td></tr>
-          <tr><td className="font-mono">Z8</td><td>El Parque, Lomas Coloradas (L2)</td><td className="text-right tabular-nums">$570</td></tr>
-          <tr><td className="font-mono">Z9</td><td>Cardenal Raúl Silva Henríquez (L2)</td><td className="text-right tabular-nums">$570</td></tr>
-          <tr><td className="font-mono">Z10</td><td>Coronel, Laguna Quiñenco, Cristo Redentor, Huinca, Los Canelos, Hito Galvarino (L2)</td><td className="text-right tabular-nums">$850</td></tr>
+          <tr><td className="font-mono">Z5</td><td>El Arenal, Mercado de Talcahuano</td><td className="text-right tabular-nums">$540</td></tr>
+          <tr><td className="font-mono">Z6</td><td>Juan Pablo II, Diagonal Bío-Bío, Alborada (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z7</td><td>Costa Mar, El Parque, Lomas Coloradas, Cardenal Raúl Silva Henríquez (L2)</td><td className="text-right tabular-nums">$570</td></tr>
+          <tr><td className="font-mono">Z8</td><td>Hito Galvarino, Los Canelos (L2)</td><td className="text-right tabular-nums">$850</td></tr>
+          <tr><td className="font-mono">Z9</td><td>Huinca, Cristo Redentor (L2)</td><td className="text-right tabular-nums">$850</td></tr>
+          <tr><td className="font-mono">Z10</td><td>Laguna Quiñenco, Coronel (L2)</td><td className="text-right tabular-nums">$850</td></tr>
         </DataTable>
         <KeyValueList
           items={[
@@ -246,7 +266,7 @@ export default function Biotren() {
             EFE Trenes · 30-dic-2025, Nueva estructura tarifaria Biotrén vigente 2-ene-2026
           </SourceLink>
           <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2025/12/30/efe-sur-anuncia-alza-en-la-tarifa-del-biotren-para-2026-revisa-a-cuanto-subira-el-pasaje.shtml">
-            BioBioChile · 30-dic-2025, Alza promedio $60 (Hualqui $500→$550; Coronel $780→$850)
+            BioBioChile · 30-dic-2025, tarifa de cada zona hacia Concepción (Hualqui $500→$550; Coronel $780→$850)
           </SourceLink>
           <SourceLink href="https://www.efe.cl/nuestros-servicios/biotren/tarifas-del-servicio/">
             EFE Trenes · Tarifas del servicio Biotrén (calculadora)
@@ -256,11 +276,10 @@ export default function Biotren() {
           </SourceLink>
         </Sources>
         <PendingBanner>
-          <strong>Por confirmar:</strong> la tarifa de Z5 y la asignación
-          exacta de estaciones a zona. BioBioChile cita $850 hacia Concepción
-          desde Hito, Los Canelos, Huinca, Cristo, Laguna Quiñenco y Coronel, y
-          $570 desde JP II, Diagonal Bío-Bío, Alborada, Costa Mar, El Parque,
-          Lomas Coloradas y CRSH. Cierre: cuadro tarifario en estación o PDF de EFE Sur.
+          <strong>Por confirmar:</strong> el pasaje entre dos estaciones
+          cuando ninguna es Concepción (por ejemplo, Chiguayante–Talcahuano).
+          La calculadora de EFE lo da tramo por tramo. Cierre: cuadro
+          tarifario en estación o PDF de EFE Sur.
         </PendingBanner>
       </Section>
 
@@ -269,7 +288,8 @@ export default function Biotren() {
           Estaciones de OSM (<code>railway=station</code> o <code>halt</code>{' '}
           con <code>operator~EFE</code>) en{' '}
           <code className="font-mono">src/data/biotren.generated.ts</code>; los códigos
-          EFE (<code>HQ</code>, <code>CC</code>, <code>TH</code>) vienen de efetrenes.cl.
+          EFE (<code>HQ</code>, <code>CC</code>, <code>TH</code>) se tomaron del antiguo
+          sitio efetrenes.cl, que ya no existe.
         </p>
         <DataTable fitsPhone columns={['Línea', 'Estación', 'Código EFE', 'Visor']} bodyClassName="divide-y align-top text-[12px] [&_td]:px-3 [&_td]:py-1.5">
           <tr><td>L1</td><td>Hualqui (terminal sur)</td><td className="font-mono">HQ</td><td><MapLink stop="osm-4455930417">→</MapLink></td></tr>
@@ -310,8 +330,8 @@ export default function Biotren() {
           <SourceLink href="https://www.openstreetmap.org/node/310000768">
             OSM node 310000768 · Estación Concepción
           </SourceLink>
-          <SourceLink href="https://www.efetrenes.cl/biotren">
-            EFE Trenes · servicio Biotrén (orden de estaciones y códigos EFE)
+          <SourceLink href="https://www.efe.cl/">
+            EFE · sitio oficial (orden de estaciones)
           </SourceLink>
         </Sources>
       </CollapsibleSection>
@@ -320,20 +340,29 @@ export default function Biotren() {
         <KeyValueList
           items={[
             ['Flota actual', 'Xtrapolis (Alstom Brasil), 3 coches articulados, y ABe históricas de apoyo. 3 kV DC por catenaria.'],
-            ['Flota nueva', '10 trenes CRRC Sifang de 717 pasajeros, la mayoría para L2; sin fecha de servicio (ver novedades).'],
+            ['Flota nueva', '10 trenes CRRC Sifang de 717 pasajeros, la mayoría para L2. Los dos primeros llevan pasajeros desde el 20-may-2026 y reemplazan a los UT‑440.'],
             ['Vía', 'Ancho ibérico 1.676 mm; doble vía en el tramo urbano.'],
             ['Subsidio', 'EFE recibe aportes por Ley de Presupuestos anual (no por la Ley 20.378). Monto pendiente.'],
+            ['Pasajeros', '11 millones de viajes en 2025 en los servicios de EFE Sur en el Biobío; la L2 pasa del millón al mes desde que abrió el puente nuevo. En 2024 el Biotrén llevó 46.008 pasajeros en un día hábil promedio, con 118 servicios al día. Récord diario: 47.390 el 17-abr-2023.'],
           ]}
         />
         <PendingBanner>
-          <strong>Pendiente:</strong> demanda diaria 2025-2026 (pre-pandemia
-          ~25.000 pax/día según prensa; sin cifra pública posterior),
+          <strong>Pendiente:</strong> demanda por línea y de 2026,
           capacidad de los Xtrapolis y estadísticas de accidentes en pasos a
           nivel.
         </PendingBanner>
         <Sources>
-          <SourceLink href="https://www.efetrenes.cl/">
-            EFE Trenes · estructura corporativa
+          <SourceLink href="https://www.24horas.cl/regiones/zona-centro/biobio/biotren-dice-adios-a-los-antiguos-trenes-ut-440-por-nuevos-convoyes-chinos">
+            24horas · 20-may-2026, primeros trenes CRRC con pasajeros
+          </SourceLink>
+          <SourceLink href="https://www.df.cl/regiones/biobio/empresas/efe-sur-consolida-plan-maestro-en-el-biobio-y-cierra-el-ano-con-record-de">
+            Diario Financiero · 31-dic-2025, balance 2025 de EFE Sur
+          </SourceLink>
+          <SourceLink href="https://eldesconcierto.cl/2024/12/20/tren-al-sur-viajes-en-ferrocarriles-registran-peak-historico-alcanzando-los-11-millones-en-el-ano">
+            El Desconcierto · 20-dic-2024, promedio en día hábil 2024
+          </SourceLink>
+          <SourceLink href="https://g5noticias.cl/2023/04/21/biotren-anota-record-de-pasajeros-transportados-y-advierte-que-operacion-esta-a-plena-capacidad/">
+            G5 Noticias · 21-abr-2023, récord diario
           </SourceLink>
         </Sources>
       </Section>
@@ -348,7 +377,11 @@ export default function Biotren() {
           </IssueNotice>
           <IssueNotice title="Pasos a nivel sin segregar">
             Lorenzo Arenas, Los Cóndores y Lomas Coloradas tienen accidentes
-            recurrentes; los desniveles requieren inversión del MOP.
+            recurrentes; los desniveles requieren inversión del MOP. En su
+            balance de 2025, EFE Sur informó una central de monitoreo nueva,
+            con 86 cámaras que leen patentes, que registra en promedio 125
+            infracciones al mes en los puntos críticos (Diario Financiero,
+            31-dic-2025).
           </IssueNotice>
           <IssueNotice title="Sin integración con buses">
             Bus + tren paga dos veces; el perímetro inicial de BusPay no
@@ -455,8 +488,8 @@ export default function Biotren() {
           </li>
         </ul>
         <p className="text-[13px]">
-          <strong>Datos pendientes:</strong> tarifa Z5;
-          demanda diaria por línea; fechas de inauguración L1 (1999 vs 2005)
+          <strong>Datos pendientes:</strong> pasaje entre estaciones fuera de
+          Concepción; demanda diaria por línea; si sigue Biobici; fechas de inauguración L1 (1999 vs 2005)
           y L2 (2009); subsidio MTT anual; capacidad de los Xtrapolis;
           accidentalidad en pasos a nivel; integración con BusPay. Cierre:
           Ley de Transparencia a EFE y SUBTRANS Biobío, cuadro tarifario en
