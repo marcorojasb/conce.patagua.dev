@@ -13,6 +13,7 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
+import { biotrenFare, type BiotrenFare } from '@/lib/biotren-fares';
 import { URBAN_FARES, formatClp, routeFare, type Fare } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
@@ -118,7 +119,7 @@ export function PlannerPanel({
                   <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
                 )}
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                  Pasaje adulto de una micro. En las urbanas, estudiante con TNE{' '}
+                  Pasaje adulto de cada viaje. En las micros urbanas, estudiante con TNE{' '}
                   {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
                   {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo: si combinas, pagas cada una.
                 </p>
@@ -198,6 +199,9 @@ function TripRow({
   const passId = useId();
   const { route } = trip;
   const fare = routeFare(route, phase);
+  // Biotrén: el pasaje del tramo (zona de subida y de bajada); si no se sabe, el rango de la red.
+  const pair = route.type === 'biotren' ? biotrenFare(trip.board.id, trip.alight.id) : null;
+  const value = pair ? formatClp(pair.adult) : fare.value;
   return (
     <li data-planner-match={route.id} data-planner-direction={trip.directionKey} className="col-span-full grid grid-cols-subgrid">
       {/* Toda la fila abre el pase; ir a la ficha del recorrido es una acción del pase. */}
@@ -226,9 +230,9 @@ function TripRow({
           trailing={
             <>
               {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
-              {fare.value.startsWith('$') && (
+              {value.startsWith('$') && (
                 <span className="shrink-0 text-[12px] font-medium tabular-nums" data-planner-fare>
-                  {fare.value}
+                  {value}
                 </span>
               )}
               <ChevronDown
@@ -241,7 +245,7 @@ function TripRow({
       </button>
       {open && (
         <div className="col-span-full">
-          <TripPass id={passId} trip={trip} fare={fare} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+          <TripPass id={passId} trip={trip} fare={fare} pair={pair} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
         </div>
       )}
     </li>
@@ -257,12 +261,14 @@ function TripPass({
   id,
   trip,
   fare,
+  pair,
   onSelectRoute,
   onSelectStop,
 }: {
   id: string;
   trip: PlannedTrip;
   fare: Fare;
+  pair: BiotrenFare | null;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
@@ -287,7 +293,16 @@ function TripPass({
           <span data-planner-next>{next}</span>
         </PassRow>
         <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-          {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
+          {pair ? (
+            <>
+              {formatClp(pair.adult)} <span className="text-muted-foreground">CLP adulto, este tramo</span>
+              {reducedFares(pair) && <span className="block text-[12px] text-muted-foreground">{reducedFares(pair)}</span>}
+            </>
+          ) : (
+            <>
+              {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
+            </>
+          )}
         </PassRow>
       </dl>
       <div className="flex flex-wrap gap-2">
@@ -317,6 +332,16 @@ function TripPass({
       </div>
     </div>
   );
+}
+
+/** «Estudiante $180 · persona mayor $280», con lo que EFE publica para ese tramo. */
+function reducedFares(pair: BiotrenFare): string | null {
+  const parts = [
+    pair.student != null ? `estudiante ${formatClp(pair.student)}` : null,
+    pair.senior != null ? `persona mayor ${formatClp(pair.senior)}` : null,
+  ].filter((part) => part != null);
+  const text = parts.join(' · ');
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 }
 
 function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
