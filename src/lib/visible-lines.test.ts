@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   hiddenByFilter,
-  linesEqualDefault,
   resolveLines,
   setLinesVisible,
   toggleLine,
@@ -33,25 +32,22 @@ function route(id: string, code: string, variants: string[] = []): Route {
   };
 }
 
-// Antes del chunk GTFS solo está el Biotrén; al llegar, ROUTES y el conjunto
-// por defecto crecen en el lugar (los interurbanos entran a lo visible).
+// Antes del chunk GTFS solo está el Biotrén; al llegar, ROUTES crece en el lugar.
 function catalogs() {
   const routes: Route[] = [route('bt-l1', 'L1'), route('bt-l2', 'L2')];
-  const defaultIds = ['bt-l1', 'bt-l2'];
-  const catalog: LinesCatalog = { routes, defaultIds };
+  const catalog: LinesCatalog = { routes };
   const land = () => {
     routes.push(route('gtfs-route-877', '30QE', ['30Q', '30E']), route('gtfs-route-1', '201-AU'), route('gtfs-route-835', '10AN', ['10A', '10N']));
-    defaultIds.push('gtfs-route-1');
   };
   return { catalog, land };
 }
 
 describe('resolveLines', () => {
-  it('sin lista usa el conjunto por defecto, que crece al llegar el chunk GTFS', () => {
+  it('sin lista no hay ninguna línea, antes y después del chunk GTFS', () => {
     const { catalog, land } = catalogs();
-    expect(resolveLines(null, catalog)).toEqual({ ids: ['bt-l1', 'bt-l2'], unknown: [] });
+    expect(resolveLines(null, catalog)).toEqual({ ids: [], unknown: [] });
     land();
-    expect(resolveLines(null, catalog)).toEqual({ ids: ['bt-l1', 'bt-l2', 'gtfs-route-1'], unknown: [] });
+    expect(resolveLines(null, catalog)).toEqual({ ids: [], unknown: [] });
   });
 
   it('resuelve códigos, variantes e ids en orden de agregado y reporta los desconocidos', () => {
@@ -66,11 +62,11 @@ describe('resolveLines', () => {
 });
 
 describe('toggleLine y setLinesVisible', () => {
-  it('materializan el conjunto por defecto y escriben códigos', () => {
+  it('parten de ninguna y escriben códigos', () => {
     const { catalog, land } = catalogs();
     land();
-    expect(toggleLine(null, 'gtfs-route-877', catalog)).toEqual(['L1', 'L2', '201-AU', '30QE']);
-    expect(toggleLine(null, 'bt-l2', catalog)).toEqual(['L1', '201-AU']);
+    expect(toggleLine(null, 'gtfs-route-877', catalog)).toEqual(['30QE']);
+    expect(toggleLine(['L1', 'L2'], 'bt-l2', catalog)).toEqual(['L1']);
     expect(toggleLine(['30QE', 'L1'], 'gtfs-route-877', catalog)).toEqual(['L1']);
     expect(toggleLine([], 'bt-l1', catalog)).toEqual(['L1']);
   });
@@ -83,7 +79,8 @@ describe('toggleLine y setLinesVisible', () => {
       'L1',
       '10AN',
     ]);
-    expect(setLinesVisible(null, ['bt-l1', 'gtfs-route-1'], false, catalog)).toEqual(['L2']);
+    expect(setLinesVisible(['L1', 'L2', '201-AU'], ['bt-l1', 'gtfs-route-1'], false, catalog)).toEqual(['L2']);
+    expect(setLinesVisible(null, ['bt-l2', 'bt-l1'], true, catalog)).toEqual(['L2', 'L1']);
   });
 });
 
@@ -92,19 +89,5 @@ describe('hiddenByFilter', () => {
     const operating = new Set(['a', 'c']);
     expect(hiddenByFilter(['a', 'b', 'c', 'd'], (id) => operating.has(id))).toEqual(new Set(['b', 'd']));
     expect(hiddenByFilter([], () => false)).toEqual(new Set());
-  });
-});
-
-describe('linesEqualDefault', () => {
-  it('compara como conjunto y solo con los recorridos ya cargados', () => {
-    const { catalog, land } = catalogs();
-    expect(linesEqualDefault(null, catalog, false)).toBe(true);
-    // Antes del chunk "L1,L2" es una elección explícita: no se pierde de la URL.
-    expect(linesEqualDefault(['L1', 'L2'], catalog, false)).toBe(false);
-    land();
-    expect(linesEqualDefault(['201-AU', 'L2', 'L1'], catalog, true)).toBe(true);
-    expect(linesEqualDefault(['L1', 'L2'], catalog, true)).toBe(false);
-    expect(linesEqualDefault(['L1', 'L2', '201-AU', 'NOEXISTE'], catalog, true)).toBe(false);
-    expect(linesEqualDefault([], catalog, true)).toBe(false);
   });
 });

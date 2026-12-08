@@ -57,8 +57,8 @@ export function useWelcomeCard(): { visible: boolean; requested: boolean; hide: 
 
 /**
  * Tarjeta de inicio: dice qué se puede hacer en vez de describir el proyecto.
- * Las llegadas en vivo solo aparecen en paraderos GTFS, que no se ven en la
- * vista por defecto (Biotrén + interurbanos), así que hay un atajo directo.
+ * Las llegadas en vivo solo aparecen en paraderos GTFS y el visor abre sin
+ * líneas, así que hay un atajo directo a los paraderos.
  * En el teléfono queda lo justo (cómo abrir una ficha, las dos acciones y qué
  * son las micros de Horario) para no tapar más de un tercio del mapa; el resto
  * y las cifras (en mono, como en el diseño original) desde `sm`.

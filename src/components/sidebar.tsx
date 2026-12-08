@@ -7,7 +7,7 @@
 // ficha.
 
 import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, LayoutGrid, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronRight, Clock, LayoutGrid, Search, X } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -99,10 +99,8 @@ export function Sidebar({
   routes,
   visibleRouteIds,
   hiddenByFilter,
-  isDefaultLines,
   onToggleVisible,
   onSetVisible,
-  onRestoreDefault,
   onClearAll,
   selectedRouteId,
   onSelectRoute,
@@ -322,35 +320,18 @@ export function Sidebar({
                 <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none">
                   <SectionLabel
                     aside={
-                      (onMap.length > 0 || !isDefaultLines) && (
-                        <span className="-my-3 flex gap-3 md:my-0">
-                          {!isDefaultLines && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onRestoreDefault();
-                                onMapRef.current?.focus();
-                              }}
-                              aria-label="Restaurar vista inicial"
-                              title="Volver a las líneas del inicio"
-                              className={TEXT_BUTTON}
-                            >
-                              <RotateCcw className="size-3" aria-hidden />
-                              Restaurar
-                            </button>
-                          )}
-                          {onMap.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onClearAll();
-                                onMapRef.current?.focus();
-                              }}
-                              className={TEXT_BUTTON}
-                            >
-                              Quitar todo
-                            </button>
-                          )}
+                      onMap.length > 0 && (
+                        <span className="-my-3 flex md:my-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClearAll();
+                              onMapRef.current?.focus();
+                            }}
+                            className={TEXT_BUTTON}
+                          >
+                            Quitar todo
+                          </button>
                         </span>
                       )
                     }

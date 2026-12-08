@@ -36,7 +36,7 @@ import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
-import { isInterurban, lineOperatorName, routeCodeKey } from '@/lib/route-labels';
+import { lineOperatorName, routeCodeKey } from '@/lib/route-labels';
 import { buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
 import type {
   BusRoute,
@@ -257,13 +257,6 @@ function buildStopIndex(routes: Route[]): StopWithRoutes[] {
 
 export const STOPS: StopWithRoutes[] = buildStopIndex(ROUTES);
 
-// Visibles por defecto: Biotrén + interurbanos oficiales. Los interurbanos
-// vienen en el chunk GTFS, así que se agregan cuando llega (misma lista,
-// mutada como ROUTES); App los suma a lo visible en ese momento. Las micros
-// urbanas siguen siendo opt-in desde la barra lateral: todas prendidas
-// saturan el mapa.
-export const DEFAULT_VISIBLE_ROUTE_IDS: string[] = BIOTREN_ROUTES.map((r) => r.id);
-
 export interface RouteMatch {
   route: Route;
   /** Sentido cuando se encontró por la variante de un letrero ("10A"). */
@@ -312,7 +305,6 @@ function appendMicros(routes: Route[]): void {
   if (microRoutesReady) return;
   ROUTES.push(...routes);
   for (const r of routes) ROUTES_BY_ID.set(r.id, r);
-  DEFAULT_VISIBLE_ROUTE_IDS.push(...routes.filter(isInterurban).map((r) => r.id));
   // Extend the stops index with the new routes' stops in place — same
   // array identity so paradero detail sheets keep working.
   const stopIndex = new Map(STOPS.map((s) => [s.id, s]));

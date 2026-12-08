@@ -89,7 +89,6 @@ export interface ResolveContext {
 
 export interface SerializeContext {
   routeCode(id: string): string | null;
-  isDefaultLines(lines: readonly string[]): boolean;
 }
 
 // Caja del Gran Concepción: un A/B fuera de ella viene de un enlace roto.
@@ -367,7 +366,8 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   if (state.panel) parts.push(['panel', PANEL_PARAM[state.panel]]);
 
   const { prefs } = state;
-  if (prefs.lines && !ctx.isDefaultLines(prefs.lines)) parts.push(['lineas', prefs.lines.join(',')]);
+  // Sin líneas no va el parámetro: un `?lineas=` vacío abre igual que sin él.
+  if (prefs.lines && prefs.lines.length > 0) parts.push(['lineas', prefs.lines.join(',')]);
   if (prefs.onlyOperating) parts.push(['activos', '1']);
   if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
   if (prefs.scope === 'all') parts.push(['red', '1']);
@@ -401,9 +401,9 @@ function samePoint(a: LatLng | null, b: LatLng | null): boolean {
 
 export function samePrefs(a: ViewPrefs, b: ViewPrefs): boolean {
   if (a === b) return true;
-  const sameLines =
-    a.lines === b.lines ||
-    (!!a.lines && !!b.lines && a.lines.length === b.lines.length && a.lines.every((code, i) => code === b.lines?.[i]));
+  // Sin la lista y con la lista vacía es lo mismo: ninguna línea.
+  const [linesA, linesB] = [a.lines ?? [], b.lines ?? []];
+  const sameLines = linesA.length === linesB.length && linesA.every((code, i) => code === linesB[i]);
   return (
     sameLines &&
     a.onlyOperating === b.onlyOperating &&

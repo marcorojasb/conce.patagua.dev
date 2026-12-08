@@ -461,7 +461,8 @@ function TripsHeader({
   onSearchAllChange: (value: boolean) => void;
 }) {
   const pool = searchAll ? 'todas las líneas' : plannerPoolLabel(linesOnMap);
-  const toggle = (
+  // Sin líneas en el mapa no hay a qué volver: «Solo las del mapa» no daría nada.
+  const toggle = searchAll && linesOnMap === 0 ? null : (
     <button
       type="button"
       onClick={() => onSearchAllChange(!searchAll)}

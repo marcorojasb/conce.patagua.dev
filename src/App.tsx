@@ -40,7 +40,7 @@ import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedS
 import { getMapViewport } from '@/lib/map-viewport';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
-import { hiddenByFilter, linesEqualDefault, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
+import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
 import type {
   DirectionId,
   LatLng,
@@ -78,7 +78,6 @@ export default function App() {
     void routesVersion;
     return resolveLines(prefs.lines, LINES_CATALOG).ids;
   }, [prefs.lines, routesVersion]);
-  const isDefaultLines = linesEqualDefault(prefs.lines, LINES_CATALOG, routesVersion > 0);
   // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto.
   const minute = useClock(60_000, prefs.onlyOperating);
   const hiddenIds = useMemo(() => {
@@ -209,7 +208,7 @@ export default function App() {
     b: prefs.planner.b,
     overlay,
     networkIds,
-    defaultLines: isDefaultLines,
+    noLines: visibleIds.length === 0,
     routesVersion,
     onSelectRoute: onSelectRouteFromList,
     onSelectStop: onSelectStopFromList,
@@ -235,7 +234,6 @@ export default function App() {
     [hideWelcome, setPrefs],
   );
   const onSetLineVisible = useCallback((id: string, visible: boolean) => onSetVisible([id], visible), [onSetVisible]);
-  const onRestoreDefault = useCallback(() => setPrefs({ lines: null }), [setPrefs]);
   const onClearAll = useCallback(() => {
     const before = getNavState().prefs.lines;
     const count = resolveLines(before, LINES_CATALOG).ids.length;
@@ -411,10 +409,8 @@ export default function App() {
           routes={ROUTES}
           visibleRouteIds={visibleIds}
           hiddenByFilter={hiddenIds}
-          isDefaultLines={isDefaultLines}
           onToggleVisible={onToggleVisible}
           onSetVisible={onSetVisible}
-          onRestoreDefault={onRestoreDefault}
           onClearAll={onClearAll}
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRouteFromList}

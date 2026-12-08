@@ -57,11 +57,6 @@ describe('GTFS routes with both directions', () => {
     expect(route.path.length).toBe(route.directions!.reduce((n, d) => n + d.path.length, 0));
     expect(new Set(route.stops.map((s) => s.id)).size).toBe(route.stops.length);
   });
-
-  it('shows Biotrén and the official interurbans by default, not the urban network', () => {
-    const defaults = routes.DEFAULT_VISIBLE_ROUTE_IDS.map((id) => routes.ROUTES_BY_ID.get(id)?.code).sort();
-    expect(defaults).toEqual(['201', '302', '304', '401', '401Y', '411', '421', 'L1', 'L2']);
-  });
 });
 
 describe('operating hours from the official schedules', () => {
