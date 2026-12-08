@@ -172,12 +172,12 @@ export const LIVERY_BY_NAME: Readonly<Record<string, readonly [string] | readonl
 /**
  * Nombre bajo el código de la insignia (routeLineName) cuando no es el de la
  * línea, ajustado a mano para que se lea como se dice: sin «Buses» delante
- * (las líneas ya se llaman así: «Cóndor», «Ruta del Mar» la 31 y la 32) y
- * la 17 como «Expreso Chiguayante». Por nombre de la línea o, en la 50, de la
- * empresa de cada recorrido.
+ * (las líneas ya se llaman así: «Cóndor», «Ruta del Mar» la 31 y la 32). La
+ * 17 va en plural, «Expresos Chiguayante», como está pintada y como la nombran
+ * la prensa y el GTFS. Por nombre de la línea o, en la 50, de la empresa de
+ * cada recorrido.
  */
 export const BADGE_NAMES: Readonly<Record<string, string>> = {
-  'Expresos Chiguayante': 'Expreso Chiguayante',
   'Buses Campanil': 'Campanil',
 };
 
