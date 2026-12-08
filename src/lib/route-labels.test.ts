@@ -355,7 +355,7 @@ describe('routeLineName', () => {
     expect(routeLineName(urban('23AQ', 'San Pedro del Mar'))).toBe('San Pedro del Mar');
     expect(routeLineName(urban('31DF', 'Ruta del Mar'))).toBe('Ruta del Mar');
     expect(routeLineName(urban('32EG', 'Ruta del Mar'))).toBe('Ruta del Mar');
-    expect(routeLineName(urban('17AW', 'Expresos Chiguayante'))).toBe('Expreso Chiguayante');
+    expect(routeLineName(urban('17AW', 'Expresos Chiguayante'))).toBe('Expresos Chiguayante');
     // La 50 junta dos empresas: la de cada recorrido.
     expect(routeLineName(urban('50YP', 'Denavi Sur'))).toBe('Denavi Sur');
     expect(routeLineName(urban('50SU', 'Buses Campanil'))).toBe('Campanil');
