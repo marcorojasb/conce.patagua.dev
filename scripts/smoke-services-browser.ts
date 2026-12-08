@@ -259,8 +259,19 @@ async function linePoint(page: Page, hex: string): Promise<{ x: number; y: numbe
 }
 
 /** Botón de herramienta de la columna derecha (la barra lateral también tiene "Planificador"). */
+/** A la vista en la columna del mapa (la tarjeta, solo en el computador); el resto, en «Más herramientas» (PR 9 del plan). */
+const PINNED_TOOLS = ['Planificador', 'Tarjeta BusApp'];
+
 function tool(page: Page, name: string): Locator {
+  if (!PINNED_TOOLS.includes(name)) throw new Error(`${name} is in «Más herramientas»: use menuTool().`);
   return page.getByRole('button', { name, exact: true }).last();
+}
+
+/** Abre «Más herramientas» si hace falta y elige una herramienta del menú. */
+async function menuTool(page: Page, name: string): Promise<void> {
+  const item = page.getByRole('menuitemradio', { name, exact: true });
+  if (!(await item.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Más herramientas' }).click();
+  await item.click();
 }
 
 /** Abre "Detalle por línea" del modo GPS (abierto por defecto en escritorio, plegado en móvil). */
@@ -988,11 +999,11 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await tool(page, 'Planificador').click();
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Capas closes when a tool opens');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner surface');
-    await tool(page, 'Calidad de datos').click();
+    await menuTool(page, 'Calidad de datos');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.dataQuality }), 'data quality surface');
     await waitForBody(page, /Cobertura de simulación|Tramo largo|Calidad de datos/, 'data quality tool');
     await waitForBody(page, /Programa a intervalo fijo/, 'fixed-interval program check');
-    await tool(page, 'Fondo de pantalla').click();
+    await menuTool(page, 'Fondo de pantalla');
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
     await page.getByRole('button', { name: /Editorial/ }).click();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
@@ -1040,9 +1051,8 @@ step('S11 móvil: ficha de paradero, capas y menú de herramientas', () =>
     await capas(page);
     await tool(page, 'Planificador').click();
     await gone(page.getByRole('dialog', { name: UI.layers }), 'mobile Capas closes when the planner opens');
-    // En móvil las herramientas secundarias viven en el menú "Más herramientas".
-    await page.getByRole('button', { name: 'Más herramientas' }).click();
-    await page.getByRole('menuitemradio', { name: 'Calidad de datos' }).click();
+    // Las herramientas de nicho viven en el menú "Más herramientas".
+    await menuTool(page, 'Calidad de datos');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.dataQuality }), 'mobile data quality surface');
     if ((await page.getByRole('menu').count()) !== 0) fail('Mobile tools menu stayed open after choosing a tool.');
     // "Más herramientas" queda encendido (herramienta del menú a la vista) y entero sobre la ficha.
@@ -2207,7 +2217,11 @@ step('N7 "Operando ahora" de noche: foco, aviso, catálogo vacío y conteos', ()
     await visible(chip.filter({ hasText: /Operando ahora · \d+ líneas? ocultas?/ }), 'operating filter chip');
     const sidebar = page.getByRole('complementary', { name: UI.sidebar });
     await visible(sidebar.getByRole('button', { name: 'Quitar filtro' }), 'sidebar empty catalog offers "Quitar filtro"');
-    await visible(sidebar.locator('[aria-label^="En el mapa"]').filter({ hasText: /L1/ }), '"En el mapa" lists the hidden lines');
+    // «N en el mapa» las cuenta aunque no se dibujen, y apretado las lista (L1 incluida).
+    const onMap = sidebar.locator('section[aria-label="En el mapa"]');
+    await visible(onMap.filter({ hasText: /fuera de horario: no se dibujan ahora/ }), '"En el mapa" says how many are out of service');
+    await onMap.getByRole('button', { name: /^\d+ en el mapa$/ }).click();
+    await visible(sidebar.getByRole('button', { name: /^L1\b/ }).first(), '"N en el mapa" lists the hidden lines');
     await chip.getByRole('button', { name: UI.remove }).click();
     await waitForUrl(page, (u) => !u.searchParams.has('activos'), 'Expected "Quitar" to clear activos=1');
   }),
@@ -2233,7 +2247,7 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; quitar todo; recarg
     await surfaceWith(page, /30Q\/E/, 'route sheet');
     await visible(page.getByRole('button', { name: UI.addToMap }), 'sheet offers "Agregar al mapa"');
     if (new URL(page.url()).searchParams.has('lineas')) fail('Selecting a line added it to the map.');
-    await tool(page, 'Operadores').click();
+    await menuTool(page, 'Operadores');
     const panel = page.getByRole('dialog', { name: /Operadores/ });
     await visible(panel, 'operators panel');
     await panel.getByRole('button', { name: /Mostrar \d+ recorridos?/ }).first().click();
@@ -2320,7 +2334,7 @@ step('N10 resultado de una herramienta: ficha con "←" y vuelta con el estado i
     await visible(planner.locator(DATA.plannerTrip).first(), 'planner results intact after Back');
     if (!new URL(page.url()).searchParams.has('a')) fail('Planner points lost after Back.');
 
-    await tool(page, 'Calidad de datos').click();
+    await menuTool(page, 'Calidad de datos');
     const quality = page.getByRole('dialog', { name: UI_DIALOG.dataQuality });
     await visible(quality, 'quality panel');
     const result = quality.getByRole('button', { name: /^Ver la ficha del recorrido/ }).first();
@@ -2330,10 +2344,10 @@ step('N10 resultado de una herramienta: ficha con "←" y vuelta con el estado i
     await visible(quality, 'quality panel after Back');
 
     // El formulario del fondo de pantalla sobrevive a cerrarlo y abrirlo.
-    await tool(page, 'Fondo de pantalla').click();
+    await menuTool(page, 'Fondo de pantalla');
     await page.getByRole('button', { name: /Editorial/ }).click();
     await page.getByRole('button', { name: UI.close }).first().click();
-    await tool(page, 'Fondo de pantalla').click();
+    await menuTool(page, 'Fondo de pantalla');
     await visible(page.getByRole('button', { name: /Editorial/, pressed: true }), 'wallpaper form kept after reopening');
   }),
 );
@@ -4169,10 +4183,11 @@ step('A3 avisos del mapa: una sola región viva, siempre montada, que se vacía 
   }),
 );
 
-step('A4 enlaces externos: GitHub de la cabecera y OSM de la terminal y del centro de atracción son enlaces a otra pestaña', () =>
+step('A4 enlaces externos: «Código abierto» al pie de la barra (no en la cabecera) y OSM de la terminal y del centro de atracción son enlaces a otra pestaña', () =>
   withSession({ url: '/?terminal=osm-way-135488014' }, async ({ page }) => {
+    if ((await page.getByRole('banner').getByRole('link', { name: /GitHub/ }).count()) > 0) fail('The header still links to GitHub (it lives at the foot of the sidebar).');
     for (const [path, link, href, label] of [
-      [null, page.getByRole('banner').getByRole('link', { name: /GitHub/ }), /^https:\/\/github\.com\//, 'GitHub'],
+      [null, page.getByRole('complementary', { name: UI.sidebar }).getByRole('link', { name: /^Código abierto/ }), /^https:\/\/github\.com\//, 'Código abierto'],
       [null, surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/135488014$/, 'terminal OSM'],
       ['/?poi=osm-way-264669448', surface(page).getByRole('link', { name: /Ver en OSM/ }), /^https:\/\/www\.openstreetmap\.org\/way\/264669448$/, 'POI OSM'],
     ] as const) {
@@ -4547,6 +4562,61 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
   ),
 );
 
+step('U9 herramientas y barra: a la vista solo el planificador y la tarjeta, el resto en «Más herramientas»; «N en el mapa» sin insignias repetidas, que filtra la lista', async () => {
+  await withSession({ url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
+    for (const name of PINNED_TOOLS) await visible(page.getByRole('button', { name, exact: true }).last(), `${name} in the map column`);
+    for (const name of ['Operadores', 'Calidad de datos', 'Descargar datos', 'Fondo de pantalla']) {
+      if ((await page.getByRole('button', { name, exact: true }).count()) > 0) fail(`${name} is still a button in the map column.`);
+    }
+    await page.getByRole('button', { name: 'Más herramientas' }).click();
+    const items = await page.getByRole('menu', { name: 'Más herramientas' }).getByRole('menuitemradio').allInnerTexts();
+    if (items.join('|') !== 'Operadores|Calidad de datos|Descargar datos|Fondo de pantalla') fail(`«Más herramientas» lists ${items.join(', ')}.`);
+    await page.keyboard.press('Escape');
+
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const onMap = sidebar.locator('section[aria-label="En el mapa"]');
+    const counter = onMap.getByRole('button', { name: '9 en el mapa' });
+    await visible(counter, '«9 en el mapa»');
+    // Las líneas dibujadas salen una sola vez: en su fila, con la casilla marcada.
+    if ((await sidebar.getByRole('button', { name: /^Quitar .+ del mapa$/ }).count()) > 0) fail('The sidebar still repeats the drawn lines as removable badges.');
+    if ((await counter.getAttribute('aria-pressed')) !== 'false') fail('«9 en el mapa» starts pressed.');
+    await counter.click();
+    const rows = sidebar.getByRole('checkbox', { name: /^Ver .+ en el mapa$/ });
+    await page.waitForFunction(() => document.querySelectorAll('aside [role="checkbox"][aria-label^="Ver "]').length === 9, null, { timeout: 5_000 })
+      .catch(async () => fail(`«9 en el mapa» pressed lists ${await rows.count()} rows, not the 9 drawn lines.`));
+    if ((await rows.evaluateAll((els) => els.filter((el) => el.getAttribute('aria-checked') !== 'true').length)) > 0) fail('A row in «solo las del mapa» is not checked.');
+    // Sacar una deja el foco en el renglón, no en <body>.
+    await sidebar.getByRole('checkbox', { name: 'Ver 302 en el mapa' }).click();
+    await visible(onMap.getByRole('button', { name: '8 en el mapa' }), '«8 en el mapa» after unchecking one');
+    const focused = await page.evaluate(() => document.activeElement?.closest('section')?.getAttribute('aria-label') ?? document.activeElement?.tagName);
+    if (focused !== 'En el mapa') fail(`Unchecking a drawn line left focus on ${focused}.`);
+    await onMap.getByRole('button', { name: 'Quitar todo' }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('lineas'), '«Quitar todo» drops lineas=');
+    await visible(onMap.filter({ hasText: 'Ninguna línea en el mapa' }), 'empty «En el mapa» hint');
+  });
+  // En el teléfono la columna deja libre la ficha: solo el planificador; la tarjeta, primera del menú.
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await visible(page.getByRole('button', { name: 'Planificador', exact: true }).last(), 'Planificador in the phone map column');
+    if (await page.getByRole('button', { name: 'Tarjeta BusApp', exact: true }).isVisible().catch(() => false)) fail('Tarjeta BusApp takes a rail button on the phone.');
+    await page.getByRole('button', { name: 'Más herramientas' }).click();
+    const items = await page.getByRole('menu', { name: 'Más herramientas' }).getByRole('menuitemradio').allInnerTexts();
+    if (items.join('|') !== 'Tarjeta BusApp|Operadores|Calidad de datos|Descargar datos|Fondo de pantalla') fail(`Phone «Más herramientas» lists ${items.join(', ')}.`);
+  });
+  // En la barra del teléfono, junto a insignias con nombre, «a Mirador del Pacífico» y «P. Valdivia ↔
+  // Consultorio Sta. Sabina» pasan a otro renglón: sin «…».
+  await withSession({ mobile: true, url: '/?lineas=02C,30QE,24F,60Z' }, async ({ page }) => {
+    await page.getByRole('button', { name: 'Mostrar u ocultar barra lateral' }).click();
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    await sidebar.locator('section[aria-label="En el mapa"]').getByRole('button', { name: /^\d+ en el mapa$/ }).click();
+    await visible(sidebar.getByText(/Mirador del Pacífico/).first(), 'one-way 02C row in «solo las del mapa»');
+    const clipped = await sidebar.locator('li > button').evaluateAll((buttons) =>
+      buttons.flatMap((b) => [...b.querySelectorAll<HTMLElement>('div.text-cuerpo')])
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+        .map((el) => el.innerText.replace(/\s+/g, ' ')));
+    if (clipped.length > 0) fail(`Sidebar row titles cut on the phone: ${clipped.join(' | ')}`);
+  });
+});
+
 step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud, Educación y las terminales tienen ficha', async () => {
   await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -4656,7 +4726,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U8, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U9, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
