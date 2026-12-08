@@ -1,11 +1,21 @@
+// Barra de recorridos (manual: /wiki/sistema-grafico-interfaz, «Barra de
+// recorridos»). De arriba abajo: el título, el buscador y los filtros de la
+// lista; «En el mapa», lo que está dibujado, en insignias que se quitan con la
+// «x»; y el catálogo por medio (Biotrén, interurbanos por corredor, micros por
+// línea), con filas de línea del sistema y una casilla por fila para dejarla o
+// sacarla del mapa. Tocar una fila abre su ficha.
+
 import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, Eye, EyeOff, LayoutGrid, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronRight, LayoutGrid, RotateCcw, Search, X } from 'lucide-react';
+import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatusDot } from '@/components/ui/status-dot';
+import { Switch } from '@/components/ui/switch';
 import { Pictogram } from '@/components/brand/pictogram';
+import { LINE_ROW_CONTAINER, LineRowContent } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
@@ -15,9 +25,8 @@ import {
   groupDetail,
   isInterurban,
   rankRoutes,
-  routeMode,
   routeDirectionsLabel,
-  routeGroupContext,
+  routeLineName,
   routePillCode,
   routeShortName,
   searchGroups,
@@ -38,8 +47,8 @@ const FILTERS: Array<{ value: ListFilter; label: string; icon: ReactNode }> = [
   { value: 'biotren', label: 'Biotrén', icon: <Pictogram kind="biotren" /> },
 ];
 
-/** "En el mapa" muestra hasta aquí sin pedirlo: con 20 líneas enteras serían ~50 filas. */
-const ON_MAP_ROWS = 20;
+/** "En el mapa" muestra hasta aquí sin pedirlo: cuatro renglones de insignias. */
+const ON_MAP_CHIPS = 16;
 
 type ListGroup = GroupSearchResult<Route>;
 
@@ -63,11 +72,18 @@ const routeCount = (catalog: Catalog) =>
 
 const recorridos = (n: number) => `${n} ${n === 1 ? 'recorrido' : 'recorridos'}`;
 
-// En móvil el texto queda dentro de un objetivo táctil de 40 px.
+/** "Centinela ↔ / Los Bloques" y no "Centinela ↔ Los / Bloques": la flecha va pegada al primer destino. */
+const shortName = (route: Route) => routeShortName(route).replace(' ↔ ', ' ↔ ');
+
+// En el teléfono el texto queda dentro de un objetivo táctil de 40 px.
 const TEXT_BUTTON =
-  'inline-flex min-h-10 min-w-10 items-center rounded-sm text-[11px] font-medium underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
+  'inline-flex min-h-10 min-w-10 items-center gap-1 rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
 const FOOTER_LINK =
   'inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm hover:text-foreground focus-ring md:min-h-0 md:min-w-0';
+// Fila con acción: el fondo al pasar el puntero sobresale 8 px a la izquierda,
+// así el texto queda alineado con el título de la sección (como ListRow).
+const ROW_BUTTON =
+  '-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- La barra lateral junta buscador, filtros y las secciones de la lista; partirla solo reparte el mismo estado en más props.
 export function Sidebar({
@@ -92,6 +108,7 @@ export function Sidebar({
   const [filter, setFilter] = useState<ListFilter>('all');
   const [showAllOnMap, setShowAllOnMap] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const operatingId = useId();
   // Quitar algo de "En el mapa" desmonta el botón pulsado; el foco vuelve a la
   // sección para no caer en <body>.
   const onMapRef = useRef<HTMLElement>(null);
@@ -146,7 +163,7 @@ export function Sidebar({
     return visibleRouteIds.map((id) => byId.get(id)).filter((r): r is Route => !!r);
   }, [routes, visibleRouteIds, routesVersion]);
   const offScheduleCount = onMap.filter((r) => hiddenByFilter.has(r.id)).length;
-  const onMapShown = showAllOnMap ? onMap : onMap.slice(0, ON_MAP_ROWS);
+  const onMapShown = showAllOnMap ? onMap : onMap.slice(0, ON_MAP_CHIPS);
 
   const isOpen = (group: ListGroup) => (group.match === 'open') !== expanded.has(expandKey(q, group.key));
   const toggleGroup = useCallback(
@@ -161,25 +178,28 @@ export function Sidebar({
     [q],
   );
 
-  const routeRow = (route: Route, detail?: string) => (
-    <RouteRow
+  const routeItem = (route: Route, look: Pick<RouteItemProps, 'detail' | 'named'> = {}) => (
+    <RouteItem
       key={route.id}
       route={route}
       visible={visibleSet.has(route.id)}
       selected={selectedRouteId === route.id}
-      detail={detail}
+      {...look}
       onSelect={onSelectRoute}
       onToggleVisible={onToggleVisible}
     />
   );
 
-  // Un grupo con su encabezado, o (buscando, si solo calzan recorridos
-  // sueltos) sus filas con la línea al lado: "10 · Vía Láctea".
-  const groupRows = (group: ListGroup) =>
+  // Un grupo con su encabezado o, buscando, si solo calzan recorridos
+  // sueltos, sus filas con el nombre de la línea en la insignia ("10A/N ·
+  // Vía Láctea"); en un interurbano, también su operador.
+  const groupItems = (group: ListGroup) =>
     searching && !group.match ? (
-      group.routes.map((route) => routeRow(route, routeGroupContext(group, route)))
+      group.routes.map((route) =>
+        routeItem(route, { named: true, detail: group.kind === 'corridor' ? groupDetail(group) : undefined }),
+      )
     ) : (
-      <RouteGroupRow
+      <RouteGroupItem
         key={group.key}
         group={group}
         expanded={isOpen(group)}
@@ -188,11 +208,11 @@ export function Sidebar({
         onSetVisible={onSetVisible}
       >
         {/* La 50 trae dos empresas en sus letreros: cada fila dice la suya. */}
-        {group.routes.map((route) => routeRow(route, group.operators.length > 1 ? route.operator : undefined))}
-      </RouteGroupRow>
+        {group.routes.map((route) => routeItem(route, { detail: group.operators.length > 1 ? route.operator : undefined }))}
+      </RouteGroupItem>
     );
 
-  const toggleFromOnMap = useCallback(
+  const removeFromOnMap = useCallback(
     (id: string) => {
       onToggleVisible(id);
       onMapRef.current?.focus();
@@ -209,9 +229,11 @@ export function Sidebar({
   return (
     <>
       {open && (
+        // Para el puntero: con teclado se cierra con la «x» del título o Escape.
         <button
           type="button"
-          aria-label="Cerrar barra lateral"
+          tabIndex={-1}
+          aria-hidden
           onClick={onClose}
           className="absolute inset-0 z-[35] bg-black/40 backdrop-blur-[1px] md:hidden"
         />
@@ -234,7 +256,18 @@ export function Sidebar({
             open ? 'opacity-100' : 'pointer-events-none hidden opacity-0',
           )}
         >
-          <div className="space-y-2.5 border-b p-3">
+          <div className="space-y-2.5 border-b px-3 pb-3 pt-2.5">
+            <div className="flex min-h-7 items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold leading-tight">Recorridos</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar recorridos"
+                className="-mr-2 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-ring md:hidden"
+              >
+                <X className="size-[18px]" />
+              </button>
+            </div>
             <div className="relative">
               <Search className="pointer-events-none absolute inset-y-0 left-2.5 my-auto size-3.5 text-muted-foreground" />
               <Input
@@ -267,60 +300,58 @@ export function Sidebar({
               onChange={setFilter}
               className="[&>button]:flex-auto"
             />
-            {/* El interruptor es solo visual: el estado lo dice aria-pressed del botón. */}
-            <button
-              type="button"
-              onClick={onToggleOnlyOperatingNow}
-              aria-pressed={onlyOperatingNow}
-              className={cn(
-                'flex min-h-10 w-full items-center gap-2 rounded-md border px-3 text-xs font-medium transition-colors focus-ring md:min-h-8',
-                onlyOperatingNow
-                  ? 'border-live text-foreground'
-                  : 'bg-background text-foreground/75 hover:bg-accent hover:text-foreground',
-              )}
-            >
-              <Clock className={cn('size-3.5 shrink-0', onlyOperatingNow && 'text-live')} aria-hidden />
-              <span className="flex-1 text-left">Operando ahora</span>
-              <span
-                aria-hidden
-                className={cn(
-                  'flex h-5 w-9 shrink-0 items-center rounded-full border-2 transition-colors',
-                  onlyOperatingNow
-                    ? 'justify-end border-live bg-live'
-                    : 'justify-start border-muted-foreground bg-card',
-                )}
-              >
-                <span
-                  className={cn(
-                    'block size-4 rounded-full',
-                    onlyOperatingNow ? 'bg-background shadow-sm' : 'scale-75 bg-muted-foreground',
-                  )}
-                />
+            {/* El punto verde de cada fila es esto: queda explicado en el rótulo. */}
+            <div className="flex min-h-10 items-center gap-2 md:min-h-8">
+              <span aria-hidden className="grid w-4 shrink-0 place-items-center">
+                <StatusDot on label="Operando ahora" />
               </span>
-            </button>
+              <label htmlFor={operatingId} className="flex min-h-10 flex-1 cursor-pointer items-center text-[13px] font-medium md:min-h-8">
+                Operando ahora
+              </label>
+              {onlyOperatingNow && (
+                <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">
+                  {filteredCount} de {matchingCount}
+                </span>
+              )}
+              <Switch id={operatingId} checked={onlyOperatingNow} onCheckedChange={onToggleOnlyOperatingNow} />
+            </div>
           </div>
 
           <ScrollArea className="min-w-0 flex-1 scroll-fade-y">
-            <div className="min-w-0 space-y-4 p-3">
+            <div className="min-w-0 space-y-5 px-3 pb-4 pt-3">
               {!searching && (
                 <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none">
-                  <SectionLabel>
+                  <SectionLabel aside={offScheduleCount > 0 ? `${offScheduleCount} fuera de horario` : undefined}>
                     En el mapa · {onMap.length}
-                    {offScheduleCount > 0 && ` (${offScheduleCount} fuera de horario)`}
                   </SectionLabel>
-                  {(!isDefaultLines || onMap.length > 0) && (
-                    <div className="-mt-2 flex flex-wrap gap-x-3 px-0.5 text-muted-foreground md:-mt-1 md:mb-1.5 md:gap-y-1">
-                      {!isDefaultLines && (
+                  {onMap.length > 0 ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {onMapShown.map((route) => (
+                        <OnMapChip
+                          key={route.id}
+                          route={route}
+                          selected={selectedRouteId === route.id}
+                          offSchedule={hiddenByFilter.has(route.id)}
+                          onSelect={onSelectRoute}
+                          onRemove={removeFromOnMap}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[13px] leading-snug text-muted-foreground">
+                      Ninguna línea. Marca la casilla de un recorrido para dibujarlo.
+                    </p>
+                  )}
+                  {(onMap.length > 0 || !isDefaultLines) && (
+                    <div className="mt-1 flex flex-wrap gap-x-4 md:mt-2 md:gap-y-1">
+                      {onMap.length > ON_MAP_CHIPS && (
                         <button
                           type="button"
-                          onClick={() => {
-                            onRestoreDefault();
-                            onMapRef.current?.focus();
-                          }}
-                          className={cn(TEXT_BUTTON, 'inline-flex items-center gap-1')}
+                          onClick={() => setShowAllOnMap((v) => !v)}
+                          aria-expanded={showAllOnMap}
+                          className={TEXT_BUTTON}
                         >
-                          <RotateCcw className="size-3" aria-hidden />
-                          Restaurar vista inicial
+                          {showAllOnMap ? 'Mostrar menos' : `Mostrar las ${onMap.length}`}
                         </button>
                       )}
                       {onMap.length > 0 && (
@@ -335,53 +366,27 @@ export function Sidebar({
                           Quitar todo
                         </button>
                       )}
-                    </div>
-                  )}
-                  {onMap.length > 0 ? (
-                    <div className="space-y-0.5">
-                      {onMapShown.map((route) => (
-                        <RouteRow
-                          key={route.id}
-                          route={route}
-                          visible
-                          selected={selectedRouteId === route.id}
-                          offSchedule={hiddenByFilter.has(route.id)}
-                          onSelect={onSelectRoute}
-                          onToggleVisible={toggleFromOnMap}
-                        />
-                      ))}
-                      {onMap.length > ON_MAP_ROWS && (
+                      {!isDefaultLines && (
                         <button
                           type="button"
-                          onClick={() => setShowAllOnMap((v) => !v)}
-                          aria-expanded={showAllOnMap}
-                          className={cn(TEXT_BUTTON, 'px-1.5 text-muted-foreground md:py-1')}
+                          onClick={() => {
+                            onRestoreDefault();
+                            onMapRef.current?.focus();
+                          }}
+                          className={TEXT_BUTTON}
                         >
-                          {showAllOnMap ? 'Mostrar menos' : `Mostrar las ${onMap.length}`}
+                          <RotateCcw className="size-3" aria-hidden />
+                          Restaurar vista inicial
                         </button>
                       )}
                     </div>
-                  ) : (
-                    <p className="rounded-md border border-dashed px-3 py-2.5 text-[12px] leading-snug text-muted-foreground">
-                      Nada dibujado. Toca el ojo de un recorrido para dejarlo en el mapa, o tócalo para ver
-                      su ficha.
-                    </p>
                   )}
                 </section>
               )}
 
-              {onlyOperatingNow && filteredCount > 0 && (
-                <p className="rounded-md border border-live/30 bg-live/10 px-2.5 py-1.5 text-[11px] leading-snug text-foreground">
-                  Mostrando solo lo que opera ahora ({filteredCount} de {matchingCount}) ·{' '}
-                  <button type="button" onClick={onToggleOnlyOperatingNow} className={cn(TEXT_BUTTON, 'underline')}>
-                    Ver todos
-                  </button>
-                </p>
-              )}
-
               {filteredCount === 0 && (
                 <EmptyCatalog
-                  query={query.trim()}
+                  query={q}
                   kind={FILTERS.find((f) => f.value === filter && f.value !== 'all')?.label ?? null}
                   onlyOperatingNow={onlyOperatingNow}
                   matchingCount={matchingCount}
@@ -393,17 +398,24 @@ export function Sidebar({
 
               {sections.biotren.length > 0 && (
                 <section aria-label="Biotrén">
-                  <SectionLabel icon={<Pictogram kind="biotren" />} aside={sections.biotren.length}>Biotrén</SectionLabel>
-                  <div className="space-y-0.5">{sections.biotren.map((route) => routeRow(route, route.operator))}</div>
+                  <SectionLabel icon={<Pictogram kind="biotren" />} aside={sections.biotren.length}>
+                    Biotrén
+                  </SectionLabel>
+                  <ul className="divide-y">
+                    {sections.biotren.map((route) => routeItem(route, searching ? { named: true } : { detail: route.operator }))}
+                  </ul>
                 </section>
               )}
 
               {sections.interurban.length > 0 && (
                 <section aria-label="Interurbanos">
-                  <SectionLabel icon={<Pictogram kind="interurbano" />} aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}>
+                  <SectionLabel
+                    icon={<Pictogram kind="interurbano" />}
+                    aside={sections.interurban.reduce((n, g) => n + g.routes.length, 0)}
+                  >
                     Interurbanos
                   </SectionLabel>
-                  <div className="space-y-0.5">{sections.interurban.map(groupRows)}</div>
+                  <ul className="divide-y">{sections.interurban.map(groupItems)}</ul>
                 </section>
               )}
 
@@ -412,13 +424,13 @@ export function Sidebar({
                   <SectionLabel icon={<Pictogram kind="micro" />} aside={sections.micro.reduce((n, g) => n + g.routes.length, 0)}>
                     Micros urbanas
                   </SectionLabel>
-                  <div className="space-y-0.5">{sections.micro.map(groupRows)}</div>
+                  <ul className="divide-y">{sections.micro.map(groupItems)}</ul>
                 </section>
               )}
             </div>
           </ScrollArea>
 
-          <div className="flex items-center justify-between gap-3 border-t px-3 py-0.5 text-[11px] text-muted-foreground md:py-2.5">
+          <div className="flex items-center justify-between gap-3 whitespace-nowrap border-t px-3 py-0.5 text-[11px] text-muted-foreground md:py-2.5 md:text-[12px]">
             <div className="flex items-center gap-3">
               <button type="button" onClick={onOpenPlanner} className={FOOTER_LINK}>
                 Planificador
@@ -475,22 +487,23 @@ function EmptyCatalog({
   } else {
     text = <>No hay recorridos de {kind ?? 'este tipo'}.</>;
   }
+  const action = cn(TEXT_BUTTON, 'text-foreground underline');
   return (
-    <div className="space-y-2 rounded-md border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">
+    <div className="space-y-2 rounded-md border border-dashed px-3 py-4 text-center text-[13px] text-muted-foreground">
       <p>{text}</p>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
         {onlyOperatingNow && (
-          <button type="button" onClick={onClearFilter} className={cn(TEXT_BUTTON, 'text-foreground underline')}>
+          <button type="button" onClick={onClearFilter} className={action}>
             Quitar filtro
           </button>
         )}
         {query && (
-          <button type="button" onClick={onClearSearch} className={cn(TEXT_BUTTON, 'text-foreground underline')}>
+          <button type="button" onClick={onClearSearch} className={action}>
             Borrar búsqueda
           </button>
         )}
         {kind && !byFilter && (
-          <button type="button" onClick={onClearKind} className={cn(TEXT_BUTTON, 'text-foreground underline')}>
+          <button type="button" onClick={onClearKind} className={action}>
             Ver todos los tipos
           </button>
         )}
@@ -499,41 +512,29 @@ function EmptyCatalog({
   );
 }
 
-interface RouteRowProps {
+interface OnMapChipProps {
   route: Route;
-  visible: boolean;
   selected: boolean;
   /** En el mapa pero fuera del dibujo por "Operando ahora". */
-  offSchedule?: boolean;
-  /**
-   * Segunda línea: la línea de la fila cuando se lista fuera de su grupo
-   * ("10 · Vía Láctea"), o el operador. Sin ella la fila es de una línea.
-   */
-  detail?: string;
+  offSchedule: boolean;
   onSelect: (id: string) => void;
-  onToggleVisible: (id: string) => void;
+  onRemove: (id: string) => void;
 }
 
 /**
- * Fila de un recorrido: la píldora es el letrero ("10A/N") y el nombre, sus
- * destinos en el mismo orden ("Centinela ↔ Los Bloques"). Tocarla abre su
- * ficha; el ojo lo pone o lo saca del mapa.
+ * Una línea dibujada: su insignia (solo el código: van varias en un renglón),
+ * que abre la ficha, y la «x», que la saca del mapa. Fuera de horario, con
+ * borde punteado y atenuada: está elegida pero no se dibuja.
  */
-const RouteRow = memo(function RouteRow({
-  route,
-  visible,
-  selected,
-  offSchedule = false,
-  detail,
-  onSelect,
-  onToggleVisible,
-}: RouteRowProps) {
-  const operating = isRouteOperatingNow(route);
+const OnMapChip = memo(function OnMapChip({ route, selected, offSchedule, onSelect, onRemove }: OnMapChipProps) {
+  const code = routePillCode(route);
+  const name = routeShortName(route);
   return (
-    <div
+    <li
       className={cn(
-        'group flex min-w-0 items-center gap-1 rounded-md transition-colors',
-        selected ? 'bg-accent' : 'hover:bg-accent/60',
+        'flex items-stretch rounded-md border bg-card',
+        selected && 'border-foreground',
+        offSchedule && 'border-dashed',
       )}
       data-off-schedule={offSchedule || undefined}
     >
@@ -541,52 +542,86 @@ const RouteRow = memo(function RouteRow({
         type="button"
         onClick={() => onSelect(route.id)}
         aria-current={selected ? 'true' : undefined}
-        // "10A hacia Centinela, 10N hacia Los Bloques": lo que dice cada letrero.
-        title={routeDirectionsLabel(route) ?? undefined}
+        title={offSchedule ? `${name} · fuera de horario, no se dibuja` : name}
         className={cn(
-          'flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left focus-ring',
+          'flex min-h-10 items-center rounded-l-md py-1 pl-[3px] pr-0.5 transition-colors hover:bg-muted/60 focus-ring md:min-h-8',
           offSchedule && 'opacity-60',
         )}
       >
-        {/* El ancho mínimo de RouteBadge cabe "02C-Y": la columna de nombres queda alineada. */}
-        <RouteBadge code={routePillCode(route)} color={route.color} />
-        <span className="min-w-0 flex-1">
-          {/* 13 px y hasta dos líneas parejas, con la flecha pegada al primer destino:
-              "Centinela ↔ / Los Bloques" y no "Centinela ↔ Los / Bloques" ni "Las Canchas / ↔ Leonera". */}
-          <span className="line-clamp-2 break-words text-balance text-[13px] font-medium leading-tight">
-            {routeShortName(route).replace(' ↔ ', '\u00a0↔ ')}
-          </span>
-          {offSchedule ? (
-            <span className="block truncate text-[11px] text-stale">Fuera de horario · no se dibuja</span>
-          ) : (
-            detail && (
-              <span className={cn('flex items-center gap-1 truncate text-[11px]', selected ? 'text-foreground/70' : 'text-muted-foreground')}>
-                <Pictogram kind={routeMode(route)} className="size-3 shrink-0" />
-                <span className="truncate">{detail}</span>
-              </span>
-            )
-          )}
+        <RouteBadge code={code} color={route.color} size="sm" />
+        <span className="sr-only">
+          {' '}
+          {name}
+          {offSchedule ? ', fuera de horario' : ''}
         </span>
-        <StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />
       </button>
       <button
         type="button"
-        onClick={() => onToggleVisible(route.id)}
-        aria-pressed={visible}
-        aria-label={`Ver ${route.code} en el mapa`}
-        title={visible ? 'Quitar del mapa' : 'Mostrar en el mapa'}
-        className={cn(
-          'grid size-10 shrink-0 place-items-center rounded-md transition-colors focus-ring md:size-8',
-          visible ? 'text-foreground hover:bg-background' : 'text-muted-foreground/60 hover:text-foreground',
-        )}
+        onClick={() => onRemove(route.id)}
+        aria-label={`Quitar ${code} del mapa`}
+        title="Quitar del mapa"
+        className="grid w-9 place-items-center rounded-r-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-ring md:w-5"
       >
-        {visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+        <X className="size-3.5" />
       </button>
-    </div>
+    </li>
   );
 });
 
-interface RouteGroupRowProps {
+interface RouteItemProps {
+  route: Route;
+  visible: boolean;
+  selected: boolean;
+  /**
+   * Fuera de su línea (resultado suelto de una búsqueda, o el Biotrén al
+   * buscar): la insignia lleva el nombre de la línea («10A/N · Vía Láctea»).
+   */
+  named?: boolean;
+  /** Segunda línea: el operador, si la insignia no lo dice (Biotrén, la 50, interurbanos sueltos). */
+  detail?: string;
+  onSelect: (id: string) => void;
+  onToggleVisible: (id: string) => void;
+}
+
+/**
+ * Fila de un recorrido: la fila de línea del sistema, con la insignia (el
+ * letrero, «10A/N») y el nombre corto con sus destinos en el mismo orden
+ * («Centinela ↔ Los Bloques»), el punto de «Operando ahora» y, aparte, la
+ * casilla que la deja o la saca del mapa. Tocar la fila abre su ficha.
+ */
+const RouteItem = memo(function RouteItem({ route, visible, selected, named = false, detail, onSelect, onToggleVisible }: RouteItemProps) {
+  const operating = isRouteOperatingNow(route);
+  return (
+    <li className={cn('flex min-w-0 items-center gap-1', LINE_ROW_CONTAINER)}>
+      <button
+        type="button"
+        onClick={() => onSelect(route.id)}
+        aria-current={selected ? 'true' : undefined}
+        // "10A hacia Centinela, 10N hacia Los Bloques": lo que dice cada letrero.
+        title={routeDirectionsLabel(route) ?? undefined}
+        className={cn(ROW_BUTTON, selected && 'bg-accent hover:bg-accent')}
+      >
+        <LineRowContent
+          code={routePillCode(route)}
+          color={route.color}
+          name={shortName(route)}
+          wrapName
+          lineName={named ? routeLineName(route) : undefined}
+          detail={detail && <span className="truncate">{detail}</span>}
+          trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
+        />
+      </button>
+      <Checkbox
+        checked={visible}
+        onCheckedChange={() => onToggleVisible(route.id)}
+        aria-label={`Ver ${route.code} en el mapa`}
+        title={visible ? 'Quitar del mapa' : 'Mostrar en el mapa'}
+      />
+    </li>
+  );
+});
+
+interface RouteGroupItemProps {
   group: RouteGroup;
   /** Solo las líneas se pliegan; los corredores interurbanos van siempre abiertos. */
   expanded: boolean;
@@ -600,25 +635,18 @@ interface RouteGroupRowProps {
  * Encabezado de una línea: su número como va en la micro, en una insignia
  * neutra (el color es de cada recorrido), y la empresa, que es como la
  * nombra la gente ("14 Chiguayante Sur"); debajo, de qué comuna a qué comuna
- * llega. Los corredores interurbanos dicen su destino y su operador.
+ * llega. Los corredores interurbanos dicen su destino y su operador. La
+ * casilla pone o saca la línea entera; a medias si solo hay algunos
+ * recorridos en el mapa.
  */
-function RouteGroupRow({ group, expanded, visibleCount, onToggleExpanded, onSetVisible, children }: RouteGroupRowProps) {
+function RouteGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetVisible, children }: RouteGroupItemProps) {
   const line = group.kind === 'line';
   const total = group.routes.length;
-  const allVisible = visibleCount === total;
+  const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const detail = groupDetail(group);
   const detailId = useId();
   // Al pasar el puntero, lo que no cabe: todas las comunas y cuántos recorridos tiene.
   const fullDetail = [group.communes.join(', ') || detail, recorridos(total)].join(' · ');
-  const eye = line
-    ? {
-        label: `Ver toda la línea ${group.number} ${group.name} en el mapa`,
-        title: allVisible ? 'Quitar la línea del mapa' : 'Mostrar toda la línea',
-      }
-    : {
-        label: `Ver todos los interurbanos de ${group.name} en el mapa`,
-        title: allVisible ? 'Quitar del mapa' : 'Mostrar todos',
-      };
   const heading = (
     <>
       {group.number && (
@@ -630,66 +658,63 @@ function RouteGroupRow({ group, expanded, visibleCount, onToggleExpanded, onSetV
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold leading-tight">{group.name}</span>
-        <span id={detailId} className="block truncate text-[11px] text-muted-foreground">
+        <span className="block truncate text-sm font-semibold leading-5">{group.name}</span>
+        <span id={detailId} className="block truncate text-[12px] leading-4 text-muted-foreground">
           {detail}
         </span>
       </span>
-      {visibleCount > 0 && (
-        <span
-          aria-hidden
-          className="h-5 min-w-5 shrink-0 rounded-full bg-foreground px-1.5 text-center text-[11px] font-medium tabular-nums leading-5 text-background"
-        >
-          {visibleCount}
-        </span>
-      )}
       {/* En la línea la cuenta va en el aria-label del botón; el corredor no tiene botón. */}
       {!line && visibleCount > 0 && <span className="sr-only">, {visibleCount} en el mapa</span>}
     </>
   );
   return (
-    <div className="min-w-0" role={line ? undefined : 'group'} aria-label={line ? undefined : `Interurbanos de ${group.name}`}>
-      <div className={cn('flex min-w-0 items-center gap-1 rounded-md', line && 'hover:bg-accent/60')}>
-        {line ? (
-          <button
-            type="button"
-            onClick={() => onToggleExpanded(group.key)}
-            aria-expanded={expanded}
-            // Como lo escribe la prensa: "línea 14 Chiguayante Sur".
-            aria-label={`Línea ${group.number} ${group.name}, ${recorridos(total)}${
-              visibleCount > 0 ? `, ${visibleCount} en el mapa` : ''
-            }`}
-            // El aria-label tapa el contenido: las comunas que se ven van como descripción.
-            aria-describedby={detailId}
-            title={fullDetail}
-            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left focus-ring"
-          >
-            <ChevronRight
-              aria-hidden
-              className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-90')}
-            />
-            {heading}
-          </button>
-        ) : (
-          <div className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2 py-1" title={fullDetail}>
-            {heading}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => onSetVisible(group.routes.map((r) => r.id), !allVisible)}
-          aria-pressed={allVisible}
-          aria-label={eye.label}
-          title={eye.title}
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-md transition-colors focus-ring md:size-8',
-            allVisible ? 'text-foreground' : 'text-muted-foreground/60 hover:text-foreground',
+    <li className="min-w-0">
+      <div role={line ? undefined : 'group'} aria-label={line ? undefined : `Interurbanos de ${group.name}`}>
+        <div className="flex min-w-0 items-center gap-1">
+          {line ? (
+            <button
+              type="button"
+              onClick={() => onToggleExpanded(group.key)}
+              aria-expanded={expanded}
+              // Como lo escribe la prensa: "línea 14 Chiguayante Sur".
+              aria-label={`Línea ${group.number} ${group.name}, ${recorridos(total)}${
+                visibleCount > 0 ? `, ${visibleCount} en el mapa` : ''
+              }`}
+              // El aria-label tapa el contenido: las comunas que se ven van como descripción.
+              aria-describedby={detailId}
+              title={fullDetail}
+              className={ROW_BUTTON}
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  'size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
+                  expanded && 'rotate-90',
+                )}
+              />
+              {heading}
+            </button>
+          ) : (
+            <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1.5 md:min-h-10" title={fullDetail}>
+              {heading}
+            </div>
           )}
-        >
-          {allVisible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-        </button>
+          {/* Un corredor de un solo recorrido (Santa Juana) no repite la casilla de su fila. */}
+          {(line || total > 1) && (
+            <Checkbox
+              checked={state}
+              onCheckedChange={(checked) => onSetVisible(group.routes.map((r) => r.id), checked)}
+              aria-label={
+                line
+                  ? `Ver toda la línea ${group.number} ${group.name} en el mapa`
+                  : `Ver todos los interurbanos de ${group.name} en el mapa`
+              }
+              title={state === true ? 'Quitar del mapa' : 'Mostrar en el mapa'}
+            />
+          )}
+        </div>
+        {(expanded || !line) && <ul className="mb-1.5 ml-2 border-l pl-2">{children}</ul>}
       </div>
-      {(expanded || !line) && <div className="ml-4 border-l pl-1.5">{children}</div>}
-    </div>
+    </li>
   );
 }

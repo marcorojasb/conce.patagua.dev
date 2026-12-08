@@ -183,7 +183,7 @@ export function RowsSection() {
           ],
           [
             'Solo el código',
-            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido), en el selector de sentido, en la barra lateral (ya agrupa por línea con su nombre), en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
+            'Donde van varias insignias en un renglón (fila de paradero, Cerca de ti, globo del paradero, isla del paradero seguido, «En el mapa» de la barra de recorridos), en el selector de sentido, en la barra de recorridos dentro de su línea (el grupo ya la nombra), en el globo de la micro (no crece) y dentro de la ficha de la misma línea fuera de la cabecera y de Sentidos.',
           ],
         ]}
       />
@@ -275,6 +275,10 @@ export function RowsSection() {
           ],
           ['Ficha de un lugar', 'Paradero compacto con distancia; después, línea con nombre, sin sentido, con tipo y distancia.'],
           ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo.'],
+          [
+            'Barra de recorridos',
+            'Cada recorrido, una fila de línea con su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la casilla del mapa. Dentro de su línea, solo el código; buscando, un recorrido suelto lleva el nombre de la línea en la insignia. «En el mapa», insignias de solo código con su «x».',
+          ],
           ['Buscador', 'Línea en un renglón (insignia con nombre y sentido o nombre corto); paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],
           ['Globo del mapa', 'Micro: insignia (solo el código: el globo no crece) y «a destino». Paradero: pictograma y nombre, y debajo las insignias de sus líneas, hasta 6 y «+N».'],

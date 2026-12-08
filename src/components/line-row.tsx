@@ -100,18 +100,25 @@ interface LineRowContentProps extends LineIdentity {
   arrival?: LineArrival;
   /** A la derecha, si no es una llegada: una hora, un estado o el chevron. */
   trailing?: ReactNode;
+  /**
+   * El nombre corto en hasta dos renglones parejos en vez de cortado: en la
+   * barra de recorridos, donde el segundo destino es lo que distingue la fila.
+   */
+  wrapName?: boolean;
 }
 
 /**
  * Lo de adentro de una fila de línea, sin el contenedor: para un botón que
  * no es una ListRow (el viaje del planificador, que despliega su pase).
  */
-export function LineRowContent({ code, color, destination, name, ends, lineName, detail, marks, arrival, trailing }: LineRowContentProps) {
-  const title = lineTitle({ destination, name, ends });
+export function LineRowContent({ code, color, destination, name, ends, lineName, detail, marks, arrival, trailing, wrapName }: LineRowContentProps) {
+  const wraps = wrapName && name != null && destination == null && !ends;
+  const title = wraps ? name : lineTitle({ destination, name, ends });
   return (
     <>
       <RouteBadge code={code} color={color} name={lineName} />{' '}
       <ListRowText
+        wrap={wraps}
         title={
           marks ? (
             <span className="flex min-w-0 items-center gap-1.5">

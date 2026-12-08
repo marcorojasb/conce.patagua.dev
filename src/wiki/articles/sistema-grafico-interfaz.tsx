@@ -10,6 +10,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
@@ -20,6 +21,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
+import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
 import { POI_LABEL } from '@/components/map/pin-html';
@@ -307,6 +309,41 @@ function SegmentedSample() {
         { value: 'gps', label: 'GPS en vivo' },
       ]}
     />
+  );
+}
+
+/** Una línea con dos recorridos: la casilla del grupo queda a medias si hay uno solo marcado. */
+function CheckboxSample() {
+  const [on, setOn] = useState<readonly boolean[]>([true, false]);
+  const group: CheckboxState = on.every(Boolean) ? true : on.some(Boolean) ? 'mixed' : false;
+  const row = 'flex items-center justify-between gap-3 text-[13px]';
+  return (
+    <div className="w-full max-w-xs">
+      <div className={cn(row, 'font-semibold')}>
+        Línea 10 entera
+        <Checkbox checked={group} onCheckedChange={(v) => setOn([v, v])} aria-label="Ver toda la línea 10 en el mapa (muestra)" />
+      </div>
+      {['10A/N', '10B/O'].map((code, i) => (
+        <div key={code} className={cn(row, 'ml-2 border-l pl-2')}>
+          <span className="font-mono">{code}</span>
+          <Checkbox
+            checked={on[i]}
+            onCheckedChange={(v) => setOn(on.map((x, j) => (j === i ? v : x)))}
+            aria-label={`Ver ${code} en el mapa (muestra)`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SwitchSample() {
+  const [on, setOn] = useState(true);
+  return (
+    <label className="flex w-full max-w-xs cursor-pointer items-center justify-between gap-3 text-[13px] font-medium">
+      Velocidad de las micros
+      <Switch checked={on} onCheckedChange={setOn} />
+    </label>
   );
 }
 
@@ -663,6 +700,21 @@ export default function SistemaGraficoInterfaz() {
             <SegmentedSample />
           </Specimen>
 
+          <Specimen
+            name="Casilla"
+            rule="Elegir varias cosas de una lista: qué líneas van en el mapa, en la barra de recorridos. La casilla de un grupo queda a medias si solo algunas de sus filas están marcadas, y marcarla marca todas. Marcada en el color del texto, con el visto: nunca en el color de la línea ni en el de la marca. Va a la derecha de la fila, siempre en la misma columna; tocar el resto de la fila hace otra cosa (abre la ficha)."
+            className="items-start"
+          >
+            <CheckboxSample />
+          </Specimen>
+
+          <Specimen
+            name="Interruptor"
+            rule="Prender o apagar algo que cambia el mapa o la lista entera: una capa, «Operando ahora». Con su nombre a la izquierda; todo el renglón lo cambia."
+          >
+            <SwitchSample />
+          </Specimen>
+
           <Specimen name="Tecla" rule="Atajos de teclado, en mono a 11 px. Solo en el escritorio.">
             <span className="flex items-center gap-1 text-[13px]">
               <Kbd>Ctrl</Kbd>
@@ -685,6 +737,34 @@ export default function SistemaGraficoInterfaz() {
           <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
           <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
+        </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
+        <p>
+          La barra de la izquierda sirve para dos cosas: elegir qué líneas se dibujan y abrir la ficha de una línea.
+          De arriba abajo:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1">
+          <li>Título «Recorridos». En el teléfono, a su derecha, la «x» que cierra la barra.</li>
+          <li>
+            Buscador de la lista (número, empresa o destino), el selector de medio con sus pictogramas y el
+            interruptor «Operando ahora», con el punto verde delante: ese mismo punto es el que lleva cada fila.
+          </li>
+          <li>
+            «En el mapa»: lo que está dibujado, en insignias de solo código. La insignia abre la ficha y la «x» la
+            saca del mapa; una línea fuera de horario va con borde punteado. Debajo, «Quitar todo» y, si se cambió,
+            «Restaurar vista inicial».
+          </li>
+          <li>
+            El catálogo, por medio: Biotrén, interurbanos por corredor y micros por línea. Cada línea es un grupo
+            que se abre con su número y su empresa; cada recorrido, una fila de línea con su nombre corto. Buscando,
+            un recorrido que calza solo, fuera de su grupo, lleva el nombre de la línea en la insignia.
+          </li>
+          <li>
+            A la derecha de cada fila y de cada grupo, la casilla que la deja o la saca del mapa; antes, el punto de
+            «Operando ahora». Tocar el resto de la fila abre la ficha.
+          </li>
+          <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
         </ol>
       </Section>
 
