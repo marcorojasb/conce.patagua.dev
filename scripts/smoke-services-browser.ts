@@ -348,12 +348,12 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
   withSession({ url: '/' }, async ({ page }) => {
     const input = await openPalette(page);
     await input.fill('salas ohiggins');
-    await visible(page.locator('[cmdk-item]').filter({ hasText: "O'Higgins esq. Salas" }).first(), 'stop found without the apostrophe and in any order');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'O’Higgins esq. Salas' }).first(), 'stop found without the apostrophe and in any order');
     // El código que muestra la ficha («Código 38520») y el del letrero («P38520») llevan a ese paradero primero.
     for (const code of ['38520', 'P38520']) {
       await input.fill(code);
       await visible(
-        page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Paraderos' }) }).locator('[cmdk-item]').first().filter({ hasText: 'Paicavi esq Martinez De Rosas' }),
+        page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Paraderos' }) }).locator('[cmdk-item]').first().filter({ hasText: 'Paicaví esq. Martínez de Rosas' }),
         `stop code «${code}» finds Paicaví esq. Martínez de Rosas first`,
       );
     }
@@ -361,7 +361,7 @@ step('S1b buscador: paraderos sin signos ni orden y lugares que llevan al planif
     await input.fill('ubb');
     await visible(page.locator('[cmdk-item]').filter({ hasText: 'Universidad del Bío-Bío' }).first(), '«ubb» finds Universidad del Bío-Bío');
     await input.fill('paicabi');
-    await visible(page.locator('[cmdk-item]').filter({ hasText: /Paicavi/ }).first(), '«paicabi» finds Paicaví stops');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: /Paicaví/ }).first(), '«paicabi» finds Paicaví stops');
     await input.fill('tne');
     await visible(
       page.locator('[cmdk-group]').filter({ has: page.locator('[cmdk-group-heading]', { hasText: 'Herramientas' }) }).getByText('Tarjeta BusApp'),
@@ -1736,17 +1736,20 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
 
 step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal según el GPS, solo si hay cuenta', async () => {
   await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
-    await surfaceWith(page, /Acceso universal\s+14 de 15 micros\s+vistas por GPS en 14 días/, '22XE universal access count');
+    await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s% de las micros vistas por GPS en 14 días/, '22XE fleet with its universal access count');
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
+    // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.
+    await goto(page, '/?route=201');
+    await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s% de las 23 micros vistas por GPS en 14 días/, '201 official fleet with its universal access count');
     // Un recorrido que no está en la cuenta no lleva la cifra.
     await goto(page, '/?route=80BV');
     await surfaceWith(page, /hoy, /, '80BV Info');
-    if (/Acceso universal/.test(await surface(page).first().innerText())) fail('80BV shows a universal access count it does not have.');
+    if (/acceso universal/i.test(await surface(page).first().innerText())) fail('80BV shows a universal access count it does not have.');
   });
   // Sin cuenta (el recolector no la tiene al día), nada.
   await withSession({ url: '/?route=22XE' }, async ({ page }) => {
     await surfaceWith(page, /hoy, /, '22XE Info without a fleet count');
-    if (/Acceso universal/.test(await surface(page).first().innerText())) fail('22XE shows a universal access count without one.');
+    if (/acceso universal/i.test(await surface(page).first().innerText())) fail('22XE shows a universal access count without one.');
   });
 });
 

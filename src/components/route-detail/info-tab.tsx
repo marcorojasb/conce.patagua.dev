@@ -72,7 +72,7 @@ export function InfoTab({
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
     );
-  const accessTile = <UniversalAccessTile code={route.code} />;
+  const fleetTiles = <FleetTiles route={route} />;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
@@ -89,14 +89,14 @@ export function InfoTab({
             <Skeleton className="h-[78px]" />
             <Skeleton className="h-[78px]" />
             {routeCard}
-            {accessTile}
+            {fleetTiles}
           </div>
         ) : schedule.status === 'error' ? (
           <div className="space-y-2">
             <ScheduleError retry={schedule.retry} />
             <div className="grid grid-cols-2 gap-2">
               {routeCard}
-              {accessTile}
+              {fleetTiles}
             </div>
           </div>
         ) : data ? (
@@ -106,7 +106,7 @@ export function InfoTab({
             holidayToday={holidayToday}
             now={now}
             routeCard={routeCard}
-            accessTile={accessTile}
+            fleetTiles={fleetTiles}
           />
         ) : directions.some((direction) => direction.serviceWindows) ? (
           <NoFrequencyCards
@@ -115,7 +115,7 @@ export function InfoTab({
             holidayToday={holidayToday}
             now={now}
             routeCard={routeCard}
-            accessTile={accessTile}
+            fleetTiles={fleetTiles}
           />
         ) : (
           <div className="space-y-2">
@@ -125,7 +125,7 @@ export function InfoTab({
             </Notice>
             <div className="grid grid-cols-2 gap-2">
               {routeCard}
-              {accessTile}
+              {fleetTiles}
             </div>
           </div>
         )}
@@ -211,14 +211,14 @@ function NoFrequencyCards({
   holidayToday,
   now,
   routeCard,
-  accessTile,
+  fleetTiles,
 }: {
   route: Route;
   directions: DirectionView[];
   holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
-  accessTile: ReactNode;
+  fleetTiles: ReactNode;
 }) {
   const { day, minutes } = chileClock(now);
   // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
@@ -265,7 +265,7 @@ function NoFrequencyCards({
           detail={status.detail}
         />
         {routeCard}
-        {accessTile}
+        {fleetTiles}
       </div>
     </div>
   );
@@ -277,14 +277,14 @@ function TodayCards({
   holidayToday,
   now,
   routeCard,
-  accessTile,
+  fleetTiles,
 }: {
   route: Route;
   data: RouteScheduleData;
   holidayToday: boolean;
   now: Date;
   routeCard: ReactNode;
-  accessTile: ReactNode;
+  fleetTiles: ReactNode;
 }) {
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
@@ -320,16 +320,6 @@ function TodayCards({
       detail={status.detail}
     />
   );
-  const fleet = knownFleetOfRoute(route.id);
-  const fleetTile = fleet && (
-    <StatTile
-      className="col-span-2"
-      label="Flota"
-      value={`${fleet.buses} buses`}
-      detail={fleetDetail(fleet, route.id, routeCodeOf)}
-    />
-  );
-
   // Programa a intervalo fijo: su frecuencia y su ventana, nunca un conteo de salidas.
   if (program) {
     return (
@@ -343,8 +333,7 @@ function TodayCards({
           />
           {nowTile}
           {routeCard}
-          {fleetTile}
-          {accessTile}
+          {fleetTiles}
         </div>
         {/* Fuera del tile: su detalle cabe en una línea y la explicación abre junto al botón. */}
         <button
@@ -385,32 +374,53 @@ function TodayCards({
       <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
       {nowTile}
       {routeCard}
-      {fleetTile}
-      {accessTile}
+      {fleetTiles}
     </div>
   );
 }
 
 /**
- * Cuántas de las micros que el GPS vio en el recorrido en los últimos 14 días
- * traen el símbolo de acceso universal en la fuente en vivo (/api/fleet). Solo
- * si el recolector tiene una cuenta al día y vio micros en este recorrido.
+ * La flota del recorrido en una fila: la cifra oficial, si se conoce
+ * (src/data/fleets.ts), o las micros que el GPS vio en él en los últimos 14
+ * días, y cuántas de esas traen el símbolo de acceso universal en la fuente en
+ * vivo, con su porcentaje (/api/fleet; solo si el recolector tiene una cuenta
+ * al día y vio micros en este recorrido).
  */
-function UniversalAccessTile({ code }: { code: string }) {
-  const fleet = useGpsFleet();
-  const counts = fleet?.routes.get(code);
-  if (!fleet || !counts) return null;
+function FleetTiles({ route }: { route: Route }) {
+  const known = knownFleetOfRoute(route.id);
+  const gps = useGpsFleet();
+  const counts = gps && gps.routes.get(route.code);
+  const total = known
+    ? `${known.buses} buses`
+    : counts
+      ? `${counts.vehicles} ${counts.vehicles === 1 ? 'micro' : 'micros'}`
+      : null;
+  if (!total) return null;
+  const knownDetail = known ? fleetDetail(known, route.id, routeCodeOf) : '';
+  let detail = knownDetail;
+  if (gps && counts) {
+    const percent = `${Math.round((100 * counts.universal) / counts.vehicles)}\u00a0%`;
+    const seen = known
+      ? `${percent} de las ${counts.vehicles} ${counts.vehicles === 1 ? 'micro vista' : 'micros vistas'} por GPS en ${gps.days} días`
+      : `${percent} de ${counts.vehicles === 1 ? 'la micro vista' : 'las micros vistas'} por GPS en ${gps.days} días`;
+    detail = [seen, knownDetail].filter(Boolean).join(' · ');
+  }
   return (
     <StatTile
       className="col-span-2"
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          <AccessSymbol className="size-3" />
-          Acceso universal
-        </span>
+      label="Flota"
+      value={
+        <>
+          {total}
+          {counts && (
+            <>
+              {' · '}
+              <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> {counts.universal} con acceso universal
+            </>
+          )}
+        </>
       }
-      value={`${counts.universal} de ${counts.vehicles} ${counts.vehicles === 1 ? 'micro' : 'micros'}`}
-      detail={`vistas por GPS en ${fleet.days} días, según la fuente en vivo`}
+      detail={detail || undefined}
     />
   );
 }
