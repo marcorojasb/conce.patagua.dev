@@ -373,7 +373,21 @@ function checkFixedIntervalPrograms(
   }
 
   const timetablesByRoute = new Map<string, typeof OPERATOR_TIMETABLES>();
+  const holidayKeys = new Set<string>();
   for (const timetable of OPERATOR_TIMETABLES) {
+    if (timetable.holidays) {
+      // Una sola lista de festivo por sentido: con dos, el visor tomaría la primera.
+      if (holidayKeys.has(timetable.scheduleKey)) {
+        issue(
+          issues,
+          'error',
+          'schedules',
+          'Dos listas del operador para los festivos',
+          `${timetable.label}: el sentido ${timetable.scheduleKey} ya tiene otra lista para los festivos.`,
+        );
+      }
+      holidayKeys.add(timetable.scheduleKey);
+    }
     if (!directionScheduleIds.has(timetable.scheduleKey)) {
       issue(
         issues,
@@ -405,7 +419,7 @@ function checkFixedIntervalPrograms(
         'info',
         'schedules',
         'Itinerario del operador',
-        `${code}: ${OPERATOR_DAY_PHRASES[kind]} el visor usa la lista de venta del operador (${operatorTrips} salidas, ${readOn}) en vez de las ${gtfsTrips} del programa GTFS.`,
+        `${code}: ${OPERATOR_DAY_PHRASES[kind]}${ofDay.every((t) => t.holidays) ? ' y los festivos' : ''} el visor usa la lista de venta del operador (${operatorTrips} salidas, ${readOn}) en vez de las ${gtfsTrips} del programa GTFS.`,
         { routeId },
       );
     }

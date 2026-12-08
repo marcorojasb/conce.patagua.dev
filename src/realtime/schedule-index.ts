@@ -3,8 +3,9 @@
 // el fondo de pantalla. El GTFS se carga en un chunk aparte (cientos de KB) y
 // recibe encima las listas del operador (la 201, cada día la suya); la ficha
 // lo muestra tal cual y la simulación además lo ralea por flota. En un feriado
-// esas claves vuelven al programa del GTFS (`scheduleIndexWithHolidays`),
-// como en la ficha de paradero.
+// esas claves van con la lista de los festivos (la del domingo en la 201) o, si
+// no la tienen, con el programa del GTFS (`scheduleIndexWithHolidays`), como en
+// la ficha de paradero.
 
 import { KNOWN_FLEETS, type KnownFleet } from '@/data/fleets';
 import { OPERATOR_TIMETABLES, type OperatorTimetable } from '@/data/operator-timetables';
@@ -64,38 +65,46 @@ export function capToKnownFleets(
 }
 
 /**
- * El programa del GTFS de cada sentido con lista del operador: lo que vale en
- * un feriado, porque ninguna lista se leyó en festivo (AGENTS.md).
+ * Lo que vale en un feriado en cada sentido con lista del operador, todos los
+ * días de la semana: su lista de los festivos (`holidays`) o, si no tiene, el
+ * programa del GTFS.
  */
-export function holidayProgramsOf(
+export function holidaySchedulesOf(
   gtfs: Readonly<Record<string, RouteSchedule>>,
   timetables: readonly OperatorTimetable[] = OPERATOR_TIMETABLES,
 ): Record<string, RouteSchedule> {
-  const programs: Record<string, RouteSchedule> = {};
+  const schedules: Record<string, RouteSchedule> = {};
   for (const { scheduleKey } of timetables) {
-    if (gtfs[scheduleKey]) programs[scheduleKey] = gtfs[scheduleKey];
+    if (!gtfs[scheduleKey] || schedules[scheduleKey]) continue;
+    const list = timetables.find((t) => t.scheduleKey === scheduleKey && t.holidays);
+    if (!list) {
+      schedules[scheduleKey] = gtfs[scheduleKey];
+      continue;
+    }
+    const day = () => list.trips.map(([start, duration]): ScheduledTrip => [start, duration]);
+    schedules[scheduleKey] = [day(), day(), day(), day(), day(), day(), day()];
   }
-  return programs;
+  return schedules;
 }
 
 /**
  * El índice tal como vale en una semana alrededor de hoy: en los días de la
  * semana que son feriado (`holidayWeekdaysAround`), las claves de
- * `holidayPrograms` vuelven al programa del GTFS. Sin feriados devuelve
+ * `holidaySchedules` van con lo de ese día en él. Sin feriados devuelve
  * `index` mismo; no muta nada.
  */
 export function scheduleIndexWithHolidays(
   index: Readonly<Record<string, RouteSchedule>>,
-  holidayPrograms: Readonly<Record<string, RouteSchedule>>,
+  holidaySchedules: Readonly<Record<string, RouteSchedule>>,
   holidayWeekdays: readonly number[],
 ): Readonly<Record<string, RouteSchedule>> {
   if (holidayWeekdays.length === 0) return index;
   const out: Record<string, RouteSchedule> = { ...index };
-  for (const [key, program] of Object.entries(holidayPrograms)) {
+  for (const [key, holidaySchedule] of Object.entries(holidaySchedules)) {
     const current = index[key];
     if (!current) continue;
     const schedule = [...current] as RouteSchedule;
-    for (const day of holidayWeekdays) schedule[day] = program[day];
+    for (const day of holidayWeekdays) schedule[day] = holidaySchedule[day];
     out[key] = schedule;
   }
   return out;
@@ -123,10 +132,10 @@ export function loadScheduleIndex(): Promise<Record<string, RouteSchedule>> {
   return indexPromise;
 }
 
-/** `holidayProgramsOf` del mismo chunk; si falla, se olvida la promesa para poder reintentar. */
-export function loadHolidayPrograms(): Promise<Record<string, RouteSchedule>> {
+/** `holidaySchedulesOf` del mismo chunk; si falla, se olvida la promesa para poder reintentar. */
+export function loadHolidaySchedules(): Promise<Record<string, RouteSchedule>> {
   holidayPromise ??= import('@/data/gtfs-schedule.generated').then(
-    (gtfs) => holidayProgramsOf(gtfs.ROUTE_DIRECTION_SCHEDULES),
+    (gtfs) => holidaySchedulesOf(gtfs.ROUTE_DIRECTION_SCHEDULES),
     (err: unknown) => {
       holidayPromise = null;
       throw err;

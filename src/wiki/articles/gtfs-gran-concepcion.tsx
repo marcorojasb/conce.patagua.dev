@@ -341,7 +341,7 @@ export default function GtfsGranConcepcion() {
             <p className="mt-1">
               Qué hace el visor: en los días en que un sentido es programa (12 salidas o más y 80 % de los intervalos
               iguales, ±1 min), la ficha muestra su frecuencia y su ventana, sin contar salidas ni dibujar salidas por hora. La
-              201 usa la lista del operador, salvo en festivo. En el mapa, las líneas con flota oficial conocida no
+              201 usa la lista del operador (en festivo, la del domingo). En el mapa, las líneas con flota oficial conocida no
               dibujan más micros que buses. Detalle en{' '}
               <SourceLink href={`${REPO}/src/lib/schedule-program.ts`}>schedule-program.ts</SourceLink>.
             </p>

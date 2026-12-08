@@ -101,13 +101,18 @@ describe('la 201 en feriado', () => {
     await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
   });
 
-  it('opera desde la primera salida del programa, antes que la lista del operador', () => {
+  it('va con la lista del domingo: un martes festivo parte a las 06:30, no a las 06:15', () => {
     const route = routes.findRoute('201')!.route;
     expect(route.holidaySpans).toBeDefined();
-    // La lista parte a las 06:15; el programa, antes de las 06:00.
-    expect(isRouteOperatingAt(route, new Date('2026-12-15T06:00:00-03:00'))).toBe(false);
-    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:00:00-03:00'))).toBe(true);
-    // Sábado sin lista: igual que antes.
+    // Un martes cualquiera la lista parte a las 06:15 desde Concepción.
+    expect(isRouteOperatingAt(route, new Date('2026-12-15T06:20:00-03:00'))).toBe(true);
+    // El martes festivo, con la del domingo: la primera, 06:30 desde Santa Juana.
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:20:00-03:00'))).toBe(false);
+    expect(isRouteOperatingAt(route, new Date('2026-12-08T06:40:00-03:00'))).toBe(true);
+    // La última del festivo (22:30 desde Concepción) llega a las 00:27 del miércoles.
+    expect(isRouteOperatingAt(route, new Date('2026-12-09T00:20:00-03:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, new Date('2026-12-09T00:40:00-03:00'))).toBe(false);
+    // Sin lista del operador no hay tramos de feriado.
     expect(routes.findRoute('30QE')!.route.holidaySpans).toBeUndefined();
   });
 });

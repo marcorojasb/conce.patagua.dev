@@ -152,8 +152,9 @@ function gtfsNote(
         {operatorTimetables.length > 0 && (
           <>
             <p>
-              {operatorDays(operatorTimetables).long}, salvo festivos, las salidas son las que vende el
-              operador, no las del GTFS.
+              {operatorDays(operatorTimetables).long},{' '}
+              {operatorTimetables.some((t) => t.holidays) ? 'festivos incluidos' : 'salvo festivos'}, las salidas
+              son las que vende el operador, no las del GTFS.
             </p>
             {/* Una página por sentido y una lectura por tipo de día: el rótulo los distingue. */}
             <SourceList

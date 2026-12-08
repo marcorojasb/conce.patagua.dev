@@ -94,7 +94,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El servicio rural subsidiado entre Santa Juana y Concepción: quién lo opera, cuánto cuesta, cómo se ve en el visor y qué falta para el pago electrónico.',
     section: 'interurbanos',
-    updated: '2026-12-07',
+    updated: '2026-12-08',
     Component: lazy(() => import('./articles/ruta-201-santa-juana')),
   },
   {

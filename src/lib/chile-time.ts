@@ -61,10 +61,10 @@ export function chileDate(date: Date): string {
  * Feriados legales de Chile hasta julio de 2027 (Ley 2.977 y sus
  * modificaciones; Viernes y Sábado Santo según la Pascua; la Ley 19.668 corre
  * San Pedro y San Pablo al lunes y la Ley 21.357 fija el Día de los Pueblos
- * Indígenas en el solsticio de invierno). Solo sirven para no aplicar en un
- * festivo la lista del operador, que se leyó en días hábiles, un sábado y un
- * domingo: AGENTS.md manda los festivos al programa del GTFS. Ninguno cae en
- * domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
+ * Indígenas en el solsticio de invierno). Solo sirven para que en un festivo
+ * la 201 vaya con la lista de los festivos del operador (la del domingo, igual
+ * el martes festivo 8-12-2026) y no con la de su día de la semana. Ninguno cae
+ * en domingo hasta entonces. data:validate avisa antes de que se acabe la lista.
  */
 export const CHILE_HOLIDAYS: readonly string[] = [
   '2026-12-08', // Inmaculada Concepción

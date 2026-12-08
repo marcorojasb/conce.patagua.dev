@@ -11,7 +11,7 @@
 //   paraderos, y tampoco nombran el terminal urbano;
 // - las horas son de salida desde cada cabecera, por día de la semana, y «los
 //   días de operación incluyen los días festivos»: en festivo corren como el
-//   día de la semana que es (al revés que la 201, que vuelve al programa);
+//   día de la semana que es (la 201, en cambio, va con la del domingo);
 // - las tarifas son máximas por tramo, para adultos; básica, menores de 7
 //   años, adultos mayores y personas con discapacidad viajan gratis, y media y
 //   superior pagan el 33 % del adulto.

@@ -5,8 +5,8 @@ import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { peakInTransit } from '@/lib/schedule-program';
 import {
   capToKnownFleets,
-  holidayProgramsOf,
-  loadHolidayPrograms,
+  holidaySchedulesOf,
+  loadHolidaySchedules,
   loadScheduleIndex,
   scheduleIndexWithHolidays,
   withOperatorTimetables,
@@ -96,41 +96,57 @@ describe('loadScheduleIndex', () => {
 
 describe('feriados', () => {
   const index = withOperatorTimetables(ROUTE_DIRECTION_SCHEDULES);
-  const programs = holidayProgramsOf(ROUTE_DIRECTION_SCHEDULES);
+  const holiday = holidaySchedulesOf(ROUTE_DIRECTION_SCHEDULES);
   const TUESDAY = 1;
+  const holidayListOf = (key: string) => OPERATOR_TIMETABLES.find((t) => t.scheduleKey === key && t.holidays)!;
 
-  it('guarda el programa del GTFS solo de los sentidos con lista del operador', () => {
+  it('guarda solo los sentidos con lista del operador: todos los días, la lista de los festivos', () => {
+    expect(Object.keys(holiday).sort()).toEqual([SJ_CON, CON_SJ]);
+    for (const key of [SJ_CON, CON_SJ]) {
+      expect(holidayListOf(key).days).toEqual(['sunday']);
+      for (let day = 0; day < 7; day++) expect(holiday[key][day]).toEqual(holidayListOf(key).trips);
+    }
+    // Copias: no comparte arreglos con la lista ni entre días.
+    expect(holiday[SJ_CON][0]).not.toBe(holiday[SJ_CON][1]);
+    expect(holiday[SJ_CON][0][0]).not.toBe(holidayListOf(SJ_CON).trips[0]);
+  });
+
+  it('un sentido con lista pero sin la de los festivos vuelve al programa del GTFS', () => {
+    const withoutHoliday = OPERATOR_TIMETABLES.map((t) => ({ ...t, holidays: undefined }));
+    const programs = holidaySchedulesOf(ROUTE_DIRECTION_SCHEDULES, withoutHoliday);
     expect(Object.keys(programs).sort()).toEqual([SJ_CON, CON_SJ]);
     expect(programs[SJ_CON]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON]);
   });
 
   it('sin feriado en la semana el índice queda igual, el mismo objeto', () => {
-    expect(scheduleIndexWithHolidays(index, programs, [])).toBe(index);
+    expect(scheduleIndexWithHolidays(index, holiday, [])).toBe(index);
   });
 
-  it('el día feriado la 201 vuelve al programa; los demás días y recorridos no cambian', () => {
-    const dated = scheduleIndexWithHolidays(index, programs, [TUESDAY]);
+  it('el día feriado la 201 va con la lista del domingo; los demás días y recorridos no cambian', () => {
+    const dated = scheduleIndexWithHolidays(index, holiday, [TUESDAY]);
     for (const key of [SJ_CON, CON_SJ]) {
-      expect(dated[key][TUESDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[key][TUESDAY]);
+      expect(dated[key][TUESDAY]).toEqual(index[key][6]);
       for (const day of [0, 2, 3, 4, 5, 6]) expect(dated[key][day]).toBe(index[key][day]);
     }
-    expect(dated[SJ_CON][TUESDAY]).toHaveLength(275);
+    expect(dated[SJ_CON][TUESDAY]).toHaveLength(20);
+    expect(dated[CON_SJ][TUESDAY]).toHaveLength(21);
     expect(dated['gtfs-route-540#0']).toBe(index['gtfs-route-540#0']);
-    // No muta el índice: el martes sigue con la lista del operador.
+    // No muta el índice: el martes sigue con la lista de días hábiles.
     expect(index[SJ_CON][TUESDAY]).toHaveLength(53);
   });
 
-  it('un sábado festivo (Sábado Santo) también vuelve al programa', () => {
+  it('un sábado festivo (Sábado Santo) también va con la del domingo', () => {
     const SATURDAY = 5;
-    const dated = scheduleIndexWithHolidays(index, programs, [4, SATURDAY]);
+    const dated = scheduleIndexWithHolidays(index, holiday, [4, SATURDAY]);
     expect(index[SJ_CON][SATURDAY]).toHaveLength(33);
-    expect(dated[SJ_CON][SATURDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON][SATURDAY]);
-    expect(dated[CON_SJ][SATURDAY]).toBe(ROUTE_DIRECTION_SCHEDULES[CON_SJ][SATURDAY]);
+    expect(dated[SJ_CON][SATURDAY]).toEqual(index[SJ_CON][6]);
+    expect(dated[CON_SJ][SATURDAY]).toEqual(index[CON_SJ][6]);
+    expect(dated[SJ_CON][4]).toEqual(index[SJ_CON][6]);
   });
 
-  it('loadHolidayPrograms sale del mismo chunk', async () => {
-    const loaded = await loadHolidayPrograms();
-    expect(loaded[SJ_CON]).toBe(ROUTE_DIRECTION_SCHEDULES[SJ_CON]);
-    expect(await loadHolidayPrograms()).toBe(loaded);
+  it('loadHolidaySchedules sale del mismo chunk', async () => {
+    const loaded = await loadHolidaySchedules();
+    expect(loaded[SJ_CON]).toEqual(holiday[SJ_CON]);
+    expect(await loadHolidaySchedules()).toBe(loaded);
   });
 });

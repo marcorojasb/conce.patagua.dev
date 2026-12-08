@@ -1070,8 +1070,8 @@ step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal c
 
 // El GTFS de la 201 trae 220 + 200 salidas cada 5 min (un programa, no un
 // itinerario); de lunes a viernes la ficha usa las 113 que vende el operador,
-// el sábado las 67 del sábado y el domingo las 41 del domingo. El programa
-// queda para los festivos (S14d).
+// el sábado las 67 del sábado y el domingo (y los festivos, S14d) las 41 del
+// domingo.
 step('S14 la 201: salidas del operador todos los días, no las 420 del programa', () =>
   withSession({ url: '/?route=201' }, async ({ page }) => {
     await surfaceWith(page, /según el operador/, '201 departures come from the operator on a weekday');
@@ -1085,7 +1085,7 @@ step('S14 la 201: salidas del operador todos los días, no las 420 del programa'
     await visible(departuresBoard(page), '201 departures board on Saturday');
     await surfaceWith(page, /kupos\.cl \(05-12-2026\)/, '201 Saturday board cites the Saturday list');
     await days.getByRole('button', { name: /^Dom/ }).click();
-    await surfaceWith(page, /kupos\.cl \(06-12-2026\)/, '201 Sunday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl \(domingo 06-12-2026/, '201 Sunday board cites the Sunday list');
     await visible(departuresBoard(page), '201 departures board on Sunday');
     const sunday = await surface(page).first().innerText();
     if (/cada 10 min/.test(sunday)) fail('201 on Sunday still shows the program frequency.');
@@ -1317,34 +1317,44 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(06-12-2026\) · .*domingos/, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl \(domingo 06-12-2026, igual el festivo 08-12-2026\) · .*domingos y festivos/, '201 Sunday board cites its source');
   });
 });
 
-// Las listas del operador no cubren los festivos: en un festivo la ficha,
-// «Operando ahora» y el mapa vuelven al programa, como el paradero.
-const HOLIDAY_0600 = '2026-12-08T06:00:00-03:00';
+// Un festivo la 201 va con la lista del domingo (kupos.cl vendió esas el martes
+// festivo 8-12-2026): la ficha, «Operando ahora» y el mapa, como el paradero.
+const HOLIDAY_1000 = '2026-12-08T10:00:00-03:00';
+const HOLIDAY_0620 = '2026-12-08T06:20:00-03:00';
 const TUESDAY_0600 = '2026-12-15T06:00:00-03:00';
 
-step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con el programa, no con la lista', async () => {
-  await withSession({ url: '/?route=201', clock: HOLIDAY_0600 }, async ({ page }) => {
+step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la lista del domingo', async () => {
+  await withSession({ url: '/?route=201', clock: HOLIDAY_1000 }, async ({ page }) => {
     await surfaceWith(page, /hoy, martes festivo/, '201 Info names the holiday');
-    await surfaceWith(page, /cada 5 min/, '201 on a holiday shows the program frequency');
+    await surfaceWith(page, /según el operador/, '201 on a holiday lists the operator departures');
+    // 20 desde Santa Juana y 21 desde Concepción, como el domingo (día hábil, 113).
+    await surfaceWith(page, /\b41\b/, '201 on a holiday counts the Sunday list');
     const info = await surface(page).first().innerText();
-    if (/según el operador/.test(info)) fail('201 on a holiday counts the operator list.');
-    // El programa parte a las 05:38; la lista, a las 06:15.
-    if (!/En servicio|Últimos viajes/.test(info)) fail(`201 at 06:00 on a holiday is not in service: ${info}`);
+    if (/cada 5 min|\b113\b/.test(info)) fail(`201 on a holiday shows the program or the weekday list: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
-    await surfaceWith(page, /Hoy es festivo/, '201 schedule says why there is no list today');
-    await surfaceWith(page, /es un programa, no un itinerario/, '201 on a holiday explains the program');
-    await surfaceWith(page, /23 buses/, '201 on a holiday shows the real fleet');
-    if ((await departuresBoard(page).count()) > 0) fail('201 lists the operator board on a holiday.');
-    // Otro día, la lista vuelve.
-    await page.getByRole('group', { name: UI.weekday }).getByRole('button', { name: /^Dom/ }).click();
-    await visible(departuresBoard(page), '201 Sunday board while today is a holiday');
+    await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
+    await visible(departuresBoard(page), '201 departures board on a holiday');
+    await surfaceWith(page, /domingos y festivos/, '201 holiday board cites the Sunday list');
+    const schedule = await surface(page).first().innerText();
+    if (/es un programa, no un itinerario/.test(schedule)) fail('201 on a holiday explains the program instead of the list.');
   });
-  await withSession({ url: '/?lineas=201', clock: HOLIDAY_0600 }, async ({ page }) => {
-    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:00 on a holiday');
+  // A las 10:00 la próxima desde Santa Juana es la de 10:30, como el domingo (un martes cualquiera, 10:01).
+  await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: HOLIDAY_1000, playwrightClock: true }, async ({ page }) => {
+    await visible(departuresBoard(page), '201 departures board on a holiday, towards Concepción');
+    await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next holiday departure from Santa Juana');
+  });
+  // La del domingo parte a las 06:30 desde Santa Juana: a las 06:20 del festivo no hay ninguna.
+  await withSession({ url: '/?lineas=201', clock: HOLIDAY_0620, playwrightClock: true }, async ({ page }) => {
+    await waitForCanvas(page, (d) => d.mode === 'schedule', '201 schedule mode on a holiday');
+    await wait(2_000);
+    const early = await canvasData(page);
+    if (early.estimated !== '0') fail(`201 drew ${early.estimated} estimates at 06:20 on a holiday, before the Sunday list.`);
+    await page.clock.fastForward('20:00');
+    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:40 on a holiday');
   });
   // Un martes cualquiera a las 06:00 no hay ninguna; a las 06:20 ya salió la primera de la lista.
   await withSession({ url: '/?lineas=201', clock: TUESDAY_0600, playwrightClock: true }, async ({ page }) => {

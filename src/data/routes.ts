@@ -99,8 +99,9 @@ function staticServiceSpans(routeId: string): ServiceSpans {
 // sentidos) los tramos salen de ella y no del programa del GTFS: así "Operando
 // ahora" calza con la ficha del recorrido y con el mapa (la 201 de lunes a
 // viernes: 06:15 a 01:02, no 05:38 a 02:33; el sábado, 06:30 a 00:59; el
-// domingo, 06:30 a 00:27). Los del programa quedan en `holidaySpans`, para los
-// feriados.
+// domingo, 06:30 a 00:27). `holidaySpans` es lo que vale en un feriado: la
+// lista de los festivos (la del domingo en la 201) cualquier día de la semana,
+// o el programa del GTFS si algún sentido no la tiene.
 function withOperatorSpans(
   routeId: string,
   spans: ServiceSpans | undefined,
@@ -112,9 +113,13 @@ function withOperatorSpans(
     for (const kind of timetable.days) for (const index of DAY_INDEXES[kind]) days[index].push(...timetable.trips);
   }
   const operatorSpans = serviceSpansFromTrips(days);
+  const holidayLists = timetables.filter((t) => t.holidays);
+  const everyDirection =
+    new Set(holidayLists.map((t) => t.scheduleKey)).size === new Set(timetables.map((t) => t.scheduleKey)).size;
+  const holidayTrips = holidayLists.flatMap((t) => t.trips);
   return {
     serviceSpans: spans.map((daySpans, day) => (days[day].length > 0 ? operatorSpans[day] : daySpans)),
-    holidaySpans: spans,
+    holidaySpans: everyDirection ? serviceSpansFromTrips(spans.map(() => holidayTrips)) : spans,
   };
 }
 

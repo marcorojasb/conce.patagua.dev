@@ -24,6 +24,7 @@ import {
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
 import { knownFleetOfRoute } from '@/data/fleets';
+import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
@@ -63,7 +64,7 @@ export function InfoTab({
     ) : (
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
     );
-  // Info habla de hoy: en un feriado, la 201 con el programa y no con la lista.
+  // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
 
@@ -172,12 +173,13 @@ function TodayCards({
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
   const summary = summarizeToday(data.all, now);
-  const operatorToday =
-    !holidayToday && data.operatorTimetables.some((t) => t.days.includes(groupOfDay(summary.day)));
+  const operatorToday = data.operatorTimetables.some((t) =>
+    operatorListRuns(t, groupOfDay(summary.day), holidayToday),
+  );
   // Misma regla que el punto "operando ahora" de la barra lateral y la ficha
   // de paradero (los tramos ya siguen la lista del operador los días que la
-  // hay, y el programa en feriado); sin tramos calculados se usa el viaje en
-  // curso del horario.
+  // hay, y en feriado la de los festivos o el programa); sin tramos calculados
+  // se usa el viaje en curso del horario.
   const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
   const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
   const range = program ? formatRange(program.first, program.last) : formatRange(summary.first, summary.last);

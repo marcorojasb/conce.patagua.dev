@@ -92,8 +92,9 @@ export interface Route {
   /** Tramos con servicio programado; sin este dato la ruta no se da por operando. */
   serviceSpans?: ServiceSpans;
   /**
-   * Tramos del programa del GTFS en los recorridos con lista del operador
-   * (que manda en `serviceSpans` todos los días): valen en un feriado.
+   * Tramos de un feriado en los recorridos con lista del operador (que manda
+   * en `serviceSpans` todos los días): los de la lista de los festivos o, si
+   * algún sentido no la tiene, los del programa del GTFS.
    */
   holidaySpans?: ServiceSpans;
   /**
