@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
-import { ArrivalTime, LineRow } from '@/components/line-row';
+import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -288,8 +288,9 @@ function TrackedLiveArrivals({
 }
 
 /**
- * La próxima micro de una línea y sentido, con su distancia y patente, y a la
- * derecha sus minutos y, debajo, los de las que la siguen.
+ * La próxima micro de una línea y sentido: arriba la insignia, el destino y
+ * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
+ * que la siguen (fila con hora, line-row.tsx).
  */
 function ArrivalRow({
   group,
@@ -312,13 +313,13 @@ function ArrivalRow({
   const departure = departureLabel(arrival, now);
   // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
   // distancia es de la última vez que la anunció y se dice de cuándo.
-  // Sin cortar «a 155 m» ni «hace 40 s»: la cifra no queda lejos de su unidad.
-  const keep = (text: string) => text.replace(/ /g, '\u00a0');
-  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${keep(formatAge(now - arrival.seenAt))}` : '';
+  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
+  // Cada dato entero en su renglón: «a 155 m hace 40 s» y «patente FXVS87»
+  // bajan juntos si no caben, nunca la cifra lejos de su unidad.
   const details = [
-    arrival.distanceM != null ? `${keep(`a ${formatDistance(arrival.distanceM)}`)}${distanceAge}` : null,
+    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}${distanceAge}` : null,
     arrival.plate ? `patente ${arrival.plate}` : null,
-  ].filter(Boolean);
+  ].filter((text): text is string => text != null);
   const destination = match?.direction.destination;
   return (
     <LineRow
@@ -336,9 +337,8 @@ function ArrivalRow({
         ) : undefined
       }
       detail={
-        // Sin GPS va primero y nunca se corta: es lo que distingue la fila. La
-        // patente puede bajar a otra línea, pero no se pierde en pantallas angostas.
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        // Sin GPS va primero: es lo que distingue la fila.
+        <>
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
           {departure && (
             <StatusChip
@@ -348,18 +348,20 @@ function ArrivalRow({
               en cabecera
             </StatusChip>
           )}
-          <span>{details.length > 0 ? details.join(' · ') : 'sin distancia informada'}</span>
-        </span>
+          {details.length > 0 ? (
+            details.map((text, i) => (
+              <span key={text} className="whitespace-nowrap">
+                {text}
+                {i < details.length - 1 && ' ·'}
+              </span>
+            ))
+          ) : (
+            <span>sin distancia informada</span>
+          )}
+        </>
       }
-      arrival={group.later.length === 0 ? { minutes, live: arrival.realtime, stale, label: departure ?? undefined } : undefined}
-      trailing={
-        group.later.length > 0 ? (
-          <div className="max-w-[7.5rem] shrink-0 text-right">
-            <ArrivalTime minutes={minutes} live={arrival.realtime} stale={stale} label={departure ?? undefined} className="block text-[15px]" />
-            <LaterPasses later={group.later} now={now} />
-          </div>
-        ) : undefined
-      }
+      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
+      timeNote={group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
@@ -380,7 +382,7 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
     return { arrival, departure, minutes: departure == null && minutes > 0 ? minutes : null };
   });
   return (
-    <div className="text-[11px] leading-snug tabular-nums text-muted-foreground" data-later-passes>
+    <span className="whitespace-nowrap" data-later-passes>
       luego{' '}
         {passes.map(({ arrival, departure, minutes }, i) => {
           const next = passes[i + 1];
@@ -412,7 +414,7 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
             </span>
           );
         })}
-    </div>
+    </span>
   );
 }
 
