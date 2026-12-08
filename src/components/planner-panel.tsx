@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, Clock, Locate, LocateFixed, MapPin, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, Locate, LocateFixed, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatTile } from '@/components/ui/stat-tile';
 import { LineRowContent } from '@/components/line-row';
+import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { AIRPORT } from '@/data/airport';
 import { POIS } from '@/data/pois.generated';
@@ -18,7 +19,14 @@ import { URBAN_FARES, formatClp, routeFare, type Fare } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
-import { oppositeOnlySentence, plannerPoolLabel, type PlannedTrip } from '@/lib/planner';
+import {
+  PLANNER_WIDE_RADIUS_M,
+  TRANSFER_RADIUS_M,
+  oppositeOnlySentence,
+  plannerPoolLabel,
+  type PlannedTransfer,
+  type PlannedTrip,
+} from '@/lib/planner';
 import { directionCode, routeLiveryName, routeMode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
@@ -31,6 +39,8 @@ import { useSheet } from '@/components/sheet-context';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
 const MAX_LISTED = 10;
+/** Sin directo: cuántos de los que piden caminar más se muestran. */
+const MAX_WIDER = 5;
 
 export function PlannerPanel({
   a,
@@ -55,7 +65,18 @@ export function PlannerPanel({
   onClearMidpoint,
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
-  const { trips, oppositeOnly } = plan;
+  const { trips, oppositeOnly, wider = [], transfers = [] } = plan;
+  const tripRow = (trip: PlannedTrip) => (
+    <TripRow
+      key={trip.route.id}
+      trip={trip}
+      phase={phase}
+      open={openTrip === trip.route.id}
+      onToggle={() => onOpenTripChange(openTrip === trip.route.id ? null : trip.route.id)}
+      onSelectRoute={onSelectRoute}
+      onSelectStop={onSelectStop}
+    />
+  );
   const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
     <div className="min-w-0 space-y-3">
@@ -95,7 +116,7 @@ export function PlannerPanel({
           <section ref={resultsRef} aria-label="Recorridos que sirven" className="scroll-mt-2">
             <TripsHeader
               count={trips.length}
-              opposite={oppositeOnly.length}
+              fallback={wider.length + transfers.length}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
               onSearchAllChange={onSearchAllChange}
@@ -103,27 +124,54 @@ export function PlannerPanel({
             {trips.length > 0 && (
               <>
                 <List lines className="-mt-1">
-                  {trips.slice(0, MAX_LISTED).map((trip) => (
-                    <TripRow
-                      key={trip.route.id}
-                      trip={trip}
+                  {trips.slice(0, MAX_LISTED).map(tripRow)}
+                </List>
+                {trips.length > MAX_LISTED && (
+                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
+                )}
+              </>
+            )}
+            {wider.length > 0 && (
+              <section aria-label="Caminando más" className="mt-2" data-planner-wider>
+                <SectionLabel>Caminando hasta {PLANNER_WIDE_RADIUS_M} m</SectionLabel>
+                <List lines className="-mt-1">
+                  {wider.slice(0, MAX_WIDER).map(tripRow)}
+                </List>
+                {wider.length > MAX_WIDER && (
+                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {wider.length - MAX_WIDER} más</p>
+                )}
+              </section>
+            )}
+            {transfers.length > 0 && (
+              <section aria-label="Con un cambio de micro" className="mt-2" data-planner-transfers>
+                <SectionLabel>Con un cambio de micro</SectionLabel>
+                <List className="-mt-1">
+                  {transfers.map((transfer) => (
+                    <TransferRow
+                      key={transfer.key}
+                      transfer={transfer}
                       phase={phase}
-                      open={openTrip === trip.route.id}
-                      onToggle={() => onOpenTripChange(openTrip === trip.route.id ? null : trip.route.id)}
+                      open={openTrip === transfer.key}
+                      onToggle={() => onOpenTripChange(openTrip === transfer.key ? null : transfer.key)}
                       onSelectRoute={onSelectRoute}
                       onSelectStop={onSelectStop}
                     />
                   ))}
                 </List>
-                {trips.length > MAX_LISTED && (
-                  <p className="pt-1 text-center text-[11px] text-muted-foreground">+ {trips.length - MAX_LISTED} más</p>
-                )}
-                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                  Pasaje adulto de cada viaje. En las micros urbanas, estudiante con TNE{' '}
-                  {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
-                  {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo: si combinas, pagas cada una.
-                </p>
-              </>
+              </section>
+            )}
+            {trips.length + wider.length + transfers.length > 0 && (
+              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                Pasaje adulto de una micro. En las urbanas, estudiante con TNE{' '}
+                {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
+                {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo: si combinas, pagas cada una.
+              </p>
+            )}
+            {/* Los que pasan en el otro sentido no sirven: van al final, después de los que sí. */}
+            {oppositeOnly.length > 0 && (
+              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground" data-planner-opposite>
+                {oppositeOnlySentence(oppositeOnly.length)}.
+              </p>
             )}
           </section>
 
@@ -473,14 +521,14 @@ function PointRow({
 
 function TripsHeader({
   count,
-  opposite,
+  fallback,
   searchAll,
   linesOnMap,
   onSearchAllChange,
 }: {
   count: number;
-  /** Pasan cerca de A y de B, pero solo en el otro sentido. */
-  opposite: number;
+  /** Sin directo: cuántas opciones caminando más o con un cambio. */
+  fallback: number;
   searchAll: boolean;
   linesOnMap: number;
   onSearchAllChange: (value: boolean) => void;
@@ -496,31 +544,190 @@ function TripsHeader({
       {searchAll ? 'Solo las del mapa' : 'Buscar en todas'}
     </button>
   );
-  const oppositeLine = opposite > 0 && <span data-planner-opposite>{oppositeOnlySentence(opposite)}</span>;
   if (count === 0) {
+    // Sin directo, se dice y se ofrece lo que hay: caminar más o combinar dos micros.
+    const what = searchAll
+      ? 'Ninguna micro va directo de A a B subiendo y bajando a 400 m o menos'
+      : linesOnMap === 0
+        ? 'No tienes líneas en el mapa'
+        : `Ninguna va directo de A a B en ${pool}`;
+    const then =
+      fallback > 0
+        ? ': estas sirven caminando más o con un cambio.'
+        : `. Tampoco caminando hasta ${PLANNER_WIDE_RADIUS_M} m ni con un cambio de micro a ${TRANSFER_RADIUS_M} m a pie.`;
     return (
       <Notice className="mb-2">
         <span>
-          {searchAll
-            ? 'Ningún recorrido va de A a B subiendo y bajando a 400 m o menos.'
-            : linesOnMap === 0
-              ? 'No tienes líneas en el mapa'
-              : `Ninguno va de A a B en ${pool}`}
+          {what}
+          {linesOnMap === 0 && !searchAll ? '.' : then}
         </span>{' '}
         {!searchAll && <>· {toggle}</>}
-        {oppositeLine && <span className="block">{oppositeLine}</span>}
       </Notice>
     );
   }
   return (
-    <div className="mb-1.5 space-y-0.5 text-[11px] text-muted-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-        <span>
-          {count} {count === 1 ? 'recorrido va' : 'recorridos van'} de A a B · en {pool}
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+      <span>
+        {count} {count === 1 ? 'recorrido va' : 'recorridos van'} de A a B · en {pool}
+      </span>
+      {toggle}
+    </div>
+  );
+}
+
+/** «cambia en Carrera - Serrano, 143 m a pie · sube a 269 m de A · baja a 34 m de B». */
+function transferSummary({ first, second, transferMeters }: PlannedTransfer): string {
+  const change = transferMeters < 15 ? `cambia en ${first.alight.name}` : `cambia en ${first.alight.name}, ${Math.round(transferMeters)} m a pie`;
+  return `${change} · sube a ${Math.round(first.boardMeters)} m de A · baja a ${Math.round(second.alightMeters)} m de B`;
+}
+
+function TransferRow({
+  transfer,
+  phase,
+  open,
+  onToggle,
+  onSelectRoute,
+  onSelectStop,
+}: {
+  transfer: PlannedTransfer;
+  phase: BusPaymentPhase;
+  open: boolean;
+  onToggle: () => void;
+  onSelectRoute: PlannerPanelProps['onSelectRoute'];
+  onSelectStop: PlannerPanelProps['onSelectStop'];
+}) {
+  const passId = useId();
+  const { first, second } = transfer;
+  return (
+    <li data-planner-transfer={transfer.key}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={open ? passId : undefined}
+        className="-mx-2 flex w-[calc(100%+1rem)] min-h-11 flex-col gap-1 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none"
+      >
+        <span className="flex w-full min-w-0 items-center gap-1.5">
+          <RouteBadge code={directionCode(first.route, first.directionId)} color={first.route.color} livery={routeLiveryName(first.route)} />
+          <ArrowRight aria-label="y luego" className="size-3.5 shrink-0 text-muted-foreground" />
+          <RouteBadge code={directionCode(second.route, second.directionId)} color={second.route.color} livery={routeLiveryName(second.route)} />
+          <ChevronDown
+            aria-hidden
+            className={cn('ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
+          />
         </span>
-        {toggle}
+        <span className="text-[12px] leading-snug text-muted-foreground">{transferSummary(transfer)}</span>
+      </button>
+      {open && (
+        <TransferPass id={passId} transfer={transfer} phase={phase} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+      )}
+    </li>
+  );
+}
+
+/** «o 304», «o 30M, 42U y 7 más». */
+function alsoLabel(routes: readonly PlannedTrip['route'][]): string | null {
+  if (routes.length === 0) return null;
+  const codes = routes.map((route) => route.code);
+  const shown = codes.slice(0, 3).join(', ');
+  return codes.length > 3 ? `o ${shown} y ${codes.length - 3} más` : `o ${shown}`;
+}
+
+// El pasaje de un tramo: «$580 en la 41C»; sin monto, «según el tramo en la 302»
+// o «tarifa propia en la 2101» (la ficha de la línea dice por qué).
+function legFare(fare: Fare, code: string, first: boolean): string {
+  const text = fare.value.startsWith('$')
+    ? `${fare.value} en la ${code}`
+    : fare.value === 'Sin tarifa única'
+      ? `según el tramo en la ${code}`
+      : `tarifa propia en la ${code}`;
+  return first ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
+/**
+ * Pase de una combinación: dónde subir, dónde cambiar y dónde bajar, con la
+ * próxima pasada de la primera, los dos pasajes y las otras líneas que hacen
+ * lo mismo. Sin esperas ni tiempos de viaje: el visor no los inventa.
+ */
+function TransferPass({
+  id,
+  transfer,
+  phase,
+  onSelectRoute,
+  onSelectStop,
+}: {
+  id: string;
+  transfer: PlannedTransfer;
+  phase: BusPaymentPhase;
+  onSelectRoute: PlannerPanelProps['onSelectRoute'];
+  onSelectStop: PlannerPanelProps['onSelectStop'];
+}) {
+  const { first, second, transferMeters } = transfer;
+  const next = useNextPass(first);
+  const fares = [routeFare(first.route, phase), routeFare(second.route, phase)];
+  const stopKind = (trip: PlannedTrip) => (trip.route.type === 'biotren' ? 'biotren' : 'paradero');
+  const leg = (trip: PlannedTrip, also: string | null) => (
+    <>
+      {directionCode(trip.route, trip.directionId)} a {trip.destination}
+      <span className="block text-[12px] text-muted-foreground">
+        {trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`} · {formatKm(trip.km)}
+        {also && <> · {also}</>}
+      </span>
+    </>
+  );
+  return (
+    <div id={id} className="space-y-2 pb-3" data-planner-pass={transfer.key}>
+      <dl className="divide-y text-sm">
+        <PassRow label="Sube en" icon={<Pictogram kind={stopKind(first)} />}>
+          {first.board.name}
+          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(first.boardMeters)} min a pie desde A</span>
+        </PassRow>
+        <PassRow label="Primera" icon={<Pictogram kind={routeMode(first.route)} />}>
+          {leg(first, alsoLabel(transfer.alsoFirst))}
+        </PassRow>
+        <PassRow label="Próxima" icon={<Clock />}>
+          <span data-planner-next>{next}</span>
+        </PassRow>
+        <PassRow label="Cambia en" icon={<Pictogram kind="peaton" />}>
+          {first.alight.name}
+          <span className="block text-[12px] text-muted-foreground">
+            {transferMeters < 15 ? 'y sube ahí mismo' : `${Math.round(transferMeters)} m a pie hasta ${second.board.name}`}
+          </span>
+        </PassRow>
+        <PassRow label="Luego" icon={<Pictogram kind={routeMode(second.route)} />}>
+          {leg(second, alsoLabel(transfer.alsoSecond))}
+        </PassRow>
+        <PassRow label="Baja en" icon={<Pictogram kind={stopKind(second)} />}>
+          {second.alight.name}
+          <span className="block text-[12px] text-muted-foreground">{walkingMinutes(second.alightMeters)} min a pie hasta B</span>
+        </PassRow>
+        <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
+          {/* Dos pasajes: con el código de cada uno, porque una puede no tener monto («Sin tarifa única»). */}
+          {legFare(fares[0], directionCode(first.route, first.directionId), true)} +{' '}
+          {legFare(fares[1], directionCode(second.route, second.directionId), false)}
+          <span className="block text-[12px] text-muted-foreground">dos pasajes, sin transbordo</span>
+        </PassRow>
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(first.board.id)}>
+          <Pictogram kind={stopKind(first)} className="size-3.5 shrink-0" />
+          <span className="truncate">
+            Ver {first.route.type === 'biotren' ? 'la estación' : 'el paradero'} {first.board.name}
+          </span>
+        </Button>
+        {[first, second].map((trip) => (
+          <Button
+            key={trip.route.id}
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="px-2"
+            onClick={() => onSelectRoute(trip.route.id, trip.directionId ?? undefined)}
+          >
+            Ver la {directionCode(trip.route, trip.directionId)}
+          </Button>
+        ))}
       </div>
-      {oppositeLine && <p>{oppositeLine}</p>}
     </div>
   );
 }

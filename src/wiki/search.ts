@@ -49,3 +49,17 @@ export function searchArticles(query: string): ArticleMeta[] {
   }
   return scored.sort((a, b) => b.score - a.score).map((s) => s.article);
 }
+
+/**
+ * Para una dirección que no existe («/wiki/biotren-tarifas»): los artículos
+ * que tienen más de sus palabras (de 3 letras o más), primero los que las
+ * tienen en el título.
+ */
+export function similarArticles(slug: string, limit = 5): ArticleMeta[] {
+  const words = foldText(decodeURIComponent(slug)).split(' ').filter((word) => word.length >= 3);
+  const hits = new Map<ArticleMeta, number>();
+  for (const word of words) {
+    searchArticles(word).forEach((article, rank) => hits.set(article, (hits.get(article) ?? 0) + 100 - rank));
+  }
+  return [...hits.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([article]) => article);
+}

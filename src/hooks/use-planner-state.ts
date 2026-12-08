@@ -14,7 +14,7 @@ import {
   setPrefs,
 } from '@/hooks/use-view-state';
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
-import { planTrips, type TripPlan } from '@/lib/planner';
+import { planJourney, type TripPlan } from '@/lib/planner';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { pickStep } from '@/lib/view-state';
 import type { Route } from '@/types/transport';
@@ -99,7 +99,7 @@ export function usePlannerState({
         if (route) pool.push(route);
       }
     }
-    return planTrips([a.lat, a.lng], [b.lat, b.lng], pool);
+    return planJourney([a.lat, a.lng], [b.lat, b.lng], pool);
   }, [a, b, searchAll, networkIds, routesVersion]);
 
   const abortMidpoint = useCallback(() => {
