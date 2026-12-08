@@ -48,6 +48,9 @@ const FutureProjectSheet = lazy(() =>
 const RuralServiceSheet = lazy(() =>
   import('@/components/rural-service-sheet').then((m) => ({ default: m.RuralServiceSheet })),
 );
+const ServiceNoticesSheet = lazy(() =>
+  import('@/components/service-notices-sheet').then((m) => ({ default: m.ServiceNoticesSheet })),
+);
 const DataSourcesSheet = lazy(() =>
   import('@/components/data-sources-sheet').then((m) => ({ default: m.DataSourcesSheet })),
 );
@@ -141,6 +144,11 @@ function renderSurface({
   onRetryCorridorTrace,
 }: SurfaceHostProps) {
   if (panel === 'sources') return <DataSourcesSheet chrome={chrome} />;
+  if (panel === 'notices') {
+    return (
+      <ServiceNoticesSheet chrome={chrome} onSelectRoute={selectRoute(onSelect)} onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')} />
+    );
+  }
   if (panel) {
     return (
       <FloatingToolsPanel

@@ -1,18 +1,21 @@
-// Avisos de servicio (desvíos) en el visor: la tarjeta sobre el mapa mientras
-// rige un aviso, y la nota en la ficha de cada línea desviada y en la de cada
-// paradero por donde hoy no pasan. Los datos y lo que comprobó el GPS vienen
-// de src/data/service-notices.ts. Cerrar la tarjeta vale para la visita (en
-// memoria: nada va a la URL ni a localStorage).
+// Avisos de servicio (desvíos) en el visor: mientras rige un aviso, un chip
+// sobre el mapa que abre su ficha (`?panel=avisos`), y la nota en la ficha de
+// cada línea desviada y en la de cada paradero por donde hoy no pasan. Antes
+// eran tarjetas que crecían sobre el mapa hasta taparlo (revisión general,
+// 8-12-2026). Los datos y lo que comprobó el GPS vienen de
+// src/data/service-notices.ts. Quitar los avisos del mapa vale para la visita
+// (en memoria: nada va a la URL ni a localStorage).
 //
 // Aparte, los desvíos que ve el GPS sin que nadie los haya anunciado
 // (/api/detours, src/lib/gps-detours.ts): se publican solos, con un texto
 // prudente que dice que lo mide el GPS y desde qué hora, y se quitan solos
 // cuando una micro vuelve a pasar. Un sentido con aviso curado no los repite.
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, AlertTriangle, X } from 'lucide-react';
+import { useMemo, useSyncExternalStore } from 'react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
@@ -34,22 +37,22 @@ import { useGpsDetourItems } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
-const CLOCK_MS = 60_000;
+export const CLOCK_MS = 60_000;
 
-// Avisos cerrados en esta visita.
+// Avisos quitados del mapa en esta visita (la ficha los sigue mostrando).
 let dismissed: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
-function dismissNotice(id: string): void {
-  dismissed = new Set([...dismissed, id]);
+export function dismissNotices(ids: readonly string[]): void {
+  dismissed = new Set([...dismissed, ...ids]);
   for (const listener of listeners) listener();
 }
-function subscribeDismissed(listener: () => void): () => void {
+export function subscribeDismissed(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
-const getDismissed = () => dismissed;
+export const getDismissed = () => dismissed;
 
 interface DetourLine {
   service: string;
@@ -59,7 +62,7 @@ interface DetourLine {
   directionId: 0 | 1;
 }
 
-type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
+export type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
 
 /** Los desvíos que ve el GPS, ya llevados a las líneas del visor y sin los que tienen aviso curado. */
 function useGpsDetours(now: number): GpsDetour[] {
@@ -129,8 +132,10 @@ function SourceLinks({ notice }: { notice: ServiceNotice }) {
 }
 
 const HEADING = 'mb-1 text-[12px] font-semibold text-foreground';
+/** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron). */
+const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-[12px] leading-snug';
 
-function DetourDetails({
+export function DetourDetails({
   notice,
   now,
   onSelectRoute,
@@ -142,7 +147,7 @@ function DetourDetails({
   onSelectStop: (stopId: string) => void;
 }) {
   return (
-    <div className="space-y-3 border-t px-3 pb-3 pt-2 text-[12px] leading-snug" data-service-notice-details>
+    <div className={DETAILS} data-service-notice-details>
       {notice.detours.map((detour) => (
         <DetourSection key={detour.label} notice={notice} detour={detour} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
       ))}
@@ -212,34 +217,64 @@ function DetourSection({
   );
 }
 
-/** Tarjeta sobre el mapa, una por aviso vigente y no cerrado. */
-export function ServiceNoticeCards({
-  onSelectRoute,
-  onSelectStop,
-}: {
-  onSelectRoute: SelectRoute;
-  onSelectStop: (stopId: string) => void;
-}) {
+export const GPS_ID = 'gps';
+export const GPS_TITLE = 'Desvíos que ve el GPS';
+
+/** Avisos vigentes: los curados y, si hay, el de los desvíos que ve el GPS. */
+export function useActiveNotices(now: number): { notices: ServiceNotice[]; gps: GpsDetour[]; ids: string[] } {
+  const notices = activeServiceNotices(now);
+  const gps = useGpsDetours(now);
+  return { notices, gps, ids: [...notices.map((n) => n.id), ...(gps.length > 0 ? [GPS_ID] : [])] };
+}
+
+/**
+ * Chip sobre el mapa mientras rige algún aviso: una línea que abre la ficha de
+ * avisos. Con uno solo dice su título; con más, cuántos son.
+ */
+export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const notices = activeServiceNotices(now).filter((n) => !closed.has(n.id));
-  const gps = useGpsDetours(now);
-  const showGps = gps.length > 0 && !closed.has(GPS_CARD_ID);
-  if (notices.length === 0 && !showGps) return null;
+  const { notices, ids } = useActiveNotices(now);
+  const shown = ids.filter((id) => !closed.has(id));
+  if (shown.length === 0) return null;
+  const label =
+    shown.length > 1 ? `${shown.length} avisos de desvío` : (notices.find((n) => n.id === shown[0])?.title ?? GPS_TITLE);
   return (
-    <>
-      {notices.map((notice) => (
-        <ServiceNoticeCard key={notice.id} notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
-      ))}
-      {showGps && <GpsDetourCard detours={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />}
-    </>
+    <button
+      type="button"
+      onClick={onOpen}
+      data-service-notice-chip={shown.length}
+      className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-[13px] font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
+    >
+      <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
+      <span className="min-w-0">{label}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 
-const GPS_CARD_ID = 'gps';
+export function countLines(detours: readonly GpsDetour[]): number {
+  return new Set(detours.map((d) => d.code)).size;
+}
 
-/** Tarjeta sobre el mapa con los desvíos que ve el GPS sin aviso curado. */
-function GpsDetourCard({
+/** Resumen de un aviso en su ficha: título, cuándo y de qué se trata. */
+export function NoticeSummary({ title, lead, detail }: { title: string; lead: string; detail: string }) {
+  return (
+    <DisclosureSummary className="min-h-10 py-1 [&>svg]:mt-1">
+      <span className="min-w-0 text-[12px] leading-snug">
+        <span className="flex items-center gap-1.5 text-[14px] font-semibold">
+          <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
+          {title}
+        </span>
+        <span className="mt-0.5 block font-medium">{lead}</span>
+        <span className="block text-muted-foreground">{detail}</span>
+      </span>
+    </DisclosureSummary>
+  );
+}
+
+/** El detalle de los desvíos que ve el GPS: por paradero, qué líneas no pasan y desde cuándo. */
+export function GpsDetourDetails({
   detours,
   now,
   onSelectRoute,
@@ -250,125 +285,26 @@ function GpsDetourCard({
   onSelectRoute: SelectRoute;
   onSelectStop: (stopId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const titleId = 'service-notice-gps';
-  const title = 'Desvíos que ve el GPS';
   const places = gpsDetourPlaces(detours);
-  const lines = new Set(detours.map((d) => d.code)).size;
   return (
-    <section
-      aria-labelledby={titleId}
-      data-service-notice={GPS_CARD_ID}
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] border-stale/40 text-[13px] animate-fade-in"
-    >
-      <div className="flex items-start justify-between gap-2 pl-3 pr-1 pt-1">
-        <h2 id={titleId} className="flex min-w-0 items-center gap-1.5 pt-2 font-semibold md:pt-1.5">
-          <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
-          <span>{title}</span>
-        </h2>
-        <button
-          type="button"
-          onClick={() => dismissNotice(GPS_CARD_ID)}
-          aria-label={`Cerrar el aviso: ${title}`}
-          className="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:size-8"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-      <div className="px-3 pb-2 text-[12px] leading-snug">
-        <p className="font-medium">{lines === 1 ? 'Una línea se salta' : `${lines} líneas se saltan`} paraderos de su recorrido.</p>
-        <p className="mt-0.5 text-muted-foreground">Puede no haber aviso oficial.</p>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${titleId}-details`}
-          onClick={() => setOpen((v) => !v)}
-          className="-ml-1 mt-1 inline-flex min-h-8 items-center gap-1 rounded px-1 font-medium text-foreground underline-offset-2 hover:underline focus-ring"
-        >
-          {open ? 'Ocultar detalle' : 'Ver líneas y paraderos'}
-          <ChevronDown className={cn('size-3.5 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
-        </button>
-      </div>
-      <div id={`${titleId}-details`} hidden={!open}>
-        {open && (
-          <div
-            className="max-h-[min(16rem,40dvh)] space-y-3 overflow-y-auto overscroll-contain border-t px-3 pb-3 pt-2 text-[12px] leading-snug"
-            data-service-notice-details
-          >
-            <p className="text-muted-foreground">Lo mide el GPS de las micros. Se quita solo cuando una vuelve a pasar.</p>
-            {places.map((place) => (
-              <section key={place.stopIds.join(' ')} data-gps-detour>
-                <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-                  <span>No pasan por {place.stopIds.length === 1 ? 'este paradero' : `estos ${place.stopIds.length} paraderos`}</span>
-                  <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(place.since, now)}</span>
-                </h3>
-                <LineBadges lines={gpsLines(place.lines)} onSelectRoute={onSelectRoute} />
-                <List className="-mx-1 mt-1 px-1">
-                  {place.stopIds.flatMap((id) => {
-                    const stop = GTFS_STOPS.find((s) => s.id === id);
-                    return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
-                  })}
-                </List>
-              </section>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function ServiceNoticeCard({
-  notice,
-  now,
-  onSelectRoute,
-  onSelectStop,
-}: {
-  notice: ServiceNotice;
-  now: number;
-  onSelectRoute: SelectRoute;
-  onSelectStop: (stopId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const titleId = `service-notice-${notice.id}`;
-  return (
-    <section
-      aria-labelledby={titleId}
-      data-service-notice={notice.id}
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] border-stale/40 text-[13px] animate-fade-in"
-    >
-      <div className="flex items-start justify-between gap-2 pl-3 pr-1 pt-1">
-        <h2 id={titleId} className="flex min-w-0 items-center gap-1.5 pt-2 font-semibold md:pt-1.5">
-          <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
-          <span>{notice.title}</span>
-        </h2>
-        <button
-          type="button"
-          onClick={() => dismissNotice(notice.id)}
-          aria-label={`Cerrar el aviso: ${notice.title}`}
-          className="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:size-8"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-      <div className="px-3 pb-2 text-[12px] leading-snug">
-        <p className="font-medium">{noticeWhenLabel(notice, now)}.</p>
-        <p className="mt-0.5 text-muted-foreground">{notice.summary}</p>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${titleId}-details`}
-          onClick={() => setOpen((v) => !v)}
-          className="-ml-1 mt-1 inline-flex min-h-8 items-center gap-1 rounded px-1 font-medium text-foreground underline-offset-2 hover:underline focus-ring"
-        >
-          {open ? 'Ocultar detalle' : 'Ver líneas, paraderos y calles'}
-          <ChevronDown className={cn('size-3.5 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
-        </button>
-      </div>
-      <div id={`${titleId}-details`} hidden={!open}>
-        {open && <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />}
-      </div>
-    </section>
+    <div className={DETAILS} data-service-notice-details>
+      <p className="text-muted-foreground">Lo mide el GPS de las micros. Se quita solo cuando una vuelve a pasar.</p>
+      {places.map((place) => (
+        <section key={place.stopIds.join(' ')} data-gps-detour>
+          <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
+            <span>No pasan por {place.stopIds.length === 1 ? 'este paradero' : `estos ${place.stopIds.length} paraderos`}</span>
+            <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(place.since, now)}</span>
+          </h3>
+          <LineBadges lines={gpsLines(place.lines)} onSelectRoute={onSelectRoute} />
+          <List className="-mx-1 mt-1 px-1">
+            {place.stopIds.flatMap((id) => {
+              const stop = GTFS_STOPS.find((s) => s.id === id);
+              return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
+            })}
+          </List>
+        </section>
+      ))}
+    </div>
   );
 }
 

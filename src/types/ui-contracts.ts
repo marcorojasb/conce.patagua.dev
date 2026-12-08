@@ -39,7 +39,8 @@ export type Selection =
   | { kind: 'rural'; id: string };
 
 export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | 'wallpaper';
-export type PanelId = ToolId | 'sources';
+/** `notices`: la ficha de avisos de servicio (desvíos), que abre el chip del mapa. */
+export type PanelId = ToolId | 'sources' | 'notices';
 
 /** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
 export type MicrosMode = 'schedule' | 'gps' | 'off';
