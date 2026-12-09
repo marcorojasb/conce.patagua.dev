@@ -1,8 +1,8 @@
 // Llegadas en vivo para el planificador (src/lib/journey-live.ts): con
 // «Ahora», los paraderos de subida de las primeras opciones (a lo más
 // LIVE_OPTIONS), una consulta por paradero a /api/stop-arrivals, la misma
-// intermediaria de la ficha del paradero, con su caché de 25 s y su tope de
-// consultas a la fuente. Una ronda por búsqueda: se repite solo si cambian los
+// intermediaria de la ficha del paradero, con su caché de 25 s y su freno si
+// la fuente rechaza consultas. Una ronda por búsqueda: se repite solo si cambian los
 // paraderos o, con el panel abierto y la pestaña a la vista, cuando el dato
 // pasa de PLANNER_LIVE_REFRESH_MS. El paradero que ya consulta el visor (la
 // ficha, la isla del paradero seguido o Cerca de ti) no se pide dos veces. Una

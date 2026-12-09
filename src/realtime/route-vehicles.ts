@@ -16,6 +16,10 @@
 // - Una posición se ve como vieja pasados 2 min y no se dibuja pasados 5 min.
 // - Si una consulta falla, lo último bueno de cada servicio sigue valiendo
 //   hasta 5 min.
+// - La fuente deja fuera de cada consulta a cerca del 17 % de las micros
+//   que siguen transmitiendo, y vuelven en la siguiente: una que no aparece
+//   en ningún sentido consultado sigue con su última posición mientras no
+//   pase de 5 min (keepMissingVehicles).
 
 import {
   isUniversalAccessVehicle,
@@ -402,11 +406,52 @@ export function sourceClock(state: Pick<RouteVehiclesState, 'clockOffsetMs'>, no
 }
 
 /**
+ * Las micros que la fuente dejó fuera de esta consulta. En cada consulta de un
+ * sentido falta cerca del 17 % de las micros que siguen transmitiendo, y
+ * vuelven en la siguiente con su GPS al día (medido en hora punta el
+ * 9-12-2026: docs/research/minutos-con-el-gps-2026-12-09.md); sin esto el mapa
+ * las borraba 30 s y la ficha del paradero volvía a los minutos de la app.
+ *
+ * Una micro (por patente) de un par bueno de `previous` que no aparece en
+ * ningún par de `next` sigue en su par con su última posición, mientras esa
+ * posición no pase de GPS_MAX_AGE_MS: la misma regla que una posición vieja
+ * que la fuente sí trae, así que envejece y sale sola. Si aparece en otro par
+ * (cambió de sentido) no se repite, y sin la hora del GPS no se conserva.
+ */
+export function keepMissingVehicles(
+  previous: Record<string, ServiceGps>,
+  next: Record<string, ServiceGps>,
+  now: number,
+): Record<string, ServiceGps> {
+  const present = new Set<string>();
+  for (const service of Object.values(next)) {
+    if (service.status !== 'ok') continue;
+    for (const vehicle of service.vehicles) if (vehicle.plate) present.add(vehicle.plate);
+  }
+  let out: Record<string, ServiceGps> | null = null;
+  for (const [pair, service] of Object.entries(next)) {
+    const before = previous[pair];
+    if (service.status !== 'ok' || before?.status !== 'ok' || before === service) continue;
+    const missing = before.vehicles.filter((vehicle) => {
+      if (!vehicle.plate || present.has(vehicle.plate) || vehicle.reportedAt == null) return false;
+      return now - vehicle.reportedAt <= GPS_MAX_AGE_MS;
+    });
+    if (missing.length === 0) continue;
+    for (const vehicle of missing) present.add(vehicle.plate!);
+    out ??= { ...next };
+    out[pair] = { ...service, vehicles: [...service.vehicles, ...missing] };
+  }
+  return out ?? next;
+}
+
+/**
  * Suma una respuesta buena al estado, solo para los pares consultados. Un
  * servicio que esta vez no se pudo leer conserva su último dato bueno
  * mientras no pase de GPS_MAX_AGE_MS; uno más viejo que el que ya se tiene
- * (caché de otra instancia) no lo pisa. `receivedAt` (hora del equipo al
- * recibirla) mide cuánto está corrido su reloj.
+ * (caché de otra instancia) no lo pisa; una micro que la fuente dejó fuera
+ * de esta consulta sigue con su última posición (keepMissingVehicles).
+ * `receivedAt` (hora del equipo al recibirla) mide cuánto está corrido su
+ * reloj.
  */
 export function applyRouteVehicles(
   state: RouteVehiclesState,
@@ -426,7 +471,7 @@ export function applyRouteVehicles(
     }
   }
   return {
-    byService,
+    byService: keepMissingVehicles(state.byService, byService, now),
     fetchedAt: Math.max(state.fetchedAt ?? 0, response.fetchedAt),
     failures: 0,
     lastFailure: null,

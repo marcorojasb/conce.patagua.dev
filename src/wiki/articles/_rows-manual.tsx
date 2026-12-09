@@ -165,7 +165,7 @@ export function RowsSection() {
           ['1. Arriba', 'Lo que se busca de un vistazo: la insignia, «a destino» (hasta dos renglones antes de cortarse) y la hora a la derecha.'],
           [
             '2. La hora',
-            'En vivo, en verde; sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y su GPS ve venir lleva los minutos que estima el visor, con «~» y nunca en verde (sin velocidad medida, la distancia: «4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
+            'En vivo, en verde. Si el GPS de su línea ve venir a la micro, los minutos los estima el visor con ese GPS y la velocidad medida en la última hora, la anuncie o no la app (los de la app son optimistas cerca del paradero); si no, son los de la app. Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y va por un trecho sin velocidad medida lleva la distancia por el recorrido («4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
           ],
           [
             '3. Símbolos de la micro',
@@ -182,15 +182,15 @@ export function RowsSection() {
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, con «~» y la distancia por el recorrido.">
+        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
           <List lines>
             <LineRow
               code="24T"
               color="#9f2a24"
               destination="Los Fresnos"
               livery={['San', 'Remo']}
-              detail="a 155 m hace 40 s · patente PRUE20"
-              arrival={{ minutes: 0, live: true }}
+              detail="a menos de 50 m por el recorrido · patente PRUE20"
+              arrival={{ minutes: 0, live: true, byVisor: true }}
               timeNote="luego 8 y 15 min"
             />
             <LineRow
@@ -199,8 +199,8 @@ export function RowsSection() {
               destination="Prat con Freire"
               livery={['Hualpencillo']}
               marks={<AccessSymbol />}
-              detail="a 1,2 km · patente PRUE21"
-              arrival={{ minutes: 2, live: true }}
+              detail="a unos 1,2 km por el recorrido · patente PRUE21"
+              arrival={{ minutes: 4, live: true, byVisor: true }}
               timeNote="luego 26 min"
             />
             <LineRow
@@ -239,10 +239,10 @@ export function RowsSection() {
               detail={
                 <>
                   <StatusChip tone="muted">no la anuncia la app</StatusChip>
-                  <span>a 3,8 km por el recorrido · patente PRUE50</span>
+                  <span>a unos 3,8 km por el recorrido · patente PRUE50</span>
                 </>
               }
-              arrival={{ minutes: 4, live: true, byVisor: true }}
+              arrival={{ minutes: 11, live: true, byVisor: true }}
             />
           </List>
         </Sample>

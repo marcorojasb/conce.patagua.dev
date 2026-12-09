@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { BusSpeeds } from '@/lib/bus-speeds';
-import { GPS_ONLY_MAX_AGE_MS, type LiveArrival } from '@/realtime/live-arrivals';
+import { GPS_ONLY_MAX_AGE_MS, UNLISTED_HORIZON_MS, type LiveArrival } from '@/realtime/live-arrivals';
 import { GPS_MAX_AGE_MS, type GpsVehicle, type ServiceGps } from '@/realtime/route-vehicles';
-import { STOP_GPS, approachArrivals, approachingVehicles, sourceRejected, stopGpsSelection } from '@/realtime/stop-gps';
+import { STOP_GPS, approachArrivals, approachingVehicles, sourceRejected, stopGpsSelection, stopGpsVehicles } from '@/realtime/stop-gps';
 import type { LatLngTuple, Route, RouteDirection, ServiceSpans, Stop } from '@/types/transport';
 
 // Un recorrido sintético recto hacia el norte: un vértice cada 50 m y un
@@ -163,6 +163,37 @@ describe('approachingVehicles: las que vienen según su GPS y su trazado', () =>
   });
 });
 
+describe('stopGpsVehicles: las que ya pasaron', () => {
+  const selection = stopGpsSelection('gtfs-stop-E', [R201]);
+  const of = (services: Record<string, ServiceGps>) => stopGpsVehicles('gtfs-stop-E', selection, services, NOW);
+
+  it('en su trazado, en su sentido y más allá del paradero ya pasó; recién pasándolo todavía viene', () => {
+    const out = of({ '201I:I': ok([bus('PRUE14', 1300), bus('PRUE15', 1230), bus('PRUE16', 400), bus(null, 1400)]) });
+    expect(out.passed).toEqual(['PRUE14']);
+    expect(out.approaching.map((a) => a.vehicle.plate)).toEqual(['PRUE15', 'PRUE16']);
+  });
+
+  it('no se da por pasada una lejos de su trazado, al revés de su sentido o con un GPS viejo', () => {
+    const out = of({
+      '201I:I': ok([
+        bus('PRUE17', 1300, { lng: lngEast(80) }),
+        bus('PRUE18', 1300, { bearing: 180 }),
+        bus('PRUE19', 1300, { reportedAt: NOW - GPS_MAX_AGE_MS - 1_000 }),
+      ]),
+    });
+    expect(out.passed).toEqual([]);
+  });
+
+  it('una patente que otro servicio ve venir no se da por pasada', () => {
+    const out = of({
+      '201I:I': ok([bus('PRUE20', 1300)]),
+      '201AUI:I': ok([bus('PRUE20', 900, { service: '201AUI' })]),
+    });
+    expect(out.passed).toEqual([]);
+    expect(out.approaching.map((a) => a.vehicle.plate)).toEqual(['PRUE20']);
+  });
+});
+
 describe('approachArrivals: la hora que estima el visor', () => {
   const selection = stopGpsSelection('gtfs-stop-E', [R201]);
   const at = (m: number, fields: Partial<GpsVehicle> = {}) =>
@@ -180,36 +211,49 @@ describe('approachArrivals: la hora que estima el visor', () => {
       distanceM: null,
       tripId: null,
     });
-    expect(arrival.gpsOnly).toMatchObject({ timed: true, positionAt: NOW - 30_000, bearing: 0 });
-    expect(arrival.gpsOnly!.alongM).toBeCloseTo(800, 0);
+    expect(arrival.gps).toMatchObject({ timed: true, positionAt: NOW - 30_000, bearing: 0 });
+    expect(arrival.gps!.alongM).toBeCloseTo(800, 0);
   });
 
   it('con poco del camino medido no da minutos: la velocidad de respaldo solo ordena', () => {
     // De 400 a 1200 m solo B>C (200 de 800 m) tiene velocidad: el resto va con la mediana.
     const [arrival] = approachArrivals(at(400), speedsOf({ 'B>C': 36 }), NOW);
-    expect(arrival.gpsOnly!.timed).toBe(false);
+    expect(arrival.gps!.timed).toBe(false);
     expect(arrival.arrivalAt).toBe(NOW + 50_000);
     // Sin velocidades (o de un recolector detenido) tampoco.
-    expect(approachArrivals(at(400), null, NOW)[0].gpsOnly!.timed).toBe(false);
-    expect(approachArrivals(at(400), speedsOf({ 'B>C': 36 }, NOW - 2 * 3600_000), NOW)[0].gpsOnly!.timed).toBe(false);
+    expect(approachArrivals(at(400), null, NOW)[0].gps!.timed).toBe(false);
+    expect(approachArrivals(at(400), speedsOf({ 'B>C': 36 }, NOW - 2 * 3600_000), NOW)[0].gps!.timed).toBe(false);
   });
 
-  it(`solo las que llegarían en ${STOP_GPS.horizonMs / 60_000} min`, () => {
+  it(`a ${STOP_GPS.passedM} m o menos ya está en el paradero: llega aunque ese trecho no tenga velocidad medida`, () => {
+    // E está en 1200 m; a 1170 m le faltan 30 m y D>E no tiene velocidad.
+    const [close] = approachArrivals(at(1170), speedsOf({ 'B>C': 36 }), NOW);
+    expect(close.gps).toMatchObject({ timed: true });
+    expect(close.arrivalAt - NOW).toBeLessThan(30_000);
+    expect(approachArrivals(at(1170), null, NOW)[0].gps!.timed).toBe(true);
+    // A 100 m, sin medida, no: podría tardar.
+    expect(approachArrivals(at(1100), speedsOf({ 'B>C': 36 }), NOW)[0].gps!.timed).toBe(false);
+  });
+
+  it(`también las que llegarían en más de ${UNLISTED_HORIZON_MS / 60_000} min: si la lista las trae, valen sus minutos del GPS`, () => {
+    // 800 m a 1 km/h: 48 min.
     const slow = speedsOf({ 'A>B': 1, 'B>C': 1, 'C>D': 1, 'D>E': 1, 'E>F': 1 });
-    expect(approachArrivals(at(400), slow, NOW)).toEqual([]);
+    const [far] = approachArrivals(at(400), slow, NOW);
+    expect(far.arrivalAt - NOW).toBeGreaterThan(UNLISTED_HORIZON_MS);
+    expect(far.gps!.timed).toBe(true);
   });
 
   it('una que según su GPS ya debía haber pasado no viene; recién en el paradero, llega ya', () => {
     expect(approachArrivals(at(1230, { reportedAt: NOW - 3 * 60_000 }), STEADY, NOW)).toEqual([]);
     const [arriving] = approachArrivals(at(1230, { reportedAt: NOW - 20_000 }), STEADY, NOW);
     expect(arriving.arrivalAt).toBe(NOW - 20_000);
-    expect(arriving.gpsOnly).toMatchObject({ alongM: 0, timed: true });
+    expect(arriving.gps).toMatchObject({ alongM: 0, timed: true });
   });
 
   it('con el equipo corrido, las horas quedan en su reloj', () => {
     const [arrival] = approachArrivals(at(400), STEADY, NOW, 6 * 60_000);
     expect(arrival.arrivalAt).toBe(NOW + 50_000 + 6 * 60_000);
-    expect(arrival.gpsOnly!.positionAt).toBe(NOW - 30_000 + 6 * 60_000);
+    expect(arrival.gps!.positionAt).toBe(NOW - 30_000 + 6 * 60_000);
   });
 
   it('en orden de llegada', () => {

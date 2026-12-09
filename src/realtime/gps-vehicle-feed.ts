@@ -202,14 +202,14 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   }
 
   for (const { match, arrival, id, departure } of fromStop) {
-    const { gpsOnly } = arrival;
-    // Una que la fuente ya no anuncia en el paradero trae la posición de la
-    // última vez que lo hizo: si su línea la reporta, vale ese reporte.
-    const unannounced = !gpsOnly && stop != null && arrival.seenAt < stop.fetchedAt;
+    const { gps } = arrival;
+    // Una que la fuente ya no anuncia en el paradero y el GPS no ve trae la
+    // posición de la última vez que la anunció: si su línea la reporta, vale ese reporte.
+    const unannounced = !gps && stop != null && arrival.seenAt < stop.fetchedAt;
     if (unannounced && arrival.plate && indexByPlate.has(arrival.plate)) continue;
-    // Una que solo el GPS ve venir trae la hora y el rumbo de su reporte.
-    const ageMs = gpsOnly
-      ? Math.max(0, now - gpsOnly.positionAt)
+    // Una que el GPS de su línea ve venir trae la hora y el rumbo de su reporte.
+    const ageMs = gps
+      ? Math.max(0, now - gps.positionAt)
       : stop
         ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt)
         : 0;
@@ -218,13 +218,13 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
       id,
       lat: arrival.position.lat,
       lng: arrival.position.lng,
-      bearing: gpsOnly?.bearing ?? null,
+      bearing: gps?.bearing ?? null,
       plate: arrival.plate,
       ageMs,
       departure,
       universalAccess: arrival.universalAccess,
       electric: arrival.electric,
-      unlisted: gpsOnly != null,
+      unlisted: arrival.unlisted === true,
     }, speeds);
     add(vehicle, arrival.plate, ageMs);
   }
