@@ -1,17 +1,38 @@
-// Cómo se ordenan y se rotulan las opciones del planificador: «Llega antes»,
-// «Camina menos», «Más barata» y «Sin cambios». Un rótulo va solo si esa
+// Cómo se ordenan y se rotulan las opciones del planificador: «Recomendada»,
+// «Llega antes», «Camina menos», «Más barata» y «Sin cambios». La recomendada
+// es la que sería la mejor con más combinaciones de pesos de los estudios, con
+// el pasaje de quien viaja (recommendJourneys de journey-cost.ts), y dice en
+// palabras qué gana contra la más rápida. Los otros rótulos van solo si esa
 // opción gana de verdad a otra de la lista: 2 min o 150 m (los minutos y los
 // metros son estimados), cualquier diferencia de pasaje (es exacto) o un
 // cambio. Con todas iguales en algo, rotularlo no dice nada.
 
-import type { FareKind } from '@/lib/fares';
+import { formatClp, type FareKind } from '@/lib/fares';
+import { VALUE_OF_TIME_CLP_PER_HOUR, recommendJourneys } from '@/lib/journey-cost';
 import type { Journey } from '@/lib/journeys';
 
-export type JourneyOrder = 'tiempo' | 'a-pie' | 'pasaje' | 'cambios';
+export type JourneyOrder = 'recomendada' | 'tiempo' | 'a-pie' | 'pasaje' | 'cambios';
 
-export type JourneyLabel = 'llega-antes' | 'camina-menos' | 'mas-barata' | 'sin-cambios';
+/** Cómo se ordena la lista al abrir el planificador. */
+export const DEFAULT_JOURNEY_ORDER: JourneyOrder = 'recomendada';
+
+/**
+ * Cada orden en «Ordenar por», en el orden en que se ofrecen. «Recomendada» no
+ * cabe en un quinto del riel de un teléfono chico: el orden dice «Mejor» y la
+ * fila, «Recomendada».
+ */
+export const JOURNEY_ORDER_TEXT: Readonly<Record<JourneyOrder, string>> = {
+  recomendada: 'Mejor',
+  tiempo: 'Tiempo',
+  'a-pie': 'A pie',
+  pasaje: 'Precio',
+  cambios: 'Cambios',
+};
+
+export type JourneyLabel = 'recomendada' | 'llega-antes' | 'camina-menos' | 'mas-barata' | 'sin-cambios';
 
 export const JOURNEY_LABEL_TEXT: Readonly<Record<JourneyLabel, string>> = {
+  recomendada: 'Recomendada',
   'llega-antes': 'Llega antes',
   'camina-menos': 'Camina menos',
   'mas-barata': 'Más barata',
@@ -26,6 +47,17 @@ const LABEL_CLP = 10;
 /** El pasaje del viaje para ese tipo de pasajero; null si alguno no está publicado. */
 export function journeyFare(journey: Journey, kind: FareKind): number | null {
   return journey.fare.total[kind];
+}
+
+/** Metros a pie redondeados a 10 (son por calles o estimados, no de precisión de metro); desde 1 km, «1,4 km». */
+export function formatWalkMeters(meters: number): string {
+  const rounded = Math.round(meters / 10) * 10;
+  return rounded < 1000 ? `${rounded} m` : formatKm(rounded / 1000);
+}
+
+/** Kilómetros con coma decimal: «4,3 km». */
+export function formatKm(km: number): string {
+  return `${km.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
 const changes = (journey: Journey) => journey.legs.length - 1;
@@ -47,10 +79,27 @@ const byTime = (a: Journey, b: Journey) =>
   changes(a) - changes(b) ||
   a.walkMeters - b.walkMeters;
 
-/** Las opciones en el orden elegido; a igualdad, la que llega antes. */
+/**
+ * Las opciones en el orden elegido; a igualdad, la que llega antes. Con
+ * «Recomendada», primero la que sería la mejor con más pesos y después las
+ * demás por esa parte y por su costo con los pesos de referencia; las sin
+ * medición, al final y por tiempo.
+ */
 export function sortJourneys(journeys: readonly Journey[], order: JourneyOrder, kind: FareKind): Journey[] {
   const sorted = [...journeys];
   switch (order) {
+    case 'recomendada': {
+      const ranked = sorted.sort(byTime);
+      const { share, central } = recommendJourneys(ranked, kind);
+      const rank = (journey: Journey) => (central.has(journey.key) ? 0 : 1);
+      return ranked.sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          (share.get(b.key) ?? 0) - (share.get(a.key) ?? 0) ||
+          (central.get(a.key) ?? 0) - (central.get(b.key) ?? 0) ||
+          byTime(a, b),
+      );
+    }
     case 'tiempo':
       return sorted.sort(byTime);
     case 'a-pie':
@@ -63,15 +112,18 @@ export function sortJourneys(journeys: readonly Journey[], order: JourneyOrder, 
 }
 
 /**
- * Los rótulos de cada opción (por `Journey.key`). Cada uno va en la mejor en
- * eso y solo si gana por lo suficiente a alguna otra; a igualdad, en la que
- * llega antes.
+ * Los rótulos de cada opción (por `Journey.key`). «Recomendada», primero y con
+ * dos opciones medidas o más, en la que sería la mejor con más pesos. Los
+ * demás, cada uno en la mejor en eso y solo si gana por lo suficiente a alguna
+ * otra; a igualdad, en la que llega antes.
  */
 export function journeyLabels(journeys: readonly Journey[], kind: FareKind): Map<string, JourneyLabel[]> {
   const labels = new Map<string, JourneyLabel[]>();
   if (journeys.length < 2) return labels;
   const put = (journey: Journey, label: JourneyLabel) => labels.set(journey.key, [...(labels.get(journey.key) ?? []), label]);
   const ranked = [...journeys].sort(byTime);
+  const recommended = recommendJourneys(ranked, kind).key;
+  if (recommended) labels.set(recommended, ['recomendada']);
   const best = (value: (journey: Journey) => number | null, margin: number, label: JourneyLabel) => {
     const known = ranked.filter((journey) => value(journey) != null);
     if (known.length < 2) return;
@@ -88,4 +140,48 @@ export function journeyLabels(journeys: readonly Journey[], kind: FareKind): Map
     if (direct) put(direct, 'sin-cambios');
   }
   return labels;
+}
+
+/** «a», «a y b», «a, b y c». */
+function listText(items: readonly string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`;
+}
+
+/** La espera en minutos, contando como desconocidas las que no se saben (como rankMin). */
+const waitMinOf = (journey: Journey) =>
+  journey.time ? journey.time.legs.reduce((sum, leg) => sum + (leg.waitS ?? 0) / 60, 0) + (journey.time.rankMin - journey.time.totalMin) : 0;
+
+/** Un ahorro de pasaje se dice si vale lo que 2 min (LABEL_MIN) al valor social del tiempo: unos $104. */
+const REASON_CLP = (LABEL_MIN * VALUE_OF_TIME_CLP_PER_HOUR) / 60;
+/** La razón dice a lo más esto, de lo que más pesa a lo que menos. */
+const REASON_GAINS = 3;
+
+/**
+ * Por qué la recomendada, si no es la más rápida: lo que gana contra ella, con
+ * los umbrales de los rótulos (el pasaje, desde lo que valen 2 min), de lo que
+ * más pesa a lo que menos: cambios, pasaje, caminata, espera y un día lento.
+ * «3 min más que la más rápida, pero sin cambios y $580 menos». Null si es la
+ * más rápida o no gana en nada que se diga.
+ */
+export function recommendationReason(journeys: readonly Journey[], kind: FareKind): string | null {
+  const ranked = journeys.filter((journey) => journey.time != null).sort(byTime);
+  const key = recommendJourneys(ranked, kind).key;
+  const fastest = ranked[0];
+  const chosen = ranked.find((journey) => journey.key === key);
+  if (!fastest?.time || !chosen?.time || chosen === fastest) return null;
+  const gains: string[] = [];
+  const fewer = changes(fastest) - changes(chosen);
+  if (fewer > 0) gains.push(changes(chosen) === 0 ? 'sin cambios' : fewer === 1 ? 'un cambio menos' : `${fewer} cambios menos`);
+  const [fare, chosenFare] = [journeyFare(fastest, kind), journeyFare(chosen, kind)];
+  if (fare != null && chosenFare != null && fare - chosenFare >= REASON_CLP) gains.push(`${formatClp(fare - chosenFare)} menos`);
+  const walk = fastest.walkMeters - chosen.walkMeters;
+  if (walk >= LABEL_M) gains.push(`${formatWalkMeters(walk)} menos a pie`);
+  const wait = Math.round(waitMinOf(fastest) - waitMinOf(chosen));
+  if (wait >= LABEL_MIN) gains.push(`${wait} min menos de espera`);
+  const slow = fastest.time.slowTotalMin - chosen.time.slowTotalMin;
+  if (slow >= LABEL_MIN) gains.push(`un día lento llega ${slow} min antes`);
+  if (gains.length === 0) return null;
+  const said = listText(gains.slice(0, REASON_GAINS));
+  const extra = chosen.time.totalMin - fastest.time.totalMin;
+  return extra >= 1 ? `${extra} min más que la más rápida, pero ${said}` : `Llega a la par de la más rápida, pero ${said}`;
 }

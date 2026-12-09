@@ -102,10 +102,11 @@ export const DATA = {
   plannerAbout: '[data-about-data]',
   plannerArticle: '[data-planner-article]',
   plannerOpposite: '[data-planner-opposite]',
-  /** Barra de tiempo, pasaje de la fila, etiquetas («Llega antes»…) y pasaje del pase. */
+  /** Barra de tiempo, pasaje de la fila, etiquetas («Recomendada», «Llega antes»…), por qué la recomendada y pasaje del pase. */
   plannerBar: '[data-planner-bar]',
   plannerFare: '[data-planner-fare]',
   plannerLabel: '[data-planner-label]',
+  plannerWhy: '[data-planner-why]',
   plannerPassFare: '[data-planner-pass-fare]',
   /** Un paso del pase (data-step: start, walk, board, wait, ride, change, alight, end). */
   plannerStep: '[data-planner-steps] [data-step]',

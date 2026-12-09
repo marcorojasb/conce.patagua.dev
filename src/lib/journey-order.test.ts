@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { journeyLabels, sortJourneys } from '@/lib/journey-order';
+import { journeyLabels, recommendationReason, sortJourneys } from '@/lib/journey-order';
 import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { tripTimeOf, type LegTime } from '@/lib/trip-times';
 import type { FareAmounts } from '@/lib/trip-fares';
@@ -35,7 +35,11 @@ function journey({ key, rides, walk, fare, estimate = 0 }: Fake): Journey {
     walkMeters: walk,
     time: rides ? tripTimeOf(legs.map((leg) => leg.time), 0) : null,
     estimateMin: estimate,
-    fare: { parts: [], total: fare, known: { adult: 0, student: 0, senior: 0 } },
+    fare: {
+      parts: [{ system: 'urbano', legs: [0], amounts: fare }],
+      total: fare,
+      known: { adult: fare.adult ?? 0, student: fare.student ?? 0, senior: fare.senior ?? 0 },
+    },
   };
 }
 
@@ -48,6 +52,18 @@ describe('sortJourneys', () => {
   const unmeasured = journey({ key: 'sin', rides: null, walk: 50, fare: { adult: null, student: null, senior: null }, estimate: 20 });
   const all = [walky, unmeasured, near, fast];
   const keys = (list: Journey[]) => list.map((j) => j.key);
+
+  it('recomendada: primero la que sería la mejor con más pesos, después por esa parte; las sin medición al final', () => {
+    // La directa gana con 30 de 36 combinaciones: un segundo pasaje y un cambio no valen 10 min salvo para quien los pesa poco.
+    expect(keys(sortJourneys(all, 'recomendada', 'adult'))).toEqual(['directa', 'rapida', 'cerca', 'sin']);
+  });
+
+  it('recomendada con el pasaje de quien viaja', () => {
+    const two = journey({ key: 'dos', rides: [20, 10], walk: 300, fare: urban(2) });
+    const one = journey({ key: 'una', rides: [44], walk: 300, fare: urban() });
+    expect(keys(sortJourneys([two, one], 'recomendada', 'adult'))).toEqual(['una', 'dos']);
+    expect(keys(sortJourneys([two, one], 'recomendada', 'student'))).toEqual(['dos', 'una']);
+  });
 
   it('por tiempo: las medidas primero, la sin medición al final', () => {
     expect(keys(sortJourneys(all, 'tiempo', 'adult'))).toEqual(['rapida', 'directa', 'cerca', 'sin']);
@@ -92,15 +108,16 @@ describe('journeyLabels', () => {
     const near = journey({ key: 'cerca', rides: [45], walk: 100, fare: urban() });
     const labels = journeyLabels([direct, near, fast], 'adult');
     expect(labels.get('rapida')).toEqual(['llega-antes']);
-    // Las dos directas cuestan lo mismo: «Más barata» y «Sin cambios» van en la que llega antes.
-    expect(labels.get('directa')).toEqual(['mas-barata', 'sin-cambios']);
+    // Las dos directas cuestan lo mismo: «Más barata» y «Sin cambios» van en la que llega antes, que es la recomendada.
+    expect(labels.get('directa')).toEqual(['recomendada', 'mas-barata', 'sin-cambios']);
     expect(labels.get('cerca')).toEqual(['camina-menos']);
   });
 
-  it('sin etiqueta si no gana por lo suficiente', () => {
+  it('sin las otras etiquetas si no gana por lo suficiente; la recomendada va igual', () => {
     const a = journey({ key: 'a', rides: [30], walk: 400, fare: urban() });
     const b = journey({ key: 'b', rides: [31], walk: 480, fare: urban() });
-    expect(journeyLabels([a, b], 'adult').size).toBe(0);
+    const labels = journeyLabels([a, b], 'adult');
+    expect([...labels]).toEqual([['a', ['recomendada']]]);
   });
 
   it('una sola opción no lleva etiquetas', () => {
@@ -110,10 +127,10 @@ describe('journeyLabels', () => {
   it('«Sin cambios» solo si alguna otra tiene cambios', () => {
     const a = journey({ key: 'a', rides: [30], walk: 400, fare: urban() });
     const b = journey({ key: 'b', rides: [40], walk: 400, fare: urban() });
-    expect(journeyLabels([a, b], 'adult').get('a')).toEqual(['llega-antes']);
+    expect(journeyLabels([a, b], 'adult').get('a')).toEqual(['recomendada', 'llega-antes']);
   });
 
-  it('«Llega antes» compara solo las medidas', () => {
+  it('«Llega antes» y la recomendada comparan solo las medidas', () => {
     const measured = journey({ key: 'medida', rides: [50], walk: 400, fare: urban() });
     const unmeasured = journey({ key: 'sin', rides: null, walk: 400, fare: urban(), estimate: 10 });
     expect(journeyLabels([measured, unmeasured], 'adult').get('medida')).toBeUndefined();
@@ -124,5 +141,33 @@ describe('journeyLabels', () => {
     const bus = journey({ key: 'micro', rides: [35], walk: 300, fare: urban() });
     expect(journeyLabels([train, bus], 'student').get('tren')).toContain('mas-barata');
     expect(journeyLabels([train, bus], 'adult').get('micro')).toEqual(['mas-barata']);
+  });
+});
+
+describe('recommendationReason', () => {
+  it('dice qué gana la recomendada contra la más rápida', () => {
+    const fast = journey({ key: 'rapida', rides: [20, 10], walk: 600, fare: urban(2) });
+    const direct = journey({ key: 'directa', rides: [40], walk: 900, fare: urban() });
+    expect(recommendationReason([direct, fast], 'adult')).toBe('10 min más que la más rápida, pero sin cambios y $580 menos');
+  });
+
+  it('nada si la recomendada es la más rápida', () => {
+    const a = journey({ key: 'a', rides: [30], walk: 400, fare: urban() });
+    const b = journey({ key: 'b', rides: [40], walk: 400, fare: urban() });
+    expect(recommendationReason([a, b], 'adult')).toBeNull();
+  });
+
+  it('a los mismos minutos, lo dice; un ahorro de pasaje, desde lo que valen 2 min', () => {
+    const train = journey({ key: 'tren', rides: [30], walk: 100, fare: { adult: 700, student: 150, senior: 700 } });
+    const bus = journey({ key: 'micro', rides: [30], walk: 400, fare: urban() });
+    expect(recommendationReason([train, bus], 'adult')).toBe('Llega a la par de la más rápida, pero $120 menos');
+    const close = journey({ key: 'tren', rides: [30], walk: 100, fare: { adult: 600, student: 150, senior: 600 } });
+    expect(recommendationReason([close, bus], 'adult')).toBeNull();
+  });
+
+  it('a lo más tres razones, de lo que más pesa a lo que menos', () => {
+    const fast = journey({ key: 'rapida', rides: [10, 10, 10], walk: 900, fare: urban(3) });
+    const direct = journey({ key: 'directa', rides: [36], walk: 300, fare: urban() });
+    expect(recommendationReason([fast, direct], 'adult')).toBe('6 min más que la más rápida, pero sin cambios, $1.160 menos y 600 m menos a pie');
   });
 });

@@ -2439,7 +2439,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
   });
 });
 
-step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
+step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, por «Tiempo» de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
   // La fuente en vivo sin micros: queda la espera media del GPS (con micros anunciadas, N21).
   withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
@@ -2448,7 +2448,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (!/(\d+ m|\d+,\d km|sin caminar)( a pie)? · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
-    // Una sola lista, con y sin cambios, de la más rápida a la más lenta.
+    // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
+    await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
     const totals = await planner.locator(DATA.plannerTotal).allInnerTexts();
     const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
@@ -2531,7 +2532,7 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
   }),
 );
 
-step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa, con la caminata por calles solo al pedirla', () =>
+step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa, con la caminata por calles solo al pedirla', () =>
   withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
@@ -2539,11 +2540,26 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje d
     if ((await rows.count()) < 2) fail('Expected several options from Talcahuano to the UdeC.');
     const order = planner.getByRole('radiogroup', { name: 'Ordenar por' });
     const kind = planner.getByRole('radiogroup', { name: 'Pasaje de' });
-    await visible(order.getByRole('radio', { name: 'Tiempo', checked: true }), 'sorted by time by default');
+    await visible(order.getByRole('radio', { name: 'Mejor', checked: true }), 'the recommended order by default');
     await visible(kind.getByRole('radio', { name: 'Adulto', checked: true }), 'adult fare by default');
+    // Con dos opciones medidas o más, la recomendada va primero; si no es la más rápida, dice por qué en esa fila.
+    const recommended = planner.locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`);
+    await visible(rows.first().locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`), '«Recomendada» on the first option');
+    if ((await recommended.count()) !== 1) fail(`Expected one «Recomendada», got ${await recommended.count()}.`);
+    const why = planner.locator(DATA.plannerWhy);
+    if ((await why.count()) > (await rows.first().locator(DATA.plannerWhy).count())) fail('The reason is on an option that is not the recommended one.');
+    if ((await why.count()) > 0) {
+      const reason = (await why.innerText()).replace(/\s+/g, ' ');
+      if (!/^(\d+ min más que la más rápida|Llega a la par de la más rápida), pero .+/.test(reason)) fail(`Unexpected reason: ${reason}`);
+    }
     // Cada etiqueta en una sola opción.
     const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
     if (new Set(labels).size !== labels.length) fail(`A label is on more than one option: ${labels.join(', ')}`);
+    // Por «Tiempo», la recomendada queda donde le toca y la primera es la que llega antes.
+    await order.getByRole('radio', { name: 'Tiempo' }).click();
+    const totals = (await planner.locator(DATA.plannerTotal).allInnerTexts()).map((text) => Number(/^\d+/.exec(text)?.[0]));
+    if (totals.some((n, i) => !Number.isFinite(n) || (i > 0 && n < totals[i - 1]))) fail(`Options are not sorted by time: ${totals.join(' | ')}`);
+    if ((await recommended.count()) !== 1) fail('«Recomendada» is lost when sorting by time.');
     const meters = async () =>
       (await rows.evaluateAll((els) => els.map((el) => (el.querySelector('button')?.innerText ?? '').replace(/\s+/g, ' ')))).map((text) => {
         const km = /(\d+),(\d) km a pie/.exec(text);
