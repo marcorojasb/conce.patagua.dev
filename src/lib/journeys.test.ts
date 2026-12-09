@@ -123,6 +123,27 @@ describe('una micro', () => {
     expect(journey.legs[0].time.rideS).toBeCloseTo(240, 0);
   });
 
+  it('solo se toma si a esa hora corre (sus horas de servicio); si no, la nombra', () => {
+    // De lunes a viernes de 06:00 a 10:03; sábado y domingo no corre.
+    const weekdays = [[360, 603]] as [number, number][];
+    const short = route('98X', east, { serviceSpans: [weekdays, weekdays, weekdays, weekdays, weekdays, [], []] });
+    const times = travel({ '98X#0': { stops: east }, '99X#0': { stops: east } });
+    // Miércoles 10:00 junto al paradero: alcanza a subirse.
+    const atStop = plan({ origin: at(east[0]), destination: at(east[4]), routes: [short], travel: times });
+    expect(atStop.journeys).toHaveLength(1);
+    expect(atStop.notRunning).toEqual([]);
+    // A ~9 min a pie del paradero ya dejó de correr al llegar.
+    const away: [number, number] = [LAT - 0.0063, lngAt(0)];
+    const late = plan({ origin: away, destination: at(east[4]), routes: [short], travel: times });
+    expect(late.journeys).toEqual([]);
+    // El sábado no corre en todo el día, y se dice.
+    const saturday = plan({ origin: at(east[0]), destination: at(east[4]), routes: [short], travel: times, now: new Date('2026-12-12T13:00:00Z') });
+    expect(saturday.journeys).toEqual([]);
+    expect(saturday.notRunning.map((r) => r.code)).toEqual(['98X']);
+    // Sin horas de servicio no se adivina: corre.
+    expect(plan({ origin: away, destination: at(east[4]), routes: [r99], travel: times }).journeys).toHaveLength(1);
+  });
+
   it('sin intervalos medidos deja la espera sin medir y la ordena con 15 min', () => {
     const unknown = travel({ '99X#0': { stops: east, w: [0, 0, 0], h: [0, 0, 0] } });
     const [journey] = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99], travel: unknown }).journeys;

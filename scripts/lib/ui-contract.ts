@@ -112,6 +112,12 @@ export const DATA = {
   plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
   pointSearchInput: '[data-point-search-input]',
   pointHit: (kind: 'stop' | 'place' | 'corner') => `[data-point-hit="${kind}"]`,
+  /** «Cuándo» del planificador (planner-when.tsx): el modo va en el valor; día y hora con «Salir a las» o «Llegar a las». */
+  plannerWhen: '[data-planner-when]',
+  plannerWhenDay: '[data-planner-when-day]',
+  plannerWhenTime: '[data-planner-when-time]',
+  /** Las líneas que van de A a B pero a esa hora no corren (con opciones). */
+  plannerNotRunning: '[data-planner-not-running]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',
