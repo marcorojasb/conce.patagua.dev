@@ -30,7 +30,7 @@ const SIZE_UTILITY = /(?<![\w-])((?:[a-z0-9-]+:)*)text-(\[\d+(?:\.\d+)?(?:px|rem
 const WEIGHT_UTILITY = /(?<![\w-])font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black|\[\d+\])(?![\w-])/g;
 
 // Excepciones con su porqué (ver type-scale.ts).
-const INPUT_FILES = new Set(['src/components/ui/input.tsx', 'src/components/ui/command.tsx']);
+const INPUT_FILES = new Set(['src/components/ui/input-variants.ts', 'src/components/ui/command.tsx']);
 
 describe('escala de letras', () => {
   it('tailwind.config.js tiene los mismos tamaños con nombre', () => {

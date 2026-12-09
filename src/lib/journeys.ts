@@ -22,6 +22,9 @@
 // - Una línea sin GPS (la 302 y la 304) o sin datos del recolector se ordena
 //   con una velocidad de respaldo y la opción sale «sin medición»: ese número
 //   nunca se muestra.
+// - Una micro solo se toma si a esa hora corre (sus `serviceSpans`, como
+//   «Operando ahora»): la búsqueda puede ser para otra hora u otro día
+//   (src/lib/journey-when.ts). Las que van de A a B pero no corren se dicen.
 //
 // Todo corre en el navegador: A y B no salen a ningún servicio.
 
@@ -36,7 +39,8 @@ import {
   planTrips,
   type PlannedTrip,
 } from '@/lib/planner';
-import { chileClock } from '@/lib/chile-time';
+import { chileClock, isChileHoliday } from '@/lib/chile-time';
+import { isRouteOperatingAt, isRouteOperatingAtClock } from '@/lib/operating-hours';
 import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import {
   FARE_INTEGRATIONS,
@@ -87,6 +91,9 @@ const SLOWER_MIN_S = 300;
 const SLOWER_SHARE = 0.25;
 /** Ninguna opción pasa de esto, ni de 1,4 veces la más rápida más 15 min. */
 const MAX_TRIP_MIN = 300;
+/** Cada cuánto se mira si una micro corre al subirse (minutos), hasta MAX_TRIP_MIN. */
+const RUN_SLOT_MIN = 5;
+const RUN_SLOTS = MAX_TRIP_MIN / RUN_SLOT_MIN + 1;
 const BOUND_SHARE = 1.4;
 const BOUND_MIN = 15;
 /** Para descartar antes: nada llega a B más rápido que esto en línea recta (60 km/h). */
@@ -311,6 +318,23 @@ function buildNetwork(routes: readonly Route[], key: string): Network {
 
 let cachedNetwork: Network | null = null;
 
+/**
+ * Si la línea corre a cada paso de RUN_SLOT_MIN desde la salida (día 0 =
+ * lunes, `clockMin` minutos del día; `holidays` ayer, hoy y mañana); null si
+ * corre en toda la búsqueda o si no trae horas de servicio (no se adivina).
+ */
+function routeRuns(route: Route, day: number, clockMin: number, holidays: readonly boolean[]): Uint8Array | null {
+  if (!route.serviceSpans) return null;
+  const runs = new Uint8Array(RUN_SLOTS);
+  for (let k = 0; k < RUN_SLOTS; k++) {
+    const minute = clockMin + k * RUN_SLOT_MIN;
+    const ahead = Math.floor(minute / 1440);
+    const on = isRouteOperatingAtClock(route, (day + ahead) % 7, minute - ahead * 1440, (offset) => holidays[ahead + offset + 1] ?? false);
+    runs[k] = on ? 1 : 0;
+  }
+  return runs.includes(0) ? runs : null;
+}
+
 function networkOf(routes: readonly Route[]): Network {
   const key = routes.map((route) => `${route.id}:${route.directions?.length ?? route.stops.length}`).join(',');
   if (cachedNetwork?.key !== key) cachedNetwork = buildNetwork(routes, key);
@@ -403,6 +427,8 @@ type Step =
       from: number;
       system: FareSystem;
       band: number;
+      /** Cuándo se sube, en pasos de RUN_SLOT_MIN (solo donde alguna micro empieza o termina en la búsqueda). */
+      slot: number;
       /** Sentido con horario; -1 si es un tramo de micros juntas. */
       pattern: number;
       /** Salida de la subida (minuto del día) con horario. */
@@ -452,6 +478,7 @@ const dominates = (x: Label, y: Label) => beats(x, y.rides, y.t, y.walk, y.open,
 interface Offer {
   system: FareSystem;
   band: number;
+  slot: number;
   pattern: number;
   departure: number;
   waitS: number | null;
@@ -519,6 +546,13 @@ class Search {
   readonly clockMin: number;
   readonly bandByHour: Int8Array;
   readonly schedules: (Schedule | null)[];
+  /**
+   * Si cada sentido sin horario corre al subirse, por paso de RUN_SLOT_MIN
+   * desde la salida; null si corre en toda la búsqueda (o no se sabe).
+   */
+  readonly runs: (Uint8Array | null)[];
+  /** Paraderos con algún sentido que empieza o termina de correr dentro de la búsqueda. */
+  readonly unsteady: Uint8Array;
   readonly hopsCache = new Map<number, Hops>();
   readonly bags: Label[][];
   readonly egress: Float64Array;
@@ -530,6 +564,7 @@ class Search {
   readonly offer: Offer = {
     system: 'urbano',
     band: -1,
+    slot: 0,
     pattern: -1,
     departure: -1,
     waitS: null,
@@ -558,6 +593,19 @@ class Search {
       if (!share || share.length !== pattern.stops.length) sharesCache.set(pattern.path, (share = pathShares(pattern)));
       return { ...found, share };
     });
+    const clock = chileClock(now);
+    const holidays = [-1, 0, 1].map((offset) => isChileHoliday(now, offset));
+    const byRoute = new Map<Route, Uint8Array | null>();
+    this.runs = net.patterns.map((pattern, p) => {
+      if (this.schedules[p]) return null;
+      if (!byRoute.has(pattern.route)) byRoute.set(pattern.route, routeRuns(pattern.route, clock.day, this.clockMin, holidays));
+      return byRoute.get(pattern.route) ?? null;
+    });
+    this.unsteady = new Uint8Array(net.stops.length);
+    net.patterns.forEach((pattern, p) => {
+      const runs = this.runs[p];
+      if (runs && runs.includes(0) && runs.includes(1)) for (const k of pattern.at) this.unsteady[k] = 1;
+    });
     this.bags = net.stops.map(() => []);
     this.egress = new Float64Array(net.stops.length).fill(-1);
     stopsNear(net, destination[0], destination[1], ACCESS_MAX_M, (k) => {
@@ -578,6 +626,17 @@ class Search {
   bandAt(t: number): number {
     const minute = (((this.clockMin + t) % 1440) + 1440) % 1440;
     return this.bandByHour[Math.floor(minute / 60)];
+  }
+
+  /** El paso de RUN_SLOT_MIN en que se sube a los `t` minutos desde el paradero `s` (0 si ahí nada cambia). */
+  slotAt(s: number, t: number): number {
+    return this.unsteady[s] ? Math.min(RUN_SLOTS - 1, Math.max(0, Math.round(t / RUN_SLOT_MIN))) : 0;
+  }
+
+  /** El sentido `p` corre al subirse en el paso `slot`. */
+  running(p: number, slot: number): boolean {
+    const runs = this.runs[p];
+    return !runs || runs[slot] === 1;
   }
 
   times(p: number, band: number): PatternTimes {
@@ -603,8 +662,8 @@ class Search {
    * Los tramos de micros juntas desde `s` en la franja `band` (los sentidos
    * con horario van aparte); con `last`, solo hasta paraderos cerca de B.
    */
-  hops(s: number, band: number, last: boolean): Hops {
-    const key = (s * 16 + band + 1) * 2 + (last ? 1 : 0);
+  hops(s: number, band: number, last: boolean, runSlot: number): Hops {
+    const key = ((s * 16 + band + 1) * 2 + (last ? 1 : 0)) * RUN_SLOTS + runSlot;
     const cached = this.hopsCache.get(key);
     if (cached) return cached;
     const { net } = this;
@@ -614,7 +673,7 @@ class Search {
     for (let pass = 0; pass < 2; pass++) {
       for (let k = net.atStart[s]; k < net.atStart[s + 1]; k++) {
         const p = net.atPattern[k];
-        if (this.schedules[p]) continue;
+        if (this.schedules[p] || !this.running(p, runSlot)) continue;
         const pattern = net.patterns[p];
         const i = net.atPos[k];
         const times = this.times(p, band);
@@ -762,6 +821,7 @@ class Search {
         from: from.stop,
         system: offer.system,
         band: offer.band,
+        slot: offer.slot,
         pattern: offer.pattern,
         departure: offer.departure,
         waitS: offer.waitS,
@@ -778,8 +838,10 @@ class Search {
   relax(from: Label, out: Label[], last: boolean): void {
     const s = from.stop;
     const band = this.bandAt(from.t);
-    const hops = this.hops(s, band, last);
+    const slot = this.slotAt(s, from.t);
+    const hops = this.hops(s, band, last, slot);
     const offer = this.offer;
+    offer.slot = slot;
     for (let h = 0; h < hops.to.length; h++) {
       // Bajarse y volver a subir a la misma línea no lleva a ninguna parte.
       if (hops.route[h] === from.route) continue;
@@ -923,13 +985,13 @@ class Search {
   }
 
   /** Las micros que hacen el tramo `from` → `to` en la franja, como en `hops`, de la que más pasa a la que menos. */
-  members(from: number, to: number, sys: number, band: number) {
+  members(from: number, to: number, sys: number, band: number, slot: number) {
     const { net } = this;
     const found: { p: number; i: number; j: number; ride: number; lam: number; measured: boolean; times: PatternTimes }[] = [];
     for (let k = net.atStart[from]; k < net.atStart[from + 1]; k++) {
       const p = net.atPattern[k];
       const pattern = net.patterns[p];
-      if (this.schedules[p] || pattern.sys !== sys) continue;
+      if (this.schedules[p] || pattern.sys !== sys || !this.running(p, slot)) continue;
       const i = net.atPos[k];
       const j = pattern.at.indexOf(to, i + 1);
       if (j < 0) continue;
@@ -999,7 +1061,7 @@ class Search {
         measured: true,
       };
     }
-    const members = this.members(step.from, label.stop, SYSTEM_INDEX.get(step.system) ?? 0, step.band);
+    const members = this.members(step.from, label.stop, SYSTEM_INDEX.get(step.system) ?? 0, step.band, step.slot);
     const [primary] = members;
     const pattern = net.patterns[primary.p];
     const also: Route[] = [];
@@ -1150,23 +1212,41 @@ export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WAL
   const search = new Search(net, walk, travel, now, destination);
   const journeys = pick(search, search.run(origin));
   const direct = journeys.some((journey) => journey.legs.length === 1);
+  const used = new Set(journeys.flatMap((journey) => journey.legs.flatMap((leg) => [leg.trip.route.id, ...leg.also.map((route) => route.id)])));
   return {
     journeys,
     oppositeOnly: direct ? [] : planTrips(origin, destination, routes, PLANNER_RADIUS_M, walk).oppositeOnly,
-    notRunning: journeys.length > 0 ? [] : notRunning(origin, destination, routes, walk, now),
+    notRunning: notRunning(origin, destination, routes, walk, now).filter((route) => !used.has(route.id)),
     streets: walk.streets,
     timed: journeys.some((journey) => journey.time != null),
   };
 }
 
-/** Las líneas con horario que van de A a B (caminando hasta 1 km) aunque ahora no salgan. */
+/** Lo que se tarda en llegar al paradero antes de mirar si la micro corre (minutos). */
+const NOT_RUNNING_AHEAD_MIN = 10;
+
+/**
+ * Las líneas que van de A a B sin cambiar (caminando hasta 1 km) pero que a
+ * esa hora no corren: las con horario, si no salen en MAX_SCHEDULE_WAIT_MIN;
+ * las demás, si sus horas de servicio no la cubren.
+ */
 function notRunning(origin: LatLng, destination: LatLng, routes: readonly Route[], walk: StreetWalk, now: Date): Route[] {
   const day = serviceDayOf(now);
+  const minute = chileClock(now).minutes;
+  const soon = new Date(now.getTime() + NOT_RUNNING_AHEAD_MIN * 60_000);
   const found: Route[] = [];
   for (const trip of planTrips(origin, destination, routes, ACCESS_MAX_M, walk).trips) {
     if (found.includes(trip.route)) continue;
-    if (trip.route.type !== 'biotren' && fareSystem(trip.route) !== 'santa-juana') continue;
-    if (scheduledRuns(trip.route, trip.directionId, trip.directionKey, day)) found.push(trip.route);
+    if (trip.route.type === 'biotren' || fareSystem(trip.route) === 'santa-juana') {
+      const scheduled = scheduledRuns(trip.route, trip.directionId, trip.directionKey, day);
+      if (scheduled) {
+        // En viaje o por salir de la cabecera en las próximas horas.
+        const soonRun = scheduled.runs.some((run) => run.start + run.duration >= minute && run.start <= minute + MAX_SCHEDULE_WAIT_MIN);
+        if (!soonRun) found.push(trip.route);
+        continue;
+      }
+    }
+    if (trip.route.serviceSpans && !isRouteOperatingAt(trip.route, soon)) found.push(trip.route);
   }
   return found;
 }

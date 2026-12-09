@@ -9,6 +9,7 @@ import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { FareKind } from '@/lib/fares';
 import type { JourneyOrder } from '@/lib/journey-order';
+import type { JourneyClock, PlannerWhen } from '@/lib/journey-when';
 import type { Journey, JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
@@ -545,6 +546,11 @@ export interface PlannerPanelProps {
   pick: 'a' | 'b' | null;
   /** Las formas de ir de A a B (src/lib/journeys.ts), de la más rápida a la más lenta. */
   plan: JourneyPlan;
+  /** «Ahora», «Salir a las…» o «Llegar a las…» (src/lib/journey-when.ts), solo en memoria. */
+  when: PlannerWhen;
+  onWhenChange: (when: PlannerWhen) => void;
+  /** A qué hora salir y llegar con cada opción, por `journey.key` (sin minutos, ninguna). */
+  clocks: ReadonlyMap<string, JourneyClock>;
   /** Buscar en todas las líneas y no solo en las del mapa. */
   searchAll: boolean;
   onSearchAllChange: (value: boolean) => void;

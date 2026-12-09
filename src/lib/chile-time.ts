@@ -57,6 +57,27 @@ export function chileDate(date: Date): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** La fecha de Chile `isoDate` corrida `days` días ("2026-12-09", 1 → "2026-12-10"). */
+export function shiftIsoDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * El instante en que en Chile es `isoDate` a los `minutes` del día (hora de
+ * pared, con el cambio de hora). En la hora que se salta al adelantar el
+ * reloj, la siguiente que existe.
+ */
+export function chileWallTime(isoDate: string, minutes: number): Date {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const wall = Date.UTC(year, month - 1, day, 0, Math.round(minutes));
+  for (const offsetHours of [3, 4]) {
+    const date = new Date(wall + offsetHours * 3_600_000);
+    if (chileDate(date) === isoDate && Math.round(chileClock(date).minutes) === Math.round(minutes)) return date;
+  }
+  return new Date(wall + 3 * 3_600_000);
+}
+
 /**
  * Feriados legales de Chile hasta julio de 2027 (Ley 2.977 y sus
  * modificaciones; Viernes y Sábado Santo según la Pascua; la Ley 19.668 corre

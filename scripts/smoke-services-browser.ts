@@ -2622,6 +2622,48 @@ step('N19 planificador: escribir A y B (esquina y código de paradero) sin manda
   }),
 );
 
+step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora, sin que la hora vaya a la URL', () =>
+  withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    const rows = planner.locator('[data-planner-journey]');
+    await visible(rows.first(), 'options from Talcahuano to the UdeC');
+    const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
+    await visible(when.getByRole('radio', { name: 'Salir ahora', checked: true }), '«Ahora» by default');
+    if ((await planner.locator(DATA.plannerWhenDay).count()) > 0) fail('«Ahora» should not show a day or a time.');
+    // Lunes 08:30 (el reloj avanza): «Llegar a las» propone en una hora, al paso de 5 min; se pide 09:00.
+    await when.getByRole('radio', { name: 'Llegar a las' }).click();
+    const time = planner.locator(DATA.plannerWhenTime);
+    await visible(time, 'the time field');
+    if (!/^09:(30|35)$/.test(await time.inputValue())) fail(`Expected about 09:30 as the proposed arrival, got ${await time.inputValue()}`);
+    await time.fill('09:00');
+    await visible(rows.first().getByText(/sal a las \d\d:\d\d/), 'rows say when to leave');
+    const leaves = (await rows.evaluateAll((els) => els.map((el) => (el.querySelector('button')?.innerText ?? '').replace(/\s+/g, ' '))))
+      .map((text) => /sal a las (\d\d):(\d\d)/.exec(text))
+      .filter((m): m is RegExpExecArray => m != null)
+      .map((m) => Number(m[1]) * 60 + Number(m[2]));
+    if (leaves.length === 0 || leaves.some((minute) => minute >= 9 * 60 || minute < 6 * 60)) fail(`Unexpected departure times for 09:00: ${leaves.join(', ')}`);
+    await rows.first().locator('button').first().click();
+    const arrive = planner.locator('[data-planner-pass-arrive]').first();
+    await visible(arrive, 'the pass says when you arrive');
+    const last = /(\d\d):(\d\d)$/.exec((await arrive.innerText()).trim());
+    if (!last || Number(last[1]) * 60 + Number(last[2]) > 9 * 60) fail(`Arrives after 09:00 on a slow day: ${await arrive.innerText()}`);
+    await visible(planner.locator('[data-planner-pass-leave]').first(), 'the pass says when to leave');
+    // Mañana a las 02:00 no corre nada: lo dice y nombra las que irían directo.
+    await when.getByRole('radio', { name: 'Salir a las' }).click();
+    await planner.locator(DATA.plannerWhenDay).selectOption({ label: 'Mañana' });
+    await time.fill('02:00');
+    const none = planner.locator('[data-planner-none]');
+    await visible(none, 'no options at 02:00');
+    if (!/a esa hora no corren?\./.test(await none.innerText())) fail(`The direct lines that do not run at 02:00 are not named: ${await none.innerText()}`);
+    // De vuelta a «Ahora»: sin día ni hora, y las filas sin reloj.
+    await when.getByRole('radio', { name: 'Salir ahora' }).click();
+    await visible(rows.first(), 'options again');
+    if (/sal a las|llegas \d/.test(await rows.first().innerText())) fail('«Ahora» rows should not show clock times.');
+    const keys = [...new URL(page.url()).searchParams.keys()].sort().join(',');
+    if (keys !== 'a,b,panel') fail(`The chosen time went to the URL: ${page.url()}`);
+  }),
+);
+
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {
     await visible(page.getByRole('button', { name: /Buscar recorrido|Buscar/ }).first(), 'welcome / search');

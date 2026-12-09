@@ -5,9 +5,11 @@
 // estado local y se descarta solo si cambian A o B.
 //
 // Las opciones salen del motor (src/lib/journeys.ts) con los minutos del GPS
-// del tipo de día de hoy: se piden solo con el panel abierto y A y B
-// elegidos. Se recalculan al cambiar la hora (franja del GPS) y, si alguna
-// opción va en tren o en la 201, cada minuto (su espera es hasta la próxima salida).
+// del tipo de día de la salida: se piden solo con el panel abierto y A y B
+// elegidos. «Salir a las» y «Llegar a las» (src/lib/journey-when.ts) buscan a
+// esa hora, solo en memoria. Con «Ahora» se recalculan al cambiar la hora
+// (franja del GPS) y, si alguna opción va en tren o en la 201, cada minuto
+// (su espera es hasta la próxima salida).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
@@ -23,7 +25,8 @@ import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import type { FareKind } from '@/lib/fares';
 import type { JourneyOrder } from '@/lib/journey-order';
 import { journeyGeometry } from '@/lib/journey-geometry';
-import { planJourneys, type Journey, type JourneyPlan } from '@/lib/journeys';
+import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
+import type { Journey } from '@/lib/journeys';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
@@ -137,6 +140,8 @@ export function usePlannerState({
   // El nombre de lo que se eligió escribiendo («Av. Collao esq. Maipú»), solo en
   // memoria y mientras el punto siga siendo ese (la URL lleva solo las coordenadas).
   const [chosen, setChosen] = useState<{ a: ChosenPoint | null; b: ChosenPoint | null }>({ a: null, b: null });
+  // Cuándo: «Ahora» (sin día ni hora) o una salida o llegada elegida.
+  const [when, setWhen] = useState<PlannerWhen>(() => ({ ...defaultWhen('depart', new Date()), mode: 'now' }));
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
   const midpointAbortRef = useRef<AbortController | null>(null);
   const key = pointsKey(a, b);
@@ -153,21 +158,26 @@ export function usePlannerState({
   const ready = open && a != null && b != null;
   // Con un tren o la 201 en las opciones, la espera cambia cada minuto; si no, con la hora.
   const [everyMinute, setEveryMinute] = useState(false);
-  const tick = usePlanTick(ready, everyMinute);
-  const travel = useTravelTimes(ready ? travelDayType(new Date(tick)) : null);
+  const live = when.mode === 'now';
+  const tick = usePlanTick(ready && live, everyMinute);
+  const travel = useTravelTimes(ready ? travelDayType(live ? new Date(tick) : whenInstant(when)) : null);
   const pool = useMemo<Route[]>(() => {
     // ROUTES crece al llegar el chunk GTFS: routesVersion invalida la lista.
     void routesVersion;
     if (searchAll) return [...ROUTES];
     return networkIds.flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   }, [searchAll, networkIds, routesVersion]);
-  const plan = useMemo<JourneyPlan>(() => {
-    // `tick` decide cuándo se recalcula; la hora es la de ese momento.
+  const planned = useMemo<WhenPlan>(() => {
+    // `tick` decide cuándo se recalcula con «Ahora»; la hora es la de ese momento.
     void tick;
-    if (!a || !b || !ready) return { journeys: [], oppositeOnly: [], notRunning: [], streets: walk.streets, timed: false };
-    return planJourneys({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, now: new Date() });
-  }, [a, b, ready, pool, walk, travel, tick]);
-  const scheduled = plan.journeys.some((journey) => journey.legs.some((leg) => leg.time.source === 'horario'));
+    if (!a || !b || !ready) {
+      const empty = { journeys: [], oppositeOnly: [], notRunning: [], streets: walk.streets, timed: false };
+      return { plan: empty, start: new Date(), clocks: new Map() };
+    }
+    return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel }, when, Date.now());
+  }, [a, b, ready, pool, walk, travel, tick, when]);
+  const { plan } = planned;
+  const scheduled = live && plan.journeys.some((journey) => journey.legs.some((leg) => leg.time.source === 'horario'));
   useEffect(() => setEveryMinute(scheduled), [scheduled]);
   // La opción abierta se dibuja en el mapa; al abrirla, el mapa la encuadra.
   const openJourney = openTrip ? (plan.journeys.find((journey) => journey.key === openTrip) ?? null) : null;
@@ -300,6 +310,9 @@ export function usePlannerState({
       b,
       pick,
       plan,
+      when,
+      onWhenChange: setWhen,
+      clocks: planned.clocks,
       searchAll,
       onSearchAllChange: setSearchAll,
       order,
@@ -329,6 +342,8 @@ export function usePlannerState({
       b,
       pick,
       plan,
+      when,
+      planned.clocks,
       searchAll,
       order,
       fareKind,

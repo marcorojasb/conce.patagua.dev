@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 22 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 23 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (176 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (184 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -161,6 +161,19 @@ const STATES: State[] = [
       await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
       await page.locator('[data-planner-journey]').first().getByRole('button').first().click();
       await page.locator(DATA.plannerStep).first().waitFor();
+    },
+  },
+  {
+    // «Llegar a las 09:00»: el día y la hora, y a qué hora salir con cada opción.
+    id: 'planificador-llegar',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    async ready(page) {
+      await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
+      await page.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Llegar a las' }).click();
+      await page.locator(DATA.plannerWhenTime).fill('09:00');
+      await page.locator('[data-planner-journey]').first().getByText(/sal a las/).waitFor();
+      await page.locator(DATA.plannerWhen).scrollIntoViewIfNeeded();
     },
   },
   {
