@@ -1,0 +1,295 @@
+// Cómo calcula el planificador: de dónde salen las opciones, los minutos, la
+// caminata y el pasaje, qué mira en vivo y qué no sabe. Las cifras son las del
+// código (src/lib/journeys.ts, trip-times.ts, street-walk.ts, journey-live.ts,
+// today-traffic.ts, trip-fares.ts, journey-when.ts y journey-order.ts):
+// como-calcula-el-planificador.test.ts falla si una cambia y el artículo no.
+// Lo que dice el panel en «Sobre estos datos» (src/components/planner-about.tsx)
+// enlaza aquí.
+
+import {
+  ArticleSummary,
+  CollapsibleSection,
+  DataTable,
+  FactStrip,
+  KeyValueList,
+  Section,
+  SourceLink,
+  Sources,
+} from './_components';
+
+const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
+
+function WikiLink({ slug, children }: { slug: string; children: string }) {
+  return (
+    <a href={`/wiki/${slug}`} className="underline underline-offset-2">
+      {children}
+    </a>
+  );
+}
+
+// Error de los minutos que anuncia la app, por plazo (APP_ERROR de src/lib/journey-live.ts).
+const APP_ERROR_ROWS: [string, string, string, string][] = [
+  ['Menos de 2 min', '0', '0,8', '2,9'],
+  ['2 a 5 min', '0,1', '1,5', '4,6'],
+  ['5 a 10 min', '0,1', '2', '6,9'],
+  ['10 a 20 min', '0,3', '3', '7,8'],
+  ['20 min o más', '−0,1', '4,2', '9,8'],
+];
+
+// react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
+export default function ComoCalculaElPlanificador() {
+  return (
+    <div className="space-y-5 text-[14px] leading-relaxed">
+      <FactStrip
+        snapshot="2026-12-09"
+        items={[
+          { label: 'Busca', value: 'Hasta 3 micros o trenes (2 cambios)' },
+          { label: 'A pie', value: 'Hasta 1 km al paradero y 400 m en un cambio, por calles' },
+          { label: 'Minutos', value: 'GPS propio, últimos 21 días, por franja' },
+          { label: 'Horario', value: 'Biotrén (EFE) y 201 (operador)' },
+          { label: 'En vivo', value: 'Con «Ahora»: 3 paraderos por búsqueda' },
+          { label: 'Dónde corre', value: 'En tu navegador' },
+        ]}
+      />
+
+      <ArticleSummary
+        bullets={[
+          <>
+            El planificador busca las formas de ir de A a B con hasta tres micros o trenes y las compara por lo que demoran, lo
+            que se camina, los cambios y el pasaje.
+          </>,
+          <>
+            Los minutos salen de lo que tardaron de verdad las micros según su GPS en los últimos 21 días, a esa hora y ese tipo
+            de día; nunca del programa oficial de frecuencias. El Biotrén y la 201 van con su horario publicado.
+          </>,
+          <>Lo que se camina va por calles y veredas de OpenStreetMap, no en línea recta.</>,
+          <>
+            Con «Ahora», las tres primeras opciones esperan la micro que la app anuncia en vivo, los tramos llevan el taco de la
+            última hora y no se sube ni se baja donde una línea va desviada hoy.
+          </>,
+          <>
+            Todo se calcula en tu navegador: A, B y lo que escribes para buscarlos no salen a ningún servicio para armar el
+            viaje.
+          </>,
+        ]}
+      />
+
+      <Section title="Qué busca">
+        <p>
+          La búsqueda va por rondas, como RAPTOR, el método que usan las apps de transporte (Delling, Pajor y Werneck, 2015): la
+          primera ronda encuentra adónde se llega con una micro, la segunda con dos y la tercera con tres. En cada paradero se
+          guardan solo las llegadas que no pierden en todo contra otra: antes, caminando menos, con menos micros o más barato.
+          Se muestran hasta 8, de la más rápida a la más lenta: las que ganan en algo y alguna parecida que parte con otra
+          línea.
+        </p>
+        <p>
+          Las micros que suben y bajan en los mismos paraderos y se pagan igual van juntas en un tramo («10A, 11E, 16H y 12
+          más»): se espera a la primera que pase y el viaje dura lo que tarda en promedio la que llega, pesado por cuánto pasa
+          cada una. Una que tarda más de una vez y media lo de la más rápida, más 3 minutos (porque da una vuelta), no se junta;
+          una que tarda 5 minutos más que el promedio del tramo (y al menos un cuarto más), se dice: «la 11E tarda ~6 min
+          más».
+        </p>
+        <p>
+          Cada opción dice lo que gana: «Llega antes», «Camina menos», «Más barata» o «Sin cambios», solo si de verdad gana por
+          2 minutos, 150 metros o cualquier diferencia de pasaje. La lista se puede ordenar por tiempo, por lo que se camina,
+          por precio o por cambios.
+        </p>
+      </Section>
+
+      <Section title="Lo que se camina">
+        <p>
+          A pie se cuenta a 75 metros por minuto (4,5 km/h). Se camina hasta 1 km de A al primer paradero y del último a B, y
+          hasta 400 metros en cada cambio. Los metros son por calles y veredas de OpenStreetMap, calculados antes con la red
+          peatonal entera:
+        </p>
+        <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
+          <li>
+            Un cambio de micro usa los metros exactos entre los dos paraderos. Dos paraderos sin un camino corto no sirven para
+            cambiar, aunque en línea recta queden cerca, como a los dos lados de la vía del tren o del río.
+          </li>
+          <li>
+            De A o B al paradero es la línea recta por el rodeo que tienen las calles alrededor de ese paradero, hacia ese lado
+            y a esa distancia (16 direcciones y tres distancias: 250, 500 y 900 m). Contra la caminata exacta, en 38.858 pares
+            de prueba (9-dic-2026), se equivoca 21 m en la mitad de los casos y menos de 104 m en 9 de cada 10; la línea recta sola se
+            equivocaba 136 y 384 m.
+          </li>
+        </ul>
+        <p>
+          Mientras baja la red de calles (unos 105 KB al abrir el planificador), la caminata es la línea recta × 1,3 y el panel
+          no dice «por calles». No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
+        </p>
+      </Section>
+
+      <Section title="La espera y el viaje en micro">
+        <p>
+          Los minutos de micro los mide un recolector propio, que guarda por dónde pasa cada micro con GPS y calcula, por línea
+          y sentido, cuánto tarda entre cada par de paraderos seguidos. Se juntan los últimos 21 días, por tipo de día (hábil,
+          sábado, domingo o festivo) y por franja horaria (0–6, 6–7, 7–9, 9–12, 12–14, 14–17, 17–20, 20–22 y 22–24 h). De
+          cada tramo se usa la mediana y, para un día lento, lo que no se pasa 8 de cada 10 veces: por eso cada total es un
+          rango.
+        </p>
+        <p>
+          Un tramo sin muestras de esa línea a esa hora toma, en este orden, el de todas las líneas por ese par de paraderos a
+          esa hora, el de la línea todo el día, el del par todo el día o el de otro tipo de día. Si menos del 70 % de los tramos
+          de un viaje quedan medidos, la opción sale «sin medición»: se ordena con una velocidad de respaldo (17 km/h en la
+          ciudad y 28 fuera) y ese número nunca se muestra.
+        </p>
+        <p>
+          La espera es la media de quien llega al paradero sin mirar la hora, sacada de los intervalos reales entre micros
+          distintas (por eso pesa más un intervalo largo: es más probable caer en él). Con varias líneas en el tramo, la espera
+          es hasta la primera que pase. Una línea sin intervalos medidos queda con «espera sin medir»: se ordena como si
+          esperara 15 minutos y no se le inventa una.
+        </p>
+        <p>
+          Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
+          se mira a la hora en que se sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
+        </p>
+      </Section>
+
+      <Section title="Trenes y la 201, con horario">
+        <p>
+          El <WikiLink slug="biotren">Biotrén</WikiLink> no tiene GPS público: va con el itinerario oficial de EFE, tren por tren.
+          La <WikiLink slug="ruta-201-santa-juana">201</WikiLink> va con la lista de salidas que vende el operador. La espera es
+          lo que falta para la próxima salida que se alcanza (el pase dice cuál, «el tren de las 10:40») y la duración se
+          reparte por los kilómetros del tramo. Si no sale en 3 horas, no hay opción con ellos. En feriado, la L2 no corre y la
+          L1 corre solo con el Tren Laja–Talcahuano.
+        </p>
+      </Section>
+
+      <Section title="Cuándo salir">
+        <p>
+          «Ahora» busca desde este minuto. «Salir a las…» y «Llegar a las…» buscan otro día (hoy y 6 más, con los feriados) u
+          otra hora, al paso de 5 minutos, con los minutos del GPS de esa franja y ese tipo de día, y cada opción dice a qué
+          hora salir y llegar. Si lo primero es un tren o la 201, la espera se hace en casa: se sale para llegar a la estación
+          2 minutos antes.
+        </p>
+        <p>
+          «Llegar a las…» busca desde una salida estimada por la distancia y, si la mejor opción no calza, una vez más desde la
+          salida que le calza: a lo más dos búsquedas. La hora de salir es para llegar a tiempo un día lento.
+        </p>
+      </Section>
+
+      <Section title="Con «Ahora»: lo que pasa hoy">
+        <p>
+          <strong>Llegadas en vivo.</strong> Las tres primeras opciones que suben a una micro con GPS miran las llegadas de su
+          paradero de subida, las mismas de la ficha del paradero: a lo más tres consultas por búsqueda, y el paradero que ya
+          tienes abierto no se pide dos veces. La espera pasa a ser hasta la micro anunciada que alcanzas caminando. Solo
+          cuentan llegadas con GPS de hace menos de 10 minutos; si no hay una que se alcance, queda la espera media del GPS,
+          nunca un «no viene ninguna».
+        </p>
+        <p>
+          La app se equivoca más a más plazo. El recolector lo midió comparando 184.024 anuncios con el paso real de esa misma
+          micro (7 días al 9-dic-2026). Una micro cuenta solo si llegas antes que ella aun si pasa antes de lo anunciado por
+          su error típico, y un día lento suma el error que no se pasa 9 de cada 10 veces:
+        </p>
+        <DataTable
+          fitsPhone
+          columns={['Anunciada en', { label: 'Atraso mediano', numeric: true }, { label: 'Error típico', numeric: true }, { label: '9 de cada 10', numeric: true }]}
+          bodyClassName="divide-y align-top [&_td]:px-3 [&_td]:py-2"
+        >
+          {APP_ERROR_ROWS.map(([band, bias, typical, p90]) => (
+            <tr key={band}>
+              <td>{band}</td>
+              <td className="text-right tabular-nums">{bias} min</td>
+              <td className="text-right tabular-nums">±{typical} min</td>
+              <td className="text-right tabular-nums">±{p90} min</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p>
+          <strong>El taco de hoy.</strong> En la franja de ahora, cada tramo medido tarda su largo por el trazado a los km/h que
+          midió el GPS en la última hora, si los midieron 2 micros o más y el dato es de hace menos de 35 minutos, y entre 0,6 y
+          2,5 veces lo típico (para que un dato raro no lo dispare). El día lento queda en lo más lento entre hoy y el día lento de siempre.
+          El pase dice lo que suma desde 2 minutos: «hoy ~4 min más por el taco».
+        </p>
+        <p>
+          <strong>Paraderos saltados.</strong> No se sube ni se baja donde el GPS ve que esa línea se está saltando el paradero
+          hoy, ni donde un aviso de desvío vigente dice que no pasa. Si una que iría directo queda fuera por eso, el panel la
+          nombra.
+        </p>
+        <p>«Salir a las…» y «Llegar a las…» no usan nada de esto: lo de hoy no dice nada de otro día.</p>
+      </Section>
+
+      <Section title="El pasaje">
+        <KeyValueList
+          items={[
+            ['Micros urbanas', <>$580 adulto, $190 estudiante con TNE, $290 persona mayor (<WikiLink slug="buspay">BusPay</WikiLink>).</>],
+            ['Cambios', <>No hay transbordo entre micros: si combinas, pagas cada una.</>],
+            ['Biotrén', <>Por zonas; L2 con L1 sin salir de la estación es un solo pasaje.</>],
+            ['201', <>$1.000 adulto, $330 estudiante y gratis persona mayor.</>],
+            ['Tomé', <>$780 ($830 desde Dichato), solo si el tramo llega a Tomé; si no, «según el tramo».</>],
+            ['Sin monto publicado', <>Lota y otros: el total no se inventa y queda sin monto.</>],
+          ]}
+        />
+      </Section>
+
+      <Section title="Qué tan bien anda">
+        <p>
+          Al 9-dic-2026, el recolector tenía medidos 192 de los 196 sentidos del visor y el 97,5 % de sus 3.456 tramos con
+          muestras. Como el recolector partió hace poco, de algunos tipos de día hay pocos días: en día hábil había uno solo (el
+          lunes 7; el martes 8 fue feriado) y del sábado casi nada. Con pocos días el rango puede quedar corto. El panel dice en
+          «Sobre estos datos» de cuántos días salen los minutos que estás viendo.
+        </p>
+        <p>
+          Lo medido es cada parte por separado: los tramos, las esperas, la caminata (±21 m típicos) y el error de la app. Todavía
+          no se ha medido cuánto se equivoca el total contra viajes hechos de verdad.
+        </p>
+      </Section>
+
+      <Section title="Lo que no sabe">
+        <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
+          <li>
+            La 302 y la 304 no tienen GPS en la fuente: sus opciones salen «sin medición», sin minutos, al final de la lista.
+          </li>
+          <li>
+            No entran los buses rurales (sus bases no traen horas de paso), los colectivos ni los buses a Florida y Yumbel, que no
+            tienen GTFS.
+          </li>
+          <li>No se puede pedir un viaje sin escaleras ni con acceso universal: el GTFS no lo trae por paradero.</li>
+          <li>La caminata no cuenta las pendientes, y en el mapa se dibuja en recta punteada entre sus puntas.</li>
+          <li>Un festivo se calcula como domingo, igual que el horario de las micros.</li>
+          <li>Los primeros días de un tipo de día hay pocas mediciones (ver «Qué tan bien anda»).</li>
+        </ul>
+      </Section>
+
+      <Section title="Privacidad">
+        <p>
+          El planificador corre en tu navegador. Para armar el viaje le pide al servidor del visor los minutos medidos (los
+          mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS y, con «Ahora», las llegadas
+          de hasta tres paraderos de subida, con solo su código. A y B no salen a ningún servicio para eso; quedan en el enlace
+          de la página, para que puedas compartirlo. Lo que escribes para buscarlos, la hora elegida, el orden y el tipo de
+          pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando sí manda A y B a
+          routing.openstreetmap.de, solo si lo pides. Más en <WikiLink slug="privacidad">Privacidad y medición de visitas</WikiLink>.
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Para programadores" printable={false}>
+        <KeyValueList
+          items={[
+            ['Motor', <SourceLink href={`${REPO}/src/lib/journeys.ts`}>src/lib/journeys.ts</SourceLink>],
+            ['Minutos', <SourceLink href={`${REPO}/src/lib/trip-times.ts`}>src/lib/trip-times.ts</SourceLink>],
+            ['Caminata', <SourceLink href={`${REPO}/src/lib/street-walk.ts`}>src/lib/street-walk.ts</SourceLink>],
+            ['Cuándo', <SourceLink href={`${REPO}/src/lib/journey-when.ts`}>src/lib/journey-when.ts</SourceLink>],
+            ['En vivo', <SourceLink href={`${REPO}/src/lib/journey-live.ts`}>src/lib/journey-live.ts</SourceLink>],
+            ['Taco de hoy', <SourceLink href={`${REPO}/src/lib/today-traffic.ts`}>src/lib/today-traffic.ts</SourceLink>],
+            ['Pasaje', <SourceLink href={`${REPO}/src/lib/trip-fares.ts`}>src/lib/trip-fares.ts</SourceLink>],
+            ['Etiquetas y orden', <SourceLink href={`${REPO}/src/lib/journey-order.ts`}>src/lib/journey-order.ts</SourceLink>],
+          ]}
+        />
+        <p>
+          Los minutos llegan de <code className="font-mono">/api/travel-times</code> (contrato en el README); las pruebas y los
+          smokes usan datos de ejemplo, nunca el recolector.
+        </p>
+      </CollapsibleSection>
+
+      <Sources>
+        <SourceLink href="https://doi.org/10.1287/trsc.2014.0534">
+          Delling, Pajor y Werneck · Round-Based Public Transit Routing (Transportation Science, 2015)
+        </SourceLink>
+        <SourceLink href="https://www.openstreetmap.org/copyright">OpenStreetMap · calles y veredas (ODbL)</SourceLink>
+        <SourceLink href="https://www.efe.cl/itinerario-biotren/">EFE · itinerario del Biotrén</SourceLink>
+        <SourceLink href="https://kupos.cl/en/bus/tickets/concepcion/santa-juana">kupos.cl · salidas de la 201</SourceLink>
+      </Sources>
+    </div>
+  );
+}

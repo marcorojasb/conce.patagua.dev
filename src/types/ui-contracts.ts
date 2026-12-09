@@ -12,6 +12,7 @@ import type { JourneyOrder } from '@/lib/journey-order';
 import type { JourneyClock, PlannerWhen } from '@/lib/journey-when';
 import type { Journey, JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
+import type { TravelTimes } from '@/realtime/travel-times';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
 import type { Approach } from '@/lib/nearby-approach';
@@ -540,12 +541,17 @@ export interface DataSourcesSheetProps {
   chrome: SurfaceChrome;
 }
 
+/** De qué medición del GPS salen los minutos del planificador, para «Sobre estos datos». */
+export type PlannerMeasurement = Pick<TravelTimes, 'generatedAt' | 'dayType' | 'days' | 'serviceDays'>;
+
 export interface PlannerPanelProps {
   a: LatLng | null;
   b: LatLng | null;
   pick: 'a' | 'b' | null;
   /** Las formas de ir de A a B (src/lib/journeys.ts), de la más rápida a la más lenta. */
   plan: JourneyPlan;
+  /** La medición del GPS que usó la búsqueda; null sin ella (sin minutos). */
+  measurement: PlannerMeasurement | null;
   /** «Ahora», «Salir a las…» o «Llegar a las…» (src/lib/journey-when.ts), solo en memoria. */
   when: PlannerWhen;
   onWhenChange: (when: PlannerWhen) => void;

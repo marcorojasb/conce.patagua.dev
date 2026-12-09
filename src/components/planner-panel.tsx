@@ -30,7 +30,7 @@ import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
-import { LIVE_OPTIONS } from '@/lib/journey-live';
+import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
@@ -52,6 +52,7 @@ export function PlannerPanel({
   b,
   pick,
   plan,
+  measurement,
   searchAll,
   onSearchAllChange,
   order,
@@ -206,16 +207,6 @@ export function PlannerPanel({
                 ))}
               </List>
             )}
-            {timed && (
-              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-times-note>
-                Minutos {when.mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: a pie {streets ? 'por calles' : 'estimado en línea recta'}, la espera media en el paradero y lo que tardaron las micros
-                según el GPS en los últimos 21 días; el rango llega hasta un día lento. Con varias líneas en un tramo, la espera es hasta la primera que pase. El
-                Biotrén y la 201, según su horario.{' '}
-                {when.mode === 'now' &&
-                  `Con «Ahora», además, la espera de las ${LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo y que alcanzas caminando; los tramos llevan la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy. `}
-                La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con borde discontinuo, lo que suma un día lento.
-              </p>
-            )}
             {unmeasured && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-unmeasured-note>
                 «Sin medición»: van en micros que el GPS no sigue (la 302 y la 304) o que casi no midió a {when.mode === 'now' ? 'esta' : 'esa'} hora. No tienen minutos
@@ -242,6 +233,8 @@ export function PlannerPanel({
             onCompute={onComputeMidpoint}
             onClear={onClearMidpoint}
           />
+
+          <PlannerAboutData measurement={measurement} streets={streets} timed={timed} mode={when.mode} />
         </>
       )}
     </div>
