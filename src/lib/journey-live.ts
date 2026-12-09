@@ -14,11 +14,14 @@
 //   micro anunciada que se alcance (la fuente anuncia unos 30 min y a veces
 //   responde vacío), queda la espera media del GPS: nunca se concluye que no
 //   viene ninguna.
+// - Si después va un tren o la 201 (con horario), se vuelve a ver qué salida
+//   se alcanza con lo anunciado, con la misma regla del motor (withLiveFirst).
 
-import { walkMinutesOf, type Journey } from '@/lib/journeys';
+import { chileClock } from '@/lib/chile-time';
+import { walkMinutesOf, type Journey, type JourneyLeg } from '@/lib/journeys';
 import { directionCode } from '@/lib/route-labels';
 import type { WhenPlan } from '@/lib/journey-when';
-import { tripTimeOf, type LegTime } from '@/lib/trip-times';
+import { LATE_WAIT_FACTOR, SCHEDULE_MARGIN_MIN, UNKNOWN_WAIT_MIN, tripTimeOf, type LegTime } from '@/lib/trip-times';
 import { SNAPSHOT_MAX_AGE_MS, liveStopCode, visorServiceNames, type StopInfoSnapshot } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
@@ -134,8 +137,56 @@ function liveFirstLeg(journey: Journey, snapshot: StopInfoSnapshot, nowMs: numbe
 }
 
 /**
+ * Los tramos de la opción con la primera micro en vivo (`first`; el motor
+ * buscó desde `start`). Si después va un tren o la 201, cambia cuándo se llega
+ * a su estación. Como en el motor, se toma la misma salida si aun un mal día
+ * se llega SCHEDULE_MARGIN_MIN antes (la micro anunciada con su error del
+ * 90 %, las micros de día lento y cada otra espera por LATE_WAIT_FACTOR), y
+ * la espera en el andén es lo que queda hasta ella; si no, la salida
+ * siguiente. Si tampoco se alcanza, si no se sabe cuál es o si más allá hay
+ * otra con horario que ya no se puede revisar, null: la opción queda como la
+ * planeó el motor. Llegando antes, se espera la misma salida (de la anterior
+ * no se sabe la hora).
+ */
+export function withLiveFirst(journey: Journey, first: LegTime, start: Date, nowMs: number): JourneyLeg[] | null {
+  const legs = [{ ...journey.legs[0], time: first }, ...journey.legs.slice(1)];
+  const k = legs.findIndex((leg) => leg.time.departure != null);
+  if (k < 0) return legs;
+  // Desde ahora hasta la estación, en segundos: un día normal y uno malo.
+  let normalS = walkMinutesOf(legs[0].trip.boardMeters) * 60;
+  let lateS = normalS;
+  for (let m = 0; m < k; m++) {
+    const { time } = legs[m];
+    const waitS = time.waitS ?? UNKNOWN_WAIT_MIN * 60;
+    const walkS = walkMinutesOf(journey.transfers[m] ?? 0) * 60;
+    normalS += waitS + time.rideS + walkS;
+    lateS += (time.slowWaitS ?? waitS * LATE_WAIT_FACTOR) + time.slowS + walkS;
+  }
+  const leg = legs[k];
+  const departure = leg.time.departure ?? 0;
+  const reach = nowMs + (lateS + SCHEDULE_MARGIN_MIN * 60) * 1000;
+  // `departure` es un minuto contado desde la medianoche del día en que partió la búsqueda.
+  let at = start.getTime() + (departure - chileClock(start).minutes) * MINUTE_MS;
+  let next = false;
+  if (reach > at) {
+    const { headwayS } = leg.time;
+    if (headwayS == null || legs.slice(k + 1).some((later) => later.time.departure != null)) return null;
+    at += headwayS * 1000;
+    if (reach > at) return null;
+    next = true;
+  }
+  const waitS = Math.round((at - nowMs) / 1000 - normalS);
+  const time: LegTime = next
+    ? { ...leg.time, waitS, departure: departure + (leg.time.headwayS ?? 0) / 60, headwayS: null }
+    : { ...leg.time, waitS };
+  legs[k] = { ...leg, time };
+  return legs;
+}
+
+/**
  * Las opciones con las llegadas en vivo de `snapshots` (por stopCode de la
- * fuente): la espera del primer tramo y su reloj. Las demás quedan igual.
+ * fuente): la espera del primer tramo (y la de un tren o la 201 que venga
+ * después) y su reloj. Las demás quedan igual.
  */
 export function applyLiveArrivals(planned: WhenPlan, snapshots: ReadonlyMap<string, StopInfoSnapshot>, nowMs: number): WhenPlan {
   if (snapshots.size === 0) return planned;
@@ -146,8 +197,8 @@ export function applyLiveArrivals(planned: WhenPlan, snapshots: ReadonlyMap<stri
     const snapshot = code ? snapshots.get(code) : undefined;
     if (!snapshot || !journey.time || nowMs - snapshot.fetchedAt > SNAPSHOT_MAX_AGE_MS) return journey;
     const leg = liveFirstLeg(journey, snapshot, nowMs);
-    if (!leg) return journey;
-    const legs = [{ ...journey.legs[0], time: leg }, ...journey.legs.slice(1)];
+    const legs = leg && withLiveFirst(journey, leg, planned.start, nowMs);
+    if (!legs) return journey;
     const time = tripTimeOf(
       legs.map((l) => l.time),
       journey.time.walkMin,

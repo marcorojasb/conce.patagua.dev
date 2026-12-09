@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { distanceMeters } from '@/lib/geo';
-import { APP_ERROR, appErrorFor, applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
+import { APP_ERROR, appErrorFor, applyLiveArrivals, liveStopsFor, withLiveFirst } from '@/lib/journey-live';
 import { planWhen } from '@/lib/journey-when';
 import type { StreetWalk } from '@/lib/street-walk';
-import { walkMinutesOf } from '@/lib/journeys';
+import { walkMinutesOf, type Journey } from '@/lib/journeys';
+import { SCHEDULE_MARGIN_MIN, type LegTime } from '@/lib/trip-times';
 import type { LiveArrival, StopInfoSnapshot } from '@/realtime/live-arrivals';
 import type { TravelTimes } from '@/realtime/travel-times';
 import type { LatLngTuple, Route, Stop } from '@/types/transport';
@@ -111,5 +112,62 @@ describe('llegadas en vivo en el planificador', () => {
       snapshot([arrival(9)], NOW - 11 * MIN),
     ];
     for (const snapshots of cases) expect(applyLiveArrivals(planned, snapshots, NOW)).toBe(planned);
+  });
+});
+
+describe('en vivo con un tren o la 201 después', () => {
+  // La opción de la 95X y, después, en la misma parada, un tren que sale a la hora `departure` (minuto del día de Chile).
+  const withTrain = (departure: number, headwayS: number | null = 900, more: Partial<LegTime>[] = []): Journey => {
+    const [journey] = searched().plan.journeys;
+    const [bus] = journey.legs;
+    const train = (fields: Partial<LegTime>) => ({
+      ...bus,
+      time: { ...bus.time, source: 'horario' as const, schedule: 'efe' as const, waitS: 300, rideS: 600, slowS: 600, ...fields },
+    });
+    const legs = [bus, train({ departure, headwayS }), ...more.map(train)];
+    return { ...journey, legs, transfers: legs.slice(1).map(() => 0) };
+  };
+  // La 95X anunciada: 6 min de espera; un día lento, 7 min más.
+  const announced = (journey: Journey): LegTime => ({ ...journey.legs[0].time, waitS: 360, slowWaitS: 360 + 420 });
+  const start = new Date(NOW); // 10:00 de Chile: minuto 600.
+  const offsets = (journey: Journey) => {
+    const bus = journey.legs[0].time;
+    const walkS = walkMinutesOf(journey.legs[0].trip.boardMeters) * 60;
+    return { normalS: walkS + 360 + bus.rideS, lateS: walkS + 360 + 420 + bus.slowS };
+  };
+
+  it('si aun un mal día se llega con margen, es el mismo tren y la espera en el andén es lo que queda', () => {
+    const probe = withTrain(0);
+    const { normalS, lateS } = offsets(probe);
+    const departure = 600 + Math.ceil((lateS + SCHEDULE_MARGIN_MIN * 60) / 60) + 1;
+    const journey = withTrain(departure);
+    const legs = withLiveFirst(journey, announced(journey), start, NOW)!;
+    expect(legs[1].time).toMatchObject({ departure, headwayS: 900, waitS: Math.round((departure - 600) * 60 - normalS) });
+  });
+
+  it('si ya no se alcanza, el tren siguiente; si tampoco, o no se sabe cuál es, queda lo planeado', () => {
+    const probe = withTrain(0);
+    const { normalS, lateS } = offsets(probe);
+    const departure = 600 + Math.floor((lateS + SCHEDULE_MARGIN_MIN * 60) / 60) - 1;
+    const journey = withTrain(departure);
+    const legs = withLiveFirst(journey, announced(journey), start, NOW)!;
+    expect(legs[1].time).toMatchObject({ departure: departure + 15, headwayS: null, waitS: Math.round((departure + 15 - 600) * 60 - normalS) });
+    for (const missed of [withTrain(departure, null), withTrain(departure, 60), withTrain(departure, 900, [{ departure: departure + 30, headwayS: 900 }])]) {
+      expect(withLiveFirst(missed, announced(missed), start, NOW)).toBeNull();
+    }
+  });
+
+  it('con el tren alcanzado, lo atrasado de la micro anunciada no alarga el día lento', () => {
+    const probe = withTrain(0);
+    const { lateS } = offsets(probe);
+    const journey = withTrain(600 + Math.ceil((lateS + SCHEDULE_MARGIN_MIN * 60) / 60) + 1);
+    const planned = searched();
+    const withIt = { ...planned, plan: { ...planned.plan, journeys: [journey] } };
+    const live = applyLiveArrivals(withIt, snapshot([arrival(9)]), NOW);
+    const [after] = live.plan.journeys;
+    expect(after.legs[0].time.live).toBeDefined();
+    expect(after.legs[1].time.departure).toBe(journey.legs[1].time.departure);
+    expect(after.time!.slowTotalMin).toBe(after.time!.totalMin);
+    expect(live.clocks.get(after.key)!.arrive).toBe(NOW + after.time!.totalMin * MIN);
   });
 });

@@ -27,6 +27,17 @@ import type { Route, Stop } from '@/types/transport';
 export const MIN_MEASURED_SHARE = 0.7;
 /** Sin próxima salida en este tiempo, no hay espera que dar. */
 export const MAX_SCHEDULE_WAIT_MIN = 180;
+/** A una salida con horario (Biotrén, 201) se llega con esto de anticipación: el andén, el torniquete, un bus que pasa un poco antes. */
+export const SCHEDULE_MARGIN_MIN = 2;
+/**
+ * Para alcanzar una salida con horario después de otra micro, esa micro se
+ * cuenta tarde: su espera media por esto, más su viaje de un día lento. Con
+ * micros parejas la espera va de 0 al intervalo y la media es la mitad, así que
+ * el doble es el intervalo entero; si pasan al azar, el doble de la media
+ * alcanza 86 de cada 100 veces. Si no, el viaje depende de que la micro pase
+ * justo: «alcanza el tren de las 9:19» por segundos.
+ */
+export const LATE_WAIT_FACTOR = 2;
 /**
  * Espera con que se ordena una micro sin intervalos medidos: si en 21 días no
  * juntó ni 8 en ninguna franja, pasa poco (más de cada media hora), así que
@@ -262,6 +273,24 @@ export function scheduledRuns(
 }
 
 /**
+ * Lo que un día lento suma a uno normal, en segundos: lo que tardan más las
+ * micros y, con una micro anunciada en vivo, lo que puede llegar tarde. A una
+ * salida con horario (Biotrén, 201) se llega con margen aun un mal día (el
+ * motor la da por alcanzada solo así), de modo que lo atrasado antes se come
+ * en la espera del andén: el mismo tren sale a la misma hora y el día lento
+ * vuelve a contar desde ahí.
+ */
+export function slowExtraS(legs: readonly LegTime[]): number {
+  let extra = 0;
+  for (const leg of legs) {
+    if (leg.departure != null) extra = 0;
+    extra += Math.max(0, leg.slowS - leg.rideS);
+    if (leg.waitS != null && leg.slowWaitS != null) extra += Math.max(0, leg.slowWaitS - leg.waitS);
+  }
+  return extra;
+}
+
+/**
  * Suma los tramos de un viaje: los minutos a pie, las esperas que se saben y
  * lo que se va arriba, un día normal y uno lento.
  */
@@ -271,8 +300,6 @@ export function tripTimeOf(legs: LegTime[], walkMin: number): TripTime {
   const rideS = legs.reduce((a, leg) => a + leg.rideS, 0);
   const slowS = legs.reduce((a, leg) => a + leg.slowS, 0);
   const known = legs.reduce((a, leg) => a + (leg.waitS ?? 0), 0);
-  // Una micro anunciada en vivo puede llegar tarde: un día lento espera más.
-  const late = legs.reduce((a, leg) => a + (leg.waitS != null && leg.slowWaitS != null ? Math.max(0, leg.slowWaitS - leg.waitS) : 0), 0);
   const total = (seconds: number) => Math.round(walkMin + (seconds + known) / 60);
   const unknown = waits.filter((w) => w == null).length;
   return {
@@ -281,7 +308,7 @@ export function tripTimeOf(legs: LegTime[], walkMin: number): TripTime {
     rideMin: Math.max(1, Math.round(rideS / 60)),
     slowRideMin: Math.max(1, Math.round(slowS / 60)),
     totalMin: total(rideS),
-    slowTotalMin: total(slowS + late),
+    slowTotalMin: total(rideS + slowExtraS(legs)),
     rankMin: total(rideS) + unknown * UNKNOWN_WAIT_MIN,
     legs,
   };

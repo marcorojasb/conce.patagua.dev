@@ -53,6 +53,12 @@ describe('sortJourneys', () => {
     expect(keys(sortJourneys(all, 'tiempo', 'adult'))).toEqual(['rapida', 'directa', 'cerca', 'sin']);
   });
 
+  it('por tiempo, al mismo minuto: primero la de menos micros, aunque camine más', () => {
+    const three = journey({ key: 'tres', rides: [10, 10, 10], walk: 300, fare: urban(3) });
+    const two = journey({ key: 'dos', rides: [15, 15], walk: 700, fare: urban(2) });
+    expect(keys(sortJourneys([three, two], 'tiempo', 'adult'))).toEqual(['dos', 'tres']);
+  });
+
   it('a pie: de la que menos camina a la que más', () => {
     expect(keys(sortJourneys(all, 'a-pie', 'adult'))).toEqual(['sin', 'cerca', 'rapida', 'directa']);
   });
