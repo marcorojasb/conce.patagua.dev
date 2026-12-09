@@ -18,6 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
+import { stopIdFromLink, stopLinkRef } from '../src/lib/stop-link.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
 import { DATA, UI, UI_DIALOG } from './lib/ui-contract.ts';
@@ -159,7 +160,11 @@ async function waitForUrl(page: Page, test: (url: URL) => boolean, label: string
   await page.waitForURL((url) => test(url), { timeout: 10_000 }).catch(() => fail(`${label}; URL is ${page.url()}`));
 }
 
-const param = (url: URL, key: string) => url.searchParams.get(key);
+/** Un parámetro de la URL; `stop` vuelve como id completo (el enlace lleva solo el código). */
+const param = (url: URL, key: string) => {
+  const value = url.searchParams.get(key);
+  return key === 'stop' && value != null ? stopIdFromLink(value) : value;
+};
 
 /** Texto tal cual dentro de una RegExp. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1851,7 +1856,8 @@ step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante'
     if (!stopName) fail('30QE has no named stop in direction 1');
     await surface(page).getByRole('button', { name: new RegExp(stopName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
     await visible(page.getByRole('button', { name: 'Volver a 30Q/E' }), 'stop sheet with "← 30Q/E"');
-    if (!new URL(page.url()).searchParams.has('stop')) fail(`Expected ?stop= after tapping a stop, got ${page.url()}`);
+    // El enlace del paradero es corto: solo su código, sin «gtfs-stop-».
+    if (new URL(page.url()).searchParams.get('stop') !== stopLinkRef(stopId!)) fail(`Expected a short ?stop=${stopLinkRef(stopId!)} after tapping a stop, got ${page.url()}`);
     await wait(1_500);
     await page.goBack();
     await waitForUrl(

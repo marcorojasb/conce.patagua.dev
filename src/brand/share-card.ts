@@ -187,7 +187,8 @@ export function wrapLines(measure: (s: string) => number, text: string, maxWidth
   const lines: string[] = [];
   for (const paragraph of text.split('\n')) {
     let current = '';
-    for (const word of paragraph.trim().split(/\s+/).filter(Boolean)) {
+    // El espacio duro (U+00A0) no corta: junta las palabras de un lugar (wrapPlaces).
+    for (const word of paragraph.trim().split(/[^\S\u00a0]+/).filter(Boolean)) {
       const next = current ? `${current} ${word}` : word;
       if (!current || measure(next) <= maxWidth) current = next;
       else {
@@ -204,6 +205,32 @@ export function wrapLines(measure: (s: string) => number, text: string, maxWidth
     return kept.map((l) => ellipsize(measure, l, maxWidth));
   }
   return lines.map((l) => ellipsize(measure, l, maxWidth));
+}
+
+const HARD_SPACE = '\u00a0';
+
+/**
+ * Como `wrapLines`, sin partir un lugar de «A ↔ B» ni de «Hacia X»:
+ * «Concepción ↔» en un renglón y «Santa Juana» entera en el siguiente (no
+ * «Concepción ↔ Santa / Juana»). Un lugar que no cabe solo en un renglón se
+ * corta por palabras, y si así sobran renglones, el nombre entero se corta
+ * como en `wrapLines`.
+ */
+export function wrapPlaces(measure: (s: string) => number, text: string, maxWidth: number, maxLines: number): string[] {
+  const toward = /^(Hacia|a)\s+(.+)$/.exec(text);
+  const places = toward ? [toward[2]] : text.split(/\s+↔\s+/);
+  if (places.length > 1 || toward) {
+    const plain = (s: string) => s.replaceAll(HARD_SPACE, ' ');
+    const width = (s: string) => measure(plain(s));
+    const pieces = places.map((place, i) => {
+      const piece = i < places.length - 1 ? `${place} ↔` : place;
+      return width(piece) <= maxWidth ? piece.replaceAll(' ', HARD_SPACE) : piece;
+    });
+    const glued = `${toward ? `${toward[1]} ` : ''}${pieces.join(' ')}`;
+    const lines = wrapLines(width, glued, maxWidth, Infinity).map(plain);
+    if (lines.length <= maxLines) return lines;
+  }
+  return wrapLines(measure, text, maxWidth, maxLines);
 }
 
 function fillLines(ctx: Ctx, lines: string[], x: number, y: number, lineHeight: number): number {
@@ -665,7 +692,7 @@ function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: numbe
   // insignia del visor; debajo, el nombre del recorrido.
   const badge = paintLiveryBadge(ctx, card.line, inner, { code: 120, name: 52, lh: 58, gap: 28 });
   setFont(ctx, 48, 600);
-  const nameLines = wrapLines(measure, card.name, inner, 2);
+  const nameLines = wrapPlaces(measure, card.name, inner, 2);
   // 44 px sobre las cifras, 36 hasta el nombre y lo justo bajo su último
   // renglón: el bloque mide lo mismo que antes y las tres cifras siguen cabiendo.
   const nameTop = top + 44 + badge.height + 36;
@@ -1067,7 +1094,7 @@ export function paintLinkPreview(ctx: Ctx, card: LineShareCard): ShareCardLayout
   const below = top + pad + badge.height + 24;
   setFont(ctx, routeSize, 600);
   const nameRoom = bottom - pad - below;
-  const nameLines = wrapLines(measure, card.name, PREVIEW_COL - pad * 2, Math.max(1, Math.floor((nameRoom + nameLh - routeSize) / nameLh)));
+  const nameLines = wrapPlaces(measure, card.name, PREVIEW_COL - pad * 2, Math.max(1, Math.floor((nameRoom + nameLh - routeSize) / nameLh)));
   fillLines(ctx, nameLines, M + pad, bottom - pad - routeSize - (nameLines.length - 1) * nameLh, nameLh);
 
   // A la derecha, el mapa desde el margen de arriba hasta la raya.
