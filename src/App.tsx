@@ -29,6 +29,7 @@ import { LG_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
+import type { DetourView } from '@/lib/detour-map';
 import {
   LINES_CATALOG,
   findStop,
@@ -114,6 +115,18 @@ export default function App() {
     return null;
   }, [shownSelection, networkIds, routesVersion]);
   const surfaceOpen = !!panel || !!shownSelection;
+  // Los desvíos se dibujan en el mapa mientras se mira su ficha: con la de
+  // avisos, todos; con la de una línea o un paradero, los suyos.
+  const detourRouteId = shownSelection?.kind === 'route' ? shownSelection.id : null;
+  const detourDir = shownSelection?.kind === 'route' ? shownSelection.dir : null;
+  const detourStopId = shownSelection?.kind === 'stop' ? shownSelection.id : null;
+  const detourView = useMemo<DetourView | null>(() => {
+    if (panel === 'notices') return { kind: 'all' };
+    if (panel) return null;
+    if (detourRouteId) return { kind: 'route', routeId: detourRouteId, directionId: detourDir };
+    if (detourStopId) return { kind: 'stop', stopId: detourStopId };
+    return null;
+  }, [panel, detourRouteId, detourDir, detourStopId]);
 
   // ── Cerca de ti en el mapa ────────────────────────────────────────────────
   // Sus paraderos marcados y las micros que vienen a ellos destacadas. Con una
@@ -474,6 +487,7 @@ export default function App() {
             surfaceOpen={surfaceOpen}
             nearby={nearbyOnMap}
             approach={approach}
+            detourView={detourView}
             onSelect={onMapSelect}
           />
 
@@ -487,6 +501,7 @@ export default function App() {
                 plannerPoints={hasPlannerPoints}
                 nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
+                detourView={detourView}
               />
             }
           >

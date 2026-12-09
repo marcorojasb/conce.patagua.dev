@@ -164,7 +164,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
-            <RouteDetourNotice route={route} className="mb-4" />
+            <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <InfoTab
               route={route}
               directions={directions}
@@ -180,7 +180,7 @@ export function RouteDetailSheet({
 
         <TabsContent value="recorrido" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
-            <RouteDetourNotice route={route} className="mb-4" />
+            <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <StopsTab
               route={route}
               directions={directions}

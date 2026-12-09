@@ -3,19 +3,21 @@
 // como argumentos.
 //
 // Cada desvío es un tramo: los paraderos por donde no pasan, el último por
-// donde pasan antes de dejar el recorrido y el primero al volver, y sus
-// líneas. Lo arma el recolector juntando las líneas de cada paradero; uno que
-// terminó (las micros volvieron a pasar) se muestra una hora más.
+// donde pasan antes de dejar el recorrido y el primero al volver, sus líneas
+// y, si el recolector lo pudo ajustar a las calles, por dónde van. Lo arma el
+// recolector juntando las líneas de cada paradero; uno que terminó (las micros
+// volvieron a pasar) se muestra una hora más.
 //
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
 // desvío del GPS, y un tramo con todas sus líneas en avisos curados no sale.
 
 import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
+import { decodePolyline } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
 import type { GpsDetourSectionItem } from '@/realtime/gps-detours';
-import type { Route } from '@/types/transport';
+import type { LatLngTuple, Route } from '@/types/transport';
 
 /** Cuánto se muestra un desvío que terminó (el recolector lo deja en la lista lo mismo). */
 export const GPS_ENDED_KEEP_MS = 60 * 60_000;
@@ -40,6 +42,12 @@ export interface GpsDetour {
   endedAt: number | null;
 }
 
+/** Por dónde van las micros de unos sentidos del tramo, por las calles. */
+export interface GpsDetourPath {
+  lines: { routeId: string; directionId: 0 | 1 }[];
+  points: LatLngTuple[];
+}
+
 /** Un desvío: un tramo por donde las micros de una o más líneas no están pasando. */
 export interface GpsDetourSection {
   id: string;
@@ -53,6 +61,8 @@ export interface GpsDetourSection {
   micros: number;
   since: number;
   endedAt: number | null;
+  /** Por dónde van, solo con los sentidos que quedan en el tramo; vacío si el recolector no lo pudo ajustar. */
+  paths: GpsDetourPath[];
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
@@ -117,6 +127,15 @@ export function resolveGpsDetours(
     if (stopIds.length === 0) stopIds = [...skipped];
     const from = visorStop(item.from);
     const to = visorStop(item.to);
+    const kept = new Set(lines.map((l) => `${l.routeId}#${l.directionId}`));
+    const paths = item.paths.flatMap((path) => {
+      const points = decodePolyline(path.points);
+      const pathLines = path.lines.flatMap(({ route, directionId }) => {
+        const routeId = byCode.get(route)?.id;
+        return routeId && kept.has(`${routeId}#${directionId}`) ? [{ routeId, directionId }] : [];
+      });
+      return points && pathLines.length > 0 ? [{ lines: pathLines, points: points.map(([lat, lng]): LatLngTuple => [lat, lng]) }] : [];
+    });
     // Sin todas sus líneas (las demás tienen aviso curado o no están en el visor), las micros y la hora son las de las que quedan.
     const whole = lines.length === item.lines.length;
     out.push({
@@ -129,6 +148,7 @@ export function resolveGpsDetours(
       micros: whole ? item.micros : Math.min(item.micros, lines.reduce((sum, l) => sum + l.micros, 0)),
       since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
       endedAt,
+      paths,
     });
   }
   return out.sort(

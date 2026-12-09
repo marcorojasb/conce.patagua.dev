@@ -14,6 +14,30 @@ import {
 
 const NETWORK = '3e1a4837d13c';
 
+/** Polilínea codificada de 5 decimales (como la del recolector). */
+function encodePolyline(points: readonly [number, number][]): string {
+  let out = '';
+  let lat = 0;
+  let lng = 0;
+  const put = (delta: number) => {
+    let v = delta < 0 ? ~(delta << 1) : delta << 1;
+    while (v >= 0x20) {
+      out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>= 5;
+    }
+    out += String.fromCharCode(v + 63);
+  };
+  for (const [a, b] of points) {
+    const la = Math.round(a * 1e5);
+    const ln = Math.round(b * 1e5);
+    put(la - lat);
+    put(ln - lng);
+    lat = la;
+    lng = ln;
+  }
+  return out;
+}
+
 function collector(routes: Record<string, unknown>, status = 200): ServiceBinding & { paths: string[] } {
   const paths: string[] = [];
   return {
@@ -169,6 +193,54 @@ describe('worker/velocidad', () => {
     expect(JSON.stringify(body)).not.toContain('headsign');
     // Una lista vieja sale sin tramos ni desvíos.
     expect(readDetours(raw, now + 4 * 3_600_000)).toEqual({ network: NETWORK, generatedAt: raw.generatedAt, sections: [], detours: [] });
+  });
+
+  it('los caminos por las calles de un tramo pasan solo con líneas del tramo y puntos del Biobío', () => {
+    const now = Date.parse('2026-12-08T13:30:00Z');
+    const line = { route: '14ZU', directionId: 1, stops: ['39600'], from: '39599', to: '37506', micros: 4, since: '2026-12-08T10:00:00.000Z', lastJump: '2026-12-08T13:10:00.000Z' };
+    // Lientur esq. Freire → Freire → Paicaví (tres puntos de Concepción) y uno en Santiago.
+    const street = encodePolyline([
+      [-36.8231, -73.0442],
+      [-36.8236, -73.0459],
+      [-36.8262, -73.0471],
+    ]);
+    const santiago = encodePolyline([
+      [-33.45, -70.66],
+      [-33.46, -70.67],
+    ]);
+    const section = {
+      id: '39600@2026-12-08T10:00:00.000Z',
+      kind: 'calle',
+      stops: ['39600'],
+      from: '39599',
+      to: '37506',
+      lines: [line, { ...line, route: '24MF' }],
+      micros: 8,
+      since: '2026-12-08T10:00:00.000Z',
+      detectedAt: '2026-12-08T10:15:00.000Z',
+      endedAt: null,
+      paths: [
+        { lines: [{ route: '14ZU', directionId: 1 }, { route: '99ZZ', directionId: 0 }, { route: '24MF', directionId: 1 }, { route: '14ZU', directionId: 1 }], points: street },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: santiago },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: '<script>' },
+        { lines: [{ route: '99ZZ', directionId: 0 }], points: street },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: street, gps: [[-36.82, -73.04]] },
+      ],
+    };
+    const raw = { v: 2, network: NETWORK, generatedAt: '2026-12-08T13:28:00.000Z', sections: [section, { ...section, id: '45092@2026-12-08T11:00:00.000Z', paths: 'no' }], detours: [] };
+    const body = readDetours(raw, now)!;
+    expect(body.sections[0].paths).toEqual([
+      {
+        lines: [
+          { route: '14ZU', directionId: 1 },
+          { route: '24MF', directionId: 1 },
+        ],
+        points: street,
+      },
+      { lines: [{ route: '14ZU', directionId: 1 }], points: street },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('gps');
+    expect(body.sections[1]).not.toHaveProperty('paths');
   });
 
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {

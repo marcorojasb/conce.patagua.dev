@@ -24,6 +24,7 @@
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
 
 import { sourceId } from '../api/_transapp.js';
+import { decodePolyline } from '../src/lib/bus-speeds.js';
 import type { HandlerModule } from './index.js';
 
 export interface ServiceBinding {
@@ -295,6 +296,14 @@ export interface DetourSection {
   detectedAt: string;
   /** Cuándo volvieron a pasar las micros; null mientras sigue. */
   endedAt: string | null;
+  /** Por dónde van, por las calles: un camino por grupo de líneas que dejan y retoman el recorrido en los mismos paraderos. */
+  paths?: DetourPathBody[];
+}
+
+/** Por dónde van las micros de unas líneas del tramo: la calle (polilínea de 5 decimales), nunca posiciones del GPS. */
+export interface DetourPathBody {
+  lines: { route: string; directionId: 0 | 1 }[];
+  points: string;
 }
 
 export interface DetoursBody {
@@ -329,6 +338,32 @@ function readSectionLine(raw: unknown): DetourSectionLine | null {
   };
 }
 
+/** Caminos por tramo, como mucho (el recolector manda hasta 3). */
+const MAX_PATHS = 6;
+/** Caracteres de una polilínea codificada (ASCII 63 a 126) y su largo máximo. */
+const POLYLINE = /^[?-~]{4,8000}$/;
+/** Caja holgada del Biobío: un camino que sale de ella no es de aquí. */
+const PATH_BOX = { south: -38.6, north: -35.9, west: -74.0, east: -71.4 };
+
+/** Un camino por las calles, solo con líneas del tramo y puntos dentro del Biobío. */
+function readPath(raw: unknown, lines: readonly DetourSectionLine[]): DetourPathBody | null {
+  if (!isRecord(raw) || typeof raw.points !== 'string' || !POLYLINE.test(raw.points) || !Array.isArray(raw.lines)) return null;
+  const points = decodePolyline(raw.points);
+  if (!points || points.length > 2000) return null;
+  if (points.some(([lat, lng]) => lat < PATH_BOX.south || lat > PATH_BOX.north || lng < PATH_BOX.west || lng > PATH_BOX.east)) return null;
+  const own = new Set(lines.map((l) => `${l.route}#${l.directionId}`));
+  const seen = new Set<string>();
+  const pathLines: DetourPathBody['lines'] = [];
+  for (const l of raw.lines) {
+    if (!isRecord(l) || typeof l.route !== 'string' || (l.directionId !== 0 && l.directionId !== 1)) continue;
+    const key = `${l.route}#${l.directionId}`;
+    if (!own.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    pathLines.push({ route: l.route, directionId: l.directionId });
+  }
+  return pathLines.length > 0 ? { lines: pathLines, points: raw.points } : null;
+}
+
 function readSection(raw: unknown): DetourSection | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !SECTION_ID.test(raw.id)) return null;
   if (raw.kind !== 'calle' && raw.kind !== 'linea') return null;
@@ -339,6 +374,7 @@ function readSection(raw: unknown): DetourSection | null {
   const lines = Array.isArray(raw.lines) ? raw.lines.flatMap((l) => readSectionLine(l) ?? []) : [];
   const stops = stopIds(raw.stops);
   if (lines.length === 0 || stops.length === 0) return null;
+  const paths = Array.isArray(raw.paths) ? raw.paths.slice(0, MAX_PATHS).flatMap((p) => readPath(p, lines) ?? []) : [];
   return {
     id: raw.id,
     kind: raw.kind,
@@ -350,12 +386,14 @@ function readSection(raw: unknown): DetourSection | null {
     since,
     detectedAt,
     endedAt,
+    ...(paths.length > 0 ? { paths } : {}),
   };
 }
 
 /**
- * Solo líneas, sentidos, paraderos, horas y cuántas micros: ni servicios
- * internos, ni letreros, ni metros del trazado. Los tramos (`sections`) son
+ * Solo líneas, sentidos, paraderos, horas, cuántas micros y por qué calles
+ * van: ni servicios internos, ni letreros, ni metros del trazado, ni
+ * posiciones del GPS. Los tramos (`sections`) son
  * los del recolector desde que junta las líneas por paradero; `detours`, por
  * línea y sentido, es lo que leía el visor antes y sigue para las pestañas
  * abiertas con la versión anterior.

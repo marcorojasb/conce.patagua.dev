@@ -1,11 +1,12 @@
 // Desvíos que ve el GPS (/api/detours), del recolector propio: tramos por
 // donde las micros no están pasando, con dónde dejan y retoman su recorrido,
-// sus líneas y, por una hora, los que ya terminaron. El recolector los rehace
-// al cerrar cada ciclo de 15 min y el Worker los guarda 5 min: se piden al
-// abrir el visor y de nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la
-// vista. Todos los que los leen (chip y ficha de avisos, ficha de línea y de
-// paradero, planificador) comparten una sola copia y una sola consulta. Si
-// falla, no hay desvíos del GPS: quedan los avisos curados.
+// sus líneas, por qué calles van (si el recolector lo pudo ajustar) y, por una
+// hora, los que ya terminaron. El recolector los rehace al cerrar cada ciclo
+// de 15 min y el Worker los guarda 5 min: se piden al abrir el visor y de
+// nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los
+// que los leen (chip y ficha de avisos, fichas de línea y de paradero, mapa y
+// planificador) comparten una sola copia y una sola consulta. Si falla, no
+// hay desvíos del GPS: quedan los avisos curados.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -25,6 +26,13 @@ export interface GpsDetourLineItem {
   since: string;
 }
 
+/** Por dónde van las micros de unas líneas del tramo, por las calles. */
+export interface GpsDetourPathItem {
+  lines: { route: string; directionId: 0 | 1 }[];
+  /** Polilínea codificada (5 decimales). */
+  points: string;
+}
+
 /** Un tramo por donde las micros no están pasando (o volvieron a pasar hace poco). */
 export interface GpsDetourSectionItem {
   id: string;
@@ -39,6 +47,8 @@ export interface GpsDetourSectionItem {
   since: string;
   /** Cuándo volvieron a pasar las micros; null mientras sigue. */
   endedAt: string | null;
+  /** Por dónde van, un camino por grupo de líneas; vacío si el recolector no lo pudo ajustar a las calles. */
+  paths: GpsDetourPathItem[];
 }
 
 /** Un sentido que hoy se está saltando paraderos: lo que lee el planificador. */
@@ -77,6 +87,19 @@ function parseLine(raw: unknown): GpsDetourLineItem | null {
   return { route: r.route, directionId: r.directionId, stops, from: stopOrNull(r.from), to: stopOrNull(r.to), micros: r.micros, since: r.since };
 }
 
+const POLYLINE = /^[?-~]{4,}$/;
+
+function parsePath(raw: unknown): GpsDetourPathItem | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.points !== 'string' || !POLYLINE.test(r.points) || !Array.isArray(r.lines)) return null;
+  const lines = r.lines.flatMap((l): GpsDetourPathItem['lines'] => {
+    const x = l as Record<string, unknown> | null;
+    return x && typeof x.route === 'string' && (x.directionId === 0 || x.directionId === 1) ? [{ route: x.route, directionId: x.directionId }] : [];
+  });
+  return lines.length > 0 ? { lines, points: r.points } : null;
+}
+
 function parseSection(raw: unknown): GpsDetourSectionItem | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
@@ -96,6 +119,7 @@ function parseSection(raw: unknown): GpsDetourSectionItem | null {
     micros: r.micros,
     since: r.since,
     endedAt: r.endedAt == null ? null : (r.endedAt as string),
+    paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
   };
 }
 
@@ -114,7 +138,9 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
     const line = parseLine({ ...(d as object), from: null, to: null });
     if (!line) return [];
     const id = `${line.route}#${line.directionId}@${line.since}`;
-    return [{ id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null }];
+    return [
+      { id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null, paths: [] },
+    ];
   });
 }
 

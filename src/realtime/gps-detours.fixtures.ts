@@ -3,8 +3,12 @@
 // copia de Neon el 8-12-2026 a las 10:00 (la calle de Lientur cortada por la
 // fiesta del cerro La Virgen, Bulgaria y Grecia en Hualpencillo y la 12Q por
 // Gran Bretaña) y uno que terminó, el de La Reconquista en Hualpén del
-// 6-12-2026, con sus horas llevadas a `nowMs`. Sin imports del visor: lo leen
-// también los scripts de Playwright.
+// 6-12-2026, con sus horas llevadas a `nowMs`. La calle por donde iban las
+// micros de Lientur (por Freire y Paicaví, como lo anunció la autoridad) es el
+// ajuste a las calles de OpenStreetMap del mismo servicio que usa el
+// recolector: ese día todavía no guardaba posiciones fuera del trazado. Los
+// otros tramos van sin calle, como cuando el recolector no la puede ajustar.
+// Sin imports del visor: lo leen también los scripts de Playwright.
 
 export interface GpsDetoursFixtureLine {
   route: string;
@@ -15,6 +19,12 @@ export interface GpsDetoursFixtureLine {
   micros: number;
   since: string;
   lastJump: string;
+}
+
+export interface GpsDetoursFixturePath {
+  lines: { route: string; directionId: 0 | 1 }[];
+  /** Polilínea codificada (5 decimales). */
+  points: string;
 }
 
 export interface GpsDetoursFixtureSection {
@@ -28,7 +38,11 @@ export interface GpsDetoursFixtureSection {
   since: string;
   detectedAt: string;
   endedAt: string | null;
+  paths: GpsDetoursFixturePath[];
 }
+
+/** Lientur esq. Freire → Freire → Paicaví → O'Higgins esq. Orompello (routing.openstreetmap.de, servicio match, como el recolector). */
+export const LIENTUR_STREET = '|hv_Fh~w|L@FbBlFf@|AX`A`@lADL|@rCb@tADN^jAFP|@rC@BBHDNv@fCX`A@DFPFNJGvBiAt@a@BCLGLGr@a@lAo@h@[DAJGHZfAhDLb@DN`@nAPh@Rn@';
 
 export interface GpsDetoursFixture {
   network: string;
@@ -55,6 +69,7 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
   const section = (
     s: { anchor: string; kind: 'calle' | 'linea'; stops: string[]; from: string; to: string; micros: number; since: number; detectedAt: number; endedAt: number | null },
     lines: GpsDetoursFixtureLine[],
+    paths: GpsDetoursFixturePath[] = [],
   ): GpsDetoursFixtureSection => ({
     id: `${s.anchor}@${at(s.since)}`,
     kind: s.kind,
@@ -66,6 +81,7 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
     since: at(s.since),
     detectedAt: at(s.detectedAt),
     endedAt: s.endedAt == null ? null : at(s.endedAt),
+    paths,
   });
   const sections = [
     // Bajando por Lientur hacia el centro: dejan el recorrido después de Lientur esq. Freire y lo retoman en O'Higgins esq. Orompello.
@@ -97,6 +113,19 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
       line('62HM', 1, ['39600', '37496', '45064'], '40101', '37506', 2, 102, 69),
       line('63LB', 1, ['39600', '39602'], '39599', '39605', 2, 777, 27),
       line('70KH', 0, ['39600', '37496', '45064'], '39599', '45069', 2, 115, 54),
+    ], [
+      // Las líneas que dejan el recorrido en Lientur esq. Freire y lo retoman en O'Higgins esq. Orompello.
+      {
+        lines: [
+          { route: '90YX', directionId: 1 },
+          { route: '24MF', directionId: 1 },
+          { route: '30QE', directionId: 0 },
+          { route: '14ZU', directionId: 1 },
+          { route: '32EG', directionId: 0 },
+          { route: '72JW', directionId: 0 },
+        ],
+        points: LIENTUR_STREET,
+      },
     ]),
     // Hualpencillo, Bulgaria y Grecia.
     section({ anchor: '39660', kind: 'calle', stops: ['39660', '39659', '37581', '39658', '37579', '37580', '37582', '39665'], from: '42432', to: '39662', micros: 32, since: 144, detectedAt: 708, endedAt: null }, [

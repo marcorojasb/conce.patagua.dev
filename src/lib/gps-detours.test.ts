@@ -10,7 +10,7 @@ import {
   stopGpsSections,
 } from '@/lib/gps-detours';
 import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
+import { gpsDetoursFixture, LIENTUR_STREET } from '@/realtime/gps-detours.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -97,6 +97,25 @@ describe('desvíos que ve el GPS', () => {
     // Sin todas sus líneas, las micros y desde cuándo son los de la que queda.
     expect(section.micros).toBe(7);
     expect(section.since).toBe(Date.parse(raw.sections[0].lines[2].since));
+  });
+
+  it('trae por dónde van, por las calles, solo con las líneas que quedan en el tramo', () => {
+    const [lientur, hualpencillo] = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    expect(hualpencillo.paths).toEqual([]);
+    expect(lientur.paths).toHaveLength(1);
+    const [path] = lientur.paths;
+    expect(path.lines.map((l) => routes.ROUTES.find((r) => r.id === l.routeId)!.code)).toEqual(['90YX', '24MF', '30QE', '14ZU', '32EG', '72JW']);
+    expect(path.points).toHaveLength(39);
+    expect(path.points[0]).toEqual([-36.81951, -73.03669]);
+    // Una línea que el visor no tiene sale del camino; un camino sin líneas del tramo, o que no se puede leer, no sale.
+    const raw = gpsDetoursFixture(MAY);
+    raw.sections[0].paths = [
+      { lines: [{ route: 'NO-EXISTE', directionId: 1 }, { route: '14ZU', directionId: 1 }], points: LIENTUR_STREET },
+      { lines: [{ route: '14ZU', directionId: 0 }], points: LIENTUR_STREET },
+      { lines: [{ route: '24MF', directionId: 1 }], points: '??' },
+    ];
+    const [section] = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
+    expect(section.paths.map((p) => p.lines.map((l) => routes.ROUTES.find((r) => r.id === l.routeId)!.code))).toEqual([['14ZU']]);
   });
 
   it('el paradero sabe qué desvíos pasan por él y qué líneas se lo saltan', () => {
