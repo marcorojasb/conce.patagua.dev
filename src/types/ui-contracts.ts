@@ -20,6 +20,7 @@ import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
+  LatLngTuple,
   Route,
   StopWithRoutes,
   Terminal,
@@ -278,7 +279,14 @@ export interface ConceMapProps {
   /** Estimadas de toda la red (miles): de lejos como puntos hasta zoom 13. */
   vehiclesDense?: boolean;
   /** `journey`: la opción abierta del planificador, que se dibuja con sus micros y caminatas. */
-  planner: { a: LatLng | null; b: LatLng | null; midpoint: RoutingResult | null; journey: Journey | null };
+  planner: {
+    a: LatLng | null;
+    b: LatLng | null;
+    midpoint: RoutingResult | null;
+    journey: Journey | null;
+    /** Los trechos a pie de `journey` por calles, en el orden de journeyGeometry; null: en recta. */
+    walkPaths: LatLngTuple[][] | null;
+  };
   /** Eligiendo un punto del planificador: todo clic en el mapa es ese punto. */
   pick: 'a' | 'b' | null;
   onPick: (point: LatLng) => void;
@@ -588,11 +596,27 @@ export interface PlannerPanelProps {
   /** Opción con el pase abierto (`Journey.key`): sigue abierta al volver de una ficha. */
   openTrip: string | null;
   onOpenTripChange: (key: string | null) => void;
+  /** Cómo va dibujada la caminata de la opción abierta. */
+  walkTrace: PlannerWalkTrace;
+  /** Pide el trazado por calles (solo al apretar) o vuelve a la recta; ya pedido, no se pide otra vez. */
+  onWalkTraceToggle: () => void;
+  /** Lleva el mapa al trecho a pie N de la opción abierta (en el orden del pase), por calles si está trazado. */
+  onShowWalk: (index: number) => void;
   midpoint: RoutingResult | null;
   midpointLoading: boolean;
   midpointError: string | null;
   onComputeMidpoint: () => void;
   onClearMidpoint: () => void;
+}
+
+/**
+ * La caminata de la opción abierta en el mapa: en recta (sin pedir nada),
+ * pidiéndola, por calles (trazada por routing.openstreetmap.de) o sin poder
+ * trazarla (sigue en recta).
+ */
+export interface PlannerWalkTrace {
+  state: 'straight' | 'loading' | 'streets' | 'error';
+  error: string | null;
 }
 
 export interface FloatingToolsPanelProps {

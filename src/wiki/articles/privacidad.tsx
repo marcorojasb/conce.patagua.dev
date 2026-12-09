@@ -132,8 +132,8 @@ export default function Privacidad() {
             ],
             [
               'routing.openstreetmap.de (FOSSGIS)',
-              'El trazado a pie del punto medio del planificador, solo si lo pides.',
-              'Desde tu navegador: los puntos A y B.',
+              'El trazado a pie del punto medio del planificador y la caminata por calles de un viaje en el mapa, solo si lo pides.',
+              'Desde tu navegador: los puntos A y B y, para la caminata, los paraderos donde subes, cambias y bajas.',
             ],
             [
               'Transapp (DTPR)',

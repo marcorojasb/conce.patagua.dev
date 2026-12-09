@@ -241,7 +241,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'marca',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
@@ -268,7 +268,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
     section: 'metodologia',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     Component: lazy(() => import('./articles/privacidad')),
   },
   {

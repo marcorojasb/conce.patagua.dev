@@ -3,7 +3,8 @@
 // trechos a pie (de A a la subida, en cada cambio y de la bajada a B) y los
 // paraderos donde se sube, se cambia y se baja. Los trechos a pie van de
 // punta a punta: sus metros por calles los cuenta el motor en el navegador y
-// A y B no salen a ningún servicio para trazarlos.
+// A y B no salen a ningún servicio para trazarlos, salvo que se pida en el
+// pase (routing.walkPaths, con estos mismos trechos y en su orden).
 
 import { legsOf, pathBetween } from '@/lib/planner';
 import type { Journey } from '@/lib/journeys';

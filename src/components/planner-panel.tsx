@@ -36,7 +36,7 @@ import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
-import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
+import type { LatLng, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
@@ -74,6 +74,9 @@ export function PlannerPanel({
   onSelectStop,
   openTrip,
   onOpenTripChange,
+  walkTrace,
+  onWalkTraceToggle,
+  onShowWalk,
   midpoint,
   midpointLoading,
   midpointError,
@@ -201,6 +204,9 @@ export function PlannerPanel({
                     streets={streets}
                     open={openTrip === journey.key}
                     onToggle={() => onOpenTripChange(openTrip === journey.key ? null : journey.key)}
+                    walkTrace={walkTrace}
+                    onWalkTraceToggle={onWalkTraceToggle}
+                    onShowWalk={onShowWalk}
                     onSelectRoute={onSelectRoute}
                     onSelectStop={onSelectStop}
                   />
@@ -553,6 +559,9 @@ function JourneyRow({
   streets,
   open,
   onToggle,
+  walkTrace,
+  onWalkTraceToggle,
+  onShowWalk,
   onSelectRoute,
   onSelectStop,
 }: {
@@ -572,6 +581,10 @@ function JourneyRow({
   streets: boolean;
   open: boolean;
   onToggle: () => void;
+  /** La caminata de la opción abierta en el mapa (solo cuenta en la abierta). */
+  walkTrace: PlannerWalkTrace;
+  onWalkTraceToggle: () => void;
+  onShowWalk: (index: number) => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
@@ -586,6 +599,9 @@ function JourneyRow({
       fareKind={fareKind}
       phase={phase}
       streets={streets}
+      walkTrace={walkTrace}
+      onWalkTraceToggle={onWalkTraceToggle}
+      onShowWalk={onShowWalk}
       onSelectRoute={onSelectRoute}
       onSelectStop={onSelectStop}
     />
@@ -745,6 +761,9 @@ function JourneyPass({
   fareKind,
   phase,
   streets,
+  walkTrace,
+  onWalkTraceToggle,
+  onShowWalk,
   onSelectRoute,
   onSelectStop,
 }: {
@@ -755,6 +774,9 @@ function JourneyPass({
   fareKind: FareKind;
   phase: BusPaymentPhase;
   streets: boolean;
+  walkTrace: PlannerWalkTrace;
+  onWalkTraceToggle: () => void;
+  onShowWalk: (index: number) => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
@@ -776,6 +798,7 @@ function JourneyPass({
     firstTime?.source === 'horario' ||
     (firstTime?.source === 'gps' && firstTime.waitS != null && (next.programFrequency || first.also.length > 0));
   const steps = useMemo(() => journeySteps(journey), [journey]);
+  const walks = steps.some((step) => step.kind === 'walk');
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={journey.key}>
       {time && (
@@ -796,12 +819,22 @@ function JourneyPass({
       )}
       <ol className="border-y py-1" data-planner-steps>
         {steps.map((_, i) => (
-          <JourneyStepItem key={i} journey={journey} steps={steps} index={i} streets={streets} live={mode === 'now'} next={hideNext ? null : next.label} />
+          <JourneyStepItem
+            key={i}
+            journey={journey}
+            steps={steps}
+            index={i}
+            streets={streets}
+            live={mode === 'now'}
+            next={hideNext ? null : next.label}
+            onShowWalk={onShowWalk}
+          />
         ))}
       </ol>
       <dl className="text-cuerpo leading-5">
         <FareRow journey={journey} fareKind={fareKind} phase={phase} />
       </dl>
+      {walks && walkTrace.state === 'error' && <Notice tone="danger">{walkTrace.error}</Notice>}
       <div className="flex flex-wrap gap-2">
         {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
         <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
@@ -811,6 +844,8 @@ function JourneyPass({
             Ver {first.trip.route.type === 'biotren' ? 'la estación' : 'el paradero'} {board.name}
           </span>
         </Button>
+        {/* En el mapa la caminata va en recta: por calles solo si se pide (sus puntas, A y B incluidos, van a routing.openstreetmap.de). */}
+        {walks && <WalkTraceButton trace={walkTrace} onToggle={onWalkTraceToggle} />}
         {/* La isla sobre el mapa sigue las micros de la subida al cerrar el planificador. */}
         {live && (
           <Button
@@ -849,6 +884,30 @@ function JourneyPass({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * «Trazar la caminata por calles»: pide el trazado de los trechos a pie de la
+ * opción abierta y lo dibuja en el mapa; apretado otra vez, vuelve a la recta.
+ */
+function WalkTraceButton({ trace, onToggle }: { trace: PlannerWalkTrace; onToggle: () => void }) {
+  const shown = trace.state === 'streets';
+  const loading = trace.state === 'loading';
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={shown ? 'secondary' : 'outline'}
+      aria-pressed={shown}
+      aria-busy={loading || undefined}
+      disabled={loading}
+      onClick={onToggle}
+      data-planner-walk-trace={trace.state}
+    >
+      <Pictogram kind="peaton" className="size-3.5 shrink-0" />
+      {loading ? 'Trazando la caminata…' : shown ? 'Caminata por calles en el mapa' : 'Trazar la caminata por calles'}
+    </Button>
   );
 }
 
@@ -963,6 +1022,7 @@ function JourneyStepItem({
   streets,
   live,
   next,
+  onShowWalk,
 }: {
   journey: Journey;
   steps: readonly JourneyStep[];
@@ -971,6 +1031,8 @@ function JourneyStepItem({
   /** Con «Ahora»: la espera es «a esta hora»; con otra, «a esa hora». */
   live: boolean;
   next: string | null;
+  /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
+  onShowWalk: (index: number) => void;
 }) {
   const step = steps[index];
   const detail = (text: ReactNode) => <span className="block text-detalle text-muted-foreground">{text}</span>;
@@ -982,9 +1044,24 @@ function JourneyStepItem({
     case 'end':
       content = <span className="font-medium">Llegas a B</span>;
       break;
-    case 'walk':
-      content = walkStepText(step.meters, streets);
+    case 'walk': {
+      // El trecho N del pase es el N del mapa (journeyGeometry los cuenta igual).
+      const walk = steps.slice(0, index).filter((candidate) => candidate.kind === 'walk').length;
+      const text = walkStepText(step.meters, streets);
+      content = (
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded-sm text-left hover:underline focus-ring"
+          aria-label={`${text}: ver en el mapa`}
+          data-planner-walk-step={walk}
+          onClick={() => onShowWalk(walk)}
+        >
+          {text}
+          <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      );
       break;
+    }
     case 'board': {
       const { trip } = journey.legs[step.leg];
       content = (

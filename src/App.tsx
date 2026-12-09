@@ -218,8 +218,14 @@ export default function App() {
     onNotice: pushNotice,
   });
   const plannerOnMap = useMemo(
-    () => ({ a: prefs.planner.a, b: prefs.planner.b, midpoint: planner.midpoint, journey: planner.openJourney }),
-    [prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney],
+    () => ({
+      a: prefs.planner.a,
+      b: prefs.planner.b,
+      midpoint: planner.midpoint,
+      journey: planner.openJourney,
+      walkPaths: planner.openWalkPaths,
+    }),
+    [prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney, planner.openWalkPaths],
   );
 
   const onToggleVisible = useCallback(

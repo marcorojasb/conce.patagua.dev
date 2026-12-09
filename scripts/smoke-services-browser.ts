@@ -2530,7 +2530,7 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
   }),
 );
 
-step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa', () =>
+step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa, con la caminata por calles solo al pedirla', () =>
   withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
@@ -2569,6 +2569,20 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje d
     await kind.getByRole('radio', { name: 'Estudiante (TNE)' }).click();
     const student = await fares();
     if (!student.some((n) => n === 190)) fail(`No urban option shows the TNE fare: ${student.join(' | ')}`);
+    // La caminata por calles se pide a routing.openstreetmap.de solo al apretar su botón: aquí responde una calle de mentira.
+    const routed: string[] = [];
+    await page.route('https://routing.openstreetmap.de/**', (route) => {
+      routed.push(route.request().url());
+      const pair = /\/foot\/([^?]+)\?/.exec(route.request().url())?.[1] ?? '0,0;0,0';
+      const [from, to] = pair.split(';').map((point) => point.split(',').map(Number));
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'Ok',
+          routes: [{ geometry: { type: 'LineString', coordinates: [from, [from[0], to[1]], to] }, distance: 400, duration: 300 }],
+        }),
+      });
+    });
     await rows.first().locator('button').first().click();
     // La opción abierta va dibujada en el mapa (sus micros, caminatas y paraderos) y se va al cerrarla.
     // (El panel del mapa no tiene tamaño: se espera que esté, no que se vea.)
@@ -2576,6 +2590,37 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje d
     await drawn.waitFor({ state: 'attached', timeout: 10_000 }).catch(() => fail('The open option is not drawn on the map.'));
     const openKey = await rows.first().getAttribute('data-planner-journey');
     if ((await drawn.getAttribute('data-planner-journey-map')) !== openKey) fail(`The map draws another option than the open one (${openKey}).`);
+    const walkOf = () => drawn.getAttribute('data-planner-journey-walk');
+    if ((await walkOf()) !== 'recta') fail(`The walk is not drawn straight by default: ${await walkOf()}`);
+    // De Talcahuano a la UdeC siempre se camina algo: el pase ofrece trazarlo.
+    const trace = planner.locator(DATA.plannerWalkTrace);
+    await visible(trace, '«Trazar la caminata por calles» in the open pass');
+    if (routed.length > 0) fail(`The walk went to the router before asking: ${routed.join(' ')}`);
+    const walkSteps = await planner.locator('[data-planner-pass] [data-step="walk"]').count();
+    const tripZoom = await mapZoom(page);
+    await trace.click();
+    await page.waitForFunction(() => document.querySelector('[data-planner-journey-map]')?.getAttribute('data-planner-journey-walk') === 'calles', null, { timeout: 10_000 })
+      .catch(async () => fail(`The walk is not drawn by streets after asking: ${await walkOf()} / ${await trace.getAttribute('data-planner-walk-trace')}`));
+    if (routed.length !== walkSteps) fail(`Expected one route per walk (${walkSteps}), got ${routed.length}.`);
+    if ((await trace.getAttribute('aria-pressed')) !== 'true') fail('The walk button is not pressed while the walk goes by streets.');
+    // Trazada, el mapa se acerca al trecho más largo; cada «Camina …» lleva el mapa a su trecho.
+    await page.waitForTimeout(1500);
+    const tracedZoom = await mapZoom(page);
+    if (!(tracedZoom > tripZoom)) fail(`The map does not come closer to the traced walk: ${tripZoom} → ${tracedZoom}`);
+    await rows.first().locator('button').first().click();
+    await rows.first().locator('button').first().click();
+    await page.waitForTimeout(1500);
+    await planner.locator('[data-planner-walk-step="0"]').click();
+    await page.waitForTimeout(1500);
+    const walkZoom = await mapZoom(page);
+    if (!(walkZoom > tripZoom)) fail(`Tapping a walk step does not bring the map closer: ${tripZoom} → ${walkZoom}`);
+    await trace.click();
+    await page.waitForFunction(() => document.querySelector('[data-planner-journey-map]')?.getAttribute('data-planner-journey-walk') === 'recta', null, { timeout: 10_000 })
+      .catch(() => fail('The walk does not go back to straight on the second tap.'));
+    await trace.click();
+    await page.waitForFunction(() => document.querySelector('[data-planner-journey-map]')?.getAttribute('data-planner-journey-walk') === 'calles', null, { timeout: 10_000 })
+      .catch(() => fail('The traced walk does not come back on the third tap.'));
+    if (routed.length !== walkSteps) fail(`The walk was asked again instead of reused: ${routed.length} requests.`);
     const passFare = (await planner.locator(DATA.plannerPassFare).first().innerText()).replace(/\s+/g, ' ');
     if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The pass fare is not the student one: ${passFare}`);
     await rows.first().locator('button').first().click();
