@@ -7,7 +7,9 @@
 // self-host OSRM or switch to OpenRouteService / Mapbox Directions.
 //
 // Why walking? The planner answers "where do we meet halfway" — the midpoint
-// that matters for a meeting is pedestrian-accessible, not car-shortcut.
+// that matters for a meeting is pedestrian-accessible, not car-shortcut. The
+// open trip's walks («Trazar la caminata por calles») use it too. Both only
+// when the person asks: A and B never go out on their own.
 
 const OSRM_BASE = 'https://routing.openstreetmap.de/routed-foot/route/v1';
 const PROFILE = 'foot';
@@ -120,6 +122,26 @@ export async function routeBetween(
     distanceFromAMeters: totalMeters / 2,
     distanceToBMeters: totalMeters / 2,
   };
+}
+
+/** De dónde a dónde se camina (un trecho a pie del viaje abierto). */
+export interface WalkEnds {
+  from: [number, number];
+  to: [number, number];
+}
+
+/**
+ * El trazado a pie por calles de cada trecho, en el mismo orden. Cada uno
+ * empieza y termina en sus puntas (el router lo deja en la calle más
+ * cercana): así toca el pin y el paradero sin un salto.
+ */
+export async function walkPaths(walks: readonly WalkEnds[], opts: RouteBetweenOptions = {}): Promise<Array<Array<[number, number]>>> {
+  return Promise.all(
+    walks.map(async ({ from, to }) => {
+      const { path } = await routeBetween(from, to, opts);
+      return [from, ...path, to];
+    }),
+  );
 }
 
 export function formatDistanceMeters(m: number): string {

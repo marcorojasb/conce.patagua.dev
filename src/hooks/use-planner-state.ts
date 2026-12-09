@@ -1,8 +1,9 @@
 // Planificador: A y B viven en las preferencias (URL `a=`/`b=`, replace) y
 // elegir un punto es la capa transitoria `pick-a`/`pick-b` sobre el panel, así
 // cerrar el planificador o volver con Atrás termina la elección sin dejar el
-// mapa "pegado" capturando toques. El trazado por calles (punto medio) es
-// estado local y se descarta solo si cambian A o B.
+// mapa "pegado" capturando toques. El trazado por calles (punto medio, y la
+// caminata de cada opción abierta) es estado local, se pide solo al apretar
+// su botón y se descarta si cambian A o B.
 //
 // Las opciones salen del motor (src/lib/journeys.ts) con los minutos del GPS
 // del tipo de día de la salida: se piden solo con el panel abierto y A y B
@@ -32,15 +33,15 @@ import { applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
 import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
 import type { Journey, JourneyLive } from '@/lib/journeys';
 import { noticeSkippedStops } from '@/lib/service-notices';
-import { routeBetween, type RoutingResult } from '@/lib/routing';
+import { routeBetween, walkPaths, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
 import { useGpsDetourItems } from '@/realtime/gps-detours';
 import { usePlannerArrivals } from '@/realtime/planner-arrivals';
 import { useBusSpeeds } from '@/realtime/segment-speeds';
 import { travelDayType, useTravelTimes } from '@/realtime/travel-times';
-import type { Route } from '@/types/transport';
-import type { DirectionId, LatLng, Overlay, PlannerMeasurement, PlannerPanelProps } from '@/types/ui-contracts';
+import type { LatLngTuple, Route } from '@/types/transport';
+import type { DirectionId, LatLng, Overlay, PlannerMeasurement, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
 
 interface Options {
   a: LatLng | null;
@@ -64,6 +65,30 @@ interface MidpointState {
   result: RoutingResult | null;
   loading: boolean;
   error: string | null;
+}
+
+/** La caminata por calles de una opción: pedida, trazada (a la vista o no) o fallida. */
+interface WalkTrace {
+  status: 'loading' | 'done' | 'error';
+  paths: LatLngTuple[][] | null;
+  error: string | null;
+  /** Trazada y dibujada por calles (false: de vuelta a la recta, sin pedirla otra vez). */
+  shown: boolean;
+}
+
+const STRAIGHT: PlannerWalkTrace = { state: 'straight', error: null };
+
+/** Medio ancho mínimo, en grados (~150 m), de lo que se encuadra al mostrar un trecho a pie: uno de 60 m no llena la pantalla. */
+const WALK_VIEW_DEG = 0.0014;
+
+/** El encuadre de un trecho a pie: el trazado entero y al menos ~300 m alrededor de su medio. */
+function walkView(path: readonly LatLngTuple[]): LatLngTuple[] {
+  const lats = path.map(([lat]) => lat);
+  const lngs = path.map(([, lng]) => lng);
+  const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const lng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const dLng = WALK_VIEW_DEG / Math.cos((lat * Math.PI) / 180);
+  return [...path, [lat - WALK_VIEW_DEG, lng - dLng], [lat + WALK_VIEW_DEG, lng + dLng]];
 }
 
 const MINUTE_MS = 60_000;
@@ -103,6 +128,8 @@ export interface PlannerState {
   midpoint: RoutingResult | null;
   /** La opción con el pase abierto, que se dibuja en el mapa (solo con el planificador abierto). */
   openJourney: Journey | null;
+  /** Sus trechos a pie por calles, si se pidieron (en el orden de journeyGeometry); null: en recta. */
+  openWalkPaths: LatLngTuple[][] | null;
   /** Toque en el mapa eligiendo un punto. */
   onMapPick: (point: LatLng) => void;
   /** "Salir desde aquí": A en el paradero, abre el planificador y pide B si falta. */
@@ -152,6 +179,9 @@ export function usePlannerState({
   const [when, setWhen] = useState<PlannerWhen>(() => ({ ...defaultWhen('depart', new Date()), mode: 'now' }));
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
   const midpointAbortRef = useRef<AbortController | null>(null);
+  // Las caminatas por calles pedidas, por opción y para estos A y B.
+  const [walkTraces, setWalkTraces] = useState<{ key: string | null; byTrip: Record<string, WalkTrace> }>({ key: null, byTrip: {} });
+  const walkAbortRef = useRef(new Map<string, AbortController>());
   const key = pointsKey(a, b);
   const midpoint = midpointState && midpointState.key === key ? midpointState : null;
   const pick = overlay === 'pick-a' ? 'a' : overlay === 'pick-b' ? 'b' : null;
@@ -217,6 +247,89 @@ export function usePlannerState({
       if (journey && a && b) flyMapTo({ kind: 'bounds', path: journeyGeometry(journey, [a.lat, a.lng], [b.lat, b.lng]).bounds });
     },
     [key, plan, a, b],
+  );
+
+  // La caminata de la opción abierta va en recta; por calles solo si se aprieta su botón
+  // (manda sus puntas, A y B incluidos, a routing.openstreetmap.de). Con otros A y B se descarta.
+  // Trazada, el mapa se acerca al trecho más largo (a la escala del viaje entero no se nota) y
+  // cada «Camina …» del pase lleva el mapa a ese trecho.
+  const openKeyRef = useRef<string | null>(null);
+  const openKey = openJourney?.key ?? null;
+  useEffect(() => {
+    openKeyRef.current = openKey;
+  }, [openKey]);
+  const showWalk = useCallback(
+    (journey: Journey, index: number, paths: LatLngTuple[][] | null) => {
+      if (!a || !b) return;
+      const walk = journeyGeometry(journey, [a.lat, a.lng], [b.lat, b.lng]).walks[index];
+      if (walk) flyMapTo({ kind: 'bounds', path: walkView(paths?.[index] ?? [walk.from, walk.to]) });
+    },
+    [a, b],
+  );
+  const showLongestWalk = useCallback(
+    (journey: Journey, paths: LatLngTuple[][]) => {
+      if (!a || !b) return;
+      const { walks } = journeyGeometry(journey, [a.lat, a.lng], [b.lat, b.lng]);
+      const longest = walks.reduce((best, walk, i) => (walk.meters > walks[best].meters ? i : best), 0);
+      showWalk(journey, longest, paths);
+    },
+    [a, b, showWalk],
+  );
+  const traces = walkTraces.key === key ? walkTraces.byTrip : null;
+  const openTrace = openJourney && traces ? (traces[openJourney.key] ?? null) : null;
+  const openWalkPaths = openTrace?.status === 'done' && openTrace.shown ? openTrace.paths : null;
+  const walkTrace = useMemo<PlannerWalkTrace>(() => {
+    if (!openTrace) return STRAIGHT;
+    if (openTrace.status === 'loading') return { state: 'loading', error: null };
+    if (openTrace.status === 'error') return { state: 'error', error: openTrace.error };
+    return openTrace.shown ? { state: 'streets', error: null } : STRAIGHT;
+  }, [openTrace]);
+  useEffect(() => {
+    const controllers = walkAbortRef.current;
+    return () => {
+      for (const ctrl of controllers.values()) ctrl.abort();
+      controllers.clear();
+    };
+  }, [key]);
+  const onWalkTraceToggle = useCallback(() => {
+    if (!openJourney || !a || !b || !key) return;
+    const trip = openJourney.key;
+    const put = (trace: WalkTrace) =>
+      setWalkTraces((prev) => ({ key, byTrip: { ...(prev.key === key ? prev.byTrip : {}), [trip]: trace } }));
+    const current = traces?.[trip];
+    if (current?.status === 'loading') return;
+    if (current?.status === 'done') {
+      put({ ...current, shown: !current.shown });
+      if (!current.shown && current.paths) showLongestWalk(openJourney, current.paths);
+      return;
+    }
+    const { walks } = journeyGeometry(openJourney, [a.lat, a.lng], [b.lat, b.lng]);
+    if (walks.length === 0) return;
+    const ctrl = new AbortController();
+    walkAbortRef.current.set(trip, ctrl);
+    put({ status: 'loading', paths: null, error: null, shown: false });
+    const journey = openJourney;
+    walkPaths(walks, { signal: ctrl.signal })
+      .then((paths) => {
+        if (ctrl.signal.aborted) return;
+        put({ status: 'done', paths, error: null, shown: true });
+        // Si mientras tanto se abrió otra opción, el mapa se queda donde está.
+        if (openKeyRef.current === trip) showLongestWalk(journey, paths);
+      })
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        const reason = err instanceof Error ? err.message : 'sin respuesta';
+        put({ status: 'error', paths: null, error: `No se pudo trazar por calles (${reason}): la caminata sigue en recta.`, shown: false });
+      })
+      .finally(() => {
+        if (walkAbortRef.current.get(trip) === ctrl) walkAbortRef.current.delete(trip);
+      });
+  }, [openJourney, a, b, key, traces, showLongestWalk]);
+  const onShowWalk = useCallback(
+    (index: number) => {
+      if (openJourney) showWalk(openJourney, index, openWalkPaths);
+    },
+    [openJourney, openWalkPaths, showWalk],
   );
 
   const abortMidpoint = useCallback(() => {
@@ -361,6 +474,9 @@ export function usePlannerState({
       onSelectStop,
       openTrip,
       onOpenTripChange,
+      walkTrace,
+      onWalkTraceToggle,
+      onShowWalk,
       midpoint: midpoint?.result ?? null,
       midpointLoading: midpoint?.loading ?? false,
       midpointError: midpoint?.error ?? null,
@@ -390,11 +506,14 @@ export function usePlannerState({
       onSelectStop,
       openTrip,
       onOpenTripChange,
+      walkTrace,
+      onWalkTraceToggle,
+      onShowWalk,
       midpoint,
       onComputeMidpoint,
       onClearMidpoint,
     ],
   );
 
-  return { panel, pick, midpoint: midpoint?.result ?? null, openJourney, onMapPick, onPlanFrom, onPlanTo };
+  return { panel, pick, midpoint: midpoint?.result ?? null, openJourney, openWalkPaths, onMapPick, onPlanFrom, onPlanTo };
 }

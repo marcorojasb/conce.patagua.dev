@@ -452,7 +452,7 @@ function MapContent(props: ConceMapProps) {
         loadStatus={layerLoad.recharge}
         actions={actions}
       />
-      <JourneyLayer journey={planner.journey} a={planner.a} b={planner.b} theme={theme} />
+      <JourneyLayer journey={planner.journey} walkPaths={planner.walkPaths} a={planner.a} b={planner.b} theme={theme} />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
       <Vehicles

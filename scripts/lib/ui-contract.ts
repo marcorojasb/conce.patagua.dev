@@ -109,8 +109,10 @@ export const DATA = {
   plannerPassFare: '[data-planner-pass-fare]',
   /** Un paso del pase (data-step: start, walk, board, wait, ride, change, alight, end). */
   plannerStep: '[data-planner-steps] [data-step]',
-  /** El viaje abierto dibujado en el mapa (journey-layer.tsx). */
+  /** El viaje abierto dibujado en el mapa (journey-layer.tsx); su caminata en data-planner-journey-walk (recta o calles). */
   plannerJourneyMap: '[data-planner-journey-map]',
+  /** «Trazar la caminata por calles» del pase; el estado en el valor (straight, loading, streets, error). */
+  plannerWalkTrace: '[data-planner-walk-trace]',
   /** El nombre de A o B: abre la búsqueda de ese punto. */
   plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
   pointSearchInput: '[data-point-search-input]',

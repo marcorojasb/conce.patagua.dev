@@ -246,7 +246,10 @@ export default function ComoCalculaElPlanificador() {
             tienen GTFS.
           </li>
           <li>No se puede pedir un viaje sin escaleras ni con acceso universal: el GTFS no lo trae por paradero.</li>
-          <li>La caminata no cuenta las pendientes, y en el mapa se dibuja en recta punteada entre sus puntas.</li>
+          <li>
+            La caminata no cuenta las pendientes. En el mapa se dibuja en recta punteada entre sus puntas; por calles solo si
+            aprietas «Trazar la caminata por calles» en la opción abierta. Tocar un «Camina …» lleva el mapa a ese trecho.
+          </li>
           <li>Un festivo se calcula como domingo, igual que el horario de las micros.</li>
           <li>Los primeros días de un tipo de día hay pocas mediciones (ver «Qué tan bien anda»).</li>
         </ul>
@@ -258,8 +261,8 @@ export default function ComoCalculaElPlanificador() {
           mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS y, con «Ahora», las llegadas
           de hasta tres paraderos de subida, con solo su código. A y B no salen a ningún servicio para eso; quedan en el enlace
           de la página, para que puedas compartirlo. Lo que escribes para buscarlos, la hora elegida, el orden y el tipo de
-          pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando sí manda A y B a
-          routing.openstreetmap.de, solo si lo pides. Más en <WikiLink slug="privacidad">Privacidad y medición de visitas</WikiLink>.
+          pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando y el de la caminata por calles en el mapa sí mandan A y B (y
+          los paraderos de la caminata) a routing.openstreetmap.de, solo si lo pides. Más en <WikiLink slug="privacidad">Privacidad y medición de visitas</WikiLink>.
         </p>
       </Section>
 

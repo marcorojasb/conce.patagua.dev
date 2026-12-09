@@ -1003,7 +1003,9 @@ export default function SistemaGraficoInterfaz() {
           Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre
           los recorridos y bajo las micros y los pines. Cada micro o tren va en su color y con borde, solo entre donde
           se sube y donde se baja. Lo que se camina va punteado en el color del texto y en línea recta entre sus
-          puntas: los metros por calles los dice el paso a paso, y A y B no salen a ningún servicio para trazarlo.
+          puntas: los metros por calles los dice el paso a paso, y A y B no salen a ningún servicio para trazarlo. Si
+          se aprieta «Trazar la caminata por calles» en el pase, el mismo punteado sigue las calles y el mapa se acerca
+          al trecho más largo; tocar un «Camina …» del pase lleva el mapa a ese trecho.
           Donde se sube y se baja hay un punto en el color de la línea, y donde se cambia, un anillo en el color del
           texto. El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la
           opción.

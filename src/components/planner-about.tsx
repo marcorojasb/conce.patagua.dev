@@ -79,7 +79,7 @@ export function PlannerAboutData({
         </p>
       )}
       <p>
-        No entran los buses rurales ni los colectivos. El punto medio caminando lo traza routing.openstreetmap.de con A y B, solo
+        No entran los buses rurales ni los colectivos. El punto medio caminando y la caminata por calles en el mapa los traza routing.openstreetmap.de con A y B, solo
         si lo pides; lo demás se calcula en tu navegador.
       </p>
       <p>
