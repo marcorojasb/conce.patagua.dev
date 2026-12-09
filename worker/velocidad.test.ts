@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readDetours, readFleet, readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
+import {
+  readDetours,
+  readFleet,
+  readSegments,
+  readSpeeds,
+  readStatus,
+  readTravelTimes,
+  sourceIdFingerprint,
+  speedRoutes,
+  type ServiceBinding,
+} from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
 
@@ -168,6 +178,56 @@ describe('worker/velocidad', () => {
     expect(readFleet({ ...raw, generatedAt: '2026-12-07T15:00:00Z' }, now)?.routes).toEqual({ '22XE': [10, 2] });
     expect(readFleet({ network: NETWORK, generatedAt: null, days: 14, lines: [] }, now)?.lines).toEqual([]);
     expect(readFleet({ network: NETWORK })).toBeNull();
+  });
+
+  it('sirve los tiempos de viaje del tipo de día pedido, solo tramos y esperas por sentido, con una hora de caché', async () => {
+    const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const bands = [
+      [0, 12],
+      [12, 24],
+    ];
+    const good = { s: ['51075', '51074', '51073'], t: [[60, 75], [70, 0]], src: ['11', '20'], r: [120, 135], w: [240, 0], h: [420, 0] };
+    const binding = collector({
+      '/travel-times': {
+        v: 1,
+        network: NETWORK,
+        generatedAt,
+        dayType: 1,
+        days: 21,
+        serviceDays: 2,
+        bands,
+        directions: {
+          '401#0': { ...good, vehicles: ['ABCD12'], services: ['401:I'] },
+          '401#2': good,
+          'no vale': good,
+          '10AN#0': { ...good, s: ['51075', '<script>', '51073'] },
+          '10AN#1': { ...good, t: [[60], [70]] },
+          '11EQ#0': { ...good, t: [[60, 99_999], [70, 0]] },
+          '11EQ#1': { ...good, src: ['19', '20'] },
+          '30ZH#0': { ...good, r: [50, 135] },
+        },
+      },
+    });
+    const res = await speedRoutes(binding)['/api/travel-times'].GET!(new Request('https://x.test/api/travel-times?day=1'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({ network: NETWORK, generatedAt, dayType: 1, days: 21, serviceDays: 2, bands, directions: { '401#0': good } });
+    expect(binding.paths).toEqual(['/travel-times']);
+    const bad = await speedRoutes(binding)['/api/travel-times'].GET!(new Request('https://x.test/api/travel-times?day=3'));
+    expect(bad.status).toBe(400);
+    expect(binding.paths).toHaveLength(1);
+  });
+
+  it('unos tiempos de viaje viejos o sin rehacer salen sin sentidos; mal formados, nada', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z');
+    const good = { s: ['1', '2'], t: [[60]], src: ['1'], r: [120], w: [240], h: [420] };
+    const raw = { network: NETWORK, generatedAt: '2026-12-05T12:00:00Z', dayType: 0, days: 21, serviceDays: 5, bands: [[0, 24]], directions: { '401#0': good } };
+    expect(readTravelTimes(raw, now)?.directions).toEqual({});
+    expect(readTravelTimes({ ...raw, generatedAt: '2026-12-09T05:00:00Z' }, now)?.directions).toEqual({ '401#0': good });
+    expect(readTravelTimes({ ...raw, generatedAt: null }, now)?.directions).toEqual({});
+    expect(readTravelTimes({ ...raw, dayType: 3 }, now)).toBeNull();
+    expect(readTravelTimes({ ...raw, bands: [[12, 6]] }, now)).toBeNull();
+    expect(readTravelTimes({ ...raw, network: 'x' }, now)).toBeNull();
   });
 
   it('solo deja pasar tramos y cifras bien formados, nunca otros campos', () => {

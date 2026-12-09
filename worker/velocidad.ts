@@ -12,6 +12,11 @@
 //   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal (lib/fleet.ts del
 //                            recolector, rehecha una vez al día)
+//   GET /api/travel-times?day=0|1|2
+//                            para el planificador: segundos entre paraderos
+//                            seguidos y espera media por sentido y franja
+//                            horaria, del GPS de los últimos 21 días (0 hábil,
+//                            1 sábado, 2 domingo o festivo; rehecho una vez al día)
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -36,6 +41,18 @@ const DETOURS_STALE_MS = 3 * 3_600_000;
 const FLEET_SECONDS = 3_600;
 /** Una cuenta sin rehacer en tres días se da por vencida: sale sin líneas ni recorridos. */
 const FLEET_STALE_MS = 3 * 86_400_000;
+/** El recolector rehace los tiempos de viaje una vez al día. */
+const TRAVEL_SECONDS = 3_600;
+/** Sin rehacer en tres días se dan por vencidos: salen sin sentidos. */
+const TRAVEL_STALE_MS = 3 * 86_400_000;
+// Sentido del visor: «<code del recorrido>#<0|1>».
+const TRAVEL_KEY = /^[0-9A-Z-]{1,10}#[01]$/;
+// De dónde salió cada tramo, un dígito por tramo (0 = sin dato … 5 = otro tipo de día).
+const TRAVEL_SRC = /^[0-5]*$/;
+const MAX_TRAVEL_STOPS = 400;
+/** Un tramo entre paraderos seguidos de más de una hora no es un tramo. */
+const MAX_LEG_SECONDS = 3_600;
+const MAX_WAIT_SECONDS = 4 * 3_600;
 // Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
 const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
@@ -325,6 +342,88 @@ export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
   return body;
 }
 
+export interface TravelDirectionBody {
+  /** stop_id del GTFS (sin prefijo), en orden. */
+  s: string[];
+  /** Por franja: segundos de cada tramo s[i] → s[i + 1]; 0 = sin dato. */
+  t: number[][];
+  /** Por franja: de dónde salió cada tramo, un dígito por tramo. */
+  src: string[];
+  /** Por franja: p80/mediana × 100 (un «día lento»). */
+  r: number[];
+  /** Por franja: espera media de quien llega al azar, en segundos; 0 = sin dato. */
+  w: number[];
+  /** Por franja: intervalo mediano entre micros, en segundos; 0 = sin dato. */
+  h: number[];
+}
+
+export interface TravelTimesBody {
+  network: string;
+  generatedAt: string | null;
+  dayType: 0 | 1 | 2;
+  /** Días de historia que mira el recolector. */
+  days: number;
+  /** Días de este tipo con datos. */
+  serviceDays: number;
+  /** Franjas de Chile: [hora de inicio, hora de fin). */
+  bands: [number, number][];
+  /** Por sentido del visor, «02AD#0». */
+  directions: Record<string, TravelDirectionBody>;
+}
+
+function wholeIn(value: unknown, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+function readTravelDirection(raw: unknown, bands: number): TravelDirectionBody | null {
+  if (!isRecord(raw) || !Array.isArray(raw.s) || raw.s.length < 2 || raw.s.length > MAX_TRAVEL_STOPS) return null;
+  if (!raw.s.every((id) => typeof id === 'string' && STOP_ID.test(id))) return null;
+  const legs = raw.s.length - 1;
+  const perBand = (value: unknown, ok: (v: unknown) => boolean) => Array.isArray(value) && value.length === bands && value.every(ok);
+  if (!perBand(raw.t, (row) => Array.isArray(row) && row.length === legs && row.every((v) => wholeIn(v, MAX_LEG_SECONDS)))) return null;
+  if (!perBand(raw.src, (row) => typeof row === 'string' && row.length === legs && TRAVEL_SRC.test(row))) return null;
+  if (!perBand(raw.r, (v) => wholeIn(v, 1_000) && v >= 100)) return null;
+  if (!perBand(raw.w, (v) => wholeIn(v, MAX_WAIT_SECONDS))) return null;
+  if (!perBand(raw.h, (v) => wholeIn(v, MAX_WAIT_SECONDS))) return null;
+  return {
+    s: raw.s as string[],
+    t: raw.t as number[][],
+    src: raw.src as string[],
+    r: raw.r as number[],
+    w: raw.w as number[],
+    h: raw.h as number[],
+  };
+}
+
+/** Solo segundos por tramo y por franja, por sentido: ni micros ni servicios internos. */
+export function readTravelTimes(raw: unknown, now = Date.now()): TravelTimesBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  if (raw.dayType !== 0 && raw.dayType !== 1 && raw.dayType !== 2) return null;
+  if (!Array.isArray(raw.bands) || raw.bands.length < 1 || raw.bands.length > 24) return null;
+  const bands: [number, number][] = [];
+  for (const band of raw.bands) {
+    if (!Array.isArray(band) || band.length !== 2 || !wholeIn(band[0], 24) || !wholeIn(band[1], 24) || band[0] >= band[1]) return null;
+    bands.push([band[0], band[1]]);
+  }
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const body: TravelTimesBody = {
+    network: raw.network,
+    generatedAt,
+    dayType: raw.dayType,
+    days: count(raw.days),
+    serviceDays: count(raw.serviceDays),
+    bands,
+    directions: {},
+  };
+  if (!generatedAt || now - Date.parse(generatedAt) > TRAVEL_STALE_MS || !isRecord(raw.directions)) return body;
+  for (const [key, value] of Object.entries(raw.directions)) {
+    if (!TRAVEL_KEY.test(key)) continue;
+    const direction = readTravelDirection(value, bands.length);
+    if (direction) body.directions[key] = direction;
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -352,5 +451,12 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
     '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
+    '/api/travel-times': {
+      GET: async (request) => {
+        const day = new URL(request.url).searchParams.get('day');
+        if (day !== '0' && day !== '1' && day !== '2') return json({ error: 'bad_day' }, 400, 'no-store');
+        return fromCollector(binding, `/travel-times?day=${day}`, (raw) => readTravelTimes(raw), TRAVEL_SECONDS);
+      },
+    },
   };
 }

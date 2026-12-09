@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowRight, ChevronDown, Clock, Locate, LocateFixed, MapPin, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, Hourglass, Locate, LocateFixed, MapPin, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -31,8 +31,10 @@ import { directionCode, routeLiveryName, routeMode } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
+import { byTotalTime, transferTime, tripTime, type LegTime, type TripTime, type TripTimeContext } from '@/lib/trip-times';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
+import { travelDayType, useTravelTimes } from '@/realtime/travel-times';
 import type { LatLng, PlannerPanelProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
@@ -65,11 +67,13 @@ export function PlannerPanel({
   onClearMidpoint,
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
-  const { trips, oppositeOnly, wider = [], transfers = [] } = plan;
+  const { oppositeOnly } = plan;
+  const { trips, wider, transfers, tripTimes, transferTimes, timed } = useTimedPlan(plan, Boolean(a && b));
   const tripRow = (trip: PlannedTrip) => (
     <TripRow
       key={trip.route.id}
       trip={trip}
+      time={tripTimes.get(trip) ?? null}
       phase={phase}
       open={openTrip === trip.route.id}
       onToggle={() => onOpenTripChange(openTrip === trip.route.id ? null : trip.route.id)}
@@ -150,6 +154,7 @@ export function PlannerPanel({
                     <TransferRow
                       key={transfer.key}
                       transfer={transfer}
+                      time={transferTimes.get(transfer) ?? null}
                       phase={phase}
                       open={openTrip === transfer.key}
                       onToggle={() => onOpenTripChange(openTrip === transfer.key ? null : transfer.key)}
@@ -159,6 +164,13 @@ export function PlannerPanel({
                   ))}
                 </List>
               </section>
+            )}
+            {timed && (
+              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-times-note>
+                Del más rápido al más lento. Minutos a esta hora: a pie en línea recta, la espera media en el paradero y lo
+                que tardaron las micros según el GPS en los últimos 21 días; el rango llega hasta un día lento. El Biotrén,
+                según el itinerario de EFE.
+              </p>
             )}
             {trips.length + wider.length + transfers.length > 0 && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
@@ -186,6 +198,38 @@ export function PlannerPanel({
       )}
     </div>
   );
+}
+
+/** Reloj de los minutos: la franja horaria cambia cada pocas horas y el tren, cada minuto. */
+const TIMES_CLOCK_MS = 60_000;
+
+/**
+ * El plan con minutos: los tiempos del GPS del tipo de día de hoy (se piden
+ * solo con A y B elegidos) y cada lista ordenada por el tiempo total; sin
+ * medición, el orden de siempre (lo que menos se camina).
+ */
+function useTimedPlan(plan: PlannerPanelProps['plan'], ready: boolean) {
+  const now = useClock(TIMES_CLOCK_MS, ready);
+  const dayType = ready ? travelDayType(new Date(now)) : null;
+  const travel = useTravelTimes(dayType);
+  return useMemo(() => {
+    const context: TripTimeContext = { travel, now: new Date(now) };
+    const tripTimes = new Map<PlannedTrip, TripTime | null>();
+    const transferTimes = new Map<PlannedTransfer, TripTime | null>();
+    const timeOfTrip = (trip: PlannedTrip) => {
+      if (!tripTimes.has(trip)) tripTimes.set(trip, tripTime(trip, context));
+      return tripTimes.get(trip) ?? null;
+    };
+    const timeOfTransfer = (transfer: PlannedTransfer) => {
+      if (!transferTimes.has(transfer)) transferTimes.set(transfer, transferTime(transfer, context));
+      return transferTimes.get(transfer) ?? null;
+    };
+    const trips = byTotalTime(plan.trips, timeOfTrip);
+    const wider = byTotalTime(plan.wider ?? [], timeOfTrip);
+    const transfers = byTotalTime(plan.transfers ?? [], timeOfTransfer);
+    const timed = [...tripTimes.values(), ...transferTimes.values()].some((time) => time != null);
+    return { trips, wider, transfers, tripTimes, transferTimes, timed };
+  }, [plan, travel, now]);
 }
 
 /**
@@ -229,8 +273,78 @@ function formatKm(km: number): string {
   return `${km.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
+/** Un rango solo si se separa: «48–58 min», «48 min». */
+function minutesRange(low: number, high: number): string {
+  return high - low >= 2 ? `${low}–${high} min` : `${low} min`;
+}
+
+/** El total de la fila: «48–58 min» (normal a lento); con una espera sin medir, «48+ min». */
+function totalLabel(time: TripTime): string {
+  return time.waitMin == null ? `${time.totalMin}+ min` : minutesRange(time.totalMin, time.slowTotalMin);
+}
+
+/** En qué se va: «micro», «tren» o «tren y micro», en el orden del viaje. */
+function rideNoun(time: TripTime): string {
+  const nouns = time.legs.map((leg) => (leg.source === 'horario' ? 'tren' : 'micro'));
+  return nouns.length === 2 && nouns[0] !== nouns[1] ? `${nouns[0]} y ${nouns[1]}` : nouns[0];
+}
+
+/**
+ * Lo que suma el total, corto para la fila (el total con «min» va al lado):
+ * «9 min a pie · espera ~4 · micro 34». Cada parte no se corta: la fila parte
+ * entre partes.
+ */
+function TimeParts({ time }: { time: TripTime }) {
+  const waits = time.legs.length > 1 ? 'esperas' : 'espera';
+  const parts = [
+    `${time.walkMin} min a pie`,
+    time.waitMin == null ? `${waits} sin medir` : `${waits} ~${time.waitMin}`,
+    `${rideNoun(time)} ${time.rideMin}`,
+  ];
+  // El punto queda al final de su parte y el espacio afuera: la fila parte después del «·».
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={part}>
+          <span className="whitespace-nowrap">
+            {part}
+            {i < parts.length - 1 && ' ·'}
+          </span>
+          {i < parts.length - 1 && ' '}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** La espera de un tramo: «~4 min · pasa cada ~8 min a esta hora», «9 min hasta el próximo tren». */
+function waitText(leg: LegTime): { main: string; note: string | null } {
+  if (leg.waitS == null) return { main: 'Sin medir', note: 'el GPS casi no la ve pasar a esta hora' };
+  const minutes = Math.max(1, Math.round(leg.waitS / 60));
+  if (leg.source === 'horario') return { main: `${minutes} min`, note: 'hasta el próximo tren, según el itinerario' };
+  const every = leg.headwayS != null ? `pasa cada ~${Math.max(1, Math.round(leg.headwayS / 60))} min` : null;
+  const when = leg.waitOtherBand ? 'medida en otra hora del día' : 'en promedio a esta hora';
+  return { main: `~${minutes} min`, note: every ? `${every}, ${when}` : when };
+}
+
+/** De dónde salen los minutos arriba de la micro. */
+function rideSource(leg: LegTime): string {
+  if (leg.source === 'horario') return 'según el itinerario de EFE';
+  if (leg.quality === 'linea') return 'según el GPS de esta línea a esta hora';
+  if (leg.quality === 'par') return 'según el GPS de las líneas que van por los mismos paraderos';
+  return 'según el GPS de esta línea en otras horas o días';
+}
+
+/** «34–45 min · 49 paradas · 14,2 km»; sin minutos, solo paradas y kilómetros. */
+function rideText(trip: PlannedTrip, leg: LegTime | null): string {
+  const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
+  const minutes = leg ? `${minutesRange(Math.max(1, Math.round(leg.rideS / 60)), Math.max(1, Math.round(leg.slowS / 60)))} · ` : '';
+  return `${minutes}${stops} · ${formatKm(trip.km)}`;
+}
+
 function TripRow({
   trip,
+  time,
   phase,
   open,
   onToggle,
@@ -238,6 +352,8 @@ function TripRow({
   onSelectStop,
 }: {
   trip: PlannedTrip;
+  /** Minutos del viaje; null sin medición (la fila queda como antes, por metros). */
+  time: TripTime | null;
   phase: BusPaymentPhase;
   open: boolean;
   onToggle: () => void;
@@ -272,17 +388,28 @@ function TripRow({
           detail={
             <span className="min-w-0">
               <Pictogram kind={routeMode(route)} className="mr-1 inline size-3 align-[-1px]" />
-              {tripSummary(trip)}
+              {time ? <TimeParts time={time} /> : tripSummary(trip)}
             </span>
           }
           trailing={
             <>
-              {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
-              {value.startsWith('$') && (
-                <span className="shrink-0 text-detalle font-medium tabular-nums" data-planner-fare>
-                  {value}
-                </span>
-              )}
+              {/* El total arriba y el pasaje debajo: se comparan los dos de una mirada. */}
+              <span className="flex shrink-0 flex-col items-end">
+                {time && (
+                  <span className="whitespace-nowrap text-cuerpo font-semibold tabular-nums" data-planner-total>
+                    {totalLabel(time)}
+                  </span>
+                )}
+                {/* Solo las tarifas con monto: "Tarifa propia" o "Sin tarifa única" se leen en la ficha. */}
+                {value.startsWith('$') && (
+                  <span
+                    className={cn('shrink-0 text-detalle tabular-nums', time ? 'text-muted-foreground' : 'font-medium')}
+                    data-planner-fare
+                  >
+                    {value}
+                  </span>
+                )}
+              </span>
               <ChevronDown
                 aria-hidden
                 className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
@@ -293,7 +420,7 @@ function TripRow({
       </button>
       {open && (
         <div className="col-span-full">
-          <TripPass id={passId} trip={trip} fare={fare} pair={pair} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+          <TripPass id={passId} trip={trip} time={time} fare={fare} pair={pair} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
         </div>
       )}
     </li>
@@ -301,13 +428,15 @@ function TripRow({
 }
 
 /**
- * Pase de un viaje: dónde subir y bajar, cuánto recorre, la próxima pasada
- * por la subida con su fuente y la tarifa. Sin minutos de viaje en micro (el
- * programa no los trae fiables) ni transbordos.
+ * Pase de un viaje: el total, dónde subir y bajar con lo que se camina, la
+ * espera, cuánto tarda arriba (del GPS o del itinerario; nunca del programa,
+ * que no trae tiempos fiables), la próxima pasada por la subida con su fuente
+ * y la tarifa.
  */
 function TripPass({
   id,
   trip,
+  time,
   fare,
   pair,
   onSelectRoute,
@@ -315,6 +444,7 @@ function TripPass({
 }: {
   id: string;
   trip: PlannedTrip;
+  time: TripTime | null;
   fare: Fare;
   pair: BiotrenFare | null;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
@@ -325,21 +455,30 @@ function TripPass({
   const live = liveStopCode(board.id) != null && !onlyUntrackedLines([route]);
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === board.id;
-  const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
+  const leg = time?.legs[0] ?? null;
+  const stopKind = route.type === 'biotren' ? 'biotren' : 'paradero';
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={route.id}>
       <dl className="divide-y text-cuerpo leading-5">
-        <PassRow label="Sube en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>
+        {time && <TotalRow time={time} />}
+        <PassRow label="Sube en" icon={<Pictogram kind={stopKind} />}>
           {board.name}
           <span className="block text-detalle text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
         </PassRow>
-        <PassRow label="Baja en" icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}>{alight.name}</PassRow>
+        {leg && <WaitRow leg={leg} />}
         <PassRow label="Trayecto" icon={<Pictogram kind={routeMode(route)} />}>
-          {stops} · {formatKm(trip.km)}
+          {rideText(trip, leg)}
+          <span className="block text-detalle text-muted-foreground">{leg ? rideSource(leg) : 'sin medición del GPS a esta hora'}</span>
         </PassRow>
-        <PassRow label="Próxima" icon={<Clock />}>
-          <span data-planner-next>{next}</span>
+        <PassRow label="Baja en" icon={<Pictogram kind={stopKind} />}>
+          {alight.name}
+          <span className="block text-detalle text-muted-foreground">{walkingMinutes(trip.alightMeters)} min a pie hasta B</span>
         </PassRow>
+        {!(next.programFrequency && leg?.source === 'gps' && leg.waitS != null) && (
+          <PassRow label="Próxima" icon={<Clock />}>
+            <span data-planner-next>{next.label}</span>
+          </PassRow>
+        )}
         <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
           {pair ? (
             <>
@@ -404,21 +543,50 @@ function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; c
   );
 }
 
+/** «48–58 min»: lo que suma va en las filas de abajo (a pie, espera, trayecto). */
+function TotalRow({ time }: { time: TripTime }) {
+  return (
+    <PassRow label="Total" icon={<Timer />}>
+      <span className="font-medium" data-planner-pass-total>
+        {totalLabel(time)}
+      </span>
+      {time.slowTotalMin - time.totalMin >= 2 && (
+        <span className="block text-detalle text-muted-foreground">un día normal y uno lento</span>
+      )}
+    </PassRow>
+  );
+}
+
+function WaitRow({ leg, label = 'Espera' }: { leg: LegTime; label?: string }) {
+  const { main, note } = waitText(leg);
+  return (
+    <PassRow label={label} icon={<Hourglass />}>
+      {main}
+      {note && <span className="block text-detalle text-muted-foreground">{note}</span>}
+    </PassRow>
+  );
+}
+
 /** Reloj del pase: la próxima pasada sigue a la hora mientras está abierto. */
 const PASS_CLOCK_MS = 30_000;
 
-/** «cada ~6 min según el programa», «08:35 · lista del operador», …, con las fuentes de la ficha de paradero. */
-function useNextPass(trip: PlannedTrip): string {
+/**
+ * «cada ~6 min según el programa», «08:35 · lista del operador», …, con las
+ * fuentes de la ficha de paradero. `programFrequency`: es solo el intervalo
+ * del programa, sin hora (con la espera medida por el GPS no se muestra).
+ */
+function useNextPass(trip: PlannedTrip): { label: string; programFrequency: boolean } {
   const { route, board } = trip;
   // Las ventanas del programa solo existen para paraderos del GTFS con micros del GTFS.
   const windows = useStopServiceWindows(board.id.startsWith('gtfs-stop-') && route.id.startsWith('gtfs-route-') ? board.id : null);
   const now = useClock(PASS_CLOCK_MS);
   return useMemo(() => {
-    if (windows.loading) return 'Cargando…';
-    if (windows.error) return 'No se pudo cargar el horario';
+    if (windows.loading) return { label: 'Cargando…', programFrequency: false };
+    if (windows.error) return { label: 'No se pudo cargar el horario', programFrequency: false };
     const direction = trip.directionId == null ? (trip.directionKey as 'forward' | 'reverse') : { directionId: trip.directionId };
     const service = nextPassOf({ stopId: board.id, routes: [route], windows: windows.windows, now: new Date(now) }, route, direction);
-    return service ? plannerNextLabel(service, route.type) : 'Sin horario publicado para hoy ni mañana';
+    if (!service) return { label: 'Sin horario publicado para hoy ni mañana', programFrequency: false };
+    return { label: plannerNextLabel(service, route.type), programFrequency: service.source === 'gtfs-window' && !service.windowEdge };
   }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
@@ -575,14 +743,20 @@ function TripsHeader({
   );
 }
 
+/** «cambia en Carrera - Serrano, 143 m a pie». */
+function transferChange({ first, transferMeters }: PlannedTransfer): string {
+  return transferMeters < 15 ? `cambia en ${first.alight.name}` : `cambia en ${first.alight.name}, ${Math.round(transferMeters)} m a pie`;
+}
+
 /** «cambia en Carrera - Serrano, 143 m a pie · sube a 269 m de A · baja a 34 m de B». */
-function transferSummary({ first, second, transferMeters }: PlannedTransfer): string {
-  const change = transferMeters < 15 ? `cambia en ${first.alight.name}` : `cambia en ${first.alight.name}, ${Math.round(transferMeters)} m a pie`;
-  return `${change} · sube a ${Math.round(first.boardMeters)} m de A · baja a ${Math.round(second.alightMeters)} m de B`;
+function transferSummary(transfer: PlannedTransfer): string {
+  const { first, second } = transfer;
+  return `${transferChange(transfer)} · sube a ${Math.round(first.boardMeters)} m de A · baja a ${Math.round(second.alightMeters)} m de B`;
 }
 
 function TransferRow({
   transfer,
+  time,
   phase,
   open,
   onToggle,
@@ -590,6 +764,7 @@ function TransferRow({
   onSelectStop,
 }: {
   transfer: PlannedTransfer;
+  time: TripTime | null;
   phase: BusPaymentPhase;
   open: boolean;
   onToggle: () => void;
@@ -611,15 +786,39 @@ function TransferRow({
           <RouteBadge code={directionCode(first.route, first.directionId)} color={first.route.color} livery={routeLiveryName(first.route)} />
           <ArrowRight aria-label="y luego" className="size-3.5 shrink-0 text-muted-foreground" />
           <RouteBadge code={directionCode(second.route, second.directionId)} color={second.route.color} livery={routeLiveryName(second.route)} />
+          {time && (
+            <span className="ml-auto whitespace-nowrap pl-1 text-cuerpo font-semibold tabular-nums" data-planner-total>
+              {totalLabel(time)}
+            </span>
+          )}
           <ChevronDown
             aria-hidden
-            className={cn('ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')}
+            className={cn(
+              'size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
+              !time && 'ml-auto',
+              open && 'rotate-180',
+            )}
           />
         </span>
-        <span className="text-detalle leading-snug text-muted-foreground">{transferSummary(transfer)}</span>
+        <span className="text-detalle leading-snug text-muted-foreground">
+          {time ? (
+            <>
+              cambia en {first.alight.name} · <TimeParts time={time} />
+            </>
+          ) : (
+            transferSummary(transfer)
+          )}
+        </span>
       </button>
       {open && (
-        <TransferPass id={passId} transfer={transfer} phase={phase} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+        <TransferPass
+          id={passId}
+          transfer={transfer}
+          time={time}
+          phase={phase}
+          onSelectRoute={onSelectRoute}
+          onSelectStop={onSelectStop}
+        />
       )}
     </li>
   );
@@ -645,19 +844,22 @@ function legFare(fare: Fare, code: string, first: boolean): string {
 }
 
 /**
- * Pase de una combinación: dónde subir, dónde cambiar y dónde bajar, con la
- * próxima pasada de la primera, los dos pasajes y las otras líneas que hacen
- * lo mismo. Sin esperas ni tiempos de viaje: el visor no los inventa.
+ * Pase de una combinación: el total, dónde subir, dónde cambiar y dónde
+ * bajar, con la espera y los minutos de cada una (del GPS o del itinerario),
+ * la próxima pasada de la primera, los dos pasajes y las otras líneas que
+ * hacen lo mismo.
  */
 function TransferPass({
   id,
   transfer,
+  time,
   phase,
   onSelectRoute,
   onSelectStop,
 }: {
   id: string;
   transfer: PlannedTransfer;
+  time: TripTime | null;
   phase: BusPaymentPhase;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
@@ -666,11 +868,12 @@ function TransferPass({
   const next = useNextPass(first);
   const fares = [routeFare(first.route, phase), routeFare(second.route, phase)];
   const stopKind = (trip: PlannedTrip) => (trip.route.type === 'biotren' ? 'biotren' : 'paradero');
-  const leg = (trip: PlannedTrip, also: string | null) => (
+  const [firstTime, secondTime] = time?.legs ?? [null, null];
+  const leg = (trip: PlannedTrip, legTime: LegTime | null, also: string | null) => (
     <>
       {directionCode(trip.route, trip.directionId)} a {trip.destination}
       <span className="block text-detalle text-muted-foreground">
-        {trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`} · {formatKm(trip.km)}
+        {rideText(trip, legTime)}
         {also && <> · {also}</>}
       </span>
     </>
@@ -678,24 +881,29 @@ function TransferPass({
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={transfer.key}>
       <dl className="divide-y text-cuerpo leading-5">
+        {time && <TotalRow time={time} />}
         <PassRow label="Sube en" icon={<Pictogram kind={stopKind(first)} />}>
           {first.board.name}
           <span className="block text-detalle text-muted-foreground">{walkingMinutes(first.boardMeters)} min a pie desde A</span>
         </PassRow>
+        {firstTime && <WaitRow leg={firstTime} />}
         <PassRow label="Primera" icon={<Pictogram kind={routeMode(first.route)} />}>
-          {leg(first, alsoLabel(transfer.alsoFirst))}
+          {leg(first, firstTime, alsoLabel(transfer.alsoFirst))}
         </PassRow>
-        <PassRow label="Próxima" icon={<Clock />}>
-          <span data-planner-next>{next}</span>
-        </PassRow>
+        {!(next.programFrequency && firstTime?.source === 'gps' && firstTime.waitS != null) && (
+          <PassRow label="Próxima" icon={<Clock />}>
+            <span data-planner-next>{next.label}</span>
+          </PassRow>
+        )}
         <PassRow label="Cambia en" icon={<Pictogram kind="peaton" />}>
           {first.alight.name}
           <span className="block text-detalle text-muted-foreground">
             {transferMeters < 15 ? 'y sube ahí mismo' : `${Math.round(transferMeters)} m a pie hasta ${second.board.name}`}
           </span>
         </PassRow>
+        {secondTime && <WaitRow leg={secondTime} label="Espera" />}
         <PassRow label="Luego" icon={<Pictogram kind={routeMode(second.route)} />}>
-          {leg(second, alsoLabel(transfer.alsoSecond))}
+          {leg(second, secondTime, alsoLabel(transfer.alsoSecond))}
         </PassRow>
         <PassRow label="Baja en" icon={<Pictogram kind={stopKind(second)} />}>
           {second.alight.name}
