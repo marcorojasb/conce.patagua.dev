@@ -15,7 +15,7 @@ import type { Paradero } from '@/types/transport';
 export const NEARBY_RADIUS_M = 800;
 const NEARBY_LIMIT = 3;
 /** Caminando a ~4,5 km/h. */
-const WALK_M_PER_MIN = 75;
+export const WALK_M_PER_MIN = 75;
 /** Grilla de ~25 m: moverse dentro de la misma celda no recalcula. */
 const GRID = 4_000;
 

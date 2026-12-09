@@ -1,0 +1,282 @@
+import { describe, expect, it, vi } from 'vitest';
+import * as data from '@/data/routes';
+import { distanceMeters } from '@/lib/geo';
+import { planJourneys, type JourneyQuery } from '@/lib/journeys';
+import { DEFAULT_WALK_FACTOR, type StreetWalk } from '@/lib/street-walk';
+import { UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
+import { parseTravelTimes, type TravelDirection, type TravelTimes } from '@/realtime/travel-times';
+import { travelTimesFixture } from '@/realtime/travel-times.fixtures';
+import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
+
+// Miércoles 9-12-2026 a las 10:00 de Chile (horario de verano, UTC-3): franja 9–12.
+const NOW = new Date('2026-12-09T13:00:00Z');
+const BANDS = [
+  [0, 9],
+  [9, 12],
+  [12, 24],
+] as const;
+
+// Una calle de oeste a este a la latitud -36,82: 0,004° de longitud son ~356 m.
+const LAT = -36.82;
+const lngAt = (i: number) => -73.06 + i * 0.004;
+// Una calle de sur a norte que cruza la de oeste a este cerca de lngAt(3).
+const latAt = (i: number) => LAT + i * 0.0036;
+const NORTH_LNG = lngAt(3) + 0.0011;
+
+const stopAt = (code: string, lat: number, lng: number): Stop => ({ id: `gtfs-stop-${code}`, name: `Paradero ${code}`, lat, lng });
+const eastStops = (prefix: string, indexes: number[], lat = LAT) => indexes.map((i) => stopAt(`${prefix}${i}`, lat, lngAt(i)));
+const northStops = (prefix: string, indexes: number[], lng = NORTH_LNG) => indexes.map((i) => stopAt(`${prefix}${i}`, latAt(i), lng));
+
+function route(code: string, stops: Stop[], fields: Partial<Route> = {}): Route {
+  const direction: RouteDirection = {
+    directionId: 0,
+    headsign: `Test - ${code}`,
+    destination: `Destino ${code}`,
+    variant: code,
+    stops,
+    path: stops.map((s): LatLngTuple => [s.lat, s.lng]),
+  };
+  return {
+    id: `gtfs-route-${code}`,
+    code,
+    name: code,
+    type: 'micro',
+    color: '#0ea5e9',
+    operator: 'Test',
+    headway: '',
+    hours: '',
+    frequencyByDay: {},
+    stops: [],
+    path: [],
+    directions: [direction],
+    ...fields,
+  };
+}
+
+const perBand = <T,>(value: T) => BANDS.map(() => value);
+
+/** Tiempos del GPS de mentira: 60 s por tramo, espera 240 s, pasa cada 420 s y un día lento 20 % más largo. */
+function travel(directions: Record<string, Partial<Omit<TravelDirection, 'stops'>> & { stops: Stop[] }>): TravelTimes {
+  const map = new Map<string, TravelDirection>();
+  for (const [key, d] of Object.entries(directions)) {
+    const legs = d.stops.length - 1;
+    map.set(key, {
+      t: perBand(Array(legs).fill(60)),
+      src: perBand('1'.repeat(legs)),
+      r: perBand(120),
+      w: perBand(240),
+      h: perBand(420),
+      ...d,
+      stops: d.stops.map((s) => s.id.replace(/^gtfs-stop-/, '')),
+    });
+  }
+  return { generatedAt: '2026-12-09T05:00:00Z', dayType: 0, days: 21, serviceDays: 12, bands: BANDS, directions: map };
+}
+
+/** Calles de mentira: la línea recta, salvo lo que diga `blocked` (sin camino corto entre dos paraderos). */
+function fakeWalk(blocked: Array<[string, string]> = []): StreetWalk {
+  const straight = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => distanceMeters([a.lat, a.lng], [b.lat, b.lng]);
+  const ids = (code: string) => `gtfs-stop-${code}`;
+  return {
+    streets: true,
+    toStop: (point, stop) => distanceMeters(point, [stop.lat, stop.lng]),
+    between: (a, b) =>
+      blocked.some(([x, y]) => (ids(x) === a.id && ids(y) === b.id) || (ids(x) === b.id && ids(y) === a.id)) ? Infinity : straight(a, b),
+  };
+}
+
+const plan = (query: Partial<JourneyQuery> & Pick<JourneyQuery, 'origin' | 'destination' | 'routes'>) =>
+  planJourneys({ travel: null, now: NOW, walk: fakeWalk(), ...query });
+
+const at = (stop: Stop): [number, number] => [stop.lat, stop.lng];
+
+describe('una micro', () => {
+  const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
+  const r99 = route('99X', east);
+
+  it('suma caminata, espera media y los tramos medidos en la franja de la salida, con un día lento', () => {
+    const { journeys, timed } = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99], travel: travel({ '99X#0': { stops: east } }) });
+    expect(timed).toBe(true);
+    expect(journeys).toHaveLength(1);
+    const [journey] = journeys;
+    expect(journey.legs.map(({ trip }) => [trip.board.id, trip.alight.id])).toEqual([['gtfs-stop-I0', 'gtfs-stop-I4']]);
+    // Sin caminar; 4 tramos de 60 s (288 s un día lento) y 4 min de espera.
+    expect(journey.time).toMatchObject({ walkMin: 0, waitMin: 4, rideMin: 4, slowRideMin: 5, totalMin: 8, slowTotalMin: 9, rankMin: 8 });
+    expect(journey.legs[0].time).toMatchObject({ source: 'gps', quality: 'linea', headwayS: 420, waitOtherBand: false });
+    expect(journey.fare.total.adult).toBe(580);
+  });
+
+  it('sin el 70 % de los tramos medidos, o sin datos del GPS, queda sin minutos («sin medición»)', () => {
+    const half = travel({ '99X#0': { stops: east, t: perBand([60, 0, 0, 60, 60]) } });
+    const [journey] = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99], travel: half }).journeys;
+    expect(journey.time).toBeNull();
+    expect(journey.legs[0].measured).toBe(false);
+    expect(journey.estimateMin).toBeGreaterThan(0);
+    const [none] = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99] }).journeys;
+    expect(none.time).toBeNull();
+  });
+
+  it('completa pocos tramos sin dato con la velocidad de los medidos', () => {
+    // 3 de 4 medidos (75 %): 180 s por 3 tramos de igual largo, el cuarto a la misma velocidad.
+    const most = travel({ '99X#0': { stops: east, t: perBand([60, 0, 60, 60, 60]) } });
+    const [journey] = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99], travel: most }).journeys;
+    expect(journey.legs[0].time.rideS).toBeCloseTo(240, 0);
+  });
+
+  it('sin intervalos medidos deja la espera sin medir y la ordena con 15 min', () => {
+    const unknown = travel({ '99X#0': { stops: east, w: [0, 0, 0], h: [0, 0, 0] } });
+    const [journey] = plan({ origin: at(east[0]), destination: at(east[4]), routes: [r99], travel: unknown }).journeys;
+    expect(journey.time).toMatchObject({ waitMin: null, totalMin: 4, rankMin: 4 + UNKNOWN_WAIT_MIN });
+  });
+});
+
+describe('líneas que hacen lo mismo', () => {
+  const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
+  const fast = [route('11A', east), route('12B', east)];
+  const slow = route('13C', east);
+  const loop = route('14D', east);
+  const times = travel({
+    '11A#0': { stops: east, t: perBand(Array(5).fill(180)) },
+    '12B#0': { stops: east, t: perBand(Array(5).fill(180)) },
+    // 1.200 s del I0 al I4 contra 720: se junta (tope 720 × 1,5 + 180) y se dice que tarda más.
+    '13C#0': { stops: east, t: perBand(Array(5).fill(300)) },
+    // 1.600 s: da una vuelta, no se junta.
+    '14D#0': { stops: east, t: perBand(Array(5).fill(400)) },
+  });
+
+  it('van en un solo tramo, con la espera de la primera que pase y la que tarda bastante más dicha', () => {
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes: [...fast, slow, loop], travel: times });
+    const grouped = journeys.find((journey) => journey.legs[0].also.length > 0);
+    expect(grouped).toBeDefined();
+    const [leg] = grouped!.legs;
+    const codes = [leg.trip.route.code, ...leg.also.map((r) => r.code)].sort();
+    expect(codes).toEqual(['11A', '12B', '13C']);
+    // Tres esperas de 240 s: 1 / (3 / 240) = 80 s.
+    expect(leg.time.waitS).toBeCloseTo(80, 0);
+    // Lo que tarda la que llega primero, pesado por cuánto pasa cada una: (720 + 720 + 1.200) / 3.
+    expect(leg.time.rideS).toBeCloseTo(880, 0);
+    expect(leg.slower.map((s) => [s.route.code, s.extraMin])).toEqual([['13C', 5]]);
+    // La que da una vuelta no se junta: si sale, va sola.
+    expect(journeys.every((journey) => !journey.legs[0].also.some((r) => r.code === '14D'))).toBe(true);
+  });
+});
+
+describe('con cambios', () => {
+  // Hacia el este hasta I5; hacia el norte desde el cruce (100 m al este de I3).
+  const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
+  const north = northStops('N', [0, 1, 2, 3, 4]);
+  const eastbound = route('20E', east);
+  const northbound = route('30N', north);
+  const times = travel({ '20E#0': { stops: east }, '30N#0': { stops: north } });
+  const a = at(east[0]);
+  const b = at(north[4]);
+
+  it('sin directo, combina dos micros: sube cerca de A, cambia a pie y baja cerca de B, y paga dos pasajes', () => {
+    const { journeys } = plan({ origin: a, destination: b, routes: [eastbound, northbound], travel: times });
+    expect(journeys.length).toBeGreaterThan(0);
+    const [journey] = journeys;
+    expect(journey.legs.map(({ trip }) => trip.route.code)).toEqual(['20E', '30N']);
+    expect(journey.legs[0].trip.board.id).toBe('gtfs-stop-I0');
+    expect(journey.legs[1].trip.board.id).toBe('gtfs-stop-N0');
+    expect(journey.legs[1].trip.alight.id).toBe('gtfs-stop-N4');
+    // Cambia a pie a menos de 400 m, sin repetir la misma micro.
+    expect(journey.transfers[0]).toBeGreaterThan(50);
+    expect(journey.transfers[0]).toBeLessThan(400);
+    expect(journey.fare.parts).toHaveLength(2);
+    expect(journey.fare.total.adult).toBe(1160);
+    expect(journey.time?.waitMin).toBe(8);
+  });
+
+  it('no cambia donde por calles no hay camino corto, aunque en línea recta queden cerca', () => {
+    const river = fakeWalk(east.map((s) => [s.id.replace('gtfs-stop-', ''), 'N0'] as [string, string]));
+    const { journeys, notRunning } = plan({ origin: a, destination: b, routes: [eastbound, northbound], travel: times, walk: river });
+    expect(journeys.filter((journey) => journey.legs.length > 1)).toEqual([]);
+    expect(notRunning).toEqual([]);
+  });
+
+  it('llega con hasta tres micros (dos cambios)', () => {
+    // Al final de la que va al norte sale una hacia el oeste, a una B a ~1,6 km de A y a más de 1 km de la segunda.
+    const west = [3, 2, 1, 0].map((i) => stopAt(`W${i}`, latAt(4) + 0.0005, i === 3 ? NORTH_LNG : lngAt(i)));
+    const westbound = route('40W', west);
+    const all = travel({ '20E#0': { stops: east }, '30N#0': { stops: north }, '40W#0': { stops: west } });
+    const { journeys } = plan({ origin: a, destination: at(west[3]), routes: [eastbound, northbound, westbound], travel: all });
+    expect(journeys.map((journey) => journey.legs.map(({ trip }) => trip.route.code))).toContainEqual(['20E', '30N', '40W']);
+  });
+
+  it('sin datos de calles lo dice: streets en false y la caminata es la línea recta por el factor típico', () => {
+    const estimated = planJourneys({ origin: a, destination: b, routes: [eastbound, northbound], travel: times, now: NOW });
+    expect(estimated.streets).toBe(false);
+    const [journey] = estimated.journeys;
+    const straight = distanceMeters(at(journey.legs[0].trip.alight), at(journey.legs[1].trip.board));
+    expect(journey.transfers[0]).toBeCloseTo(straight * DEFAULT_WALK_FACTOR, -1);
+  });
+});
+
+describe('con horario', () => {
+  it('Biotrén: espera lo que falta para el próximo tren en la estación; de noche no sale y lo dice', async () => {
+    const l1 = data.ROUTES_BY_ID.get('bt-l1')!;
+    const [hualqui, , , pedroMedina] = l1.stops;
+    // Miércoles 08:10: de Hualqui sale el de las 08:30.
+    const morning = plan({ origin: at(hualqui), destination: at(pedroMedina), routes: [l1], now: new Date('2026-12-09T11:10:00Z') });
+    const [journey] = morning.journeys;
+    expect(journey.legs[0].time).toMatchObject({ source: 'horario', schedule: 'efe', waitS: 20 * 60, headwayS: 45 * 60 });
+    expect(journey.time).not.toBeNull();
+    expect(journey.legs[0].time.rideS).toBeGreaterThan(0);
+    expect(journey.legs[0].time.rideS).toBeLessThan(56 * 60 * 0.5);
+    // A las 00:30, sin trenes en las próximas 3 horas: ninguna opción, y la L1 se nombra.
+    const night = plan({ origin: at(hualqui), destination: at(pedroMedina), routes: [l1], now: new Date('2026-12-10T03:30:00Z') });
+    expect(night.journeys).toEqual([]);
+    expect(night.notRunning.map((r) => r.id)).toEqual(['bt-l1']);
+  });
+
+  it('L2 con L1 en Concepción es un solo pasaje, entre la primera y la última estación', () => {
+    const [l1, l2] = [data.ROUTES_BY_ID.get('bt-l1')!, data.ROUTES_BY_ID.get('bt-l2')!];
+    const coronel = l2.stops[0];
+    const lorenzoArenas = l1.stops.find((s) => s.name === 'Lorenzo Arenas')!;
+    const { journeys } = plan({ origin: at(coronel), destination: at(lorenzoArenas), routes: [l1, l2], now: new Date('2026-12-09T11:10:00Z') });
+    const train = journeys.find((journey) => journey.legs.length === 2);
+    expect(train?.legs.map(({ trip }) => trip.route.code)).toEqual(['L2', 'L1']);
+    expect(train?.fare.parts).toHaveLength(1);
+    expect(train?.fare.parts[0].legs).toEqual([0, 1]);
+  });
+});
+
+describe('los viajes de referencia, con los tiempos de ejemplo', () => {
+  const TRIPS: Record<string, [[number, number], [number, number]]> = {
+    'Talcahuano a la UdeC': [[-36.724, -73.117], [-36.8297, -73.0367]],
+    'Coronel a la Plaza': [[-37.03, -73.15], [-36.827, -73.0503]],
+    'Chiguayante al Trébol': [[-36.925, -73.028], [-36.7939, -73.0667]],
+    'Penco a Hualpén': [[-36.7395, -72.996], [-36.793, -73.105]],
+    'Lota a la UdeC': [[-37.089, -73.156], [-36.8297, -73.0367]],
+    'Tomé a Concepción': [[-36.6175, -72.957], [-36.827, -73.0503]],
+    'Santa Juana a Concepción': [[-37.174, -72.937], [-36.827, -73.0503]],
+    'el aeropuerto al centro': [[-36.7766, -73.0607], [-36.827, -73.0503]],
+  };
+
+  it.each(Object.entries(TRIPS))('de %s hay opciones, de la más rápida a la más lenta', async (_, [origin, destination]) => {
+    await vi.waitFor(() => expect(data.microRoutesReady).toBe(true), { timeout: 10_000 });
+    const times = parseTravelTimes(travelTimesFixture(NOW.getTime(), 0));
+    const { journeys } = planJourneys({ origin, destination, routes: data.ROUTES, travel: times, now: NOW });
+    expect(journeys.length).toBeGreaterThan(0);
+    expect(journeys.length).toBeLessThanOrEqual(8);
+    const timed = journeys.filter((journey) => journey.time != null);
+    for (let i = 1; i < timed.length; i++) expect(timed[i].time!.rankMin).toBeGreaterThanOrEqual(timed[i - 1].time!.rankMin);
+    // Las sin minutos van al final.
+    const firstUntimed = journeys.findIndex((journey) => journey.time == null);
+    if (firstUntimed >= 0) expect(journeys.slice(firstUntimed).every((journey) => journey.time == null)).toBe(true);
+    for (const journey of journeys) {
+      expect(journey.legs.length).toBeLessThanOrEqual(3);
+      expect(journey.legs[0].trip.boardMeters).toBeLessThanOrEqual(1000);
+      expect(journey.legs.at(-1)!.trip.alightMeters).toBeLessThanOrEqual(1000);
+      for (const meters of journey.transfers) expect(meters).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it('de Coronel a Concepción ofrece el Biotrén', async () => {
+    await vi.waitFor(() => expect(data.microRoutesReady).toBe(true), { timeout: 10_000 });
+    const times = parseTravelTimes(travelTimesFixture(NOW.getTime(), 0));
+    const [origin, destination] = TRIPS['Coronel a la Plaza'];
+    const { journeys } = planJourneys({ origin, destination, routes: data.ROUTES, travel: times, now: NOW });
+    expect(journeys.some((journey) => journey.legs.some(({ trip }) => trip.route.type === 'biotren'))).toBe(true);
+  });
+});

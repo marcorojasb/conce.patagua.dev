@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distanceMeters } from '@/lib/geo';
-import { oppositeOnlySentence, planJourney, planTransfers, planTrips, plannerPoolLabel, walkLimitLabel } from '@/lib/planner';
-import { DEFAULT_WALK_FACTOR, ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
+import { oppositeOnlySentence, planTrips, plannerPoolLabel, walkLimitLabel } from '@/lib/planner';
+import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
 
 // Una calle de oeste a este a la latitud -36,82: 0,004° de longitud son ~356 m.
@@ -138,77 +138,17 @@ describe('oppositeOnlySentence', () => {
   });
 });
 
-// Una calle de sur a norte que cruza la de oeste a este en lngAt(3).
-const latAt = (i: number) => LAT + i * 0.0036;
-function northStops(prefix: string, lng: number, indexes: number[]): Stop[] {
-  return indexes.map((i) => ({ id: `${prefix}${i}`, name: `${prefix}${i}`, lat: latAt(i), lng }));
-}
-
-describe('planTransfers y planJourney', () => {
-  // Hacia el este por la calle de siempre; hacia el norte desde el cruce (100 m al este del paradero I3).
-  const eastbound = route('al-este', { directions: [direction(0, 'Este', outbound)] });
-  const northbound = route('al-norte', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
-  const a: [number, number] = [LAT, lngAt(0)];
-  const b: [number, number] = [latAt(4), lngAt(3) + 0.0011];
-
-  it('sin directo, combina dos micros: sube cerca de A, cambia a pie y baja cerca de B', () => {
-    expect(planTrips(a, b, [eastbound, northbound]).trips).toEqual([]);
-    const [only, ...rest] = planTransfers(a, b, [eastbound, northbound]);
-    expect(rest).toEqual([]);
-    expect(only.key).toBe('al-este#0>al-norte#0');
-    expect([only.first.board.id, only.first.alight.id, only.second.board.id, only.second.alight.id]).toEqual(['I0', 'I3', 'N0', 'N4']);
-    // ~98 m en línea recta, por el factor típico mientras no hay datos de calles.
-    expect(only.transferMeters).toBeCloseTo(98 * DEFAULT_WALK_FACTOR, -1);
-    expect([only.first.stopsBetween, only.second.stopsBetween]).toEqual([3, 4]);
-  });
-
-  it('no cambia si el paradero de la otra queda a más de 400 m a pie, ni de un recorrido al mismo', () => {
-    const farNorth = route('al-norte-lejos', { directions: [direction(0, 'Norte', northStops('F', lngAt(5) + 0.004, [0, 1, 2, 3, 4]))] });
-    expect(planTransfers(a, [latAt(4), lngAt(5) + 0.004], [eastbound, farNorth])).toEqual([]);
-    expect(planTransfers(a, b, [eastbound])).toEqual([]);
-  });
-
-  it('junta en una combinación las que suben, cambian y bajan en los mismos paraderos', () => {
-    const twin = route('al-norte-gemela', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
-    const transfers = planTransfers(a, b, [eastbound, northbound, twin]);
-    expect(transfers).toHaveLength(1);
-    expect(transfers[0].alsoSecond.map((r) => r.id)).toEqual(['al-norte-gemela']);
-    expect(transfers[0].alsoFirst).toEqual([]);
-  });
-
-  it('con un directo no busca más; sin él, ofrece caminar hasta 1 km y las combinaciones', () => {
-    expect(planJourney(east, west, [twoWay])).toEqual(planTrips(east, west, [twoWay]));
-    // B a ~600 m al norte del último paradero de la ida (~780 m a pie): a 500 m no sirve, a 1 km sí.
-    const plan = planJourney(a, [LAT + 0.0054, lngAt(5)], [eastbound, northbound]);
-    expect(plan.trips).toEqual([]);
-    expect(plan.wider?.map((t) => t.route.id)).toEqual(['al-este']);
-    expect(plan.transfers).toBeDefined();
-  });
-});
-
-/** Calles de mentira: la línea recta, salvo lo que diga `blocked` (sin camino corto) o `detour` (un factor por paradero). */
-function fakeWalk({ blocked = [] as Array<[string, string]>, detour = {} as Record<string, number> } = {}): StreetWalk {
-  const straight = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => distanceMeters([a.lat, a.lng], [b.lat, b.lng]);
+/** Calles de mentira: la línea recta, salvo `detour` (un factor por paradero). */
+function fakeWalk({ detour = {} as Record<string, number> } = {}): StreetWalk {
   return {
     streets: true,
     toStop: (point, stop) => distanceMeters(point, [stop.lat, stop.lng]) * (detour[stop.id] ?? 1),
-    between: (a, b) =>
-      blocked.some(([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id)) ? Infinity : straight(a, b),
+    between: (a, b) => distanceMeters([a.lat, a.lng], [b.lat, b.lng]),
   };
 }
 
 describe('caminando por calles', () => {
   const eastbound = route('al-este', { directions: [direction(0, 'Este', outbound)] });
-  const northbound = route('al-norte', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
-  const a: [number, number] = [LAT, lngAt(0)];
-  const b: [number, number] = [latAt(4), lngAt(3) + 0.0011];
-
-  it('no cambia de micro donde por calles no hay camino corto, aunque en línea recta queden a 100 m', () => {
-    expect(planTransfers(a, b, [eastbound, northbound], { walk: fakeWalk() })).toHaveLength(1);
-    // Un río o una vía del tren entre I3 y N0 (y entre I4 y N0, la otra opción).
-    const river = fakeWalk({ blocked: [['I3', 'N0'], ['I4', 'N0'], ['I2', 'N0'], ['I5', 'N0']] });
-    expect(planTransfers(a, b, [eastbound, northbound], { walk: river })).toEqual([]);
-  });
 
   it('el paradero que en línea recta queda cerca pero por calles lejos no es el de subida', () => {
     // Desde un punto entre I0 e I1: I0 queda más cerca en línea recta, pero hay que rodear.
@@ -221,8 +161,8 @@ describe('caminando por calles', () => {
   });
 
   it('sin datos de calles se dice: el plan queda con streets en false', () => {
-    expect(planJourney(east, west, [twoWay], ESTIMATED_WALK).streets).toBe(false);
-    expect(planJourney(east, west, [twoWay], fakeWalk()).streets).toBe(true);
+    expect(planTrips(east, west, [twoWay], 500, ESTIMATED_WALK).streets).toBe(false);
+    expect(planTrips(east, west, [twoWay], 500, fakeWalk()).streets).toBe(true);
   });
 });
 
