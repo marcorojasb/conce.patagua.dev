@@ -2378,7 +2378,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (outbound?.variant && !rowText.includes(outbound.variant)) fail(`Trip row lacks the direction badge ${outbound.variant}: ${rowText}`);
     if (!rowText.includes(`a ${outbound?.destination}`)) fail(`Trip row lacks «a ${outbound?.destination}»: ${rowText}`);
-    if (!/sube a \d+ m de A · baja a \d+ m de B · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
+    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
+    if ((await row.locator(DATA.plannerBar).count()) > 0) fail('A trip without GPS minutes draws a time bar.');
     if (/A \d+ m · B \d+ m/.test(rowText)) fail(`Trip row still reads like the old match: ${rowText}`);
 
     const toggle = row.getByRole('button').first();
@@ -2441,7 +2442,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     const row = planner.locator(DATA.plannerTrip).first();
     await visible(row.locator(DATA.plannerTotal), 'total minutes on the first trip');
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
-    if (!/\d+ min a pie · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
+    if (!/(\d+ m|\d+,\d km|sin caminar)( a pie)? · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
+    await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
     // Una sola lista, con y sin cambios, de la más rápida a la más lenta.
     const totals = await planner.locator(DATA.plannerTotal).allInnerTexts();
     const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
@@ -2495,7 +2497,8 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     await visible(transfers.first(), 'combinations with changes');
     const first = transfers.first();
     const row = (await first.getByRole('button').first().innerText()).replace(/\s+/g, ' ');
-    if (!/^30[24]/.test(row) || !/cambia en .+ · sube a \d+ m de A · baja a \d+ m de B/.test(row)) fail(`Unexpected combination row: ${row}`);
+    if (!/^30[24]/.test(row) || !/cambia en .+ (\d+ m|\d+,\d km) a pie · \d+ paradas/.test(row)) fail(`Unexpected combination row: ${row}`);
+    if ((await first.locator(DATA.plannerBar).count()) > 0) fail('An option without GPS minutes draws a time bar.');
     // Sin el GPS de la 302 la opción va sin minutos, y lo dice.
     if (!row.includes('sin medición')) fail(`A combination with the 302 shows minutes without GPS: ${row}`);
     await first.getByRole('button').first().click();
@@ -2509,6 +2512,54 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     if (!/\d+ m por calles · \d+ min desde A/.test(text) || !/\d+ m por calles · \d+ min hasta B/.test(text)) {
       fail(`The combination pass should say the walk by streets: ${text}`);
     }
+  }),
+);
+
+step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, y el pasaje del tipo de pasajero', () =>
+  withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    const rows = planner.locator('[data-planner-journey]');
+    await visible(rows.first(), 'options from Talcahuano to the UdeC');
+    if ((await rows.count()) < 2) fail('Expected several options from Talcahuano to the UdeC.');
+    const order = planner.getByRole('radiogroup', { name: 'Ordenar por' });
+    const kind = planner.getByRole('radiogroup', { name: 'Pasaje de' });
+    await visible(order.getByRole('radio', { name: 'Tiempo', checked: true }), 'sorted by time by default');
+    await visible(kind.getByRole('radio', { name: 'Adulto', checked: true }), 'adult fare by default');
+    // Cada etiqueta en una sola opción.
+    const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
+    if (new Set(labels).size !== labels.length) fail(`A label is on more than one option: ${labels.join(', ')}`);
+    const meters = async () =>
+      (await rows.evaluateAll((els) => els.map((el) => (el.querySelector('button')?.innerText ?? '').replace(/\s+/g, ' ')))).map((text) => {
+        const km = /(\d+),(\d) km a pie/.exec(text);
+        if (km) return Number(km[1]) * 1000 + Number(km[2]) * 100;
+        const m = /(\d+) m a pie/.exec(text);
+        return m ? Number(m[1]) : /sin caminar/.test(text) ? 0 : NaN;
+      });
+    await order.getByRole('radio', { name: 'A pie' }).click();
+    const walked = await meters();
+    if (walked.some((n, i) => !Number.isFinite(n) || (i > 0 && n < walked[i - 1] - 100))) fail(`Options are not sorted by walking: ${walked.join(' | ')}`);
+    const fares = async () =>
+      rows.evaluateAll((els) =>
+        els.map((el) => {
+          const text = el.querySelector('[data-planner-fare]')?.textContent ?? '';
+          return text ? Number(text.replace(/\D/g, '')) : null;
+        }),
+      );
+    await order.getByRole('radio', { name: 'Precio' }).click();
+    const adult = await fares();
+    const known = adult.filter((n): n is number => n != null);
+    if (known.length === 0 || known.some((n, i) => i > 0 && n < known[i - 1]) || adult.indexOf(null) >= 0 && adult.slice(adult.indexOf(null)).some((n) => n != null)) {
+      fail(`Options are not sorted by fare: ${adult.join(' | ')}`);
+    }
+    await kind.getByRole('radio', { name: 'Estudiante (TNE)' }).click();
+    const student = await fares();
+    if (!student.some((n) => n === 190)) fail(`No urban option shows the TNE fare: ${student.join(' | ')}`);
+    await rows.first().locator('button').first().click();
+    const passFare = (await planner.locator(DATA.plannerPassFare).first().innerText()).replace(/\s+/g, ' ');
+    if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The pass fare is not the student one: ${passFare}`);
+    await order.getByRole('radio', { name: 'Cambios' }).click();
+    const firstIsDirect = (await rows.first().getAttribute('data-planner-match')) != null;
+    if ((await planner.locator(DATA.plannerTrip).count()) > 0 && !firstIsDirect) fail('Sorted by changes, a direct option is not first.');
   }),
 );
 

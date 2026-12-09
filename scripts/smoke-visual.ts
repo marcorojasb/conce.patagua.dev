@@ -145,6 +145,13 @@ const STATES: State[] = [
   },
   { id: 'gps', url: '/?micros=gps&lineas=24MF,30QE,201', ready: (page) => page.locator(DATA.gpsStatus).first().waitFor({ timeout: 15_000 }).catch(() => page.locator(DATA.microsControl).first().waitFor()) },
   { id: 'planificador', url: '/?panel=planificador', ready: surfaceReady(/Planificador/) },
+  {
+    // Talcahuano a la UdeC: opciones con y sin cambios, barra de tiempo, etiquetas y los selectores.
+    id: 'planificador-viaje',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    ready: (page) => page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 }),
+  },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceReady(/Tarjeta BusApp/) },
   { id: 'fondo', url: '/?panel=fondo', ready: surfaceReady(/Fondo de pantalla/) },
   { id: 'bus-rural', url: '/?lineas=&micros=off&rurales=1&rural=CTR0402', ready: surfaceReady(/Bus rural subsidiado/) },

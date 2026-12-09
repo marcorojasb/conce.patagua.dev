@@ -7,6 +7,8 @@
 import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
+import type { FareKind } from '@/lib/fares';
+import type { JourneyOrder } from '@/lib/journey-order';
 import type { JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
@@ -545,6 +547,12 @@ export interface PlannerPanelProps {
   /** Buscar en todas las líneas y no solo en las del mapa. */
   searchAll: boolean;
   onSearchAllChange: (value: boolean) => void;
+  /** Cómo se ordenan las opciones (src/lib/journey-order.ts). */
+  order: JourneyOrder;
+  onOrderChange: (order: JourneyOrder) => void;
+  /** Para qué pasajero son los pasajes de las filas y del pase. */
+  fareKind: FareKind;
+  onFareKindChange: (kind: FareKind) => void;
   linesOnMap: number;
   onPick: (target: 'a' | 'b') => void;
   /** Pone A o B en la ubicación del usuario (la pide si está apagada). */

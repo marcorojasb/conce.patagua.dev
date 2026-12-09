@@ -1065,8 +1065,8 @@ class Search {
   }
 }
 
-/** Minutos a pie de un trecho; junto al paradero (menos de 15 m), nada. */
-function walkMinutesOf(meters: number): number {
+/** Minutos a pie de un trecho; junto al paradero (menos de 15 m), nada. La barra de tiempo los reparte igual. */
+export function walkMinutesOf(meters: number): number {
   return meters < AT_STOP_M ? 0 : walkingMinutes(meters);
 }
 

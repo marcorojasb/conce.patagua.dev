@@ -19,6 +19,8 @@ import {
   setPrefs,
 } from '@/hooks/use-view-state';
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
+import type { FareKind } from '@/lib/fares';
+import type { JourneyOrder } from '@/lib/journey-order';
 import { planJourneys, type JourneyPlan } from '@/lib/journeys';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
@@ -111,6 +113,9 @@ export function usePlannerState({
   // «Ninguno va» a viajes que hacen 16 micros urbanas (estudio de usuarios, 7-dic-2026).
   const [searchAllChoice, setSearchAll] = useState<boolean | null>(null);
   const searchAll = searchAllChoice ?? noLines;
+  // Cómo se ordenan las opciones y para qué pasajero es el pasaje: solo en memoria, como `searchAll`.
+  const [order, setOrder] = useState<JourneyOrder>('tiempo');
+  const [fareKind, setFareKind] = useState<FareKind>('adult');
   // El pase abierto es de estos A y B: con otros puntos se cierra solo.
   const [openTripState, setOpenTripState] = useState<{ key: string | null; trip: string } | null>(null);
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
@@ -245,6 +250,10 @@ export function usePlannerState({
       plan,
       searchAll,
       onSearchAllChange: setSearchAll,
+      order,
+      onOrderChange: setOrder,
+      fareKind,
+      onFareKindChange: setFareKind,
       linesOnMap: networkIds.length,
       onPick,
       onUseMyLocation,
@@ -266,6 +275,8 @@ export function usePlannerState({
       pick,
       plan,
       searchAll,
+      order,
+      fareKind,
       networkIds.length,
       onPick,
       onUseMyLocation,
