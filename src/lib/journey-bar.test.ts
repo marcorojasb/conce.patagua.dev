@@ -20,7 +20,7 @@ function journey(times: LegTime[], meters: { board: number; alight: number; tran
   const legs = times.map((time, i) => ({
     time,
     measured,
-    trip: { boardMeters: i === 0 ? meters.board : 0, alightMeters: i === times.length - 1 ? meters.alight : 0 },
+    trip: { boardMeters: i === 0 ? meters.board : 0, alightMeters: i === times.length - 1 ? meters.alight : 0, route: { color: `#00000${i}` } },
   })) as unknown as JourneyLeg[];
   const transfers = meters.transfers ?? [];
   const walkMin = [meters.board, ...transfers, meters.alight].reduce((sum, m) => sum + (m < 15 ? 0 : walkingMinutes(m)), 0);
@@ -39,6 +39,8 @@ describe('journeyBar', () => {
   it('caminar, esperar, micro, cambio, micro, caminar, en orden', () => {
     const bar = journeyBar(journey([legTime(20, 4, 26), legTime(10, 6, 12)], { board: 400, alight: 300, transfers: [150] }));
     expect(bar?.pieces.map((p) => p.kind)).toEqual(['walk', 'wait', 'ride', 'walk', 'wait', 'ride', 'walk']);
+    // Cada micro en el color de su línea.
+    expect(bar?.pieces.flatMap((p) => (p.kind === 'ride' ? [p.color] : []))).toEqual(['#000000', '#000001']);
     expect(bar?.slowExtra).toBe(8);
     expect(bar?.unknownWait).toBe(false);
   });

@@ -7,6 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { JourneyBar } from '@/components/journey-bar';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { SheetActions } from '@/components/sheet-actions';
@@ -24,6 +25,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
+import { barScale, type JourneyBar as Bar } from '@/lib/journey-bar';
 import { POI_LABEL } from '@/components/map/pin-html';
 import { tooltipRows, type MapTooltipContent } from '@/components/map/tooltip-content';
 import { FUTURE_MODE_LABEL, type FutureProjectMode } from '@/data/future-projects';
@@ -74,6 +76,88 @@ function MapGlobe({ content }: { content: MapTooltipContent }) {
     ref.current?.replaceChildren(...tooltipRows(JSON.parse(key) as MapTooltipContent));
   }, [key]);
   return <div ref={ref} className="map-tooltip map-tooltip-sample" />;
+}
+
+/** Tres opciones de Talcahuano a la UdeC, como en el planificador (minutos de ejemplo). */
+const BAR_SAMPLES: { label: string; badges: [string, string][]; bar: Bar }[] = [
+  {
+    label: '54–64 min',
+    badges: [['80Z', '#0d7215']],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 4 },
+        { kind: 'wait', minutes: 1, leg: 0 },
+        { kind: 'ride', minutes: 39, leg: 0, color: '#0d7215' },
+        { kind: 'walk', minutes: 10 },
+      ],
+      minutes: 54,
+      slowExtra: 10,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '57–68 min',
+    badges: [
+      ['12B', '#0071ca'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 3 },
+        { kind: 'wait', minutes: 4, leg: 0 },
+        { kind: 'ride', minutes: 25, leg: 0, color: '#0071ca' },
+        { kind: 'walk', minutes: 1 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 15, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 57,
+      slowExtra: 11,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '66–70 min',
+    badges: [
+      ['L1', '#0284c7'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 12 },
+        { kind: 'wait', minutes: 9, leg: 0 },
+        { kind: 'ride', minutes: 27, leg: 0, color: '#0284c7' },
+        { kind: 'walk', minutes: 2 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 7, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 66,
+      slowExtra: 4,
+      unknownWait: false,
+    },
+  },
+];
+
+function JourneyBarSample() {
+  const scale = barScale(BAR_SAMPLES.map((sample) => sample.bar));
+  return (
+    <ul className="w-[22rem] max-w-full divide-y">
+      {BAR_SAMPLES.map((sample) => (
+        <li key={sample.label} className="space-y-1.5 py-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1">
+              {sample.badges.map(([code, color]) => (
+                <RouteBadge key={code} code={code} color={color} size="sm" />
+              ))}
+            </span>
+            <span className="text-cuerpo font-semibold tabular-nums">{sample.label}</span>
+          </span>
+          <JourneyBar bar={sample.bar} scale={scale} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Swatch({ hex, label, note }: { hex: string; label: string; note?: string }) {
@@ -674,6 +758,14 @@ export default function SistemaGraficoInterfaz() {
           </Specimen>
 
           <Specimen
+            name="Barra de tiempo"
+            rule="Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos. A pie va punteado, la espera en gris, cada micro o tren en el color de su insignia y, al final con borde discontinuo, lo que suma un día lento (desde 2 min, como el rango del total). Todas las barras de una lista van en la misma escala: la más larga, con su día lento, ocupa el ancho. Una espera que no se sabe no se dibuja, y una opción sin minutos del GPS no lleva barra. Es solo para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee. El paso a paso de la opción abierta y su dibujo en el mapa repiten los mismos trazos."
+            className="block"
+          >
+            <JourneyBarSample />
+          </Specimen>
+
+          <Specimen
             name="Cifra"
             rule="Un número que importa, con su rótulo arriba y, si hace falta, un detalle abajo. Cifras tabulares."
           >
@@ -906,6 +998,16 @@ export default function SistemaGraficoInterfaz() {
             items={(Object.keys(future) as FutureProjectMode[]).map((k) => [FUTURE_MODE_LABEL[k], future[k]])}
           />
         </div>
+        <h3 className="pt-2 text-[14px] font-semibold">El viaje abierto del planificador</h3>
+        <p>
+          Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre
+          los recorridos y bajo las micros y los pines. Cada micro o tren va en su color y con borde, solo entre donde
+          se sube y donde se baja. Lo que se camina va punteado en el color del texto y en línea recta entre sus
+          puntas: los metros por calles los dice el paso a paso, y A y B no salen a ningún servicio para trazarlo.
+          Donde se sube y se baja hay un punto en el color de la línea, y donde se cambia, un anillo en el color del
+          texto. El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la
+          opción.
+        </p>
       </Section>
 
       <Section title="Escalas de datos">

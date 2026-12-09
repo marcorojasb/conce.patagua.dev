@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 19 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 21 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (152 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (168 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -151,6 +151,17 @@ const STATES: State[] = [
     url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
     options: { travelTimes: 'fixtures' },
     ready: (page) => page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 }),
+  },
+  {
+    // La más rápida abierta: su paso a paso y el viaje dibujado en el mapa.
+    id: 'planificador-pase',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    async ready(page) {
+      await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
+      await page.locator('[data-planner-journey]').first().getByRole('button').first().click();
+      await page.locator(DATA.plannerStep).first().waitFor();
+    },
   },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceReady(/Tarjeta BusApp/) },
   { id: 'fondo', url: '/?panel=fondo', ready: surfaceReady(/Fondo de pantalla/) },

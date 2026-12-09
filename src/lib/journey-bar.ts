@@ -10,7 +10,8 @@ import { walkMinutesOf, type Journey } from '@/lib/journeys';
 export type BarPiece =
   | { kind: 'walk'; minutes: number }
   | { kind: 'wait'; minutes: number; leg: number }
-  | { kind: 'ride'; minutes: number; leg: number };
+  /** `color`: el de la línea (el de su insignia). */
+  | { kind: 'ride'; minutes: number; leg: number; color: string };
 
 export interface JourneyBar {
   pieces: BarPiece[];
@@ -38,7 +39,7 @@ export function journeyBar(journey: Journey): JourneyBar | null {
     const { waitS, rideS, slowS } = leg.time;
     if (waitS == null) unknownWait = true;
     else if (waitS > 0) pieces.push({ kind: 'wait', minutes: waitS / 60, leg: i });
-    pieces.push({ kind: 'ride', minutes: rideS / 60, leg: i });
+    pieces.push({ kind: 'ride', minutes: rideS / 60, leg: i, color: leg.trip.route.color });
     slowExtra += Math.max(0, slowS - rideS) / 60;
   });
   walk(journey.legs[journey.legs.length - 1].trip.alightMeters);

@@ -104,6 +104,10 @@ export const DATA = {
   plannerFare: '[data-planner-fare]',
   plannerLabel: '[data-planner-label]',
   plannerPassFare: '[data-planner-pass-fare]',
+  /** Un paso del pase (data-step: start, walk, board, wait, ride, change, alight, end). */
+  plannerStep: '[data-planner-steps] [data-step]',
+  /** El viaje abierto dibujado en el mapa (journey-layer.tsx). */
+  plannerJourneyMap: '[data-planner-journey-map]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',

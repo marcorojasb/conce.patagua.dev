@@ -105,6 +105,22 @@ function nearestVertex(path: readonly LatLngTuple[], point: LatLng, from = 0): n
   return best;
 }
 
+/**
+ * El trazado entre dos paraderos, en el orden del sentido, de la subida a la
+ * bajada (empieza y termina en los paraderos): lo que se dibuja de una micro
+ * en el viaje del planificador.
+ */
+export function pathBetween(path: readonly LatLngTuple[], from: Stop, to: Stop): LatLngTuple[] {
+  const ends: [LatLngTuple, LatLngTuple] = [
+    [from.lat, from.lng],
+    [to.lat, to.lng],
+  ];
+  if (path.length < 2) return ends;
+  const start = nearestVertex(path, toLatLng(from));
+  const end = nearestVertex(path, toLatLng(to), start);
+  return [ends[0], ...path.slice(start, end + 1).map(([lat, lng]) => [lat, lng] as LatLngTuple), ends[1]];
+}
+
 /** Kilómetros por el trazado entre dos paraderos, en el orden del sentido. */
 export function kmAlong(path: readonly LatLngTuple[], from: Stop, to: Stop): number {
   if (path.length < 2) return distanceMeters(toLatLng(from), toLatLng(to)) / 1000;

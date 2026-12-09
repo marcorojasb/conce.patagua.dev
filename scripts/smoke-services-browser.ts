@@ -2388,10 +2388,13 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') fail('Expected aria-expanded=true on the open pass.');
     const pass = planner.locator(DATA.plannerPass);
     await visible(pass, 'trip pass');
-    for (const label of ['Sube en', 'Baja en', 'Trayecto', 'Próxima', 'Tarifa']) {
-      await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    // El paso a paso, de A a B.
+    const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
+    if (steps.join(' ') !== 'start walk board ride alight walk end' && steps.join(' ') !== 'start board ride alight end') {
+      fail(`Unexpected steps for a trip without GPS minutes: ${steps.join(' ')}`);
     }
-    if ((await pass.locator('dt', { hasText: /^(Total|Espera)$/ }).count()) > 0) fail('Total or wait rows without GPS minutes.');
+    await visible(pass.locator('dt', { hasText: 'Tarifa' }), 'pass row «Tarifa»');
+    if ((await pass.locator('dt', { hasText: /^Total$/ }).count()) > 0) fail('Total row without GPS minutes.');
     await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
@@ -2453,9 +2456,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     await visible(planner.locator(DATA.plannerTimesNote), 'note on where the minutes come from');
     await row.getByRole('button').first().click();
     const pass = planner.locator(DATA.plannerPass);
-    for (const label of ['Total', 'Sube en', 'Espera', 'Trayecto', 'Baja en', 'Tarifa']) {
-      await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
-    }
+    for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    for (const step of ['board', 'wait', 'ride', 'alight']) await visible(pass.locator(`[data-step="${step}"]`).first(), `pass step «${step}»`);
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes('según el GPS de esta línea a esta hora')) fail(`Pass lacks the source of the minutes: ${passText}`);
     // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
@@ -2503,19 +2505,21 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     if (!row.includes('sin medición')) fail(`A combination with the 302 shows minutes without GPS: ${row}`);
     await first.getByRole('button').first().click();
     const pass = first.locator(DATA.plannerPass);
-    await visible(pass.getByText('Cambia en').first(), 'the pass says where to change');
+    await visible(pass.locator('[data-step="change"], [data-step="board"]').nth(1), 'the pass says where to change');
     const text = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!/[Ss]egún el tramo en la 30[24] \+ .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
     // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador).
-    if (!/\d+ m por calles · \d+ min desde A/.test(text) || !/\d+ m por calles · \d+ min hasta B/.test(text)) {
-      fail(`The combination pass should say the walk by streets: ${text}`);
+    const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
+    const walks = await pass.locator('[data-step="walk"]').allInnerTexts();
+    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /\d+ m por calles · \d+ min/.test(walk))) {
+      fail(`The combination pass should say the walk by streets: ${steps.join(' ')} / ${walks.join(' | ')}`);
     }
   }),
 );
 
-step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, y el pasaje del tipo de pasajero', () =>
+step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa', () =>
   withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
@@ -2555,8 +2559,16 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, y el pasaje
     const student = await fares();
     if (!student.some((n) => n === 190)) fail(`No urban option shows the TNE fare: ${student.join(' | ')}`);
     await rows.first().locator('button').first().click();
+    // La opción abierta va dibujada en el mapa (sus micros, caminatas y paraderos) y se va al cerrarla.
+    // (El panel del mapa no tiene tamaño: se espera que esté, no que se vea.)
+    const drawn = page.locator(DATA.plannerJourneyMap);
+    await drawn.waitFor({ state: 'attached', timeout: 10_000 }).catch(() => fail('The open option is not drawn on the map.'));
+    const openKey = await rows.first().getAttribute('data-planner-journey');
+    if ((await drawn.getAttribute('data-planner-journey-map')) !== openKey) fail(`The map draws another option than the open one (${openKey}).`);
     const passFare = (await planner.locator(DATA.plannerPassFare).first().innerText()).replace(/\s+/g, ' ');
     if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The pass fare is not the student one: ${passFare}`);
+    await rows.first().locator('button').first().click();
+    await drawn.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => fail('The option stays on the map after its pass closes.'));
     await order.getByRole('radio', { name: 'Cambios' }).click();
     const firstIsDirect = (await rows.first().getAttribute('data-planner-match')) != null;
     if ((await planner.locator(DATA.plannerTrip).count()) > 0 && !firstIsDirect) fail('Sorted by changes, a direct option is not first.');

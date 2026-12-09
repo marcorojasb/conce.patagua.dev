@@ -9,7 +9,7 @@ import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { FareKind } from '@/lib/fares';
 import type { JourneyOrder } from '@/lib/journey-order';
-import type { JourneyPlan } from '@/lib/journeys';
+import type { Journey, JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
@@ -275,7 +275,8 @@ export interface ConceMapProps {
   vehicleFeed: VehicleFeed | null;
   /** Estimadas de toda la red (miles): de lejos como puntos hasta zoom 13. */
   vehiclesDense?: boolean;
-  planner: { a: LatLng | null; b: LatLng | null; midpoint: RoutingResult | null };
+  /** `journey`: la opción abierta del planificador, que se dibuja con sus micros y caminatas. */
+  planner: { a: LatLng | null; b: LatLng | null; midpoint: RoutingResult | null; journey: Journey | null };
   /** Eligiendo un punto del planificador: todo clic en el mapa es ese punto. */
   pick: 'a' | 'b' | null;
   onPick: (point: LatLng) => void;

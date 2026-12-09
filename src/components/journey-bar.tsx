@@ -7,13 +7,12 @@
 
 import type { CSSProperties } from 'react';
 import type { JourneyBar as Bar } from '@/lib/journey-bar';
-import type { Journey } from '@/lib/journeys';
 import { routeColorVars } from '@/lib/route-colors';
 import { cn } from '@/lib/utils';
 
 const PIECE = 'h-2 min-w-[3px] basis-0';
 
-export function JourneyBar({ journey, bar, scale, className }: { journey: Journey; bar: Bar; scale: number; className?: string }) {
+export function JourneyBar({ bar, scale, className }: { bar: Bar; scale: number; className?: string }) {
   const width = scale > 0 ? Math.min(100, ((bar.minutes + bar.slowExtra) / scale) * 100) : 100;
   return (
     <span aria-hidden className={cn('flex items-center gap-0.5', className)} style={{ width: `${width}%` }} data-planner-bar>
@@ -32,12 +31,11 @@ export function JourneyBar({ journey, bar, scale, className }: { journey: Journe
         if (piece.kind === 'wait') {
           return <span key={i} className={cn(PIECE, 'rounded-[2px] bg-muted-foreground/35')} style={grow} data-bar-piece="wait" />;
         }
-        const { route } = journey.legs[piece.leg].trip;
         return (
           <span
             key={i}
             className={cn(PIECE, 'rounded-[2px] bg-[var(--route)] dark:bg-[var(--route-dark)]')}
-            style={{ ...grow, ...(routeColorVars(route.color) as CSSProperties) }}
+            style={{ ...grow, ...(routeColorVars(piece.color) as CSSProperties) }}
             data-bar-piece="ride"
           />
         );
