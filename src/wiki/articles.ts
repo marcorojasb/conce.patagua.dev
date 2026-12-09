@@ -217,6 +217,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/openstreetmap-fuente-visor')),
   },
   {
+    slug: 'como-calcula-el-planificador',
+    title: 'Cómo calcula el planificador',
+    summary:
+      'De dónde salen las opciones, los minutos, la caminata y el pasaje del planificador de viajes, qué mira en vivo con «Ahora» y lo que todavía no sabe.',
+    section: 'fuentes',
+    updated: '2026-12-09',
+    keywords: ['planificador', 'cómo llegar', 'viaje', 'combinación', 'transbordo', 'tiempo de viaje', 'gps', 'raptor'],
+    Component: lazy(() => import('./articles/como-calcula-el-planificador')),
+  },
+  {
     slug: 'sistema-grafico',
     title: 'Sistema gráfico del visor',
     summary:

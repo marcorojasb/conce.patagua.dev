@@ -98,6 +98,9 @@ export const DATA = {
   plannerTotal: '[data-planner-total]',
   plannerTransfer: '[data-planner-transfer]',
   plannerTimesNote: '[data-planner-times-note]',
+  /** «Sobre estos datos» al pie del planificador (planner-about.tsx) y su enlace al artículo del wiki. */
+  plannerAbout: '[data-about-data]',
+  plannerArticle: '[data-planner-article]',
   plannerOpposite: '[data-planner-opposite]',
   /** Barra de tiempo, pasaje de la fila, etiquetas («Llega antes»…) y pasaje del pase. */
   plannerBar: '[data-planner-bar]',

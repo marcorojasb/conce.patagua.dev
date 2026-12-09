@@ -80,6 +80,10 @@ export const DID_YOU_KNOW: readonly DidYouKnow[] = [
     text: '… que los [buses rurales subsidiados] corren en los festivos como el día de la semana que es, al revés que las micros, que van como el domingo?',
     slug: 'servicios-rurales-subsidiados',
   },
+  {
+    text: '… que el [planificador] calcula los minutos con lo que tardaron las micros según su GPS en los últimos 21 días, y no con el programa oficial de frecuencias?',
+    slug: 'como-calcula-el-planificador',
+  },
 ];
 
 /** Cuántos «¿Sabías que…?» se ven por día. */

@@ -2439,7 +2439,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
   });
 });
 
-step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, de la más rápida a la más lenta, sin el intervalo del programa', () =>
+step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
   // La fuente en vivo sin micros: queda la espera media del GPS (con micros anunciadas, N21).
   withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
@@ -2454,7 +2454,14 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
       fail(`Options are not ordered by total time: ${totals.join(' | ')}`);
     }
-    await visible(planner.locator(DATA.plannerTimesNote), 'note on where the minutes come from');
+    // De dónde salen los minutos va al pie, plegado: cerrado dice la medición; abierto, cómo se leen y el artículo.
+    const about = planner.locator(DATA.plannerAbout);
+    const summary = about.locator('summary');
+    await visible(summary.filter({ hasText: /Sobre estos datos.*GPS de \d+ (día hábil|días hábiles|sábados?|domingos? o festivos?) · al \d{1,2} [a-z]{3} \d{4}/ }), '«Sobre estos datos» with the GPS measurement');
+    await summary.click();
+    await visible(about.locator(DATA.plannerTimesNote), 'note on where the minutes come from, in «Sobre estos datos»');
+    const article = about.locator(DATA.plannerArticle);
+    if ((await article.getAttribute('href')) !== '/wiki/como-calcula-el-planificador') fail(`«Sobre estos datos» does not link the article: ${await article.getAttribute('href')}`);
     await row.getByRole('button').first().click();
     const pass = planner.locator(DATA.plannerPass);
     for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
@@ -2465,6 +2472,9 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
     // Una línea sola «pasa cada», varias juntas en el mismo tramo «entre todas pasan cada».
     if (!/pasan? cada ~\d+ min, en promedio a esta hora/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+    // Y el enlace de «Sobre estos datos» abre el artículo que lo explica entero.
+    await article.click();
+    await waitForBody(page, /Lo que se camina[\s\S]*Con «Ahora»: lo que pasa hoy/, 'planner article from «Sobre estos datos»');
   }),
 );
 

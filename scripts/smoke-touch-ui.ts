@@ -10,11 +10,11 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Locator } from 'playwright';
-import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
+import { gotoApp, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
 import { MAP_PROBE_SCRIPT, probe } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
-import { DATA, UI } from './lib/ui-contract.ts';
+import { DATA, UI, UI_DIALOG } from './lib/ui-contract.ts';
 
 const args = new Map(
   process.argv.slice(2).map((a) => {
@@ -202,6 +202,8 @@ async function checkScrollAfterKeyboard(run: Run, field: Locator, screen: string
 interface Scenario {
   name: string;
   url: string;
+  /** Datos de ejemplo de la sesión que no van por omisión (minutos del planificador). */
+  session?: Pick<OpenOptions, 'travelTimes'>;
   /** Solo con hoja inferior (teléfono angosto), solo con toque o solo en el iPhone o iPad. */
   needs?: 'sheet' | 'touch' | 'ios';
   full?: boolean;
@@ -473,6 +475,59 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // El planificador se usa con el dedo, en una hoja que también se arrastra:
+    // abrir una opción, cambiar «Cuándo», abrir «Sobre estos datos» e invertir
+    // A y B no pueden cerrar la hoja ni caer en el mapa, y la hora no amplía
+    // la página en el iPhone.
+    name: 'planificador: opción, cuándo, «Sobre estos datos» e invertir con el dedo',
+    url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989',
+    session: { travelTimes: 'fixtures' },
+    run: async (run) => {
+      const { page } = run.c;
+      const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+      if (!(await stays(run, planner, 'el planificador'))) return;
+      const row = planner.locator('[data-planner-journey]').first();
+      if (!(await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false))) {
+        run.fail('el planificador no muestra opciones de la Plaza a Perú norte');
+        return;
+      }
+      await tapOn(run, row.locator('button').first());
+      if (await stays(run, planner.locator(DATA.plannerPass), 'el pase de la opción')) {
+        const drawn = await page.locator(DATA.plannerJourneyMap).count();
+        run.steps.push(`pase abierto, viaje en el mapa: ${drawn > 0 ? 'sí' : 'no'}`);
+        if (!drawn) run.fail('la opción abierta no se dibujó en el mapa');
+      }
+
+      const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
+      await tapOn(run, when.getByRole('radio', { name: 'Salir a las' }));
+      const time = planner.locator(DATA.plannerWhenTime);
+      if (await stays(run, time, 'la hora de «Salir a las»')) {
+        if (run.c.device.input === 'ios') await focusWithoutZoom(run, time, 'hora del planificador');
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      }
+      await tapOn(run, when.getByRole('radio', { name: 'Salir ahora' }));
+      await wait(400);
+
+      const about = planner.locator(DATA.plannerAbout);
+      await tapOn(run, about.locator('summary'));
+      await wait(400);
+      const open = await about.evaluate((el) => (el as HTMLDetailsElement).open).catch(() => false);
+      run.steps.push(`«Sobre estos datos» ${open ? 'abierto' : 'cerrado'}`);
+      if (!open) run.fail('el toque en «Sobre estos datos» no lo abrió');
+      else await stays(run, about.locator(DATA.plannerArticle), 'el enlace al artículo en «Sobre estos datos»');
+      if (!(await planner.isVisible())) run.fail('el planificador se cerró al abrir «Sobre estos datos»');
+
+      const before = `${param(run, 'a')}|${param(run, 'b')}`;
+      await tapOn(run, planner.getByRole('button', { name: 'Invertir origen y destino' }));
+      await wait(500);
+      const after = `${param(run, 'a')}|${param(run, 'b')}`;
+      run.steps.push(`invertir: ${before === after ? 'igual' : 'A y B cambiados'}`);
+      const [a0, b0] = before.split('|');
+      if (after !== `${b0}|${a0}`) run.fail(`Invertir no cambió A y B (${before} → ${after})`);
+      await stays(run, planner, 'el planificador tras invertir');
+    },
+  },
+  {
     name: 'ficha al girar el teléfono',
     url: '/?route=30QE&lineas=30QE',
     needs: 'touch',
@@ -593,7 +648,7 @@ interface Result {
 async function runScenario(browser: Browser, base: string, device: DeviceCase, scenario: Scenario): Promise<Result> {
   const started = Date.now();
   const result: Result = { device: device.label, scenario: scenario.name, steps: [], failures: [], ms: 0 };
-  const session = await openSession(browser, base, { device: device.context });
+  const session = await openSession(browser, base, { device: device.context, ...scenario.session });
   const run: Run = { c: { page: session.page, device }, session, base, steps: result.steps, fail: (m) => result.failures.push(m) };
   try {
     await session.page.addInitScript({ content: TOUCH_INPUT_SCRIPT });

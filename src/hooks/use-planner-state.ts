@@ -40,7 +40,7 @@ import { usePlannerArrivals } from '@/realtime/planner-arrivals';
 import { useBusSpeeds } from '@/realtime/segment-speeds';
 import { travelDayType, useTravelTimes } from '@/realtime/travel-times';
 import type { Route } from '@/types/transport';
-import type { DirectionId, LatLng, Overlay, PlannerPanelProps } from '@/types/ui-contracts';
+import type { DirectionId, LatLng, Overlay, PlannerMeasurement, PlannerPanelProps } from '@/types/ui-contracts';
 
 interface Options {
   a: LatLng | null;
@@ -202,6 +202,10 @@ export function usePlannerState({
     return live ? applyLiveArrivals(searched, arrivals, Date.now()) : searched;
   }, [live, searched, arrivals, liveTick]);
   const { plan } = planned;
+  const measurement = useMemo<PlannerMeasurement | null>(
+    () => (travel ? { generatedAt: travel.generatedAt, dayType: travel.dayType, days: travel.days, serviceDays: travel.serviceDays } : null),
+    [travel],
+  );
   const scheduled = live && plan.journeys.some((journey) => journey.legs.some((leg) => leg.time.source === 'horario'));
   useEffect(() => setEveryMinute(scheduled), [scheduled]);
   // La opción abierta se dibuja en el mapa; al abrirla, el mapa la encuadra.
@@ -335,6 +339,7 @@ export function usePlannerState({
       b,
       pick,
       plan,
+      measurement,
       when,
       onWhenChange: setWhen,
       clocks: planned.clocks,
@@ -367,6 +372,7 @@ export function usePlannerState({
       b,
       pick,
       plan,
+      measurement,
       when,
       planned.clocks,
       searchAll,
