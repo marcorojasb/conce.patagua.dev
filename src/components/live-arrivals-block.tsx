@@ -20,6 +20,7 @@ import {
   departureLabel,
   formatAge,
   formatDistance,
+  gpsMetersNow,
   groupArrivals,
   indexLiveServices,
   isUnannounced,
@@ -272,7 +273,7 @@ function TrackedLiveArrivals({
             {unlisted.length === 1 && 'Una micro viene según su GPS, pero la app no la anuncia. '}
             {unlisted.length > 1 && `${unlisted.length} micros vienen según su GPS, pero la app no las anuncia. `}
             {byGps
-              ? 'Los minutos de las micros que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora.'
+              ? 'Los minutos y la distancia de las micros que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora.'
               : 'Sin velocidad medida para estimar sus minutos, se dice su distancia por el recorrido.'}
           </p>
         )}
@@ -373,6 +374,15 @@ function TrackedLiveArrivals({
   );
 }
 
+/**
+ * Lo que le falta ahora por el recorrido a una micro con los minutos del
+ * visor (gpsMetersNow): es una estimación, con «unos» y de a 10 m.
+ */
+function gpsDistanceNow(meters: number): string {
+  if (meters < 50) return 'a menos de 50 m por el recorrido';
+  return `a unos ${formatDistance(meters < 1000 ? Math.round(meters / 10) * 10 : meters)} por el recorrido`;
+}
+
 /** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
 const UNLISTED_TITLE =
   'La app no trae esta micro en la lista del paradero, pero su GPS la muestra viniendo. Los minutos los estima el visor con la velocidad medida en la última hora.';
@@ -385,9 +395,10 @@ const UNLISTED_TITLE =
  * sin distancia, patente ni las que siguen. «sale 19:20» ya dice que espera
  * en la cabecera. Una que el GPS de su línea ve venir va con su distancia por
  * el recorrido y, si la mayor parte del camino tiene velocidad medida, los
- * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts); una
- * que la fuente no anuncia, además con «no la anuncia la app» (sin velocidad
- * medida, la distancia en lugar de los minutos).
+ * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts) y la
+ * distancia que le falta ahora según esos minutos («a unos 250 m»,
+ * gpsMetersNow); una que la fuente no anuncia, además con «no la anuncia la
+ * app» (sin velocidad medida, la distancia en lugar de los minutos).
  */
 export function ArrivalRow({
   group,
@@ -427,8 +438,12 @@ export function ArrivalRow({
   const details = (
     gps
       ? [
-          untimed ? 'sin velocidad medida para dar minutos' : `a ${formatDistance(gps.alongM)} por el recorrido`,
-          positionAge >= 60_000 ? `posición de ${formatAge(positionAge)}` : null,
+          untimed
+            ? 'sin velocidad medida para dar minutos'
+            : byVisor
+              ? gpsDistanceNow(gpsMetersNow(arrival, now) ?? gps.alongM)
+              : `a ${formatDistance(gps.alongM)} por el recorrido`,
+          positionAge >= 60_000 ? `GPS de ${formatAge(positionAge)}` : null,
           arrival.plate ? `patente ${arrival.plate}` : null,
         ]
       : [

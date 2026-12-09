@@ -182,14 +182,14 @@ export function RowsSection() {
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y la distancia por el recorrido; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
+        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
           <List lines>
             <LineRow
               code="24T"
               color="#9f2a24"
               destination="Los Fresnos"
               livery={['San', 'Remo']}
-              detail="a 30 m por el recorrido · patente PRUE20"
+              detail="a menos de 50 m por el recorrido · patente PRUE20"
               arrival={{ minutes: 0, live: true, byVisor: true }}
               timeNote="luego 8 y 15 min"
             />
@@ -199,7 +199,7 @@ export function RowsSection() {
               destination="Prat con Freire"
               livery={['Hualpencillo']}
               marks={<AccessSymbol />}
-              detail="a 1,2 km por el recorrido · patente PRUE21"
+              detail="a unos 1,2 km por el recorrido · patente PRUE21"
               arrival={{ minutes: 4, live: true, byVisor: true }}
               timeNote="luego 26 min"
             />
@@ -239,7 +239,7 @@ export function RowsSection() {
               detail={
                 <>
                   <StatusChip tone="muted">no la anuncia la app</StatusChip>
-                  <span>a 3,8 km por el recorrido · patente PRUE50</span>
+                  <span>a unos 3,8 km por el recorrido · patente PRUE50</span>
                 </>
               }
               arrival={{ minutes: 11, live: true, byVisor: true }}

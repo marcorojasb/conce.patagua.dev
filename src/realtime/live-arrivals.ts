@@ -436,6 +436,22 @@ export function minutesUntil(arrival: LiveArrival, now: number): number {
   return Math.max(0, Math.round((arrival.arrivalAt - now) / 60_000));
 }
 
+/**
+ * Metros que le faltan ahora por el recorrido a una micro con `gps.timed`,
+ * con la misma estimación de sus minutos: los de su último GPS menos lo que
+ * avanzó desde entonces, al ritmo que la trae a la hora estimada. El GPS llega
+ * con ~45 s de atraso: «llegando · a 676 m» era la distancia de hace casi un
+ * minuto, y el mapa ya dibuja la micro avanzada (gps-ahead.ts). Sin
+ * `gps.timed`, la de su último GPS (sin velocidad no hay cómo avanzarla).
+ */
+export function gpsMetersNow(arrival: Pick<LiveArrival, 'arrivalAt' | 'gps'>, now: number): number | null {
+  const { gps } = arrival;
+  if (!gps) return null;
+  const travel = arrival.arrivalAt - gps.positionAt;
+  if (!gps.timed || travel <= 0) return gps.timed ? 0 : gps.alongM;
+  return gps.alongM * Math.min(1, Math.max(0, (arrival.arrivalAt - now) / travel));
+}
+
 export interface ArrivalGroup {
   next: LiveArrival;
   /** Las que siguen, de la misma línea y sentido, en el orden del dato. */

@@ -9,6 +9,7 @@ import {
   formatAge,
   formatDeparture,
   gpsArrivals,
+  gpsMetersNow,
   groupArrivals,
   htmlToText,
   isGone,
@@ -181,6 +182,18 @@ describe('minutos', () => {
       }),
     );
     expect(liveView(state, NOW, false).arrivals.map((a) => a.route)).toEqual(['A']);
+  });
+
+  it('lo que le falta ahora a una micro con los minutos del GPS: lo de su último GPS menos lo que avanzó a ese ritmo', () => {
+    const gps = { alongM: 900, positionAt: NOW - 30_000, bearing: 90, timed: true };
+    // 900 m que hace en 90 s: a los 30 s le faltan 600 m.
+    expect(gpsMetersNow({ arrivalAt: NOW + 60_000, gps }, NOW)).toBeCloseTo(600);
+    expect(gpsMetersNow({ arrivalAt: NOW + 60_000, gps }, NOW + 60_000)).toBe(0);
+    // Ya debía haber llegado: 0, nunca negativo.
+    expect(gpsMetersNow({ arrivalAt: NOW - 5_000, gps }, NOW)).toBe(0);
+    // Sin velocidad medida no se avanza: la de su último GPS.
+    expect(gpsMetersNow({ arrivalAt: NOW + 60_000, gps: { ...gps, timed: false } }, NOW)).toBe(900);
+    expect(gpsMetersNow({ arrivalAt: NOW + 60_000 }, NOW)).toBeNull();
   });
 });
 

@@ -74,7 +74,8 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     expect(el.getAttribute('data-by-gps')).toBe('timed');
     expect(el.hasAttribute('data-unlisted')).toBe(true);
     expect(el.textContent).toContain('no la anuncia la app');
-    expect(el.textContent).toContain('a 4,2 km por el recorrido');
+    // La distancia de ahora según esos minutos: 4,2 km hace 20 s, a 4 min del paradero.
+    expect(el.textContent).toContain('a unos 3,9 km por el recorrido');
     expect(el.textContent).toContain('patente PRUE71');
     // «4 min» en verde: son minutos en vivo, con su GPS.
     const time = container.querySelector('[title^="En vivo: la estima el visor"]')!;
@@ -89,7 +90,8 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     expect(el.getAttribute('data-by-gps')).toBe('timed');
     expect(el.hasAttribute('data-unlisted')).toBe(false);
     expect(el.textContent).not.toContain('no la anuncia la app');
-    expect(el.textContent).toContain('a 900 m por el recorrido');
+    // 900 m hace 30 s y llega en 6 min: le faltan unos 830 m.
+    expect(el.textContent).toContain('a unos 830 m por el recorrido');
     expect(el.textContent).not.toContain('3,1 km');
     expect(container.querySelector('[title^="En vivo: la estima el visor"]')!.textContent).toBe('6 min, en vivo, según su GPS');
   });
@@ -113,9 +115,21 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     );
   });
 
-  it('con una posición de hace un minuto o más, lo dice', () => {
+  it('con un GPS de hace un minuto o más, lo dice', () => {
     const container = row({ next: seen({}, { positionAt: NOW - 3 * 60_000 }), later: [] });
-    expect(container.querySelector('[data-by-gps]')!.textContent).toContain('posición de hace 3 min');
+    expect(container.querySelector('[data-by-gps]')!.textContent).toContain('GPS de hace 3 min');
+  });
+
+  it('«llegando» con la distancia de ahora, no la de su último GPS', () => {
+    // A 676 m hace 50 s y llega en 20 s: ya no está a 676 m.
+    const due = row({ next: arrival({ arrivalAt: NOW + 20_000, gps: { alongM: 676, positionAt: NOW - 50_000, bearing: 90, timed: true } }), later: [] });
+    const el = due.querySelector('[data-by-gps]')!;
+    expect(due.querySelector('[title^="En vivo: la estima el visor"]')!.textContent).toBe('llegando, en vivo, según su GPS');
+    expect(el.textContent).toContain('a unos 190 m por el recorrido');
+    expect(el.textContent).not.toContain('676 m');
+    cleanup();
+    const there = row({ next: arrival({ arrivalAt: NOW - 10_000, gps: { alongM: 300, positionAt: NOW - 60_000, bearing: 90, timed: true } }), later: [] });
+    expect(there.querySelector('[data-by-gps]')!.textContent).toContain('a menos de 50 m por el recorrido');
   });
 
   it('tras la próxima de la lista, en «luego» va con sus minutos o con su distancia', () => {
