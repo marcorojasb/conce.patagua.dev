@@ -257,7 +257,8 @@ describe('worker/velocidad', () => {
       since: '2026-12-10T10:06:00.000Z',
       detectedAt: '2026-12-10T10:30:00.000Z',
       endedAt: null,
-      repeats: ['2026-12-08T10:45:00.000Z', '2026-12-09T10:30:00.000Z', 'ayer', '2026-12-10T11:00:00.000Z', '2026-12-09T10:30:00.000Z', 7],
+      // La misma hora con otro huso (07:30 de Chile) cuenta una vez: salen en UTC.
+      repeats: ['2026-12-08T10:45:00.000Z', '2026-12-09T10:30:00.000Z', 'ayer', '2026-12-10T11:00:00.000Z', '2026-12-09T07:30:00-03:00', 7],
     };
     const raw = {
       v: 2,

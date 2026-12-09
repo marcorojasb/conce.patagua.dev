@@ -345,16 +345,20 @@ const MAX_PATHS = 6;
 /** Días anteriores en que se repite, como mucho (el recolector mira 7). */
 const MAX_REPEATS = 7;
 
-/** Las horas de los días anteriores en que se repite: antes del tramo, sin repetir, la más reciente primero. */
+/** Las horas de los días anteriores en que se repite: antes del tramo, sin repetir, la más reciente primero (ISO de la hora UTC). */
 function readRepeats(raw: unknown, since: string): string[] {
   if (!Array.isArray(raw)) return [];
   const start = Date.parse(since);
-  const ok = raw.flatMap((r) => {
-    const at = isoOrNull(r);
-    return at && Date.parse(at) < start ? [at] : [];
+  const times = raw.slice(0, MAX_REPEATS * 4).flatMap((r) => {
+    const at = isoOrNull(r) == null ? Number.NaN : Date.parse(r as string);
+    return at < start ? [at] : [];
   });
-  return [...new Set(ok)].sort((a, b) => Date.parse(b) - Date.parse(a)).slice(0, MAX_REPEATS);
+  return [...new Set(times)]
+    .sort((a, b) => b - a)
+    .slice(0, MAX_REPEATS)
+    .map((at) => new Date(at).toISOString());
 }
+
 /** Caracteres de una polilínea codificada (ASCII 63 a 126) y su largo máximo. */
 const POLYLINE = /^[?-~]{4,8000}$/;
 /** Caja holgada del Biobío: un camino que sale de ella no es de aquí. */
