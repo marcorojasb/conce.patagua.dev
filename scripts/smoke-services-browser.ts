@@ -2575,6 +2575,53 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje d
   }),
 );
 
+step('N19 planificador: escribir A y B (esquina y código de paradero) sin mandar lo escrito a ningún lado, e invertirlos', () =>
+  withSession({ url: '/?panel=planificador' }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await visible(planner, 'planner');
+    // Lo escrito se busca en el teléfono: ninguna consulta lo lleva.
+    const leaks: string[] = [];
+    page.on('request', (request) => {
+      const url = decodeURIComponent(request.url()).toLowerCase();
+      if (/barros|arana/.test(url) && !/\/(src|assets|node_modules|@fs|@id)\//.test(url)) leaks.push(request.url());
+    });
+    await planner.locator(DATA.plannerPointSearch('a')).click();
+    const search = page.getByRole('dialog', { name: 'Buscar origen' });
+    await visible(search, 'search dialog for A');
+    await visible(search.getByRole('option', { name: /Mi ubicación/ }), '«Mi ubicación» without typing');
+    await visible(search.getByRole('option', { name: /Elegir en el mapa/ }), '«Elegir en el mapa» without typing');
+    await search.locator(DATA.pointSearchInput).fill('colo colo con barros arana');
+    const corner = search.locator(DATA.pointHit('corner')).first();
+    await visible(corner, 'a corner hit');
+    const cornerText = (await corner.innerText()).replace(/\s+/g, ' ');
+    if (!/Colo Colo esq\. Barros Arana Concepción/.test(cornerText)) fail(`Unexpected first corner: ${cornerText}`);
+    await corner.click();
+    // Con A y sin B, sigue con B.
+    const searchB = page.getByRole('dialog', { name: 'Buscar destino' });
+    await visible(searchB, 'search dialog for B after choosing A');
+    await searchB.locator(DATA.pointSearchInput).fill('37477');
+    const stop = searchB.locator(DATA.pointHit('stop')).first();
+    await visible(stop, 'the stop by its code');
+    if (!(await stop.innerText()).includes('37477')) fail(`The first stop is not 37477: ${await stop.innerText()}`);
+    await stop.click();
+    await gone(searchB, 'the search closes with both points');
+    await waitForUrl(page, (u) => param(u, 'a') != null && param(u, 'b') != null, 'Expected a= and b= in the URL');
+    const url = new URL(page.url());
+    if (/barros|colo/i.test(url.search)) fail(`The typed text went to the URL: ${url.search}`);
+    const rowA = planner.locator('[data-planner-point="a"]');
+    const rowB = planner.locator('[data-planner-point="b"]');
+    await visible(rowA.getByText('Colo Colo esq. Barros Arana, Concepción'), 'A named as the chosen corner');
+    await visible(rowB.getByText(/O.Higgins esq\. Salas/), 'B named as the chosen stop');
+    // Invertir: A y B cambian de lugar, con sus nombres.
+    const [a, b] = [param(url, 'a'), param(url, 'b')];
+    await planner.getByRole('button', { name: 'Invertir origen y destino' }).click();
+    await waitForUrl(page, (u) => param(u, 'a') === b && param(u, 'b') === a, 'Expected A and B swapped in the URL');
+    await visible(rowA.getByText(/O.Higgins esq\. Salas/), 'after swapping, A is the stop');
+    await visible(rowB.getByText('Colo Colo esq. Barros Arana, Concepción'), 'after swapping, B is the corner');
+    if (leaks.length > 0) fail(`The typed text left the browser: ${leaks.join(', ')}`);
+  }),
+);
+
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {
     await visible(page.getByRole('button', { name: /Buscar recorrido|Buscar/ }).first(), 'welcome / search');

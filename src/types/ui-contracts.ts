@@ -560,6 +560,15 @@ export interface PlannerPanelProps {
   onUseMyLocation: (target: 'a' | 'b') => void;
   onCancelPick: () => void;
   onClear: () => void;
+  /**
+   * Un punto escrito (paradero, lugar o esquina) con el nombre que se eligió:
+   * el nombre vive solo en memoria y se muestra mientras el punto no cambie.
+   */
+  onChoosePoint: (target: 'a' | 'b', point: LatLng, label: string) => void;
+  /** Lo que se eligió escribiendo, mientras A o B siguen ahí; null si no. */
+  pointLabels: { a: string | null; b: string | null };
+  /** Invierte A y B (con sus nombres). */
+  onSwap: () => void;
   /** Abre la ficha del recorrido en el sentido del viaje. */
   onSelectRoute: (id: string, dir?: DirectionId) => void;
   /** «Llegadas en vivo en …»: abre la ficha del paradero donde se sube (push). */

@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 21 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 22 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (168 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (176 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -161,6 +161,16 @@ const STATES: State[] = [
       await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
       await page.locator('[data-planner-journey]').first().getByRole('button').first().click();
       await page.locator(DATA.plannerStep).first().waitFor();
+    },
+  },
+  {
+    // Escribir A: lugares, paraderos y esquinas a la vez («Colo Colo con…»).
+    id: 'planificador-buscar',
+    url: '/?panel=planificador',
+    async ready(page) {
+      await page.locator(DATA.plannerPointSearch('a')).first().click();
+      await page.locator(DATA.pointSearchInput).fill('colo colo');
+      await page.locator(DATA.pointHit('corner')).first().waitFor({ timeout: 15_000 });
     },
   },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceReady(/Tarjeta BusApp/) },

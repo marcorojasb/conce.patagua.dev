@@ -106,6 +106,11 @@ export default function Privacidad() {
           página (por ejemplo <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien
           reciba ese enlace lo verá.
         </p>
+        <p>
+          Lo que escribes para buscar el origen o el destino (un paradero, un lugar o una esquina) se busca en tu teléfono, con
+          listas que el visor ya trae: no se manda a ningún servicio ni queda guardado. En la dirección de la página queda solo
+          el punto elegido, no lo que escribiste ni su nombre.
+        </p>
       </Section>
 
       <Section title="A qué servicios de afuera les habla el visor">

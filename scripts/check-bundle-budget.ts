@@ -23,6 +23,10 @@ const budgets: Array<{ pattern: RegExp; maxBytes: number; maxGzipBytes: number; 
   // rodeo (48 letras cada uno, casi no se comprime) y 16.214 cambios a pie.
   // Baja solo al abrir el planificador.
   { pattern: /walk-links.*\.js$/, maxBytes: 240 * KB, maxGzipBytes: 125 * KB, label: 'planner walks' },
+  // Esquinas para escribir A y B (sync:corners): ~18 mil esquinas de 5.800
+  // calles de OSM con su comuna (374 KB, 140 KB gzip). Baja solo cuando
+  // alguien escribe en A o B.
+  { pattern: /street-corners.*\.js$/, maxBytes: 430 * KB, maxGzipBytes: 160 * KB, label: 'planner corners' },
   { pattern: /greenspace.*\.js$/, maxBytes: 1_500 * KB, maxGzipBytes: 230 * KB, label: 'green spaces' },
   // Mapa base vectorial: MapLibre GL 6 (~1.050 KB, 292 KB gzip) y su worker
   // (538 KB, 154 KB gzip), cargados después del mapa (map/basemap-layer.tsx).
