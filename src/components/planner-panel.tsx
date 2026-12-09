@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
+import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
+import { StatusChip } from '@/components/ui/status-chip';
+import { JourneyBar } from '@/components/journey-bar';
 import { StatTile } from '@/components/ui/stat-tile';
 import { LineRowContent } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
@@ -14,8 +17,10 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
-import { URBAN_FARES, formatClp, routeFare } from '@/lib/fares';
+import { formatClp, routeFare, type FareKind } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
+import { barScale, journeyBar, type JourneyBar as Bar } from '@/lib/journey-bar';
+import { JOURNEY_LABEL_TEXT, journeyLabels, sortJourneys, type JourneyLabel, type JourneyOrder } from '@/lib/journey-order';
 import { ACCESS_MAX_M, MAX_RIDES, TRANSFER_MAX_M, type Journey, type JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
@@ -41,6 +46,10 @@ export function PlannerPanel({
   plan,
   searchAll,
   onSearchAllChange,
+  order,
+  onOrderChange,
+  fareKind,
+  onFareKindChange,
   linesOnMap,
   onPick,
   onUseMyLocation,
@@ -59,6 +68,11 @@ export function PlannerPanel({
   const phase = busPaymentPhase(new Date());
   const { journeys, oppositeOnly, notRunning, streets, timed } = plan;
   const unmeasured = journeys.some((journey) => journey.time == null);
+  const rows = useMemo(() => {
+    const sorted = sortJourneys(journeys, order, fareKind);
+    const bars = new Map(sorted.map((journey) => [journey.key, journeyBar(journey)]));
+    return { sorted, bars, scale: barScale([...bars.values()]), labels: journeyLabels(journeys, fareKind) };
+  }, [journeys, order, fareKind]);
   const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
     <div className="min-w-0 space-y-3">
@@ -105,11 +119,24 @@ export function PlannerPanel({
               onSearchAllChange={onSearchAllChange}
             />
             {journeys.length > 0 && (
-              <List lines className="-mt-1">
-                {journeys.map((journey) => (
+              <JourneyControls
+                sortable={journeys.length > 1}
+                order={order}
+                onOrderChange={onOrderChange}
+                fareKind={fareKind}
+                onFareKindChange={onFareKindChange}
+              />
+            )}
+            {journeys.length > 0 && (
+              <List lines>
+                {rows.sorted.map((journey) => (
                   <JourneyRow
                     key={journey.key}
                     journey={journey}
+                    bar={rows.bars.get(journey.key) ?? null}
+                    scale={rows.scale}
+                    labels={rows.labels.get(journey.key) ?? []}
+                    fareKind={fareKind}
                     phase={phase}
                     streets={streets}
                     open={openTrip === journey.key}
@@ -122,20 +149,20 @@ export function PlannerPanel({
             )}
             {timed && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-times-note>
-                Del más rápido al más lento. Minutos a esta hora: a pie {streets ? 'por calles' : 'estimado en línea recta'}, la espera media en el paradero y lo
-                que tardaron las micros según el GPS en los últimos 21 días; el rango llega hasta un día lento. Con varias líneas en un tramo, la espera es
-                hasta la primera que pase. El Biotrén y la 201, según su horario.
+                Minutos a esta hora: a pie {streets ? 'por calles' : 'estimado en línea recta'}, la espera media en el paradero y lo que tardaron las micros
+                según el GPS en los últimos 21 días; el rango llega hasta un día lento. Con varias líneas en un tramo, la espera es hasta la primera que pase. El
+                Biotrén y la 201, según su horario. La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con
+                borde discontinuo, lo que suma un día lento.
               </p>
             )}
             {unmeasured && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-unmeasured-note>
-                «Sin medición»: van en micros que el GPS no sigue (la 302 y la 304) o que casi no midió a esta hora. Quedan al final y sin minutos.
+                «Sin medición»: van en micros que el GPS no sigue (la 302 y la 304) o que casi no midió a esta hora. No tienen minutos y, por tiempo, van al final.
               </p>
             )}
-            {journeys.length > 0 && (
-              <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
-                Pasaje adulto. En las urbanas, estudiante con TNE {formatClp(URBAN_FARES.student.amount)} y persona mayor con su tarjeta{' '}
-                {formatClp(URBAN_FARES.senior.amount)}. Sin transbordo entre micros: si combinas, pagas cada una. L2 con L1 del Biotrén es un solo pasaje.
+            {journeys.some((journey) => journey.legs.length > 1) && (
+              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-fare-note>
+                Sin transbordo entre micros: si combinas, pagas cada una. L2 con L1 del Biotrén es un solo pasaje.
               </p>
             )}
             {/* Los que pasan en el otro sentido no sirven: van al final, después de los que sí. */}
@@ -196,9 +223,10 @@ function useRevealResults(pairKey: string | null) {
   return ref;
 }
 
-/** Metros a pie redondeados a 10: son por calles (o estimados), no de precisión de metro. */
+/** Metros a pie redondeados a 10 (son por calles o estimados, no de precisión de metro); desde 1 km, «1,4 km». */
 function walkMeters(meters: number): string {
-  return `${Math.round(meters / 10) * 10} m`;
+  const rounded = Math.round(meters / 10) * 10;
+  return rounded < 1000 ? `${rounded} m` : formatKm(rounded / 1000);
 }
 
 /**
@@ -237,18 +265,19 @@ function rideNoun(time: TripTime): string {
 }
 
 /**
- * Lo que suma el total, corto para la fila (el total con «min» va al lado):
- * «9 min a pie · espera ~4 · micro 34». Cada parte no se corta: la fila parte
- * entre partes.
+ * Lo de debajo de la barra, en su mismo orden: «620 m a pie · espera ~4 ·
+ * micro 34» (el total con «min» va arriba a la derecha). Sin medición, los
+ * metros y las paradas. Cada parte no se corta: la fila parte entre partes.
  */
-function TimeParts({ time }: { time: TripTime }) {
+function factParts(journey: Journey): string[] {
+  const walk = journey.walkMeters < 15 ? 'sin caminar' : `${walkMeters(journey.walkMeters)} a pie`;
+  const { time } = journey;
+  if (!time) {
+    const stops = journey.legs.reduce((sum, leg) => sum + leg.trip.stopsBetween, 0);
+    return [walk, stops === 1 ? '1 parada' : `${stops} paradas`];
+  }
   const waits = time.legs.length > 1 ? 'esperas' : 'espera';
-  const parts = [
-    `${time.walkMin} min a pie`,
-    time.waitMin == null ? `${waits} sin medir` : `${waits} ~${time.waitMin}`,
-    `${rideNoun(time)} ${time.rideMin}`,
-  ];
-  return <Parts parts={parts} />;
+  return [walk, time.waitMin == null ? `${waits} sin medir` : `${waits} ~${time.waitMin}`, `${rideNoun(time)} ${time.rideMin}`];
 }
 
 /** Partes separadas por «·» que no se cortan por dentro: la fila parte después del «·». */
@@ -332,26 +361,10 @@ function changesText(journey: Journey): string {
   return `cambia en ${places.join(' y en ')}`;
 }
 
-/** «sube a 40 m de A · baja a 0 m de B · 12 paradas» (un tramo) o lo mismo con dónde cambia. */
-function journeySummary(journey: Journey): string {
-  const first = journey.legs[0].trip;
-  const last = journey.legs[journey.legs.length - 1].trip;
-  const ends = `sube a ${walkMeters(first.boardMeters)} de A · baja a ${walkMeters(last.alightMeters)} de B`;
-  if (journey.legs.length === 1) return `${ends} · ${first.stopsBetween === 1 ? '1 parada' : `${first.stopsBetween} paradas`}`;
-  const walks = journey.transfers.filter((meters) => meters >= 15);
-  const walked = walks.length > 0 ? `, ${walks.map(walkMeters).join(' y ')} a pie` : '';
-  return `${changesText(journey)}${walked} · ${ends}`;
-}
-
-/** El total adulto del viaje, si se sabe cada pasaje. */
-function adultTotal(journey: Journey): number | null {
-  return journey.fare.total.adult;
-}
-
 /** Lo de la derecha de la fila: el total arriba y el pasaje debajo, se comparan los dos de una mirada. */
-function RowTotals({ journey }: { journey: Journey }) {
+function RowTotals({ journey, fareKind }: { journey: Journey; fareKind: FareKind }) {
   const { time } = journey;
-  const fare = adultTotal(journey);
+  const fare = journey.fare.total[fareKind];
   return (
     <span className="flex shrink-0 flex-col items-end">
       {time ? (
@@ -372,6 +385,28 @@ function RowTotals({ journey }: { journey: Journey }) {
   );
 }
 
+/**
+ * El piso de abajo de una opción, a todo el ancho: la barra de tiempo (en la
+ * escala de la lista) y, debajo, las etiquetas y lo que suma el total.
+ */
+function JourneyFacts({ journey, bar, scale, labels }: { journey: Journey; bar: Bar | null; scale: number; labels: readonly JourneyLabel[] }) {
+  return (
+    <span className="col-span-full mt-1.5 flex min-w-0 flex-col gap-1.5">
+      {bar && <JourneyBar journey={journey} bar={bar} scale={scale} />}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-detalle leading-snug text-muted-foreground">
+        {labels.map((label) => (
+          <span key={label} className="inline-flex" data-planner-label={label}>
+            <StatusChip tone="muted">{JOURNEY_LABEL_TEXT[label]}</StatusChip>
+          </span>
+        ))}
+        <span className="min-w-0">
+          <Parts parts={factParts(journey)} />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 function Chevron({ open, className }: { open: boolean; className?: string }) {
   return (
     <ChevronDown
@@ -382,15 +417,21 @@ function Chevron({ open, className }: { open: boolean; className?: string }) {
 }
 
 const ROW_BUTTON =
-  '-mx-2 min-h-11 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
+  '-mx-2 min-h-11 rounded-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
 
 /**
- * Una forma de ir. Con una sola micro, la fila de línea de siempre (insignia,
- * «a destino», minutos y pasaje); con cambios, las insignias en orden con
- * dónde se cambia. Toda la fila abre el pase.
+ * Una forma de ir, en dos pisos. Arriba, con una sola micro, la fila de línea
+ * de siempre (insignia, «a destino» y las que hacen lo mismo); con cambios,
+ * las insignias en orden y dónde se cambia; a la derecha, el total y el
+ * pasaje. Abajo, a todo el ancho, la barra de tiempo, las etiquetas («Llega
+ * antes»…) y lo que suma el total. Toda la fila abre el pase.
  */
 function JourneyRow({
   journey,
+  bar,
+  scale,
+  labels,
+  fareKind,
   phase,
   streets,
   open,
@@ -399,6 +440,11 @@ function JourneyRow({
   onSelectStop,
 }: {
   journey: Journey;
+  bar: Bar | null;
+  /** Minutos que ocupan todo el ancho de la barra: los de la opción más larga. */
+  scale: number;
+  labels: readonly JourneyLabel[];
+  fareKind: FareKind;
   phase: BusPaymentPhase;
   /** Metros a pie por calles (o estimados en línea recta). */
   streets: boolean;
@@ -408,10 +454,19 @@ function JourneyRow({
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
   const passId = useId();
-  const { legs, time } = journey;
+  const { legs } = journey;
   const pass = open && (
-    <JourneyPass id={passId} journey={journey} phase={phase} streets={streets} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+    <JourneyPass
+      id={passId}
+      journey={journey}
+      fareKind={fareKind}
+      phase={phase}
+      streets={streets}
+      onSelectRoute={onSelectRoute}
+      onSelectStop={onSelectStop}
+    />
   );
+  const facts = <JourneyFacts journey={journey} bar={bar} scale={scale} labels={labels} />;
   if (legs.length === 1) {
     const [{ trip, also }] = legs;
     const { route } = trip;
@@ -435,20 +490,15 @@ function JourneyRow({
             color={route.color}
             destination={trip.destination}
             livery={routeLiveryName(route)}
-            detail={
-              <span className="min-w-0">
-                <Pictogram kind={routeMode(route)} className="mr-1 inline size-3 align-[-1px]" />
-                {time ? <TimeParts time={time} /> : journeySummary(journey)}
-                {others && <span className="block">{others}</span>}
-              </span>
-            }
+            detail={others}
             trailing={
               <>
-                <RowTotals journey={journey} />
+                <RowTotals journey={journey} fareKind={fareKind} />
                 <Chevron open={open} />
               </>
             }
           />
+          {facts}
         </button>
         {pass && <div className="col-span-full">{pass}</div>}
       </li>
@@ -461,35 +511,98 @@ function JourneyRow({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={open ? passId : undefined}
-        className={cn(ROW_BUTTON, 'flex w-[calc(100%+1rem)] items-start gap-2')}
+        className={cn(ROW_BUTTON, 'flex w-[calc(100%+1rem)] flex-col')}
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {/* La flecha va pegada a la insignia que sigue: al partir de renglón no queda colgando al final. */}
-            {legs.map(({ trip }, i) => (
-              <span key={`${trip.route.id}-${i}`} className="inline-flex items-center gap-1.5">
-                {i > 0 && <ArrowRight aria-label="y luego" className="size-3.5 shrink-0 text-muted-foreground" />}
-                <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} livery={routeLiveryName(trip.route)} />
-              </span>
-            ))}
+        <span className="flex w-full items-start gap-2">
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {/* La flecha va pegada a la insignia que sigue: al partir de renglón no queda colgando al final. */}
+              {legs.map(({ trip }, i) => (
+                <span key={`${trip.route.id}-${i}`} className="inline-flex items-center gap-1.5">
+                  {i > 0 && <ArrowRight aria-label="y luego" className="size-3.5 shrink-0 text-muted-foreground" />}
+                  <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} livery={routeLiveryName(trip.route)} />
+                </span>
+              ))}
+            </span>
+            <span className="text-detalle leading-snug text-muted-foreground">{changesText(journey)}</span>
           </span>
-          <span className="text-detalle leading-snug text-muted-foreground">
-            {time ? (
-              <>
-                {changesText(journey)} · <TimeParts time={time} />
-              </>
-            ) : (
-              journeySummary(journey)
-            )}
+          <span className="flex shrink-0 items-center gap-2">
+            <RowTotals journey={journey} fareKind={fareKind} />
+            <Chevron open={open} />
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-2 self-center">
-          <RowTotals journey={journey} />
-          <Chevron open={open} />
-        </span>
+        {facts}
       </button>
       {pass}
     </li>
+  );
+}
+
+const ORDER_OPTIONS: readonly SegmentedOption<JourneyOrder>[] = [
+  { value: 'tiempo', label: 'Tiempo' },
+  { value: 'a-pie', label: 'A pie' },
+  { value: 'pasaje', label: 'Precio' },
+  { value: 'cambios', label: 'Cambios' },
+];
+
+const KIND_OPTIONS: readonly SegmentedOption<FareKind>[] = [
+  { value: 'adult', label: 'Adulto' },
+  { value: 'student', label: 'Estudiante', name: 'Estudiante (TNE)' },
+  { value: 'senior', label: 'Persona mayor' },
+];
+
+/** «adulto», «estudiante con TNE», «persona mayor»: para quién es un monto. */
+const KIND_NOUN: Readonly<Record<FareKind, string>> = {
+  adult: 'adulto',
+  student: 'estudiante con TNE',
+  senior: 'persona mayor',
+};
+
+/**
+ * Cómo se ordena la lista y para qué pasajero son los pasajes. Con el ancho
+ * de un teléfono chico, cada rótulo va arriba de su selector.
+ */
+function JourneyControls({
+  sortable,
+  order,
+  onOrderChange,
+  fareKind,
+  onFareKindChange,
+}: {
+  /** Con una sola opción no hay nada que ordenar. */
+  sortable: boolean;
+  order: JourneyOrder;
+  onOrderChange: (order: JourneyOrder) => void;
+  fareKind: FareKind;
+  onFareKindChange: (kind: FareKind) => void;
+}) {
+  return (
+    <div
+      className="mb-1 grid gap-x-2 gap-y-1 border-b pb-2 min-[360px]:grid-cols-[auto_minmax(0,1fr)] min-[360px]:items-center"
+      data-planner-controls
+    >
+      {sortable && (
+        <>
+          <span aria-hidden className="text-nota text-muted-foreground">
+            Ordenar
+          </span>
+          <SegmentedControl label="Ordenar por" variant="radio" size="sm" value={order} options={ORDER_OPTIONS} onChange={onOrderChange} />
+        </>
+      )}
+      <span aria-hidden className="text-nota text-muted-foreground">
+        Pasaje
+      </span>
+      {/* «Persona mayor» no cabe en un tercio del riel en un teléfono chico: cada opción mide lo que su texto. */}
+      <SegmentedControl
+        label="Pasaje de"
+        variant="radio"
+        size="sm"
+        fit="content"
+        value={fareKind}
+        options={KIND_OPTIONS}
+        onChange={onFareKindChange}
+      />
+    </div>
   );
 }
 
@@ -504,6 +617,7 @@ const ORDINALS = ['Primera', 'Segunda', 'Tercera'];
 function JourneyPass({
   id,
   journey,
+  fareKind,
   phase,
   streets,
   onSelectRoute,
@@ -511,6 +625,7 @@ function JourneyPass({
 }: {
   id: string;
   journey: Journey;
+  fareKind: FareKind;
   phase: BusPaymentPhase;
   streets: boolean;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
@@ -581,7 +696,7 @@ function JourneyPass({
           {last.trip.alight.name}
           <span className="block text-detalle text-muted-foreground">{walkDetail(last.trip.alightMeters, streets, 'B')}</span>
         </PassRow>
-        <FareRow journey={journey} phase={phase} />
+        <FareRow journey={journey} fareKind={fareKind} phase={phase} />
       </dl>
       <div className="flex flex-wrap gap-2">
         {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
@@ -635,14 +750,12 @@ function JourneyPass({
 
 const stopKind = (route: Route) => (route.type === 'biotren' ? 'biotren' : 'paradero');
 
-/** «Estudiante $180 · persona mayor $280», con lo publicado para ese pasaje. */
-function reducedFares(amounts: FareAmounts): string | null {
-  const parts = [
-    amounts.student != null ? `estudiante ${formatClp(amounts.student)}` : null,
-    amounts.senior != null ? `persona mayor ${formatClp(amounts.senior)}` : null,
-  ].filter((part) => part != null);
-  const text = parts.join(' · ');
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
+/** «Adulto $580 · persona mayor $290»: los montos de los otros pasajeros, con lo publicado para ese pasaje. */
+function otherFares(amounts: FareAmounts, kind: FareKind): string | null {
+  const text = KIND_OPTIONS.filter((option) => option.value !== kind && amounts[option.value] != null)
+    .map((option) => `${KIND_NOUN[option.value]} ${formatClp(amounts[option.value] as number)}`)
+    .join(' · ');
+  return text ? capitalize(text) : null;
 }
 
 /** Con qué se paga un pasaje: «la 41C», «la L1», «L2 y L1» (un solo pasaje en el Biotrén). */
@@ -661,64 +774,82 @@ function byStretch(part: TripFarePart, journey: Journey, phase: BusPaymentPhase)
 
 /**
  * Un pasaje de una combinación: «$580 en la 41C»; sin monto, «según el tramo
- * en la 302» o «tarifa propia en la 2101» (la ficha de la línea dice por qué).
+ * en la 302», «tarifa propia en la 2101» (la ficha de la línea dice por qué)
+ * o, si solo falta el de ese pasajero, «sin monto publicado para estudiante
+ * con TNE en la 2101».
  */
-function partFare(journey: Journey, part: TripFarePart, phase: BusPaymentPhase, first: boolean): string {
+function partFare(journey: Journey, part: TripFarePart, kind: FareKind, phase: BusPaymentPhase, first: boolean): string {
   const where = partLines(journey, part);
-  const adult = part.amounts.adult;
+  const amount = part.amounts[kind];
   const text =
-    adult != null
-      ? `${formatClp(adult)} en ${where}`
-      : byStretch(part, journey, phase)
-        ? `según el tramo en ${where}`
-        : `tarifa propia en ${where}`;
-  return first ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+    amount != null
+      ? `${formatClp(amount)} en ${where}`
+      : part.amounts.adult != null
+        ? `sin monto publicado para ${KIND_NOUN[kind]} en ${where}`
+        : byStretch(part, journey, phase)
+          ? `según el tramo en ${where}`
+          : `tarifa propia en ${where}`;
+  return first ? capitalize(text) : text;
 }
 
 /**
- * Los pasajes: con uno solo, el monto y los reducidos (o lo que diga la ficha
- * si no tiene monto único); con varios, cada uno con su línea y el total.
+ * Los pasajes del pasajero elegido: con uno solo, el monto y los de los
+ * otros pasajeros (o lo que diga la ficha si no tiene monto único); con
+ * varios, cada uno con su línea y el total.
  */
-function FareRow({ journey, phase }: { journey: Journey; phase: BusPaymentPhase }) {
+function FareRow({ journey, fareKind, phase }: { journey: Journey; fareKind: FareKind; phase: BusPaymentPhase }) {
   const { parts, total } = journey.fare;
   const integrated = parts.some((part) => part.legs.length > 1);
   if (parts.length === 1) {
     const [part] = parts;
     const route = journey.legs[part.legs[0]].trip.route;
-    const adult = part.amounts.adult;
+    const amount = part.amounts[fareKind];
     const fare = routeFare(route, phase);
-    const reduced = adult != null ? reducedFares(part.amounts) : null;
+    const others = part.amounts.adult != null ? otherFares(part.amounts, fareKind) : null;
     return (
       <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-        {adult != null ? (
-          <>
-            {formatClp(adult)} <span className="text-muted-foreground">CLP adulto{route.type === 'biotren' ? ', este tramo' : ''}</span>
-          </>
-        ) : part.system === 'tome' ? (
-          <>
-            Según el tramo <span className="text-muted-foreground">sin monto publicado si no llega a Tomé</span>
-          </>
-        ) : (
-          <>
-            {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
-          </>
-        )}
-        {reduced && <span className="block text-detalle text-muted-foreground">{reduced}</span>}
+        <span data-planner-pass-fare>
+          {amount != null ? (
+            <>
+              {formatClp(amount)}{' '}
+              <span className="text-muted-foreground">
+                CLP {KIND_NOUN[fareKind]}
+                {route.type === 'biotren' ? ', este tramo' : ''}
+              </span>
+            </>
+          ) : part.amounts.adult != null ? (
+            <>
+              Sin monto publicado <span className="text-muted-foreground">para {KIND_NOUN[fareKind]}</span>
+            </>
+          ) : part.system === 'tome' ? (
+            <>
+              Según el tramo <span className="text-muted-foreground">sin monto publicado si no llega a Tomé</span>
+            </>
+          ) : (
+            <>
+              {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
+            </>
+          )}
+        </span>
+        {others && <span className="block text-detalle text-muted-foreground">{others}</span>}
         {integrated && <span className="block text-detalle text-muted-foreground">L2 con L1, un solo pasaje</span>}
       </PassRow>
     );
   }
   const count = `${ridesWord(parts.length)} pasajes, sin transbordo`;
+  const sum = total[fareKind];
   return (
     <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-      {parts.map((part, i) => (
-        <Fragment key={part.legs.join('-')}>
-          {i > 0 && ' + '}
-          {partFare(journey, part, phase, i === 0)}
-        </Fragment>
-      ))}
+      <span data-planner-pass-fare>
+        {parts.map((part, i) => (
+          <Fragment key={part.legs.join('-')}>
+            {i > 0 && ' + '}
+            {partFare(journey, part, fareKind, phase, i === 0)}
+          </Fragment>
+        ))}
+      </span>
       <span className="block text-detalle text-muted-foreground">
-        {total.adult != null ? `${formatClp(total.adult)} en total: ${count}` : count}
+        {sum != null ? `${formatClp(sum)} en total: ${count}` : count}
         {integrated && ' (L2 con L1, uno solo)'}
       </span>
     </PassRow>

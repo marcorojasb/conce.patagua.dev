@@ -99,6 +99,11 @@ export const DATA = {
   plannerTransfer: '[data-planner-transfer]',
   plannerTimesNote: '[data-planner-times-note]',
   plannerOpposite: '[data-planner-opposite]',
+  /** Barra de tiempo, pasaje de la fila, etiquetas («Llega antes»…) y pasaje del pase. */
+  plannerBar: '[data-planner-bar]',
+  plannerFare: '[data-planner-fare]',
+  plannerLabel: '[data-planner-label]',
+  plannerPassFare: '[data-planner-pass-fare]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',
