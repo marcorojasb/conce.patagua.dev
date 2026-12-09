@@ -57,6 +57,32 @@ export interface LegTime {
   quality: 'linea' | 'par' | 'respaldo';
   /** La espera salió de otra franja (en la de ahora no hay intervalos medidos). */
   waitOtherBand: boolean;
+  /**
+   * Con «Ahora»: segundos que el taco de hoy (la velocidad de la última hora)
+   * suma a `rideS` contra lo típico de la franja (negativo si hoy va más
+   * rápido); sin el dato, ausente. `rideS` y `slowS` ya lo traen.
+   */
+  todayDeltaS?: number;
+  /** Con «Ahora» y la micro anunciada en vivo: la espera de un día lento (si llega tarde), en segundos. */
+  slowWaitS?: number;
+  /** Con «Ahora»: la micro que se alcanza según las llegadas en vivo (`waitS` ya es hasta ella). */
+  live?: LiveWait;
+}
+
+/** La micro anunciada en vivo en la subida que se alcanza, con el error medido de la app (src/lib/journey-live.ts). */
+export interface LiveWait {
+  /** Código del sentido de la línea, como su insignia («30Q»; una de las juntas). */
+  code: string;
+  /** Minutos que anuncia la app al consultar. */
+  announcedMin: number;
+  /** Cuándo pasaría, corregido por el atraso típico de la app (ms Unix). */
+  passAt: number;
+  /** Minutos que faltan para que pase, al calcular. */
+  passInMin: number;
+  /** Error típico de la app a ese plazo (mediana del error absoluto), en minutos. */
+  typicalErrorMin: number;
+  /** Cuándo se consultó (ms Unix). */
+  fetchedAt: number;
 }
 
 export interface TripTime {
@@ -89,6 +115,9 @@ export interface PatternTimes {
   waitOtherBand: boolean;
   /** Un día lento: p80/mediana de los tramos. */
   slowRatio: number;
+  /** Con el taco de hoy (src/lib/today-traffic.ts): los segundos típicos de la franja y los tramos con velocidad de la última hora, acumulados. */
+  typical?: Float64Array;
+  today?: Uint16Array;
 }
 
 const gtfsCode = (stopId: string) => stopId.replace(/^gtfs-stop-/, '');
@@ -242,6 +271,8 @@ export function tripTimeOf(legs: LegTime[], walkMin: number): TripTime {
   const rideS = legs.reduce((a, leg) => a + leg.rideS, 0);
   const slowS = legs.reduce((a, leg) => a + leg.slowS, 0);
   const known = legs.reduce((a, leg) => a + (leg.waitS ?? 0), 0);
+  // Una micro anunciada en vivo puede llegar tarde: un día lento espera más.
+  const late = legs.reduce((a, leg) => a + (leg.waitS != null && leg.slowWaitS != null ? Math.max(0, leg.slowWaitS - leg.waitS) : 0), 0);
   const total = (seconds: number) => Math.round(walkMin + (seconds + known) / 60);
   const unknown = waits.filter((w) => w == null).length;
   return {
@@ -250,7 +281,7 @@ export function tripTimeOf(legs: LegTime[], walkMin: number): TripTime {
     rideMin: Math.max(1, Math.round(rideS / 60)),
     slowRideMin: Math.max(1, Math.round(slowS / 60)),
     totalMin: total(rideS),
-    slowTotalMin: total(slowS),
+    slowTotalMin: total(slowS + late),
     rankMin: total(rideS) + unknown * UNKNOWN_WAIT_MIN,
     legs,
   };

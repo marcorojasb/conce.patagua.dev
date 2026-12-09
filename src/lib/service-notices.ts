@@ -3,6 +3,7 @@
 
 import { SERVICE_NOTICES, type ServiceDetour, type ServiceNotice } from '@/data/service-notices';
 import { chileClock, chileDate } from '@/lib/chile-time';
+import type { SkippedStops } from '@/lib/journeys';
 import { visorServiceNames } from '@/realtime/live-arrivals';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -86,4 +87,27 @@ export function stopDetours(stopId: string, now: number, notices: readonly Servi
     }
   }
   return matches;
+}
+
+/**
+ * Para el planificador con «Ahora»: los paraderos por donde hoy no pasa cada
+ * sentido, según los avisos de desvío que rigen ahora (de `start` a `end`).
+ */
+export function noticeSkippedStops(routes: readonly Route[], now: number, notices: readonly ServiceNotice[] = SERVICE_NOTICES): SkippedStops[] {
+  const detours = notices
+    .filter((notice) => Date.parse(notice.start) <= now && now < Date.parse(notice.end))
+    .flatMap((notice) => notice.detours)
+    .filter((detour) => detour.skippedStops.length > 0);
+  if (detours.length === 0) return [];
+  const found: SkippedStops[] = [];
+  for (const route of routes) {
+    for (const direction of route.directions ?? []) {
+      const names = visorServiceNames(route.code, direction);
+      const stops = detours
+        .filter((detour) => names.some((name) => detour.lines.includes(name)))
+        .flatMap((detour) => detour.skippedStops.map((id) => id.replace(/^gtfs-stop-/, '')));
+      if (stops.length > 0) found.push({ route: route.code, directionId: direction.directionId, stops });
+    }
+  }
+  return found;
 }

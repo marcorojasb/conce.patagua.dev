@@ -111,6 +111,10 @@ export default function Privacidad() {
           listas que el visor ya trae: no se manda a ningún servicio ni queda guardado. En la dirección de la página queda solo
           el punto elegido, no lo que escribiste ni su nombre.
         </p>
+        <p>
+          Con «Ahora», el planificador pide por el servidor del visor las llegadas en vivo de hasta tres paraderos donde se
+          sube, como cuando abres la ficha de un paradero: va solo el código del paradero, no A ni B.
+        </p>
       </Section>
 
       <Section title="A qué servicios de afuera les habla el visor">

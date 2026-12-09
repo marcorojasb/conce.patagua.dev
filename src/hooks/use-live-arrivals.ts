@@ -158,3 +158,12 @@ export function useLiveArrivals(stopCode: string | null): LiveArrivalsSnapshot {
 
   return current.stopCode === stopCode ? current : IDLE;
 }
+
+/**
+ * Lo que ya trae la consulta en curso (el paradero de la ficha, la isla o
+ * Cerca de ti), sin pedir otro: el planificador lo usa en vez de consultar ese
+ * mismo paradero otra vez.
+ */
+export function useCurrentLiveArrivals(): LiveArrivalsSnapshot {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}

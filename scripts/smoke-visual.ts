@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 23 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 24 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (184 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (192 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -174,6 +174,19 @@ const STATES: State[] = [
       await page.locator(DATA.plannerWhenTime).fill('09:00');
       await page.locator('[data-planner-journey]').first().getByText(/sal a las/).waitFor();
       await page.locator(DATA.plannerWhen).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // «Ahora» en vivo: la 30Q anunciada a 4 min en la primera opción, con su pase abierto.
+    id: 'planificador-en-vivo',
+    url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989',
+    options: { travelTimes: 'fixtures', live: 'withBuses' },
+    async ready(page) {
+      const row = page.locator('[data-planner-journey]').filter({ has: page.locator(DATA.plannerLive) }).first();
+      await row.waitFor({ timeout: 15_000 });
+      await row.locator('button').first().click();
+      await page.locator(DATA.plannerPassLive).first().waitFor();
+      await row.scrollIntoViewIfNeeded();
     },
   },
   {

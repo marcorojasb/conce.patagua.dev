@@ -9,7 +9,10 @@
 // elegidos. «Salir a las» y «Llegar a las» (src/lib/journey-when.ts) buscan a
 // esa hora, solo en memoria. Con «Ahora» se recalculan al cambiar la hora
 // (franja del GPS) y, si alguna opción va en tren o en la 201, cada minuto
-// (su espera es hasta la próxima salida).
+// (su espera es hasta la próxima salida). Con «Ahora» entra además lo de hoy:
+// el taco de la última hora (/api/speeds), los paraderos saltados (desvíos del
+// GPS y avisos vigentes) y las llegadas en vivo de las primeras opciones
+// (src/lib/journey-live.ts), que mueven las esperas cada minuto.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
@@ -25,11 +28,16 @@ import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import type { FareKind } from '@/lib/fares';
 import type { JourneyOrder } from '@/lib/journey-order';
 import { journeyGeometry } from '@/lib/journey-geometry';
+import { applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
 import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
-import type { Journey } from '@/lib/journeys';
+import type { Journey, JourneyLive } from '@/lib/journeys';
+import { noticeSkippedStops } from '@/lib/service-notices';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
+import { useGpsDetourItems } from '@/realtime/gps-detours';
+import { usePlannerArrivals } from '@/realtime/planner-arrivals';
+import { useBusSpeeds } from '@/realtime/segment-speeds';
 import { travelDayType, useTravelTimes } from '@/realtime/travel-times';
 import type { Route } from '@/types/transport';
 import type { DirectionId, LatLng, Overlay, PlannerPanelProps } from '@/types/ui-contracts';
@@ -167,15 +175,32 @@ export function usePlannerState({
     if (searchAll) return [...ROUTES];
     return networkIds.flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   }, [searchAll, networkIds, routesVersion]);
-  const planned = useMemo<WhenPlan>(() => {
+  // Lo de hoy, solo con «Ahora»: el taco de la última hora y los paraderos saltados.
+  const speeds = useBusSpeeds(ready && live);
+  const gpsDetours = useGpsDetourItems();
+  const today = useMemo<JourneyLive | null>(() => {
+    if (!live) return null;
+    void tick;
+    return { speeds, detours: [...gpsDetours, ...noticeSkippedStops(pool, Date.now())] };
+  }, [live, speeds, gpsDetours, pool, tick]);
+  const searched = useMemo<WhenPlan>(() => {
     // `tick` decide cuándo se recalcula con «Ahora»; la hora es la de ese momento.
     void tick;
     if (!a || !b || !ready) {
-      const empty = { journeys: [], oppositeOnly: [], notRunning: [], streets: walk.streets, timed: false };
+      const empty = { journeys: [], oppositeOnly: [], notRunning: [], skipping: [], streets: walk.streets, timed: false };
       return { plan: empty, start: new Date(), clocks: new Map() };
     }
-    return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel }, when, Date.now());
-  }, [a, b, ready, pool, walk, travel, tick, when]);
+    return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, live: today }, when, Date.now());
+  }, [a, b, ready, pool, walk, travel, tick, when, today]);
+  // Las llegadas en vivo de los paraderos de subida de las primeras opciones (los de la búsqueda, no los de
+  // después de corregir: así una ronda no lleva a otra), y la espera hasta la micro que se alcanza, cada minuto.
+  const liveStops = useMemo(() => (live ? liveStopsFor(searched.plan.journeys) : []), [live, searched]);
+  const arrivals = usePlannerArrivals(liveStops);
+  const liveTick = usePlanTick(ready && live && arrivals.size > 0, true);
+  const planned = useMemo<WhenPlan>(() => {
+    void liveTick;
+    return live ? applyLiveArrivals(searched, arrivals, Date.now()) : searched;
+  }, [live, searched, arrivals, liveTick]);
   const { plan } = planned;
   const scheduled = live && plan.journeys.some((journey) => journey.legs.some((leg) => leg.time.source === 'horario'));
   useEffect(() => setEveryMinute(scheduled), [scheduled]);

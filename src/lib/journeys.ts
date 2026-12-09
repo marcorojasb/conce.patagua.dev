@@ -25,6 +25,11 @@
 // - Una micro solo se toma si a esa hora corre (sus `serviceSpans`, como
 //   «Operando ahora»): la búsqueda puede ser para otra hora u otro día
 //   (src/lib/journey-when.ts). Las que van de A a B pero no corren se dicen.
+// - Con «Ahora» (`live`): los tramos de la franja de ahora llevan el taco de
+//   hoy (src/lib/today-traffic.ts) y no se sube ni se baja en un paradero que
+//   el GPS ve que esa línea se está saltando hoy (/api/detours) o que un aviso
+//   de desvío vigente dice que no pasa. Las que irían
+//   directo pero se saltan el paradero se dicen.
 //
 // Todo corre en el navegador: A y B no salen a ningún servicio.
 
@@ -42,6 +47,7 @@ import {
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { isRouteOperatingAt, isRouteOperatingAtClock } from '@/lib/operating-hours';
 import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
+import { freshSpeeds, todayPatternTimes } from '@/lib/today-traffic';
 import {
   FARE_INTEGRATIONS,
   FARE_SYSTEMS,
@@ -67,6 +73,7 @@ import {
   type ScheduledRun,
   type TripTime,
 } from '@/lib/trip-times';
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import type { TravelTimes } from '@/realtime/travel-times';
 import type { LatLngTuple, Route, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
@@ -158,10 +165,29 @@ export interface JourneyPlan {
    * B pero no salen en las próximas MAX_SCHEDULE_WAIT_MIN (de noche, un festivo).
    */
   notRunning: Route[];
+  /** Con «Ahora»: las que van de A a B sin cambiar pero hoy se saltan ese paradero, según el GPS (y no salen en ninguna opción). */
+  skipping: Route[];
   /** true si los metros a pie son por calles. */
   streets: boolean;
   /** Alguna opción tiene minutos. */
   timed: boolean;
+}
+
+/** Paraderos por donde un sentido de una línea hoy no pasa (como los manda /api/detours). */
+export interface SkippedStops {
+  /** Código de la línea («14ZU»). */
+  route: string;
+  directionId: 0 | 1;
+  /** stop_id del GTFS, sin el prefijo del visor. */
+  stops: readonly string[];
+}
+
+/** Lo de hoy que solo vale con «Ahora». */
+export interface JourneyLive {
+  /** Velocidad de la última hora (/api/speeds): el taco de hoy. */
+  speeds: BusSpeeds | null;
+  /** Paraderos que una línea se está saltando hoy: los que ve el GPS (/api/detours) y los de un aviso de desvío vigente. */
+  detours: readonly SkippedStops[];
 }
 
 export interface JourneyQuery {
@@ -171,6 +197,7 @@ export interface JourneyQuery {
   walk?: StreetWalk;
   travel: TravelTimes | null;
   now: Date;
+  live?: JourneyLive | null;
 }
 
 interface Pattern {
@@ -508,35 +535,80 @@ interface Schedule {
 
 /** Parte del trazado recorrida hasta cada paradero (0 en el primero, 1 en el último). */
 function pathShares(pattern: Pattern): Float64Array {
+  const meters = metersOf(pattern);
+  const total = meters[meters.length - 1] || 1;
+  return meters.map((m) => m / total);
+}
+
+/**
+ * Metros por el trazado hasta cada paradero, proyectado sobre el tramo del
+ * trazado más cercano (al vértice más cercano, en una calle recta con pocos
+ * vértices, un tramo entre dos paraderos podía salir de largo cero); sin
+ * trazado, en línea recta. Así medidos calzan con los del recolector (±2 % en
+ * 9 de cada 10 tramos, 9 dic 2026).
+ */
+function pathMeters(pattern: Pattern): Float64Array {
   const { path, stops } = pattern;
-  const share = new Float64Array(stops.length);
+  const meters = new Float64Array(stops.length);
   if (path.length < 2) {
-    const total = pattern.km[stops.length - 1] || 1;
-    for (let i = 0; i < stops.length; i++) share[i] = pattern.km[i] / total;
-    return share;
+    for (let i = 0; i < stops.length; i++) meters[i] = pattern.km[i] * 1000;
+    return meters;
   }
   const cum = new Float64Array(path.length);
   for (let v = 1; v < path.length; v++) cum[v] = cum[v - 1] + distanceMeters([path[v - 1][0], path[v - 1][1]], [path[v][0], path[v][1]]);
+  // Plano local: la longitud achicada por el coseno de la latitud.
+  const kx = Math.cos((path[0][0] * Math.PI) / 180);
   let from = 0;
   for (let i = 0; i < stops.length; i++) {
-    let best = from;
-    let bestMeters = Infinity;
-    for (let v = from; v < path.length; v++) {
-      const meters = distanceMeters([path[v][0], path[v][1]], [stops[i].lat, stops[i].lng]);
-      if (meters < bestMeters) {
-        bestMeters = meters;
-        best = v;
+    const px = stops[i].lng * kx;
+    const py = stops[i].lat;
+    let best = cum[from];
+    let bestD = Infinity;
+    let bestV = from;
+    for (let v = from; v < path.length - 1; v++) {
+      const ax = path[v][1] * kx;
+      const ay = path[v][0];
+      const dx = path[v + 1][1] * kx - ax;
+      const dy = path[v + 1][0] - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+      const qx = ax + t * dx - px;
+      const qy = ay + t * dy - py;
+      const d = qx * qx + qy * qy;
+      if (d < bestD) {
+        bestD = d;
+        best = cum[v] + t * (cum[v + 1] - cum[v]);
+        bestV = v;
       }
     }
-    share[i] = cum[best];
-    from = best;
+    meters[i] = i > 0 ? Math.max(best, meters[i - 1]) : best;
+    from = bestV;
   }
-  const total = share[stops.length - 1] || 1;
-  for (let i = 0; i < stops.length; i++) share[i] /= total;
-  return share;
+  return meters;
 }
 
 const sharesCache = new WeakMap<readonly LatLngTuple[], Float64Array>();
+const metersCache = new WeakMap<readonly LatLngTuple[], Float64Array>();
+
+function metersOf(pattern: Pattern): Float64Array {
+  let meters = metersCache.get(pattern.path);
+  if (!meters || meters.length !== pattern.stops.length) metersCache.set(pattern.path, (meters = pathMeters(pattern)));
+  return meters;
+}
+
+const stopCode = (stopId: string) => stopId.replace(/^gtfs-stop-/, '');
+
+/** Por sentido, los paraderos que se está saltando hoy según el GPS; null si ninguno. */
+function detourSkips(patterns: readonly Pattern[], detours: readonly SkippedStops[]): (Uint8Array | null)[] {
+  const byKey = new Map<string, Set<string>>();
+  for (const item of detours) byKey.set(`${item.route}#${item.directionId}`, new Set(item.stops));
+  return patterns.map((pattern) => {
+    const skipped = pattern.travelKey ? byKey.get(pattern.travelKey) : undefined;
+    if (!skipped) return null;
+    const marks = Uint8Array.from(pattern.stops, (stop) => (skipped.has(stopCode(stop.id)) ? 1 : 0));
+    return marks.includes(1) ? marks : null;
+  });
+}
 
 class Search {
   readonly net: Network;
@@ -553,6 +625,12 @@ class Search {
   readonly runs: (Uint8Array | null)[];
   /** Paraderos con algún sentido que empieza o termina de correr dentro de la búsqueda. */
   readonly unsteady: Uint8Array;
+  /** Con «Ahora»: por sentido, los paraderos que se salta hoy (1) según el GPS. */
+  readonly skips: (Uint8Array | null)[];
+  /** Con «Ahora»: velocidades de la última hora, para la franja de ahora. */
+  readonly speeds: BusSpeeds | null;
+  readonly nowBand: number;
+  readonly todayTimes = new Map<number, PatternTimes | null>();
   readonly hopsCache = new Map<number, Hops>();
   readonly bags: Label[][];
   readonly egress: Float64Array;
@@ -574,7 +652,7 @@ class Search {
     measured: false,
   };
 
-  constructor(net: Network, walk: StreetWalk, travel: TravelTimes | null, now: Date, destination: LatLng) {
+  constructor(net: Network, walk: StreetWalk, travel: TravelTimes | null, now: Date, destination: LatLng, live: JourneyLive | null) {
     this.net = net;
     this.walk = walk;
     this.neighbors = neighborsOf(net, walk);
@@ -584,6 +662,9 @@ class Search {
     if (travel) {
       for (let hour = 0; hour < 24; hour++) this.bandByHour[hour] = travel.bands.findIndex(([from, to]) => hour >= from && hour < to);
     }
+    this.nowBand = this.bandAt(0);
+    this.speeds = live ? freshSpeeds(live.speeds, now.getTime()) : null;
+    this.skips = live && live.detours.length > 0 ? detourSkips(net.patterns, live.detours) : net.patterns.map(() => null);
     const day = serviceDayOf(now);
     this.schedules = net.patterns.map((pattern) => {
       if (pattern.route.type !== 'biotren' && pattern.system !== 'santa-juana') return null;
@@ -655,6 +736,16 @@ class Search {
         : estimatedPatternTimes(pattern.km, pattern.fallbackKmh);
       cache.byKey.set(key, times);
     }
+    // El taco de hoy, solo en la franja de ahora (más adelante, lo típico).
+    if (this.speeds && band >= 0 && band === this.nowBand) {
+      let today = this.todayTimes.get(p);
+      if (today === undefined) {
+        const pattern = this.net.patterns[p];
+        today = todayPatternTimes(times, pattern.stops, metersOf(pattern), this.speeds);
+        this.todayTimes.set(p, today);
+      }
+      if (today) return today;
+    }
     return times;
   }
 
@@ -676,13 +767,15 @@ class Search {
         if (this.schedules[p] || !this.running(p, runSlot)) continue;
         const pattern = net.patterns[p];
         const i = net.atPos[k];
+        const skip = this.skips[p];
+        if (skip?.[i]) continue;
         const times = this.times(p, band);
         const lam = 1 / (times.waitS ?? UNKNOWN_WAIT_MIN * 60);
         const only = last ? this.egressPos[p] : null;
         const count = only ? only.length : pattern.at.length;
         for (let q = only ? 0 : i + 1; q < count; q++) {
           const j = only ? only[q] : q;
-          if (j <= i) continue;
+          if (j <= i || skip?.[j]) continue;
           const slot = pattern.at[j] * SYSTEMS + pattern.sys;
           const ride = times.cum[j] - times.cum[i];
           if (pass === 0) {
@@ -868,6 +961,8 @@ class Search {
       const pattern = net.patterns[p];
       if (!schedule || pattern.route === from.route) continue;
       const i = net.atPos[k];
+      const skip = this.skips[p];
+      if (skip?.[i]) continue;
       let run: ScheduledRun | null = null;
       let departure = Infinity;
       for (const candidate of schedule.runs) {
@@ -882,7 +977,7 @@ class Search {
       const count = only ? only.length : pattern.at.length;
       for (let q = only ? 0 : i + 1; q < count; q++) {
         const j = only ? only[q] : q;
-        if (j <= i) continue;
+        if (j <= i || skip?.[j]) continue;
         const rideS = run.duration * (schedule.share[j] - schedule.share[i]) * 60;
         offer.system = pattern.system;
         offer.band = band;
@@ -994,7 +1089,8 @@ class Search {
       if (this.schedules[p] || pattern.sys !== sys || !this.running(p, slot)) continue;
       const i = net.atPos[k];
       const j = pattern.at.indexOf(to, i + 1);
-      if (j < 0) continue;
+      const skip = this.skips[p];
+      if (j < 0 || skip?.[i] || skip?.[j]) continue;
       const times = this.times(p, band);
       found.push({
         p,
@@ -1073,6 +1169,7 @@ class Search {
       .filter((m) => m.measured && m.ride - step.rideS >= Math.max(SLOWER_MIN_S, step.rideS * SLOWER_SHARE))
       .map((m) => ({ route: net.patterns[m.p].route, extraMin: Math.round((m.ride - step.rideS) / 60) }));
     const headways = members.filter((m) => m.times.headwayS != null);
+    const todayDeltaS = todayDelta(primary.times, primary.i, primary.j, step.rideS);
     return {
       trip: tripOf(pattern, primary.i, primary.j),
       also,
@@ -1087,6 +1184,7 @@ class Search {
         departure: null,
         quality: legQuality(primary.times, primary.i, primary.j),
         waitOtherBand: members.some((m) => m.times.waitS != null && m.times.waitOtherBand),
+        ...(todayDeltaS != null && { todayDeltaS }),
       },
       measured: step.measured,
     };
@@ -1125,6 +1223,17 @@ class Search {
       fare,
     };
   }
+}
+
+/**
+ * Lo que el taco de hoy suma al tramo `i` → `j` (segundos, sobre `rideS`, que
+ * ya lo trae); null si ningún tramo del recorrido tiene la velocidad de hoy.
+ */
+function todayDelta(times: PatternTimes, i: number, j: number, rideS: number): number | null {
+  if (!times.typical || !times.today || times.today[j] === times.today[i]) return null;
+  const today = times.cum[j] - times.cum[i];
+  if (!(today > 0)) return null;
+  return Math.round(rideS * (1 - (times.typical[j] - times.typical[i]) / today));
 }
 
 /** Minutos a pie de un trecho; junto al paradero (menos de 15 m), nada. La barra de tiempo los reparte igual. */
@@ -1207,19 +1316,35 @@ function pick(search: Search, targets: Target[]): Journey[] {
 }
 
 /** Todas las formas de ir de A a B que valen la pena, de la más rápida a la más lenta. */
-export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WALK, travel, now }: JourneyQuery): JourneyPlan {
+export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WALK, travel, now, live = null }: JourneyQuery): JourneyPlan {
   const net = networkOf(routes);
-  const search = new Search(net, walk, travel, now, destination);
+  const search = new Search(net, walk, travel, now, destination, live);
   const journeys = pick(search, search.run(origin));
   const direct = journeys.some((journey) => journey.legs.length === 1);
   const used = new Set(journeys.flatMap((journey) => journey.legs.flatMap((leg) => [leg.trip.route.id, ...leg.also.map((route) => route.id)])));
+  const sleeping = notRunning(origin, destination, routes, walk, now).filter((route) => !used.has(route.id));
   return {
     journeys,
     oppositeOnly: direct ? [] : planTrips(origin, destination, routes, PLANNER_RADIUS_M, walk).oppositeOnly,
-    notRunning: notRunning(origin, destination, routes, walk, now).filter((route) => !used.has(route.id)),
+    notRunning: sleeping,
+    skipping: live ? skippingRoutes(origin, destination, routes, walk, live.detours).filter((route) => !used.has(route.id) && !sleeping.includes(route)) : [],
     streets: walk.streets,
     timed: journeys.some((journey) => journey.time != null),
   };
+}
+
+/** Las que van de A a B sin cambiar, pero subiendo o bajando en un paradero que hoy se saltan según el GPS. */
+function skippingRoutes(origin: LatLng, destination: LatLng, routes: readonly Route[], walk: StreetWalk, detours: readonly SkippedStops[]): Route[] {
+  if (detours.length === 0) return [];
+  const byKey = new Map<string, Set<string>>();
+  for (const item of detours) byKey.set(`${item.route}#${item.directionId}`, new Set(item.stops));
+  const found: Route[] = [];
+  for (const trip of planTrips(origin, destination, routes, ACCESS_MAX_M, walk).trips) {
+    if (found.includes(trip.route) || trip.directionId == null) continue;
+    const skipped = byKey.get(`${trip.route.code}#${trip.directionId}`);
+    if (skipped && (skipped.has(stopCode(trip.board.id)) || skipped.has(stopCode(trip.alight.id)))) found.push(trip.route);
+  }
+  return found;
 }
 
 /** Lo que se tarda en llegar al paradero antes de mirar si la micro corre (minutos). */

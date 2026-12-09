@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as data from '@/data/routes';
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import { distanceMeters } from '@/lib/geo';
 import { planJourneys, type JourneyQuery } from '@/lib/journeys';
 import { DEFAULT_WALK_FACTOR, type StreetWalk } from '@/lib/street-walk';
@@ -259,6 +260,56 @@ describe('con horario', () => {
     expect(train?.legs.map(({ trip }) => trip.route.code)).toEqual(['L2', 'L1']);
     expect(train?.fare.parts).toHaveLength(1);
     expect(train?.fare.parts[0].legs).toEqual([0, 1]);
+  });
+});
+
+describe('con «Ahora», lo de hoy', () => {
+  // Paraderos cada ~356 m: 60 s por tramo son ~21 km/h.
+  const east = eastStops('H', [0, 1, 2, 3, 4, 5]);
+  const r96 = route('96X', east);
+  const times = travel({ '96X#0': { stops: east } });
+  const speeds = (segments: Array<[string, number, number]>, ageMin = 5): BusSpeeds => ({
+    network: 'abcdef',
+    generatedAt: NOW.getTime() - ageMin * 60_000,
+    windowMinutes: 60,
+    segments: new Map(segments.map(([key, kmh, n]) => [key, [kmh, n] as const])),
+  });
+  const base = { origin: at(east[0]), destination: at(east[4]), routes: [r96], travel: times };
+
+  it('un tramo con taco en la última hora suma lo que tarda hoy', () => {
+    // H1 → H2 a la mitad de la velocidad: 120 s en vez de 60.
+    const [journey] = plan({ ...base, live: { speeds: speeds([['H1>H2', 10.7, 3]]), detours: [] } }).journeys;
+    const leg = journey.legs[0].time;
+    expect(leg.rideS).toBeCloseTo(300, -1);
+    expect(leg.todayDeltaS).toBeGreaterThan(50);
+    expect(leg.todayDeltaS).toBeLessThan(70);
+    // El día lento típico (20 % más) ya no se suma encima del taco.
+    expect(leg.slowS).toBeCloseTo(leg.rideS, 0);
+  });
+
+  it('sin «Ahora», con una sola micro medida o con velocidades viejas, lo típico', () => {
+    for (const live of [null, { speeds: speeds([['H1>H2', 10.7, 1]]), detours: [] }, { speeds: speeds([['H1>H2', 10.7, 3]], 60), detours: [] }]) {
+      const [journey] = plan({ ...base, live }).journeys;
+      expect(journey.legs[0].time.rideS).toBe(240);
+      expect(journey.legs[0].time.todayDeltaS).toBeUndefined();
+    }
+  });
+
+  it('un tramo cambia a lo más 2,5 veces lo típico', () => {
+    const [journey] = plan({ ...base, live: { speeds: speeds([['H1>H2', 1, 4]]), detours: [] } }).journeys;
+    expect(journey.legs[0].time.rideS).toBeCloseTo(240 + 90, 0);
+  });
+
+  it('no sube en un paradero que la línea se está saltando hoy; si no queda cómo, la nombra', () => {
+    const skipFirst = plan({ ...base, live: { speeds: null, detours: [{ route: '96X', directionId: 0, stops: ['H0'] }] } });
+    expect(skipFirst.journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H1');
+    expect(skipFirst.skipping).toEqual([]);
+    // Saltándose todo lo que queda a 1 km de A, no hay opción y se dice.
+    const skipAll = plan({ ...base, live: { speeds: null, detours: [{ route: '96X', directionId: 0, stops: ['H0', 'H1', 'H2'] }] } });
+    expect(skipAll.journeys).toHaveLength(0);
+    expect(skipAll.skipping.map((route) => route.code)).toEqual(['96X']);
+    // Sin «Ahora», el desvío de hoy no cuenta.
+    expect(plan(base).journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H0');
   });
 });
 
