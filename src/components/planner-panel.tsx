@@ -20,7 +20,17 @@ import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { formatClp, routeFare, type FareKind } from '@/lib/fares';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { barScale, journeyBar, type JourneyBar as Bar } from '@/lib/journey-bar';
-import { JOURNEY_LABEL_TEXT, journeyLabels, sortJourneys, type JourneyLabel, type JourneyOrder } from '@/lib/journey-order';
+import {
+  JOURNEY_LABEL_TEXT,
+  JOURNEY_ORDER_TEXT,
+  formatKm,
+  formatWalkMeters as walkMeters,
+  journeyLabels,
+  recommendationReason,
+  sortJourneys,
+  type JourneyLabel,
+  type JourneyOrder,
+} from '@/lib/journey-order';
 import { ACCESS_MAX_M, MAX_RIDES, TRANSFER_MAX_M, type Journey, type JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
@@ -98,7 +108,13 @@ export function PlannerPanel({
   const rows = useMemo(() => {
     const sorted = sortJourneys(journeys, order, fareKind);
     const bars = new Map(sorted.map((journey) => [journey.key, journeyBar(journey)]));
-    return { sorted, bars, scale: barScale([...bars.values()]), labels: journeyLabels(journeys, fareKind) };
+    return {
+      sorted,
+      bars,
+      scale: barScale([...bars.values()]),
+      labels: journeyLabels(journeys, fareKind),
+      reason: recommendationReason(journeys, fareKind),
+    };
   }, [journeys, order, fareKind]);
   const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
@@ -196,6 +212,7 @@ export function PlannerPanel({
                     bar={rows.bars.get(journey.key) ?? null}
                     scale={rows.scale}
                     labels={rows.labels.get(journey.key) ?? []}
+                    reason={rows.labels.get(journey.key)?.includes('recomendada') ? rows.reason : null}
                     clock={clocks.get(journey.key) ?? null}
                     mode={when.mode}
                     departAt={when.mode === 'depart' ? whenInstant(when).getTime() : null}
@@ -282,17 +299,6 @@ function useRevealResults(pairKey: string | null) {
     return () => cancelAnimationFrame(frame);
   }, [pairKey, snap]);
   return ref;
-}
-
-/** Metros a pie redondeados a 10 (son por calles o estimados, no de precisión de metro); desde 1 km, «1,4 km». */
-function walkMeters(meters: number): string {
-  const rounded = Math.round(meters / 10) * 10;
-  return rounded < 1000 ? `${rounded} m` : formatKm(rounded / 1000);
-}
-
-/** Kilómetros con coma decimal: «4,3 km». */
-function formatKm(km: number): string {
-  return `${km.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
 /** Un rango solo si se separa: «48–58 min», «48 min». */
@@ -483,12 +489,15 @@ function JourneyFacts({
   bar,
   scale,
   labels,
+  reason,
   clock,
 }: {
   journey: Journey;
   bar: Bar | null;
   scale: number;
   labels: readonly JourneyLabel[];
+  /** En la recomendada, qué gana contra la más rápida. */
+  reason: string | null;
   /** «sal a las 07:12» o «llegas 08:52–09:01», al comienzo. */
   clock: string | null;
 }) {
@@ -502,6 +511,11 @@ function JourneyFacts({
             <StatusChip tone="muted">{JOURNEY_LABEL_TEXT[label]}</StatusChip>
           </span>
         ))}
+        {reason && (
+          <span className="min-w-0 font-medium text-foreground" data-planner-why>
+            {reason}
+          </span>
+        )}
         {liveWait && <LiveFact live={liveWait} />}
         <span className="min-w-0">
           <Parts parts={factParts(journey, clock)} />
@@ -551,6 +565,7 @@ function JourneyRow({
   bar,
   scale,
   labels,
+  reason,
   clock,
   mode,
   departAt,
@@ -570,6 +585,8 @@ function JourneyRow({
   /** Minutos que ocupan todo el ancho de la barra: los de la opción más larga. */
   scale: number;
   labels: readonly JourneyLabel[];
+  /** En la recomendada, qué gana contra la más rápida. */
+  reason: string | null;
   /** A qué hora salir y llegar (sin minutos, null). */
   clock: JourneyClock | null;
   mode: WhenMode;
@@ -606,7 +623,9 @@ function JourneyRow({
       onSelectStop={onSelectStop}
     />
   );
-  const facts = <JourneyFacts journey={journey} bar={bar} scale={scale} labels={labels} clock={clockPart(clock, mode, departAt)} />;
+  const facts = (
+    <JourneyFacts journey={journey} bar={bar} scale={scale} labels={labels} reason={reason} clock={clockPart(clock, mode, departAt)} />
+  );
   if (legs.length === 1) {
     const [{ trip, also }] = legs;
     const { route } = trip;
@@ -678,12 +697,10 @@ function JourneyRow({
   );
 }
 
-const ORDER_OPTIONS: readonly SegmentedOption<JourneyOrder>[] = [
-  { value: 'tiempo', label: 'Tiempo' },
-  { value: 'a-pie', label: 'A pie' },
-  { value: 'pasaje', label: 'Precio' },
-  { value: 'cambios', label: 'Cambios' },
-];
+const ORDER_OPTIONS: readonly SegmentedOption<JourneyOrder>[] = (Object.keys(JOURNEY_ORDER_TEXT) as JourneyOrder[]).map((value) => ({
+  value,
+  label: JOURNEY_ORDER_TEXT[value],
+}));
 
 const KIND_OPTIONS: readonly SegmentedOption<FareKind>[] = [
   { value: 'adult', label: 'Adulto' },

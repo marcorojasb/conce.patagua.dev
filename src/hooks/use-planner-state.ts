@@ -27,7 +27,7 @@ import {
 } from '@/hooks/use-view-state';
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import type { FareKind } from '@/lib/fares';
-import type { JourneyOrder } from '@/lib/journey-order';
+import { DEFAULT_JOURNEY_ORDER, sortJourneys, type JourneyOrder } from '@/lib/journey-order';
 import { journeyGeometry } from '@/lib/journey-geometry';
 import { applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
 import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
@@ -168,7 +168,7 @@ export function usePlannerState({
   const [searchAllChoice, setSearchAll] = useState<boolean | null>(null);
   const searchAll = searchAllChoice ?? noLines;
   // Cómo se ordenan las opciones y para qué pasajero es el pasaje: solo en memoria, como `searchAll`.
-  const [order, setOrder] = useState<JourneyOrder>('tiempo');
+  const [order, setOrder] = useState<JourneyOrder>(DEFAULT_JOURNEY_ORDER);
   const [fareKind, setFareKind] = useState<FareKind>('adult');
   // El pase abierto es de estos A y B: con otros puntos se cierra solo.
   const [openTripState, setOpenTripState] = useState<{ key: string | null; trip: string } | null>(null);
@@ -222,9 +222,13 @@ export function usePlannerState({
     }
     return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, live: today }, when, Date.now());
   }, [a, b, ready, pool, walk, travel, tick, when, today]);
-  // Las llegadas en vivo de los paraderos de subida de las primeras opciones (los de la búsqueda, no los de
-  // después de corregir: así una ronda no lleva a otra), y la espera hasta la micro que se alcanza, cada minuto.
-  const liveStops = useMemo(() => (live ? liveStopsFor(searched.plan.journeys) : []), [live, searched]);
+  // Las llegadas en vivo de los paraderos de subida de las primeras opciones en el orden elegido (las que se ven
+  // arriba; las de la búsqueda, no las de después de corregir: así una ronda no lleva a otra), y la espera hasta
+  // la micro que se alcanza, cada minuto.
+  const liveStops = useMemo(
+    () => (live ? liveStopsFor(sortJourneys(searched.plan.journeys, order, fareKind)) : []),
+    [live, searched, order, fareKind],
+  );
   const arrivals = usePlannerArrivals(liveStops);
   const liveTick = usePlanTick(ready && live && arrivals.size > 0, true);
   const planned = useMemo<WhenPlan>(() => {

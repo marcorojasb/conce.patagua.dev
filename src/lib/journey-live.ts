@@ -1,4 +1,5 @@
 // En vivo en el planificador. Con «Ahora», las LIVE_OPTIONS primeras opciones
+// de la lista, en el orden elegido (la recomendada primero, si no se cambia),
 // que suben a una micro con GPS miran las llegadas en vivo de su paradero de
 // subida (/api/stop-arrivals, la misma fuente y la misma caché de la ficha
 // del paradero) y la espera media del GPS pasa a ser la de la micro anunciada
@@ -90,7 +91,7 @@ function liveBoardCode(journey: Journey): string | null {
   return code && firstServices(journey).size > 0 ? code : null;
 }
 
-/** Los paraderos que se consultan: los de subida de las LIVE_OPTIONS primeras opciones que pueden (sin repetir). */
+/** Los paraderos que se consultan: los de subida de las LIVE_OPTIONS primeras opciones que pueden (sin repetir), en el orden en que vienen. */
 export function liveStopsFor(journeys: readonly Journey[]): string[] {
   const codes: string[] = [];
   let options = 0;
