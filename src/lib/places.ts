@@ -78,6 +78,11 @@ function index(): Map<string, Place> {
   return map;
 }
 
+/** Todos los lugares cargados hasta ahora (el aeropuerto y los centros de atracción siempre). */
+export function allPlaces(): Place[] {
+  return [...index().values()];
+}
+
 /** El lugar si ya está cargado (los centros de atracción siempre). */
 export function placeNow(id: string): Place | null {
   return index().get(id) ?? null;

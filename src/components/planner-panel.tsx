@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, ChevronDown, Locate, LocateFixed, MapPin, Timer, X } from 'lucide-react';
+import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, ArrowUpDown, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -40,6 +40,9 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
+// cmdk, el diálogo y el índice de esquinas bajan recién al tocar A o B para escribir.
+const PointSearchDialog = lazy(() => import('@/components/point-search-dialog'));
+
 export function PlannerPanel({
   a,
   b,
@@ -56,6 +59,9 @@ export function PlannerPanel({
   onUseMyLocation,
   onCancelPick,
   onClear,
+  onChoosePoint,
+  pointLabels,
+  onSwap,
   onSelectRoute,
   onSelectStop,
   openTrip,
@@ -66,6 +72,15 @@ export function PlannerPanel({
   onComputeMidpoint,
   onClearMidpoint,
 }: PlannerPanelProps) {
+  // Qué punto se está escribiendo; el diálogo queda montado después de la primera vez.
+  const [searching, setSearching] = useState<'a' | 'b' | null>(null);
+  const [searchTarget, setSearchTarget] = useState<'a' | 'b'>('a');
+  const [searchedOnce, setSearchedOnce] = useState(false);
+  const openSearch = (target: 'a' | 'b') => {
+    setSearchTarget(target);
+    setSearching(target);
+    setSearchedOnce(true);
+  };
   const phase = busPaymentPhase(new Date());
   const { journeys, oppositeOnly, notRunning, streets, timed } = plan;
   const unmeasured = journeys.some((journey) => journey.time == null);
@@ -81,7 +96,9 @@ export function PlannerPanel({
         <PointRow
           target="a"
           point={a}
+          label={pointLabels.a}
           active={pick === 'a'}
+          onSearch={openSearch}
           onPick={onPick}
           onUseMyLocation={onUseMyLocation}
           onCancel={onCancelPick}
@@ -89,7 +106,9 @@ export function PlannerPanel({
         <PointRow
           target="b"
           point={b}
+          label={pointLabels.b}
           active={pick === 'b'}
+          onSearch={openSearch}
           onPick={onPick}
           onUseMyLocation={onUseMyLocation}
           onCancel={onCancelPick}
@@ -97,15 +116,41 @@ export function PlannerPanel({
       </div>
 
       {(a || b) && (
-        <Button type="button" size="sm" variant="ghost" className="px-2" onClick={onClear}>
-          <X className="size-3.5" />
-          Limpiar
-        </Button>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" size="sm" variant="ghost" className="px-2" onClick={onSwap} aria-label="Invertir origen y destino">
+            <ArrowUpDown className="size-3.5" />
+            Invertir
+          </Button>
+          <Button type="button" size="sm" variant="ghost" className="px-2" onClick={onClear}>
+            <X className="size-3.5" />
+            Limpiar
+          </Button>
+        </div>
       )}
+
+      <Suspense fallback={null}>
+        {searchedOnce && (
+          <PointSearchDialog
+            open={searching !== null}
+            target={searchTarget}
+            onOpenChange={(open) => {
+              if (!open) setSearching(null);
+            }}
+            onChoose={(target, point, label) => {
+              onChoosePoint(target, point, label);
+              // Elegido uno sin el otro: sigue con el otro, como en una app de viajes.
+              const other = target === 'a' ? 'b' : 'a';
+              if (!(other === 'a' ? a : b)) window.setTimeout(() => openSearch(other), 0);
+            }}
+            onUseMyLocation={onUseMyLocation}
+            onPickOnMap={onPick}
+          />
+        )}
+      </Suspense>
 
       {!a || !b ? (
         <p className="text-detalle leading-snug text-muted-foreground">
-          Elige el origen (A) y el destino (B) tocando el mapa: aquí aparecen las formas de ir de A a B, con hasta{' '}
+          Escribe el origen (A) y el destino (B), o elígelos en el mapa: aquí aparecen las formas de ir de A a B, con hasta{' '}
           {ridesWord(MAX_RIDES)} micros o trenes, caminando hasta {walkLimitLabel(ACCESS_MAX_M)} a los paraderos, ordenadas
           por lo que demoran.
         </p>
@@ -1061,21 +1106,30 @@ const PLACES = [AIRPORT, ...POIS, ...TERMINALS];
 function PointRow({
   target,
   point,
+  label,
   active,
+  onSearch,
   onPick,
   onUseMyLocation,
   onCancel,
 }: {
   target: 'a' | 'b';
   point: LatLng | null;
+  /** Lo que se eligió escribiendo; sin él, el paradero o lugar más cerca. */
+  label: string | null;
   active: boolean;
+  onSearch: (target: 'a' | 'b') => void;
   onPick: (target: 'a' | 'b') => void;
   onUseMyLocation: (target: 'a' | 'b') => void;
   onCancel: () => void;
 }) {
   const isOrigin = target === 'a';
   const noun = isOrigin ? 'origen' : 'destino';
-  const described = useMemo(() => (point ? describePoint(point, GTFS_STOPS, PLACES) : null), [point]);
+  const described = useMemo(() => {
+    if (!point) return null;
+    const near = describePoint(point, GTFS_STOPS, PLACES);
+    return label ? { label, detail: near.detail } : near;
+  }, [point, label]);
   return (
     <div
       className={cn(
@@ -1097,25 +1151,39 @@ function PointRow({
       >
         {isOrigin ? 'A' : 'B'}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
-        {active ? (
+      {active ? (
+        <div className="min-w-0 flex-1">
+          <div className="text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
           <div className="flex items-center gap-1 text-cuerpo font-medium">
             <LocateFixed className="size-3.5 shrink-0" aria-hidden />
             Toca el mapa…
           </div>
-        ) : described ? (
-          <div
-            // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
-            className={cn('text-balance break-words text-cuerpo font-medium', !described.detail && 'tabular-nums')}
-            title={described.detail ?? described.label}
-          >
-            {described.label}
-          </div>
-        ) : (
-          <div className="text-cuerpo text-muted-foreground">Sin elegir</div>
-        )}
-      </div>
+        </div>
+      ) : (
+        // Todo el nombre es el campo para escribir A o B (paradero, lugar o esquina).
+        <button
+          type="button"
+          className="-my-1 min-w-0 flex-1 rounded-md py-1 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onSearch(target)}
+          title={described ? (described.detail ?? described.label) : `Buscar ${noun}`}
+          data-planner-point-search={target}
+        >
+          <span className="block text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</span>
+          {described ? (
+            <span
+              // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
+              className={cn('block text-balance break-words text-cuerpo font-medium', !described.detail && 'tabular-nums')}
+            >
+              {described.label}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-cuerpo text-muted-foreground">
+              <Search className="size-3.5 shrink-0" aria-hidden />
+              Paradero, lugar o esquina
+            </span>
+          )}
+        </button>
+      )}
       {active ? (
         <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={onCancel}>
           Cancelar

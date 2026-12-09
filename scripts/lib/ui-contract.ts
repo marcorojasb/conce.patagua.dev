@@ -108,6 +108,10 @@ export const DATA = {
   plannerStep: '[data-planner-steps] [data-step]',
   /** El viaje abierto dibujado en el mapa (journey-layer.tsx). */
   plannerJourneyMap: '[data-planner-journey-map]',
+  /** El nombre de A o B: abre la búsqueda de ese punto. */
+  plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
+  pointSearchInput: '[data-point-search-input]',
+  pointHit: (kind: 'stop' | 'place' | 'corner') => `[data-point-hit="${kind}"]`,
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',

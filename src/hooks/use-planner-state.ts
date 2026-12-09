@@ -100,6 +100,18 @@ export interface PlannerState {
   onPlanTo: (point: LatLng) => void;
 }
 
+interface ChosenPoint {
+  point: LatLng;
+  label: string;
+}
+
+/** El nombre elegido si el punto sigue siendo ese (a 5 decimales, como en la URL). */
+function labelFor(chosen: ChosenPoint | null, point: LatLng | null): string | null {
+  if (!chosen || !point) return null;
+  const same = (x: number, y: number) => x.toFixed(5) === y.toFixed(5);
+  return same(chosen.point.lat, point.lat) && same(chosen.point.lng, point.lng) ? chosen.label : null;
+}
+
 export function usePlannerState({
   a,
   b,
@@ -122,12 +134,19 @@ export function usePlannerState({
   const [fareKind, setFareKind] = useState<FareKind>('adult');
   // El pase abierto es de estos A y B: con otros puntos se cierra solo.
   const [openTripState, setOpenTripState] = useState<{ key: string | null; trip: string } | null>(null);
+  // El nombre de lo que se eligió escribiendo («Av. Collao esq. Maipú»), solo en
+  // memoria y mientras el punto siga siendo ese (la URL lleva solo las coordenadas).
+  const [chosen, setChosen] = useState<{ a: ChosenPoint | null; b: ChosenPoint | null }>({ a: null, b: null });
   const [midpointState, setMidpointState] = useState<MidpointState | null>(null);
   const midpointAbortRef = useRef<AbortController | null>(null);
   const key = pointsKey(a, b);
   const midpoint = midpointState && midpointState.key === key ? midpointState : null;
   const pick = overlay === 'pick-a' ? 'a' : overlay === 'pick-b' ? 'b' : null;
   const openTrip = openTripState && openTripState.key === key ? openTripState.trip : null;
+  const pointLabels = useMemo(
+    () => ({ a: labelFor(chosen.a, a), b: labelFor(chosen.b, b) }),
+    [chosen, a, b],
+  );
 
   // Las caminatas por calles bajan al abrir el planificador (antes de elegir A y B) o con un enlace que los trae.
   const walk = useStreetWalk(open || (a != null && b != null));
@@ -208,6 +227,29 @@ export function usePlannerState({
     if (current === 'pick-a' || current === 'pick-b') closeOverlay();
   }, [abortMidpoint]);
 
+  const onChoosePoint = useCallback(
+    (target: 'a' | 'b', point: LatLng, label: string) => {
+      abortMidpoint();
+      const { planner } = getNavState().prefs;
+      const next = target === 'a' ? { ...planner, a: point } : { ...planner, b: point };
+      setPrefs({ planner: next });
+      setChosen((prev) => ({ ...prev, [target]: { point, label } }));
+      const current = getNavState().overlay;
+      if (current === 'pick-a' || current === 'pick-b') closeOverlay();
+      // Escrito, no tocado en el mapa: el mapa va a mostrarlo (con el otro, si ya está).
+      if (next.a && next.b) flyMapTo({ kind: 'bounds', path: [[next.a.lat, next.a.lng], [next.b.lat, next.b.lng]] });
+      else flyMapTo({ kind: 'point', lat: point.lat, lng: point.lng, zoom: 16 });
+    },
+    [abortMidpoint],
+  );
+
+  const onSwap = useCallback(() => {
+    abortMidpoint();
+    const { planner } = getNavState().prefs;
+    setPrefs({ planner: { a: planner.b, b: planner.a } });
+    setChosen((prev) => ({ a: prev.b, b: prev.a }));
+  }, [abortMidpoint]);
+
   const onMapPick = useCallback(
     (point: LatLng) => {
       const { overlay: current, prefs } = getNavState();
@@ -269,6 +311,9 @@ export function usePlannerState({
       onUseMyLocation,
       onCancelPick,
       onClear,
+      onChoosePoint,
+      pointLabels,
+      onSwap,
       onSelectRoute,
       onSelectStop,
       openTrip,
@@ -292,6 +337,9 @@ export function usePlannerState({
       onUseMyLocation,
       onCancelPick,
       onClear,
+      onChoosePoint,
+      pointLabels,
+      onSwap,
       onSelectRoute,
       onSelectStop,
       openTrip,
