@@ -137,7 +137,7 @@ export function RowsSection() {
         <Sample label="Sin sentido, con el nombre de la línea: recorridos cerca de un lugar, bajo su paradero más cercano (la distancia va una vez, en el paradero).">
           <List lines>
             <li className="col-span-full flex items-baseline gap-1.5 pb-1 pt-1 text-detalle leading-4 text-muted-foreground">
-              <span className="min-w-0 truncate font-medium text-foreground">Av. Collao esq Chiloé</span>
+              <span className="min-w-0 text-balance font-medium text-foreground">Av. Collao esq Chiloé</span>
               <span className="shrink-0 tabular-nums">120 m · 2 min a pie</span>
             </li>
             <LineRow code="10A/N" color="#b10086" name="Centinela ↔ Los Bloques" livery={['Vía', 'Láctea']} onClick={() => {}} />
@@ -290,7 +290,7 @@ export function RowsSection() {
           ],
           [
             'Si no cabe',
-            'El nombre nunca se corta ni se achica. Si con una línea nueva la insignia pasa de 8,5 rem (la más ancha hoy: 42F/W con Hualpencillo), se le da a mano otro corte de renglón en la tabla de líneas (LIVERY_LINES); la prueba S23 mide cada nombre.',
+            'El nombre nunca se corta ni se achica. Si con una línea nueva la insignia pasa de 8,5 rem (la más ancha hoy: 42F/W con Hualpencillo), se le da a mano otro corte de renglón en la tabla de líneas (LIVERY_LINES); la prueba S23 mide cada nombre. En un teléfono de menos de 360 px (320 px, el más angosto que se prueba) va solo el código: con el nombre, la insignia se llevaba la mitad de la fila y el destino se partía letra a letra.',
           ],
           [
             'Solo el código',
@@ -352,8 +352,9 @@ export function RowsSection() {
           El fondo al pasar el puntero sobresale 8 px a cada lado, así el texto queda alineado con el título.
         </li>
         <li>
-          Los textos largos se cortan al final con «…»; la insignia y lo de la derecha nunca se cortan ni se
-          achican.
+          Los textos no se cortan con «…»: el nombre o «a destino» pasa a otro renglón (hasta tres, parejos), también
+          en 320 px. La insignia y lo de la derecha nunca se cortan ni se achican. Solo se corta, en un renglón, lo que tiene su ficha a
+          un toque, como el nombre del paradero en la isla sobre el mapa.
         </li>
         <li>
           Claro y oscuro usan los mismos tokens. La insignia toma el color de pantalla de la línea en cada tema:

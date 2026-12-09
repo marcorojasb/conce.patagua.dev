@@ -11,7 +11,7 @@
 //   SMOKE_PORT=5285 SMOKE_ONLY=N1,G3 npm run smoke:services
 
 import { register } from 'node:module';
-import type { Browser, Locator, Page } from 'playwright';
+import { devices, type Browser, type Locator, type Page } from 'playwright';
 import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projects.ts';
 import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
@@ -338,15 +338,15 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
     // entera, y cada fila es el letrero con sus destinos en el orden de las letras.
     await sidebarSearch.fill('via lactea');
     await visible(
-      sidebar.getByRole('button', { name: /^Línea 10 Vía Láctea, 6 recorridos/, expanded: true }),
+      sidebar.getByRole('button', { name: /^Línea 10 Vía Láctea\b.*\b6 recorridos/, expanded: true }),
       'sidebar opens "Línea 10 Vía Láctea" when searching the company',
     );
     // Bajo el encabezado de la línea la insignia va solo con el código.
     await visible(sidebar.getByRole('button', { name: /^10A\/N\s*Centinela\s↔\sLos Bloques/ }), 'row 10A/N with its destinations');
     // La 31 y la 32 se llaman igual («Ruta del Mar»): las separa el número.
     await sidebarSearch.fill('ruta del mar');
-    await visible(sidebar.getByRole('button', { name: /^Línea 31 Ruta del Mar,/ }), 'line 31 Ruta del Mar');
-    await visible(sidebar.getByRole('button', { name: /^Línea 32 Ruta del Mar,/ }), 'line 32 Ruta del Mar');
+    await visible(sidebar.getByRole('button', { name: /^Línea 31 Ruta del Mar\b/ }), 'line 31 Ruta del Mar');
+    await visible(sidebar.getByRole('button', { name: /^Línea 32 Ruta del Mar\b/ }), 'line 32 Ruta del Mar');
     // Interurbanos con su corredor en la insignia y, debajo, su operador solo si dice algo más:
     // «Transportes Tomé» bajo «411 Tomé – Dichato», nada bajo «401 Tomé» (no se repite).
     await sidebarSearch.fill('');
@@ -1777,7 +1777,8 @@ step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tram
 
 // Teléfono plegable de 280 px: las dos acciones («Agregar al mapa» y
 // «Centrar», que se llama «Centrar en el mapa») y los íconos junto a la "×"
-// se ven enteros.
+// se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
+// la zona para el dedo sigue de 44 × 44 px (la regla de index.css, U7).
 step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -1794,13 +1795,18 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
         let clip = el.parentElement;
         while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
         const edge = clip?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+        const zone = getComputedStyle(el, '::after');
         return {
           width: Math.round(box.width),
+          zone: zone.content === 'none' ? 0 : Math.min(parseFloat(zone.width) || 0, parseFloat(zone.height) || 0),
           inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5 && box.right <= window.innerWidth,
         };
       });
       if (!fit.inside) fail(`"${name}" is cut at 280 px.`);
-      if (fit.width < 40) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ 40).`);
+      const icon = role === 'link' || name === UI.close;
+      const min = icon ? 36 : 40;
+      if (fit.width < min) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ ${min}).`);
+      if (Math.max(fit.width, fit.zone) < 44) fail(`"${name}" has a ${Math.max(fit.width, fit.zone)} px touch zone at 280 px (expected ≥ 44).`);
     }
   }),
 );
@@ -4617,6 +4623,127 @@ step('U9 herramientas y barra: a la vista solo el planificador y la tarjeta, el 
   });
 });
 
+/** Textos cortados con «…» o con renglones de más (line-clamp) dentro de `scope`: lo que mide la revisión de pantallas. */
+async function clippedTexts(scope: Locator): Promise<string[]> {
+  return scope.evaluateAll((roots) =>
+    roots.flatMap((root) =>
+      [root, ...root.querySelectorAll<HTMLElement>('*')]
+        .filter((el) => {
+          const cs = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          if (cs.display === 'none' || cs.visibility === 'hidden' || box.width === 0 || box.height === 0) return false;
+          if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) return true;
+          return !!cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && el.scrollHeight > el.clientHeight + 2;
+        })
+        .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)),
+    ),
+  );
+}
+
+async function noClippedText(scope: Locator, label: string): Promise<void> {
+  // Lo que se desliza (la barra, la hoja) se mide quieto: a medio entrar todo parece cortado.
+  let last = '';
+  for (let i = 0; i < 20; i++) {
+    const box = JSON.stringify(await scope.first().boundingBox());
+    if (box === last) break;
+    last = box;
+    await wait(150);
+  }
+  const cut = await clippedTexts(scope);
+  if (cut.length > 0) fail(`${label}: texts cut with «…» → ${cut.slice(0, 6).join(' | ')}`);
+}
+
+step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin nombre en el teléfono chico y la barra plegada en tableta con una ficha abierta', async () => {
+  // iPhone SE (1.ª generación) y los Android más angostos: 320 px.
+  const small = { mobile: true, viewport: { width: 320, height: 568 } } as const;
+  await withSession({ ...small, url: '/' }, async ({ page }) => {
+    await noClippedText(page.getByRole('banner'), 'Header at 320 px');
+    await page.getByRole('button', { name: UI.sidebarToggle }).click();
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    await visible(sidebar.getByRole('checkbox').first(), 'sidebar rows at 320 px');
+    await noClippedText(sidebar, 'Sidebar at 320 px');
+    const named = await sidebar.locator('[data-line-name]').evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== 'none').length);
+    if (named > 0) fail(`${named} badges keep the line name under 360 px.`);
+    const outside = await sidebar.evaluate((el) => {
+      const edge = el.getBoundingClientRect().right;
+      return [...el.querySelectorAll<HTMLElement>('a, button')].filter((a) => a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().right > edge + 1).map((a) => a.innerText.trim());
+    });
+    if (outside.length > 0) fail(`Sidebar links past its edge at 320 px: ${outside.join(', ')}`);
+  });
+  await withSession({ ...small, url: '/' }, async ({ page }) => {
+    const input = await openPalette(page);
+    await input.fill('30');
+    await visible(page.getByRole('option').first(), 'palette results at 320 px');
+    await noClippedText(page.getByRole('dialog'), 'Search at 320 px');
+  });
+  await withSession({ ...small, url: '/?stop=gtfs-stop-37477', live: 'withBuses' }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.expandPanel }).click().catch(() => {});
+    await page.getByRole('tab', { name: 'GPS en vivo' }).click();
+    await visible(surface(page).locator('[data-live-state="live"]'), 'live arrivals at 320 px', 15_000);
+    await noClippedText(surface(page), 'Stop sheet (GPS) at 320 px');
+    await page.getByRole('tab', { name: 'Horario' }).click();
+    await visible(surface(page).locator('section[aria-label="Programa por hora"] ol li'), 'timetable at 320 px', 15_000);
+    await noClippedText(surface(page), 'Stop sheet (Horario) at 320 px');
+  });
+  for (const url of ['/?route=201', '/?route=30QE', '/?poi=osm-way-113312181']) {
+    await withSession({ ...small, url }, async ({ page }) => {
+      await visible(surface(page), `sheet ${url} at 320 px`);
+      await page.getByRole('button', { name: UI.expandPanel }).click().catch(() => {});
+      await wait(600);
+      await noClippedText(surface(page), `Sheet ${url} at 320 px`);
+      // Ninguna insignia queda tapada por el borde de lo que la contiene (la de la cabecera, junto a cinco íconos).
+      const cutBadges = await surface(page).locator('[data-livery]').evaluateAll((badges) =>
+        badges
+          .filter((badge) => {
+            const box = badge.getBoundingClientRect();
+            for (let el = badge.parentElement; el; el = el.parentElement) {
+              if (getComputedStyle(el).overflowX === 'visible') continue;
+              const clip = el.getBoundingClientRect();
+              return box.right > clip.right + 1 || box.left < clip.left - 1;
+            }
+            return false;
+          })
+          .map((badge) => (badge.textContent ?? '').trim()),
+      );
+      if (cutBadges.length > 0) fail(`Sheet ${url} at 320 px: badges cut by their container → ${cutBadges.join(', ')}`);
+    });
+  }
+
+  // Tableta (768 a 1023 px): la barra se pliega al abrir una ficha y vuelve al cerrarla.
+  await withSession({ device: devices['iPad Mini'], url: '/' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    // Plegada sale del árbol accesible (aria-hidden): se mira el elemento por su atributo.
+    const aside = page.locator(`aside[aria-label="${UI.sidebar}"]`);
+    const sidebarOpen = () => aside.evaluate((el) => el.dataset.state === 'open' && el.getBoundingClientRect().width > 100);
+    const until = async (open: boolean, label: string) => {
+      const deadline = Date.now() + 5_000;
+      while ((await sidebarOpen()) !== open) {
+        if (Date.now() > deadline) fail(label);
+        await wait(150);
+      }
+    };
+    await until(true, 'The tablet starts with the sidebar folded.');
+    await sidebar.locator('li > button').filter({ hasText: 'Santa Juana' }).first().click();
+    await surfaceWith(page, /Concepción ↔ Santa Juana/, 'route sheet on the tablet');
+    await until(false, 'The sidebar stays open next to the sheet on the tablet.');
+    const actions = await surface(page).locator('[data-sheet-actions] > *').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+    if (actions > 1) fail('The sheet actions break into two rows on the tablet.');
+    // Abierta a mano, se queda junto a la ficha.
+    await page.getByRole('button', { name: UI.sidebarToggle }).click();
+    await until(true, 'The sidebar toggle does not open the sidebar over a sheet on the tablet.');
+    await visible(surface(page), 'the sheet stays open with the sidebar');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    await noSurface(page, 'closed sheet on the tablet');
+    await until(true, 'The sidebar does not stay after closing the sheet.');
+    // Plegada por la ficha, vuelve sola al cerrarla.
+    await sidebar.locator('li > button').filter({ hasText: 'Santa Juana' }).first().click();
+    await until(false, 'The sidebar stays open after picking another route on the tablet.');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    await noSurface(page, 'closed sheet on the tablet');
+    await until(true, 'The sidebar does not come back after closing the sheet on the tablet.');
+  });
+});
+
 step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; Salud, Educación y las terminales tienen ficha', async () => {
   await withSession({ url: '/?poi=osm-way-113312181' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -4726,7 +4853,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U9, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

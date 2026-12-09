@@ -1,6 +1,5 @@
 import { LineLabel } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { DirectionView } from '@/components/route-detail/schedule-data';
 import type { Route } from '@/types/transport';
@@ -35,12 +34,17 @@ export function DirectionGroup({
         ...directions.map((d) => ({
           value: String(d.directionId),
           label: sameCode ? (
-            <ToDestination destination={d.destination} className="block max-w-full truncate" />
+            // En dos renglones si no cabe (320 px: «a Santa / Juana»), no «a Santa J…».
+            <span className="block max-w-full whitespace-normal text-balance leading-tight">
+              <span className="to-word">a</span> {d.destination}
+            </span>
           ) : (
             <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
               <RouteBadge code={d.code} color={route.color} />
               {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
-              <ToDestination destination={d.destination} className="max-w-full text-nota leading-tight" />
+              <span className="max-w-full whitespace-normal text-balance text-nota leading-tight">
+                <span className="to-word">a</span> {d.destination}
+              </span>
             </span>
           ),
           // Sin `name`: el nombre sale del texto visible («30E a Penco Chico» o

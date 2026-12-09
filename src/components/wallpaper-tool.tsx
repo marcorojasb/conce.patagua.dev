@@ -570,11 +570,12 @@ function LayerToggle({
   return (
     <label
       className={`flex cursor-pointer items-center gap-2 border-b px-3 py-2 transition-colors last:border-b-0 ${
-        disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-accent/40'
+        disabled ? 'cursor-not-allowed' : 'hover:bg-accent/40'
       }`}
     >
+      {/* Apagada, el interruptor se atenúa solo; el texto se sigue leyendo (dice qué falta para usarla). */}
       <div className="min-w-0 flex-1">
-        <div className="text-cuerpo leading-5 font-medium">{label}</div>
+        <div className={`text-cuerpo leading-5 font-medium ${disabled ? 'text-muted-foreground' : ''}`}>{label}</div>
         <div className="text-nota text-muted-foreground">{detail}</div>
       </div>
       <Switch

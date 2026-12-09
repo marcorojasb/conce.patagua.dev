@@ -13,7 +13,7 @@ interface Props {
 export function StatTile({ label, value, detail, compact = false, className }: Props) {
   return (
     <div className={cn('min-w-0 rounded-md bg-muted/60', compact ? 'px-2 py-1.5' : 'px-2.5 py-2', className)}>
-      <div className="truncate text-nota leading-tight text-muted-foreground">{label}</div>
+      <div className="text-balance text-nota leading-tight text-muted-foreground">{label}</div>
       <div
         className={cn(
           'mt-0.5 font-semibold tabular-nums leading-tight text-foreground',

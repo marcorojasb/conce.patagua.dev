@@ -35,11 +35,25 @@ export interface LineArrival {
   label?: string;
 }
 
-/** Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre. */
-function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>): ReactNode {
-  if (ends) return <span className="min-w-0 truncate font-normal text-muted-foreground">termina aquí</span>;
-  if (destination != null) return <ToDestination destination={destination} />;
-  if (name != null) return <span className="min-w-0 truncate">{name}</span>;
+/**
+ * Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre.
+ * `wrap`: pasa de renglón en vez de cortarse con «…» (el buscador, que en un
+ * teléfono de 320 px dejaba «Hualqui ↔ Merca…»).
+ */
+function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>, wrap = false): ReactNode {
+  const fit = wrap ? 'min-w-0 text-balance break-words' : 'min-w-0 truncate';
+  if (ends) return <span className={cn(fit, 'font-normal text-muted-foreground')}>termina aquí</span>;
+  if (destination != null)
+    return wrap ? (
+      <span className={fit}>
+        <span className="to-word">a</span>
+        {'\u00a0'}
+        {destination}
+      </span>
+    ) : (
+      <ToDestination destination={destination} />
+    );
+  if (name != null) return <span className={fit}>{name}</span>;
   return null;
 }
 
@@ -58,10 +72,11 @@ export function LineLabel({
   livery,
   size = 'md',
   className,
-}: LineIdentity & { size?: 'sm' | 'md'; className?: string }) {
+  wrap = false,
+}: LineIdentity & { size?: 'sm' | 'md'; className?: string; wrap?: boolean }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends })}
+      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends }, wrap)}
     </span>
   );
 }
@@ -107,11 +122,6 @@ interface LineRowContentProps extends LineIdentity {
   timeNote?: ReactNode;
   /** A la derecha, si no es una hora: un estado o el chevron. */
   trailing?: ReactNode;
-  /**
-   * El nombre corto (o «a destino») en hasta dos renglones parejos en vez de
-   * cortado: en la barra de recorridos, donde el final es lo que distingue la fila.
-   */
-  wrapName?: boolean;
 }
 
 /**
@@ -120,19 +130,12 @@ interface LineRowContentProps extends LineIdentity {
  */
 export function LineRowContent(props: LineRowContentProps) {
   if (props.arrival != null || props.time != null) return <TimedLineRowContent {...props} />;
-  const { code, color, destination, name, ends, livery, detail, marks, trailing, wrapName } = props;
-  // wrapName: hasta dos renglones en vez de cortar con «…» (la barra, con insignias con nombre).
-  const wraps = wrapName && !ends && (name != null || destination != null);
-  const title = !wraps ? (
-    lineTitle({ destination, name, ends })
-  ) : destination != null ? (
-    <>
-      <span className="to-word">a</span>{'\u00a0'}
-      {destination}
-    </>
-  ) : (
-    name
-  );
+  const { code, color, destination, name, ends, livery, detail, marks, trailing } = props;
+  // El nombre o «a destino» pasa de renglón (hasta tres, parejos) en vez de
+  // cortarse con «…»: lo que distingue dos filas suele ser el final («Terminal
+  // Collao ↔ Michaihue» y «Terminal Collao ↔ Av. Michaihue»).
+  const wraps = !ends && (name != null || destination != null);
+  const title = lineTitle({ destination, name, ends }, wraps);
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
@@ -231,7 +234,7 @@ const TIMED_ROW = 'grid grid-cols-[max-content_minmax(0,1fr)_auto] gap-x-2';
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, wrapName, badgeSize, ...data } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, badgeSize, ...data } = props;
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
@@ -249,7 +252,6 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
         time={time}
         timeNote={timeNote}
         trailing={trailing}
-        wrapName={wrapName}
         badgeSize={badgeSize}
       />
     </ListRow>

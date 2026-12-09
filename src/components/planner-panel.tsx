@@ -474,7 +474,7 @@ function PointRow({
         ) : described ? (
           <div
             // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
-            className={cn('truncate text-cuerpo font-medium', !described.detail && 'tabular-nums')}
+            className={cn('text-balance break-words text-cuerpo font-medium', !described.detail && 'tabular-nums')}
             title={described.detail ?? described.label}
           >
             {described.label}

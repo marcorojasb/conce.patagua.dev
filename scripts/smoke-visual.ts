@@ -1,5 +1,6 @@
-// Capturas deterministas del visor y del wiki: 16 estados, cada uno a 390 × 664
-// (teléfono táctil) y 1280 × 800, en claro y oscuro (64 PNG). El reloj queda
+// Capturas deterministas del visor y del wiki: 16 estados, cada uno a 320 × 568
+// (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
+// 1024) y 1280 × 800, en claro y oscuro (128 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -20,7 +21,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser, Page } from 'playwright';
+import { devices, type Browser, type Page } from 'playwright';
 import { gotoApp, launchBrowser, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
 
@@ -153,7 +154,9 @@ const STATES: State[] = [
 ];
 
 const VIEWPORTS: Array<[string, OpenOptions]> = [
+  ['320', { mobile: true, viewport: { width: 320, height: 568 } }],
   ['390', { mobile: true, viewport: { width: 390, height: 664 } }],
+  ['768', { device: devices['iPad Mini'] }],
   ['1280', { viewport: { width: 1280, height: 800 } }],
 ];
 const THEMES = ['claro', 'oscuro'] as const;
