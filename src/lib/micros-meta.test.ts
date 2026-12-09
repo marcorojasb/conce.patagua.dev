@@ -148,7 +148,7 @@ describe('gpsMeta', () => {
   });
 
   it('dice en el aviso cuántas de las líneas consultadas no tienen GPS (las que la fuente no sigue no cuentan)', () => {
-    const lines = [line('live', 5), line('no-gps'), line('untracked'), line('omitted')];
+    const lines = [line('live', 5), line('no-gps'), line('untracked')];
     expect(gpsMeta(view({ lines, vehicles: 5 }), NOW)).toEqual({ text: '5 con GPS', note: '1 línea sin GPS ahora', stale: false });
     expect(gpsMeta(view({ lines, vehicles: 5, stale: 1 }), NOW)).toEqual({
       text: '5 GPS · 1 viejo',

@@ -1,15 +1,14 @@
 // Detalle del modo "GPS en vivo": una fila por línea del mapa con lo que se
 // sabe de su GPS. Las líneas sin GPS se nombran, nunca se rellenan con
 // estimadas: "sin GPS ahora" (la fuente responde sin micros), "la fuente no
-// la sigue" (Biotrén, 302/304), "no se pudo consultar" y, pasado el tope de
-// 16 sentidos por consulta, cuáles quedaron fuera.
+// la sigue" (Biotrén, 302/304) y "no se pudo consultar". Se consultan todas
+// las líneas del mapa, sin tope.
 
 import { RouteBadge } from '@/components/route-badge';
 import { StatusChip, type StatusChipTone } from '@/components/ui/status-chip';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { routePillCode } from '@/lib/route-labels';
 import { noGpsText } from '@/realtime/gps-mode-summary';
-import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
 import type { GpsLineStatus } from '@/types/ui-contracts';
 
 // En vivo en verde; "no se pudo consultar" en el tono de advertencia; la
@@ -21,7 +20,6 @@ const STATUS_TONE: Record<GpsLineStatus['status'], StatusChipTone> = {
   untracked: 'dashed',
   unavailable: 'stale',
   pending: 'muted',
-  omitted: 'muted',
 };
 
 function statusText(line: GpsLineStatus, isBiotren: boolean): string {
@@ -36,8 +34,6 @@ function statusText(line: GpsLineStatus, isBiotren: boolean): string {
       return 'no se pudo consultar';
     case 'pending':
       return 'consultando…';
-    case 'omitted':
-      return 'sin consultar';
   }
 }
 
@@ -55,35 +51,13 @@ function LineRow({ line }: { line: GpsLineStatus }) {
 }
 
 export function GpsStatusList({ lines, id }: { lines: readonly GpsLineStatus[]; id?: string }) {
-  const shown = lines.filter((line) => line.status !== 'omitted');
-  const omitted = lines.filter((line) => line.status === 'omitted');
-  const queried = shown.filter((line) => line.status !== 'untracked').length;
-
   return (
     <div id={id} data-gps-status className="thin-scroll max-h-44 overflow-y-auto text-nota md:max-h-[30vh]">
       <ul aria-label="GPS por línea" className="space-y-0.5">
-        {shown.map((line) => (
+        {lines.map((line) => (
           <LineRow key={line.routeId} line={line} />
         ))}
       </ul>
-      {omitted.length > 0 && (
-        <div className="mt-1 border-t pt-1">
-          <p data-gps-omitted className="text-muted-foreground">
-            Solo se consultan las primeras {queried} {queried === 1 ? 'línea' : 'líneas'} (hasta {MAX_GPS_PAIRS}{' '}
-            sentidos por consulta). Quedan fuera:
-          </p>
-          <ul aria-label="Líneas sin consultar" className="mt-0.5 flex flex-wrap gap-1">
-            {omitted.map((line) => {
-              const route = ROUTES_BY_ID.get(line.routeId);
-              return (
-                <li key={line.routeId} data-gps-line={line.code} data-status="omitted">
-                  <RouteBadge code={route ? routePillCode(route) : line.code} color={line.color} size="sm" />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

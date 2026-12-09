@@ -3,8 +3,8 @@
 // GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera y el
 // símbolo de accesibilidad si la fuente la da como bus con acceso universal).
 // Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
-// de otro paradero abierta queda «En pausa» (App consulta solo ese, así el
-// tope de consultas no cambia); con la ficha del mismo, App no la muestra.
+// de otro paradero abierta queda «En pausa» (App consulta en vivo un
+// paradero a la vez); con la ficha del mismo, App no la muestra.
 
 import { useMemo } from 'react';
 import { X } from 'lucide-react';

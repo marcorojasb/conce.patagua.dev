@@ -85,10 +85,11 @@ for (const r of GTFS_BUS_ROUTES) {
 const lotaOnlyStop = [...refsByStop].find(([, refs]) => [...refs].every((ref) => ref === '302' || ref === '304'))?.[0];
 if (!lotaOnlyStop) throw new Error('No GTFS stop served only by 302/304');
 
-// 20 líneas urbanas de dos sentidos: 40 pares, más que el tope de 16.
-const TWENTY_LINES = GTFS_BUS_ROUTES.filter((r) => !r.network?.startsWith('Interurbano') && (r.directions ?? []).length === 2)
-  .slice(0, 20)
+// 30 líneas urbanas de dos sentidos: 60 pares, más de los 45 que caben en una llamada.
+const THIRTY_LINES = GTFS_BUS_ROUTES.filter((r) => !r.network?.startsWith('Interurbano') && (r.directions ?? []).length === 2)
+  .slice(0, 30)
   .map((r) => r.ref);
+const TWENTY_LINES = THIRTY_LINES.slice(0, 20);
 
 // ── Servidor y sesiones (scripts/lib/smoke-harness.ts) ─────────────────────
 
@@ -3608,23 +3609,26 @@ step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
   });
 });
 
-step('G5 veinte líneas en GPS: a lo más 16 sentidos y aviso de tope', () =>
-  withSession({ url: `/?micros=gps&lineas=${TWENTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
+step('G5 treinta líneas en GPS: se consultan todas, en llamadas de a lo más 45 sentidos', () =>
+  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
     await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
     const deadline = Date.now() + 10_000;
-    while (vehicleQueries.length === 0 && Date.now() < deadline) await wait(200);
-    if (vehicleQueries.length === 0) fail('No /api/route-vehicles request in GPS mode.');
+    while (new Set(vehicleQueries.flat()).size < 60 && Date.now() < deadline) await wait(200);
+    const asked = new Set(vehicleQueries.flat());
+    if (asked.size < 60) fail(`Asked ${asked.size} of 60 pairs for 30 lines.`);
     const widest = Math.max(...vehicleQueries.map((q) => q.length));
-    if (widest > 16) fail(`Requested ${widest} pairs in one URL (max 16).`);
+    if (widest > 45) fail(`Requested ${widest} pairs in one URL (max 45).`);
     await openGpsDetail(page);
-    await visible(page.locator(DATA.gpsStatus).getByText(/Solo se consultan las primeras \d+ líneas/), 'omitted lines row');
+    const rows = page.locator(`${DATA.gpsStatus} [data-gps-line]`);
+    if ((await rows.count()) !== 30) fail(`GPS detail lists ${await rows.count()} lines, expected 30.`);
+    if ((await page.getByText(/sin consultar|tope de \d+ sentidos/).count()) > 0) fail('A line is still left out by a cap.');
   }),
 );
 
-step('G5b tope de 16 sentidos sin micros: el estado dice que hay líneas sin consultar', () =>
-  withSession({ url: `/?micros=gps&lineas=${TWENTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
-    await waitForBody(page, /Ninguna de las \d+ líneas consultadas transmite GPS ahora/, 'empty state names the queried lines');
-    await visible(page.locator('[data-gps-omitted-summary]').filter({ hasText: /Se consultan \d+ de 20 líneas/ }), 'omitted summary');
+step('G5b treinta líneas sin micros: el estado dice que ninguna transmite, sin líneas sin consultar', () =>
+  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
+    await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty state');
+    if ((await page.getByText(/sin consultar|tope de \d+ sentidos/).count()) > 0) fail('A line is still left out by a cap.');
   }),
 );
 
