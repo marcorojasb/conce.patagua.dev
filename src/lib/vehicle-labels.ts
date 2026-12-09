@@ -61,10 +61,13 @@ export function gpsTooltip(vehicle: {
   departure?: string | null;
   /** Metros que avanzó desde ese GPS según la velocidad del tramo (posición estimada, gps-ahead.ts). */
   aheadM?: number;
+  /** La lista del paradero abierto no la trae: viene según su GPS (stop-gps.ts). */
+  unlisted?: boolean;
 }): VehicleTooltip {
   const note: string[] = [];
   if (vehicle.departure) note.push(`en cabecera, ${vehicle.departure}`);
   if (vehicle.aheadM) note.push(`estimada ${aheadLabel(vehicle.aheadM)} adelante`);
+  if (vehicle.unlisted) note.push('la app no la anuncia en el paradero');
   return {
     destination: vehicle.destination,
     status: vehicle.ageMs == null ? 'GPS' : `GPS ${formatAge(vehicle.ageMs)}`,
