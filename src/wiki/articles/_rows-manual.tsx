@@ -165,7 +165,7 @@ export function RowsSection() {
           ['1. Arriba', 'Lo que se busca de un vistazo: la insignia, «a destino» (hasta dos renglones antes de cortarse) y la hora a la derecha.'],
           [
             '2. La hora',
-            'En vivo, en verde; sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
+            'En vivo, en verde; sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y su GPS ve venir lleva los minutos que estima el visor, con «~» y nunca en verde (sin velocidad medida, la distancia: «4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
           ],
           [
             '3. Símbolos de la micro',
@@ -182,7 +182,7 @@ export function RowsSection() {
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde; sin GPS, con «~»; en la cabecera, la hora de salida.">
+        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, con «~» y la distancia por el recorrido.">
           <List lines>
             <LineRow
               code="24T"
@@ -229,6 +229,20 @@ export function RowsSection() {
               }
               arrival={{ minutes: 8, live: true, label: 'sale 12:20' }}
               timeNote="luego sale 12:40"
+            />
+            <LineRow
+              code="201"
+              color="#0f766e"
+              destination="Concepción"
+              livery={['Santa', 'Juana']}
+              marks={<AccessSymbol />}
+              detail={
+                <>
+                  <StatusChip tone="muted">no la anuncia la app</StatusChip>
+                  <span>a 3,8 km por el recorrido · patente PRUE50</span>
+                </>
+              }
+              arrival={{ minutes: 4, live: true, byVisor: true }}
             />
           </List>
         </Sample>

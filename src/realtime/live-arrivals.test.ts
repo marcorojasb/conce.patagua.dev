@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   INITIAL_LIVE_STATE,
+  GPS_ONLY_MAX_AGE_MS,
   applyFailure,
+  applyGpsCompletion,
   applySnapshot,
   departureLabel,
   formatAge,
@@ -29,6 +31,8 @@ import {
   visorServiceName,
   visorServiceNames,
   UNANNOUNCED_HOLD_MS,
+  listedIn,
+  type LiveArrival,
   type StopInfoSnapshot,
 } from '@/realtime/live-arrivals';
 import { stopInfoFixtures } from '@/realtime/live-arrivals.fixtures';
@@ -440,6 +444,80 @@ describe('micros en el mapa', () => {
     // Vencido el dato (10 min) no queda ninguna, haya fallado o no la consulta.
     expect(plates(NOW + 11 * 60_000)).toEqual([]);
     expect(plates(NOW + 11 * 60_000, applyFailure(state, 'unavailable'))).toEqual([]);
+  });
+});
+
+describe('micros que la lista no trae y el GPS ve venir', () => {
+  /** Una llegada de stop-gps.ts: su hora la estima el visor. */
+  function seen(plate: string | null, route: string, inSeconds: number, fields: Partial<LiveArrival['gpsOnly']> = {}): LiveArrival {
+    return {
+      route,
+      direction: 'I',
+      arrivalAt: NOW + inSeconds * 1000,
+      timeLabel: null,
+      distanceM: null,
+      plate,
+      tripId: null,
+      departsAt: null,
+      position: { lat: -36.83, lng: -73.05 },
+      realtime: true,
+      universalAccess: false,
+      electric: false,
+      seenAt: NOW + 2_000,
+      gpsOnly: { alongM: 1800, positionAt: NOW - 20_000, bearing: 10, timed: true, ...fields },
+    };
+  }
+  const withGps = (arrivals: LiveArrival[], base = applySnapshot(INITIAL_LIVE_STATE, snapshotOf(fixtures.withBuses))) =>
+    applyGpsCompletion(base, { fetchedAt: NOW + 2_000, arrivals });
+
+  it('se suman a la lista en el orden de su llegada, sin repetir las que la lista ya trae', () => {
+    // PRUE30 ya viene en la lista (30Q en 19 min): no se repite aunque el GPS la vea.
+    const state = withGps([seen('PRUE90', '201AUI', 3 * 60), seen('PRUE30', '30Q', 10 * 60)]);
+    const view = liveView(state, NOW + 5_000, false);
+    expect(view.arrivals.map((a) => a.plate)).toEqual(['PRUE20', 'PRUE90', 'PRUE10', 'PRUE21', 'PRUE50', 'PRUE30', 'PRUE40']);
+    expect(view.arrivals.find((a) => a.plate === 'PRUE30')?.gpsOnly).toBeUndefined();
+    // Y van al mapa: tienen GPS y posición.
+    expect(gpsArrivals(view).map((a) => a.plate)).toContain('PRUE90');
+  });
+
+  it('una sin patente entra solo si la lista no trae ninguna de su servicio', () => {
+    expect(listedIn([{ plate: null, route: '30Q' }])({ plate: null, route: '30Q' })).toBe(true);
+    const state = withGps([seen(null, '201AUI', 120), seen(null, '30Q', 180)]);
+    expect(liveView(state, NOW, false).arrivals.filter((a) => a.gpsOnly).map((a) => a.route)).toEqual(['201AUI']);
+  });
+
+  it('con la lista vacía, hay micros en camino: no se dice «sin micros»', () => {
+    const empty = applySnapshot(INITIAL_LIVE_STATE, snapshotOf(fixtures.noLiveData));
+    expect(liveView(empty, NOW, false).kind).toBe('no-live-data');
+    const view = liveView(withGps([seen('PRUE91', '201AUR', 240)], empty), NOW, false);
+    expect(view.kind).toBe('live');
+    expect(view.arrivals.map((a) => a.plate)).toEqual(['PRUE91']);
+    // La nota «sin datos en vivo · pasa cada 1 hora» de esa línea sobra.
+    expect(view.notes).toEqual([]);
+  });
+
+  it(`se van al pasar, al vencer su GPS (${GPS_ONLY_MAX_AGE_MS / 60_000} min) o cuando la lista las trae`, () => {
+    const state = withGps([seen('PRUE92', '201AUI', 60)]);
+    const has = (s: typeof state, now: number) => liveView(s, now, false).arrivals.some((a) => a.plate === 'PRUE92');
+    expect(has(state, NOW + 2 * 60_000)).toBe(true);
+    expect(has(state, NOW + 3 * 60_000 + 1_000)).toBe(false);
+    const stuck = withGps([seen('PRUE92', '201AUI', 20 * 60)]);
+    expect(has(stuck, NOW + GPS_ONLY_MAX_AGE_MS - 30_000)).toBe(true);
+    expect(has(stuck, NOW + GPS_ONLY_MAX_AGE_MS)).toBe(false);
+    // La consulta siguiente la trae en la lista: queda la de la lista.
+    const listed = applySnapshot(
+      stuck,
+      snapshotOf({ predictions: [{ route: '201AU', direction: 'I', epochTime: NOW_S + 600, licensePlate: 'PRUE92' }] }, NOW + 30_000),
+    );
+    const view = liveView(listed, NOW + 30_000, false);
+    expect(view.arrivals.filter((a) => a.plate === 'PRUE92').map((a) => a.gpsOnly != null)).toEqual([false]);
+  });
+
+  it('una lista nueva no borra lo que vio el GPS hasta su próxima consulta; una falla tampoco', () => {
+    const state = withGps([seen('PRUE93', '201AUI', 300)]);
+    expect(applySnapshot(state, snapshotOf(fixtures.withBuses, NOW + 30_000)).gps?.arrivals).toHaveLength(1);
+    expect(applyFailure(state, 'unavailable').gps?.arrivals).toHaveLength(1);
+    expect(applyGpsCompletion(state, null).gps).toBeNull();
   });
 });
 

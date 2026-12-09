@@ -101,7 +101,7 @@ export function useVehicleSources({
     if (!liveSource || routesVersion === 0) return false;
     return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));
   }, [liveSource, routesVersion]);
-  const live = useLiveArrivals(liveSource && liveStopTracked ? liveStopCode(liveSource.id) : null);
+  const live = useLiveArrivals(liveSource && liveStopTracked && liveStopCode(liveSource.id) ? liveSource.id : null);
 
   return { approach, vehicleFeed, gpsRoutes, liveSource, live, onRetrySchedule };
 }

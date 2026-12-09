@@ -239,6 +239,30 @@ describe('buildGpsMapVehicles', () => {
     expect(prue53[0].lat).not.toBe(-36.842);
   });
 
+  it('una que la lista no trae y el GPS ve venir: con la hora y el rumbo de su reporte, y el globo lo dice', () => {
+    const none = INITIAL_ROUTE_VEHICLES_STATE;
+    const stop = (positionAt: number) => ({
+      ageMs: 10_000,
+      fetchedAt: STOP_AT,
+      stale: false,
+      arrivals: [
+        arrival({
+          route: '30E',
+          direction: 'R',
+          plate: 'PRUE31',
+          // La consulta de la lista es de antes: no por eso es una que «dejó de anunciar».
+          seenAt: STOP_AT - 60_000,
+          gpsOnly: { alongM: 900, positionAt, bearing: 123, timed: true },
+        }),
+      ],
+    });
+    const [fresh] = buildGpsMapVehicles(input([], none, NOW, stop(NOW - 20_000)));
+    expect(fresh).toMatchObject({ id: '30E:R#PRUE31', kind: 'gps', bearing: 123, stale: false });
+    expect(fresh.tooltip.note).toBe('la app no la anuncia en el paradero');
+    expect(buildGpsMapVehicles(input([], none, NOW, stop(NOW - 3 * 60_000)))[0].stale).toBe(true);
+    expect(buildGpsMapVehicles(input([], none, NOW, stop(NOW - 5 * 60_000 - 1_000)))).toEqual([]);
+  });
+
   it('el rumbo solo se hereda del mismo sentido; el rótulo de salida sobrevive al dato más nuevo de la línea', () => {
     const { state } = polled(lines, NOW);
     // PRUE51 va en el 24F de regreso (rumbo 239); el paradero la da en el otro sentido, esperando su próximo viaje.
