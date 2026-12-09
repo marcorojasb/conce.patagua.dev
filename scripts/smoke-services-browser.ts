@@ -1777,7 +1777,8 @@ step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tram
 
 // Teléfono plegable de 280 px: las dos acciones («Agregar al mapa» y
 // «Centrar», que se llama «Centrar en el mapa») y los íconos junto a la "×"
-// se ven enteros.
+// se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
+// la zona para el dedo sigue de 44 × 44 px (la regla de index.css, U7).
 step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
@@ -1794,13 +1795,18 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
         let clip = el.parentElement;
         while (clip && getComputedStyle(clip).overflowX === 'visible') clip = clip.parentElement;
         const edge = clip?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+        const zone = getComputedStyle(el, '::after');
         return {
           width: Math.round(box.width),
+          zone: zone.content === 'none' ? 0 : Math.min(parseFloat(zone.width) || 0, parseFloat(zone.height) || 0),
           inside: box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5 && box.right <= window.innerWidth,
         };
       });
       if (!fit.inside) fail(`"${name}" is cut at 280 px.`);
-      if (fit.width < 40) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ 40).`);
+      const icon = role === 'link' || name === UI.close;
+      const min = icon ? 36 : 40;
+      if (fit.width < min) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ ${min}).`);
+      if (Math.max(fit.width, fit.zone) < 44) fail(`"${name}" has a ${Math.max(fit.width, fit.zone)} px touch zone at 280 px (expected ≥ 44).`);
     }
   }),
 );
