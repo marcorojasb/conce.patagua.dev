@@ -15,6 +15,10 @@
 //   hasta su salida se hace en casa: la opción sale para llegar a la
 //   estación 2 min antes y su total ya no cuenta esa espera.
 //
+// - Con «Ahora», además, lo de hoy: el taco de la última hora y los paraderos
+//   que el GPS ve saltados (`query.live`, en el motor) y las llegadas en vivo
+//   (src/lib/journey-live.ts, sobre lo que devuelve esto).
+//
 // Nada de esto va a la URL: como el orden y el pasaje, vive en memoria.
 
 import { chileClock, chileDate, chileWallTime, isChileHoliday, shiftIsoDate } from '@/lib/chile-time';
@@ -169,16 +173,18 @@ export function planWhen(query: Omit<JourneyQuery, 'now'>, when: PlannerWhen, no
     }
     return { plan, start, clocks };
   }
+  // El taco y los desvíos de hoy (`live`) solo valen con «Ahora».
+  const later = { ...query, live: null };
   const deadline = when.mode === 'arrive' ? whenInstant(when).getTime() : null;
   let start = deadline == null ? whenInstant(when).getTime() : firstStart(query, deadline);
-  let plan = planJourneys({ ...query, now: new Date(start) });
+  let plan = planJourneys({ ...later, now: new Date(start) });
   if (deadline != null) {
     const quickest = quickestSlowMin(plan);
     if (quickest != null) {
       const fitted = deadline - (quickest + ARRIVE_MARGIN_MIN) * MINUTE_MS;
       if (Math.abs(fitted - start) > ARRIVE_RETRY_MIN * MINUTE_MS) {
         start = fitted;
-        plan = planJourneys({ ...query, now: new Date(start) });
+        plan = planJourneys({ ...later, now: new Date(start) });
       }
     }
   }

@@ -30,7 +30,8 @@ import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
-import type { LegTime, TripTime } from '@/lib/trip-times';
+import { LIVE_OPTIONS } from '@/lib/journey-live';
+import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
@@ -88,7 +89,7 @@ export function PlannerPanel({
     setSearchedOnce(true);
   };
   const phase = busPaymentPhase(new Date());
-  const { journeys, oppositeOnly, notRunning, streets, timed } = plan;
+  const { journeys, oppositeOnly, notRunning, skipping, streets, timed } = plan;
   const unmeasured = journeys.some((journey) => journey.time == null);
   const rows = useMemo(() => {
     const sorted = sortJourneys(journeys, order, fareKind);
@@ -167,6 +168,7 @@ export function PlannerPanel({
             <JourneysHeader
               journeys={journeys}
               notRunning={notRunning}
+              skipping={skipping}
               live={when.mode === 'now'}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
@@ -208,8 +210,10 @@ export function PlannerPanel({
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-times-note>
                 Minutos {when.mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: a pie {streets ? 'por calles' : 'estimado en línea recta'}, la espera media en el paradero y lo que tardaron las micros
                 según el GPS en los últimos 21 días; el rango llega hasta un día lento. Con varias líneas en un tramo, la espera es hasta la primera que pase. El
-                Biotrén y la 201, según su horario. La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con
-                borde discontinuo, lo que suma un día lento.
+                Biotrén y la 201, según su horario.{' '}
+                {when.mode === 'now' &&
+                  `Con «Ahora», además, la espera de las ${LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo y que alcanzas caminando; los tramos llevan la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy. `}
+                La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con borde discontinuo, lo que suma un día lento.
               </p>
             )}
             {unmeasured && (
@@ -348,11 +352,19 @@ function Parts({ parts }: { parts: readonly string[] }) {
 }
 
 /** La espera de un tramo: «~4 min · pasa cada ~8 min a esta hora», «9 min hasta el próximo tren». */
-function waitText(leg: JourneyLeg, live: boolean): { main: string; note: string | null } {
+function waitText(leg: JourneyLeg, live: boolean): { main: string; note: string | null; live?: string } {
   const { time } = leg;
   const hour = live ? 'esta hora' : 'esa hora';
   if (time.waitS == null) return { main: 'Sin medir', note: `el GPS casi no la ve pasar a ${hour}` };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
+  if (time.live) {
+    const error = Math.max(1, Math.round(time.live.typicalErrorMin));
+    return {
+      main: `${minutes} min`,
+      note: `a ese plazo la app suele errar ±${error} min; un día lento cuenta que llegue más tarde`,
+      live: `La ${time.live.code} ${passIn(time.live)}, en vivo según la app`,
+    };
+  }
   if (time.source === 'horario') {
     const at = time.departure != null ? clockLabel(time.departure) : null;
     if (time.schedule === 'operador') {
@@ -396,6 +408,16 @@ function rideSource(leg: LegTime, live: boolean): string {
   if (leg.quality === 'linea') return `según el GPS de esta línea a ${live ? 'esta' : 'esa'} hora`;
   if (leg.quality === 'par') return 'según el GPS de las líneas que van por los mismos paraderos';
   return 'según el GPS de esta línea en otras horas o días';
+}
+
+/** Lo que cambia el taco de hoy, si es de 2 min o más: «hoy ~4 min más por el taco, según la velocidad de la última hora». */
+function todayText(leg: LegTime): string | null {
+  const delta = leg.todayDeltaS;
+  if (delta == null || Math.abs(delta) < 120) return null;
+  const minutes = Math.round(Math.abs(delta) / 60);
+  return delta > 0
+    ? `hoy ~${minutes} min más por el taco, según la velocidad de la última hora`
+    : `hoy ~${minutes} min menos que lo usual, según la velocidad de la última hora`;
 }
 
 /** «34–45 min · 49 paradas · 14,2 km»; sin minutos, solo paradas y kilómetros. */
@@ -471,6 +493,7 @@ function JourneyFacts({
   /** «sal a las 07:12» o «llegas 08:52–09:01», al comienzo. */
   clock: string | null;
 }) {
+  const liveWait = journey.time?.legs[0].live;
   return (
     <span className="col-span-full mt-1.5 flex min-w-0 flex-col gap-1.5">
       {bar && <JourneyBar bar={bar} scale={scale} />}
@@ -480,12 +503,29 @@ function JourneyFacts({
             <StatusChip tone="muted">{JOURNEY_LABEL_TEXT[label]}</StatusChip>
           </span>
         ))}
+        {liveWait && <LiveFact live={liveWait} />}
         <span className="min-w-0">
           <Parts parts={factParts(journey, clock)} />
         </span>
       </span>
     </span>
   );
+}
+
+/** «la 80Z pasa en 9 min», en verde y con el símbolo de en vivo: la micro anunciada que se alcanza. */
+function LiveFact({ live }: { live: LiveWait }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-live" data-planner-live={live.code}>
+      <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
+      la {live.code} {passIn(live)}
+      <span className="sr-only">, en vivo</span>
+    </span>
+  );
+}
+
+/** «pasa en 9 min», «está pasando». */
+function passIn(live: LiveWait): string {
+  return live.passInMin <= 0 ? 'está llegando' : `pasa en ${live.passInMin} min`;
 }
 
 function Chevron({ open, className }: { open: boolean; className?: string }) {
@@ -739,6 +779,7 @@ function JourneyPass({
   // Con otra hora, la próxima pasada desde ahora no dice nada.
   const hideNext =
     mode !== 'now' ||
+    firstTime?.live != null ||
     firstTime?.source === 'horario' ||
     (firstTime?.source === 'gps' && firstTime.waitS != null && (next.programFrequency || first.also.length > 0));
   const steps = useMemo(() => journeySteps(journey), [journey]);
@@ -981,10 +1022,16 @@ function JourneyStepItem({
       );
       break;
     case 'wait': {
-      const { main, note } = waitText(journey.legs[step.leg], live);
+      const { main, note, live: liveText } = waitText(journey.legs[step.leg], live);
       content = (
         <>
           Espera {main === 'Sin medir' ? 'sin medir' : main}
+          {liveText && (
+            <span className="flex items-center gap-1 text-detalle font-medium text-live" data-planner-pass-live>
+              <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
+              {liveText}
+            </span>
+          )}
           {note && detail(note)}
         </>
       );
@@ -1004,6 +1051,7 @@ function JourneyStepItem({
           </span>
           {detail(rideText(trip, legTime))}
           {detail(legTime ? rideSource(legTime, live) : `sin medición del GPS a ${live ? 'esta' : 'esa'} hora`)}
+          {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
           {others && detail(others)}
           {slower && detail(slower)}
         </>
@@ -1316,6 +1364,7 @@ function changesPhrase(journeys: readonly Journey[]): string {
 function JourneysHeader({
   journeys,
   notRunning,
+  skipping,
   live,
   searchAll,
   linesOnMap,
@@ -1324,6 +1373,8 @@ function JourneysHeader({
   journeys: readonly Journey[];
   /** Líneas que van de A a B sin cambiar, pero que a esa hora no corren (ni salen en las próximas horas). */
   notRunning: readonly Route[];
+  /** Con «Ahora»: las que irían directo pero hoy no pasan por ese paradero (desvío del GPS o aviso). */
+  skipping: readonly Route[];
   /** «Ahora» (y no otra hora elegida). */
   live: boolean;
   searchAll: boolean;
@@ -1348,6 +1399,10 @@ function JourneysHeader({
     notRunning.length > 0
       ? `${capitalize(sleepingNamed(notRunning))} ${one ? 'va' : 'van'} de A a B sin cambiar, pero a ${hour} no ${one ? 'corre' : 'corren'}.`
       : '';
+  const detoured =
+    skipping.length > 0
+      ? `${capitalize(sleepingNamed(skipping))} ${skipping.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero hoy no ${skipping.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${skipping.length === 1 ? 'va desviada' : 'van desviadas'}.`
+      : '';
   if (count === 0) {
     const what =
       linesOnMap === 0 && !searchAll
@@ -1358,6 +1413,7 @@ function JourneysHeader({
         <span data-planner-none>
           {what}
           {sleeping && ` ${sleeping}`}
+          {detoured && <span data-planner-skipping>{` ${detoured}`}</span>}
         </span>{' '}
         {!searchAll && <>· {toggle}</>}
       </Notice>
@@ -1382,6 +1438,11 @@ function JourneysHeader({
       {sleeping && (
         <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-not-running>
           {sleeping}
+        </p>
+      )}
+      {detoured && (
+        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-skipping>
+          {detoured}
         </p>
       )}
     </>

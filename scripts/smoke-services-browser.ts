@@ -2440,7 +2440,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
 });
 
 step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, de la más rápida a la más lenta, sin el intervalo del programa', () =>
-  withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures' }, async ({ page }) => {
+  // La fuente en vivo sin micros: queda la espera media del GPS (con micros anunciadas, N21).
+  withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const row = planner.locator(DATA.plannerTrip).first();
     await visible(row.locator(DATA.plannerTotal), 'total minutes on the first trip');
@@ -2662,6 +2663,32 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     const keys = [...new URL(page.url()).searchParams.keys()].sort().join(',');
     if (keys !== 'a,b,panel') fail(`The chosen time went to the URL: ${page.url()}`);
   }),
+);
+
+step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hasta la micro anunciada, con a lo más 3 paraderos consultados', () =>
+  withSession(
+    { url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989', travelTimes: 'fixtures', live: 'withBuses' },
+    async ({ page, liveStops }) => {
+      const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+      const rows = planner.locator('[data-planner-journey]');
+      await visible(rows.first(), 'options from Plaza Perú to the north');
+      // La 30Q con GPS a 4 min (ejemplo de la fuente): se alcanza caminando desde A.
+      const liveRow = rows.filter({ has: page.locator(DATA.plannerLive) }).first();
+      await visible(liveRow, 'an option waiting for the announced bus');
+      const label = await liveRow.locator(DATA.plannerLive).innerText();
+      if (!/la 30Q pasa en \d+ min/.test(label)) fail(`Unexpected live label: ${label}`);
+      if (new Set(liveStops).size > 3 || liveStops.length > 3) fail(`The planner asked for too many stops: ${liveStops.join(', ')}`);
+      await liveRow.locator('button').first().click();
+      const passLive = planner.locator(DATA.plannerPassLive).first();
+      await visible(passLive, 'the pass says the bus is announced live');
+      if (!/La 30Q pasa en \d+ min, en vivo/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
+      // Con otra hora no hay nada en vivo.
+      await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
+      await visible(rows.first().getByText(/llegas \d\d:\d\d/), 'rows with a clock');
+      if ((await planner.locator(DATA.plannerLive).count()) > 0) fail('«Salir a las» should not use live arrivals.');
+    },
+  ),
 );
 
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
