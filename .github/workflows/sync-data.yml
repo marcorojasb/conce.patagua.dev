@@ -94,8 +94,8 @@ jobs:
 
       - name: Sync official GTFS (DTPR)
         id: gtfs
-        # Descarga el GTFS oficial de Gran Concepción y regenera gtfs-*.generated.ts
-        # y la grilla de cobertura. Si el feed no cambió, ninguno de esos
+        # Descarga el GTFS oficial de Gran Concepción y regenera gtfs-*.generated.ts,
+        # la grilla de cobertura y las caminatas del planificador. Si el feed no cambió, ninguno de esos
         # archivos cambia. Un problema de dtpr.gob.cl (404, 5xx, zip inválido)
         # deja este paso en rojo pero no frena los datos OSM.
         continue-on-error: true
@@ -105,7 +105,7 @@ jobs:
         if: steps.gtfs.outcome == 'failure'
         run: |
           echo "::warning title=GTFS DTPR::Falló el sync del GTFS oficial; solo se suben los demás datos."
-          git checkout -- 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts
+          git checkout -- 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts src/data/walk-links.generated.ts
 
       - name: Rebuild the network diagram
         # El plano esquemático (/wiki/plano-red-gran-concepcion) cuenta sus tramos

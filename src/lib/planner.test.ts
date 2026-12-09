@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { oppositeOnlySentence, planJourney, planTransfers, planTrips, plannerPoolLabel } from '@/lib/planner';
+import { distanceMeters } from '@/lib/geo';
+import { oppositeOnlySentence, planJourney, planTransfers, planTrips, plannerPoolLabel, walkLimitLabel } from '@/lib/planner';
+import { DEFAULT_WALK_FACTOR, ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
 
 // Una calle de oeste a este a la latitud -36,82: 0,004° de longitud son ~356 m.
@@ -84,7 +86,7 @@ describe('planTrips', () => {
       directions: [direction(0, 'Este', stopsAlong('U', LAT, [2])), direction(1, 'Oeste', stopsAlong('V', LAT, [2]))],
     });
     const plan = planTrips([LAT, lngAt(2) - 0.002], [LAT, lngAt(2) + 0.002], [sole]);
-    expect(plan).toEqual({ trips: [], oppositeOnly: [] });
+    expect(plan).toEqual({ trips: [], oppositeOnly: [], streets: false });
   });
 
   it('en el Biotrén el sentido sigue route.stops, hacia adelante o hacia atrás', () => {
@@ -107,8 +109,8 @@ describe('planTrips', () => {
     expect(reverse.km).toBeCloseTo(1.07, 1);
   });
 
-  it('ordena por lo que se camina y no ofrece subir a más de 400 m', () => {
-    // La misma ida, corrida 300 m al norte: sirve, pero se camina más.
+  it('ordena por lo que se camina y no ofrece subir a más de 500 m a pie', () => {
+    // La misma ida, corrida 300 m al norte (~390 m a pie con el factor típico): sirve, pero se camina más.
     const farther = route('mas-lejos', {
       directions: [direction(1, 'Oeste', stopsAlong('L', LAT - 0.001 + 0.0027, [5, 4, 3, 2, 1, 0]))],
     });
@@ -155,12 +157,12 @@ describe('planTransfers y planJourney', () => {
     expect(rest).toEqual([]);
     expect(only.key).toBe('al-este#0>al-norte#0');
     expect([only.first.board.id, only.first.alight.id, only.second.board.id, only.second.alight.id]).toEqual(['I0', 'I3', 'N0', 'N4']);
-    expect(only.transferMeters).toBeGreaterThan(90);
-    expect(only.transferMeters).toBeLessThan(110);
+    // ~98 m en línea recta, por el factor típico mientras no hay datos de calles.
+    expect(only.transferMeters).toBeCloseTo(98 * DEFAULT_WALK_FACTOR, -1);
     expect([only.first.stopsBetween, only.second.stopsBetween]).toEqual([3, 4]);
   });
 
-  it('no cambia si el paradero de la otra queda a más de 250 m, ni de un recorrido al mismo', () => {
+  it('no cambia si el paradero de la otra queda a más de 400 m a pie, ni de un recorrido al mismo', () => {
     const farNorth = route('al-norte-lejos', { directions: [direction(0, 'Norte', northStops('F', lngAt(5) + 0.004, [0, 1, 2, 3, 4]))] });
     expect(planTransfers(a, [latAt(4), lngAt(5) + 0.004], [eastbound, farNorth])).toEqual([]);
     expect(planTransfers(a, b, [eastbound])).toEqual([]);
@@ -174,12 +176,60 @@ describe('planTransfers y planJourney', () => {
     expect(transfers[0].alsoFirst).toEqual([]);
   });
 
-  it('con un directo no busca más; sin él, ofrece caminar hasta 800 m y las combinaciones', () => {
+  it('con un directo no busca más; sin él, ofrece caminar hasta 1 km y las combinaciones', () => {
     expect(planJourney(east, west, [twoWay])).toEqual(planTrips(east, west, [twoWay]));
-    // B a ~600 m al norte del último paradero de la ida: a 400 m no sirve, a 800 m sí.
+    // B a ~600 m al norte del último paradero de la ida (~780 m a pie): a 500 m no sirve, a 1 km sí.
     const plan = planJourney(a, [LAT + 0.0054, lngAt(5)], [eastbound, northbound]);
     expect(plan.trips).toEqual([]);
     expect(plan.wider?.map((t) => t.route.id)).toEqual(['al-este']);
     expect(plan.transfers).toBeDefined();
+  });
+});
+
+/** Calles de mentira: la línea recta, salvo lo que diga `blocked` (sin camino corto) o `detour` (un factor por paradero). */
+function fakeWalk({ blocked = [] as Array<[string, string]>, detour = {} as Record<string, number> } = {}): StreetWalk {
+  const straight = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => distanceMeters([a.lat, a.lng], [b.lat, b.lng]);
+  return {
+    streets: true,
+    toStop: (point, stop) => distanceMeters(point, [stop.lat, stop.lng]) * (detour[stop.id] ?? 1),
+    between: (a, b) =>
+      blocked.some(([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id)) ? Infinity : straight(a, b),
+  };
+}
+
+describe('caminando por calles', () => {
+  const eastbound = route('al-este', { directions: [direction(0, 'Este', outbound)] });
+  const northbound = route('al-norte', { directions: [direction(0, 'Norte', northStops('N', lngAt(3) + 0.0011, [0, 1, 2, 3, 4]))] });
+  const a: [number, number] = [LAT, lngAt(0)];
+  const b: [number, number] = [latAt(4), lngAt(3) + 0.0011];
+
+  it('no cambia de micro donde por calles no hay camino corto, aunque en línea recta queden a 100 m', () => {
+    expect(planTransfers(a, b, [eastbound, northbound], { walk: fakeWalk() })).toHaveLength(1);
+    // Un río o una vía del tren entre I3 y N0 (y entre I4 y N0, la otra opción).
+    const river = fakeWalk({ blocked: [['I3', 'N0'], ['I4', 'N0'], ['I2', 'N0'], ['I5', 'N0']] });
+    expect(planTransfers(a, b, [eastbound, northbound], { walk: river })).toEqual([]);
+  });
+
+  it('el paradero que en línea recta queda cerca pero por calles lejos no es el de subida', () => {
+    // Desde un punto entre I0 e I1: I0 queda más cerca en línea recta, pero hay que rodear.
+    const point: [number, number] = [LAT + 0.0005, lngAt(0) + 0.0015];
+    const plain = planTrips(point, [LAT, lngAt(5)], [eastbound], 500, fakeWalk());
+    expect(plain.trips[0].board.id).toBe('I0');
+    const around = planTrips(point, [LAT, lngAt(5)], [eastbound], 500, fakeWalk({ detour: { I0: 2.5 } }));
+    expect(around.trips[0].board.id).toBe('I1');
+    expect(around.streets).toBe(true);
+  });
+
+  it('sin datos de calles se dice: el plan queda con streets en false', () => {
+    expect(planJourney(east, west, [twoWay], ESTIMATED_WALK).streets).toBe(false);
+    expect(planJourney(east, west, [twoWay], fakeWalk()).streets).toBe(true);
+  });
+});
+
+describe('walkLimitLabel', () => {
+  it('en metros bajo 1 km y en km desde ahí', () => {
+    expect(walkLimitLabel(400)).toBe('400 m');
+    expect(walkLimitLabel(1000)).toBe('1 km');
+    expect(walkLimitLabel(1500)).toBe('1,5 km');
   });
 });

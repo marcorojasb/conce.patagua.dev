@@ -2394,9 +2394,13 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
-    // Sin medición del GPS: ni cifras de salidas ni minutos en micro.
-    if (/salidas|de viaje|en micro|\d+ min(?! a pie)/.test(passText.replace(/cada ~\d+ min/, ''))) {
+    // Sin medición del GPS: ni cifras de salidas ni minutos en micro (los de la caminata sí).
+    if (/salidas|de viaje|en micro|\d+ min(?! a pie| desde A| hasta B)/.test(passText.replace(/cada ~\d+ min/, ''))) {
       fail(`The urban pass shows departure counts or travel minutes: ${passText}`);
+    }
+    // A y B en los mismos paraderos: «junto a A», sin «0 m».
+    if (!passText.includes('junto a A') || !passText.includes('junto a B') || /\b0 m\b/.test(passText)) {
+      fail(`The pass should say the stops are at A and B: ${passText}`);
     }
 
     // «Ver el paradero …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
@@ -2475,13 +2479,16 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
   }),
 );
 
-step('N17 planificador sin micro directa: lo dice y ofrece combinar dos, con dónde cambiar y los dos pasajes', () =>
+step('N17 planificador sin micro directa: lo dice y ofrece combinar dos, con dónde cambiar, los dos pasajes y la caminata por calles', () =>
   withSession({}, async ({ page }) => {
     // De la plaza de Lota al Arco de la UdeC no hay directo: la 302 o la 304 y luego otra en Concepción.
     await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.82700,-73.03900');
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.getByText(/Ninguna micro va directo de A a B.*con un cambio\./), 'no-direct notice that points to the options');
-    if (await planner.locator(DATA.plannerTrip).count()) fail('Direct trips listed from Lota to the UdeC.');
+    // Directos subiendo y bajando a 500 m no hay; caminando hasta 1 km sí pueden aparecer (la 302 hasta Carrera).
+    const listed = await planner.locator(DATA.plannerTrip).count();
+    const walkingMore = await planner.locator(`[data-planner-wider] ${DATA.plannerTrip}`).count();
+    if (listed > walkingMore) fail('Direct trips listed from Lota to the UdeC.');
     const transfers = planner.locator('[data-planner-transfers] [data-planner-transfer]');
     await visible(transfers.first(), 'combinations with one change');
     const first = transfers.first();
@@ -2494,6 +2501,10 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar dos, con dó
     if (!/en la 30[24] \+ .+ en la \S+ dos pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say it is two fares: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
+    // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador).
+    if (!/\d+ m por calles · \d+ min desde A/.test(text) || !/\d+ m por calles · \d+ min hasta B/.test(text)) {
+      fail(`The combination pass should say the walk by streets: ${text}`);
+    }
   }),
 );
 

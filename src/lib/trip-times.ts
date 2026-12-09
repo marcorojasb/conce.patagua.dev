@@ -10,7 +10,8 @@
 // - Biotrén: el itinerario de EFE (src/data/static-service-patterns.ts): la
 //   duración de cabecera a cabecera repartida por los kilómetros del tramo, y
 //   como espera, lo que falta para el próximo tren en esa estación.
-// - Caminata: la de walkingMinutes, en línea recta.
+// - Caminata: walkingMinutes sobre los metros del planificador, por calles
+//   (src/lib/street-walk.ts).
 
 import { STATIC_SERVICE_PATTERNS, staticPatternRuns, type StaticServiceDay } from '@/data/static-service-patterns';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
