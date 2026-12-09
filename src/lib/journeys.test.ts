@@ -259,9 +259,27 @@ describe('micros y cambios que no valen la pena', () => {
     // La directa tarda lo mismo que las dos: llegar 0,4 min después y caminar 267 m más no paga otro pasaje.
     const same = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel } });
     expect(codes(plan({ ...query, travel: same }).journeys)).toEqual([['70D']]);
-    // Si la directa tarda 5 min más (100 s por tramo), las dos micros sí se muestran, primero.
-    const slow = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel, t: perBand(Array(8).fill(100)) } });
+    // Si la directa tarda 5 min más (100 s por tramo), tampoco: otro cambio y otro pasaje (aun el de estudiante) no valen eso.
+    const bitSlower = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel, t: perBand(Array(8).fill(100)) } });
+    expect(codes(plan({ ...query, travel: bitSlower }).journeys)).toEqual([['70D']]);
+    // Si tarda 12 min más (150 s por tramo), sí: las dos micros se muestran, primero.
+    const slow = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel, t: perBand(Array(8).fill(150)) } });
     expect(codes(plan({ ...query, travel: slow }).journeys)).toEqual([['20E', '80F'], ['70D']]);
+  });
+});
+
+describe('lo que suma el costo del viaje', () => {
+  it('esperar pesa más que ir arriba: no se descarta la que espera menos aunque llegue un poco después', () => {
+    // Del mismo punto: la A espera 10 min y va 5, siempre igual; la B espera 2 y va 14 (un día lento, 60 % más).
+    const a = route('A', eastStops('I', [0, 1]));
+    const b = route('B', [stopAt('J0', LAT, lngAt(0)), stopAt('I1', LAT, lngAt(1))]);
+    const times = travel({
+      'A#0': { stops: a.directions![0].stops, t: perBand([300]), w: perBand(600), h: perBand(1200), r: perBand(100) },
+      'B#0': { stops: b.directions![0].stops, t: perBand([840]), w: perBand(120), h: perBand(240), r: perBand(160) },
+    });
+    const { journeys } = plan({ origin: at(a.directions![0].stops[0]), destination: at(a.directions![0].stops[1]), routes: [a, b], travel: times });
+    // La A llega antes y un mal día también; la B, contando lo que pesa esperar, sale mejor: van las dos.
+    expect(journeys.map((journey) => journey.legs[0].trip.route.code).sort()).toEqual(['A', 'B']);
   });
 });
 
@@ -375,11 +393,18 @@ describe('los viajes de referencia, con los tiempos de ejemplo', () => {
     }
   });
 
-  it('de Coronel a Concepción ofrece el Biotrén', async () => {
+  it('de Coronel a Concepción ofrece el Biotrén saliendo para alcanzar un tren', async () => {
     await vi.waitFor(() => expect(data.microRoutesReady).toBe(true), { timeout: 10_000 });
     const times = parseTravelTimes(travelTimesFixture(NOW.getTime(), 0));
     const [origin, destination] = TRIPS['Coronel a la Plaza'];
-    const { journeys } = planJourneys({ origin, destination, routes: data.ROUTES, travel: times, now: NOW });
+    // El primer tren que se alcanza a pie desde A después de las 10:00, hasta la estación Concepción.
+    const l2 = data.ROUTES_BY_ID.get('bt-l2')!;
+    const concepcion = l2.stops.find((stop) => stop.name === 'Concepción')!;
+    const [probe] = planJourneys({ origin, destination: at(concepcion), routes: [l2], travel: times, now: NOW }).journeys;
+    const waitS = probe.legs[0].time.waitS!;
+    // Saliendo 3 min antes de lo justo, ese tren va entre las opciones.
+    const now = new Date(NOW.getTime() + (waitS - 3 * 60) * 1000);
+    const { journeys } = planJourneys({ origin, destination, routes: data.ROUTES, travel: times, now });
     expect(journeys.some((journey) => journey.legs.some(({ trip }) => trip.route.type === 'biotren'))).toBe(true);
   });
 });

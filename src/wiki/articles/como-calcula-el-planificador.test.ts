@@ -5,11 +5,11 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { URBAN_FARES } from '@/lib/fares';
+import { formatClp, URBAN_FARES } from '@/lib/fares';
 import { APP_ERROR, LIVE_OPTIONS } from '@/lib/journey-live';
 import { JOURNEY_LABEL_TEXT } from '@/lib/journey-order';
 import { WHEN_DAYS, WHEN_STEP_MIN } from '@/lib/journey-when';
-import { OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
+import { FARE_SHARES, OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
 import { ACCESS_MAX_M, MAX_JOURNEYS, MAX_RIDES, TRANSFER_MAX_M } from '@/lib/journeys';
 import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
@@ -38,6 +38,9 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`entre ${num(OUTSIDE_WEIGHTS[0])} y ${num(OUTSIDE_WEIGHTS.at(-1)!)} veces lo mismo arriba de la micro`);
     expect(text).toContain(`entre ${TRANSFER_PENALTIES_MIN[0]} y ${TRANSFER_PENALTIES_MIN.at(-1)} minutos por cada cambio`);
     expect(text).toContain(`$${num(VALUE_OF_TIME_CLP_PER_HOUR)} la hora`);
+    // El pasaje más bajo que se cuenta es el de estudiante (un tercio del adulto).
+    expect(FARE_SHARES[0]).toBeCloseTo(1 / 3, 1);
+    expect(text).toContain(`un tercio, lo que paga un estudiante (${formatClp(URBAN_FARES.student.amount)} de ${formatClp(URBAN_FARES.adult.amount)})`);
     expect(text).toContain(`Hasta ${walkLimitLabel(ACCESS_MAX_M)} al paradero y ${TRANSFER_MAX_M} m en un cambio`);
     expect(text).toContain(`hasta ${walkLimitLabel(ACCESS_MAX_M)} de A al primer paradero`);
     expect(text).toContain(`hasta ${TRANSFER_MAX_M} metros en cada cambio`);

@@ -2501,10 +2501,11 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
 step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde cambiar, cada pasaje y la caminata por calles', () =>
   withSession({}, async ({ page }) => {
     // De la plaza de Lota al Arco de la UdeC no hay directo (la 302 deja a más de 1 km): la 302 o la 304 y
-    // luego otra en Concepción, o la 302 hasta el Biotrén.
+    // luego otra en Concepción. Sin la espera medida de la 302, el Biotrén después no se promete: un mal día
+    // se llegaría tarde a ese tren (src/lib/journeys.ts), así que puede quedar una sola opción.
     await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.82970,-73.03670');
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-    await visible(planner.getByText(/Ninguna micro va directo de A a B: est[ae]s? van con .*cambios?\./), 'no-direct notice that points to the options');
+    await visible(planner.getByText(/Ninguna micro va directo de A a B: (esta va|estas van) con .*cambios?\./), 'no-direct notice that points to the options');
     if ((await planner.locator(DATA.plannerTrip).count()) > 0) fail('Direct trips listed from Lota to the UdeC.');
     const transfers = planner.locator(DATA.plannerTransfer);
     await visible(transfers.first(), 'combinations with changes');

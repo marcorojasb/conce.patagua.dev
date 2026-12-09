@@ -78,18 +78,20 @@ export default function ComoCalculaElPlanificador() {
         <p>
           La búsqueda va por rondas, como RAPTOR, el método que usan las apps de transporte (Delling, Pajor y Werneck, 2015): la
           primera ronda encuentra adónde se llega con una micro, la segunda con dos y la tercera con tres. En cada paradero se
-          guardan solo las llegadas que no pierden en todo contra otra: antes, caminando menos, con menos micros o más barato.
+          guardan solo las llegadas que no pierden en todo contra otra: antes, caminando menos, esperando menos, con menos
+          micros o más barato.
           Se muestran hasta 8, de la más rápida a la más lenta: las que ganan en algo y alguna parecida que parte con otra
           línea.
         </p>
         <p>
           Para elegir cuáles mostrar, cada opción tiene un costo: sus minutos (los de un día normal o los de uno lento), más
           lo que cuesta caminar y esperar, que pesan entre 1,5 y 2 veces lo mismo arriba de la micro, más entre 5 y 15
-          minutos por cada cambio y el pasaje al valor social del tiempo ($3.126 la hora, o sin contarlo). Se muestra una
-          opción si sería la mejor, o casi, para alguien con alguno de esos pesos: subirse a una micro para dos cuadras y
-          cambiar casi nunca lo es, una parada de la 201 que avanza kilómetros sí. Un tren o la 201 cuenta como alcanzado
-          solo si se llega 2 minutos antes aunque la micro de antes se atrase (la espera, el doble de la media). Con los
-          mismos minutos, va primero la de menos micros.
+          minutos por cada cambio y el pasaje al valor social del tiempo ($3.126 la hora): el de adulto entero o un tercio,
+          lo que paga un estudiante ($190 de $580). Se muestra una opción si sería la mejor, o casi, para alguien con alguno
+          de esos pesos: subirse a una micro para dos cuadras y cambiar casi nunca lo es, una parada de la 201 que avanza
+          kilómetros sí. Un tren o la 201 cuenta como alcanzado solo si se llega 2 minutos antes aunque la micro de antes se
+          atrase (la espera, el doble de la media); por eso lo que esa micro se atrase un día lento se espera en el andén, y el
+          rango del total cuenta lo lento desde la salida del tren. Con los mismos minutos, va primero la de menos micros.
         </p>
         <p>
           Las micros que suben y bajan en los mismos paraderos y se pagan igual van juntas en un tramo («10A, 11E, 16H y 12
@@ -184,7 +186,8 @@ export default function ComoCalculaElPlanificador() {
           paradero de subida, las mismas de la ficha del paradero: a lo más tres consultas por búsqueda, y el paradero que ya
           tienes abierto no se pide dos veces. La espera pasa a ser hasta la micro anunciada que alcanzas caminando. Solo
           cuentan llegadas con GPS de hace menos de 10 minutos; si no hay una que se alcance, queda la espera media del GPS,
-          nunca un «no viene ninguna».
+          nunca un «no viene ninguna». Si después va un tren o la 201, se vuelve a ver qué salida se alcanza con esa micro,
+          con la misma regla de los 2 minutos: la misma, la siguiente o, si tampoco, la opción queda como estaba.
         </p>
         <p>
           La app se equivoca más a más plazo. El recolector lo midió comparando 184.024 anuncios con el paso real de esa misma
@@ -297,6 +300,19 @@ export default function ComoCalculaElPlanificador() {
       <Sources>
         <SourceLink href="https://doi.org/10.1287/trsc.2014.0534">
           Delling, Pajor y Werneck · Round-Based Public Transit Routing (Transportation Science, 2015)
+        </SourceLink>
+        <SourceLink href="https://sni.gob.cl/storage/docs/Precios_Sociales_2025.pdf">
+          Ministerio de Desarrollo Social y Familia · Precios Sociales 2025 (valor social del tiempo urbano)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1016/j.tra.2018.01.016">
+          Garcia-Martinez y otros · Transfer penalties in multimodal public transport networks (Transportation Research A, 2018)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1016/j.tranpol.2012.10.006">
+          Navarrete y Ortúzar · Subjective valuation of the transit transfer experience: Santiago de Chile (Transport Policy,
+          2013)
+        </SourceLink>
+        <SourceLink href="https://docs.opentripplanner.org/en/latest/RouteRequest/">
+          OpenTripPlanner · pesos de caminar y de subirse (walk.reluctance, walk.boardCost)
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">OpenStreetMap · calles y veredas (ODbL)</SourceLink>
         <SourceLink href="https://www.efe.cl/itinerario-biotren/">EFE · itinerario del Biotrén</SourceLink>

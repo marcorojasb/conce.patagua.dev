@@ -6,6 +6,7 @@
 // dice «48+ min»); una opción sin medición no tiene barra.
 
 import { walkMinutesOf, type Journey } from '@/lib/journeys';
+import { slowExtraS } from '@/lib/trip-times';
 
 export type BarPiece =
   | { kind: 'walk'; minutes: number }
@@ -17,7 +18,7 @@ export interface JourneyBar {
   pieces: BarPiece[];
   /** Minutos de un día normal (la suma de los trechos). */
   minutes: number;
-  /** Lo que suma un día lento arriba de las micros. */
+  /** Lo que suma un día lento: lo mismo que el rango del total de la opción. */
   slowExtra: number;
   /** Alguna espera no se sabe: la barra no la dibuja. */
   unknownWait: boolean;
@@ -31,19 +32,19 @@ export function journeyBar(journey: Journey): JourneyBar | null {
     const minutes = walkMinutesOf(meters);
     if (minutes > 0) pieces.push({ kind: 'walk', minutes });
   };
-  let slowExtra = 0;
   let unknownWait = false;
   walk(journey.legs[0].trip.boardMeters);
   journey.legs.forEach((leg, i) => {
     if (i > 0) walk(journey.transfers[i - 1] ?? 0);
-    const { waitS, rideS, slowS } = leg.time;
+    const { waitS, rideS } = leg.time;
     if (waitS == null) unknownWait = true;
     else if (waitS > 0) pieces.push({ kind: 'wait', minutes: waitS / 60, leg: i });
     pieces.push({ kind: 'ride', minutes: rideS / 60, leg: i, color: leg.trip.route.color });
-    slowExtra += Math.max(0, slowS - rideS) / 60;
   });
   walk(journey.legs[journey.legs.length - 1].trip.alightMeters);
   const minutes = pieces.reduce((sum, piece) => sum + piece.minutes, 0);
+  // Lo mismo que suma el total de la opción (trip-times.ts): lo atrasado antes de un tren se espera menos en el andén.
+  const slowExtra = slowExtraS(journey.legs.map((leg) => leg.time)) / 60;
   return { pieces, minutes, slowExtra, unknownWait };
 }
 

@@ -57,7 +57,7 @@ import {
   type FareSystem,
   type TripFare,
 } from '@/lib/trip-fares';
-import { CENTRAL_WEIGHTS, COST_WEIGHTS, journeyCost, journeyCosts, type CostParts } from '@/lib/journey-cost';
+import { CENTRAL_WEIGHTS, COST_WEIGHTS, OUTSIDE_WEIGHTS, journeyCost, journeyCosts, type CostParts } from '@/lib/journey-cost';
 import {
   LATE_WAIT_FACTOR,
   MAX_SCHEDULE_WAIT_MIN,
@@ -491,13 +491,19 @@ interface Label {
   dead: boolean;
 }
 
+/** Lo que más se le suma a un minuto a pie o esperando en el costo (con el peso más alto de OUTSIDE_WEIGHTS). */
+const OUTSIDE_EXTRA = Math.max(...OUTSIDE_WEIGHTS) - 1;
+
 const fareOf = (label: Label) => label.base + label.openFare;
 const fareUnknown = (label: Label) => label.baseUnknown || label.openUnknown;
 
 /**
- * La llegada x no pierde en nada contra una con estos valores. También cuenta
- * llegar a tiempo un mal día (`late`): la que llega antes solo con suerte no
- * deja fuera a la que alcanza el tren de verdad.
+ * La llegada x no pierde en nada contra una con estos valores. Tampoco en el
+ * costo del viaje (journey-cost.ts) con ningún peso, así no queda fuera una
+ * que podría ser la mejor para alguien: x tampoco suma más minutos con los de
+ * afuera (a pie y esperando) al peso más alto (con uno menor, sale de ese y
+ * del tiempo solo). También cuenta llegar a tiempo un mal día (`late`): la que
+ * llega antes solo con suerte no deja fuera a la que alcanza el tren de verdad.
  */
 function beats(
   x: Label,
@@ -505,6 +511,7 @@ function beats(
   t: number,
   slow: number,
   late: number,
+  wait: number,
   walk: number,
   open: number,
   estimated: boolean,
@@ -513,11 +520,14 @@ function beats(
 ): boolean {
   if (x.rides > rides || x.t > t + BAG_EPS_MIN || x.walk > walk + BAG_EPS_M) return false;
   if (x.slow > slow + BAG_EPS_MIN || x.late > late + BAG_EPS_MIN) return false;
+  const outside = (wait + walk / WALK_M_PER_MIN - x.wait - x.walk / WALK_M_PER_MIN) * OUTSIDE_EXTRA;
+  if (x.t > t + outside + BAG_EPS_MIN || x.slow > slow + outside + BAG_EPS_MIN) return false;
   if (x.open !== open || (x.estimated && !estimated)) return false;
   return fareUnknown(x) === unknown && fareOf(x) <= fare;
 }
 
-const dominates = (x: Label, y: Label) => beats(x, y.rides, y.t, y.slow, y.late, y.walk, y.open, y.estimated, fareUnknown(y), fareOf(y));
+const dominates = (x: Label, y: Label) =>
+  beats(x, y.rides, y.t, y.slow, y.late, y.wait, y.walk, y.open, y.estimated, fareUnknown(y), fareOf(y));
 
 /** Un tramo en micro o tren que se ofrece desde una llegada (se reusa para no crear objetos de más). */
 interface Offer {
@@ -918,13 +928,14 @@ class Search {
     const estimated = from.estimated || !offer.measured;
     const unknown = baseUnknown || openUnknown;
     const fare = base + openFare;
-    for (const other of this.bags[to]) if (beats(other, rides, t, slow, late, from.walk, open, estimated, unknown, fare)) return;
+    const wait = from.wait + offer.rankWaitMin;
+    for (const other of this.bags[to]) if (beats(other, rides, t, slow, late, wait, from.walk, open, estimated, unknown, fare)) return;
     const label: Label = {
       stop: to,
       t,
       slow,
       late,
-      wait: from.wait + offer.rankWaitMin,
+      wait,
       walk: from.walk,
       rides,
       base,
@@ -1067,7 +1078,7 @@ class Search {
             const fare = fareOf(label);
             const slow = label.slow + meters[e] / WALK_M_PER_MIN;
             const late = label.late + meters[e] / WALK_M_PER_MIN;
-            if (this.bags[to[e]].some((other) => beats(other, label.rides, t, slow, late, walk, -1, label.estimated, unknown, fare))) continue;
+            if (this.bags[to[e]].some((other) => beats(other, label.rides, t, slow, late, label.wait, walk, -1, label.estimated, unknown, fare))) continue;
             const next: Label = {
               stop: to[e],
               t,

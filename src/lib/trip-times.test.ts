@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as data from '@/data/routes';
-import { scheduledRuns, serviceDayOf, tripTimeOf, UNKNOWN_WAIT_MIN, type LegTime } from '@/lib/trip-times';
+import { scheduledRuns, serviceDayOf, slowExtraS, tripTimeOf, UNKNOWN_WAIT_MIN, type LegTime } from '@/lib/trip-times';
 
 const leg = (fields: Partial<LegTime>): LegTime => ({
   rideS: 600,
@@ -33,6 +33,18 @@ describe('tripTimeOf', () => {
     expect(time.waitMin).toBeNull();
     expect(time.totalMin).toBe(24);
     expect(time.rankMin).toBe(24 + UNKNOWN_WAIT_MIN);
+  });
+
+  it('lo lento antes de un tren con horario se come en el andén: el día lento vuelve a contar desde su salida', () => {
+    const train = leg({ rideS: 900, slowS: 900, source: 'horario', schedule: 'efe', departure: 620, headwayS: 900 });
+    // La micro de antes tarda 2 min más un día lento y la anunciada en vivo puede llegar 5 min tarde: el tren sale igual.
+    const before = leg({ slowWaitS: 240 + 300 });
+    expect(slowExtraS([before])).toBe(120 + 300);
+    expect(slowExtraS([before, train])).toBe(0);
+    // Lo de después del tren sí suma.
+    expect(slowExtraS([before, train, leg({})])).toBe(120);
+    const time = tripTimeOf([before, train, leg({})], 0);
+    expect(time.slowTotalMin - time.totalMin).toBe(2);
   });
 });
 
