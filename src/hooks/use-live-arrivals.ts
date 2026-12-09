@@ -10,8 +10,10 @@
 // del paradero (/api/route-vehicles): con él el visor estima los minutos de
 // cada micro que viene, suma las que la lista no trae y saca las que ya
 // pasaron (src/realtime/stop-gps.ts, «Minutos con el GPS» en
-// live-arrivals.ts); la lista se muestra sin esperarlo. Las velocidades
-// (/api/speeds) se piden solo si alguna viene.
+// live-arrivals.ts); una micro de la lista que el GPS no trae en esa
+// consulta va con la posición que trae la lista (withListedPositions). La
+// lista se muestra sin esperarlo. Las velocidades (/api/speeds) se piden solo
+// si alguna viene.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { ROUTES_BY_ID } from '@/data/routes';
@@ -21,6 +23,7 @@ import {
   applyFailure,
   applyGpsCompletion,
   applySnapshot,
+  isUnannounced,
   liveStopCode,
   nextPollDelay,
   parseStopInfo,
@@ -29,7 +32,7 @@ import {
 } from '@/realtime/live-arrivals';
 import { CLOCK_SKEW_TOLERANCE_MS, fetchRouteVehicles, keepMissingVehicles, type ServiceGps } from '@/realtime/route-vehicles';
 import { loadBusSpeeds, SPEEDS_REFRESH_MS } from '@/realtime/segment-speeds';
-import { STOP_GPS, approachArrivals, sourceRejected, stopGpsSelection, stopGpsVehicles } from '@/realtime/stop-gps';
+import { STOP_GPS, approachArrivals, listedPositionAt, sourceRejected, stopGpsSelection, stopGpsVehicles } from '@/realtime/stop-gps';
 
 const ENDPOINT = '/api/stop-arrivals';
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -114,7 +117,8 @@ async function loadOnce(stopCode: string, signal: AbortSignal): Promise<LiveArri
  * (keepMissingVehicles).
  */
 async function completeWithGps(stopId: string, state: LiveArrivalsState, signal: AbortSignal): Promise<LiveArrivalsState> {
-  if (!state.snapshot || state.lastFailure) return state;
+  const { snapshot } = state;
+  if (!snapshot || state.lastFailure) return state;
   if (Date.now() < gpsPausedUntil) return state;
   const routes = (findStop(stopId)?.routes ?? []).flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   const selection = stopGpsSelection(stopId, routes);
@@ -131,7 +135,14 @@ async function completeWithGps(stopId: string, state: LiveArrivalsState, signal:
   const sourceNow = receivedAt - deviceOffset;
   const services = keepMissingVehicles(lastGps?.stopId === stopId ? lastGps.services : {}, result.response.services, sourceNow);
   lastGps = { stopId, services };
-  const { approaching, passed } = stopGpsVehicles(stopId, selection, services, sourceNow);
+  // Lo que la lista anuncia ahora (sin las que retuvo el visor): la posición
+  // de una micro que el GPS no trae en esta consulta (withListedPositions).
+  const positionAt = listedPositionAt(result.response.services, snapshot.fetchedAt);
+  const listed =
+    positionAt == null
+      ? null
+      : { arrivals: snapshot.arrivals.filter((arrival) => !isUnannounced(arrival, snapshot.fetchedAt)), positionAt };
+  const { approaching, passed } = stopGpsVehicles(stopId, selection, services, sourceNow, listed);
   const speeds = approaching.length > 0 ? await loadBusSpeeds(SPEEDS_REFRESH_MS).catch(() => null) : null;
   return applyGpsCompletion(state, {
     fetchedAt: receivedAt,

@@ -720,6 +720,9 @@ export function listedIn(listed: readonly Pick<LiveArrival, 'plate' | 'route'>[]
 // - Una que la fuente dejó de anunciar y el GPS ve venir sigue con la hora
 //   del GPS, marcada como que la fuente no la anuncia (`unlisted`), igual que
 //   una que la lista nunca trajo.
+// - Una de la lista que el GPS no trae en esa consulta (ni lo conservaba de
+//   antes: al abrir la ficha) va con la posición que trae la lista, que es la
+//   de su GPS sin hora ni rumbo (withListedPositions en stop-gps.ts).
 // Se reconoce por patente. Sin patente, o sin GPS de hace a lo más
 // GPS_ONLY_MAX_AGE_MS, queda lo de la fuente.
 

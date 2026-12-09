@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { GPS_ONLY_MAX_AGE_MS, UNLISTED_HORIZON_MS, type LiveArrival } from '@/realtime/live-arrivals';
 import { GPS_MAX_AGE_MS, type GpsVehicle, type ServiceGps } from '@/realtime/route-vehicles';
-import { STOP_GPS, approachArrivals, approachingVehicles, sourceRejected, stopGpsSelection, stopGpsVehicles } from '@/realtime/stop-gps';
+import {
+  STOP_GPS,
+  approachArrivals,
+  approachingVehicles,
+  listedPositionAt,
+  sourceRejected,
+  stopGpsSelection,
+  stopGpsVehicles,
+} from '@/realtime/stop-gps';
 import type { LatLngTuple, Route, RouteDirection, ServiceSpans, Stop } from '@/types/transport';
 
 // Un recorrido sintético recto hacia el norte: un vértice cada 50 m y un
@@ -191,6 +199,125 @@ describe('stopGpsVehicles: las que ya pasaron', () => {
     });
     expect(out.passed).toEqual([]);
     expect(out.approaching.map((a) => a.vehicle.plate)).toEqual(['PRUE20']);
+  });
+});
+
+describe('stopGpsVehicles con la lista: la posición de una micro que el GPS no trae en esta consulta', () => {
+  const selection = stopGpsSelection('gtfs-stop-E', [R201]);
+  /** Una llegada de la lista, con la posición de su GPS (la lista trae la misma que el GPS). */
+  const listedAt = (plate: string | null, m: number, fields: Partial<LiveArrival> = {}): LiveArrival => ({
+    route: '201I',
+    direction: 'I',
+    arrivalAt: NOW + 60_000,
+    timeLabel: '1 min',
+    distanceM: 500,
+    plate,
+    tripId: null,
+    departsAt: null,
+    position: { lat: latAt(m), lng: LNG0 },
+    realtime: true,
+    universalAccess: false,
+    electric: false,
+    seenAt: NOW,
+    ...fields,
+  });
+  // Consultado en NOW − 5 s (ok): posiciones de 15, 35 y 85 s al consultarlo.
+  const gps = (): Record<string, ServiceGps> => ({
+    '201I:I': ok([
+      bus('PRUE30', 200, { reportedAt: NOW - 20_000 }),
+      bus('PRUE31', 300, { reportedAt: NOW - 40_000 }),
+      bus('PRUE32', 250, { reportedAt: NOW - 90_000 }),
+    ]),
+  });
+  /** La lista se consultó 10 s antes que el GPS (la caché de la intermediaria). */
+  const LIST_AT = NOW - 10_000;
+  const withList = (arrivals: LiveArrival[], services: Record<string, ServiceGps> = gps()) => {
+    const positionAt = listedPositionAt(services, LIST_AT);
+    return stopGpsVehicles('gtfs-stop-E', selection, services, NOW, positionAt == null ? null : { arrivals, positionAt });
+  };
+
+  it('la hora de su posición: la de la consulta de la lista menos la edad mediana del GPS al consultarlo', () => {
+    expect(listedPositionAt(gps(), LIST_AT)).toBe(LIST_AT - 35_000);
+    expect(listedPositionAt({ '201I:I': ok([bus('PRUE30', 200, { reportedAt: null })]) }, LIST_AT)).toBeNull();
+    expect(listedPositionAt({ '201I:I': { status: 'rate_limited' } }, LIST_AT)).toBeNull();
+  });
+
+  it('se suma a su par con esa hora y sin rumbo, y lleva los minutos del visor', () => {
+    const out = withList([listedAt('PRUE33', 700)]);
+    const added = out.approaching.find((a) => a.vehicle.plate === 'PRUE33')!;
+    expect(added.pair).toBe('201I:I');
+    expect(added.positionAt).toBe(LIST_AT - 35_000);
+    expect(added.vehicle.bearing).toBeNull();
+    expect(Math.round(added.along)).toBe(700);
+    const [arrival] = approachArrivals([added], STEADY, NOW);
+    expect(arrival.gps?.timed).toBe(true);
+    // 500 m a 36 km/h: 50 s desde su posición.
+    expect(arrival.arrivalAt).toBe(LIST_AT - 35_000 + 50_000);
+  });
+
+  it('no se repite si el GPS la trae, en este u otro de sus sentidos', () => {
+    const services = { ...gps(), '201AUI:I': ok([bus('PRUE34', 400, { service: '201AUI' })]) };
+    const out = withList([listedAt('PRUE31', 900), listedAt('PRUE34', 900)], services);
+    expect(out.approaching.filter((a) => a.vehicle.plate === 'PRUE31').map((a) => Math.round(a.along))).toEqual([300]);
+    expect(out.approaching.filter((a) => a.vehicle.plate === 'PRUE34').map((a) => Math.round(a.along))).toEqual([400]);
+  });
+
+  it('solo las que la lista trae en vivo, con patente y posición; no las que esperan en la cabecera', () => {
+    const out = withList([
+      listedAt('PRUE35', 700, { realtime: false }),
+      listedAt('PRUE36', 700, { departsAt: NOW + 5 * 60_000 }),
+      listedAt(null, 700),
+      listedAt('PRUE37', 700, { position: null }),
+      listedAt('PRUE38', 700, { direction: null }),
+    ]);
+    expect(out.approaching.map((a) => a.vehicle.plate)).toEqual(['PRUE30', 'PRUE31', 'PRUE32']);
+  });
+
+  it('nunca se da por pasada: sin rumbo ni hora propia, puede ser otra vuelta del recorrido', () => {
+    const out = withList([listedAt('PRUE39', 1300)]);
+    expect(out.passed).toEqual([]);
+    expect(out.approaching.map((a) => a.vehicle.plate)).not.toContain('PRUE39');
+  });
+
+  it('en un par que no respondió o que no es del paradero no se suma', () => {
+    const down = { ...gps(), '201AUI:I': { status: 'rate_limited' } as const };
+    expect(withList([listedAt('PRUE41', 700, { route: '201AUI' })], down).approaching.map((a) => a.vehicle.plate)).not.toContain('PRUE41');
+    expect(withList([listedAt('PRUE42', 700, { route: '99X' })]).approaching.map((a) => a.vehicle.plate)).not.toContain('PRUE42');
+  });
+
+  it('sin rumbo no se usa donde el recorrido pasa dos veces cerca; con rumbo, el GPS sí dice en cuál va', () => {
+    // La 10A sube 900 m al norte y baja 30 m al este hasta los 450 m; el
+    // paradero L3 queda en la bajada, a la altura de los 600 m (1.230 m de recorrido).
+    const up: LatLngTuple[] = Array.from({ length: 19 }, (_, i) => [latAt(i * 50), LNG0]);
+    const down: LatLngTuple[] = Array.from({ length: 10 }, (_, i) => [latAt(900 - i * 50), lngEast(30)]);
+    const stop = (id: string, m: number, east = 0): Stop => ({ id: `gtfs-stop-${id}`, name: id, lat: latAt(m), lng: lngEast(east) });
+    const loopStops = [stop('L0', 0), stop('L1', 450), stop('L2', 900, 15), stop('L3', 600, 30), stop('L4', 450, 30)];
+    const loop: Route = {
+      ...routeOf('10AN'),
+      directions: [{ directionId: 0, headsign: '10A', destination: 'Vuelta', path: [...up, ...down], stops: loopStops }],
+    };
+    const loopSelection = stopGpsSelection('gtfs-stop-L3', [loop]);
+    expect(loopSelection.pairs).toEqual(['10A:I']);
+    const at = (plate: string, m: number, east: number): LiveArrival => ({
+      ...listedAt(plate, m),
+      route: '10A',
+      position: { lat: latAt(m), lng: lngEast(east) },
+    });
+    const services = { '10A:I': ok([bus('PRUE50', 300, { service: '10A' })]) };
+    const positionAt = listedPositionAt(services, LIST_AT)!;
+    const out = stopGpsVehicles('gtfs-stop-L3', loopSelection, services, NOW, {
+      arrivals: [at('PRUE51', 700, 15), at('PRUE52', 250, 0)],
+      positionAt,
+    });
+    // A los 700 m, entre la subida y la bajada: no se sabe si le faltan 530 m o 1.130 m.
+    expect(out.approaching.map((a) => a.vehicle.plate)).toEqual(['PRUE50', 'PRUE52']);
+    expect(out.passed).toEqual([]);
+    // Con rumbo, la misma posición se ubica en su pasada.
+    const withBearing = (bearing: number) =>
+      stopGpsVehicles('gtfs-stop-L3', loopSelection, { '10A:I': ok([bus('PRUE53', 700, { service: '10A', lng: lngEast(15), bearing })]) }, NOW)
+        .approaching.map((a) => Math.round(a.stopAlong - a.along));
+    expect(withBearing(0)).toEqual([1230 - 700]);
+    expect(withBearing(180)).toEqual([1230 - 1130]);
   });
 });
 
