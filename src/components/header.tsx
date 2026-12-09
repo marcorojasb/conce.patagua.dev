@@ -65,10 +65,11 @@ export function AppHeader({
   children,
 }: AppHeaderProps) {
   return (
-    <header className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background/95 px-2 md:h-14 md:gap-3 md:px-4">
+    // Bajo 360 px, menos aire entre las piezas para que «conce.patagua.dev» quepa entero.
+    <header className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background/95 px-2 max-[359px]:gap-1 max-[359px]:px-1.5 md:h-14 md:gap-3 md:px-4">
       {leading}
 
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 max-[359px]:gap-1.5">
         <Isotipo className="size-8 shrink-0 md:size-9" />
         {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">

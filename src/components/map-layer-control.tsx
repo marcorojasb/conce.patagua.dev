@@ -170,7 +170,7 @@ function LayerRow({
           {LAYER_ICON[layer.key]}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium leading-tight">{layer.label}</span>
+          <span className="block text-balance font-medium leading-tight">{layer.label}</span>
           <span className="block text-nota leading-snug text-muted-foreground">{detail}</span>
         </span>
         {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}

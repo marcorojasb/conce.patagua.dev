@@ -8,7 +8,7 @@
 export const UI = {
   // Cabecera y barra
   search: 'Buscar recorrido o paradero',
-  searchPlaceholder: 'Buscar recorridos, paraderos, lugares…',
+  searchPlaceholder: 'Recorrido, paradero o lugar',
   searchClose: 'Cerrar buscador',
   sidebar: 'Recorridos',
   sidebarToggle: 'Mostrar u ocultar barra lateral',

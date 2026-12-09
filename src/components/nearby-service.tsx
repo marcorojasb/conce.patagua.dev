@@ -125,7 +125,7 @@ export function NearbyService({
             {shownGroups.map(({ stop, meters, routes }) => (
               <Fragment key={stop.id}>
                 <li className="col-span-full flex items-baseline gap-1.5 pb-1 pt-3 text-detalle leading-4 text-muted-foreground first:pt-1" data-place-routes-stop>
-                  <span className="min-w-0 truncate font-medium text-foreground">{stop.name ?? 'Paradero'}</span>
+                  <span className="min-w-0 text-balance font-medium text-foreground">{stop.name ?? 'Paradero'}</span>
                   <span className="shrink-0 tabular-nums">{walkLabel(meters)}</span>
                 </li>
                 {routes.map((route) => (

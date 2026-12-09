@@ -24,7 +24,8 @@ import { TERMINALS } from '@/data/terminals.generated';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
-import { useIsDesktop } from '@/hooks/use-media-query';
+import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
+import { LG_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
@@ -315,20 +316,35 @@ export default function App() {
 
   // Barra lateral: acoplada en escritorio (estado local); en móvil es una
   // capa transitoria del historial, así Atrás y Escape la cierran.
-  const sidebarOpen = isDesktop ? dockedOpen : overlay === 'sidebar';
+  // En tableta (768 a 1023 px) la barra (320) y la ficha (380) juntas dejaban
+  // una tira de mapa: con una ficha abierta la barra se pliega, como en el
+  // teléfono, y vuelve sola al cerrarla. Abierta a mano sobre una ficha, se
+  // queda hasta que se abre otra.
+  const isLarge = useMediaQuery(LG_QUERY, true);
+  const surfaceKey = panel ? `panel:${panel}` : shownSelection ? `${shownSelection.kind}:${shownSelection.id}` : null;
+  const [sidebarOverSurface, setSidebarOverSurface] = useState<string | null>(null);
+  // Al cerrar la ficha se olvida: la misma ficha abierta otra vez vuelve a plegarla.
+  if (surfaceKey == null && sidebarOverSurface != null) setSidebarOverSurface(null);
+  const foldedForSurface = isDesktop && !isLarge && surfaceKey != null && sidebarOverSurface !== surfaceKey;
+  const sidebarOpen = isDesktop ? dockedOpen && !foldedForSurface : overlay === 'sidebar';
   const onToggleSidebar = useCallback(() => {
-    if (isDesktop) setDockedOpen((open) => !open);
+    if (isDesktop && foldedForSurface) {
+      setDockedOpen(true);
+      setSidebarOverSurface(surfaceKey);
+    } else if (isDesktop) setDockedOpen((open) => !open);
     else if (getNavState().overlay === 'sidebar') closeOverlay();
     else openOverlay('sidebar');
-  }, [isDesktop, openOverlay, closeOverlay]);
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay, closeOverlay]);
   const onCloseSidebar = useCallback(() => {
     if (isDesktop) setDockedOpen(false);
     else closeOverlay();
   }, [isDesktop, closeOverlay]);
   const onOpenLines = useCallback(() => {
-    if (isDesktop) setDockedOpen(true);
-    else openOverlay('sidebar');
-  }, [isDesktop, openOverlay]);
+    if (isDesktop) {
+      setDockedOpen(true);
+      if (foldedForSurface) setSidebarOverSurface(surfaceKey);
+    } else openOverlay('sidebar');
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay]);
 
   // La ficha no cargó (sin red, o un despliegue nuevo que main.tsx no pudo
   // recargar): se cierra, pero diciéndolo, no como si se cerrara sola.

@@ -837,6 +837,21 @@ export default function SistemaGraficoInterfaz() {
           menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
           «Más herramientas») encendido.
         </p>
+        <h3 className="pt-2 text-[14px] font-semibold">Anchos de pantalla</h3>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Teléfono chico (bajo 360 px; se prueba en 320): las insignias van solo con el código, la cabecera deja
+            menos aire para que el nombre del sitio quepa entero y todo título largo pasa de renglón. Nada se corta
+            con «…».
+          </li>
+          <li>Teléfono (bajo 768 px): la barra se abre encima del mapa y las fichas son una hoja que sube desde abajo.</li>
+          <li>
+            Tableta (768 a 1023 px): la barra va acoplada, pero al abrir una ficha se pliega y vuelve sola al
+            cerrarla. Juntas dejaban una tira de mapa. Abierta a mano sobre una ficha, se queda hasta que se abre
+            otra.
+          </li>
+          <li>Computador (desde 1024 px): barra y ficha a la vez; la leyenda parte abierta.</li>
+        </ul>
       </Section>
 
       <RowsSection />

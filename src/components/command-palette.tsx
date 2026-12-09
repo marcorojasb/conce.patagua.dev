@@ -257,7 +257,7 @@ export default function CommandPalette({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="Buscar recorridos, paraderos, lugares…"
+        placeholder="Recorrido, paradero o lugar"
         className="max-sm:pr-10"
       />
       {/* A pantalla completa no queda fondo que tocar para salir. El Enter
@@ -303,6 +303,7 @@ export default function CommandPalette({
                   color={r.color}
                   {...routeRowText(r)}
                   livery={routeLiveryName(r)}
+                  wrap
                   className="contents"
                 />
                 <RouteKind route={r} />
@@ -338,7 +339,7 @@ export default function CommandPalette({
                 <t.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">{t.title}</span>
-                  <span className="truncate text-nota text-muted-foreground">{t.detail}</span>
+                  <span className="text-balance text-nota text-muted-foreground">{t.detail}</span>
                 </span>
               </CommandItem>
             ))}
@@ -365,6 +366,7 @@ export default function CommandPalette({
                     color={r.color}
                     {...(hit ? { destination: hit.destination ?? hit.headsign } : routeRowText(r))}
                     livery={routeLiveryName(r)}
+                    wrap
                     className={cn('contents', hit && 'font-medium')}
                   />
                   <RouteKind route={r} />

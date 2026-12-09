@@ -9,7 +9,7 @@
 // casilla por fila para dejarla o sacarla del mapa. Tocar una fila abre su
 // ficha.
 
-import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Clock, LayoutGrid, Map as MapIcon, Search, X } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -477,8 +477,9 @@ export function Sidebar({
             </div>
           </ScrollArea>
 
-          <div className="flex items-center justify-between gap-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground md:py-2.5 md:text-detalle">
-            <div className="flex items-center gap-3">
+          {/* Pasa a dos renglones si no cabe (barra de 282 px en un teléfono de 320). */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground md:py-2.5 md:text-detalle">
+            <div className="flex flex-wrap items-center gap-x-3">
               <button type="button" onClick={onOpenPlanner} className={FOOTER_LINK}>
                 Planificador
               </button>
@@ -596,10 +597,9 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           // Un solo sentido: «a Concepción», como junto a cualquier insignia; dos: sus puntas.
           destination={routeOneWayDestination(route) ?? undefined}
           name={routeOneWayDestination(route) ? undefined : shortName(route)}
-          wrapName
           livery={inLine ? [] : routeLiveryName(route)}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
-          detail={detail && <span className={cn('truncate', selected && 'text-foreground/70')}>{detail}</span>}
+          detail={detail && <span className={cn('min-w-0 text-balance', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
         />
       </button>
@@ -634,7 +634,6 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const detail = groupDetail(group);
-  const detailId = useId();
   return (
     <li className={ROW_ITEM}>
       <div className={ROW_ITEM}>
@@ -642,20 +641,24 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
           type="button"
           onClick={() => onToggleExpanded(group.key)}
           aria-expanded={expanded}
-          // Como lo escribe la prensa: "línea 14 Chiguayante Sur".
-          aria-label={`Línea ${group.number} ${group.name}, ${recorridos(total)}${visibleCount > 0 ? `, ${visibleCount} en el mapa` : ''}`}
-          // El aria-label tapa el contenido: las comunas que se ven van como descripción.
-          aria-describedby={detailId}
           // Al pasar el puntero, lo que no cabe: todas las comunas.
           title={group.communes.join(', ') || undefined}
           className={ROW_BUTTON}
         >
+          {/* El nombre es lo que se ve («Línea 14 Chiguayante Sur, Chiguayante ↔ Concepción, 3 recorridos»), así
+              quien maneja por voz lo nombra como lo lee (WCAG 2.5.3). «Línea» y lo dibujado, solo para el lector. */}
+          <span className="sr-only">Línea </span>
           <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
           <span className="min-w-0">
-            <span id={detailId} className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
+            <span className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
+              <span className="sr-only">, </span>
               {detail}
             </span>
-            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
+            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">
+              <span className="sr-only">, </span>
+              {recorridos(total)}
+              {visibleCount > 0 && <span className="sr-only">, {visibleCount} en el mapa</span>}
+            </span>
           </span>
           {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos. */}
           <ChevronRight
