@@ -1,8 +1,8 @@
 // Resumen del modo "GPS en vivo" para el control "Micros en el mapa": una
 // fila por línea del mapa con lo que se sabe de su GPS. Además de los estados
-// de la consulta (gpsStatusByRoute), dice qué líneas no se consultan y por
-// qué: la fuente no las sigue (Biotrén, 302/304) o quedaron fuera del tope de
-// 16 sentidos por consulta. Nunca se cuentan micros estimadas.
+// de la consulta (gpsStatusByRoute), dice qué líneas no se consultan porque
+// la fuente no las sigue (Biotrén, 302/304); las demás se consultan todas.
+// Nunca se cuentan micros estimadas.
 
 import type { GpsSelection, RouteGpsStatus } from '@/realtime/route-vehicles';
 import type { Route } from '@/types/transport';
@@ -37,11 +37,11 @@ export function noGpsText(line: Pick<GpsLineStatus, 'lastSignalAgeMs'>): string 
 
 /**
  * Filas en este orden: las consultadas en orden de prioridad (la
- * seleccionada primero), luego las que la fuente no sigue y al final las que
- * quedaron fuera del tope. Una consultada sin estado todavía está "pending".
+ * seleccionada primero) y luego las que la fuente no sigue. Una consultada
+ * sin estado todavía está "pending".
  */
 export function summarizeGpsLines(
-  selection: Pick<GpsSelection, 'routeByPair' | 'untracked' | 'omittedRoutes'>,
+  selection: Pick<GpsSelection, 'routeByPair' | 'untracked'>,
   routesById: ReadonlyMap<string, LineInfo>,
   statusByRoute: ReadonlyMap<string, { status: RouteGpsStatus; vehicles: number; lastSignalAgeMs?: number }>,
 ): GpsLineStatus[] {
@@ -56,13 +56,12 @@ export function summarizeGpsLines(
     rows.push(row(route, entry?.status ?? 'pending', entry?.vehicles ?? 0, entry?.lastSignalAgeMs));
   }
   for (const route of selection.untracked) rows.push(row(route, 'untracked'));
-  for (const route of selection.omittedRoutes) rows.push(row(route, 'omitted'));
   return rows;
 }
 
 /** Líneas que sí se consultan (las que pueden tener GPS). */
 export function queriedLines(lines: readonly GpsLineStatus[]): GpsLineStatus[] {
-  return lines.filter((line) => line.status !== 'untracked' && line.status !== 'omitted');
+  return lines.filter((line) => line.status !== 'untracked');
 }
 
 /**
@@ -79,8 +78,8 @@ export function gpsViewKey(view: GpsModeView): string {
 /**
  * Lo que dice la línea de estado del modo GPS, en orden: el servidor sin GPS;
  * nada en el mapa; solo líneas que la fuente no sigue; micros a la vista; la
- * consulta falló; ninguna transmite; todavía consultando. `omitted` (líneas
- * fuera del tope) acompaña a todos: el detalle por línea puede estar plegado.
+ * consulta falló; ninguna transmite; todavía consultando. `queried` (líneas
+ * consultadas) acompaña a todos.
  */
 export type GpsHeadline = (
   | { state: 'unconfigured' }
@@ -90,15 +89,14 @@ export type GpsHeadline = (
   | { state: 'failed' }
   | { state: 'empty'; failing: number }
   | { state: 'loading' }
-) & { queried: number; omitted: number };
+) & { queried: number };
 
 export function gpsHeadline(view: Pick<GpsModeView, 'failure' | 'lines' | 'vehicles'>): GpsHeadline {
   const queried = queriedLines(view.lines);
-  const omitted = view.lines.filter((l) => l.status === 'omitted').length;
-  const counts = { queried: queried.length, omitted };
+  const counts = { queried: queried.length };
   const failing = queried.filter((l) => l.status === 'unavailable').length;
   if (view.failure === 'unconfigured') return { state: 'unconfigured', ...counts };
-  if (queried.length === 0 && omitted === 0 && view.vehicles === 0) {
+  if (queried.length === 0 && view.vehicles === 0) {
     const untracked = view.lines.filter((l) => l.status === 'untracked');
     return untracked.length > 0 ? { state: 'untracked-only', untracked, ...counts } : { state: 'no-lines', ...counts };
   }
@@ -116,7 +114,6 @@ const COMPACT_ROW_TEXT: Partial<Record<GpsLineStatus['status'], string>> = {
   'no-gps': 'sin GPS ahora',
   unavailable: 'no se pudo consultar',
   untracked: 'sin GPS (la fuente no la sigue)',
-  omitted: 'sin consultar (tope de 16 sentidos)',
 };
 
 /** "401: sin GPS ahora" si la línea elegida no tiene micros con GPS por una razón que se puede decir. */
@@ -149,8 +146,5 @@ export function compactGpsNotice(
   if (headline.state === 'untracked-only') return 'Tus líneas no tienen GPS en la fuente';
   if (headline.state === 'no-lines') return 'Sin líneas en el mapa para ver su GPS';
   if (headline.state === 'empty') return 'Ninguna de tus líneas transmite GPS ahora';
-  if (headline.omitted > 0) {
-    return `${headline.omitted} ${headline.omitted === 1 ? 'línea' : 'líneas'} sin consultar (tope de 16 sentidos)`;
-  }
   return null;
 }

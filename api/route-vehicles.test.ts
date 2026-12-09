@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// El módulo guarda caché y tope en memoria: cada prueba lo carga de nuevo.
+// El módulo guarda caché y freno en memoria: cada prueba lo carga de nuevo.
 async function loadHandler() {
   vi.resetModules();
   return (await import('./route-vehicles')).GET;
@@ -71,7 +71,7 @@ describe('api/route-vehicles', () => {
 
   it('rechaza pares inválidos, vacíos o demasiados sin consultar', async () => {
     const GET = await loadHandler();
-    const tooMany = Array.from({ length: 17 }, (_, i) => `S${String(i).padStart(3, '0')}:I`).join(',');
+    const tooMany = Array.from({ length: 46 }, (_, i) => `S${String(i).padStart(3, '0')}:I`).join(',');
     for (const services of [
       null,
       '',
@@ -99,12 +99,12 @@ describe('api/route-vehicles', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('acepta minúsculas, quita repetidos y admite 16 pares distintos', async () => {
+  it('acepta minúsculas, quita repetidos y admite 45 pares distintos', async () => {
     vi.stubEnv('TRANSAPP_PHONE_ID', '');
     const GET = await loadHandler();
-    const sixteen = Array.from({ length: 16 }, (_, i) => `S${String(i).padStart(3, '0')}:R`);
+    const most = Array.from({ length: 45 }, (_, i) => `S${String(i).padStart(3, '0')}:R`);
     // Sin identificador responde 503 después de validar: un 400 sería un par válido rechazado.
-    for (const services of ['24f:r', '201AUR:R,02CY:I', [...sixteen, sixteen[0].toLowerCase()].join(','), ' 24F:R , 401I:I ']) {
+    for (const services of ['24f:r', '201AUR:R,02CY:I', [...most, most[0].toLowerCase()].join(','), ' 24F:R , 401I:I ']) {
       expect((await GET(request(services))).status, services).toBe(503);
     }
   });
@@ -240,7 +240,26 @@ describe('api/route-vehicles', () => {
     expect(fresh.services['24F:R'].fetchedAt).toBe(t0 + 20_000);
   });
 
-  it('pasado el tope de 60 consultas por minuto sirve lo último del par (hasta 2 min) o "rate_limited"', async () => {
+  it('sin tope propio: cientos de pares en un minuto se consultan todos, de a 6 a la vez', async () => {
+    let open = 0;
+    let most = 0;
+    fetchMock.mockImplementation(async () => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      open -= 1;
+      return upstreamReply({ machines: [] });
+    });
+    const GET = await loadHandler();
+    const pairs = Array.from({ length: 225 }, (_, i) => `S${String(i).padStart(3, '0')}:I`);
+    const bodies: Body[] = [];
+    for (let i = 0; i < pairs.length; i += 45) bodies.push((await (await GET(request(pairs.slice(i, i + 45).join(',')))).json()) as Body);
+    expect(fetchMock).toHaveBeenCalledTimes(225);
+    expect(most).toBe(6);
+    expect(bodies.flatMap((body) => Object.values(body.services)).every((service) => service.status === 'ok')).toBe(true);
+  });
+
+  it('un 429 o 403 de la fuente pone el freno: lo último del par (hasta 2 min) o "rate_limited", sin consultar', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const t0 = Date.UTC(2026, 10, 24, 12, 0, 0);
     vi.setSystemTime(t0);
@@ -248,24 +267,72 @@ describe('api/route-vehicles', () => {
     const GET = await loadHandler();
     await GET(request('24F:R'));
 
-    // 30 s después el dato ya no está fresco y el tope se agota con otros pares.
+    // 30 s después el dato ya no está fresco y la fuente rechaza.
     vi.setSystemTime(t0 + 30_000);
-    const others = Array.from({ length: 59 }, (_, i) => `S${String(i).padStart(3, '0')}:I`);
-    for (let i = 0; i < others.length; i += 16) await GET(request(others.slice(i, i + 16).join(',')));
-    expect(fetchMock).toHaveBeenCalledTimes(60);
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 429));
+    const rejected = (await (await GET(request('99Z:I'))).json()) as Body;
+    expect(rejected.services['99Z:I']).toEqual({ status: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    const body = (await (await GET(request('24F:R,99Z:I'))).json()) as Body;
-    expect(fetchMock).toHaveBeenCalledTimes(60);
+    const body = (await (await GET(request('24F:R,98Z:I'))).json()) as Body;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(body.services['24F:R']).toEqual({ status: 'ok', fetchedAt: t0, vehicles: [expect.any(Object)] });
-    expect(body.services['99Z:I']).toEqual({ status: 'rate_limited' });
+    expect(body.services['98Z:I']).toEqual({ status: 'rate_limited' });
 
-    // Lo guardado del par vale 2 min: pasado eso y sin cupo, "rate_limited".
-    vi.setSystemTime(t0 + 2 * 60_000 + 1_000);
-    const more = Array.from({ length: 60 }, (_, i) => `T${String(i).padStart(3, '0')}:R`);
-    for (let i = 0; i < more.length; i += 16) await GET(request(more.slice(i, i + 16).join(',')));
-    expect(fetchMock).toHaveBeenCalledTimes(120);
+    // Al minuto vuelve a consultar; un 403 también frena, ahora el doble.
+    vi.setSystemTime(t0 + 90_000);
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 403));
+    await GET(request('97Z:I'));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(t0 + 90_000 + 119_000);
     const late = (await (await GET(request('24F:R'))).json()) as Body;
     expect(late.services['24F:R']).toEqual({ status: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Pasado el freno vuelve a consultar, y una respuesta buena lo reinicia.
+    vi.setSystemTime(t0 + 90_000 + 120_000);
+    const back = (await (await GET(request('24F:R'))).json()) as Body;
+    expect(back.services['24F:R'].status).toBe('ok');
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 429));
+    await GET(request('96Z:I'));
+    vi.setSystemTime(t0 + 90_000 + 120_000 + 60_000);
+    expect(((await (await GET(request('95Z:I'))).json()) as Body).services['95Z:I'].status).toBe('ok');
+  });
+
+  it('respeta un Retry-After más largo que el freno', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 10, 24, 12, 0, 0);
+    vi.setSystemTime(t0);
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'retry-after': '300' } }));
+    fetchMock.mockImplementation(async () => upstreamReply({ machines: [] }));
+    const GET = await loadHandler();
+    await GET(request('24F:R'));
+    vi.setSystemTime(t0 + 299_000);
+    expect(((await (await GET(request('24F:R'))).json()) as Body).services['24F:R'].status).toBe('rate_limited');
+    vi.setSystemTime(t0 + 300_000);
+    expect(((await (await GET(request('24F:R'))).json()) as Body).services['24F:R'].status).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('con el freno, los pares de la misma llamada que faltaban ya no se consultan', async () => {
+    fetchMock.mockImplementation(async () => upstreamReply({}, 429));
+    const GET = await loadHandler();
+    const pairs = Array.from({ length: 40 }, (_, i) => `S${String(i).padStart(3, '0')}:I`);
+    const body = (await (await GET(request(pairs.join(',')))).json()) as Body;
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(Object.values(body.services).every((service) => service.status === 'rate_limited')).toBe(true);
+  });
+
+  it('una fuente lenta o con fallas no frena', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(upstreamReply({}, 500))
+      .mockImplementation(async () => upstreamReply({ machines: [] }));
+    const GET = await loadHandler();
+    expect(((await (await GET(request('10A:I'))).json()) as Body).services['10A:I'].status).toBe('unavailable');
+    expect(((await (await GET(request('10N:R'))).json()) as Body).services['10N:R'].status).toBe('unavailable');
+    expect(((await (await GET(request('11R:I'))).json()) as Body).services['11R:I'].status).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('si la fuente falla sirve lo último del par (hasta 2 min) con su hora real', async () => {
@@ -311,10 +378,8 @@ describe('api/route-vehicles', () => {
       await GET(request('12A:I')),
       await GET(request('../x')),
     ];
-    for (let i = 0; i < 4; i++) {
-      const batch = Array.from({ length: 16 }, (_, j) => `S${String(i * 16 + j).padStart(3, '0')}:I`);
-      responses.push(await GET(request(batch.join(','))));
-    }
+    fetchMock.mockResolvedValueOnce(upstreamReply({ echo: secret }, 429));
+    responses.push(await GET(request(Array.from({ length: 16 }, (_, j) => `S${String(j).padStart(3, '0')}:I`).join(','))));
     const texts = await Promise.all(responses.map((res) => res.text()));
     expect(texts.some((text) => text.includes('rate_limited'))).toBe(true);
     for (const [i, res] of responses.entries()) {

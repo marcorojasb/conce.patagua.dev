@@ -23,7 +23,6 @@ import { gpsMeta, plural, scheduleMeta, scheduleProgramNote } from '@/lib/micros
 import { routePillCode } from '@/lib/route-labels';
 import { formatAge } from '@/realtime/live-arrivals';
 import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
-import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
 import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
 import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
 import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
@@ -211,17 +210,6 @@ function lineLabel(line: GpsLineStatus): string {
   return route ? routePillCode(route) : line.code;
 }
 
-/** "Se consultan 8 de 20 líneas": con el detalle plegado igual se sabe que hay líneas sin consultar. */
-function OmittedSummary({ queried, omitted }: { queried: number; omitted: number }) {
-  if (omitted === 0) return null;
-  return (
-    <span data-gps-omitted-summary className="block">
-      Se consultan {queried} de {plural(queried + omitted, 'línea', 'líneas')} (tope de {MAX_GPS_PAIRS} sentidos por
-      consulta)
-    </span>
-  );
-}
-
 function GpsStatus({
   gps,
   onModeChange,
@@ -247,9 +235,8 @@ function GpsStatus({
   const detailId = useId();
   const now = useClock(AGE_TICK_MS, gps.fetchedAt != null);
   const headline = gpsHeadline(gps);
-  const { queried, omitted } = headline;
+  const { queried } = headline;
   const toHorario = <ActionLink onClick={() => onModeChange('schedule')}>Cambiar a Horario</ActionLink>;
-  const omittedSummary = <OmittedSummary queried={queried} omitted={omitted} />;
 
   let line: ReactNode;
   switch (headline.state) {
@@ -300,7 +287,6 @@ function GpsStatus({
           {linesText}
           {age}
           {gps.stale > 0 && <> · {gps.stale.toLocaleString('es-CL')} con dato viejo</>}
-          {omittedSummary}
           {gps.failure && (
             <span className="block text-stale">No se pudo actualizar · reintentando</span>
           )}
@@ -312,20 +298,14 @@ function GpsStatus({
       line = (
         <StatusLine state="gps-failed" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
           No se pudo consultar el GPS · reintentando
-          {omittedSummary}
         </StatusLine>
       );
       break;
     case 'empty':
       line = (
         <StatusLine state="gps-empty">
-          {omitted > 0 ? (
-            <>Ninguna de las {plural(queried, 'línea consultada', 'líneas consultadas')} transmite GPS ahora</>
-          ) : (
-            'Ninguna de tus líneas transmite GPS ahora'
-          )}
+          Ninguna de tus líneas transmite GPS ahora
           {headline.failing > 0 && <> ({headline.failing.toLocaleString('es-CL')} sin poder consultar)</>} · {toHorario}
-          {omittedSummary}
         </StatusLine>
       );
       break;
@@ -333,7 +313,6 @@ function GpsStatus({
       line = (
         <StatusLine state="gps-loading" icon={<Loader2 className="mt-px size-3.5 shrink-0 animate-spin" />}>
           Buscando micros con GPS…
-          {omittedSummary}
         </StatusLine>
       );
       break;

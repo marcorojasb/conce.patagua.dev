@@ -2,14 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { GPS_ONLY_MAX_AGE_MS, type LiveArrival } from '@/realtime/live-arrivals';
 import { GPS_MAX_AGE_MS, type GpsVehicle, type ServiceGps } from '@/realtime/route-vehicles';
-import {
-  STOP_GPS,
-  approachArrivals,
-  approachingVehicles,
-  emptyStopGpsMemory,
-  rememberStopGps,
-  stopGpsSelection,
-} from '@/realtime/stop-gps';
+import { STOP_GPS, approachArrivals, approachingVehicles, sourceRejected, stopGpsSelection } from '@/realtime/stop-gps';
 import type { LatLngTuple, Route, RouteDirection, ServiceSpans, Stop } from '@/types/transport';
 
 // Un recorrido sintético recto hacia el norte: un vértice cada 50 m y un
@@ -85,129 +78,45 @@ function speedsOf(segments: Record<string, number>, generatedAt = NOW - 10 * 60_
 const STEADY = speedsOf({ 'A>B': 36, 'B>C': 36, 'C>D': 36, 'D>E': 36, 'E>F': 36 });
 
 describe('stopGpsSelection: qué sentidos del paradero se consultan', () => {
-  it('los dos servicios de la 201 en el sentido que pasa; primero el que la lista no trae', () => {
-    const selection = stopGpsSelection('gtfs-stop-C', [R201], [{ route: '201I', direction: 'I' }], new Date(NOW));
-    // C está en los dos sentidos: los que la lista no trae (201AU de ida, los dos de regreso) van antes que la 201 de ida.
-    expect(selection.pairs).toEqual(['201AUI:I', '201R:R', '201AUR:R', '201I:I']);
+  it('todos los que pasan, también los dos servicios de la 201 en cada sentido', () => {
+    const selection = stopGpsSelection('gtfs-stop-C', [R201]);
+    // C está en los dos sentidos.
+    expect([...selection.pairs].sort()).toEqual(['201AUI:I', '201AUR:R', '201I:I', '201R:R']);
     expect(selection.targets.get('201AUI:I')?.direction.directionId).toBe(0);
     expect(selection.targets.get('201R:R')?.direction.directionId).toBe(1);
   });
 
   it('sin los sentidos que nacen o terminan en el paradero', () => {
     // A es la cabecera del norte y el final del sur; F, al revés.
-    expect(stopGpsSelection('gtfs-stop-A', [R201], [], new Date(NOW)).pairs).toEqual([]);
-    expect(stopGpsSelection('gtfs-stop-F', [R201], [], new Date(NOW)).pairs).toEqual([]);
+    expect(stopGpsSelection('gtfs-stop-A', [R201]).pairs).toEqual([]);
+    expect(stopGpsSelection('gtfs-stop-F', [R201]).pairs).toEqual([]);
   });
 
-  it('las que la lista trae con más micros, después; las de recorridos fuera de servicio, al final', () => {
-    const asleep = routeOf('30QR', { serviceSpans: Array.from({ length: 7 }, () => []) });
-    const listed = [
-      { route: '201I', direction: 'I' as const },
-      { route: '201I', direction: 'I' as const },
-      { route: '201AUI', direction: 'I' as const },
-    ];
-    const selection = stopGpsSelection('gtfs-stop-C', [asleep, R201], listed, new Date(NOW));
-    expect(selection.pairs).toEqual(['201R:R', '201AUR:R', '201AUI:I', '201I:I', '30Q:I', '30R:R']);
-  });
-
-  it(`a lo más ${STOP_GPS.maxPairs} sentidos por vuelta, pero conoce todos los del paradero`, () => {
-    const routes = ['10AB', '11CD', '12EF', '13GH', '14JK'].map((code) => routeOf(code));
-    const selection = stopGpsSelection('gtfs-stop-C', routes, [], new Date(NOW));
-    expect(selection.pairs).toHaveLength(STOP_GPS.maxPairs);
-    expect(selection.targets.size).toBe(10);
-  });
-});
-
-describe('stopGpsSelection: las tandas rotan por todos los sentidos del paradero', () => {
-  const routes = ['10AB', '11CD', '12EF', '13GH', '14JK'].map((code) => routeOf(code));
-  const asked = (pairs: readonly string[], at: number) => Object.fromEntries(pairs.map((pair) => [pair, at]));
-
-  it('la vuelta siguiente empieza por los que no se pidieron', () => {
-    const first = stopGpsSelection('gtfs-stop-C', routes, [], new Date(NOW));
-    const second = stopGpsSelection('gtfs-stop-C', routes, [], new Date(NOW + 30_000), { askedAt: asked(first.pairs, NOW) });
-    const left = [...first.targets.keys()].filter((pair) => !first.pairs.includes(pair));
-    expect(left).toHaveLength(2);
-    expect(second.pairs.slice(0, 2)).toEqual(left);
-    expect(new Set([...first.pairs, ...second.pairs]).size).toBe(10);
-  });
-
-  it(`55 sentidos (O'Higgins esq. Orompello) se recorren todos en ${Math.ceil(55 / STOP_GPS.maxPairs)} vueltas`, () => {
+  it("todos en cada vuelta, aunque sean muchos: 56 sentidos, más que en O'Higgins esq. Orompello", () => {
     const many = Array.from({ length: 28 }, (_, i) => routeOf(`${10 + i}AB`));
-    let askedAt: Record<string, number> = {};
-    const seen = new Set<string>();
-    let rounds = 0;
-    for (; seen.size < 55 && rounds < 20; rounds += 1) {
-      const at = NOW + rounds * 30_000;
-      const { pairs, targets } = stopGpsSelection('gtfs-stop-C', many, [], new Date(at), { askedAt });
-      expect(targets.size).toBe(56);
-      expect(pairs).toHaveLength(STOP_GPS.maxPairs);
-      for (const pair of pairs) seen.add(pair);
-      askedAt = { ...askedAt, ...asked(pairs, at) };
-    }
-    expect(rounds).toBe(Math.ceil(56 / STOP_GPS.maxPairs));
+    const selection = stopGpsSelection('gtfs-stop-C', many);
+    expect(selection.pairs).toHaveLength(56);
+    expect(new Set(selection.pairs).size).toBe(56);
+    expect(selection.targets.size).toBe(56);
   });
 
-  it('en régimen, cada sentido se vuelve a pedir cada N / 8 vueltas, aunque la lista cambie', () => {
-    // 10 sentidos: cada uno, cada 2 vueltas (1 min), también si la lista empieza a traer una línea.
-    const lastAsked = new Map<string, number>();
-    let askedAt: Record<string, number> = {};
-    for (let round = 0; round < 12; round += 1) {
-      const at = NOW + round * 30_000;
-      const listed = round >= 5 ? [{ route: '13G', direction: 'I' as const }] : [];
-      const { pairs } = stopGpsSelection('gtfs-stop-C', routes, listed, new Date(at), { askedAt });
-      for (const pair of pairs) lastAsked.set(pair, at);
-      askedAt = { ...askedAt, ...asked(pairs, at) };
-      // Desde la segunda vuelta, ninguno lleva más de una vuelta sin pedirse.
-      if (round >= 1) {
-        expect(lastAsked.size).toBe(10);
-        for (const when of lastAsked.values()) expect(at - when).toBeLessThanOrEqual(30_000);
-      }
-    }
-  });
-
-  it('con 8 sentidos o menos se piden todos en cada vuelta', () => {
-    const first = stopGpsSelection('gtfs-stop-C', [R201], [], new Date(NOW));
-    const next = stopGpsSelection('gtfs-stop-C', [R201], [], new Date(NOW + 30_000), { askedAt: asked(first.pairs, NOW) });
-    expect(next.pairs.sort()).toEqual([...first.pairs].sort());
+  it('también los de recorridos fuera de su horario: una micro atrasada igual viene', () => {
+    const asleep = routeOf('30QR', { serviceSpans: Array.from({ length: 7 }, () => []) });
+    expect(stopGpsSelection('gtfs-stop-C', [asleep]).pairs).toEqual(['30Q:I', '30R:R']);
   });
 });
 
-describe('rememberStopGps: lo que dejan las tandas', () => {
-  const answer = (fetchedAt: number, plate: string): ServiceGps => ({ status: 'ok', fetchedAt, vehicles: [bus(plate, 400)] });
-
-  it('guarda cada par pedido con su hora, aunque no haya respondido', () => {
-    const memory = rememberStopGps(emptyStopGpsMemory('gtfs-stop-E'), { '201I:I': answer(NOW, 'PRUE20') }, ['201I:I', '201AUI:I'], NOW);
-    expect(memory.askedAt).toEqual({ '201I:I': NOW, '201AUI:I': NOW });
-    expect(Object.keys(memory.services)).toEqual(['201I:I']);
-    expect(memory.pausedUntil).toBe(0);
-  });
-
-  it('un par que esta vez falló conserva lo último bueno; uno más viejo no pisa al nuevo', () => {
-    let memory = rememberStopGps(emptyStopGpsMemory('gtfs-stop-E'), { '201I:I': answer(NOW, 'PRUE21') }, ['201I:I'], NOW);
-    memory = rememberStopGps(memory, { '201I:I': { status: 'unavailable' } }, ['201I:I'], NOW + 30_000);
-    expect(memory.services['201I:I'].vehicles[0].plate).toBe('PRUE21');
-    expect(memory.askedAt['201I:I']).toBe(NOW + 30_000);
-    memory = rememberStopGps(memory, { '201I:I': answer(NOW - 10_000, 'PRUE22') }, ['201I:I'], NOW + 60_000);
-    expect(memory.services['201I:I'].vehicles[0].plate).toBe('PRUE21');
-  });
-
-  it(`si la intermediaria llegó a su tope, pausa ${STOP_GPS.pauseMs / 1000} s`, () => {
-    const memory = rememberStopGps(emptyStopGpsMemory('gtfs-stop-E'), { '201I:I': { status: 'rate_limited' } }, ['201I:I'], NOW);
-    expect(memory.pausedUntil).toBe(NOW + STOP_GPS.pauseMs);
-  });
-
-  it('una micro de una tanda anterior sigue viniendo mientras su GPS no pase de GPS_MAX_AGE_MS', () => {
-    const selection = stopGpsSelection('gtfs-stop-E', [R201], [], new Date(NOW));
-    let memory = rememberStopGps(emptyStopGpsMemory('gtfs-stop-E'), { '201I:I': answer(NOW - 5_000, 'PRUE23') }, ['201I:I'], NOW);
-    memory = rememberStopGps(memory, { '201AUI:I': { status: 'ok', fetchedAt: NOW + 25_000, vehicles: [] } }, ['201AUI:I'], NOW + 30_000);
-    expect(approachingVehicles('gtfs-stop-E', selection, memory.services, NOW + 30_000).map((a) => a.vehicle.plate)).toEqual(['PRUE23']);
-    // Su reporte es de NOW − 30 s: pasado GPS_MAX_AGE_MS ya no cuenta.
-    expect(approachingVehicles('gtfs-stop-E', selection, memory.services, NOW - 30_000 + GPS_MAX_AGE_MS + 1_000)).toEqual([]);
+describe('sourceRejected: cuándo se deja de pedir GPS un rato', () => {
+  it('solo si la intermediaria dice que la fuente rechazó consultas; una falla o la lentitud, no', () => {
+    expect(sourceRejected({ '201I:I': { status: 'rate_limited' }, '201R:R': ok([]) })).toBe(true);
+    expect(sourceRejected({ '201I:I': { status: 'unavailable' }, '201R:R': ok([]) })).toBe(false);
+    expect(sourceRejected({})).toBe(false);
+    expect(STOP_GPS.pauseMs).toBe(60_000);
   });
 });
 
 describe('approachingVehicles: las que vienen según su GPS y su trazado', () => {
-  const selection = stopGpsSelection('gtfs-stop-E', [R201], [], new Date(NOW));
+  const selection = stopGpsSelection('gtfs-stop-E', [R201]);
   const viene = (vehicles: GpsVehicle[]) =>
     approachingVehicles('gtfs-stop-E', selection, { '201I:I': ok(vehicles) }, NOW).map((a) => a.vehicle.plate);
 
@@ -233,7 +142,7 @@ describe('approachingVehicles: las que vienen según su GPS y su trazado', () =>
   });
 
   it('una patente en dos servicios queda una vez, con su GPS más nuevo', () => {
-    const both = stopGpsSelection('gtfs-stop-E', [R201], [], new Date(NOW));
+    const both = stopGpsSelection('gtfs-stop-E', [R201]);
     const out = approachingVehicles(
       'gtfs-stop-E',
       both,
@@ -255,7 +164,7 @@ describe('approachingVehicles: las que vienen según su GPS y su trazado', () =>
 });
 
 describe('approachArrivals: la hora que estima el visor', () => {
-  const selection = stopGpsSelection('gtfs-stop-E', [R201], [], new Date(NOW));
+  const selection = stopGpsSelection('gtfs-stop-E', [R201]);
   const at = (m: number, fields: Partial<GpsVehicle> = {}) =>
     approachingVehicles('gtfs-stop-E', selection, { '201I:I': ok([bus('PRUE10', m, fields)]) }, NOW);
 

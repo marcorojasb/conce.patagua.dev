@@ -11,7 +11,6 @@ import {
 } from '@/realtime/gps-mode-summary';
 import {
   INITIAL_ROUTE_VEHICLES_STATE,
-  MAX_GPS_PAIRS,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
   gpsServicesFor,
@@ -88,17 +87,14 @@ describe('summarizeGpsLines', () => {
     expect(statuses(summary(routes, failed))).toEqual({ '24MF': 'unavailable', L1: 'untracked' });
   });
 
-  it('con 20 líneas: las que no caben en 16 sentidos quedan "omitted", al final y en orden', () => {
-    const urban = ROUTES.filter((r) => /^\d{2}[A-Z]{2}$/.test(r.code)).slice(0, 20);
-    expect(urban).toHaveLength(20);
-    const selection = gpsServicesFor(urban);
-    expect(selection.pairs.length).toBeLessThanOrEqual(MAX_GPS_PAIRS);
+  it('con 30 líneas se consultan las 30: no hay líneas fuera de un tope', () => {
+    const urban = ROUTES.filter((r) => /^\d{2}[A-Z]{2}$/.test(r.code)).slice(0, 30);
+    expect(urban).toHaveLength(30);
+    expect(gpsServicesFor(urban).pairs).toHaveLength(60);
     const rows = summary(urban, INITIAL_ROUTE_VEHICLES_STATE);
-    const omitted = rows.filter((r) => r.status === 'omitted');
-    expect(rows).toHaveLength(20);
-    expect(queriedLines(rows)).toHaveLength(MAX_GPS_PAIRS / 2);
-    expect(omitted.map((r) => r.code)).toEqual(urban.slice(MAX_GPS_PAIRS / 2).map((r) => r.code));
-    expect(rows.slice(-omitted.length)).toEqual(omitted);
+    expect(rows).toHaveLength(30);
+    expect(queriedLines(rows)).toHaveLength(30);
+    expect(rows.every((r) => r.status === 'pending')).toBe(true);
   });
 
   it('la línea seleccionada va primero', () => {
@@ -160,18 +156,16 @@ describe('gpsHeadline y compactGpsNotice', () => {
     expect(compactGpsNotice(view(lines), null, label)).toBe('Tus líneas no tienen GPS en la fuente');
   });
 
-  it('las líneas fuera del tope acompañan a todos los estados', () => {
-    const lines = [line('10AN', 'no-gps'), line('20VA', 'no-gps'), line('30QE', 'omitted'), line('40X', 'omitted')];
-    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'empty', queried: 2, omitted: 2, failing: 0 });
-    expect(gpsHeadline(view([line('10AN', 'live', 3), line('30QE', 'omitted')], 3))).toMatchObject({
+  it('cuántas líneas se consultan acompaña a todos los estados', () => {
+    const lines = [line('10AN', 'no-gps'), line('20VA', 'no-gps'), line('L1', 'untracked')];
+    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'empty', queried: 2, failing: 0 });
+    expect(gpsHeadline(view([line('10AN', 'live', 3), line('20VA', 'no-gps')], 3))).toMatchObject({
       state: 'live',
       liveLines: 1,
-      omitted: 1,
+      queried: 2,
     });
-    expect(gpsHeadline(view([line('10AN', 'pending'), line('30QE', 'omitted')]))).toMatchObject({ state: 'loading', omitted: 1 });
-    expect(compactGpsNotice(view([line('10AN', 'live', 3), line('30QE', 'omitted')], 3), null, label)).toBe(
-      '1 línea sin consultar (tope de 16 sentidos)',
-    );
+    expect(gpsHeadline(view([line('10AN', 'pending')]))).toMatchObject({ state: 'loading', queried: 1 });
+    expect(compactGpsNotice(view([line('10AN', 'live', 3), line('20VA', 'live', 2)], 5), null, label)).toBeNull();
   });
 
   it('todas sin poder consultar es una falla; mezcla de vacías y fallidas, "ninguna transmite"', () => {

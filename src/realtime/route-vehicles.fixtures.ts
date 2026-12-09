@@ -9,7 +9,7 @@
 // - 201AUI:I: 1 micro (también con resourceId 31, como en la fuente). 201AUR:R no está: falta en `ok` y `responseFor` lo da sin micros.
 // - 401I:I y 401R:R: la fuente responde sin micros ("sin GPS ahora", como pasa en Tomé).
 // - 411I:I: solo una posición vencida; 411R:R sin micros.
-// - 421I:I: no se pudo consultar; 421R:R: tope de consultas de la intermediaria.
+// - 421I:I: no se pudo consultar; 421R:R: la fuente rechazó consultas (rate_limited).
 
 interface FixtureVehicle {
   plate: string | null;

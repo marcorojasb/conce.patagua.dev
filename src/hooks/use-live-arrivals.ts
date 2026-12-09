@@ -6,13 +6,10 @@
 // reglas sobre qué se muestra (respuesta vacía dudosa, edad del dato, notas
 // "sin datos en vivo") viven en src/realtime/live-arrivals.ts.
 //
-// En cada vuelta, después de la lista, se consulta el GPS de las líneas del
-// paradero (/api/route-vehicles, una tanda de a lo más STOP_GPS.maxPairs
-// sentidos que rota entre todos los del paradero) para sumar las micros que
-// vienen y la lista no trae (src/realtime/stop-gps.ts); la lista se muestra
-// sin esperarlo. Lo de las tandas anteriores queda en memoria solo mientras
-// el paradero sigue abierto. Las velocidades (/api/speeds) se piden solo si
-// alguna viene.
+// En cada vuelta, después de la lista, se consulta el GPS de todas las líneas
+// del paradero (/api/route-vehicles) para sumar las micros que vienen y la
+// lista no trae (src/realtime/stop-gps.ts); la lista se muestra sin
+// esperarlo. Las velocidades (/api/speeds) se piden solo si alguna viene.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { ROUTES_BY_ID } from '@/data/routes';
@@ -30,17 +27,9 @@ import {
   type LiveArrivalsState,
   type LiveFailure,
 } from '@/realtime/live-arrivals';
-import { CLOCK_SKEW_TOLERANCE_MS, readRouteVehiclesResult, routeVehiclesUrl } from '@/realtime/route-vehicles';
+import { CLOCK_SKEW_TOLERANCE_MS, fetchRouteVehicles } from '@/realtime/route-vehicles';
 import { loadBusSpeeds, SPEEDS_REFRESH_MS } from '@/realtime/segment-speeds';
-import {
-  STOP_GPS,
-  approachArrivals,
-  approachingVehicles,
-  emptyStopGpsMemory,
-  rememberStopGps,
-  stopGpsSelection,
-  type StopGpsMemory,
-} from '@/realtime/stop-gps';
+import { STOP_GPS, approachArrivals, approachingVehicles, sourceRejected, stopGpsSelection } from '@/realtime/stop-gps';
 
 const ENDPOINT = '/api/stop-arrivals';
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -64,7 +53,8 @@ export interface LiveArrivalsSnapshot {
 const IDLE: LiveArrivalsSnapshot = { stopId: null, stopCode: null, state: INITIAL_LIVE_STATE, loading: false };
 
 let snapshot = IDLE;
-let gpsMemory: StopGpsMemory | null = null;
+/** Hasta cuándo no se pide GPS (hora del equipo): la fuente rechazó consultas. Vale para cualquier paradero. */
+let gpsPausedUntil = 0;
 let timer: number | null = null;
 let inFlight: AbortController | null = null;
 const listeners = new Set<() => void>();
@@ -114,49 +104,32 @@ async function loadOnce(stopCode: string, signal: AbortSignal): Promise<LiveArri
 
 /**
  * La lista con lo que el GPS de las líneas del paradero ve venir y ella no
- * trae (stop-gps.ts): pide una tanda de sentidos y suma lo que dejaron las
- * anteriores (`gpsMemory`). Sin un dato al día de la fuente no se sabe qué
- * falta; si el GPS no responde, queda lo de la vuelta anterior (liveView lo
- * deja hasta que su GPS tenga GPS_ONLY_MAX_AGE_MS), y si la intermediaria
- * llegó a su tope, no se pide durante STOP_GPS.pauseMs.
+ * trae (stop-gps.ts): pide todos los sentidos del paradero. Sin un dato al día
+ * de la fuente no se sabe qué falta; si el GPS no responde, queda lo de la
+ * vuelta anterior (liveView lo deja hasta que su GPS tenga
+ * GPS_ONLY_MAX_AGE_MS), y si la fuente rechazó consultas, no se pide durante
+ * STOP_GPS.pauseMs.
  */
 async function completeWithGps(stopId: string, state: LiveArrivalsState, signal: AbortSignal): Promise<LiveArrivalsState> {
   const data = state.snapshot;
   if (!data || state.lastFailure) return state;
-  const memory = gpsMemory?.stopId === stopId ? gpsMemory : emptyStopGpsMemory(stopId);
   const now = Date.now();
-  if (now < memory.pausedUntil) return state;
+  if (now < gpsPausedUntil) return state;
   const routes = (findStop(stopId)?.routes ?? []).flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
-  const listed = upcomingArrivals(data, now);
-  const selection = stopGpsSelection(stopId, routes, listed, new Date(now), memory);
+  const selection = stopGpsSelection(stopId, routes);
   if (selection.pairs.length === 0) return applyGpsCompletion(state, null);
-  let res: Response;
-  try {
-    res = await fetch(routeVehiclesUrl(selection.pairs), { signal });
-  } catch (err) {
-    if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
-    return state;
-  }
-  let body: unknown = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
+  const result = await fetchRouteVehicles(selection.pairs, signal);
   const receivedAt = Date.now();
-  const result = readRouteVehiclesResult(res.status, body, receivedAt);
-  if (!result.ok) {
-    if (result.failure === 'rate_limited') gpsMemory = { ...memory, pausedUntil: receivedAt + STOP_GPS.pauseMs };
-    return state;
+  if (result.ok ? sourceRejected(result.response.services) : result.failure === 'rate_limited') {
+    gpsPausedUntil = receivedAt + STOP_GPS.pauseMs;
   }
-  const remembered = rememberStopGps(memory, result.response.services, selection.pairs, now);
-  gpsMemory = remembered;
+  if (!result.ok) return state;
   // Las horas del GPS son del reloj del servidor: con el equipo corrido se pasan al suyo (sourceClock).
   const skew = receivedAt - result.response.fetchedAt;
   const deviceOffset = Math.abs(skew) > CLOCK_SKEW_TOLERANCE_MS ? skew : 0;
   const sourceNow = receivedAt - deviceOffset;
-  const isListed = listedIn(listed);
-  const approaching = approachingVehicles(stopId, selection, remembered.services, sourceNow).filter(
+  const isListed = listedIn(upcomingArrivals(data, now));
+  const approaching = approachingVehicles(stopId, selection, result.response.services, sourceNow).filter(
     (a) => !isListed({ plate: a.vehicle.plate, route: a.vehicle.service }),
   );
   if (approaching.length === 0) return applyGpsCompletion(state, { fetchedAt: receivedAt, arrivals: [] });
@@ -176,7 +149,6 @@ function stop(): void {
   clearTimer();
   inFlight?.abort();
   inFlight = null;
-  gpsMemory = null;
   setSnapshot(IDLE);
 }
 
@@ -231,7 +203,6 @@ function start(stopId: string, stopCode: string): void {
   clearTimer();
   inFlight?.abort();
   inFlight = null;
-  gpsMemory = null;
   setSnapshot({ stopId, stopCode, state: INITIAL_LIVE_STATE, loading: true });
   void poll(stopId, stopCode);
 }

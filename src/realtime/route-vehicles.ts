@@ -2,7 +2,11 @@
 // /api/route-vehicles (ver api/route-vehicles.ts), que consulta por servicio y
 // sentido la misma fuente de Transapp que las llegadas a paraderos
 // (…/synoptic/machines?route=<servicio>&direction=<I|R>): la fuente no tiene
-// una consulta para toda la red, así que se pide solo lo que está en el mapa.
+// una consulta para toda la red, así que se pide solo lo que está en el mapa:
+// todas sus líneas, en una llamada por tanda de GPS_PAIRS_PER_REQUEST
+// sentidos (fetchRouteVehicles). No hay tope propio de consultas: la fuente
+// aguantó unas 790 por minuto sin rechazos (sonda del recolector, 9-12-2026)
+// y la intermediaria frena sola si la fuente las rechaza (api/_transapp.ts).
 //
 // Reglas:
 // - Un servicio sin micros ("machines" vacío) es "sin GPS ahora", nunca se
@@ -31,8 +35,12 @@ export const GPS_MAX_AGE_MS = 5 * 60_000;
  * un teléfono adelantado 6 min vería todas las posiciones vencidas.
  */
 export const CLOCK_SKEW_TOLERANCE_MS = 60_000;
-/** Tope de pares servicio:sentido por consulta (el mismo que acepta la intermediaria). */
-export const MAX_GPS_PAIRS = 16;
+/**
+ * Pares servicio:sentido por llamada a /api/route-vehicles, lo más que acepta
+ * la intermediaria (por el plan gratis de Cloudflare, no por la fuente): más
+ * pares van en varias llamadas a la vez (routeVehiclesBatches).
+ */
+export const GPS_PAIRS_PER_REQUEST = 45;
 
 export interface GpsVehicle {
   /** Nombre del servicio en la fuente ("24F", "401I"). */
@@ -216,11 +224,7 @@ export function parseRouteVehiclesResponse(raw: unknown, now: number): RouteVehi
  * Resultado de una consulta HTTP a /api/route-vehicles: la respuesta
  * interpretada o el tipo de falla.
  */
-export function readRouteVehiclesResult(
-  status: number,
-  body: unknown,
-  now: number,
-): { ok: true; response: RouteVehiclesResponse } | { ok: false; failure: LiveFailure } {
+export function readRouteVehiclesResult(status: number, body: unknown, now: number): RouteVehiclesResult {
   const error = isRecord(body) ? (body as RawRouteVehiclesResponse).error : undefined;
   if (status < 200 || status >= 300) {
     if (error === 'unconfigured') return { ok: false, failure: 'unconfigured' };
@@ -240,34 +244,22 @@ export interface GpsSelection {
   routeByPair: Map<string, { routeId: string; directionId: 0 | 1 }>;
   /** Líneas que la fuente no sigue: Biotrén, 302/304. */
   untracked: Route[];
-  /** Pares que no entraron por el tope. */
-  omitted: number;
-  /** Líneas que quedaron fuera por el tope, en el orden recibido. */
-  omittedRoutes: Route[];
 }
 
 /**
  * Pares a consultar para las líneas dadas: uno por sentido con nombre en la
- * fuente. Primero la línea seleccionada (si está entre las dadas), luego el
- * orden recibido. Una línea entra con todos sus sentidos o no entra: pasado
- * el tope, ella y las siguientes cuentan en `omitted`.
+ * fuente, todos. Primero la línea seleccionada (si está entre las dadas),
+ * luego el orden recibido.
  */
-export function gpsServicesFor(
-  routes: readonly Route[],
-  opts: { selectedRouteId?: string | null; max?: number } = {},
-): GpsSelection {
-  const max = Math.max(0, Math.min(MAX_GPS_PAIRS, Math.floor(opts.max ?? MAX_GPS_PAIRS)));
+export function gpsServicesFor(routes: readonly Route[], opts: { selectedRouteId?: string | null } = {}): GpsSelection {
   const selected = opts.selectedRouteId ? routes.find((r) => r.id === opts.selectedRouteId) : undefined;
   const ordered = selected ? [selected, ...routes.filter((r) => r !== selected)] : routes;
 
   const pairs: string[] = [];
   const routeByPair: GpsSelection['routeByPair'] = new Map();
   const untracked: Route[] = [];
-  const omittedRoutes: Route[] = [];
   const seenRoutes = new Set<string>();
   const seenPairs = new Set<string>();
-  let omitted = 0;
-  let full = false;
 
   for (const route of ordered) {
     if (seenRoutes.has(route.id)) continue;
@@ -286,37 +278,95 @@ export function gpsServicesFor(
       if (!(route.directions ?? []).some((d) => visorServiceName(route.code, d))) untracked.push(route);
       continue;
     }
-    if (full || pairs.length + routePairs.length > max) {
-      full = true;
-      omitted += routePairs.length;
-      omittedRoutes.push(route);
-      continue;
-    }
     for (const [pair, directionId] of routePairs) {
       pairs.push(pair);
       routeByPair.set(pair, { routeId: route.id, directionId });
     }
   }
-  return { pairs, routeByPair, untracked, omitted, omittedRoutes };
+  return { pairs, routeByPair, untracked };
 }
 
 /**
- * Pares válidos para la URL: en mayúsculas, sin repetidos, a lo más
- * MAX_GPS_PAIRS (los primeros, que son los prioritarios) y ordenados, para
- * que el mismo conjunto dé siempre la misma URL y comparta la caché de la CDN.
+ * Pares válidos: en mayúsculas, sin repetidos y ordenados, para que el mismo
+ * conjunto dé siempre las mismas URL y comparta la caché de la CDN.
  */
 export function normalizeGpsPairs(pairs: readonly string[]): string[] {
-  const valid: string[] = [];
+  const valid = new Set<string>();
   for (const raw of pairs) {
     const pair = raw.trim().toUpperCase();
-    if (GPS_PAIR.test(pair) && !valid.includes(pair)) valid.push(pair);
+    if (GPS_PAIR.test(pair)) valid.add(pair);
   }
-  return valid.slice(0, MAX_GPS_PAIRS).sort();
+  return [...valid].sort();
 }
 
-/** "/api/route-vehicles?services=24F:R,401I:I" con los pares ya normalizados. */
+/**
+ * Los pares en tandas de a lo más GPS_PAIRS_PER_REQUEST, una por llamada, de
+ * tamaños parejos (55 van en 28 y 27, no en 45 y 10: la intermediaria
+ * consulta 6 a la vez y así las dos terminan a la par).
+ */
+export function routeVehiclesBatches(pairs: readonly string[]): string[][] {
+  const normalized = normalizeGpsPairs(pairs);
+  const count = Math.ceil(normalized.length / GPS_PAIRS_PER_REQUEST);
+  const batches: string[][] = [];
+  for (let i = 0, start = 0; i < count; i++) {
+    const size = Math.ceil((normalized.length - start) / (count - i));
+    batches.push(normalized.slice(start, start + size));
+    start += size;
+  }
+  return batches;
+}
+
+/** "/api/route-vehicles?services=24F:R,401I:I" para una tanda (routeVehiclesBatches). */
 export function routeVehiclesUrl(pairs: readonly string[]): string {
   return `/api/route-vehicles?services=${normalizeGpsPairs(pairs).join(',')}`;
+}
+
+export type RouteVehiclesResult = { ok: true; response: RouteVehiclesResponse } | { ok: false; failure: LiveFailure };
+
+/**
+ * Pide los pares a /api/route-vehicles, una llamada por tanda y todas a la
+ * vez, y junta las respuestas. Si una tanda falla y otra no, los pares de la
+ * que falló quedan "unavailable" o "rate_limited" (cada vista conserva lo
+ * último bueno de ellos); si fallan todas, la falla, un rechazo de la fuente
+ * antes que otra. Lanza si se aborta `signal`, salvo por su tiempo máximo
+ * (DOMException "TimeoutError"), que cuenta como falla.
+ */
+export async function fetchRouteVehicles(pairs: readonly string[], signal: AbortSignal): Promise<RouteVehiclesResult> {
+  const batches = routeVehiclesBatches(pairs);
+  const results = await Promise.all(
+    batches.map(async (batch): Promise<RouteVehiclesResult> => {
+      let res: Response;
+      try {
+        res = await fetch(routeVehiclesUrl(batch), { signal });
+      } catch (err) {
+        if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
+        return { ok: false, failure: 'unavailable' };
+      }
+      let body: unknown = null;
+      try {
+        body = await res.json();
+      } catch {
+        body = null;
+      }
+      return readRouteVehiclesResult(res.status, body, Date.now());
+    }),
+  );
+  if (results.length > 0 && results.every((result) => !result.ok)) {
+    const failures = results.map((result) => (result.ok ? 'unavailable' : result.failure));
+    const first = (['rate_limited', 'unconfigured'] as const).find((failure) => failures.includes(failure));
+    return { ok: false, failure: first ?? failures[0] };
+  }
+  const services: Record<string, ServiceGps> = {};
+  let fetchedAt = results.length > 0 ? Number.NEGATIVE_INFINITY : Date.now();
+  results.forEach((result, i) => {
+    if (result.ok) {
+      Object.assign(services, result.response.services);
+      fetchedAt = Math.max(fetchedAt, result.response.fetchedAt);
+    } else {
+      for (const pair of batches[i]) services[pair] = { status: result.failure === 'rate_limited' ? 'rate_limited' : 'unavailable' };
+    }
+  });
+  return { ok: true, response: { fetchedAt, services } };
 }
 
 // ── Estado acumulado entre consultas ────────────────────────────────────────
