@@ -234,6 +234,37 @@ describe('con cambios', () => {
   });
 });
 
+describe('micros y cambios que no valen la pena', () => {
+  const codes = (journeys: { legs: { trip: { route: Route } }[] }[]) => journeys.map((journey) => journey.legs.map(({ trip }) => trip.route.code));
+
+  it('subirse a una micro para un trecho corto y después cambiar no se muestra: otra espera, otro cambio y otro pasaje por lo que se camina', () => {
+    // La 60H va del I0 a ~700 m, al lado de donde parte la 50M.
+    const hop = [0, 1, 2].map((i) => stopAt(`H${i}`, LAT + 0.0003, lngAt(i)));
+    const main = eastStops('M', [2, 3, 4, 5, 6, 7, 8]);
+    const r60 = route('60H', hop);
+    const r50 = route('50M', main);
+    const times = travel({ '60H#0': { stops: hop }, '50M#0': { stops: main } });
+    const { journeys } = plan({ origin: at(hop[0]), destination: at(main[6]), routes: [r60, r50], travel: times });
+    expect(codes(journeys)).toEqual([['50M']]);
+    expect(journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-M2');
+  });
+
+  it('una micro de más se muestra solo si con algún peso de los estudios (caminar, esperar, cambiar, pasaje) le gana a ir directo', () => {
+    // Directa por una calle paralela a ~133 m (se camina 267 m más) o dos micros por la de A y B, cambiando en el I4.
+    const first = eastStops('I', [0, 1, 2, 3, 4]);
+    const second = eastStops('I', [4, 5, 6, 7, 8]);
+    const parallel = eastStops('D', [0, 1, 2, 3, 4, 5, 6, 7, 8], LAT - 0.0012);
+    const routes = [route('20E', first), route('80F', second), route('70D', parallel)];
+    const query = { origin: at(first[0]), destination: at(second[4]), routes };
+    // La directa tarda lo mismo que las dos: llegar 0,4 min después y caminar 267 m más no paga otro pasaje.
+    const same = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel } });
+    expect(codes(plan({ ...query, travel: same }).journeys)).toEqual([['70D']]);
+    // Si la directa tarda 5 min más (100 s por tramo), las dos micros sí se muestran, primero.
+    const slow = travel({ '20E#0': { stops: first }, '80F#0': { stops: second }, '70D#0': { stops: parallel, t: perBand(Array(8).fill(100)) } });
+    expect(codes(plan({ ...query, travel: slow }).journeys)).toEqual([['20E', '80F'], ['70D']]);
+  });
+});
+
 describe('con horario', () => {
   it('Biotrén: espera lo que falta para el próximo tren en la estación; de noche no sale y lo dice', async () => {
     const l1 = data.ROUTES_BY_ID.get('bt-l1')!;

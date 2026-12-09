@@ -57,9 +57,12 @@ import {
   type FareSystem,
   type TripFare,
 } from '@/lib/trip-fares';
+import { CENTRAL_WEIGHTS, COST_WEIGHTS, journeyCost, journeyCosts, type CostParts } from '@/lib/journey-cost';
 import {
+  LATE_WAIT_FACTOR,
   MAX_SCHEDULE_WAIT_MIN,
   MIN_MEASURED_SHARE,
+  SCHEDULE_MARGIN_MIN,
   UNKNOWN_WAIT_MIN,
   estimatedPatternTimes,
   gpsPatternTimes,
@@ -108,14 +111,8 @@ const MAX_M_PER_MIN = 1000;
 // Dentro de la búsqueda, dos llegadas casi iguales cuentan como iguales.
 const BAG_EPS_MIN = 0.2;
 const BAG_EPS_M = 25;
-// Al elegir qué mostrar: una opción con un cambio más tiene que ganar por 3 min,
-// y caminar menos cuenta desde 150 m (o el 20 %).
-const SHOW_EPS_MIN = 2;
-const SHOW_PER_RIDE_MIN = 3;
-const SHOW_EPS_M = 150;
-const SHOW_EPS_SHARE = 0.2;
-/** Más barata cuenta desde $100 menos. */
-const SHOW_EPS_CLP = 100;
+/** Al elegir qué mostrar, dos costos a menos de esto son iguales: los minutos son estimados. */
+export const SHOW_EPS_MIN = 2;
 /** Sin medición se muestran pocas: no dicen cuánto demoran. */
 const MAX_ESTIMATED = 3;
 /** Otra forma de partir, hasta esto más lenta que la más rápida. */
@@ -470,7 +467,12 @@ interface Label {
   stop: number;
   /** Minutos desde la salida, un día normal (con UNKNOWN_WAIT_MIN en las esperas sin medir). */
   t: number;
+  /** Minutos desde la salida un día lento, con las esperas de siempre (el rango que se muestra). */
   slow: number;
+  /** Minutos desde la salida un mal día: viajes de día lento y cada espera por LATE_WAIT_FACTOR. Con esto se alcanza una salida con horario. */
+  late: number;
+  /** Minutos esperando, un día normal (van en t). */
+  wait: number;
   walk: number;
   rides: number;
   /** Pasaje adulto ya cerrado y si alguno no se sabe. */
@@ -492,14 +494,30 @@ interface Label {
 const fareOf = (label: Label) => label.base + label.openFare;
 const fareUnknown = (label: Label) => label.baseUnknown || label.openUnknown;
 
-/** La llegada x no pierde en nada contra una con estos valores. */
-function beats(x: Label, rides: number, t: number, walk: number, open: number, estimated: boolean, unknown: boolean, fare: number): boolean {
+/**
+ * La llegada x no pierde en nada contra una con estos valores. También cuenta
+ * llegar a tiempo un mal día (`late`): la que llega antes solo con suerte no
+ * deja fuera a la que alcanza el tren de verdad.
+ */
+function beats(
+  x: Label,
+  rides: number,
+  t: number,
+  slow: number,
+  late: number,
+  walk: number,
+  open: number,
+  estimated: boolean,
+  unknown: boolean,
+  fare: number,
+): boolean {
   if (x.rides > rides || x.t > t + BAG_EPS_MIN || x.walk > walk + BAG_EPS_M) return false;
+  if (x.slow > slow + BAG_EPS_MIN || x.late > late + BAG_EPS_MIN) return false;
   if (x.open !== open || (x.estimated && !estimated)) return false;
   return fareUnknown(x) === unknown && fareOf(x) <= fare;
 }
 
-const dominates = (x: Label, y: Label) => beats(x, y.rides, y.t, y.walk, y.open, y.estimated, fareUnknown(y), fareOf(y));
+const dominates = (x: Label, y: Label) => beats(x, y.rides, y.t, y.slow, y.late, y.walk, y.open, y.estimated, fareUnknown(y), fareOf(y));
 
 /** Un tramo en micro o tren que se ofrece desde una llegada (se reusa para no crear objetos de más). */
 interface Offer {
@@ -519,7 +537,9 @@ interface Target {
   label: Label;
   egress: number;
   t: number;
+  slow: number;
   walk: number;
+  wait: number;
   rides: number;
   fare: number;
   fareUnknown: boolean;
@@ -867,6 +887,10 @@ class Search {
   ride(from: Label, to: number, route: Route, offer: Offer, out: Label[]): void {
     const t = from.t + offer.rankWaitMin + offer.rideS / 60;
     if (t + this.remaining[to] > this.bound) return;
+    // Con horario, la salida se alcanzó aun un mal día (relax) y de ahí todo es fijo.
+    const scheduled = offer.departure >= 0;
+    const slow = scheduled ? t : from.slow + offer.rankWaitMin + offer.slowS / 60;
+    const late = scheduled ? t : from.late + offer.rankWaitMin * LATE_WAIT_FACTOR + offer.slowS / 60;
     const { stops } = this.net;
     let base = from.base + from.openFare;
     let baseUnknown = fareUnknown(from);
@@ -894,11 +918,13 @@ class Search {
     const estimated = from.estimated || !offer.measured;
     const unknown = baseUnknown || openUnknown;
     const fare = base + openFare;
-    for (const other of this.bags[to]) if (beats(other, rides, t, from.walk, open, estimated, unknown, fare)) return;
+    for (const other of this.bags[to]) if (beats(other, rides, t, slow, late, from.walk, open, estimated, unknown, fare)) return;
     const label: Label = {
       stop: to,
       t,
-      slow: from.slow + offer.rankWaitMin + offer.slowS / 60,
+      slow,
+      late,
+      wait: from.wait + offer.rankWaitMin,
       walk: from.walk,
       rides,
       base,
@@ -952,9 +978,11 @@ class Search {
       offer.measured = hops.measured[h] === 1;
       this.ride(from, to, hops.route[h], offer, out);
     }
-    // Biotrén y 201: la próxima salida desde este paradero a la hora en que se llega.
+    // Biotrén y 201: la próxima salida que se alcanza llegando SCHEDULE_MARGIN_MIN
+    // antes aun un mal día (la micro de antes tarda); la espera es la de un día normal.
     const { net } = this;
     const arrival = this.clockMin + from.t;
+    const reach = this.clockMin + from.late + SCHEDULE_MARGIN_MIN;
     for (let k = net.atStart[s]; k < net.atStart[s + 1]; k++) {
       const p = net.atPattern[k];
       const schedule = this.schedules[p];
@@ -967,7 +995,7 @@ class Search {
       let departure = Infinity;
       for (const candidate of schedule.runs) {
         const at = candidate.start + candidate.duration * schedule.share[i];
-        if (at >= arrival && at < departure) {
+        if (at >= reach && at < departure) {
           departure = at;
           run = candidate;
         }
@@ -1003,6 +1031,8 @@ class Search {
         stop: k,
         t: meters / WALK_M_PER_MIN,
         slow: meters / WALK_M_PER_MIN,
+        late: meters / WALK_M_PER_MIN,
+        wait: 0,
         walk: meters,
         rides: 0,
         base: 0,
@@ -1035,11 +1065,15 @@ class Search {
             const walk = label.walk + meters[e];
             const unknown = fareUnknown(label);
             const fare = fareOf(label);
-            if (this.bags[to[e]].some((other) => beats(other, label.rides, t, walk, -1, label.estimated, unknown, fare))) continue;
+            const slow = label.slow + meters[e] / WALK_M_PER_MIN;
+            const late = label.late + meters[e] / WALK_M_PER_MIN;
+            if (this.bags[to[e]].some((other) => beats(other, label.rides, t, slow, late, walk, -1, label.estimated, unknown, fare))) continue;
             const next: Label = {
               stop: to[e],
               t,
-              slow: label.slow + meters[e] / WALK_M_PER_MIN,
+              slow,
+              late,
+              wait: label.wait,
               walk,
               rides: label.rides,
               base: fare,
@@ -1065,7 +1099,9 @@ class Search {
           label,
           egress,
           t: label.t + egress / WALK_M_PER_MIN,
+          slow: label.slow + egress / WALK_M_PER_MIN,
           walk: label.walk + egress,
+          wait: label.wait,
           rides: label.rides,
           fare: fareOf(label),
           fareUnknown: fareUnknown(label),
@@ -1241,12 +1277,25 @@ export function walkMinutesOf(meters: number): number {
   return meters < AT_STOP_M ? 0 : walkingMinutes(meters);
 }
 
-/** a deja fuera a b al elegir qué mostrar: no pierde en nada y b no gana por lo suficiente en nada. */
-function overshadows(a: Target, b: Target): boolean {
-  if (a.rides > b.rides || (a.estimated && !b.estimated)) return false;
-  if (a.t > b.t + SHOW_EPS_MIN + SHOW_PER_RIDE_MIN * (b.rides - a.rides)) return false;
-  if (a.walk > b.walk + Math.max(SHOW_EPS_M, b.walk * SHOW_EPS_SHARE)) return false;
-  return a.fareUnknown === b.fareUnknown ? a.fare <= b.fare + SHOW_EPS_CLP : !a.fareUnknown;
+const costParts = (target: Target): CostParts => ({
+  totalMin: target.t,
+  slowTotalMin: target.slow,
+  walkMin: target.walk / WALK_M_PER_MIN,
+  waitMin: target.wait,
+  rides: target.rides,
+  fare: target.fare,
+  fareUnknown: target.fareUnknown,
+});
+
+/**
+ * a deja fuera a b al elegir qué mostrar: con cualquiera de los pesos de
+ * COST_WEIGHTS, b no le gana por SHOW_EPS_MIN (y una sin medición no deja
+ * fuera a una medida).
+ */
+function overshadows(a: Target, b: Target, costs: Map<Target, number[]>): boolean {
+  if (a.estimated && !b.estimated) return false;
+  const [x, y] = [costs.get(a)!, costs.get(b)!];
+  return x.every((cost, i) => cost <= y[i] + SHOW_EPS_MIN);
 }
 
 /** Los tramos de una llegada: sistema, subida y bajada, para no repetir la misma opción. */
@@ -1258,9 +1307,15 @@ function rideSignature(label: Label): string {
   return parts.join('|');
 }
 
-/** Elige qué mostrar: las que ganan en algo y, hasta MAX_JOURNEYS, alguna parecida con otras líneas. */
+/**
+ * Elige qué mostrar. Una opción medida va si sería la mejor (o casi, por
+ * SHOW_EPS_MIN) para alguien con alguno de los pesos de COST_WEIGHTS, y no
+ * repite a otra que ya va; las sin medición, pocas. Después, hasta
+ * MAX_JOURNEYS, alguna parecida que parte con otra línea.
+ */
 function pick(search: Search, targets: Target[]): Journey[] {
-  const score = (t: Target) => t.t + SHOW_PER_RIDE_MIN * (t.rides - 1) + (t.estimated ? 1000 : 0);
+  const costs = new Map(targets.map((target) => [target, journeyCosts(costParts(target))]));
+  const score = (t: Target) => journeyCost(costParts(t), CENTRAL_WEIGHTS) + (t.estimated ? 1000 : 0);
   const sorted = [...targets].sort((a, b) => score(a) - score(b) || a.walk - b.walk);
   const seen = new Set<string>();
   const unique = sorted.filter((t) => {
@@ -1269,14 +1324,19 @@ function pick(search: Search, targets: Target[]): Journey[] {
     seen.add(signature);
     return true;
   });
+  // Lo mejor que se puede con cada combinación de pesos, entre las medidas.
+  const best = COST_WEIGHTS.map((_, i) =>
+    unique.reduce((min, target) => (target.estimated ? min : Math.min(min, costs.get(target)![i])), Infinity),
+  );
+  const worth = (target: Target) => costs.get(target)!.some((cost, i) => cost <= best[i] + SHOW_EPS_MIN);
   const front: Target[] = [];
   for (const target of unique) {
-    if (!target.estimated && !front.some((other) => overshadows(other, target))) front.push(target);
+    if (!target.estimated && worth(target) && !front.some((other) => overshadows(other, target, costs))) front.push(target);
   }
   // Sin medición van pocas, pero la mejor de cada cantidad de micros primero: que
   // la 302 con dos trenes rápidos no deje fuera la 302 con una micro.
   const estimated: Target[] = [];
-  const fits = (target: Target) => ![...front, ...estimated].some((other) => overshadows(other, target));
+  const fits = (target: Target) => ![...front, ...estimated].some((other) => overshadows(other, target, costs));
   const rides = new Set<number>();
   for (const target of unique) {
     if (target.estimated && !rides.has(target.rides) && fits(target)) {
@@ -1308,7 +1368,13 @@ function pick(search: Search, targets: Target[]): Journey[] {
     journeys.push(journey);
   }
   return journeys.sort((a, b) => {
-    if (a.time && b.time) return a.time.rankMin - b.time.rankMin || a.time.slowTotalMin - b.time.slowTotalMin || a.walkMeters - b.walkMeters;
+    if (a.time && b.time)
+      return (
+        a.time.rankMin - b.time.rankMin ||
+        a.legs.length - b.legs.length ||
+        a.time.slowTotalMin - b.time.slowTotalMin ||
+        a.walkMeters - b.walkMeters
+      );
     if (a.time) return -1;
     if (b.time) return 1;
     return a.estimateMin - b.estimateMin;

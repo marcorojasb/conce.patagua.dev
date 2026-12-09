@@ -83,6 +83,15 @@ export default function ComoCalculaElPlanificador() {
           línea.
         </p>
         <p>
+          Para elegir cuáles mostrar, cada opción tiene un costo: sus minutos (los de un día normal o los de uno lento), más
+          lo que cuesta caminar y esperar, que pesan entre 1,5 y 2 veces lo mismo arriba de la micro, más entre 5 y 15
+          minutos por cada cambio y el pasaje al valor social del tiempo ($3.126 la hora, o sin contarlo). Se muestra una
+          opción si sería la mejor, o casi, para alguien con alguno de esos pesos: subirse a una micro para dos cuadras y
+          cambiar casi nunca lo es, una parada de la 201 que avanza kilómetros sí. Un tren o la 201 cuenta como alcanzado
+          solo si se llega 2 minutos antes aunque la micro de antes se atrase (la espera, el doble de la media). Con los
+          mismos minutos, va primero la de menos micros.
+        </p>
+        <p>
           Las micros que suben y bajan en los mismos paraderos y se pagan igual van juntas en un tramo («10A, 11E, 16H y 12
           más»): se espera a la primera que pase y el viaje dura lo que tarda en promedio la que llega, pesado por cuánto pasa
           cada una. Una que tarda más de una vez y media lo de la más rápida, más 3 minutos (porque da una vuelta), no se junta;

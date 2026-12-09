@@ -24,7 +24,7 @@
 import { chileClock, chileDate, chileWallTime, isChileHoliday, shiftIsoDate } from '@/lib/chile-time';
 import { distanceMeters } from '@/lib/geo';
 import { planJourneys, type Journey, type JourneyPlan, type JourneyQuery } from '@/lib/journeys';
-import { tripTimeOf } from '@/lib/trip-times';
+import { SCHEDULE_MARGIN_MIN, tripTimeOf } from '@/lib/trip-times';
 
 export type WhenMode = 'now' | 'depart' | 'arrive';
 
@@ -68,8 +68,8 @@ const ARRIVE_FIRST_MAX = 180;
 const ARRIVE_RETRY_MIN = 8;
 /** Holgura sobre el día lento, al buscar la segunda vez. */
 const ARRIVE_MARGIN_MIN = 2;
-/** Con un tren o la 201 primero y otra hora elegida: se llega a la estación con esto de anticipación. */
-const SCHEDULE_MARGIN_S = 120;
+/** Con un tren o la 201 primero y otra hora elegida: se llega a la estación con la misma anticipación que en el motor. */
+const SCHEDULE_MARGIN_S = SCHEDULE_MARGIN_MIN * 60;
 
 /** El instante de un «Salir a las» o «Llegar a las». */
 export function whenInstant(when: PlannerWhen): Date {

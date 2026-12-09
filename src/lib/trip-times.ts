@@ -27,6 +27,17 @@ import type { Route, Stop } from '@/types/transport';
 export const MIN_MEASURED_SHARE = 0.7;
 /** Sin próxima salida en este tiempo, no hay espera que dar. */
 export const MAX_SCHEDULE_WAIT_MIN = 180;
+/** A una salida con horario (Biotrén, 201) se llega con esto de anticipación: el andén, el torniquete, un bus que pasa un poco antes. */
+export const SCHEDULE_MARGIN_MIN = 2;
+/**
+ * Para alcanzar una salida con horario después de otra micro, esa micro se
+ * cuenta tarde: su espera media por esto, más su viaje de un día lento. Con
+ * micros parejas la espera va de 0 al intervalo y la media es la mitad, así que
+ * el doble es el intervalo entero; si pasan al azar, el doble de la media
+ * alcanza 86 de cada 100 veces. Si no, el viaje depende de que la micro pase
+ * justo: «alcanza el tren de las 9:19» por segundos.
+ */
+export const LATE_WAIT_FACTOR = 2;
 /**
  * Espera con que se ordena una micro sin intervalos medidos: si en 21 días no
  * juntó ni 8 en ninguna franja, pasa poco (más de cada media hora), así que

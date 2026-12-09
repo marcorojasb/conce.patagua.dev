@@ -40,8 +40,12 @@ function compareBy(value: (journey: Journey) => number | null) {
   };
 }
 
+/** A igual minuto, primero la de menos cambios (cada micro de más es otro pasaje y otra espera) y después la que camina menos. */
 const byTime = (a: Journey, b: Journey) =>
-  compareBy(minutes)(a, b) || (a.time || b.time ? 0 : a.estimateMin - b.estimateMin) || a.walkMeters - b.walkMeters;
+  compareBy(minutes)(a, b) ||
+  (a.time || b.time ? 0 : Math.round(a.estimateMin) - Math.round(b.estimateMin)) ||
+  changes(a) - changes(b) ||
+  a.walkMeters - b.walkMeters;
 
 /** Las opciones en el orden elegido; a igualdad, la que llega antes. */
 export function sortJourneys(journeys: readonly Journey[], order: JourneyOrder, kind: FareKind): Journey[] {
