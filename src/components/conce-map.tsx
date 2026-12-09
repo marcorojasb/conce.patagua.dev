@@ -43,6 +43,7 @@ import { attachKeepInView, revealOpenGlobe, type KeepInView } from '@/components
 import { isRequestedVehicle, subscribeVehicleFocus } from '@/realtime/vehicle-focus';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
+import { JourneyLayer } from '@/components/map/journey-layer';
 import { setMapViewport } from '@/lib/map-viewport';
 import { selectionKey } from '@/lib/view-state';
 import type { Approach } from '@/lib/nearby-approach';
@@ -94,10 +95,13 @@ function FlyToOnToken({ token, surfaceOpen }: { token: FlyToToken | null; surfac
       const covered = coveredBySurface(map, surfaceOpenRef.current);
       if (token.target.kind === 'bounds') {
         const bounds = L.latLngBounds(token.target.path);
+        // En el teléfono queda poco mapa a la vista: un margen más angosto (lo
+        // justo para un pin) deja el recorrido o el viaje bastante más grande.
+        const pad = size.x < 640 ? 32 : 60;
         const padding = {
-          paddingTopLeft: L.point(60 + covered.left, 60 + covered.top),
+          paddingTopLeft: L.point(pad + covered.left, pad + covered.top),
           // Los botones del mapa también tapan: en el teléfono no los cubre la hoja.
-          paddingBottomRight: L.point(60 + Math.max(covered.right, coveredByRail(map)), 60 + covered.bottom),
+          paddingBottomRight: L.point(pad + Math.max(covered.right, coveredByRail(map)), pad + covered.bottom),
         };
         if (reduceMotion) map.fitBounds(bounds, { ...padding, animate: false });
         else map.flyToBounds(bounds, { ...padding, duration: 0.7 });
@@ -448,6 +452,7 @@ function MapContent(props: ConceMapProps) {
         loadStatus={layerLoad.recharge}
         actions={actions}
       />
+      <JourneyLayer journey={planner.journey} a={planner.a} b={planner.b} theme={theme} />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
       <Vehicles

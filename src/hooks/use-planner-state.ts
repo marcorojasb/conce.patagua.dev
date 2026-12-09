@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import {
   closeOverlay,
+  flyMapTo,
   getNavState,
   openOverlay,
   openPanel,
@@ -21,7 +22,8 @@ import {
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import type { FareKind } from '@/lib/fares';
 import type { JourneyOrder } from '@/lib/journey-order';
-import { planJourneys, type JourneyPlan } from '@/lib/journeys';
+import { journeyGeometry } from '@/lib/journey-geometry';
+import { planJourneys, type Journey, type JourneyPlan } from '@/lib/journeys';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
@@ -88,6 +90,8 @@ export interface PlannerState {
   panel: PlannerPanelProps;
   pick: 'a' | 'b' | null;
   midpoint: RoutingResult | null;
+  /** La opción con el pase abierto, que se dibuja en el mapa (solo con el planificador abierto). */
+  openJourney: Journey | null;
   /** Toque en el mapa eligiendo un punto. */
   onMapPick: (point: LatLng) => void;
   /** "Salir desde aquí": A en el paradero, abre el planificador y pide B si falta. */
@@ -124,10 +128,6 @@ export function usePlannerState({
   const midpoint = midpointState && midpointState.key === key ? midpointState : null;
   const pick = overlay === 'pick-a' ? 'a' : overlay === 'pick-b' ? 'b' : null;
   const openTrip = openTripState && openTripState.key === key ? openTripState.trip : null;
-  const onOpenTripChange = useCallback(
-    (trip: string | null) => setOpenTripState(trip ? { key, trip } : null),
-    [key],
-  );
 
   // Las caminatas por calles bajan al abrir el planificador (antes de elegir A y B) o con un enlace que los trae.
   const walk = useStreetWalk(open || (a != null && b != null));
@@ -150,6 +150,16 @@ export function usePlannerState({
   }, [a, b, ready, pool, walk, travel, tick]);
   const scheduled = plan.journeys.some((journey) => journey.legs.some((leg) => leg.time.source === 'horario'));
   useEffect(() => setEveryMinute(scheduled), [scheduled]);
+  // La opción abierta se dibuja en el mapa; al abrirla, el mapa la encuadra.
+  const openJourney = openTrip ? (plan.journeys.find((journey) => journey.key === openTrip) ?? null) : null;
+  const onOpenTripChange = useCallback(
+    (trip: string | null) => {
+      setOpenTripState(trip ? { key, trip } : null);
+      const journey = trip ? plan.journeys.find((candidate) => candidate.key === trip) : null;
+      if (journey && a && b) flyMapTo({ kind: 'bounds', path: journeyGeometry(journey, [a.lat, a.lng], [b.lat, b.lng]).bounds });
+    },
+    [key, plan, a, b],
+  );
 
   const abortMidpoint = useCallback(() => {
     midpointAbortRef.current?.abort();
@@ -292,5 +302,5 @@ export function usePlannerState({
     ],
   );
 
-  return { panel, pick, midpoint: midpoint?.result ?? null, onMapPick, onPlanFrom, onPlanTo };
+  return { panel, pick, midpoint: midpoint?.result ?? null, openJourney, onMapPick, onPlanFrom, onPlanTo };
 }
