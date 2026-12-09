@@ -18,13 +18,15 @@ const THEMES: Theme[] = ['light', 'dark'];
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
+/** Luminancia relativa WCAG de un hex de 6 dígitos. */
+function luminanceOf(hex: string): number {
+  const [r, g, bl] = channels(hex).map(linear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+}
+
 /** Contraste WCAG entre dos hex de 6 dígitos. */
 function contrast(a: string, b: string): number {
-  const lum = (hex: string) => {
-    const [r, g, bl] = channels(hex).map(linear);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -249,7 +251,16 @@ describe('pillRouteColor', () => {
     expect(pillRouteColor('#0891b2', 'light')).toBe('#067f9d');
     expect(pillRouteColor('#075985', 'light')).toBe('#075985');
     expect(pillRouteColor('#258343', 'light')).toBe('#258343');
-    expect(pillRouteColor('#0284c7', 'dark')).toBe('#38bdf8');
+  });
+
+  it('en oscuro, un poco menos luminosa que su línea y con el mismo tono', () => {
+    expect(pillRouteColor('#0284c7', 'dark')).toBe('#06a5df');
+    expect(displayRouteColor('#0284c7', 'dark')).toBe('#38bdf8');
+    for (const color of sourceColors()) {
+      const line = displayRouteColor(color, 'dark');
+      const pill = pillRouteColor(color, 'dark');
+      expect(luminanceOf(pill), `${color}: ${pill} bajo ${line}`).toBeLessThan(luminanceOf(line));
+    }
   });
 });
 
@@ -258,7 +269,7 @@ describe('routeColorVars', () => {
     expect(routeColorVars('#258343')).toEqual({
       '--route': '#258343',
       '--route-fg': '#fff',
-      '--route-dark': '#6fd187',
+      '--route-dark': '#54b76f',
       '--route-fg-dark': '#000',
     });
     expect(Object.keys(routeColorVars('hsl(60 70% 45%)')).sort()).toEqual([

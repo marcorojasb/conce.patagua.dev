@@ -608,6 +608,11 @@ export default function SistemaGrafico() {
           el oscuro (mismo tono, luminosidad fija). El Biotrén y los interurbanos tienen un color curado. El
           color identifica, pero no basta: el código de la línea siempre va escrito.
         </p>
+        <p>
+          La insignia es un bloque de color lleno, no una raya sobre el mapa: en claro se oscurece lo justo para el
+          texto blanco, y en oscuro va un poco menos luminosa que su línea, para que no brille más que el resto de la
+          pantalla, siempre con texto negro sobre 4,5:1.
+        </p>
         <div className="flex flex-wrap gap-1.5">
           <RouteBadge code="10A" color="#b10086" />
           <RouteBadge code="02A" color="#b38800" />

@@ -157,14 +157,37 @@ export function inkRouteColor(color: string, theme: Theme): string {
 }
 
 /**
- * Fondo de la píldora con el código (RouteBadge) en tema claro: el color de
- * la línea, oscurecido (mismo tono) hasta que el texto blanco sea el legible.
+ * Luminosidad OKLCH de la píldora en oscuro: la de la línea oscura (0,70 a
+ * 0,82; las curadas, hasta 0,86) pasa a `DARK_PILL_FROM + (L − 0,70) ×
+ * DARK_PILL_SCALE`, de 0,64 a 0,73. Una píldora es un bloque de color lleno
+ * junto a texto gris: con la luminosidad del trazo, que es una raya fina sobre
+ * el mapa, los pasteles brillaban más que todo lo demás de la pantalla.
+ */
+const DARK_PILL_FROM = 0.64;
+const DARK_PILL_SCALE = 0.75;
+
+/**
+ * Fondo de la píldora con el código (RouteBadge). En claro: el color de la
+ * línea, oscurecido (mismo tono) hasta que el texto blanco sea el legible.
  * Así toda la columna de píldoras lleva texto blanco; antes L1 y 421 salían
- * con texto negro junto a L2 y 401 con blanco. Solo la píldora: la línea del
- * mapa conserva su color. En oscuro las píldoras ya llevan todas texto negro.
+ * con texto negro junto a L2 y 401 con blanco. En oscuro: el tono y el croma
+ * de la línea oscura, un poco menos luminosa (DARK_PILL_FROM), siempre con
+ * texto negro sobre 4,5:1. Solo la píldora: la línea del mapa conserva su color.
  */
 export function pillRouteColor(color: string, theme: Theme): string {
-  if (theme === 'dark') return displayRouteColor(color, 'dark');
+  if (theme === 'dark') {
+    return memo(`pill-dark|${color}`, () => {
+      const [L, C, hue] = toOklch(displayRouteColor(color, 'dark'));
+      let target = DARK_PILL_FROM + (L - LIGHTNESS.dark[0]) * DARK_PILL_SCALE;
+      let out = fromOklch(target, C, hue);
+      // Si el texto negro no llegara a 4,5:1, se sube lo justo.
+      while ((readableTextOn(out) !== '#000' || (luminance(out) + 0.05) / 0.05 < 4.5) && target < 1) {
+        target += 0.005;
+        out = fromOklch(target, C, hue);
+      }
+      return out;
+    });
+  }
   return memo(`pill|${color}`, () => darkenUntil(displayRouteColor(color, 'light'), (hex) => readableTextOn(hex) === '#fff'));
 }
 

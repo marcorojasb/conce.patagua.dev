@@ -67,7 +67,7 @@ const STOP: StopShareCard = {
   code: '37506',
   name: 'Calle de ejemplo esq. Otra calle de ejemplo',
   lines: [line(0), line(1), { code: '30B', color: '#b45309', ends: true }],
-  link: 'conce.patagua.dev/?stop=gtfs-stop-37506',
+  link: 'conce.patagua.dev/?stop=37506',
   source: 'datos de ejemplo',
 };
 const MANY = (n: number): StopShareCard => ({ ...STOP, lines: Array.from({ length: n }, (_, i) => line(i)) });
@@ -132,11 +132,13 @@ describe('pieza de un paradero', () => {
   });
 
   it('módulos enteros y un QR de al menos 220 px en el lienzo', () => {
-    const { ctx } = fakeCtx();
-    const { qr } = paintShareCard(ctx, { ...STOP, link: 'conce.patagua.dev/?stop=osm-4455930417' });
-    expect(qr && Number.isInteger(qr.size / qr.modules)).toBe(true);
-    expect(qr?.size).toBeGreaterThanOrEqual(220);
-    expect(shareQrModules('https://conce.patagua.dev/?stop=gtfs-stop-37506')).toHaveLength(qr?.modules ?? 0);
+    // El enlace más largo (una estación) y el corto de un paradero.
+    for (const link of ['conce.patagua.dev/?stop=osm-4455930417', 'conce.patagua.dev/?stop=37506']) {
+      const { qr } = paintShareCard(fakeCtx().ctx, { ...STOP, link });
+      expect(qr && Number.isInteger(qr.size / qr.modules)).toBe(true);
+      expect(qr?.size).toBeGreaterThanOrEqual(220);
+      expect(shareQrModules(`https://${link}`)).toHaveLength(qr?.modules ?? 0);
+    }
   });
 
   it('pocas líneas: una por renglón, con su destino o «termina aquí»', () => {
@@ -173,7 +175,7 @@ describe('texto alternativo y nombre de archivo del paradero', () => {
     const alt = shareCardAlt(STOP);
     expect(alt).toContain('Paradero 37506, Calle de ejemplo esq. Otra calle de ejemplo.');
     expect(alt).toContain('Recorridos que pasan: 10A a Destino de ejemplo 0; 11A a Destino de ejemplo 1; 30B termina aquí.');
-    expect(alt).toContain('Código QR a conce.patagua.dev/?stop=gtfs-stop-37506.');
+    expect(alt).toContain('Código QR a conce.patagua.dev/?stop=37506.');
     expect(alt).toContain('Fuente: datos de ejemplo.');
     // Con muchas líneas, solo los códigos.
     expect(shareCardAlt(MANY(20))).toContain('Recorridos que pasan: 10A, 11A, 12A');
