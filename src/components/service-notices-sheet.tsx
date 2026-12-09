@@ -1,6 +1,7 @@
 // Ficha de avisos de servicio (`?panel=avisos`): la abre el chip del mapa
 // (ServiceNoticeChip). Una fila por aviso vigente, con su detalle al tocarla;
-// los desvíos que ve el GPS van en una sola fila, también los que terminaron
+// los desvíos que ve el GPS van en una sola fila, también los que se repiten
+// otros días a la misma hora (el chip no los cuenta) y los que terminaron
 // hace poco. En chunk aparte, como las demás fichas.
 
 import { useSyncExternalStore } from 'react';
@@ -41,6 +42,8 @@ export function ServiceNoticesSheet({
   const rows = notices.length + (gps.length > 0 ? 1 : 0);
   const single = rows === 1;
   const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
+  // Los del GPS que se repiten otros días no cuentan en el chip, pero rigen igual.
+  const current = notices.length > 0 || gps.some((s) => s.endedAt == null);
   const onMap = ids.filter((id) => !closed.has(id));
   return (
     <FloatingInfoPanel
@@ -53,9 +56,9 @@ export function ServiceNoticesSheet({
         </>
       }
       description={
-        ids.length === 0
-          ? 'No hay desvíos vigentes ahora.'
-          : 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
+        current
+          ? 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
+          : 'No hay desvíos vigentes ahora.'
       }
     >
       {rows > 0 && (

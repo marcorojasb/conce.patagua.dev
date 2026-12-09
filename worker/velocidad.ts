@@ -298,6 +298,8 @@ export interface DetourSection {
   endedAt: string | null;
   /** Por dónde van, por las calles: un camino por grupo de líneas que dejan y retoman el recorrido en los mismos paraderos. */
   paths?: DetourPathBody[];
+  /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso), el más reciente primero. */
+  repeats?: string[];
 }
 
 /** Por dónde van las micros de unas líneas del tramo: la calle (polilínea de 5 decimales), nunca posiciones del GPS. */
@@ -340,6 +342,19 @@ function readSectionLine(raw: unknown): DetourSectionLine | null {
 
 /** Caminos por tramo, como mucho (el recolector manda hasta 3). */
 const MAX_PATHS = 6;
+/** Días anteriores en que se repite, como mucho (el recolector mira 7). */
+const MAX_REPEATS = 7;
+
+/** Las horas de los días anteriores en que se repite: antes del tramo, sin repetir, la más reciente primero. */
+function readRepeats(raw: unknown, since: string): string[] {
+  if (!Array.isArray(raw)) return [];
+  const start = Date.parse(since);
+  const ok = raw.flatMap((r) => {
+    const at = isoOrNull(r);
+    return at && Date.parse(at) < start ? [at] : [];
+  });
+  return [...new Set(ok)].sort((a, b) => Date.parse(b) - Date.parse(a)).slice(0, MAX_REPEATS);
+}
 /** Caracteres de una polilínea codificada (ASCII 63 a 126) y su largo máximo. */
 const POLYLINE = /^[?-~]{4,8000}$/;
 /** Caja holgada del Biobío: un camino que sale de ella no es de aquí. */
@@ -375,6 +390,7 @@ function readSection(raw: unknown): DetourSection | null {
   const stops = stopIds(raw.stops);
   if (lines.length === 0 || stops.length === 0) return null;
   const paths = Array.isArray(raw.paths) ? raw.paths.slice(0, MAX_PATHS).flatMap((p) => readPath(p, lines) ?? []) : [];
+  const repeats = readRepeats(raw.repeats, since);
   return {
     id: raw.id,
     kind: raw.kind,
@@ -387,13 +403,14 @@ function readSection(raw: unknown): DetourSection | null {
     detectedAt,
     endedAt,
     ...(paths.length > 0 ? { paths } : {}),
+    ...(repeats.length > 0 ? { repeats } : {}),
   };
 }
 
 /**
- * Solo líneas, sentidos, paraderos, horas, cuántas micros y por qué calles
- * van: ni servicios internos, ni letreros, ni metros del trazado, ni
- * posiciones del GPS. Los tramos (`sections`) son
+ * Solo líneas, sentidos, paraderos, horas, cuántas micros, por qué calles van
+ * y en qué días anteriores se repite: ni servicios internos, ni letreros, ni
+ * metros del trazado, ni posiciones del GPS. Los tramos (`sections`) son
  * los del recolector desde que junta las líneas por paradero; `detours`, por
  * línea y sentido, es lo que leía el visor antes y sigue para las pestañas
  * abiertas con la versión anterior.

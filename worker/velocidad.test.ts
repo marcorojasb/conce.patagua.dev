@@ -243,6 +243,35 @@ describe('worker/velocidad', () => {
     expect(body.sections[1]).not.toHaveProperty('paths');
   });
 
+  it('los días en que se repite pasan si son horas de antes del tramo, sin repetir y la más reciente primero', () => {
+    const now = Date.parse('2026-12-10T10:30:00Z');
+    const line = { route: '24MF', directionId: 1, stops: ['39547'], from: '35223', to: '35225', micros: 8, since: '2026-12-10T10:06:00.000Z', lastJump: '2026-12-10T10:25:00.000Z' };
+    const section = {
+      id: '39547@2026-12-10T10:06:00.000Z',
+      kind: 'calle',
+      stops: ['39547', '35224'],
+      from: '35223',
+      to: '35225',
+      lines: [line],
+      micros: 8,
+      since: '2026-12-10T10:06:00.000Z',
+      detectedAt: '2026-12-10T10:30:00.000Z',
+      endedAt: null,
+      repeats: ['2026-12-08T10:45:00.000Z', '2026-12-09T10:30:00.000Z', 'ayer', '2026-12-10T11:00:00.000Z', '2026-12-09T10:30:00.000Z', 7],
+    };
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-10T10:30:00.000Z',
+      sections: [section, { ...section, id: '35224@2026-12-10T10:06:00.000Z', repeats: 'no' }, { ...section, id: '35225@2026-12-10T10:06:00.000Z', repeats: [] }],
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    expect(body.sections[0].repeats).toEqual(['2026-12-09T10:30:00.000Z', '2026-12-08T10:45:00.000Z']);
+    expect(body.sections[1]).not.toHaveProperty('repeats');
+    expect(body.sections[2]).not.toHaveProperty('repeats');
+  });
+
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
     const now = Date.parse('2026-12-08T15:00:00Z');
     const raw = {

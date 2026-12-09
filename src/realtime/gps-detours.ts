@@ -1,7 +1,8 @@
 // Desvíos que ve el GPS (/api/detours), del recolector propio: tramos por
 // donde las micros no están pasando, con dónde dejan y retoman su recorrido,
-// sus líneas, por qué calles van (si el recolector lo pudo ajustar) y, por una
-// hora, los que ya terminaron. El recolector los rehace al cerrar cada ciclo
+// sus líneas, por qué calles van (si el recolector lo pudo ajustar), en qué
+// días anteriores pasó lo mismo a esa hora y, por una hora, los que ya
+// terminaron. El recolector los rehace al cerrar cada ciclo
 // de 15 min y el Worker los guarda 5 min: se piden al abrir el visor y de
 // nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los
 // que los leen (chip y ficha de avisos, fichas de línea y de paradero, mapa y
@@ -49,6 +50,8 @@ export interface GpsDetourSectionItem {
   endedAt: string | null;
   /** Por dónde van, un camino por grupo de líneas; vacío si el recolector no lo pudo ajustar a las calles. */
   paths: GpsDetourPathItem[];
+  /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso); vacío si no se repite. */
+  repeats: string[];
 }
 
 /** Un sentido que hoy se está saltando paraderos: lo que lee el planificador. */
@@ -120,6 +123,7 @@ function parseSection(raw: unknown): GpsDetourSectionItem | null {
     since: r.since,
     endedAt: r.endedAt == null ? null : (r.endedAt as string),
     paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
+    repeats: Array.isArray(r.repeats) ? r.repeats.filter(isTime) : [],
   };
 }
 
@@ -139,7 +143,7 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
     if (!line) return [];
     const id = `${line.route}#${line.directionId}@${line.since}`;
     return [
-      { id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null, paths: [] },
+      { id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null, paths: [], repeats: [] },
     ];
   });
 }
