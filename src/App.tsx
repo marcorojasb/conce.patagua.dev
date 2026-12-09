@@ -208,6 +208,7 @@ export default function App() {
   const planner = usePlannerState({
     a: prefs.planner.a,
     b: prefs.planner.b,
+    open: panel === 'planner',
     overlay,
     networkIds,
     noLines: visibleIds.length === 0,

@@ -20,10 +20,12 @@ import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
 import {
+  PLANNER_RADIUS_M,
   PLANNER_WIDE_RADIUS_M,
   TRANSFER_RADIUS_M,
   oppositeOnlySentence,
   plannerPoolLabel,
+  walkLimitLabel,
   type PlannedTransfer,
   type PlannedTrip,
 } from '@/lib/planner';
@@ -67,7 +69,7 @@ export function PlannerPanel({
   onClearMidpoint,
 }: PlannerPanelProps) {
   const phase = busPaymentPhase(new Date());
-  const { oppositeOnly } = plan;
+  const { oppositeOnly, streets } = plan;
   const { trips, wider, transfers, tripTimes, transferTimes, timed } = useTimedPlan(plan, Boolean(a && b));
   const tripRow = (trip: PlannedTrip) => (
     <TripRow
@@ -75,6 +77,7 @@ export function PlannerPanel({
       trip={trip}
       time={tripTimes.get(trip) ?? null}
       phase={phase}
+      streets={streets}
       open={openTrip === trip.route.id}
       onToggle={() => onOpenTripChange(openTrip === trip.route.id ? null : trip.route.id)}
       onSelectRoute={onSelectRoute}
@@ -113,7 +116,7 @@ export function PlannerPanel({
       {!a || !b ? (
         <p className="text-detalle leading-snug text-muted-foreground">
           Elige el origen (A) y el destino (B) tocando el mapa: aquí aparecen los recorridos que
-          van de A a B, en el sentido que sirve, subiendo y bajando a 400 m o menos.
+          van de A a B, en el sentido que sirve, subiendo y bajando a {walkLimitLabel(PLANNER_RADIUS_M)} o menos a pie.
         </p>
       ) : (
         <>
@@ -137,7 +140,7 @@ export function PlannerPanel({
             )}
             {wider.length > 0 && (
               <section aria-label="Caminando más" className="mt-2" data-planner-wider>
-                <SectionLabel>Caminando hasta {PLANNER_WIDE_RADIUS_M} m</SectionLabel>
+                <SectionLabel>Caminando hasta {walkLimitLabel(PLANNER_WIDE_RADIUS_M)}</SectionLabel>
                 <List lines className="-mt-1">
                   {wider.slice(0, MAX_WIDER).map(tripRow)}
                 </List>
@@ -156,6 +159,7 @@ export function PlannerPanel({
                       transfer={transfer}
                       time={transferTimes.get(transfer) ?? null}
                       phase={phase}
+                      streets={streets}
                       open={openTrip === transfer.key}
                       onToggle={() => onOpenTripChange(openTrip === transfer.key ? null : transfer.key)}
                       onSelectRoute={onSelectRoute}
@@ -167,7 +171,7 @@ export function PlannerPanel({
             )}
             {timed && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-times-note>
-                Del más rápido al más lento. Minutos a esta hora: a pie en línea recta, la espera media en el paradero y lo
+                Del más rápido al más lento. Minutos a esta hora: a pie {streets ? 'por calles' : 'estimado en línea recta'}, la espera media en el paradero y lo
                 que tardaron las micros según el GPS en los últimos 21 días; el rango llega hasta un día lento. El Biotrén,
                 según el itinerario de EFE.
               </p>
@@ -262,10 +266,28 @@ function useRevealResults(pairKey: string | null) {
   return ref;
 }
 
+/** Metros a pie redondeados a 10: son por calles (o estimados), no de precisión de metro. */
+function walkMeters(meters: number): string {
+  return `${Math.round(meters / 10) * 10} m`;
+}
+
 /** «sube a 40 m de A · baja a 0 m de B · 12 paradas». */
 function tripSummary(trip: PlannedTrip): string {
   const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
-  return `sube a ${Math.round(trip.boardMeters)} m de A · baja a ${Math.round(trip.alightMeters)} m de B · ${stops}`;
+  return `sube a ${walkMeters(trip.boardMeters)} de A · baja a ${walkMeters(trip.alightMeters)} de B · ${stops}`;
+}
+
+/**
+ * Lo que se camina en el pase: «320 m por calles · 5 min desde A»; sin los
+ * datos de calles, «~320 m · 5 min a pie desde A» (estimado); con el
+ * paradero en el punto mismo, «junto a A».
+ */
+function walkDetail(meters: number, streets: boolean, point: 'A' | 'B'): string {
+  if (meters < 15) return `junto a ${point}`;
+  const where = point === 'A' ? 'desde A' : 'hasta B';
+  return streets
+    ? `${walkMeters(meters)} por calles · ${walkingMinutes(meters)} min ${where}`
+    : `~${walkMeters(meters)} · ${walkingMinutes(meters)} min a pie ${where}`;
 }
 
 /** Kilómetros con coma decimal: «4,3 km». */
@@ -346,6 +368,7 @@ function TripRow({
   trip,
   time,
   phase,
+  streets,
   open,
   onToggle,
   onSelectRoute,
@@ -355,6 +378,8 @@ function TripRow({
   /** Minutos del viaje; null sin medición (la fila queda como antes, por metros). */
   time: TripTime | null;
   phase: BusPaymentPhase;
+  /** Metros a pie por calles (o estimados en línea recta). */
+  streets: boolean;
   open: boolean;
   onToggle: () => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
@@ -420,7 +445,16 @@ function TripRow({
       </button>
       {open && (
         <div className="col-span-full">
-          <TripPass id={passId} trip={trip} time={time} fare={fare} pair={pair} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+          <TripPass
+            id={passId}
+            trip={trip}
+            time={time}
+            fare={fare}
+            pair={pair}
+            streets={streets}
+            onSelectRoute={onSelectRoute}
+            onSelectStop={onSelectStop}
+          />
         </div>
       )}
     </li>
@@ -439,6 +473,7 @@ function TripPass({
   time,
   fare,
   pair,
+  streets,
   onSelectRoute,
   onSelectStop,
 }: {
@@ -447,6 +482,7 @@ function TripPass({
   time: TripTime | null;
   fare: Fare;
   pair: BiotrenFare | null;
+  streets: boolean;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
@@ -463,7 +499,7 @@ function TripPass({
         {time && <TotalRow time={time} />}
         <PassRow label="Sube en" icon={<Pictogram kind={stopKind} />}>
           {board.name}
-          <span className="block text-detalle text-muted-foreground">{walkingMinutes(trip.boardMeters)} min a pie desde A</span>
+          <span className="block text-detalle text-muted-foreground">{walkDetail(trip.boardMeters, streets, 'A')}</span>
         </PassRow>
         {leg && <WaitRow leg={leg} />}
         <PassRow label="Trayecto" icon={<Pictogram kind={routeMode(route)} />}>
@@ -472,7 +508,7 @@ function TripPass({
         </PassRow>
         <PassRow label="Baja en" icon={<Pictogram kind={stopKind} />}>
           {alight.name}
-          <span className="block text-detalle text-muted-foreground">{walkingMinutes(trip.alightMeters)} min a pie hasta B</span>
+          <span className="block text-detalle text-muted-foreground">{walkDetail(trip.alightMeters, streets, 'B')}</span>
         </PassRow>
         {!(next.programFrequency && leg?.source === 'gps' && leg.waitS != null) && (
           <PassRow label="Próxima" icon={<Clock />}>
@@ -715,14 +751,14 @@ function TripsHeader({
   if (count === 0) {
     // Sin directo, se dice y se ofrece lo que hay: caminar más o combinar dos micros.
     const what = searchAll
-      ? 'Ninguna micro va directo de A a B subiendo y bajando a 400 m o menos'
+      ? `Ninguna micro va directo de A a B subiendo y bajando a ${walkLimitLabel(PLANNER_RADIUS_M)} o menos a pie`
       : linesOnMap === 0
         ? 'No tienes líneas en el mapa'
         : `Ninguna va directo de A a B en ${pool}`;
     const then =
       fallback > 0
         ? ': estas sirven caminando más o con un cambio.'
-        : `. Tampoco caminando hasta ${PLANNER_WIDE_RADIUS_M} m ni con un cambio de micro a ${TRANSFER_RADIUS_M} m a pie.`;
+        : `. Tampoco caminando hasta ${walkLimitLabel(PLANNER_WIDE_RADIUS_M)} ni con un cambio de micro a ${walkLimitLabel(TRANSFER_RADIUS_M)} a pie.`;
     return (
       <Notice className="mb-2">
         <span>
@@ -743,21 +779,22 @@ function TripsHeader({
   );
 }
 
-/** «cambia en Carrera - Serrano, 143 m a pie». */
+/** «cambia en Carrera - Serrano, 140 m a pie». */
 function transferChange({ first, transferMeters }: PlannedTransfer): string {
-  return transferMeters < 15 ? `cambia en ${first.alight.name}` : `cambia en ${first.alight.name}, ${Math.round(transferMeters)} m a pie`;
+  return transferMeters < 15 ? `cambia en ${first.alight.name}` : `cambia en ${first.alight.name}, ${walkMeters(transferMeters)} a pie`;
 }
 
-/** «cambia en Carrera - Serrano, 143 m a pie · sube a 269 m de A · baja a 34 m de B». */
+/** «cambia en Carrera - Serrano, 140 m a pie · sube a 270 m de A · baja a 30 m de B». */
 function transferSummary(transfer: PlannedTransfer): string {
   const { first, second } = transfer;
-  return `${transferChange(transfer)} · sube a ${Math.round(first.boardMeters)} m de A · baja a ${Math.round(second.alightMeters)} m de B`;
+  return `${transferChange(transfer)} · sube a ${walkMeters(first.boardMeters)} de A · baja a ${walkMeters(second.alightMeters)} de B`;
 }
 
 function TransferRow({
   transfer,
   time,
   phase,
+  streets,
   open,
   onToggle,
   onSelectRoute,
@@ -766,6 +803,7 @@ function TransferRow({
   transfer: PlannedTransfer;
   time: TripTime | null;
   phase: BusPaymentPhase;
+  streets: boolean;
   open: boolean;
   onToggle: () => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
@@ -816,6 +854,7 @@ function TransferRow({
           transfer={transfer}
           time={time}
           phase={phase}
+          streets={streets}
           onSelectRoute={onSelectRoute}
           onSelectStop={onSelectStop}
         />
@@ -854,6 +893,7 @@ function TransferPass({
   transfer,
   time,
   phase,
+  streets,
   onSelectRoute,
   onSelectStop,
 }: {
@@ -861,6 +901,7 @@ function TransferPass({
   transfer: PlannedTransfer;
   time: TripTime | null;
   phase: BusPaymentPhase;
+  streets: boolean;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
@@ -884,7 +925,7 @@ function TransferPass({
         {time && <TotalRow time={time} />}
         <PassRow label="Sube en" icon={<Pictogram kind={stopKind(first)} />}>
           {first.board.name}
-          <span className="block text-detalle text-muted-foreground">{walkingMinutes(first.boardMeters)} min a pie desde A</span>
+          <span className="block text-detalle text-muted-foreground">{walkDetail(first.boardMeters, streets, 'A')}</span>
         </PassRow>
         {firstTime && <WaitRow leg={firstTime} />}
         <PassRow label="Primera" icon={<Pictogram kind={routeMode(first.route)} />}>
@@ -898,7 +939,9 @@ function TransferPass({
         <PassRow label="Cambia en" icon={<Pictogram kind="peaton" />}>
           {first.alight.name}
           <span className="block text-detalle text-muted-foreground">
-            {transferMeters < 15 ? 'y sube ahí mismo' : `${Math.round(transferMeters)} m a pie hasta ${second.board.name}`}
+            {transferMeters < 15
+              ? 'y sube ahí mismo'
+              : `${walkMeters(transferMeters)} ${streets ? 'por calles' : 'a pie'} hasta ${second.board.name}`}
           </span>
         </PassRow>
         {secondTime && <WaitRow leg={secondTime} label="Espera" />}
@@ -907,7 +950,7 @@ function TransferPass({
         </PassRow>
         <PassRow label="Baja en" icon={<Pictogram kind={stopKind(second)} />}>
           {second.alight.name}
-          <span className="block text-detalle text-muted-foreground">{walkingMinutes(second.alightMeters)} min a pie hasta B</span>
+          <span className="block text-detalle text-muted-foreground">{walkDetail(second.alightMeters, streets, 'B')}</span>
         </PassRow>
         <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
           {/* Dos pasajes: con el código de cada uno, porque una puede no tener monto («Sin tarifa única»). */}

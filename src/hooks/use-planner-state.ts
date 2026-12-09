@@ -16,6 +16,7 @@ import {
 import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import { planJourney, type TripPlan } from '@/lib/planner';
 import { routeBetween, type RoutingResult } from '@/lib/routing';
+import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
 import type { Route } from '@/types/transport';
 import type { DirectionId, LatLng, Overlay, PlannerPanelProps } from '@/types/ui-contracts';
@@ -23,6 +24,8 @@ import type { DirectionId, LatLng, Overlay, PlannerPanelProps } from '@/types/ui
 interface Options {
   a: LatLng | null;
   b: LatLng | null;
+  /** El panel del planificador está abierto. */
+  open: boolean;
   overlay: Overlay;
   /** Líneas en el mapa (ya con el filtro de horario): donde se buscan coincidencias. */
   networkIds: readonly string[];
@@ -61,6 +64,7 @@ export interface PlannerState {
 export function usePlannerState({
   a,
   b,
+  open,
   overlay,
   networkIds,
   noLines,
@@ -87,8 +91,10 @@ export function usePlannerState({
     [key],
   );
 
+  // Las caminatas por calles bajan al abrir el planificador (antes de elegir A y B) o con un enlace que los trae.
+  const walk = useStreetWalk(open || (a != null && b != null));
   const plan = useMemo<TripPlan>(() => {
-    if (!a || !b) return { trips: [], oppositeOnly: [] };
+    if (!a || !b) return { trips: [], oppositeOnly: [], streets: walk.streets };
     // ROUTES crece al llegar el chunk GTFS: routesVersion invalida el cálculo.
     void routesVersion;
     const pool: Route[] = [];
@@ -99,8 +105,8 @@ export function usePlannerState({
         if (route) pool.push(route);
       }
     }
-    return planJourney([a.lat, a.lng], [b.lat, b.lng], pool);
-  }, [a, b, searchAll, networkIds, routesVersion]);
+    return planJourney([a.lat, a.lng], [b.lat, b.lng], pool, walk);
+  }, [a, b, searchAll, networkIds, routesVersion, walk]);
 
   const abortMidpoint = useCallback(() => {
     midpointAbortRef.current?.abort();

@@ -1,25 +1,32 @@
 // Planificador de un solo viaje: dado un origen y un destino, qué recorridos
 // llevan de A a B en el sentido correcto. En cada sentido busca el paradero
-// donde subir (a 400 m o menos de A) y uno donde bajar (a 400 m o menos de B)
-// que venga después en la secuencia del sentido. Los que solo pasan cerca en
-// el orden contrario no sirven y se cuentan aparte.
+// donde subir (a 500 m o menos a pie de A) y uno donde bajar (a 500 m o menos
+// de B) que venga después en la secuencia del sentido. Los que solo pasan
+// cerca en el orden contrario no sirven y se cuentan aparte.
 //
-// Sin minutos de viaje en micro (las duraciones del programa no son fiables:
-// la 201 trae 2 h 46 min contra 1 h 54 min del operador). Si ninguna va
-// directo, el planificador no se queda callado: busca los directos con hasta
-// 800 m a pie (planTrips con PLANNER_WIDE_RADIUS_M) y las combinaciones de dos
-// micros con un cambio a pie de 250 m o menos (planTransfers), sin esperas ni
-// tiempos inventados: dónde subir, dónde cambiar y dónde bajar.
+// Lo que se camina sale de `StreetWalk` (src/lib/street-walk.ts): por calles
+// y veredas de OpenStreetMap cuando ya bajaron sus datos, y la línea recta
+// por el factor típico mientras tanto. Un cambio de micro solo vale si se
+// puede caminar por calles entre los dos paraderos (el Biobío o un cerro no
+// se cruzan en línea recta).
+//
+// Si ninguna va directo, el planificador no se queda callado: busca los
+// directos con hasta 1 km a pie (planTrips con PLANNER_WIDE_RADIUS_M) y las
+// combinaciones de dos micros con un cambio a pie de 400 m o menos
+// (planTransfers): dónde subir, dónde cambiar y dónde bajar. Los minutos de
+// cada opción los pone src/lib/trip-times.ts.
 
 import { distanceMeters, type LatLng } from '@/lib/geo';
+import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import type { LatLngTuple, Route, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
-export const PLANNER_RADIUS_M = 400;
-/** Sin directo a 400 m: hasta dónde se amplía la caminata. */
-export const PLANNER_WIDE_RADIUS_M = 800;
+/** Metros a pie, como mucho, de A al paradero de subida y del de bajada a B. */
+export const PLANNER_RADIUS_M = 500;
+/** Sin directo a 500 m: hasta dónde se amplía la caminata. */
+export const PLANNER_WIDE_RADIUS_M = 1000;
 /** Cambio de micro: del paradero donde se baja al de la otra, a pie. */
-export const TRANSFER_RADIUS_M = 250;
+export const TRANSFER_RADIUS_M = 400;
 
 export interface PlannedTrip {
   route: Route;
@@ -30,10 +37,10 @@ export interface PlannedTrip {
   /** Hacia dónde va ese sentido («Higueras»). */
   destination: string;
   board: Stop;
-  /** Metros en línea recta de A al paradero donde se sube. */
+  /** Metros a pie de A al paradero donde se sube. */
   boardMeters: number;
   alight: Stop;
-  /** Metros en línea recta del paradero donde se baja a B. */
+  /** Metros a pie del paradero donde se baja a B. */
   alightMeters: number;
   /** Paradas que recorre: de la de subida a la de bajada. */
   stopsBetween: number;
@@ -46,10 +53,12 @@ export interface TripPlan {
   trips: PlannedTrip[];
   /** Pasan cerca de A y de B, pero solo en el orden contrario. */
   oppositeOnly: Route[];
-  /** Sin directo a 400 m: los directos caminando hasta 800 m. */
+  /** Sin directo a 500 m: los directos caminando hasta 1 km. */
   wider?: PlannedTrip[];
-  /** Sin directo a 400 m: dos micros con un cambio a pie. */
+  /** Sin directo a 500 m: dos micros con un cambio a pie. */
   transfers?: PlannedTransfer[];
+  /** true si los metros a pie son por calles; false si son la estimación en línea recta. */
+  streets: boolean;
 }
 
 /** Dos micros: la primera de A al cambio, la segunda del cambio a B. */
@@ -58,7 +67,7 @@ export interface PlannedTransfer {
   key: string;
   first: PlannedTrip;
   second: PlannedTrip;
-  /** Metros en línea recta entre la bajada de la primera y la subida de la segunda (0: el mismo paradero). */
+  /** Metros a pie entre la bajada de la primera y la subida de la segunda (0: el mismo paradero). */
   transferMeters: number;
   /** Otros recorridos que sirven igual: suben y bajan en los mismos paraderos (la segunda puede dejar en otro cerca de B). */
   alsoFirst: Route[];
@@ -93,6 +102,16 @@ function legsOf(route: Route): Leg[] {
 }
 
 const toLatLng = (stop: Stop): LatLng => [stop.lat, stop.lng];
+
+/**
+ * Metros a pie del punto al paradero, o Infinity si pasan de `radius`. A pie
+ * nunca es menos que en línea recta: los que quedan más lejos que eso ni se miden.
+ */
+function walkWithin(walk: StreetWalk, point: LatLng, stop: Stop, radius: number): number {
+  if (distanceMeters(toLatLng(stop), point) > radius) return Infinity;
+  const meters = walk.toStop(point, stop);
+  return meters <= radius ? meters : Infinity;
+}
 
 /** Índice del vértice de `path` más cercano a `point`, desde `from`. */
 function nearestVertex(path: readonly LatLngTuple[], point: LatLng, from = 0): number {
@@ -131,9 +150,10 @@ function bestInLeg(
   origin: LatLng,
   destination: LatLng,
   radius: number,
+  walk: StreetWalk,
 ): { board: number; alight: number; boardMeters: number; alightMeters: number } | { reversed: boolean } {
-  const toA = leg.stops.map((stop) => distanceMeters(toLatLng(stop), origin));
-  const toB = leg.stops.map((stop) => distanceMeters(toLatLng(stop), destination));
+  const toA = leg.stops.map((stop) => walkWithin(walk, origin, stop, radius));
+  const toB = leg.stops.map((stop) => walkWithin(walk, destination, stop, radius));
   let bestBoard = -1;
   let best: { board: number; alight: number; boardMeters: number; alightMeters: number } | null = null;
   let seenNearB = false;
@@ -141,8 +161,8 @@ function bestInLeg(
   for (let j = 0; j < leg.stops.length; j++) {
     // La subida tiene que quedar antes que la bajada: se mira la mejor hasta j - 1.
     if (bestBoard >= 0 && toB[j] <= radius) {
-      const walk = toA[bestBoard] + toB[j];
-      if (!best || walk < best.boardMeters + best.alightMeters) {
+      const meters = toA[bestBoard] + toB[j];
+      if (!best || meters < best.boardMeters + best.alightMeters) {
         best = { board: bestBoard, alight: j, boardMeters: toA[bestBoard], alightMeters: toB[j] };
       }
     }
@@ -154,14 +174,20 @@ function bestInLeg(
 }
 
 /** Recorridos que llevan de A a B sin transbordo, en el sentido que sirve. */
-export function planTrips(origin: LatLng, destination: LatLng, routes: readonly Route[], radius = PLANNER_RADIUS_M): TripPlan {
+export function planTrips(
+  origin: LatLng,
+  destination: LatLng,
+  routes: readonly Route[],
+  radius = PLANNER_RADIUS_M,
+  walk: StreetWalk = ESTIMATED_WALK,
+): TripPlan {
   const trips: PlannedTrip[] = [];
   const oppositeOnly: Route[] = [];
   for (const route of routes) {
     let bestTrip: PlannedTrip | null = null;
     let reversed = false;
     for (const leg of legsOf(route)) {
-      const found = bestInLeg(leg, origin, destination, radius);
+      const found = bestInLeg(leg, origin, destination, radius, walk);
       if ('reversed' in found) {
         reversed ||= found.reversed;
         continue;
@@ -186,7 +212,7 @@ export function planTrips(origin: LatLng, destination: LatLng, routes: readonly 
     else if (reversed) oppositeOnly.push(route);
   }
   trips.sort((a, b) => a.boardMeters + a.alightMeters - (b.boardMeters + b.alightMeters) || a.km - b.km);
-  return { trips, oppositeOnly };
+  return { trips, oppositeOnly, streets: walk.streets };
 }
 
 interface LegEnd {
@@ -197,13 +223,13 @@ interface LegEnd {
   meters: number;
 }
 
-/** El paradero del sentido más cerca de `point` y a `radius` o menos; -1 si no hay. */
-function closestWithin(stops: readonly Stop[], point: LatLng, radius: number): { index: number; meters: number } {
+/** El paradero del sentido más cerca a pie de `point` y a `radius` o menos; -1 si no hay. */
+function closestWithin(stops: readonly Stop[], point: LatLng, radius: number, walk: StreetWalk): { index: number; meters: number } {
   let index = -1;
   let meters = Infinity;
   stops.forEach((stop, i) => {
-    const m = distanceMeters(toLatLng(stop), point);
-    if (m <= radius && m < meters) {
+    const m = walkWithin(walk, point, stop, radius);
+    if (m < meters) {
       index = i;
       meters = m;
     }
@@ -231,31 +257,37 @@ const legId = ({ route, leg }: LegEnd) => (leg.directionId == null ? `${route.id
 
 // Una parada en micro pesa como 75 m a pie (~1 min cada una) al ordenar.
 const METERS_PER_STOP = 75;
-// Celdas de ~280 m para buscar los paraderos de cambio cercanos.
-const CELL_DEG = 0.0025;
+// Celdas de ~450 m (de este a oeste; ~560 m de norte a sur) para buscar los
+// paraderos de cambio: con las de al lado cubren los 400 m del cambio.
+const CELL_DEG = 0.005;
 const cellOf = (lat: number, lng: number) => `${Math.floor(lat / CELL_DEG)}:${Math.floor(lng / CELL_DEG)}`;
 
 /**
- * Dos micros con un cambio: la primera se toma a `radius` o menos de A y se
- * deja en un paradero desde el que, a `transferRadius` o menos, sale otra
- * que llega a `radius` o menos de B. Se queda con la mejor combinación de
- * cada par de recorridos (lo que se camina más las paradas en micro) y
- * devuelve las `limit` mejores; nunca el mismo recorrido dos veces.
+ * Dos micros con un cambio: la primera se toma a `radius` o menos a pie de A
+ * y se deja en un paradero desde el que, caminando `transferRadius` o menos,
+ * sale otra que llega a `radius` o menos de B. Se queda con la mejor
+ * combinación de cada par de recorridos (lo que se camina más las paradas en
+ * micro) y devuelve las `limit` mejores; nunca el mismo recorrido dos veces.
  */
 export function planTransfers(
   origin: LatLng,
   destination: LatLng,
   routes: readonly Route[],
-  { radius = PLANNER_RADIUS_M, transferRadius = TRANSFER_RADIUS_M, limit = 3 } = {},
+  {
+    radius = PLANNER_RADIUS_M,
+    transferRadius = TRANSFER_RADIUS_M,
+    limit = 3,
+    walk = ESTIMATED_WALK,
+  }: { radius?: number; transferRadius?: number; limit?: number; walk?: StreetWalk } = {},
 ): PlannedTransfer[] {
   const fromA: LegEnd[] = [];
   const toB: LegEnd[] = [];
   for (const route of routes) {
     for (const leg of legsOf(route)) {
-      const board = closestWithin(leg.stops, origin, radius);
+      const board = closestWithin(leg.stops, origin, radius, walk);
       // Subiendo en el último paradero no se llega a ninguna parte.
       if (board.index >= 0 && board.index < leg.stops.length - 1) fromA.push({ route, leg, end: board.index, meters: board.meters });
-      const alight = closestWithin(leg.stops, destination, radius);
+      const alight = closestWithin(leg.stops, destination, radius, walk);
       if (alight.index > 0) toB.push({ route, leg, end: alight.index, meters: alight.meters });
     }
   }
@@ -283,7 +315,9 @@ export function planTransfers(
         for (let dLng = -1; dLng <= 1; dLng++) {
           for (const { end: second, index } of boardable.get(`${latCell + dLat}:${lngCell + dLng}`) ?? []) {
             if (second.route.id === first.route.id) continue;
-            const transfer = distanceMeters(toLatLng(stop), toLatLng(second.leg.stops[index]));
+            const other = second.leg.stops[index];
+            if (distanceMeters(toLatLng(stop), toLatLng(other)) > transferRadius) continue;
+            const transfer = walk.between(stop, other);
             if (transfer > transferRadius) continue;
             const stops = i - first.end + (second.end - index);
             const cost = first.meters + transfer + second.meters + stops * METERS_PER_STOP;
@@ -329,11 +363,21 @@ export function planTransfers(
  * El plan completo: los directos y, si no hay ninguno, los directos con más
  * caminata y las combinaciones con un cambio.
  */
-export function planJourney(origin: LatLng, destination: LatLng, routes: readonly Route[]): TripPlan {
-  const plan = planTrips(origin, destination, routes);
+export function planJourney(
+  origin: LatLng,
+  destination: LatLng,
+  routes: readonly Route[],
+  walk: StreetWalk = ESTIMATED_WALK,
+): TripPlan {
+  const plan = planTrips(origin, destination, routes, PLANNER_RADIUS_M, walk);
   if (plan.trips.length > 0) return plan;
-  const wider = planTrips(origin, destination, routes, PLANNER_WIDE_RADIUS_M).trips;
-  return { ...plan, wider, transfers: planTransfers(origin, destination, routes) };
+  const wider = planTrips(origin, destination, routes, PLANNER_WIDE_RADIUS_M, walk).trips;
+  return { ...plan, wider, transfers: planTransfers(origin, destination, routes, { walk }) };
+}
+
+/** «500 m», «1 km»: los topes de caminata en los textos del planificador. */
+export function walkLimitLabel(meters: number): string {
+  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;
 }
 
 /** Entre qué líneas se buscó, con «Solo las del mapa»: «la única línea del mapa», «las 3 líneas del mapa». */

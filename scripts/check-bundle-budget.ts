@@ -19,6 +19,10 @@ const budgets: Array<{ pattern: RegExp; maxBytes: number; maxGzipBytes: number; 
   { pattern: /gtfs-schedule.*\.js$/, maxBytes: 800 * KB, maxGzipBytes: 65 * KB, label: 'GTFS schedules' },
   { pattern: /gtfs-stop-frequency.*\.js$/, maxBytes: 1_175 * KB, maxGzipBytes: 77 * KB, label: 'GTFS stop frequency' },
   { pattern: /gtfs-stop-services.*\.js$/, maxBytes: 5_600 * KB, maxGzipBytes: 360 * KB, label: 'GTFS stop services' },
+  // Caminatas del planificador (sync:walks): 2.233 paraderos con su factor de
+  // rodeo (48 letras cada uno, casi no se comprime) y 16.214 cambios a pie.
+  // Baja solo al abrir el planificador.
+  { pattern: /walk-links.*\.js$/, maxBytes: 240 * KB, maxGzipBytes: 125 * KB, label: 'planner walks' },
   { pattern: /greenspace.*\.js$/, maxBytes: 1_500 * KB, maxGzipBytes: 230 * KB, label: 'green spaces' },
   // Mapa base vectorial: MapLibre GL 6 (~1.050 KB, 292 KB gzip) y su worker
   // (538 KB, 154 KB gzip), cargados después del mapa (map/basemap-layer.tsx).
