@@ -2364,7 +2364,7 @@ step('N10 resultado de una herramienta: ficha con "←" y vuelta con el estado i
   }),
 );
 
-step('N15 planificador: sentido y destino, pase sin minutos de viaje, ver el paradero con Atrás; la 201 un martes', async () => {
+step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió, ver el paradero con Atrás; la 201 un martes', async () => {
   const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
   const outbound = ROUTE_30QE.directions?.find((d) => d.directionId === 0);
   await withSession({ url: trip.url }, async ({ page }) => {
@@ -2390,10 +2390,11 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, ver el par
     for (const label of ['Sube en', 'Baja en', 'Trayecto', 'Próxima', 'Tarifa']) {
       await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
     }
+    if ((await pass.locator('dt', { hasText: /^(Total|Espera)$/ }).count()) > 0) fail('Total or wait rows without GPS minutes.');
     await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
-    // Urbano: ni cifras de salidas ni minutos de viaje en micro.
+    // Sin medición del GPS: ni cifras de salidas ni minutos en micro.
     if (/salidas|de viaje|en micro|\d+ min(?! a pie)/.test(passText.replace(/cada ~\d+ min/, ''))) {
       fail(`The urban pass shows departure counts or travel minutes: ${passText}`);
     }
@@ -2427,6 +2428,32 @@ step('N15 planificador: sentido y destino, pase sin minutos de viaje, ver el par
     );
   });
 });
+
+step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, del más rápido al más lento, sin el intervalo del programa', () =>
+  withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures' }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    const row = planner.locator(DATA.plannerTrip).first();
+    await visible(row.locator(DATA.plannerTotal), 'total minutes on the first trip');
+    const rowText = (await row.innerText()).replace(/\s+/g, ' ');
+    if (!/\d+ min a pie · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
+    const totals = await planner.locator(`${DATA.plannerTrip} ${DATA.plannerTotal}`).allInnerTexts();
+    const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
+    if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
+      fail(`Trips are not ordered by total time: ${totals.join(' | ')}`);
+    }
+    await visible(planner.locator(DATA.plannerTimesNote), 'note on where the minutes come from');
+    await row.getByRole('button').first().click();
+    const pass = planner.locator(DATA.plannerPass);
+    for (const label of ['Total', 'Sube en', 'Espera', 'Trayecto', 'Baja en', 'Tarifa']) {
+      await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    }
+    const passText = (await pass.innerText()).replace(/\s+/g, ' ');
+    if (!passText.includes('según el GPS de esta línea a esta hora')) fail(`Pass lacks the source of the minutes: ${passText}`);
+    // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
+    if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
+    if (!/pasa cada ~\d+ min, en promedio a esta hora/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+  }),
+);
 
 step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del mapa»; con líneas, solo en esas', () =>
   withSession({}, async ({ page }) => {

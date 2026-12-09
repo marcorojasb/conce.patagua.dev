@@ -422,6 +422,9 @@ async function runScenario(
       if (pathname === '/api/fleet') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });
       }
+      if (pathname === '/api/travel-times') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"dayType":0,"bands":[[0,24]],"directions":{}}' });
+      }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });
