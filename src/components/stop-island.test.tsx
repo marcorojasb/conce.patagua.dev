@@ -72,7 +72,7 @@ describe('StopIsland', () => {
     expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: 201 en 2 min');
   });
 
-  it('una que la lista no trae y el GPS ve venir va con «~» (o su distancia) y nunca en verde', () => {
+  it('una que la lista no trae y el GPS ve venir va con los minutos del GPS en verde (o su distancia)', () => {
     const now = Date.now();
     const base = liveWith([{ route: '201R', inSeconds: 900, plate: 'PRUE58' }], now);
     const seen = (timed: boolean): LiveArrival => ({
@@ -89,21 +89,24 @@ describe('StopIsland', () => {
       universalAccess: true,
       electric: false,
       seenAt: now,
-      gpsOnly: { alongM: 2600, positionAt: now - 15_000, bearing: 200, timed },
+      gps: { alongM: 2600, positionAt: now - 15_000, bearing: 200, timed },
     });
     const withSeen = (timed: boolean) => ({
       ...base,
-      state: applyGpsCompletion(base.state, { fetchedAt: now, arrivals: [seen(timed)] }),
+      state: applyGpsCompletion(base.state, { fetchedAt: now, arrivals: [seen(timed)], passed: [] }),
     });
     const { container, unmount } = render(<StopIsland stop={STOP} paused={false} live={withSeen(true)} onOpen={() => {}} />);
-    const pass = container.querySelector('[data-realtime="gps-only"]')!;
-    expect(pass.textContent).toBe('~3 min');
-    expect(pass.className).not.toContain('text-live');
+    const pass = container.querySelector('[data-by-gps="timed"]')!;
+    expect(pass.getAttribute('data-realtime')).toBe('gps');
+    expect(pass.textContent).toBe('3 min');
+    expect(pass.className).toContain('text-live');
     expect(container.querySelector('[data-island-passes]')!.textContent).toContain('la app no la anuncia');
     expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: 201 con acceso universal en 3 min');
     unmount();
     const untimed = render(<StopIsland stop={STOP} paused={false} live={withSeen(false)} onOpen={() => {}} />);
-    expect(untimed.container.querySelector('[data-realtime="gps-only"]')!.textContent).toBe('2,6 km');
+    const distance = untimed.container.querySelector('[data-realtime="gps-distance"]')!;
+    expect(distance.textContent).toBe('2,6 km');
+    expect(distance.getAttribute('data-by-gps')).toBe('distance');
     expect(screen.getByRole('status').textContent).toBe('Paradero de prueba: próxima 201 con acceso universal');
   });
 });

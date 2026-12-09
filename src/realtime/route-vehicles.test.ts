@@ -9,6 +9,7 @@ import {
   gpsServicesFor,
   gpsStatusByRoute,
   gpsVehiclesForMap,
+  keepMissingVehicles,
   normalizeGpsPairs,
   parseRouteVehiclesResponse,
   readRouteVehiclesResult,
@@ -390,6 +391,65 @@ describe('estado entre consultas', () => {
     const state = retainGpsPairs(first(), ['24F:R', '30Q:I']);
     expect(Object.keys(state.byService)).toEqual(['24F:R']);
     expect(state.fetchedAt).toBe(NOW);
+  });
+});
+
+describe('una micro que la fuente dejó fuera de una consulta', () => {
+  const bus = (plate: string, reportedAt: number, lng = -73.05) => ({ plate, lat: -36.82, lng, bearing: 90, reportedAt, resourceId: -1, isElectric: false });
+  const response = (at: number, services: Record<string, unknown[]>) =>
+    parsed({ fetchedAt: at, services: Object.fromEntries(Object.entries(services).map(([pair, vehicles]) => [pair, { status: 'ok', fetchedAt: at, vehicles }])) }, at);
+  const plates = (services: RouteVehiclesResponse['services'], pair: string) => {
+    const service = services[pair];
+    return service?.status === 'ok' ? service.vehicles.map((v) => [v.plate, v.reportedAt]) : service?.status;
+  };
+
+  it('sigue en su par con su última posición; la que vuelve, con la nueva', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), bus('PRUE52', NOW - 40_000)], '24M:I': [bus('PRUE55', NOW - 10_000)] });
+    const now = response(NOW + 30_000, { '24F:R': [bus('PRUE51', NOW + 5_000)], '24M:I': [] });
+    const kept = keepMissingVehicles(before.services, now.services, now.fetchedAt);
+    expect(plates(kept, '24F:R')).toEqual([
+      ['PRUE51', NOW + 5_000],
+      ['PRUE52', NOW - 40_000],
+    ]);
+    expect(plates(kept, '24M:I')).toEqual([['PRUE55', NOW - 10_000]]);
+    // Lo que se recibió no se toca.
+    expect(plates(now.services, '24F:R')).toEqual([['PRUE51', NOW + 5_000]]);
+  });
+
+  it('hasta que su posición pasa de 5 min, como una posición vieja que la fuente sí trae', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE52', NOW - 40_000)] });
+    const at = (t: number) => keepMissingVehicles(before.services, response(t, { '24F:R': [] }).services, t);
+    expect(plates(at(NOW - 40_000 + GPS_MAX_AGE_MS), '24F:R')).toEqual([['PRUE52', NOW - 40_000]]);
+    expect(plates(at(NOW - 40_000 + GPS_MAX_AGE_MS + 1), '24F:R')).toEqual([]);
+  });
+
+  it('no se repite si ahora viene en otro par (cambió de sentido), ni sin patente u hora del GPS', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), { ...bus('PRUE53', NOW - 20_000), reportedAt: null }, { ...bus('', NOW - 20_000), plate: null }] });
+    const now = response(NOW + 30_000, { '24F:R': [], '24M:I': [bus('PRUE51', NOW + 10_000)] });
+    const kept = keepMissingVehicles(before.services, now.services, now.fetchedAt);
+    expect(plates(kept, '24F:R')).toEqual([]);
+    expect(plates(kept, '24M:I')).toEqual([['PRUE51', NOW + 10_000]]);
+  });
+
+  it('un par que no se pudo leer no recibe nada (ya conserva su dato bueno); uno que no se pidió, tampoco', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000)], '401I:I': [bus('PRUE60', NOW - 20_000)] });
+    const now = parsed({ fetchedAt: NOW + 30_000, services: { '24F:R': { status: 'unavailable' } } }, NOW + 30_000);
+    expect(keepMissingVehicles(before.services, now.services, NOW + 30_000)).toBe(now.services);
+  });
+
+  it('el mapa también la conserva entre consultas', () => {
+    const pairs = ['24F:R'];
+    let state = applyRouteVehicles(INITIAL_ROUTE_VEHICLES_STATE, response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), bus('PRUE52', NOW - 30_000)] }), pairs);
+    state = applyRouteVehicles(state, response(NOW + 30_000, { '24F:R': [bus('PRUE51', NOW + 8_000)] }), pairs);
+    expect(gpsVehiclesForMap(state.byService, NOW + 30_000).map((v) => [v.plate, v.ageMs])).toEqual([
+      ['PRUE51', 22_000],
+      ['PRUE52', 60_000],
+    ]);
+    state = applyRouteVehicles(state, response(NOW + 60_000, { '24F:R': [bus('PRUE51', NOW + 40_000), bus('PRUE52', NOW + 35_000)] }), pairs);
+    expect(plates(state.byService, '24F:R')).toEqual([
+      ['PRUE51', NOW + 40_000],
+      ['PRUE52', NOW + 35_000],
+    ]);
   });
 });
 

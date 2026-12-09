@@ -159,8 +159,9 @@ function TrackedLiveArrivals({
   // regla del mapa; pasado eso la lista las sigue mostrando, el mapa no.
   const onMap = stopGpsOnMap(view);
   const withPosition = onMap?.arrivals.length ?? 0;
-  // Las que la lista de la fuente no trae y el GPS de su línea ve venir (stop-gps.ts).
-  const gpsOnly = showsArrivals ? view.arrivals.filter((a) => a.gpsOnly != null) : [];
+  // Las que la fuente no anuncia y el GPS de su línea ve venir, y las que van con los minutos del GPS (stop-gps.ts).
+  const unlisted = showsArrivals ? view.arrivals.filter((a) => a.unlisted) : [];
+  const byGps = showsArrivals && view.arrivals.some((a) => a.gps?.timed);
   // Tocar una de esas micros lleva el mapa a ella y abre su globo (en modo
   // GPS: si no, lo prende). En el teléfono la hoja baja a la mitad si tapaba
   // el mapa; el mapa la encuadra en lo que queda a la vista.
@@ -266,14 +267,13 @@ function TrackedLiveArrivals({
           </Notice>
         )}
 
-        {gpsOnly.length > 0 && (
-          <p className="text-nota leading-snug text-muted-foreground" data-gps-only-note>
-            {gpsOnly.length === 1
-              ? 'Una micro viene según su GPS, pero la app no la anuncia: '
-              : `${gpsOnly.length} micros vienen según su GPS, pero la app no las anuncia: `}
-            {gpsOnly.some((a) => a.gpsOnly?.timed)
-              ? 'el visor estima sus minutos (~) con la velocidad medida en la última hora.'
-              : 'sin velocidad medida para estimar sus minutos, se dice su distancia por el recorrido.'}
+        {(byGps || unlisted.length > 0) && (
+          <p className="text-nota leading-snug text-muted-foreground" data-gps-minutes-note>
+            {unlisted.length === 1 && 'Una micro viene según su GPS, pero la app no la anuncia. '}
+            {unlisted.length > 1 && `${unlisted.length} micros vienen según su GPS, pero la app no las anuncia. `}
+            {byGps
+              ? 'Los minutos de las micros que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora.'
+              : 'Sin velocidad medida para estimar sus minutos, se dice su distancia por el recorrido.'}
           </p>
         )}
 
@@ -373,8 +373,8 @@ function TrackedLiveArrivals({
   );
 }
 
-/** Lo que se dice de una micro que la lista de la fuente no trae y el GPS ve venir (stop-gps.ts). */
-const GPS_ONLY_TITLE =
+/** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
+const UNLISTED_TITLE =
   'La app no trae esta micro en la lista del paradero, pero su GPS la muestra viniendo. Los minutos los estima el visor con la velocidad medida en la última hora.';
 
 /**
@@ -383,9 +383,11 @@ const GPS_ONLY_TITLE =
  * que la siguen (fila con hora, line-row.tsx). `compact` (Cerca de ti): un
  * renglón, con la insignia chica y «sin GPS» junto a la hora si es estimada;
  * sin distancia, patente ni las que siguen. «sale 19:20» ya dice que espera
- * en la cabecera. Una que la lista no trae y el GPS ve venir (`gpsOnly`) va
- * con «no la anuncia la app», su distancia por el recorrido y los minutos que
- * estima el visor, con «~» (sin velocidad medida, solo la distancia).
+ * en la cabecera. Una que el GPS de su línea ve venir va con su distancia por
+ * el recorrido y, si la mayor parte del camino tiene velocidad medida, los
+ * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts); una
+ * que la fuente no anuncia, además con «no la anuncia la app» (sin velocidad
+ * medida, la distancia en lugar de los minutos).
  */
 export function ArrivalRow({
   group,
@@ -411,18 +413,21 @@ export function ArrivalRow({
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
-  const gpsOnly = arrival.gpsOnly;
-  const positionAge = gpsOnly ? Math.max(0, now - gpsOnly.positionAt) : 0;
-  // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
-  // distancia es de la última vez que la anunció y se dice de cuándo.
-  const distanceAge = !gpsOnly && fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
+  const { gps } = arrival;
+  const positionAge = gps ? Math.max(0, now - gps.positionAt) : 0;
+  // Minutos que estima el visor con su GPS («Minutos con el GPS», live-arrivals.ts).
+  const byVisor = gps?.timed === true;
+  // Una que la fuente no anuncia, sin velocidad medida: la distancia va en lugar de la hora.
+  const untimed = gps != null && arrival.unlisted === true && !byVisor;
+  // La fuente dejó de anunciarla sin que pasara (carryUnannounced) y el GPS
+  // no la ve: su distancia es de la última vez que la anunció y se dice de cuándo.
+  const distanceAge = !gps && fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
   // Cada dato entero en su renglón: «a 155 m hace 40 s» y «patente FXVS87»
   // bajan juntos si no caben, nunca la cifra lejos de su unidad.
   const details = (
-    gpsOnly
+    gps
       ? [
-          // Sin minutos, la distancia ya va en lugar de la hora.
-          gpsOnly.timed ? `a ${formatDistance(gpsOnly.alongM)} por el recorrido` : 'sin velocidad medida para dar minutos',
+          untimed ? 'sin velocidad medida para dar minutos' : `a ${formatDistance(gps.alongM)} por el recorrido`,
           positionAge >= 60_000 ? `posición de ${formatAge(positionAge)}` : null,
           arrival.plate ? `patente ${arrival.plate}` : null,
         ]
@@ -455,8 +460,8 @@ export function ArrivalRow({
         // Sin GPS va primero: es lo que distingue la fila.
         <>
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
-          {gpsOnly && (
-            <StatusChip tone="muted" title={GPS_ONLY_TITLE}>
+          {arrival.unlisted && (
+            <StatusChip tone="muted" title={UNLISTED_TITLE}>
               no la anuncia la app
             </StatusChip>
           )}
@@ -482,19 +487,20 @@ export function ArrivalRow({
         )
       }
       arrival={
-        gpsOnly
+        gps && (byVisor || untimed)
           ? {
               minutes,
               live: true,
               stale: stale || positionAge > STALE_AFTER_MS,
               byVisor: true,
-              label: gpsOnly.timed ? undefined : formatDistance(gpsOnly.alongM),
+              label: untimed ? formatDistance(gps.alongM) : undefined,
             }
           : { minutes, live: arrival.realtime, stale, label: departure ?? undefined }
       }
       timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
-      data-gps-only={gpsOnly ? (gpsOnly.timed ? 'timed' : 'distance') : undefined}
+      data-by-gps={byVisor ? 'timed' : untimed ? 'distance' : undefined}
+      data-unlisted={arrival.unlisted || undefined}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
     />
@@ -503,17 +509,17 @@ export function ArrivalRow({
 
 /**
  * «luego 11 y ~18 min»: las micros que siguen a la próxima en la misma línea
- * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS o
- * estimada por el visor, una que espera en la cabecera va con su hora de
- * salida («luego sale 13:40»), no con los minutos que le da la fuente, y una
- * que solo el GPS ve venir sin velocidad medida, con su distancia («luego
- * otra a 9,8 km»). El símbolo marca las de acceso universal.
+ * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS, una que
+ * espera en la cabecera va con su hora de salida («luego sale 13:40»), no con
+ * los minutos que le da la fuente, y una que la fuente no anuncia y el GPS ve
+ * venir sin velocidad medida, con su distancia («luego otra a 9,8 km»). El
+ * símbolo marca las de acceso universal.
  */
 function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: number }) {
   const passes = later.slice(0, LATER_SHOWN).map((arrival) => {
     const departure = departureLabel(arrival, now);
     const minutes = minutesUntil(arrival, now);
-    const untimed = arrival.gpsOnly != null && !arrival.gpsOnly.timed;
+    const untimed = arrival.unlisted === true && arrival.gps != null && !arrival.gps.timed;
     return { arrival, departure, minutes: departure == null && !untimed && minutes > 0 ? minutes : null };
   });
   return (
@@ -530,19 +536,21 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
           } else if (departure != null) {
             // «sale 13:40 y 14:00»: «sale» una vez.
             text = previous?.departure?.startsWith('sale ') && departure.startsWith('sale ') ? departure.slice(5) : departure;
-          } else if (arrival.gpsOnly && !arrival.gpsOnly.timed) {
-            text = `otra a ${formatDistance(arrival.gpsOnly.alongM)}`;
+          } else if (arrival.unlisted && arrival.gps && !arrival.gps.timed) {
+            text = `otra a ${formatDistance(arrival.gps.alongM)}`;
           } else {
             text = 'llegando';
           }
-          const estimate = minutes != null && (!arrival.realtime || arrival.gpsOnly != null);
+          const byVisor = arrival.gps?.timed === true;
+          const estimate = minutes != null && !arrival.realtime;
           return (
             <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
               {separator}
               {estimate && <span aria-hidden>~</span>}
               {text}
-              {estimate && <span className="sr-only">{arrival.gpsOnly ? ' estimada por el visor con el GPS' : ' sin GPS'}</span>}
-              {arrival.gpsOnly && !estimate && <span className="sr-only"> por el recorrido, según su GPS</span>}
+              {estimate && <span className="sr-only"> sin GPS</span>}
+              {minutes != null && byVisor && <span className="sr-only"> según su GPS</span>}
+              {arrival.unlisted && arrival.gps && !arrival.gps.timed && <span className="sr-only"> por el recorrido, según su GPS</span>}
               {arrival.universalAccess && (
                 <>
                   {' '}
