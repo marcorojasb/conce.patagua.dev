@@ -1835,6 +1835,31 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   });
 });
 
+step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, a qué hora', () =>
+  withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
+    const gps = page.locator('[data-service-notice="gps"]');
+    await visible(gps.locator('[data-gps-detour="active"]').first(), 'GPS detour sections');
+    const active = await gps.locator('[data-gps-detour="active"]').count();
+    const ended = await gps.locator('[data-gps-detour="ended"]').count();
+    if (active !== 3 || ended !== 1) fail(`Expected 3 GPS detours going on and 1 ended, found ${active} and ${ended}.`);
+    await surfaceWith(page, /40 líneas dejan su recorrido en 3 lugares\./, 'GPS detours summary');
+    await surfaceWith(
+      page,
+      /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+Dejan el recorrido después de Lientur esq\. Freire y lo retoman en O.Higgins esq\. Orompello\./,
+      'Lientur section with where the micros leave and rejoin their route',
+    );
+    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+terminó a las \d\d:\d\d/, 'section that ended');
+    // La ficha del paradero: el desvío que sigue, con sus puntas; donde terminó, a qué hora volvieron a pasar.
+    await goto(page, '/?stop=gtfs-stop-37496');
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Lientur esq\. Freire/, 'stop with a GPS detour');
+    await goto(page, '/?stop=gtfs-stop-49137');
+    await surfaceWith(page, /Volvieron a pasar por aquí a las \d\d:\d\d\./, 'stop where the micros came back');
+    // La ficha de la línea.
+    await goto(page, '/?route=14ZU');
+    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido después de Lientur esq\. Freire y lo retoma en O.Higgins esq\. Orompello/, '14ZU with its GPS detour');
+  }),
+);
+
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // "30Q" es la variante del sentido 0: abre el recorrido 30QE en ese sentido.
@@ -5152,7 +5177,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D6, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

@@ -417,7 +417,7 @@ async function runScenario(
         return r.fulfill({ status: 200, contentType: 'application/json', body });
       }
       if (pathname === '/api/detours') {
-        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"sections":[],"detours":[]}' });
       }
       if (pathname === '/api/fleet') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });

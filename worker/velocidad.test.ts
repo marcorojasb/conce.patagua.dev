@@ -102,8 +102,73 @@ describe('worker/velocidad', () => {
     expect(await res.json()).toEqual({
       network: NETWORK,
       generatedAt: iso(10),
+      sections: [],
       detours: [{ route: '14ZU', directionId: 1, stops: ['39600', '37496', '45064'], micros: 4, since: iso(150), lastJump: iso(40) }],
     });
+  });
+
+  it('pasa los tramos del recolector (v2): paraderos, dónde dejan y retoman el recorrido, líneas y hora de término', () => {
+    const now = Date.parse('2026-12-08T13:30:00Z');
+    const line = {
+      route: '14ZU',
+      directionId: 1,
+      headsign: 'Chiguayante Sur 14U - Los Altos',
+      stops: ['39600', '37496', '45064'],
+      from: '39599',
+      to: '37506',
+      micros: 4,
+      since: '2026-12-07T23:04:00.000Z',
+      lastJump: '2026-12-08T13:10:00.000Z',
+    };
+    const section = {
+      id: '39600@2026-12-07T23:04:00.000Z',
+      kind: 'calle',
+      stops: ['39600', '37496', '45064'],
+      from: '39599',
+      to: '37506',
+      lines: [line, { ...line, route: '24MF', micros: 5 }, { ...line, route: '<b>' }, { ...line, stops: ['<script>'] }],
+      micros: 9,
+      since: '2026-12-07T23:10:00.000Z',
+      detectedAt: '2026-12-07T23:15:00.000Z',
+      lastJump: '2026-12-08T13:10:00.000Z',
+      endedAt: null,
+    };
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-08T13:28:00.000Z',
+      dataAt: '2026-12-08T13:15:00.000Z',
+      usual: { day: '2026-12-08', days: 7, cycles: 400, today: false },
+      sections: [
+        section,
+        { ...section, id: '45092@2026-12-08T11:00:00.000Z', kind: 'linea', from: 'Penco <b>', endedAt: '2026-12-08T12:50:00.000Z' },
+        { ...section, id: 'no es un id' },
+        { ...section, kind: 'otra' },
+        { ...section, endedAt: 'ayer' },
+        { ...section, lines: [{ ...line, micros: 0 }] },
+      ],
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    const visible = { route: '14ZU', directionId: 1, stops: line.stops, from: '39599', to: '37506', micros: 4, since: line.since, lastJump: line.lastJump };
+    expect(body.sections).toEqual([
+      {
+        id: section.id,
+        kind: 'calle',
+        stops: section.stops,
+        from: '39599',
+        to: '37506',
+        lines: [visible, { ...visible, route: '24MF', micros: 5 }],
+        micros: 9,
+        since: section.since,
+        detectedAt: section.detectedAt,
+        endedAt: null,
+      },
+      expect.objectContaining({ id: '45092@2026-12-08T11:00:00.000Z', kind: 'linea', from: null, endedAt: '2026-12-08T12:50:00.000Z' }),
+    ]);
+    expect(JSON.stringify(body)).not.toContain('headsign');
+    // Una lista vieja sale sin tramos ni desvíos.
+    expect(readDetours(raw, now + 4 * 3_600_000)).toEqual({ network: NETWORK, generatedAt: raw.generatedAt, sections: [], detours: [] });
   });
 
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
@@ -115,7 +180,12 @@ describe('worker/velocidad', () => {
     };
     expect(readDetours(raw, now)?.detours).toEqual([]);
     expect(readDetours({ ...raw, generatedAt: '2026-12-08T14:00:00Z' }, now)?.detours).toHaveLength(1);
-    expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({ network: NETWORK, generatedAt: null, detours: [] });
+    expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({
+      network: NETWORK,
+      generatedAt: null,
+      sections: [],
+      detours: [],
+    });
     expect(readDetours({ network: NETWORK })).toBeNull();
   });
 
