@@ -48,6 +48,8 @@ function stopSourceId(stop: Pick<Stop, 'id'>): string {
 export class DirectionTrack {
   readonly length: number;
   readonly stopAlong: readonly number[];
+  /** Id del visor de cada paradero ubicado, en el orden de `stopAlong`. */
+  readonly stopIds: readonly string[];
   readonly keys: readonly string[];
   private readonly lat0: number;
   private readonly lng0: number;
@@ -75,6 +77,7 @@ export class DirectionTrack {
     // el primero que quede casi tan cerca como el más cercano (así un paradero
     // por donde el recorrido vuelve a pasar no salta a la vuelta).
     const along: number[] = [];
+    const ids: string[] = [];
     const keys: string[] = [];
     let from = 0;
     let previous: string | null = null;
@@ -85,11 +88,13 @@ export class DirectionTrack {
       const pick = candidates.find((c) => c.d <= best + 25)!;
       from = pick.along;
       along.push(pick.along);
+      ids.push(stop.id);
       const id = stopSourceId(stop);
       if (previous != null) keys.push(`${previous}>${id}`);
       previous = id;
     }
     this.stopAlong = along;
+    this.stopIds = ids;
     this.keys = keys;
   }
 
@@ -235,6 +240,43 @@ export function advanceAlong(track: DirectionTrack, along: number, seconds: numb
   return Math.min(at, end);
 }
 
+/**
+ * Lo contrario de advanceAlong: cuántos segundos tarda en ir de `from` a `to`
+ * metros (from ≤ to), tramo a tramo con la velocidad medida del tramo
+ * (`measured(i)`, m/s) o, si no la tiene, con `fallback`. `measuredM` son los
+ * metros que se recorren con velocidad medida. null si un pedazo no tiene
+ * ninguna velocidad.
+ */
+export function secondsAlong(
+  track: DirectionTrack,
+  from: number,
+  to: number,
+  measured: (segment: number) => number | null,
+  fallback: number | null,
+): { seconds: number; measuredM: number } | null {
+  const end = Math.min(to, track.length);
+  let at = Math.max(0, from);
+  let seconds = 0;
+  let measuredM = 0;
+  for (let guard = 0; at < end && guard < 10_000; guard++) {
+    const i = track.segmentAt(at);
+    const next = i + 1 < track.stopAlong.length ? track.stopAlong[i + 1] : end;
+    const pieceEnd = Math.min(next, end);
+    if (pieceEnd <= at) {
+      // Dos paraderos en el mismo punto: se pasa al siguiente.
+      at = pieceEnd + 1e-6;
+      continue;
+    }
+    const own = i >= 0 && i < track.keys.length ? measured(i) : null;
+    const v = own != null && own > 0 ? own : fallback;
+    if (v == null || !(v > 0)) return null;
+    seconds += (pieceEnd - at) / v;
+    if (own != null && own > 0) measuredM += pieceEnd - at;
+    at = pieceEnd;
+  }
+  return { seconds, measuredM };
+}
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -255,14 +297,19 @@ export function directionTrack(direction: RouteDirection): DirectionTrack {
 }
 
 /** Velocidades de un sentido en m/s: las medidas por tramo y la de respaldo. */
-interface TrackSpeeds {
+export interface TrackSpeeds {
   bySegment: Array<number | null>;
   fallback: number | null;
 }
 
 const speedCache = new WeakMap<BusSpeeds, { cityMedian: number | null; byTrack: WeakMap<DirectionTrack, TrackSpeeds> }>();
 
-function trackSpeeds(track: DirectionTrack, speeds: BusSpeeds): TrackSpeeds {
+/**
+ * Las velocidades de un sentido: la medida en la última hora de cada tramo
+ * (null si no se midió) y la de respaldo, la mediana de los medidos del
+ * sentido o, sin ninguno, la de la red.
+ */
+export function trackSpeeds(track: DirectionTrack, speeds: BusSpeeds): TrackSpeeds {
   let entry = speedCache.get(speeds);
   if (!entry) {
     entry = { cityMedian: median([...speeds.segments.values()].map(([kmh]) => kmh)), byTrack: new WeakMap() };

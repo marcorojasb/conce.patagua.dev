@@ -31,8 +31,15 @@ export interface LineArrival {
   live: boolean;
   /** Con GPS, pero de un dato viejo: sin el verde (y sin «~», que es «sin GPS»). */
   stale?: boolean;
-  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32»). */
+  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32») o, con `byVisor`, la distancia. */
   label?: string;
+  /**
+   * Los minutos no son de la fuente: los estima el visor con el GPS de la
+   * micro y la velocidad medida (una micro que la lista de la fuente no trae,
+   * src/realtime/stop-gps.ts). Van con «~», sin el verde, aunque la posición
+   * sea GPS; sin minutos, `label` es su distancia por el recorrido.
+   */
+  byVisor?: boolean;
 }
 
 /**
@@ -81,22 +88,42 @@ export function LineLabel({
   );
 }
 
+const BY_VISOR_TITLE = 'Estimada por el visor con el GPS de la micro y la velocidad medida';
+
 /**
  * Minutos de una llegada, alineados a la derecha. En vivo van en verde; sin
- * GPS, con «~» delante: la diferencia no queda solo en el color.
+ * GPS o estimados por el visor, con «~» delante: la diferencia no queda solo
+ * en el color.
  */
-export function ArrivalTime({ minutes, live, stale, label, className }: LineArrival & { className?: string }) {
-  const green = live && !stale && label == null;
-  const estimate = !live && label == null;
+export function ArrivalTime({ minutes, live, stale, label, byVisor, className }: LineArrival & { className?: string }) {
+  const green = live && !stale && label == null && !byVisor;
+  const estimate = (!live || byVisor) && label == null;
+  const title =
+    label != null
+      ? byVisor
+        ? 'Distancia por el recorrido según su GPS: sin velocidad medida para estimar los minutos'
+        : 'Espera en la cabecera'
+      : byVisor
+        ? BY_VISOR_TITLE
+        : live
+          ? stale
+            ? 'Con GPS, dato viejo'
+            : 'En vivo, con GPS'
+          : 'Estimada por la fuente, sin GPS';
   return (
     <span
       className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}
-      title={label != null ? 'Espera en la cabecera' : live ? (stale ? 'Con GPS, dato viejo' : 'En vivo, con GPS') : 'Estimada por la fuente, sin GPS'}
+      title={title}
     >
       {estimate && <span aria-hidden>~</span>}
       {/* Con un dato viejo no se sabe si llega o ya pasó: «debía llegar», no «llegando». */}
       {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
-      {label == null && <span className="sr-only">{live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}</span>}
+      {label == null && (
+        <span className="sr-only">
+          {byVisor ? ', estimada por el visor con el GPS' : live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}
+        </span>
+      )}
+      {label != null && byVisor && <span className="sr-only"> por el recorrido, según su GPS</span>}
     </span>
   );
 }
