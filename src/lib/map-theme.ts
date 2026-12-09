@@ -134,6 +134,20 @@ export const CORRIDOR_LINE = { weight: 3.5, selectedWeight: 5, dash: '7 6' } as 
 /** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
 export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
 
+/**
+ * Un desvío (detour-layer.tsx, la leyenda y el manual): el tramo por donde no
+ * pasan, guiones `muted` sobre un borde ancho que tapa la línea (6 px
+ * enfocada); por dónde van, `stale` (el ámbar de los avisos); los paraderos
+ * saltados, discos `muted` llenos (los de la capa Paraderos y los de las
+ * líneas son anillos), y las dos puntas, discos `stale`.
+ */
+export const DETOUR_STYLE = {
+  skipped: { casing: 10, weight: 4, dash: '5 7' },
+  street: { casing: 9, weight: 5 },
+  stop: { radius: 4.5, weight: 2 },
+  end: { radius: 5, weight: 2 },
+} as const;
+
 export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
   return FUTURE_PROJECT_COLOR[theme][mode];
 }

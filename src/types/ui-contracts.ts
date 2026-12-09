@@ -16,6 +16,7 @@ import type { TravelTimes } from '@/realtime/travel-times';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
 import type { Approach } from '@/lib/nearby-approach';
+import type { DetourView } from '@/lib/detour-map';
 import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
@@ -296,6 +297,8 @@ export interface ConceMapProps {
   /** "Cerca de ti" en el mapa: sus paraderos marcados y las micros que vienen destacadas. */
   nearby: NearbyState | null;
   approach: Approach | null;
+  /** Qué desvíos se dibujan: los de la ficha que se mira (avisos, línea o paradero); null, ninguno. */
+  detourView: DetourView | null;
   onSelect: (target: MapTarget) => void;
 }
 
@@ -377,6 +380,8 @@ export interface MapLegendProps {
   nearby?: boolean;
   /** Ids de los recorridos en el mapa, en orden de pintado. Sin ella la leyenda no lista líneas. */
   lines?: readonly string[];
+  /** Los desvíos que dibuja el mapa (ConceMapProps.detourView): sus claves entran si hay alguno dibujado. */
+  detourView?: DetourView | null;
 }
 
 export interface MapNotice {

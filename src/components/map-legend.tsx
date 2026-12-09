@@ -33,6 +33,7 @@ import {
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
 import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
+import { useDetourDrawings } from '@/components/service-notice';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
 import { useSpeedsSnapshot, type SpeedsSnapshot } from '@/components/speeds-layer';
 import { FUTURE_MODE_LABEL, FUTURE_PROJECTS, type FutureProjectMode } from '@/data/future-projects';
@@ -48,6 +49,7 @@ import {
   CORRIDOR_LINE,
   COVERAGE_BINS,
   COVERAGE_OPACITY,
+  DETOUR_STYLE,
   FUTURE_LINE,
   futureLineColor,
   MAP_THEME,
@@ -60,6 +62,7 @@ import {
   type TrafficLevel,
 } from '@/lib/map-theme';
 import { blendOver } from '@/lib/color-vision';
+import type { DetourDrawing } from '@/lib/detour-map';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routeOneWayDestination, routePillCode, routeShortName } from '@/lib/route-labels';
 import { ToDestination } from '@/components/to-destination';
@@ -169,6 +172,48 @@ function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
         <li className="py-0.5 text-nota leading-tight text-muted-foreground" data-legend-speeds-note="">
           {note}
         </li>
+      )}
+    </>
+  );
+}
+
+/** Las claves de los desvíos dibujados (detour-layer.tsx): por dónde van solo si alguno trae la calle, las puntas si se saben. */
+function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; theme: Theme }) {
+  const colors = MAP_THEME[theme];
+  const { skipped, street, stop, end } = DETOUR_STYLE;
+  return (
+    <>
+      <GroupTitle>Desvíos</GroupTitle>
+      <Row
+        swatch={<LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={32} height={10} />}
+        data-legend-symbol="detour-skipped"
+      >
+        Recorrido por donde no están pasando
+      </Row>
+      {drawings.some((d) => d.streets.length > 0) && (
+        <Row swatch={<LineSwatch color={colors.stale} weight={street.weight} width={32} height={10} />} data-legend-symbol="detour-street">
+          Por dónde van <span className="text-muted-foreground">(según el GPS)</span>
+        </Row>
+      )}
+      <Row
+        swatch={
+          <CircleMarkerSwatch
+            style={{ radius: stop.radius, weight: stop.weight, color: colors.casing, fillColor: colors.muted, fillOpacity: 1 }}
+          />
+        }
+        data-legend-symbol="detour-stop"
+      >
+        Paradero por donde no pasan
+      </Row>
+      {drawings.some((d) => d.ends.length > 0) && (
+        <Row
+          swatch={
+            <CircleMarkerSwatch style={{ radius: end.radius, weight: end.weight, color: colors.casing, fillColor: colors.stale, fillOpacity: 1 }} />
+          }
+          data-legend-symbol="detour-end"
+        >
+          Donde dejan y retoman el recorrido
+        </Row>
       )}
     </>
   );
@@ -421,7 +466,7 @@ function LayerKeys({ order, layers, theme }: { order: readonly MapLayerKey[]; la
   });
 }
 
-export function MapLegend({ micros, layers, collapsed, plannerPoints = false, nearby = false, lines }: MapLegendProps) {
+export function MapLegend({ micros, layers, collapsed, plannerPoints = false, nearby = false, lines, detourView = null }: MapLegendProps) {
   const theme = useCurrentTheme();
   // Las micros GTFS llegan en un chunk diferido: al llegar se resuelven sus ids.
   useRoutesVersion();
@@ -448,6 +493,8 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
   }
   const open = collapsed ? peek : expanded;
   const toggle = () => (collapsed ? setPeek((v) => !v) : setExpanded((v) => !v));
+  // Los desvíos que dibuja el mapa, solo con la leyenda abierta (si no, ni se calculan).
+  const detours = useDetourDrawings(open ? detourView : null);
 
   const routes = (lines ?? []).map((id) => ROUTES_BY_ID.get(id)).filter((r): r is Route => r != null);
   const biotren = routes.find((r) => BIOTREN_IDS.has(r.id));
@@ -510,8 +557,9 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               </VehicleRow>
             </>
           )}
+          {detours.length > 0 && <DetourRows drawings={detours} theme={theme} />}
           <LayerKeys order={keyOrder} layers={layers} theme={theme} />
-          {keyOrder.length > 0 && <GroupTitle>Recorridos y paraderos</GroupTitle>}
+          {(keyOrder.length > 0 || detours.length > 0) && <GroupTitle>Recorridos y paraderos</GroupTitle>}
           {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido (color de la línea)</Row>}
           <Row swatch={<StopSwatch color={top && displayRouteColor(top.color, theme)} />} data-legend-symbol="stop">
             Paradero <span className="text-muted-foreground">(aro de su línea)</span>

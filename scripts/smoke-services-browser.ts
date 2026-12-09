@@ -223,6 +223,87 @@ async function mapZoom(page: Page): Promise<number> {
   return page.evaluate(() => Number(document.querySelector<HTMLElement>('.leaflet-container')?.dataset.zoom ?? NaN));
 }
 
+interface DetourMap {
+  drawings: number;
+  streets: number;
+  stops: number;
+}
+
+/** Lo que dibuja la capa de desvíos (detour-layer.tsx), de los data-* de su panel; sin nada dibujado, ceros. */
+async function detourMap(page: Page): Promise<DetourMap> {
+  return page.evaluate((selector) => {
+    const pane = document.querySelector<HTMLElement>(selector);
+    const count = (value: string | undefined) => Number(value ?? 0);
+    return { drawings: count(pane?.dataset.detourMap), streets: count(pane?.dataset.detourStreets), stops: count(pane?.dataset.detourStops) };
+  }, DATA.detourMap);
+}
+
+async function waitForDetourMap(page: Page, test: (map: DetourMap) => boolean, label: string): Promise<DetourMap> {
+  let map = await detourMap(page);
+  for (let i = 0; i < 50 && !test(map); i++) {
+    await wait(200);
+    map = await detourMap(page);
+  }
+  if (!test(map)) fail(`${label}: the map draws ${JSON.stringify(map)}.`);
+  return map;
+}
+
+/** Píxeles pintados por la capa de desvíos que se ven: dentro del mapa y fuera de la ficha (uno de cada 2 × 2). */
+async function detourPixelsInView(page: Page): Promise<number> {
+  return page.evaluate(
+    ({ pane, sheet }) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(`${pane} canvas`);
+      const ctx = canvas?.getContext('2d');
+      const map = document.querySelector('.leaflet-container')?.getBoundingClientRect();
+      if (!canvas || !ctx || !map || canvas.width === 0) return 0;
+      const cover = document.querySelector(sheet)?.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let pixels = 0;
+      for (let y = 0; y < canvas.height; y += 2) {
+        for (let x = 0; x < canvas.width; x += 2) {
+          if (data[(y * canvas.width + x) * 4 + 3] < 128) continue;
+          const px = rect.left + (x * rect.width) / canvas.width;
+          const py = rect.top + (y * rect.height) / canvas.height;
+          if (px < map.left || px > map.right || py < map.top || py > map.bottom) continue;
+          if (cover && px >= cover.left && px <= cover.right && py >= cover.top && py <= cover.bottom) continue;
+          pixels += 1;
+        }
+      }
+      return pixels;
+    },
+    { pane: DATA.detourMap, sheet: DATA.surface },
+  );
+}
+
+/**
+ * El zoom del mapa ya quieto: sin cambiar durante 1,2 s, más que un vuelo
+ * (0,7 s). `data-zoom` cambia al terminar cada vuelo: el del enlace de una
+ * ficha puede terminar después de que la ficha ya se ve.
+ */
+async function settledZoom(page: Page): Promise<number> {
+  let zoom = await mapZoom(page);
+  let since = Date.now();
+  const until = since + 8_000;
+  while (Date.now() - since < 1_200 && Date.now() < until) {
+    await wait(100);
+    const now = await mapZoom(page);
+    if (now !== zoom) {
+      zoom = now;
+      since = Date.now();
+    }
+  }
+  return zoom;
+}
+
+/** Toca «Ver en el mapa» con el mapa quieto; devuelve el zoom de antes y el de después del vuelo. */
+async function showDetourOnMap(page: Page, button: Locator): Promise<{ before: number; after: number }> {
+  const before = await settledZoom(page);
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  return { before, after: await settledZoom(page) };
+}
+
 /**
  * Un punto de la pantalla sobre el trazado del color dado, leído del canvas
  * de vectores (el de micros no recibe el puntero) y no tapado por la interfaz.
@@ -1850,14 +1931,40 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
       'Lientur section with where the micros leave and rejoin their route',
     );
     await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+terminó a las \d\d:\d\d/, 'section that ended');
+    // En el mapa van los que siguen (el que terminó, no), y el de Lientur con la calle por donde van.
+    await waitForDetourMap(page, (map) => map.drawings >= 3 && map.streets === 1, 'GPS detours on the map with the notices sheet');
+    // «Ver en el mapa» acerca el mapa al tramo y lo deja a la vista, fuera de la ficha.
+    const seenBefore = await detourPixelsInView(page);
+    const zoom = await showDetourOnMap(page, gps.locator('[data-gps-detour="active"]').first().locator(DATA.detourShow));
+    if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
+    const seenAfter = await detourPixelsInView(page);
+    if (seenAfter < Math.max(1_000, seenBefore)) fail(`After «Ver en el mapa» the detour shows ${seenAfter} sampled pixels outside the sheet (before: ${seenBefore}).`);
     // La ficha del paradero: el desvío que sigue, con sus puntas; donde terminó, a qué hora volvieron a pasar.
     await goto(page, '/?stop=gtfs-stop-37496');
     await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Lientur esq\. Freire/, 'stop with a GPS detour');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops > 0, 'the stop sheet draws its detour');
     await goto(page, '/?stop=gtfs-stop-49137');
     await surfaceWith(page, /Volvieron a pasar por aquí a las \d\d:\d\d\./, 'stop where the micros came back');
-    // La ficha de la línea.
+    const afterEnd = await detourMap(page);
+    if (afterEnd.drawings !== 0) fail(`A detour that ended is still drawn on the map: ${JSON.stringify(afterEnd)}.`);
+    // La ficha de la línea: solo su desvío, con la calle por donde va y sus 3 paraderos saltados.
     await goto(page, '/?route=14ZU');
     await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido después de Lientur esq\. Freire y lo retoma en O.Higgins esq\. Orompello/, '14ZU with its GPS detour');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops === 3, 'the 14ZU sheet draws its detour');
+    // Con el otro sentido en el mapa no se dibuja; «Ver en el mapa» pasa al sentido desviado y lo encuadra.
+    await goto(page, '/?route=14ZU&dir=0');
+    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido/, '14ZU sheet showing the other direction');
+    const otherDirection = await detourMap(page);
+    if (otherDirection.drawings !== 0) fail(`The 14Z direction draws the 14U detour: ${JSON.stringify(otherDirection)}.`);
+    const turn = await showDetourOnMap(page, page.locator('[data-route-detour]').locator(DATA.detourShow).first());
+    await waitForUrl(page, (u) => param(u, 'dir') === '1', '«Ver en el mapa» switches the sheet to the detoured direction (dir=1)');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1, 'the detoured direction draws its detour');
+    if (!(turn.after >= turn.before + 1)) fail(`«Ver en el mapa» from the other direction left the map at zoom ${turn.after} (it was ${turn.before}).`);
+    // La leyenda dice qué es cada trazo.
+    await page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle }).click();
+    for (const symbol of ['detour-skipped', 'detour-street', 'detour-stop', 'detour-end']) {
+      await visible(page.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
+    }
   }),
 );
 

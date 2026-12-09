@@ -43,6 +43,7 @@ import { attachKeepInView, revealOpenGlobe, type KeepInView } from '@/components
 import { isRequestedVehicle, subscribeVehicleFocus } from '@/realtime/vehicle-focus';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
+import { DetourLayer } from '@/components/map/detour-layer';
 import { JourneyLayer } from '@/components/map/journey-layer';
 import { setMapViewport } from '@/lib/map-viewport';
 import { selectionKey } from '@/lib/view-state';
@@ -386,6 +387,7 @@ function MapContent(props: ConceMapProps) {
     surfaceOpen,
     nearby,
     approach,
+    detourView,
   } = props;
   const actions = useRef<MapActions>({ pick, onPick: props.onPick, onSelect: props.onSelect });
   useLayoutEffect(() => {
@@ -452,6 +454,7 @@ function MapContent(props: ConceMapProps) {
         loadStatus={layerLoad.recharge}
         actions={actions}
       />
+      <DetourLayer view={detourView} theme={theme} />
       <JourneyLayer journey={planner.journey} walkPaths={planner.walkPaths} a={planner.a} b={planner.b} theme={theme} />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
