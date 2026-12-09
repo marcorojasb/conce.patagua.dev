@@ -9,7 +9,7 @@ import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
-import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
+import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   airportPinHtml,
   corridorPinHtml,
@@ -21,7 +21,9 @@ import {
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { DETOUR_STYLE, MAP_THEME } from '@/lib/map-theme';
 import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
@@ -36,6 +38,29 @@ import {
 } from './_components';
 
 const LINK = 'underline underline-offset-2';
+
+/** Un desvío como lo dibuja el mapa (detour-layer.tsx): el tramo saltado con un paradero y, debajo, por dónde van entre sus dos puntas. */
+function DetourSample() {
+  const colors = MAP_THEME[useCurrentTheme()];
+  const { skipped, street, stop, end } = DETOUR_STYLE;
+  const dot = (radius: number, fillColor: string) => (
+    <CircleMarkerSwatch style={{ radius, weight: stop.weight, color: colors.casing, fillColor, fillOpacity: 1 }} />
+  );
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center">
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+        {dot(stop.radius, colors.muted)}
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+      </span>
+      <span className="flex items-center">
+        {dot(end.radius, colors.stale)}
+        <LineSwatch color={colors.stale} weight={street.weight} width={26} height={10} />
+        {dot(end.radius, colors.stale)}
+      </span>
+    </span>
+  );
+}
 const num = (n: number) => n.toLocaleString('es-CL');
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
@@ -813,6 +838,12 @@ export default function SistemaGrafico() {
           <SampleRow sample={<PinSwatch html={corridorPinHtml('Florida', false)} scale={1} />} title="Corredor interurbano sin GTFS">
             Placa gris con el pictograma «interurbano» y el pueblo al que van los buses, donde llegan. El camino es
             una línea gris discontinua (trazado aproximado); nunca el color de una línea con recorrido oficial.
+          </SampleRow>
+          <SampleRow sample={<DetourSample />} title="Desvío">
+            Con la ficha de avisos, la de una línea desviada o la de un paradero que se saltan: el tramo del
+            recorrido por donde no pasan, en guiones grises sobre un borde ancho que tapa el color de la línea, con
+            sus paraderos en discos grises llenos (los de las líneas son anillos); por dónde van, si el GPS lo
+            muestra, en el ámbar de los avisos, y un punto ámbar donde dejan y retoman el recorrido.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».

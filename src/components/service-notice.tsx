@@ -13,11 +13,17 @@
 // micros y sus líneas. Cuando las micros vuelven a pasar sale el chip del mapa
 // y, por una hora, las fichas dicen a qué hora volvieron. Un sentido con aviso
 // curado no los repite.
+//
+// Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
+// src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
+// todos, con la de una línea o un paradero los suyos; «Ver en el mapa» lleva
+// el mapa a cada uno.
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, MapPinned } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
+import { Button } from '@/components/ui/button';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -25,6 +31,8 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import type { ServiceDetour, ServiceNotice } from '@/data/service-notices';
 import { useClock } from '@/hooks/use-clock';
+import { flyMapTo } from '@/hooks/use-view-state';
+import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
 import { directionCode } from '@/lib/route-labels';
 import {
   activeServiceNotices,
@@ -86,6 +94,46 @@ function useGpsDetours(now: number): GpsDetourSection[] {
     void routesVersion;
     return resolveGpsDetours(items, ROUTES, minute * 60_000);
   }, [items, routesVersion, minute]);
+}
+
+/** Lo que se puede dibujar en el mapa: los desvíos del GPS (detourDrawings deja fuera los que terminaron) y los de los avisos curados vigentes. */
+function useDetoursToDraw(now: number): DetourToDraw[] {
+  const gps = useGpsDetours(now);
+  const routesVersion = useRoutesVersion();
+  const minute = Math.floor(now / 60_000);
+  return useMemo(() => {
+    void routesVersion;
+    return [...gps, ...noticeDetoursToDraw(activeServiceNotices(minute * 60_000), ROUTES)];
+  }, [gps, routesVersion, minute]);
+}
+
+/** Los desvíos dibujados en el mapa para lo que se está mirando; sin nada que mirar (null), ninguno y sin reloj. */
+export function useDetourDrawings(view: DetourView | null): DetourDrawing[] {
+  const now = useClock(CLOCK_MS, view != null);
+  const detours = useDetoursToDraw(now);
+  return useMemo(() => (view ? detourDrawings(detours, ROUTES, view) : []), [detours, view]);
+}
+
+const ALL: DetourView = { kind: 'all' };
+
+/** Lleva el mapa al desvío, encuadrado como se dibuja para lo que se mira. */
+function showDetourOnMap(detour: DetourToDraw | undefined, view: DetourView): void {
+  const [drawing] = detour ? detourDrawings([detour], ROUTES, view) : [];
+  if (drawing && drawing.bounds.length > 0) flyMapTo({ kind: 'bounds', path: drawing.bounds });
+}
+
+/** El desvío de un aviso curado como desvío para dibujar, con las líneas que se le pasan. */
+function noticeDetourToDraw(notice: ServiceNotice, detour: ServiceDetour, routes: readonly Route[]): DetourToDraw | undefined {
+  return noticeDetoursToDraw([{ ...notice, detours: [detour] }], routes)[0];
+}
+
+function ShowOnMapButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <Button type="button" size="sm" variant="outline" className={cn('gap-1.5', className)} onClick={onClick} data-detour-show>
+      <MapPinned className="size-3.5 text-stale" aria-hidden />
+      Ver en el mapa
+    </Button>
+  );
 }
 
 /** Las líneas de un desvío del GPS como insignias. */
@@ -215,6 +263,7 @@ function DetourSection({
       <p className="mb-1.5">{detour.via}.</p>
       <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
       <p className="mt-1.5 text-muted-foreground">{detour.evidence}</p>
+      {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, ROUTES), ALL)} />}
       {stops.length > 0 && (
         <>
           <h4 className="mt-2 text-detalle font-medium text-foreground">Paraderos por donde no pasan</h4>
@@ -363,6 +412,7 @@ export function GpsDetourDetails({
               change && <p className="mb-1.5">{capitalize(change)}.</p>
             )}
             <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
+            {!ended && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, ALL)} />}
             <List className="-mx-1 mt-1 px-1">
               {section.stopIds.flatMap((id) => {
                 const stop = GTFS_STOPS.find((s) => s.id === id);
@@ -382,9 +432,28 @@ function directionName(route: Route, directionId: 0 | 1): string {
   return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
 }
 
-/** Nota en la ficha de una línea: qué sentido va desviado hoy y por dónde. */
-export function RouteDetourNotice({ route, className }: { route: Route; className?: string }) {
+/**
+ * Nota en la ficha de una línea: qué sentido va desviado hoy y por dónde.
+ * «Ver en el mapa» de un sentido que no es el que dibuja el mapa cambia
+ * primero de sentido: el desvío se dibuja sobre su recorrido.
+ */
+export function RouteDetourNotice({
+  route,
+  directionId = null,
+  onDirectionChange,
+  className,
+}: {
+  route: Route;
+  /** El sentido que dibuja el mapa; null, los dos. */
+  directionId?: 0 | 1 | null;
+  onDirectionChange?: (directionId: 0 | 1) => void;
+  className?: string;
+}) {
   const now = useClock(CLOCK_MS);
+  const show = (detour: DetourToDraw | undefined, dir: 0 | 1) => {
+    if (directionId != null && directionId !== dir) onDirectionChange?.(dir);
+    showDetourOnMap(detour, { kind: 'route', routeId: route.id, directionId: dir });
+  };
   const hits = (route.directions ?? []).flatMap((direction) => {
     const match = directionDetour(route, direction, now);
     return match ? [{ directionId: direction.directionId, ...match }] : [];
@@ -432,27 +501,29 @@ export function RouteDetourNotice({ route, className }: { route: Route; classNam
                 {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}. Puede no haber aviso
                 oficial; se quita solo cuando sus micros vuelven a pasar.
               </p>
+              <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
           </div>
         );
       })}
-      {hits.map(({ directionId, notice, detour }) => {
+      {hits.map(({ directionId: dir, notice, detour }) => {
         const stops = detour.skippedStops.flatMap((id) => {
-          const onRoute = route.directions?.find((d) => d.directionId === directionId)?.stops.some((s) => s.id === id);
+          const onRoute = route.directions?.find((d) => d.directionId === dir)?.stops.some((s) => s.id === id);
           const stop = onRoute ? GTFS_STOPS.find((s) => s.id === id) : undefined;
           return stop ? [stop.name ?? stopCode(id) ?? id] : [];
         });
         return (
-          <Notice key={`${notice.id}-${directionId}`} tone="warning" icon={<AlertTriangle />}>
+          <Notice key={`${notice.id}-${dir}`} tone="warning" icon={<AlertTriangle />}>
             <p>
               <strong className="font-semibold">
-                {directionName(route, directionId)}: desvío. {noticeWhenLabel(notice, now)}.
+                {directionName(route, dir)}: desvío. {noticeWhenLabel(notice, now)}.
               </strong>{' '}
               {detour.via}.{stops.length > 0 && ` No pasa por ${listJoin(stops)}.`}
             </p>
             <p className="mt-1 text-muted-foreground">
               {notice.reason}. GPS, {noticeCheckedLabel(notice, now)}. Fuente: <SourceLinks notice={notice} />
             </p>
+            {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => show(noticeDetourToDraw(notice, detour, [route]), dir)} />}
           </Notice>
         );
       })}
@@ -460,7 +531,6 @@ export function RouteDetourNotice({ route, className }: { route: Route; classNam
   );
 }
 
-/** Nota en la ficha de un paradero: las líneas que hoy no pasan por él. */
 /** Los sentidos de estas líneas que pasan por el paradero y que el desvío deja fuera. */
 function detourLinesAtStop(stopId: string, routes: readonly Route[], detour: ServiceDetour): DetourLine[] {
   return routes.flatMap((route) =>
@@ -493,6 +563,7 @@ export function useStopDetouredDirections(
   return out;
 }
 
+/** Nota en la ficha de un paradero: las líneas que hoy no pasan por él. */
 export function StopDetourNotice({
   stopId,
   routes,
@@ -545,6 +616,7 @@ export function StopDetourNotice({
                 {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero; puede no haber aviso oficial. La fuente
                 en vivo puede anunciarlas igual.
               </p>
+              <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
             </Notice>
           </div>
         );
@@ -562,6 +634,7 @@ export function StopDetourNotice({
               {notice.reason}. La fuente en vivo puede anunciarlas igual. GPS, {noticeCheckedLabel(notice, now)}. Fuente:{' '}
               <SourceLinks notice={notice} />
             </p>
+            <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, routes), { kind: 'stop', stopId })} />
           </Notice>
         );
       })}

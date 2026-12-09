@@ -136,4 +136,8 @@ export const DATA = {
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',
+  /** Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor; calles y paraderos saltados en data-detour-streets y data-detour-stops. */
+  detourMap: '[data-detour-map]',
+  /** «Ver en el mapa» de un desvío, en la ficha de avisos y en las de línea y paradero. */
+  detourShow: '[data-detour-show]',
 } as const;
