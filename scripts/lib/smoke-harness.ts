@@ -257,7 +257,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       const body =
         options.detours === 'fixtures'
           ? gpsDetoursFixture(nowMs)
-          : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), detours: [] };
+          : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), sections: [], detours: [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/fleet') {

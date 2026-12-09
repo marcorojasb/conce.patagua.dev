@@ -80,8 +80,7 @@ export default function ComoCalculaElPlanificador() {
           primera ronda encuentra adónde se llega con una micro, la segunda con dos y la tercera con tres. En cada paradero se
           guardan solo las llegadas que no pierden en todo contra otra: antes, caminando menos, esperando menos, con menos
           micros o más barato.
-          Se muestran hasta 8, de la más rápida a la más lenta: las que ganan en algo y alguna parecida que parte con otra
-          línea.
+          Se muestran hasta 8: las que ganan en algo y alguna parecida que parte con otra línea.
         </p>
         <p>
           Para elegir cuáles mostrar, cada opción tiene un costo: sus minutos (los de un día normal o los de uno lento), más
@@ -101,9 +100,18 @@ export default function ComoCalculaElPlanificador() {
           más».
         </p>
         <p>
-          Cada opción dice lo que gana: «Llega antes», «Camina menos», «Más barata» o «Sin cambios», solo si de verdad gana por
-          2 minutos, 150 metros o cualquier diferencia de pasaje. La lista se puede ordenar por tiempo, por lo que se camina,
-          por precio o por cambios.
+          Arriba va la «Recomendada»: la que sería la mejor con más de esos 36 juegos de pesos (día normal o lento, tres pesos
+          para caminar y esperar, tres para los cambios y dos para el pasaje), con el pasaje que paga quien viaja: adulto,
+          estudiante o persona mayor. Como no hay un peso único correcto, no se elige uno: se cuenta con cuántos sería la mejor
+          cada opción, el método que se llama SMAA (Lahdelma, Hokkanen y Salminen, 1998). Si la recomendada no es la más
+          rápida, dice por qué: «7 min más que la más rápida, pero sin cambios y $580 menos». Las demás siguen de la que gana
+          con más pesos a la que gana con menos. Hace falta que haya al menos dos opciones con minutos medidos; si no, van
+          por tiempo.
+        </p>
+        <p>
+          Cada opción dice además lo que gana: «Llega antes», «Camina menos», «Más barata» o «Sin cambios», solo si de verdad
+          gana por 2 minutos, 150 metros o cualquier diferencia de pasaje. En «Ordenar por», «Mejor» es el orden de la
+          recomendada; también se puede ordenar por tiempo, por lo que se camina, por precio o por cambios.
         </p>
       </Section>
 
@@ -182,9 +190,9 @@ export default function ComoCalculaElPlanificador() {
 
       <Section title="Con «Ahora»: lo que pasa hoy">
         <p>
-          <strong>Llegadas en vivo.</strong> Las tres primeras opciones que suben a una micro con GPS miran las llegadas de su
-          paradero de subida, las mismas de la ficha del paradero: a lo más tres consultas por búsqueda, y el paradero que ya
-          tienes abierto no se pide dos veces. La espera pasa a ser hasta la micro anunciada que alcanzas caminando. Solo
+          <strong>Llegadas en vivo.</strong> Las tres primeras opciones de la lista, en el orden elegido, que suben a una micro
+          con GPS miran las llegadas de su paradero de subida, las mismas de la ficha del paradero: a lo más tres consultas
+          por búsqueda, y el paradero que ya tienes abierto no se pide dos veces. La espera pasa a ser hasta la micro anunciada que alcanzas caminando. Solo
           cuentan llegadas con GPS de hace menos de 10 minutos; si no hay una que se alcance, queda la espera media del GPS,
           nunca un «no viene ninguna». Si después va un tren o la 201, se vuelve a ver qué salida se alcanza con esa micro,
           con la misma regla de los 2 minutos: la misma, la siguiente o, si tampoco, la opción queda como estaba.
@@ -310,6 +318,10 @@ export default function ComoCalculaElPlanificador() {
         <SourceLink href="https://doi.org/10.1016/j.tranpol.2012.10.006">
           Navarrete y Ortúzar · Subjective valuation of the transit transfer experience: Santiago de Chile (Transport Policy,
           2013)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1016/S0377-2217(97)00163-X">
+          Lahdelma, Hokkanen y Salminen · SMAA: Stochastic multiobjective acceptability analysis (European Journal of
+          Operational Research, 1998)
         </SourceLink>
         <SourceLink href="https://docs.opentripplanner.org/en/latest/RouteRequest/">
           OpenTripPlanner · pesos de caminar y de subirse (walk.reluctance, walk.boardCost)

@@ -1,7 +1,7 @@
 // Cuánto le cuesta un viaje a quien lo hace, en minutos arriba de la micro: el
 // «costo generalizado» con que se planifica el transporte. El planificador lo
-// usa para elegir qué opciones mostrar, no para ordenarlas (la lista se ordena
-// por tiempo, a pie, precio o cambios).
+// usa para elegir qué opciones mostrar y cuál recomendar (abajo); los otros
+// órdenes de la lista son por tiempo, a pie, precio o cambios.
 //
 // No hay un solo peso correcto: a una persona le cuesta más caminar, a otra
 // cambiar de micro, a otra el pasaje. Por eso se mira un rango de pesos,
@@ -28,8 +28,15 @@
 // Así, subirse a una micro para dos cuadras casi nunca vale (otra espera, otro
 // cambio y otro pasaje por lo que se camina en 3 minutos), pero una sola
 // parada de la 201, que avanza kilómetros, sí.
+//
+// La recomendada sale de los mismos pesos, con el pasaje que paga quien viaja
+// (ahí el tercio queda como el peso del pasaje para quien gana el triple): es
+// la opción que sería la mejor con más de esas combinaciones (el índice de
+// aceptabilidad de SMAA, Lahdelma, Hokkanen y Salminen 1998). Así no hay que
+// elegir un peso único ni preguntarle a nadie el suyo.
 
-import { URBAN_FARES } from '@/lib/fares';
+import { URBAN_FARES, type FareKind } from '@/lib/fares';
+import type { Journey } from '@/lib/journeys';
 
 /** Lo que pesan caminar y esperar contra ir arriba de la micro. */
 export const OUTSIDE_WEIGHTS = [1.5, 1.75, 2] as const;
@@ -92,4 +99,60 @@ export function journeyCost(parts: CostParts, weights: CostWeights): number {
 /** El costo con cada combinación de COST_WEIGHTS, en el mismo orden. */
 export function journeyCosts(parts: CostParts): number[] {
   return COST_WEIGHTS.map((weights) => journeyCost(parts, weights));
+}
+
+/**
+ * Lo que entra al costo de una opción ya armada (con lo de hoy, si lo hay), con
+ * el pasaje de ese tipo de pasajero; uno que no está publicado se cuenta como
+ * uno urbano de ese tipo. Sin medición, null.
+ */
+export function journeyCostParts(journey: Journey, kind: FareKind): CostParts | null {
+  const { time } = journey;
+  if (!time) return null;
+  // rankMin cuenta cada espera que no se sabe como UNKNOWN_WAIT_MIN: lo mismo aquí.
+  const unknownWaitMin = time.rankMin - time.totalMin;
+  const unknownFares = journey.fare.parts.filter((part) => part.amounts[kind] == null).length;
+  return {
+    totalMin: time.rankMin,
+    slowTotalMin: time.slowTotalMin + unknownWaitMin,
+    walkMin: time.walkMin,
+    waitMin: time.legs.reduce((sum, leg) => sum + (leg.waitS ?? 0) / 60, 0) + unknownWaitMin,
+    rides: journey.legs.length,
+    fare: journey.fare.known[kind] + unknownFares * URBAN_FARES[kind].amount,
+    fareUnknown: false,
+  };
+}
+
+export interface Recommendation {
+  /** La recomendada (`Journey.key`); null si no hay dos opciones medidas que comparar. */
+  key: string | null;
+  /** Por opción medida, la parte de COST_WEIGHTS con que sería la mejor (de 0 a 1). */
+  share: ReadonlyMap<string, number>;
+  /** Por opción medida, el costo con CENTRAL_WEIGHTS y ese pasaje: ordena a igual parte. */
+  central: ReadonlyMap<string, number>;
+}
+
+/**
+ * Con cuántas combinaciones de COST_WEIGHTS cada opción sería la mejor, con el
+ * pasaje de ese tipo de pasajero. La recomendada es la que gana con más; a
+ * igualdad, la de menor costo con los pesos de referencia y después la que
+ * viene antes en `journeys` (un empate exacto en una combinación también se
+ * lo lleva la que viene antes).
+ */
+export function recommendJourneys(journeys: readonly Journey[], kind: FareKind): Recommendation {
+  const measured = journeys.flatMap((journey) => {
+    const parts = journeyCostParts(journey, kind);
+    return parts ? [{ key: journey.key, costs: journeyCosts(parts), central: journeyCost(parts, CENTRAL_WEIGHTS) }] : [];
+  });
+  const wins = new Map(measured.map((item) => [item.key, 0]));
+  if (measured.length > 0) {
+    COST_WEIGHTS.forEach((_, i) => {
+      const best = measured.reduce((min, item) => (item.costs[i] < min.costs[i] ? item : min));
+      wins.set(best.key, (wins.get(best.key) ?? 0) + 1);
+    });
+  }
+  const share = new Map([...wins].map(([key, count]) => [key, count / COST_WEIGHTS.length]));
+  const central = new Map(measured.map((item) => [item.key, item.central]));
+  const ranked = [...measured].sort((a, b) => (share.get(b.key) ?? 0) - (share.get(a.key) ?? 0) || a.central - b.central);
+  return { key: measured.length >= 2 ? ranked[0].key : null, share, central };
 }

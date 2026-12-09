@@ -1,19 +1,20 @@
 // Ficha de avisos de servicio (`?panel=avisos`): la abre el chip del mapa
 // (ServiceNoticeChip). Una fila por aviso vigente, con su detalle al tocarla;
-// en chunk aparte, como las demás fichas.
+// los desvíos que ve el GPS van en una sola fila, también los que terminaron
+// hace poco. En chunk aparte, como las demás fichas.
 
 import { useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import {
   CLOCK_MS,
-  countLines,
   DetourDetails,
   dismissNotices,
   getDismissed,
   GPS_ID,
   GPS_TITLE,
   GpsDetourDetails,
+  gpsSummary,
   NoticeSummary,
   subscribeDismissed,
   useActiveNotices,
@@ -36,8 +37,10 @@ export function ServiceNoticesSheet({
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
   const { notices, gps, ids } = useActiveNotices(now);
-  // Con un solo aviso, abierto: no hay lista que recorrer.
-  const single = ids.length === 1;
+  // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
+  const rows = notices.length + (gps.length > 0 ? 1 : 0);
+  const single = rows === 1;
+  const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
   const onMap = ids.filter((id) => !closed.has(id));
   return (
     <FloatingInfoPanel
@@ -55,7 +58,7 @@ export function ServiceNoticesSheet({
           : 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
       }
     >
-      {ids.length > 0 && (
+      {rows > 0 && (
         <div className="divide-y border-y" data-service-notices>
           {notices.map((notice) => (
             <details key={notice.id} className="group py-2" open={single} data-service-notice={notice.id}>
@@ -63,14 +66,10 @@ export function ServiceNoticesSheet({
               <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           ))}
-          {gps.length > 0 && (
+          {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
-              <NoticeSummary
-                title={GPS_TITLE}
-                lead={`${countLines(gps) === 1 ? 'Una línea se salta' : `${countLines(gps)} líneas se saltan`} paraderos de su recorrido.`}
-                detail="Puede no haber aviso oficial."
-              />
-              <GpsDetourDetails detours={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+              <NoticeSummary title={GPS_TITLE} lead={summary.lead} detail={summary.detail} />
+              <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           )}
         </div>

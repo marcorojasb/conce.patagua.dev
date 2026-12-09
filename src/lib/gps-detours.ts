@@ -2,97 +2,143 @@
 // paraderos del visor. Puro: las líneas, la hora y los avisos curados entran
 // como argumentos.
 //
+// Cada desvío es un tramo: los paraderos por donde no pasan, el último por
+// donde pasan antes de dejar el recorrido y el primero al volver, y sus
+// líneas. Lo arma el recolector juntando las líneas de cada paradero; uno que
+// terminó (las micros volvieron a pasar) se muestra una hora más.
+//
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
-// desvío del GPS.
+// desvío del GPS, y un tramo con todas sus líneas en avisos curados no sale.
 
 import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
-import type { GpsDetourItem } from '@/realtime/gps-detours';
+import type { GpsDetourSectionItem } from '@/realtime/gps-detours';
 import type { Route } from '@/types/transport';
 
-/** Un sentido de una línea del visor que se está saltando paraderos. */
+/** Cuánto se muestra un desvío que terminó (el recolector lo deja en la lista lo mismo). */
+export const GPS_ENDED_KEEP_MS = 60 * 60_000;
+
+/** Un sentido de una línea del visor en un desvío. */
 export interface GpsDetour {
+  sectionId: string;
   routeId: string;
   directionId: 0 | 1;
   /** Código del sentido ("14U"), como lo muestra la micro. */
   code: string;
   color: string;
-  /** Paraderos del visor (`gtfs-stop-…`) que se salta, en orden. */
+  /** Paraderos del visor (`gtfs-stop-…`) de este sentido por donde no pasa, en orden. */
   stopIds: string[];
+  /** Último paradero de este sentido por donde pasa antes de dejar el recorrido y primero al volver. */
+  fromStopId: string | null;
+  toStopId: string | null;
   micros: number;
   /** Desde cuándo lo ve el GPS (ms). */
   since: number;
+  /** Cuándo volvió a pasar (ms); null mientras sigue. */
+  endedAt: number | null;
+}
+
+/** Un desvío: un tramo por donde las micros de una o más líneas no están pasando. */
+export interface GpsDetourSection {
+  id: string;
+  /** calle: dejaron de pasar las micros de varias líneas; linea: cambió una línea. */
+  kind: 'calle' | 'linea';
+  /** Paraderos del visor por donde no pasan, en orden. */
+  stopIds: string[];
+  fromStopId: string | null;
+  toStopId: string | null;
+  lines: GpsDetour[];
+  micros: number;
+  since: number;
+  endedAt: number | null;
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
+const visorStop = (id: string | null) => (id == null ? null : STOP_PREFIX + id);
 
-/** Los desvíos del GPS que el visor puede mostrar: líneas y paraderos que existen, sin los que ya tienen aviso curado. */
+/**
+ * Los desvíos del GPS que el visor puede mostrar: líneas y paraderos que
+ * existen, sin los sentidos que tienen aviso curado y sin los que terminaron
+ * hace más de GPS_ENDED_KEEP_MS. Los que siguen van primero; entre ellos, los
+ * de más líneas.
+ */
 export function resolveGpsDetours(
-  items: readonly GpsDetourItem[],
+  items: readonly GpsDetourSectionItem[],
   routes: readonly Route[],
   now: number,
   notices: readonly ServiceNotice[] = SERVICE_NOTICES,
-): GpsDetour[] {
+): GpsDetourSection[] {
   if (items.length === 0) return [];
   const byCode = new Map(routes.map((r) => [r.code, r] as const));
-  const out: GpsDetour[] = [];
+  const out: GpsDetourSection[] = [];
   for (const item of items) {
-    const route = byCode.get(item.route);
-    const direction = route?.directions?.find((d) => d.directionId === item.directionId);
-    if (!route || !direction) continue;
-    if (directionDetour(route, direction, now, notices)) continue;
-    const onRoute = new Set(direction.stops.map((s) => s.id));
-    const stopIds = item.stops.map((id) => STOP_PREFIX + id).filter((id) => onRoute.has(id));
-    if (stopIds.length === 0) continue;
-    const previous = out.find((d) => d.routeId === route.id && d.directionId === item.directionId);
-    if (previous) {
-      // Dos tramos saltados del mismo sentido: una sola nota con todos sus paraderos.
-      previous.stopIds.push(...stopIds.filter((id) => !previous.stopIds.includes(id)));
-      previous.micros = Math.max(previous.micros, item.micros);
-      previous.since = Math.min(previous.since, Date.parse(item.since));
-      continue;
+    const endedAt = item.endedAt == null ? null : Date.parse(item.endedAt);
+    if (endedAt != null && now - endedAt > GPS_ENDED_KEEP_MS) continue;
+    const lines: GpsDetour[] = [];
+    // Los paraderos de los sentidos que quedan: los del tramo y sus puntas se muestran solo si alguno pasa por ahí.
+    const served = new Set<string>();
+    for (const line of item.lines) {
+      const route = byCode.get(line.route);
+      const direction = route?.directions?.find((d) => d.directionId === line.directionId);
+      if (!route || !direction) continue;
+      if (directionDetour(route, direction, now, notices)) continue;
+      const onRoute = new Set(direction.stops.map((s) => s.id));
+      const stopIds = line.stops.map((id) => STOP_PREFIX + id).filter((id) => onRoute.has(id));
+      if (stopIds.length === 0) continue;
+      for (const id of onRoute) served.add(id);
+      const from = visorStop(line.from);
+      const to = visorStop(line.to);
+      const previous = lines.find((d) => d.routeId === route.id && d.directionId === line.directionId);
+      if (previous) {
+        previous.stopIds.push(...stopIds.filter((id) => !previous.stopIds.includes(id)));
+        previous.micros = Math.max(previous.micros, line.micros);
+        previous.since = Math.min(previous.since, Date.parse(line.since));
+        continue;
+      }
+      lines.push({
+        sectionId: item.id,
+        routeId: route.id,
+        directionId: line.directionId,
+        code: directionCode(route, line.directionId),
+        color: route.color,
+        stopIds,
+        fromStopId: from && onRoute.has(from) ? from : null,
+        toStopId: to && onRoute.has(to) ? to : null,
+        micros: line.micros,
+        since: Date.parse(line.since),
+        endedAt,
+      });
     }
+    if (lines.length === 0) continue;
+    const skipped = new Set(lines.flatMap((l) => l.stopIds));
+    let stopIds = item.stops.map((id) => STOP_PREFIX + id).filter((id) => skipped.has(id));
+    if (stopIds.length === 0) stopIds = [...skipped];
+    const from = visorStop(item.from);
+    const to = visorStop(item.to);
+    // Sin todas sus líneas (las demás tienen aviso curado o no están en el visor), las micros y la hora son las de las que quedan.
+    const whole = lines.length === item.lines.length;
     out.push({
-      routeId: route.id,
-      directionId: item.directionId,
-      code: directionCode(route, item.directionId),
-      color: route.color,
+      id: item.id,
+      kind: item.kind,
       stopIds,
-      micros: item.micros,
-      since: Date.parse(item.since),
+      fromStopId: from && served.has(from) ? from : null,
+      toStopId: to && served.has(to) ? to : null,
+      lines,
+      micros: whole ? item.micros : Math.min(item.micros, lines.reduce((sum, l) => sum + l.micros, 0)),
+      since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
+      endedAt,
     });
   }
-  return out;
+  return out.sort(
+    (a, b) => Number(a.endedAt != null) - Number(b.endedAt != null) || b.lines.length - a.lines.length || a.since - b.since,
+  );
 }
 
-/** Un lugar con desvío: paraderos vecinos que se saltan una o más líneas. */
-export interface GpsDetourPlace {
-  stopIds: string[];
-  lines: GpsDetour[];
-  since: number;
-}
-
-/**
- * Junta los desvíos que comparten algún paradero (las líneas que bajan por
- * Lientur se saltan los mismos tres): un lugar por grupo, con todos sus
- * paraderos y líneas. Los lugares con más líneas van primero.
- */
-export function gpsDetourPlaces(detours: readonly GpsDetour[]): GpsDetourPlace[] {
-  const places: GpsDetourPlace[] = [];
-  for (const detour of detours) {
-    const touching = places.filter((p) => p.stopIds.some((id) => detour.stopIds.includes(id)));
-    const merged: GpsDetourPlace = {
-      stopIds: touching.flatMap((p) => p.stopIds),
-      lines: [...touching.flatMap((p) => p.lines), detour],
-      since: Math.min(detour.since, ...touching.map((p) => p.since)),
-    };
-    for (const id of detour.stopIds) if (!merged.stopIds.includes(id)) merged.stopIds.push(id);
-    for (const p of touching) places.splice(places.indexOf(p), 1);
-    places.push(merged);
-  }
-  return places.sort((a, b) => b.lines.length - a.lines.length || a.since - b.since);
+/** Los sentidos de los desvíos que siguen. */
+export function activeGpsDetours(sections: readonly GpsDetourSection[]): GpsDetour[] {
+  return sections.filter((s) => s.endedAt == null).flatMap((s) => s.lines);
 }
 
 /** Los sentidos que se saltan este paradero. */
@@ -100,8 +146,22 @@ export function stopGpsDetours(stopId: string, detours: readonly GpsDetour[]): G
   return detours.filter((d) => d.stopIds.includes(stopId));
 }
 
+/** Los desvíos que pasan por este paradero, cada uno con los sentidos que se lo saltan. */
+export function stopGpsSections(stopId: string, sections: readonly GpsDetourSection[]): { section: GpsDetourSection; lines: GpsDetour[] }[] {
+  return sections.flatMap((section) => {
+    const lines = stopGpsDetours(stopId, section.lines);
+    return lines.length > 0 ? [{ section, lines }] : [];
+  });
+}
+
 /** «desde las 08:30», o «desde ayer a las 22:10» si empezó otro día. */
 export function gpsSinceLabel(since: number, now: number): string {
   const day = dayLabel(since, now);
   return day === 'hoy' ? `desde las ${clockLabel(since)}` : `desde ${day} a las ${clockLabel(since)}`;
+}
+
+/** «a las 20:15», o «ayer a las 23:50» si fue otro día. */
+export function gpsAtLabel(at: number, now: number): string {
+  const day = dayLabel(at, now);
+  return day === 'hoy' ? `a las ${clockLabel(at)}` : `${day} a las ${clockLabel(at)}`;
 }

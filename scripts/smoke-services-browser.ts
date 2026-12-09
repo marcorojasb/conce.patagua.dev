@@ -1835,6 +1835,31 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   });
 });
 
+step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, a qué hora', () =>
+  withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
+    const gps = page.locator('[data-service-notice="gps"]');
+    await visible(gps.locator('[data-gps-detour="active"]').first(), 'GPS detour sections');
+    const active = await gps.locator('[data-gps-detour="active"]').count();
+    const ended = await gps.locator('[data-gps-detour="ended"]').count();
+    if (active !== 3 || ended !== 1) fail(`Expected 3 GPS detours going on and 1 ended, found ${active} and ${ended}.`);
+    await surfaceWith(page, /40 líneas dejan su recorrido en 3 lugares\./, 'GPS detours summary');
+    await surfaceWith(
+      page,
+      /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+Dejan el recorrido después de Lientur esq\. Freire y lo retoman en O.Higgins esq\. Orompello\./,
+      'Lientur section with where the micros leave and rejoin their route',
+    );
+    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+terminó a las \d\d:\d\d/, 'section that ended');
+    // La ficha del paradero: el desvío que sigue, con sus puntas; donde terminó, a qué hora volvieron a pasar.
+    await goto(page, '/?stop=gtfs-stop-37496');
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Lientur esq\. Freire/, 'stop with a GPS detour');
+    await goto(page, '/?stop=gtfs-stop-49137');
+    await surfaceWith(page, /Volvieron a pasar por aquí a las \d\d:\d\d\./, 'stop where the micros came back');
+    // La ficha de la línea.
+    await goto(page, '/?route=14ZU');
+    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido después de Lientur esq\. Freire y lo retoma en O.Higgins esq\. Orompello/, '14ZU with its GPS detour');
+  }),
+);
+
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // "30Q" es la variante del sentido 0: abre el recorrido 30QE en ese sentido.
@@ -2439,7 +2464,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
   });
 });
 
-step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
+step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, por «Tiempo» de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
   // La fuente en vivo sin micros: queda la espera media del GPS (con micros anunciadas, N21).
   withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
@@ -2448,7 +2473,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (!/(\d+ m|\d+,\d km|sin caminar)( a pie)? · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
-    // Una sola lista, con y sin cambios, de la más rápida a la más lenta.
+    // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
+    await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
     const totals = await planner.locator(DATA.plannerTotal).allInnerTexts();
     const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
@@ -2531,7 +2557,7 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
   }),
 );
 
-step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa, con la caminata por calles solo al pedirla', () =>
+step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo, a pie, precio o cambios, el pasaje del tipo de pasajero y la opción abierta en el mapa, con la caminata por calles solo al pedirla', () =>
   withSession({ url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670', travelTimes: 'fixtures' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
@@ -2539,11 +2565,26 @@ step('N18 planificador: ordenar por tiempo, a pie, precio o cambios, el pasaje d
     if ((await rows.count()) < 2) fail('Expected several options from Talcahuano to the UdeC.');
     const order = planner.getByRole('radiogroup', { name: 'Ordenar por' });
     const kind = planner.getByRole('radiogroup', { name: 'Pasaje de' });
-    await visible(order.getByRole('radio', { name: 'Tiempo', checked: true }), 'sorted by time by default');
+    await visible(order.getByRole('radio', { name: 'Mejor', checked: true }), 'the recommended order by default');
     await visible(kind.getByRole('radio', { name: 'Adulto', checked: true }), 'adult fare by default');
+    // Con dos opciones medidas o más, la recomendada va primero; si no es la más rápida, dice por qué en esa fila.
+    const recommended = planner.locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`);
+    await visible(rows.first().locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`), '«Recomendada» on the first option');
+    if ((await recommended.count()) !== 1) fail(`Expected one «Recomendada», got ${await recommended.count()}.`);
+    const why = planner.locator(DATA.plannerWhy);
+    if ((await why.count()) > (await rows.first().locator(DATA.plannerWhy).count())) fail('The reason is on an option that is not the recommended one.');
+    if ((await why.count()) > 0) {
+      const reason = (await why.innerText()).replace(/\s+/g, ' ');
+      if (!/^(\d+ min más que la más rápida|Llega a la par de la más rápida), pero .+/.test(reason)) fail(`Unexpected reason: ${reason}`);
+    }
     // Cada etiqueta en una sola opción.
     const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
     if (new Set(labels).size !== labels.length) fail(`A label is on more than one option: ${labels.join(', ')}`);
+    // Por «Tiempo», la recomendada queda donde le toca y la primera es la que llega antes.
+    await order.getByRole('radio', { name: 'Tiempo' }).click();
+    const totals = (await planner.locator(DATA.plannerTotal).allInnerTexts()).map((text) => Number(/^\d+/.exec(text)?.[0]));
+    if (totals.some((n, i) => !Number.isFinite(n) || (i > 0 && n < totals[i - 1]))) fail(`Options are not sorted by time: ${totals.join(' | ')}`);
+    if ((await recommended.count()) !== 1) fail('«Recomendada» is lost when sorting by time.');
     const meters = async () =>
       (await rows.evaluateAll((els) => els.map((el) => (el.querySelector('button')?.innerText ?? '').replace(/\s+/g, ' ')))).map((text) => {
         const km = /(\d+),(\d) km a pie/.exec(text);
@@ -5136,7 +5177,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D6, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
