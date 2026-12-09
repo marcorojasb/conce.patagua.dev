@@ -1,30 +1,32 @@
 // Minutos de un viaje del planificador: caminata, espera y tiempo arriba de
-// cada micro, para comparar opciones por el tiempo total.
+// cada micro o tren, para comparar opciones por el tiempo total. El motor
+// (src/lib/journeys.ts) los pide por sentido y franja horaria.
 //
 // - Micros: lo que midió el GPS del recolector propio en los últimos 21 días
-//   (/api/travel-times, src/realtime/travel-times.ts), en la franja horaria de
-//   la salida: la mediana de cada tramo entre paraderos seguidos y un «día
+//   (/api/travel-times, src/realtime/travel-times.ts), en la franja horaria en
+//   que se sube: la mediana de cada tramo entre paraderos seguidos y un «día
 //   lento» (p80/mediana); la espera es la media de quien llega al paradero
-//   sin mirar la hora. Si faltan pocos tramos se completan con el promedio de
-//   los medidos; si faltan muchos, no hay minutos («sin medición»).
-// - Biotrén: el itinerario de EFE (src/data/static-service-patterns.ts): la
-//   duración de cabecera a cabecera repartida por los kilómetros del tramo, y
-//   como espera, lo que falta para el próximo tren en esa estación.
-// - Caminata: walkingMinutes sobre los metros del planificador, por calles
-//   (src/lib/street-walk.ts).
+//   sin mirar la hora. Los tramos sin dato se completan con la velocidad de
+//   los medidos de ese sentido; con menos del 70 % de los tramos entre la
+//   subida y la bajada medidos, la opción queda «sin medición».
+// - Biotrén: el itinerario de EFE (src/data/static-service-patterns.ts), tren
+//   por tren: la duración de cabecera a cabecera repartida por los kilómetros
+//   del trazado. La 201, con la lista de salidas del operador
+//   (src/data/operator-timetables.ts), repartida igual. La espera es lo que
+//   falta para la próxima salida desde ese paradero.
+// - Caminata: walkingMinutes sobre los metros por calles (src/lib/street-walk.ts).
 
+import { OPERATOR_TIMETABLES, operatorListRuns } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, staticPatternRuns, type StaticServiceDay } from '@/data/static-service-patterns';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
-import { distanceMeters } from '@/lib/geo';
-import { walkingMinutes } from '@/lib/nearby';
-import type { PlannedTransfer, PlannedTrip } from '@/lib/planner';
-import { travelBand, type TravelTimes } from '@/realtime/travel-times';
-import type { Route } from '@/types/transport';
+import type { TravelDirection } from '@/realtime/travel-times';
+import type { DirectionId } from '@/types/ui-contracts';
+import type { Route, Stop } from '@/types/transport';
 
 /** Parte mínima de los tramos que tiene que estar medida para dar minutos. */
 export const MIN_MEASURED_SHARE = 0.7;
-/** Sin próximo tren en este tiempo, no hay espera que dar. */
-const MAX_TRAIN_WAIT_MIN = 180;
+/** Sin próxima salida en este tiempo, no hay espera que dar. */
+export const MAX_SCHEDULE_WAIT_MIN = 180;
 /**
  * Espera con que se ordena una micro sin intervalos medidos: si en 21 días no
  * juntó ni 8 en ninguna franja, pasa poco (más de cada media hora), así que
@@ -33,16 +35,20 @@ const MAX_TRAIN_WAIT_MIN = 180;
 export const UNKNOWN_WAIT_MIN = 15;
 
 export interface LegTime {
-  /** Segundos arriba de la micro un día normal (suma de medianas). */
+  /** Segundos arriba un día normal. */
   rideS: number;
   /** Segundos un día lento (p80 de cada tramo). */
   slowS: number;
   /** Espera en la subida, en segundos; null si no se sabe. */
   waitS: number | null;
-  /** Cada cuánto pasa a esta hora (intervalo mediano), en segundos; null si no se sabe. */
+  /** Cada cuánto pasa a esta hora (intervalo mediano, o el de todas las juntas), en segundos; null si no se sabe. */
   headwayS: number | null;
-  /** «gps»: medido por el recolector; «horario»: el itinerario publicado (Biotrén). */
+  /** «gps»: medido por el recolector; «horario»: salidas publicadas (Biotrén, 201). */
   source: 'gps' | 'horario';
+  /** Con «horario»: el itinerario de EFE o la lista del operador. */
+  schedule: 'efe' | 'operador' | null;
+  /** Con «horario»: minuto del día de Chile en que sale de la subida el tren o la micro que se alcanza. */
+  departure: number | null;
   /**
    * Cuánto de lo medido es de esa misma línea a esa hora: «linea» si casi
    * todo, «par» si se completa con otras líneas por los mismos paraderos,
@@ -54,14 +60,14 @@ export interface LegTime {
 }
 
 export interface TripTime {
-  /** Minutos a pie en total (hasta la subida, entre micros y desde la bajada). */
+  /** Minutos a pie en total (hasta la subida, en los cambios y desde la bajada). */
   walkMin: number;
   /** Minutos de espera en total; null si alguna espera no se sabe. */
   waitMin: number | null;
-  /** Total un día normal y uno lento, con las esperas que se saben (las que no, fuera). */
-  /** Minutos arriba de las micros, un día normal y uno lento. */
+  /** Minutos arriba, un día normal y uno lento. */
   rideMin: number;
   slowRideMin: number;
+  /** Total un día normal y uno lento, con las esperas que se saben (las que no, fuera). */
   totalMin: number;
   slowTotalMin: number;
   /** Con qué se ordena: el total con UNKNOWN_WAIT_MIN por cada espera que no se sabe. */
@@ -69,118 +75,168 @@ export interface TripTime {
   legs: LegTime[];
 }
 
-export interface TripTimeContext {
-  travel: TravelTimes | null;
-  now: Date;
+/** Lo que tarda un sentido en una franja, acumulado desde su primer paradero. */
+export interface PatternTimes {
+  /** Segundos desde el primer paradero hasta cada uno (los tramos sin dato, a la velocidad de los medidos). */
+  cum: Float64Array;
+  /** Tramos medidos hasta cada paradero: todos, los de esa línea en esa franja y los del par de paraderos. */
+  known: Uint16Array;
+  own: Uint16Array;
+  pair: Uint16Array;
+  /** Espera media de la franja (o de la más cercana con intervalos), en segundos; null si no hay. */
+  waitS: number | null;
+  headwayS: number | null;
+  waitOtherBand: boolean;
+  /** Un día lento: p80/mediana de los tramos. */
+  slowRatio: number;
 }
 
 const gtfsCode = (stopId: string) => stopId.replace(/^gtfs-stop-/, '');
 
-/** Lo que midió el GPS para un tramo de micro; null si no hay medición suficiente. */
-function gpsLeg(trip: PlannedTrip, { travel, now }: TripTimeContext): LegTime | null {
-  if (!travel || trip.directionId == null) return null;
-  const direction = travel.directions.get(`${trip.route.code}#${trip.directionId}`);
-  if (!direction) return null;
-  const band = travelBand(travel.bands, now);
-  if (band < 0) return null;
-  const from = direction.stops.indexOf(gtfsCode(trip.board.id));
-  const to = from < 0 ? -1 : direction.stops.indexOf(gtfsCode(trip.alight.id), from + 1);
-  if (to < 0) return null;
-  const seconds = direction.t[band];
-  const sources = direction.src[band];
-  let known = 0;
-  let sum = 0;
-  let own = 0;
-  let shared = 0;
-  for (let i = from; i < to; i++) {
-    if (seconds[i] <= 0) continue;
-    known++;
-    sum += seconds[i];
-    if (sources[i] === '1') own++;
-    else if (sources[i] === '2') shared++;
-  }
-  const legs = to - from;
-  if (known / legs < MIN_MEASURED_SHARE) return null;
-  const rideS = (sum / known) * legs;
-  const ratio = Math.max(1, direction.r[band] / 100);
-  // La espera de la franja; si no tiene intervalos medidos, la de la franja más cercana que sí.
-  let waitBand = band;
-  if (!(direction.w[band] > 0)) {
-    waitBand = -1;
-    for (let d = 1; d < direction.w.length && waitBand < 0; d++) {
-      if (direction.w[band - d] > 0) waitBand = band - d;
-      else if (direction.w[band + d] > 0) waitBand = band + d;
+/**
+ * Los minutos del GPS de un sentido en la franja `band`. `km` son los
+ * kilómetros acumulados de sus paraderos (para completar tramos sin dato).
+ * Los paraderos que el sentido medido no tiene van como tramo sin dato.
+ */
+export function gpsPatternTimes(
+  direction: TravelDirection,
+  stops: readonly Stop[],
+  km: Float64Array,
+  band: number,
+  fallbackKmh: number,
+): PatternTimes {
+  const n = stops.length;
+  const index = new Int32Array(n).fill(-1);
+  let from = 0;
+  for (let i = 0; i < n; i++) {
+    const at = direction.stops.indexOf(gtfsCode(stops[i].id), from);
+    if (at >= 0) {
+      index[i] = at;
+      from = at + 1;
     }
   }
+  const seconds = direction.t[band];
+  const sources = direction.src[band];
+  const segS = new Float64Array(Math.max(0, n - 1));
+  const segOwn = new Uint8Array(Math.max(0, n - 1));
+  const segPair = new Uint8Array(Math.max(0, n - 1));
+  let knownKm = 0;
+  let knownS = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const a = index[i];
+    const b = index[i + 1];
+    if (a < 0 || b <= a) continue;
+    let sum = 0;
+    let own = true;
+    let pair = true;
+    for (let k = a; k < b; k++) {
+      if (!(seconds[k] > 0)) {
+        sum = 0;
+        break;
+      }
+      sum += seconds[k];
+      own &&= sources[k] === '1';
+      pair &&= sources[k] === '1' || sources[k] === '2';
+    }
+    if (sum <= 0) continue;
+    segS[i] = sum;
+    segOwn[i] = own ? 1 : 0;
+    segPair[i] = pair ? 1 : 0;
+    knownKm += km[i + 1] - km[i];
+    knownS += sum;
+  }
+  const kmPerS = knownS > 0 && knownKm > 0 ? knownKm / knownS : fallbackKmh / 3600;
+  const cum = new Float64Array(n);
+  const known = new Uint16Array(n);
+  const own = new Uint16Array(n);
+  const pair = new Uint16Array(n);
+  for (let i = 1; i < n; i++) {
+    const measured = segS[i - 1] > 0;
+    cum[i] = cum[i - 1] + (measured ? segS[i - 1] : (km[i] - km[i - 1]) / kmPerS);
+    known[i] = known[i - 1] + (measured ? 1 : 0);
+    own[i] = own[i - 1] + segOwn[i - 1];
+    pair[i] = pair[i - 1] + segPair[i - 1];
+  }
+  // La espera de la franja; si no tiene intervalos medidos, la de la franja más cercana que sí.
+  let waitBand = direction.w[band] > 0 ? band : -1;
+  for (let d = 1; waitBand < 0 && d < direction.w.length; d++) {
+    if (direction.w[band - d] > 0) waitBand = band - d;
+    else if (direction.w[band + d] > 0) waitBand = band + d;
+  }
   return {
-    rideS,
-    slowS: rideS * ratio,
+    cum,
+    known,
+    own,
+    pair,
     waitS: waitBand >= 0 ? direction.w[waitBand] : null,
     headwayS: waitBand >= 0 && direction.h[waitBand] > 0 ? direction.h[waitBand] : null,
-    source: 'gps',
-    quality: own / legs >= MIN_MEASURED_SHARE ? 'linea' : (own + shared) / legs >= MIN_MEASURED_SHARE ? 'par' : 'respaldo',
     waitOtherBand: waitBand >= 0 && waitBand !== band,
+    slowRatio: Math.max(1, direction.r[band] / 100),
   };
+}
+
+/** Sin medición del GPS: los kilómetros a una velocidad de respaldo, solo para ordenar. */
+export function estimatedPatternTimes(km: Float64Array, kmh: number): PatternTimes {
+  const n = km.length;
+  const cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = (km[i] / kmh) * 3600;
+  const none = new Uint16Array(n);
+  return { cum, known: none, own: none, pair: none, waitS: null, headwayS: null, waitOtherBand: false, slowRatio: 1.25 };
+}
+
+/** Parte de los tramos medidos entre los paraderos i y j (i < j). */
+export function measuredShare(times: PatternTimes, i: number, j: number): number {
+  return (times.known[j] - times.known[i]) / (j - i);
+}
+
+export function legQuality(times: PatternTimes, i: number, j: number): LegTime['quality'] {
+  const legs = j - i;
+  if ((times.own[j] - times.own[i]) / legs >= MIN_MEASURED_SHARE) return 'linea';
+  return (times.pair[j] - times.pair[i]) / legs >= MIN_MEASURED_SHARE ? 'par' : 'respaldo';
+}
+
+/** Una salida publicada: minuto del día en que sale de la cabecera y cuánto dura hasta la otra. */
+export interface ScheduledRun {
+  start: number;
+  duration: number;
 }
 
 const SERVICE_DAY: StaticServiceDay[] = ['weekday', 'weekday', 'weekday', 'weekday', 'weekday', 'saturday', 'sunday'];
 
-function pathKm(route: Route): number {
-  let meters = 0;
-  for (let i = 1; i < route.path.length; i++) {
-    meters += distanceMeters([route.path[i - 1][0], route.path[i - 1][1]], [route.path[i][0], route.path[i][1]]);
+/** El tipo de día de los horarios publicados en Chile, y si es festivo. */
+export function serviceDayOf(now: Date): { day: StaticServiceDay; holiday: boolean } {
+  return { day: SERVICE_DAY[chileClock(now).day], holiday: isChileHoliday(now) };
+}
+
+/**
+ * Las salidas de ese día de un sentido con horario publicado, en orden: el
+ * Biotrén (`directionKey` «forward»/«reverse») y la 201 (lista del
+ * operador). null si el sentido no tiene horario propio ese día (va por el GPS).
+ */
+export function scheduledRuns(
+  route: Route,
+  directionId: DirectionId | null,
+  directionKey: string,
+  { day, holiday }: { day: StaticServiceDay; holiday: boolean },
+): { runs: ScheduledRun[]; schedule: 'efe' | 'operador' } | null {
+  const toRuns = (trips: readonly (readonly [number, number])[]) =>
+    trips.map(([start, duration]) => ({ start, duration })).sort((a, b) => a.start - b.start);
+  if (route.type === 'biotren') {
+    const trips = STATIC_SERVICE_PATTERNS.filter(
+      (p) => p.routeId === route.id && p.direction === directionKey && staticPatternRuns(p, day, holiday),
+    ).flatMap((p) => p.trips ?? []);
+    return { runs: toRuns(trips), schedule: 'efe' };
   }
-  return meters / 1000;
+  if (directionId == null) return null;
+  const list = OPERATOR_TIMETABLES.find((t) => t.scheduleKey === `${route.id}#${directionId}` && operatorListRuns(t, day, holiday));
+  return list ? { runs: toRuns(list.trips), schedule: 'operador' } : null;
 }
 
-/** El Biotrén según su itinerario; null fuera de horario o si el tramo no se puede ubicar. */
-function trainLeg(trip: PlannedTrip, { now }: TripTimeContext): LegTime | null {
-  if (trip.route.type !== 'biotren' || (trip.directionKey !== 'forward' && trip.directionKey !== 'reverse')) return null;
-  const clock = chileClock(now);
-  const holiday = isChileHoliday(now);
-  const patterns = STATIC_SERVICE_PATTERNS.filter(
-    (p) => p.routeId === trip.route.id && p.direction === trip.directionKey && staticPatternRuns(p, SERVICE_DAY[clock.day], holiday),
-  );
-  const total = pathKm(trip.route);
-  if (patterns.length === 0 || total <= 0) return null;
-  const stops = trip.route.stops;
-  const ordered = trip.directionKey === 'forward' ? stops : [...stops].reverse();
-  const toBoard = (() => {
-    const i = ordered.findIndex((s) => s.id === trip.board.id);
-    if (i <= 0) return 0;
-    let meters = 0;
-    for (let j = 1; j <= i; j++) meters += distanceMeters([ordered[j - 1].lat, ordered[j - 1].lng], [ordered[j].lat, ordered[j].lng]);
-    return meters / 1000;
-  })();
-  const share = Math.min(1, trip.km / total);
-  const boardShare = Math.min(1, toBoard / total);
-  // Cada tren, a la hora en que pasa por la subida.
-  const runs: { at: number; ride: number }[] = [];
-  for (const pattern of patterns) {
-    for (const [start, duration] of pattern.trips ?? []) runs.push({ at: start + duration * boardShare, ride: duration * share });
-  }
-  runs.sort((a, b) => a.at - b.at);
-  const next = runs.findIndex((run) => run.at >= clock.minutes);
-  if (next < 0 || runs[next].at - clock.minutes > MAX_TRAIN_WAIT_MIN) return null;
-  const best = { wait: runs[next].at - clock.minutes, ride: runs[next].ride };
-  const headway = next + 1 < runs.length ? runs[next + 1].at - runs[next].at : null;
-  return {
-    rideS: best.ride * 60,
-    slowS: best.ride * 60,
-    waitS: best.wait * 60,
-    headwayS: headway != null && headway > 0 ? headway * 60 : null,
-    source: 'horario',
-    quality: 'linea',
-    waitOtherBand: false,
-  };
-}
-
-/** Los minutos de un tramo en micro o tren; null si no hay medición ni horario. */
-export function legTime(trip: PlannedTrip, context: TripTimeContext): LegTime | null {
-  return trip.route.type === 'biotren' ? trainLeg(trip, context) : gpsLeg(trip, context);
-}
-
-function combine(legs: LegTime[], walkMin: number): TripTime {
+/**
+ * Suma los tramos de un viaje: los minutos a pie, las esperas que se saben y
+ * lo que se va arriba, un día normal y uno lento.
+ */
+export function tripTimeOf(legs: LegTime[], walkMin: number): TripTime {
   const waits = legs.map((leg) => leg.waitS);
   const waitS = waits.every((w) => w != null) ? waits.reduce<number>((a, w) => a + (w ?? 0), 0) : null;
   const rideS = legs.reduce((a, leg) => a + leg.rideS, 0);
@@ -198,44 +254,4 @@ function combine(legs: LegTime[], walkMin: number): TripTime {
     rankMin: total(rideS) + unknown * UNKNOWN_WAIT_MIN,
     legs,
   };
-}
-
-/** Minutos de un viaje directo; null si la micro no tiene medición ni horario. */
-export function tripTime(trip: PlannedTrip, context: TripTimeContext): TripTime | null {
-  const leg = legTime(trip, context);
-  if (!leg) return null;
-  return combine([leg], walkingMinutes(trip.boardMeters) + walkingMinutes(trip.alightMeters));
-}
-
-/**
- * Minutos de una combinación. La segunda micro se espera desde que se llega
- * al paradero de cambio: su espera es la media de su paradero a esa hora,
- * igual que la primera (el tren, lo que falta para el próximo a esa hora).
- */
-export function transferTime(transfer: PlannedTransfer, context: TripTimeContext): TripTime | null {
-  const first = legTime(transfer.first, context);
-  if (!first) return null;
-  const reachSecond = (first.waitS ?? 0) + first.rideS + walkingMinutes(transfer.first.boardMeters) * 60 + transfer.transferMeters / 1.25;
-  const second = legTime(transfer.second, { ...context, now: new Date(context.now.getTime() + reachSecond * 1000) });
-  if (!second) return null;
-  const walk =
-    walkingMinutes(transfer.first.boardMeters) +
-    (transfer.transferMeters < 15 ? 0 : walkingMinutes(transfer.transferMeters)) +
-    walkingMinutes(transfer.second.alightMeters);
-  return combine([first, second], walk);
-}
-
-/**
- * Ordena por el total de un día normal (rankMin); los que no tienen minutos
- * van al final, en el orden que traían (lo que menos se camina).
- */
-export function byTotalTime<T>(items: readonly T[], timeOf: (item: T) => TripTime | null): T[] {
-  const timed = items.map((item, index) => ({ item, index, time: timeOf(item) }));
-  timed.sort((a, b) => {
-    if (a.time && b.time) return a.time.rankMin - b.time.rankMin || a.time.slowTotalMin - b.time.slowTotalMin || a.index - b.index;
-    if (a.time) return -1;
-    if (b.time) return 1;
-    return a.index - b.index;
-  });
-  return timed.map(({ item }) => item);
 }

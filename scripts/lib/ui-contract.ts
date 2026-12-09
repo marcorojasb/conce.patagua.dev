@@ -96,6 +96,7 @@ export const DATA = {
   plannerPass: '[data-planner-pass]',
   plannerNext: '[data-planner-next]',
   plannerTotal: '[data-planner-total]',
+  plannerTransfer: '[data-planner-transfer]',
   plannerTimesNote: '[data-planner-times-note]',
   plannerOpposite: '[data-planner-opposite]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */

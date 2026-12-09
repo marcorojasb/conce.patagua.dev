@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
-import type { TripPlan } from '@/lib/planner';
+import type { JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
@@ -540,8 +540,8 @@ export interface PlannerPanelProps {
   a: LatLng | null;
   b: LatLng | null;
   pick: 'a' | 'b' | null;
-  /** Recorridos que llevan de A a B en el sentido que sirve, y los que solo pasan al revés. */
-  plan: TripPlan;
+  /** Las formas de ir de A a B (src/lib/journeys.ts), de la más rápida a la más lenta. */
+  plan: JourneyPlan;
   /** Buscar en todas las líneas y no solo en las del mapa. */
   searchAll: boolean;
   onSearchAllChange: (value: boolean) => void;
@@ -555,9 +555,9 @@ export interface PlannerPanelProps {
   onSelectRoute: (id: string, dir?: DirectionId) => void;
   /** «Llegadas en vivo en …»: abre la ficha del paradero donde se sube (push). */
   onSelectStop: (id: string) => void;
-  /** Recorrido con el pase abierto: sigue abierto al volver de una ficha. */
+  /** Opción con el pase abierto (`Journey.key`): sigue abierta al volver de una ficha. */
   openTrip: string | null;
-  onOpenTripChange: (routeId: string | null) => void;
+  onOpenTripChange: (key: string | null) => void;
   midpoint: RoutingResult | null;
   midpointLoading: boolean;
   midpointError: string | null;

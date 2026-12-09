@@ -19,7 +19,7 @@ const BusappCardTool = lazy(() => import('@/components/busapp-card-tool'));
 const TOOL_META: Record<ToolId, { label: string; description: string; Icon: typeof RouteIcon }> = {
   planner: {
     label: 'Planificador',
-    description: 'Recorridos que van de A a B, en el sentido que sirve',
+    description: 'Formas de ir de A a B, con cambios, minutos y pasaje',
     Icon: RouteIcon,
   },
   card: {
