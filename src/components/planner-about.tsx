@@ -69,7 +69,8 @@ export function PlannerAboutData({
       {mode === 'now' && (
         <p>
           Con «Ahora», además, la espera de las {LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo y que alcanzas
-          caminando; los tramos llevan la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy.
+          caminando, con sus minutos corregidos por lo que la app suele errar a esa hora, en esa línea y en ese paradero; los
+          tramos llevan la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy.
         </p>
       )}
       {timed && (

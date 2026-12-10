@@ -367,8 +367,8 @@ function waitText(leg: JourneyLeg, live: boolean): { main: string; note: string 
     const error = Math.max(1, Math.round(time.live.typicalErrorMin));
     return {
       main: `${minutes} min`,
-      note: `a ese plazo la app suele errar ±${error} min; un día lento cuenta que llegue más tarde`,
-      live: `La ${time.live.code} ${passIn(time.live)}, en vivo según la app`,
+      note: `suele errar ±${error} min; un día lento cuenta que llegue más tarde`,
+      live: `La ${time.live.code} ${passIn(time.live)}, en vivo`,
     };
   }
   if (time.source === 'horario') {

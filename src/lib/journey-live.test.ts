@@ -5,6 +5,7 @@ import { planWhen } from '@/lib/journey-when';
 import type { StreetWalk } from '@/lib/street-walk';
 import { walkMinutesOf, type Journey } from '@/lib/journeys';
 import { SCHEDULE_MARGIN_MIN, type LegTime } from '@/lib/trip-times';
+import { parseAppError, type AppErrorTable } from '@/realtime/app-error';
 import type { LiveArrival, StopInfoSnapshot } from '@/realtime/live-arrivals';
 import type { TravelTimes } from '@/realtime/travel-times';
 import type { LatLngTuple, Route, Stop } from '@/types/transport';
@@ -112,6 +113,76 @@ describe('llegadas en vivo en el planificador', () => {
       snapshot([arrival(9)], NOW - 11 * MIN),
     ];
     for (const snapshots of cases) expect(applyLiveArrivals(planned, snapshots, NOW)).toBe(planned);
+  });
+});
+
+/** Por tipo de día, bloque de horas y plazo (3 × 7 × 5). */
+const appGrid = (value: (h: number, b: number) => number) =>
+  Array.from({ length: 3 }, () => Array.from({ length: 7 }, (_, h) => Array.from({ length: 5 }, (_, b) => value(h, b))));
+
+/**
+ * Una medición del error de la app: a las 10 de un día hábil (bloque 2) y a
+ * 5–10 min (plazo 2), la app se atrasa 1 min y lo corregido yerra ±1,8 (±6
+ * el 90 %); `lines` y `stops`, lo que se apartan los sentidos y paraderos.
+ */
+function measured(fields: { n?: number; lines?: { route: string; universal?: boolean; bias: number[] }[]; stops?: Record<string, number[]> } = {}): AppErrorTable {
+  return parseAppError({
+    at: new Date(NOW - 3_600_000).toISOString(),
+    days: ['2026-12-08'],
+    bands: [2, 5, 10, 20],
+    hours: [6, 9, 12, 15, 17, 20],
+    bias: appGrid((h, b) => (h === 2 ? [0, 0.5, 1, 1.5, 2][b] : 9)),
+    typical: appGrid((h, b) => (h === 2 ? [0.6, 1.2, 1.8, 2.4, 3][b] : 9)),
+    p90: appGrid((h, b) => (h === 2 ? [2, 4, 6, 8, 10][b] : 9)),
+    n: appGrid(() => fields.n ?? 500),
+    lines: (fields.lines ?? []).map((l) => ({ directionId: 0, universal: false, ...l })),
+    stops: fields.stops ?? {},
+  })!;
+}
+
+describe('llegadas en vivo con los minutos de la app corregidos', () => {
+  const at = (minutes: number) => [0, 0, minutes, 0, 0];
+
+  it('a lo anunciado se le suma lo de su hora y plazo, lo de su línea y lo de su paradero de subida', () => {
+    const planned = searched();
+    const walkMin = walkMinutesOf(planned.plan.journeys[0].legs[0].trip.boardMeters);
+    const table = measured({ lines: [{ route: '95X', bias: at(1.5) }], stops: { '37000': at(0.7), '37001': at(5) } });
+    const live = applyLiveArrivals(planned, snapshot([arrival(9)]), NOW, table);
+    const leg = live.plan.journeys[0].legs[0].time;
+    // 9 anunciados + 1 de las 10 a ese plazo + 1,5 de la 95X + 0,7 del paradero 37000 (el 37001 no es el de subida).
+    expect(leg.live).toMatchObject({ code: '95X', announcedMin: 9, passAt: NOW + 12.2 * MIN, passInMin: 12, typicalErrorMin: 1.8 });
+    expect(leg.waitS).toBe(Math.round((12.2 - walkMin) * 60));
+    // Un día lento, el error del 90 % de lo corregido.
+    expect(leg.slowWaitS! - leg.waitS!).toBe(6 * 60);
+  });
+
+  it('con pocos anuncios medidos a esa hora y plazo, queda el error fijo por plazo', () => {
+    const planned = searched();
+    const fixed = applyLiveArrivals(planned, snapshot([arrival(9)]), NOW);
+    const few = applyLiveArrivals(planned, snapshot([arrival(9)]), NOW, measured({ n: 10, lines: [{ route: '95X', bias: at(1.5) }] }));
+    expect(few.plan.journeys[0].legs[0].time).toEqual(fixed.plan.journeys[0].legs[0].time);
+    expect(fixed.plan.journeys[0].legs[0].time.live).toMatchObject({ passAt: NOW + 9.1 * MIN, typicalErrorMin: 2 });
+  });
+
+  it('una micro que según lo medido ya pasó no se espera, aunque la app la anuncie', () => {
+    const planned = searched();
+    // A 9 min, pero en ese paradero pasan 20 min antes de lo anunciado: no queda en el pasado, y no se alcanza.
+    expect(applyLiveArrivals(planned, snapshot([arrival(9)]), NOW, measured({ stops: { '37000': at(-20) } }))).toBe(planned);
+    // Con otra que sí se alcanza, es esa: a 25 min, 2 más por la hora y nada del paradero a ese plazo.
+    const later = applyLiveArrivals(planned, snapshot([arrival(9), arrival(25)]), NOW, measured({ stops: { '37000': at(-20) } }));
+    expect(later.plan.journeys[0].legs[0].time.live).toMatchObject({ announcedMin: 25, passAt: NOW + 27 * MIN });
+  });
+
+  it('en la 201, sus buses con acceso universal se corrigen con lo suyo', () => {
+    const t201: Route = { ...route, id: 'gtfs-route-T201', code: '201', name: '201', directions: route.directions!.map((d) => ({ ...d, variant: '201' })) };
+    const travel201: TravelTimes = { ...travel, directions: new Map([['201#0', travel.directions.get('95X#0')!]]) };
+    const planned = planWhen({ origin, destination, routes: [t201], walk, travel: travel201 }, { mode: 'now', date: '2026-12-09', minutes: 600 }, NOW);
+    const table = measured({ lines: [{ route: '201', bias: at(3) }, { route: '201', universal: true, bias: at(-2) }] });
+    const both = applyLiveArrivals(planned, snapshot([arrival(9, { route: '201I' }), arrival(9, { route: '201AUI' })]), NOW, table);
+    // La 201 AU pasa a los 9 + 1 - 2 = 8 min, antes que la otra (9 + 1 + 3 = 13).
+    expect(both.plan.journeys[0].legs[0].time.live).toMatchObject({ code: '201', passAt: NOW + 8 * MIN });
+    const one = applyLiveArrivals(planned, snapshot([arrival(9, { route: '201I' })]), NOW, table);
+    expect(one.plan.journeys[0].legs[0].time.live).toMatchObject({ passAt: NOW + 13 * MIN });
   });
 });
 

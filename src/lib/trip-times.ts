@@ -86,11 +86,11 @@ export interface LiveWait {
   code: string;
   /** Minutos que anuncia la app al consultar. */
   announcedMin: number;
-  /** Cuándo pasaría, corregido por el atraso típico de la app (ms Unix). */
+  /** Cuándo pasaría: lo anunciado, corregido con lo que la app suele errar a esa hora, en esa línea y en ese paradero (ms Unix). */
   passAt: number;
   /** Minutos que faltan para que pase, al calcular. */
   passInMin: number;
-  /** Error típico de la app a ese plazo (mediana del error absoluto), en minutos. */
+  /** Error típico de esos minutos (mediana del error absoluto): el de los corregidos o, sin medición, el de la app a ese plazo. */
   typicalErrorMin: number;
   /** Cuándo se consultó (ms Unix). */
   fetchedAt: number;

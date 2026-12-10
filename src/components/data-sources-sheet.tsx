@@ -157,6 +157,11 @@ function buildSources(): Source[] {
         'El mismo servicio propio mira cada noche el día anterior: por línea, sentido y paradero, cuántas micros distintas pasaron por el paradero (o a menos de 50 m) y cuántas, con el GPS cada 30 s, se fueron por otra calle entre el paradero de antes y el de después (dos reportes o más a más de 60 m del recorrido, por fuera del paradero). Un día cuenta «por otra calle» si lo hicieron 2 micros o más y pasaron como mucho 1 de cada 5. El paradero sale en su ficha y en la de la línea, y el planificador no sube ni baja ahí, si el último día con datos fue así, con 2 días o más y 3 micros o más en los últimos 7 días con datos; se quita solo el primer día en que vuelven a pasar. Se publican solo la línea, el sentido, el paradero y cuántos días y micros: nunca patentes ni posiciones.',
     },
     {
+      title: 'Error de los minutos de la app (medición propia)',
+      detail:
+        'El mismo servicio propio junta cada día lo que la app anunció para cada micro con GPS (en todos los paraderos, una ronda de cada tres) con el paso real de esa misma micro por el paradero, y mide, con los últimos 14 días, cuánto se atrasa la app por tipo de día, bloque de horas y plazo anunciado, y cuánto se aparta cada línea y cada paradero. Con «Ahora», el planificador corrige con eso los minutos de la micro anunciada que alcanzas, y cuenta su margen con el error que queda después de corregir. Se publican solo cifras por hora, línea, sentido y paradero: nunca patentes ni posiciones (/api/app-error).',
+    },
+    {
       title: 'Esri · Gray Canvas (respaldo)',
       detail:
         'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',
