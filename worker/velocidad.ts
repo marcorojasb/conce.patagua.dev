@@ -23,6 +23,11 @@
 //   GET /api/gps-alerts      líneas y sentidos en que la app no tiene micros
 //                            con GPS: sus «Alerta GPS» de todos los paraderos,
 //                            juntadas en cada ronda de 5 min del recolector
+//   GET /api/anomalies       lo que no anda como lo común a esta hora, contra
+//                            lo normal de cada tramo y línea (lib/anomalies.ts
+//                            del recolector, rehecho cada 5 min): trechos con
+//                            un taco fuera de lo común y líneas que no pasan o
+//                            que suelen tener GPS y no tienen
 //   GET /api/bypassed-stops  paraderos por donde las micros de una línea no
 //                            pasan porque el GPS las ve ir por otra calle varios
 //                            días (lib/bypass.ts del recolector, rehecha una vez
@@ -48,6 +53,16 @@ const SPEEDS_SECONDS = 60;
 const GPS_ALERTS_SECONDS = 60;
 /** Una lista de una ronda más vieja que esto no dice nada de ahora (las rondas se apagaron). */
 const GPS_ALERTS_STALE_MS = 15 * 60_000;
+/** Los detectores del recolector evalúan cada 5 min, con la foto del mapa. */
+const ANOMALIES_SECONDS = 60;
+/** Una evaluación más vieja que esto no dice nada de ahora (el recolector dejó de medir). */
+const ANOMALIES_STALE_MS = 15 * 60_000;
+/** Un trecho con taco no pasa de esto: más es un dato roto. */
+const MAX_TACO_SEGMENTS = 80;
+const MAX_TACO_METERS = 50_000;
+const MAX_TACO_ROUTES = 120;
+/** Una línea que no pasa: el recolector mira atrás a lo más 2 h; más que esto es un dato roto. */
+const MAX_GAP_MINUTES = 6 * 60;
 // Sentido como lo nombra la fuente en el recolector ("10B:I", "201AUR:R").
 const SOURCE_SERVICE = /^([0-9A-Z-]{1,12}):([IR])$/;
 const SEGMENTS_SECONDS = 86_400;
@@ -692,6 +707,133 @@ export function readGpsAlerts(raw: unknown, now = Date.now()): GpsAlertsBody | n
   return body;
 }
 
+/** Un trecho de tramos seguidos donde las micros van mucho más lento que lo común a esta hora. */
+export interface TacoBody {
+  /** Tramos en orden («paradero>paradero», stop_id del GTFS). */
+  segments: string[];
+  /** Primer y último paradero del trecho (stop_id). */
+  from: string;
+  to: string;
+  meters: number;
+  /** Velocidad de las micros ahora y la común a esta hora en el trecho (km/h). */
+  kmh: number;
+  typicalKmh: number;
+  /** En el tramo con más: micros más lentas que lo común y cuántas lo recorrieron. */
+  micros: number;
+  of: number;
+  /** Desde cuándo (ISO). */
+  since: string;
+  /** Líneas que pasan por todo el trecho: el código del GTFS, el `code` del recorrido en el visor. */
+  routes: string[];
+}
+
+/** Una línea en un sentido que no anda como lo común a esta hora. */
+export interface LineAnomalyBody {
+  /** Código de la línea en el GTFS, el `code` del recorrido en el visor. */
+  route: string;
+  directionId: 0 | 1;
+  /** Si son los buses con acceso universal de la línea (la 201 AU), que la fuente sigue aparte. */
+  universal: boolean;
+  /** `sin-gps`: suele tener micros con GPS y no tiene ninguna; `no-pasa`: no pasa hace mucho más que su intervalo. */
+  kind: 'sin-gps' | 'no-pasa';
+  /** Desde cuándo (ISO). */
+  since: string;
+  /** Micros con GPS que suele tener a esta hora (promedio) y las que tiene ahora. */
+  expectedMicros: number;
+  gpsNow: number;
+  /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
+  minutes: number | null;
+  typicalMinutes: number | null;
+}
+
+export interface AnomaliesBody {
+  network: string;
+  /** Cuándo evaluaron los detectores (ISO); null si no hay una evaluación reciente. */
+  at: string | null;
+  /** La mayoría de las líneas que suelen tener micros con GPS no tiene ninguna: no se dice línea por línea. */
+  outage: boolean;
+  tacos: TacoBody[];
+  lines: LineAnomalyBody[];
+}
+
+const positive = (value: unknown, max: number): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : null;
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+function readTaco(t: unknown): TacoBody | null {
+  if (!isRecord(t) || !Array.isArray(t.segments) || t.segments.length === 0 || t.segments.length > MAX_TACO_SEGMENTS) return null;
+  const segments = t.segments.filter((s): s is string => typeof s === 'string' && SEGMENT_KEY.test(s));
+  if (segments.length !== t.segments.length) return null;
+  // De `from` a `to`: el primer paradero del primer tramo y el último del último (entre dos tramos seguidos puede faltar uno de menos de 5 m).
+  const from = segments[0].split('>')[0];
+  const to = segments[segments.length - 1].split('>')[1];
+  if (t.from !== from || t.to !== to) return null;
+  const since = isoOrNull(t.since);
+  const meters = positive(t.meters, MAX_TACO_METERS);
+  const kmh = positive(t.kmh, MAX_KMH);
+  const typicalKmh = positive(t.typicalKmh, MAX_KMH);
+  if (!since || meters == null || kmh == null || typicalKmh == null || kmh >= typicalKmh) return null;
+  const routes = Array.isArray(t.routes)
+    ? [...new Set(t.routes.filter((r): r is string => typeof r === 'string' && ROUTE_CODE.test(r)))].slice(0, MAX_TACO_ROUTES)
+    : [];
+  return { segments, from, to, meters: Math.round(meters), kmh: round1(kmh), typicalKmh: round1(typicalKmh), micros: count(t.micros), of: count(t.of), since, routes };
+}
+
+/**
+ * Lo que detecta el recolector ahora (lib/anomalies.ts): los trechos con un
+ * taco fuera de lo común y las líneas que no pasan o que suelen tener GPS y
+ * no tienen. Solo tramos por sus paraderos, líneas por su código y sentido, y
+ * cuentas: el nombre del servicio en la fuente se queda aquí (sirve para saber
+ * si son los buses con acceso universal) y nunca sale una micro. Una
+ * evaluación de hace más de 15 min sale vacía.
+ */
+export function readAnomalies(raw: unknown, now = Date.now()): AnomaliesBody | null {
+  if (!isRecord(raw) || raw.v !== 1 || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  if (!Array.isArray(raw.tacos) || !Array.isArray(raw.lines)) return null;
+  const at = isoOrNull(raw.at);
+  const body: AnomaliesBody = { network: raw.network, at: null, outage: false, tacos: [], lines: [] };
+  if (!at || now - Date.parse(at) > ANOMALIES_STALE_MS) return body;
+  body.at = at;
+  body.outage = raw.outage === true;
+  for (const t of raw.tacos) {
+    const taco = readTaco(t);
+    if (taco) body.tacos.push(taco);
+  }
+  const seen = new Set<string>();
+  for (const l of raw.lines) {
+    if (!isRecord(l) || typeof l.service !== 'string' || !Array.isArray(l.lines)) continue;
+    const name = SOURCE_SERVICE.exec(l.service);
+    const kind = l.kind === 'sin-gps' || l.kind === 'no-pasa' ? l.kind : null;
+    const since = isoOrNull(l.since);
+    if (!name || !kind || !since) continue;
+    const expected = typeof l.expectedMicros === 'number' && Number.isFinite(l.expectedMicros) && l.expectedMicros >= 0 ? round1(l.expectedMicros) : 0;
+    const minutes = kind === 'no-pasa' ? positive(l.minutes, MAX_GAP_MINUTES) : null;
+    const typicalMinutes = kind === 'no-pasa' ? positive(l.typicalMinutes, MAX_GAP_MINUTES) : null;
+    if (kind === 'no-pasa' && minutes == null) continue;
+    for (const x of l.lines) {
+      if (!isRecord(x) || typeof x.route !== 'string' || !ROUTE_CODE.test(x.route)) continue;
+      if (x.directionId !== 0 && x.directionId !== 1) continue;
+      const universal = UNIVERSAL_ACCESS_SERVICE[x.route] != null && name[1] === `${UNIVERSAL_ACCESS_SERVICE[x.route]}${name[2]}`;
+      const key = `${x.route}#${x.directionId}#${universal}#${kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      body.lines.push({
+        route: x.route,
+        directionId: x.directionId,
+        universal,
+        kind,
+        since,
+        expectedMicros: expected,
+        gpsNow: count(l.gpsNow),
+        minutes: minutes == null ? null : Math.round(minutes),
+        typicalMinutes: typicalMinutes == null ? null : round1(typicalMinutes),
+      });
+    }
+  }
+  return body;
+}
+
 /** Un paradero por donde un sentido de una línea no pasa, con lo que lo muestra. */
 export interface BypassedStopBody {
   /** stop_id del GTFS. */
@@ -795,6 +937,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
     '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
+    '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
     '/api/travel-times': {
       GET: async (request) => {

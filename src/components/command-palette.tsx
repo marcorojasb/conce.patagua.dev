@@ -135,9 +135,9 @@ const TOOLS: Tool[] = [
   },
   {
     panel: 'notices',
-    name: 'avisos desvio desvios corte cortes calle cortada no pasa',
+    name: 'avisos desvio desvios corte cortes calle cortada no pasa taco tacos',
     title: PANEL_LABELS.notices,
-    detail: 'Desvíos que rigen hoy',
+    detail: 'Desvíos, tacos y líneas que no pasan',
     Icon: AlertTriangle,
   },
 ];

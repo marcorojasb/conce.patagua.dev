@@ -34,6 +34,7 @@ import {
 } from '@/components/map/map-swatches';
 import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
 import { useDetourDrawings } from '@/components/service-notice';
+import { useTacoDrawings } from '@/hooks/use-anomalies';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
 import { useSpeedsSnapshot, type SpeedsSnapshot } from '@/components/speeds-layer';
 import { FUTURE_MODE_LABEL, FUTURE_PROJECTS, type FutureProjectMode } from '@/data/future-projects';
@@ -43,6 +44,7 @@ import type { SchoolKind } from '@/data/schools.generated';
 import { categorize } from '@/hooks/use-air-quality';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
+import { tacoView } from '@/lib/anomalies';
 import { chileClock } from '@/lib/chile-time';
 import {
   CORRIDOR_COLOR,
@@ -57,6 +59,7 @@ import {
   RURAL_LINE,
   SEVERITY_COLOR,
   SPEED_COLOR,
+  TACO_STYLE,
   TRAFFIC_COLOR,
   UNDERSERVED_MIN_M,
   type TrafficLevel,
@@ -216,6 +219,21 @@ function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; t
           Donde dejan y retoman el recorrido
         </Row>
       )}
+    </>
+  );
+}
+
+/** Los tacos fuera de lo común que dibuja el mapa (anomaly-layer.tsx). */
+function TacoRows({ theme }: { theme: Theme }) {
+  return (
+    <>
+      <GroupTitle>Tacos</GroupTitle>
+      <Row
+        swatch={<LineSwatch color={SEVERITY_COLOR[theme][4]} weight={TACO_STYLE.weight} width={32} height={12} />}
+        data-legend-symbol="taco"
+      >
+        Fuera de lo común
+      </Row>
     </>
   );
 }
@@ -494,8 +512,9 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
   }
   const open = collapsed ? peek : expanded;
   const toggle = () => (collapsed ? setPeek((v) => !v) : setExpanded((v) => !v));
-  // Los desvíos que dibuja el mapa, solo con la leyenda abierta (si no, ni se calculan).
+  // Los desvíos y los tacos que dibuja el mapa, solo con la leyenda abierta (si no, ni se calculan).
   const detours = useDetourDrawings(open ? detourView : null);
+  const tacos = useTacoDrawings(open ? tacoView(detourView, layers.speeds) : null);
 
   const routes = (lines ?? []).map((id) => ROUTES_BY_ID.get(id)).filter((r): r is Route => r != null);
   const biotren = routes.find((r) => BIOTREN_IDS.has(r.id));
@@ -557,8 +576,9 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             </>
           )}
           {detours.length > 0 && <DetourRows drawings={detours} theme={theme} />}
+          {tacos.length > 0 && <TacoRows theme={theme} />}
           <LayerKeys order={keyOrder} layers={layers} theme={theme} />
-          {(keyOrder.length > 0 || detours.length > 0) && <GroupTitle>Recorridos y paraderos</GroupTitle>}
+          {(keyOrder.length > 0 || detours.length > 0 || tacos.length > 0) && <GroupTitle>Recorridos y paraderos</GroupTitle>}
           {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido</Row>}
           <Row swatch={<StopSwatch color={top && displayRouteColor(top.color, theme)} />} data-legend-symbol="stop">
             Paradero

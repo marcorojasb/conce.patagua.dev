@@ -18,6 +18,7 @@ import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
 import { RouteGpsAlertNote } from '@/components/route-detail/gps-alert-note';
+import { RouteAnomalyNote } from '@/components/anomaly-notice';
 import { RouteDetourNotice } from '@/components/service-notice';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { Pictogram } from '@/components/brand/pictogram';
@@ -167,6 +168,7 @@ export function RouteDetailSheet({
           <ScrollArea className="h-full pr-2 scroll-fade-y">
             <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <RouteGpsAlertNote route={route} className="mb-4" />
+            <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <InfoTab
               route={route}
               directions={directions}
@@ -184,6 +186,7 @@ export function RouteDetailSheet({
           <ScrollArea className="h-full pr-2 scroll-fade-y">
             <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <RouteGpsAlertNote route={route} className="mb-4" />
+            <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <StopsTab
               route={route}
               directions={directions}

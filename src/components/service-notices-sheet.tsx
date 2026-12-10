@@ -2,10 +2,14 @@
 // (ServiceNoticeChip). Una fila por aviso vigente, con su detalle al tocarla;
 // los desvíos que ve el GPS van en una sola fila, también los que se repiten
 // otros días a la misma hora (el chip no los cuenta) y los que terminaron
-// hace poco. En chunk aparte, como las demás fichas.
+// hace poco. Después, lo que no anda como lo común a esta hora
+// (anomaly-notice.tsx): una fila para los tacos fuera de lo común y otra para
+// las líneas que no pasan, y una nota arriba si la fuente no manda el GPS de
+// la mayoría de las líneas. En chunk aparte, como las demás fichas.
 
 import { useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { AnomalyRows, anomalyRowCount, OutageNotice } from '@/components/anomaly-notice';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import {
   CLOCK_MS,
@@ -24,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useClock } from '@/hooks/use-clock';
 import { noticeWhenLabel } from '@/lib/service-notices';
+import { ANOMALIES_REFRESH_MS } from '@/realtime/anomalies';
 import type { SurfaceChrome } from '@/types/ui-contracts';
 
 export function ServiceNoticesSheet({
@@ -37,13 +42,13 @@ export function ServiceNoticesSheet({
 }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, gps, ids } = useActiveNotices(now);
+  const { notices, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
   // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
-  const rows = notices.length + (gps.length > 0 ? 1 : 0);
+  const rows = notices.length + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
   const single = rows === 1;
   const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
-  // Los del GPS que se repiten otros días no cuentan en el chip, pero rigen igual.
-  const current = notices.length > 0 || gps.some((s) => s.endedAt == null);
+  // Sin filas ni la nota de la fuente sin GPS, lo dice; con algo, las filas hablan solas.
+  const empty = rows === 0 && !anomalies.outage;
   const onMap = ids.filter((id) => !closed.has(id));
   return (
     <FloatingInfoPanel
@@ -52,15 +57,12 @@ export function ServiceNoticesSheet({
       eyebrow={
         <>
           <AlertTriangle />
-          Desvíos
+          Hoy
         </>
       }
-      description={
-        current
-          ? 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
-          : 'No hay desvíos vigentes ahora.'
-      }
+      description={empty ? 'Sin avisos ahora.' : undefined}
     >
+      <OutageNotice anomalies={anomalies} className="mb-3" />
       {rows > 0 && (
         <div className="divide-y border-y" data-service-notices>
           {notices.map((notice) => (
@@ -75,6 +77,7 @@ export function ServiceNoticesSheet({
               <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           )}
+          <AnomalyRows anomalies={anomalies} now={now} open={single} onSelectRoute={onSelectRoute} />
         </div>
       )}
       {onMap.length > 0 ? (
