@@ -479,7 +479,18 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);
     else target = (await probe(page, 'findTarget', el.spec)) ?? target;
 
-    // 8. Doble toque.
+    // 8. Doble toque. Con la ficha abierta, un toque corre el mapa para dejar a
+    // la vista el globo (keep-in-view.ts). Si esa corrida empieza entre los dos
+    // toques, el segundo cae donde lo tocado ya no está y cierra el globo, como
+    // todo toque en un lugar vacío: pasaba en un equipo lento, donde el segundo
+    // toque llega cuando el mapa ya se corrió. Por eso antes va un toque suelto
+    // y se espera a que el mapa quede quieto: el doble toque parte con el globo
+    // a la vista y nada se mueve entre sus dos toques.
+    p = await here();
+    await doTap(p.x, p.y);
+    // El clic de ese toque es el que anota la corrida pendiente: dos cuadros
+    // después ya pasó por la página, y `here` espera a que termine.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     before = await probe(page, 'selection');
     p = await here();
     await doTap(p.x, p.y);
