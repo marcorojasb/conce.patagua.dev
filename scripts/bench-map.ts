@@ -428,6 +428,9 @@ async function runScenario(
       if (pathname === '/api/gps-alerts') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"answered":0,"lines":[]}' });
       }
+      if (pathname === '/api/anomalies') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"outage":false,"tacos":[],"lines":[]}' });
+      }
       if (pathname === '/api/bypassed-stops') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
       }

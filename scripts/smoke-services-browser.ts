@@ -238,6 +238,19 @@ async function detourMap(page: Page): Promise<DetourMap> {
   }, DATA.detourMap);
 }
 
+/** Cuántos tacos fuera de lo común dibuja el mapa (anomaly-layer.tsx). */
+async function waitForTacoMap(page: Page, test: (drawn: number) => boolean, label: string): Promise<number> {
+  const drawn = () =>
+    page.evaluate((selector) => Number(document.querySelector<HTMLElement>(selector)?.dataset.tacoMap ?? 0), DATA.tacoMap);
+  let n = await drawn();
+  for (let i = 0; i < 50 && !test(n); i++) {
+    await wait(200);
+    n = await drawn();
+  }
+  if (!test(n)) fail(`${label}: the map draws ${n} tacos.`);
+  return n;
+}
+
 async function waitForDetourMap(page: Page, test: (map: DetourMap) => boolean, label: string): Promise<DetourMap> {
   let map = await detourMap(page);
   for (let i = 0; i < 50 && !test(map); i++) {
@@ -2030,7 +2043,7 @@ step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas l
     await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite: ayer, a la misma hora/ }), 'the 20VA sheet says its detour repeats');
     // La ficha de avisos lo tiene como vigente, con su resumen.
     await goto(page, '/?panel=avisos');
-    await surfaceWith(page, /Los que rigen hoy/, 'notices sheet with a detour in force');
+    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
     await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite: ayer pasó lo mismo a esta hora\./, 'summary of a GPS detour that repeats');
   }),
 );
@@ -2073,6 +2086,82 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
     if ((await notice.locator(DATA.detourShow).count()) > 0) fail('A single stop offers «Ver en el mapa».');
   }),
 );
+
+step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta por tipo, la ficha de avisos, las de línea y paradero los dicen con sus datos y el mapa dibuja los tacos de lo que se mira', async () => {
+  await withSession({ url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
+    // Un aviso para los tacos y otro para las líneas que no pasan; ni la línea sin GPS ni los buses con acceso universal de la 201.
+    const chip = page.locator('[data-service-notice-chip]');
+    await visible(chip.filter({ hasText: /^2 avisos$/ }), 'notices chip with tacos and lines that do not pass');
+    if ((await chip.getAttribute('data-service-notice-chip')) !== '2') fail('The notices chip does not count one notice per kind.');
+    // Sin ficha y sin la capa de velocidad, el mapa no dibuja tacos.
+    await waitForTacoMap(page, (n) => n === 0, 'no tacos on the bare map');
+    await chip.click();
+    await surfaceWith(page, /2 tacos fuera de lo común\s*En 2 lugares\.\s*Desde las \d\d:\d\d\./, 'tacos row in the notices sheet');
+    await surfaceWith(page, /2 líneas no pasan\s*62M y 11Q\.\s*Hace 27 min o más\./, 'lines that do not pass in the notices sheet');
+    await waitForTacoMap(page, (n) => n === 2, 'both tacos on the map with the notices sheet');
+    await surface(page).first().locator('[data-service-notice="tacos"] summary').click();
+    await surfaceWith(
+      page,
+      /Entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\s*desde las \d\d:\d\d\s*815 m a 7 km\/h; lo común a esta hora, 19 km\/h\.\s*Lo muestran 5 de las 6 micros que pasaron\./,
+      'Paicaví taco with where, how fast, the usual and how many micros',
+    );
+    const zoom = await showDetourOnMap(page, surface(page).first().locator('[data-taco="39615>39618"]').locator(DATA.detourShow));
+    if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» of a taco left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
+    await surface(page).first().locator('[data-service-notice="no-pasa"] summary').click();
+    await visible(surface(page).first().locator('[data-no-pass]').filter({ hasText: /No pasa hace 38 min · suele pasar cada 9/ }), '62M row');
+    if ((await surface(page).first().locator('[data-no-pass]').count()) !== 2) fail('The notices sheet lists other lines than the 62M and the 11Q.');
+
+    // La ficha de la línea: el sentido que no pasa y el taco por donde pasa; de dónde sale, en «Sobre estos datos».
+    await goto(page, '/?route=11EQ');
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, '11EQ that does not pass');
+    await surfaceWith(page, /11Q a Los Bloques: taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\.\s*7 km\/h, lo común 19 · desde las \d\d:\d\d/, '11EQ taco');
+    await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
+    const fold = surface(page).first().locator('[data-about-data]').first();
+    await visible(fold.locator('summary').filter({ hasText: /GPS de las micros contra lo normal a esta hora, cada 5 min/ }), '«Sobre estos datos» names where the notes come from');
+    await fold.locator('summary').click();
+    await visible(fold.locator(DATA.routeAnomalyAbout), 'how the notes are worked out, in «Sobre estos datos»');
+    // La 24F no tiene ni taco ni sentido que no pase (la nota sin GPS es otra).
+    await goto(page, '/?route=24MF');
+    await surfaceWith(page, /24F a Candelaria: ninguna micro con GPS ahora\./, '24MF without GPS');
+    if ((await surface(page).first().locator(DATA.routeAnomaly).count()) > 0) fail('24MF shows a taco or a direction that does not pass.');
+
+    // Un paradero del medio del taco y uno de la 62M.
+    await goto(page, '/?stop=39617');
+    await surfaceWith(page, /Taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\./, 'stop inside the taco');
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, 'stop of the 11Q');
+    await waitForTacoMap(page, (n) => n === 1, 'the stop sheet draws its taco');
+    // Casi todas las líneas del paradero pasan por el taco: las primeras y «+N».
+    const stopTaco = surface(page).first().locator('[data-stop-taco]');
+    const badgeCount = await stopTaco.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (badgeCount !== 5 || (await stopTaco.locator('[data-line-badges-more]').count()) !== 1) {
+      fail(`The stop taco lists ${badgeCount} line badges instead of the first 5 and «+N».`);
+    }
+    await goto(page, '/?stop=49317');
+    await surfaceWith(page, /62M a San Vicente: no pasa hace 38 min · suele pasar cada 9\./, 'stop of a line that does not pass');
+
+    // Con la capa de velocidad, todos los tacos, y la leyenda dice qué son.
+    await goto(page, '/?velocidad=1');
+    await waitForTacoMap(page, (n) => n === 2, 'all tacos with the speeds layer');
+    // Prender una capa con clave abre la leyenda; si no, se abre.
+    const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
+    if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
+    await visible(page.locator('[data-legend-symbol="taco"]').filter({ hasText: 'Fuera de lo común' }), 'legend row for the tacos');
+  });
+  // La fuente sin GPS en la mayoría de las líneas: un aviso, con su nota en la ficha.
+  await withSession({ url: '/', anomalies: 'outage' }, async ({ page }) => {
+    const chip = page.locator('[data-service-notice-chip]').filter({ hasText: 'Sin GPS en la mayoría de las líneas' });
+    await visible(chip, 'notices chip with the source without GPS');
+    await chip.click();
+    await visible(page.locator(DATA.gpsOutage).filter({ hasText: /Sin GPS en la mayoría de las líneas\. En el mapa faltan micros y las llegadas van estimadas\./ }), 'outage note');
+  });
+  // Sin evaluación reciente, nada.
+  await withSession({ url: '/?route=11EQ' }, async ({ page }) => {
+    await surfaceWith(page, /hoy, /, '11EQ Info');
+    await wait(750);
+    if ((await surface(page).first().locator(DATA.routeAnomaly).count()) > 0) fail('A sheet shows a taco or a line that does not pass without a recent evaluation.');
+    if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip shows without anything to say.');
+  });
+});
 
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
@@ -5419,7 +5508,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D9, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D10, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { AboutDataFold, SourceLink } from '@/components/about-data-fold';
 import { GPS_ALERT_SOURCE, GpsAlertAbout, useRouteWithoutGps } from '@/components/route-detail/gps-alert-note';
+import { ANOMALY_SOURCE, AnomalyAbout, useRouteAnomalies } from '@/components/anomaly-notice';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
@@ -61,6 +62,9 @@ export function AboutData({
   const data = schedule.status === 'ready' ? schedule.data : null;
   // La nota «Ninguna micro con GPS ahora» de arriba de la ficha dice aquí de dónde sale.
   const noGps = useRouteWithoutGps(route).length > 0;
+  // Y las de tacos fuera de lo común y sentidos que no pasan.
+  const anomalies = useRouteAnomalies(route);
+  const anomaly = anomalies.tacos.length > 0 || anomalies.noPass.length > 0;
   const note = patterns
     ? patternNote(route, patterns)
     : route.id.startsWith('gtfs-route-')
@@ -74,7 +78,7 @@ export function AboutData({
           ),
         };
   return (
-    <AboutDataFold source={noGps ? [...note.source, GPS_ALERT_SOURCE] : note.source}>
+    <AboutDataFold source={[...note.source, ...(noGps ? [GPS_ALERT_SOURCE] : []), ...(anomaly ? [ANOMALY_SOURCE] : [])]}>
       {note.body}
       {/* Recorrido dice solo «Trazado aproximado»: el porqué va aquí. */}
       {route.digitized && (
@@ -84,6 +88,7 @@ export function AboutData({
         </p>
       )}
       {noGps && <GpsAlertAbout />}
+      {anomaly && <AnomalyAbout />}
     </AboutDataFold>
   );
 }

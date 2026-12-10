@@ -148,6 +148,13 @@ export const DETOUR_STYLE = {
   end: { radius: 5, weight: 2 },
 } as const;
 
+/**
+ * Un taco fuera de lo común (anomaly-layer.tsx y la leyenda): el trecho en el
+ * paso más oscuro de SEVERITY_COLOR, del ancho de una línea enfocada, sobre un
+ * borde que lo separa de ella y de la capa de velocidad de debajo.
+ */
+export const TACO_STYLE = { casing: 10, weight: 6 } as const;
+
 export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
   return FUTURE_PROJECT_COLOR[theme][mode];
 }
