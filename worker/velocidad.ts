@@ -23,6 +23,10 @@
 //   GET /api/gps-alerts      líneas y sentidos en que la app no tiene micros
 //                            con GPS: sus «Alerta GPS» de todos los paraderos,
 //                            juntadas en cada ronda de 5 min del recolector
+//   GET /api/bypassed-stops  paraderos por donde las micros de una línea no
+//                            pasan porque el GPS las ve ir por otra calle varios
+//                            días (lib/bypass.ts del recolector, rehecha una vez
+//                            al día): solo cuántos días y cuántas micros
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -51,6 +55,19 @@ const SEGMENTS_SECONDS = 86_400;
 const DETOURS_SECONDS = 300;
 /** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
 const DETOURS_STALE_MS = 3 * 3_600_000;
+/** El recolector rehace la lista de paraderos por donde las micros van por otra calle una vez al día. */
+const BYPASSED_SECONDS = 3_600;
+/**
+ * Una lista cuyo último día mirado es de hace más de esto se da por vencida y
+ * sale vacía: el recolector dejó de procesar días (si falla, guarda la lista
+ * de antes con la hora nueva). Lo normal es ayer, o anteayer de madrugada.
+ */
+const BYPASSED_STALE_MS = 4 * 86_400_000;
+/** Paraderos por sentido, como mucho (un sentido largo tiene ~150). */
+const MAX_BYPASSED_STOPS = 200;
+// Día de Chile, como lo cuenta el recolector.
+const CHILE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isChileDay = (value: unknown): value is string => typeof value === 'string' && CHILE_DAY.test(value) && Number.isFinite(Date.parse(value));
 /** El recolector rehace la cuenta de la flota una vez al día. */
 const FLEET_SECONDS = 3_600;
 /** Una cuenta sin rehacer en tres días se da por vencida: sale sin líneas ni recorridos. */
@@ -675,6 +692,81 @@ export function readGpsAlerts(raw: unknown, now = Date.now()): GpsAlertsBody | n
   return body;
 }
 
+/** Un paradero por donde un sentido de una línea no pasa, con lo que lo muestra. */
+export interface BypassedStopBody {
+  /** stop_id del GTFS. */
+  stop: string;
+  /** Días en que el GPS vio sus micros ir por otra calle… */
+  days: number;
+  /** …de los días con datos (2 micros o más) entre los que miró. */
+  of: number;
+  /** Micros que fueron por otra calle en esos días. */
+  micros: number;
+  /** Micros que sí pasaron por el paradero en los días que miró. */
+  passed: number;
+  /** El último día en que fueron por otra calle (YYYY-MM-DD, de Chile). */
+  last: string;
+}
+
+export interface BypassedLineBody {
+  /** Código de la línea en el GTFS ("401", "14ZU"), el `code` del recorrido en el visor. */
+  route: string;
+  directionId: 0 | 1;
+  stops: BypassedStopBody[];
+}
+
+export interface BypassedStopsBody {
+  network: string;
+  /** Cuándo la armó el recolector (ISO); null si todavía no hay una o si su último día mirado es viejo. */
+  at: string | null;
+  /** Los días que miró, del más viejo al más nuevo (YYYY-MM-DD, de Chile). */
+  days: string[];
+  lines: BypassedLineBody[];
+}
+
+function readBypassedStop(stop: unknown, evidence: unknown): BypassedStopBody | null {
+  if (typeof stop !== 'string' || !STOP_ID.test(stop) || !Array.isArray(evidence) || evidence.length !== 5) return null;
+  const [days, of, micros, passed, last] = evidence;
+  if (!isChileDay(last)) return null;
+  if (countOrNull(days) == null || countOrNull(of) == null || countOrNull(micros) == null || countOrNull(passed) == null) return null;
+  if (count(days) < 1 || count(days) > count(of) || count(micros) < 1) return null;
+  return { stop, days: count(days), of: count(of), micros: count(micros), passed: count(passed), last };
+}
+
+/**
+ * Solo líneas, sentidos, paraderos y cuántos días y micros: el nombre del
+ * servicio en la fuente no sale. Dos servicios del mismo sentido (la 201 y la
+ * 201 AU) van juntos. Sin lista o con el último día mirado de hace más de
+ * BYPASSED_STALE_MS, sale vacía.
+ */
+export function readBypassedStops(raw: unknown, now = Date.now()): BypassedStopsBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.lines)) return null;
+  const empty: BypassedStopsBody = { network: raw.network, at: null, days: [], lines: [] };
+  const at = isoOrNull(raw.at);
+  // Sin lista todavía, el recolector manda la fecha 0.
+  if (!at || Date.parse(at) <= 0) return empty;
+  const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isChileDay))].sort().slice(-31) : [];
+  // El día de Chile empieza 3 o 4 h después de la medianoche UTC: contado desde ahí, el margen es algo mayor.
+  if (days.length === 0 || now - Date.parse(days[days.length - 1]) > BYPASSED_STALE_MS) return empty;
+  const byKey = new Map<string, BypassedLineBody>();
+  for (const l of raw.lines) {
+    if (!isRecord(l) || typeof l.route !== 'string' || !ROUTE_CODE.test(l.route)) continue;
+    if (l.directionId !== 0 && l.directionId !== 1) continue;
+    if (!Array.isArray(l.stops) || !Array.isArray(l.evidence) || l.stops.length !== l.evidence.length) continue;
+    const key = `${l.route}#${l.directionId}`;
+    const line = byKey.get(key) ?? { route: l.route, directionId: l.directionId, stops: [] };
+    l.stops.forEach((stop, i) => {
+      const read = readBypassedStop(stop, (l.evidence as unknown[])[i]);
+      if (!read || line.stops.length >= MAX_BYPASSED_STOPS) return;
+      const same = line.stops.findIndex((s) => s.stop === read.stop);
+      if (same < 0) line.stops.push(read);
+      else if (read.micros > line.stops[same].micros) line.stops[same] = read;
+    });
+    if (line.stops.length > 0) byKey.set(key, line);
+  }
+  return { network: raw.network, at, days, lines: [...byKey.values()] };
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -703,6 +795,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
     '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
+    '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
     '/api/travel-times': {
       GET: async (request) => {
         const day = new URL(request.url).searchParams.get('day');

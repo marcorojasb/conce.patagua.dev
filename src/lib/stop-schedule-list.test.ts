@@ -64,6 +64,13 @@ describe('la vista Horario del paradero en una sola lista', () => {
     expect(list.detoured.map((e) => [e.key, e.detour])).toEqual([['r1#0', 'notice']]);
   });
 
+  it('la que va por otra calle desde hace días tampoco: va con las que no pasan, con su motivo', () => {
+    const services = [pass('r2', '20A', 'Centro', 4), pass('r1', '10A', 'Centro', 12)];
+    const list = stopScheduleList('aqui', [r1, r2], services, new Map([['r2#0', 'bypass' as const]]));
+    expect(list.soon.map((e) => e.key)).toEqual(['r1#0']);
+    expect(list.detoured.map((e) => [e.key, e.detour])).toEqual([['r2#0', 'bypass']]);
+  });
+
   it('el Biotrén (sin sentidos): una fila por sentido con pasada, y una pasada que no calza no se pierde', () => {
     const train: Route = { ...route('bt-l2', 'L2', [[], []]), type: 'biotren', directions: undefined };
     const services = [
