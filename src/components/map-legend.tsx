@@ -1,9 +1,9 @@
 // Leyenda del mapa: qué significa cada símbolo y las líneas que hay en el mapa
 // (trazo, código y nombre, como la leyenda de siempre). Todo se dibuja con
 // map-swatches.tsx, el mismo código (o el mismo HTML de los pines) que pinta
-// el mapa: la muestra es el símbolo. Las micros van primero (la del modo
-// activo de "Micros en el mapa", de cerca y de lejos): que una estimada no es
-// GPS tiene que verse sin desplazar. Después, las claves de cada capa
+// el mapa: la muestra es el símbolo. Cada fila nombra su símbolo y nada más,
+// sin paréntesis ni aclaraciones. Las micros van primero (la del modo activo
+// de "Micros en el mapa", de cerca y de lejos). Después, las claves de cada capa
 // temática mientras está encendida (la última prendida arriba), y al final
 // los símbolos de siempre y las líneas, tras su propio botón, plegado (en
 // escritorio ya están en la barra).
@@ -141,11 +141,12 @@ function GroupTitle({ children }: { children: ReactNode }) {
 /** Cuándo cerró la medición que está en el mapa, o que no hay tramos medidos. */
 function speedsNote(snapshot: SpeedsSnapshot | null): string | null {
   if (!snapshot) return null;
-  const window = snapshot.windowMinutes === 60 ? 'la última hora' : `los últimos ${snapshot.windowMinutes} min`;
-  if (snapshot.segments === 0) return `Sin tramos medidos en ${window}`;
-  const count = `${snapshot.segments.toLocaleString('es-CL')} ${snapshot.segments === 1 ? 'tramo' : 'tramos'} en ${window}`;
-  if (snapshot.generatedAt == null) return count;
-  return `${count} · medición de las ${formatServiceClock(chileClock(new Date(snapshot.generatedAt)).minutes)}`;
+  if (snapshot.segments === 0) {
+    const window = snapshot.windowMinutes === 60 ? 'la última hora' : `los últimos ${snapshot.windowMinutes} min`;
+    return `Sin tramos medidos en ${window}`;
+  }
+  if (snapshot.generatedAt == null) return null;
+  return `Medido a las ${formatServiceClock(chileClock(new Date(snapshot.generatedAt)).minutes)}`;
 }
 
 function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
@@ -166,7 +167,7 @@ function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
         swatch={<LineSwatch color={SPEED_COLOR[theme][2]} weight={4} width={30} height={10} cap="round" casing={false} dash="4 10" />}
         data-legend-symbol="speed-lone"
       >
-        Línea cortada: la midió una sola micro
+        Medido por una sola micro
       </Row>
       {note && (
         <li className="py-0.5 text-nota leading-tight text-muted-foreground" data-legend-speeds-note="">
@@ -192,7 +193,7 @@ function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; t
       </Row>
       {drawings.some((d) => d.streets.length > 0) && (
         <Row swatch={<LineSwatch color={colors.stale} weight={street.weight} width={32} height={10} />} data-legend-symbol="detour-street">
-          Por dónde van <span className="text-muted-foreground">(según el GPS)</span>
+          Por dónde van
         </Row>
       )}
       <Row
@@ -375,13 +376,13 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
     <>
       <GroupTitle>{title}</GroupTitle>
       <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
-        Centro de atención (venta, recarga y reclamos)
+        Centro de atención
       </Row>
       <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
-        Comercio que vende y recarga la tarjeta
+        Venta y recarga
       </Row>
       <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
-        Comercio de recarga
+        Solo recarga
       </Row>
     </>
   ),
@@ -529,9 +530,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
       {open && (
         <ul className="thin-scroll max-h-[40vh] overflow-y-auto rounded-b-lg border-t px-3 py-1.5">
           {micros === 'schedule' && (
-            <VehicleRow kind="estimate">
-              {VEHICLE_STYLE.estimate.label} <span className="whitespace-nowrap text-muted-foreground">(no es GPS)</span>
-            </VehicleRow>
+            <VehicleRow kind="estimate">{VEHICLE_STYLE.estimate.label}</VehicleRow>
           )}
           {micros === 'gps' && (
             <>
@@ -560,16 +559,16 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           {detours.length > 0 && <DetourRows drawings={detours} theme={theme} />}
           <LayerKeys order={keyOrder} layers={layers} theme={theme} />
           {(keyOrder.length > 0 || detours.length > 0) && <GroupTitle>Recorridos y paraderos</GroupTitle>}
-          {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido (color de la línea)</Row>}
+          {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido</Row>}
           <Row swatch={<StopSwatch color={top && displayRouteColor(top.color, theme)} />} data-legend-symbol="stop">
-            Paradero <span className="text-muted-foreground">(aro de su línea)</span>
+            Paradero
           </Row>
           {biotren && (
             <Row swatch={<StopSwatch station color={displayRouteColor(biotren.color, theme)} />}>Estación del Biotrén</Row>
           )}
           {layers.paraderos && !paraderosFar && (
             <Row swatch={<StopSwatch layer />} data-legend-symbol="paradero-layer">
-              Paradero de la capa Paraderos
+              Otros paraderos
             </Row>
           )}
           {layers.terminals && (
@@ -596,7 +595,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               }
               data-legend-symbol="corridor"
             >
-              Bus interurbano privado <span className="text-muted-foreground">(sin horario, trazado aproximado)</span>
+              Bus interurbano privado
             </Row>
           )}
           {layers.rural && (
@@ -613,7 +612,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
               }
               data-legend-symbol="rural"
             >
-              Bus rural subsidiado <span className="text-muted-foreground">(trazado aproximado)</span>
+              Bus rural subsidiado
             </Row>
           )}
           {layers.future &&
@@ -632,19 +631,18 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                 }
                 data-legend-symbol={`future-${mode}`}
               >
-                Tramo futuro (proyecto)
+                Tramo futuro
                 {FUTURE_MODES.length > 1 && <span className="text-muted-foreground"> · {FUTURE_MODE_LABEL[mode]}</span>}
               </Row>
             ))}
           {nearby && (
             <Row swatch={<PinSwatch html={nearbyStopPinHtml(3)} scale={0.7} />} data-legend-symbol="nearby">
-              Paradero cerca de ti (minutos a pie)
-              {micros !== 'off' && <span className="text-muted-foreground">; destacadas, las micros que vienen</span>}
+              Paradero cerca de ti, con los minutos a pie
             </Row>
           )}
           {plannerPoints && (
             <Row swatch={<PlannerPinSwatch />} data-legend-symbol="planner">
-              Origen (A) y destino (B) del planificador
+              Origen y destino del viaje
             </Row>
           )}
           {routes.length > 0 && <LineRows routes={routes} />}

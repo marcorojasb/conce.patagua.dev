@@ -124,8 +124,11 @@ export function Sidebar({
   const [onlyOnMap, setOnlyOnMap] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   // Sacar una línea con «solo las del mapa» desmonta su fila; el foco vuelve
-  // al renglón «N en el mapa» para no caer en <body>.
+  // al renglón «N en el mapa» para no caer en <body>. Sin líneas ese renglón
+  // no está: el foco pasa a la lista (no al buscador, que en el teléfono abre
+  // el teclado).
   const onMapRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   // Líneas abiertas a mano. Al buscar, la línea que calza por número o
   // empresa ya viene abierta, y lo que se abre o cierra vale solo para esa
   // búsqueda: la clave lleva lo buscado ("via lactea\u000010").
@@ -219,9 +222,9 @@ export function Sidebar({
   const removeDrawn = useCallback(
     (id: string) => {
       onToggleVisible(id);
-      onMapRef.current?.focus();
+      (onMap.length > 1 ? onMapRef.current : listRef.current)?.focus({ preventScroll: true });
     },
-    [onToggleVisible],
+    [onToggleVisible, onMap.length],
   );
 
   const routeItem = (route: Route, detail?: string, inLine?: boolean) => (
@@ -349,7 +352,7 @@ export function Sidebar({
           </div>
 
           <ScrollArea className="min-w-0 flex-1 scroll-fade-y">
-            <div className="min-w-0 space-y-5 px-3 pb-4 pt-3">
+            <div ref={listRef} tabIndex={-1} className="min-w-0 space-y-5 px-3 pb-4 pt-3 outline-none">
               {!searching && favoritesCount > 0 && (
                 <section aria-label="Favoritos" data-favorites>
                   <SectionLabel
@@ -385,8 +388,16 @@ export function Sidebar({
               )}
 
               {!searching && (
-                <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none" data-on-map={onMap.length}>
-                  {onMap.length > 0 ? (
+                // Sin líneas en el mapa no hay renglón ni una nota que explique la casilla.
+                <section
+                  aria-label="En el mapa"
+                  ref={onMapRef}
+                  tabIndex={-1}
+                  hidden={onMap.length === 0}
+                  className="outline-none"
+                  data-on-map={onMap.length}
+                >
+                  {onMap.length > 0 && (
                     <div className="flex items-center justify-between gap-2">
                       {/* Un filtro, como «Ahora»: apretado, el catálogo muestra solo lo dibujado. */}
                       <button
@@ -409,21 +420,18 @@ export function Sidebar({
                         onClick={() => {
                           onClearAll();
                           setOnlyOnMap(false);
-                          onMapRef.current?.focus();
+                          // El renglón se va con la última línea: el foco pasa a la lista.
+                          listRef.current?.focus({ preventScroll: true });
                         }}
                         className={TEXT_BUTTON}
                       >
                         Quitar todo
                       </button>
                     </div>
-                  ) : (
-                    <p className="text-cuerpo leading-snug text-muted-foreground">
-                      Ninguna línea en el mapa. Marca la casilla de un recorrido para dibujarlo.
-                    </p>
                   )}
                   {offScheduleCount > 0 && (
                     <p className="mt-1.5 text-detalle leading-snug text-muted-foreground">
-                      {offScheduleCount} fuera de horario: no se dibujan ahora.
+                      {offScheduleCount} fuera de horario
                     </p>
                   )}
                 </section>
@@ -459,7 +467,7 @@ export function Sidebar({
                     Interurbanos
                   </SectionLabel>
                   {/* El corredor ya va en la insignia («401 · Tomé»): una fila por recorrido y, debajo, su operador si
-                      dice algo más que la insignia («Operador sin confirmar», no «Transportes Tomé» bajo «401 Tomé»). */}
+                      dice algo más que la insignia («Transportes Tomé» bajo la 411 «Tomé – Dichato», no bajo «401 Tomé»). */}
                   <ul className={cn(ROW_COLUMNS, 'divide-y')}>
                     {sections.interurban.flatMap((group) => group.routes.map((route) => routeItem(route, routeOperatorNote(route) ?? undefined)))}
                   </ul>
@@ -528,8 +536,8 @@ function EmptyCatalog({
   let text: ReactNode;
   if (byFilter) {
     text = query
-      ? <>Ningún recorrido que coincida con «{query}» opera ahora ({matchingCount} fuera de horario).</>
-      : <>Ningún recorrido{kind ? ` de ${kind}` : ''} opera ahora ({matchingCount} fuera de horario).</>;
+      ? <>Ningún recorrido que coincida con «{query}» opera ahora.</>
+      : <>Ningún recorrido{kind ? ` de ${kind}` : ''} opera ahora.</>;
   } else if (query) {
     text = <>Ningún recorrido{kind ? ` de ${kind}` : ''} coincide con «{query}».</>;
   } else {

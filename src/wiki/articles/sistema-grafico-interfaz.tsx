@@ -924,7 +924,7 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
         <p>
           A la derecha del mapa, dos bloques de botones de 40 px. Arriba, lo del mapa: pantalla completa, Capas y
-          «Cómo usar el mapa». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
+          «Cómo empezar». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
           tarjeta BusApp; las de nicho (Operadores, Calidad de datos, Descargar datos y Fondo de pantalla) van en el
           menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
           «Más herramientas») encendido.

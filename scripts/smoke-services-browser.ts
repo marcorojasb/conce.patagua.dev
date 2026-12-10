@@ -442,7 +442,10 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
       interurban.filter({ hasText: /411\s*Tomé/ }).first().getByText('Transportes Tomé', { exact: false }),
       '411 shows its operator',
     );
-    await visible(interurban.filter({ hasText: /^\s*302/ }).first().getByText('Operador sin confirmar'), '302 says its operator is not confirmed');
+    // De la 302 no se sabe quién la opera: la fila no lo anuncia.
+    if (/sin confirmar/i.test(await interurban.filter({ hasText: /^\s*302/ }).first().innerText())) {
+      fail('The 302 row announces an unconfirmed operator.');
+    }
     if (/Transportes Tomé/.test(await interurban.filter({ hasText: /^\s*401\s*Tomé/ }).first().innerText())) {
       fail('«Transportes Tomé» repeats the badge «401 Tomé» in the sidebar.');
     }
@@ -1052,17 +1055,9 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     await visible(group.getByRole('radio', { name: UI.modeSchedule, checked: true }), 'Horario checked by default');
     const mine = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'estimates of my lines');
     if (mine.gps !== '0') fail(`Horario drew GPS vehicles: ${JSON.stringify(mine)}`);
-    await waitForBody(page, /estimadas/, 'MicrosControl estimate count');
-    // Mis líneas incluye interurbanos del GTFS: su programa a intervalo fijo lleva el aviso
-    // (una línea corta; la explicación entera, tras «¿Por qué?»).
-    await waitForBody(page, /En la calle suele haber menos micros\./, 'program caveat in Horario status');
-    const why = page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' });
-    await why.click();
-    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('«¿Por qué?» did not expand.');
-    await visible(
-      page.locator('[data-micros-note="program-detail"]').filter({ hasText: /casi siempre menos/ }),
-      'program caveat explanation after «¿Por qué?»',
-    );
+    // La línea de estado es la cuenta y nada más: de dónde sale la estimación lo dice Fuentes de datos.
+    const status = page.locator('[data-micros-status][data-state="schedule"]');
+    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'MicrosControl estimate count, alone');
     await page.getByRole('radio', { name: UI.scopeNetwork }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(
@@ -1070,12 +1065,7 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
       (d) => Number(d.estimated) > Number(mine.estimated),
       `all-network scope adds vehicles (mine ${mine.estimated})`,
     );
-    // Lunes 08:30: el programa pone más urbanas que la flota inscrita del perímetro, y se dice con la cifra.
-    await waitForBody(page, /más micros urbanas que las 1\.894 inscritas en el perímetro/, 'perimeter fleet caveat');
-    // Ese aviso ya va entero: no hay nada que desplegar.
-    if ((await page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' }).count()) > 0) {
-      fail('The perimeter caveat is shown whole but still offers «¿Por qué?».');
-    }
+    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'all-network estimate count, alone');
     if (vehicleQueries.length > 0) fail('Horario mode queried GPS vehicles.');
   }),
 );
@@ -2438,7 +2428,7 @@ step('N7 "Operando ahora" de noche: foco, aviso, catálogo vacío y conteos', ()
     await visible(sidebar.getByRole('button', { name: 'Quitar filtro' }), 'sidebar empty catalog offers "Quitar filtro"');
     // «N en el mapa» las cuenta aunque no se dibujen, y apretado las lista (L1 incluida).
     const onMap = sidebar.locator('section[aria-label="En el mapa"]');
-    await visible(onMap.filter({ hasText: /fuera de horario: no se dibujan ahora/ }), '"En el mapa" says how many are out of service');
+    await visible(onMap.filter({ hasText: /\d+ fuera de horario\s*$/ }), '"En el mapa" says how many are out of service');
     await onMap.getByRole('button', { name: /^\d+ en el mapa$/ }).click();
     await visible(sidebar.getByRole('button', { name: /^L1\b/ }).first(), '"N en el mapa" lists the hidden lines');
     await chip.getByRole('button', { name: UI.remove }).click();
@@ -3009,11 +2999,11 @@ step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
       fail('Expected the sheet to peek while picking a point'),
     );
     await page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }).getByRole('button', { name: UI.cancel }).click();
-    // La bienvenida no vuelve tras el primer uso; "Cómo usar el mapa" la muestra.
+    // La bienvenida no vuelve tras el primer uso; "Cómo empezar" la muestra.
     await goto(page, '/');
     await wait(1_000);
     if (await page.getByRole('region', { name: UI.welcome }).count()) fail('Welcome card came back after first use.');
-    await page.getByRole('button', { name: 'Cómo usar el mapa' }).click();
+    await page.getByRole('button', { name: 'Cómo empezar' }).click();
     await visible(page.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card shown again from "?"');
   }),
 );
@@ -3414,10 +3404,10 @@ step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramo
     for (const level of [0, 1, 2, 3, 4, 'lone']) {
       await visible(page.locator(`[data-legend-symbol="speed-${level}"]`), `legend row speed-${level}`);
     }
-    // Los cinco tramos del fixture se decodificaron y dibujaron; la hora es la del cierre del ciclo, en Chile.
+    // La hora es la del cierre del ciclo, en Chile.
     await visible(
-      page.locator('[data-legend-speeds-note]').filter({ hasText: /^5 tramos en la última hora · medición de las 08:27$/ }),
-      'speeds note with five segments and the cycle time',
+      page.locator('[data-legend-speeds-note]').filter({ hasText: /^Medido a las 08:27$/ }),
+      'speeds note with the cycle time',
     );
     for (const path of ['/api/speed-segments', '/api/speeds']) {
       if (!session.speedQueries.includes(path)) fail(`Expected a request to ${path}`);
@@ -3602,15 +3592,25 @@ for (const [label, options, mobile] of [
       if (mobile) await control.getByRole('button', { name: UI.microsStatus }).click();
       const scope = page.getByRole('radiogroup', { name: UI.microsScope });
       await visible(scope, 'scope radiogroup');
-      await waitForBody(page, /En la calle suele haber menos micros\./, 'short program caveat with Mis líneas');
+      const count = control.locator('[data-micros-status][data-state="schedule"]');
+      await visible(count.filter({ hasText: /\d estimadas?/ }), 'estimate count with Mis líneas');
+      const estimates = async () => Number((await count.innerText()).replace(/\D/g, ''));
+      // La cuenta cambia con el alcance (lunes 08:30: toda la red pone varias veces las de mis líneas).
+      const until = async (test: (n: number) => boolean, label: string) => {
+        const deadline = Date.now() + 10_000;
+        while (!test(await estimates())) {
+          if (Date.now() > deadline) fail(`Timed out waiting for ${label}: "${await count.innerText()}".`);
+          await wait(100);
+        }
+      };
+      const mine = await estimates();
       const top = () => scope.evaluate((el) => el.getBoundingClientRect().top);
       const before = await top();
-      // Lunes 08:30: con toda la red el aviso pasa a la cifra del perímetro (tres líneas).
       await scope.getByRole('radio', { name: UI.scopeNetwork }).click();
-      await waitForBody(page, /inscritas en el perímetro/, 'perimeter caveat with Toda la red');
+      await until((n) => n > mine * 2, 'the estimate count of Toda la red');
       const all = await top();
       await scope.getByRole('radio', { name: UI.scopeMine }).click();
-      await waitForBody(page, /En la calle suele haber menos micros\./, 'short caveat back with Mis líneas');
+      await until((n) => n < mine * 2, 'the estimate count back with Mis líneas');
       const back = await top();
       if (all !== before || back !== before) {
         fail(`The scope selector moved: top ${before} → ${all} (Toda la red) → ${back} (Mis líneas).`);
@@ -3651,8 +3651,9 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [
       ['401', 'no-gps', /sin GPS ahora/],
-      ['L1', 'untracked', /sin GPS \(la fuente no la sigue\)/],
-      ['302', 'untracked', /sin GPS \(la fuente no la sigue\)/],
+      // «sin GPS» a secas: no tiene y no es cosa de ahora.
+      ['L1', 'untracked', /sin GPS\s*$/],
+      ['302', 'untracked', /sin GPS\s*$/],
       ['421', 'unavailable', /no se pudo consultar/],
     ] as const) {
       await visible(
@@ -3672,7 +3673,7 @@ step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
     if (data.gps !== '0' || data.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(data)}`);
   });
   await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'unconfigured' }, async ({ page }) => {
-    await waitForBody(page, /El GPS en vivo no está activado en este servidor/, 'unconfigured GPS state');
+    await waitForBody(page, /GPS en vivo no disponible/, 'unconfigured GPS state');
   });
   // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
   await withSession({ url: '/?micros=gps&lineas=24MF', speeds: 'unconfigured' }, async ({ page }) => {
@@ -3711,7 +3712,7 @@ step('G4b móvil con una ficha abierta: el GPS que falta se dice igual', async (
     await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: '401: sin GPS ahora' }), 'compact 401 notice');
   });
   await withSession({ mobile: true, url: '/?micros=gps&route=24MF', vehicles: 'unconfigured' }, async ({ page }) => {
-    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: /no está activado/ }), 'compact unconfigured notice');
+    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: 'GPS en vivo no disponible' }), 'compact unconfigured notice');
   });
 });
 
@@ -3820,12 +3821,8 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
     await wait(500);
     const after = (await meta.textContent())?.trim() ?? '';
     if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
-    await visible(
-      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (destacadas)' }),
-      'status line names the nearby micros without a figure',
-    );
-    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ');
-    if (!status.startsWith(before)) fail(`The status line "${status}" does not lead with "${before}".`);
+    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ').trim();
+    if (status !== before) fail(`The status line "${status}" is not the count "${before}".`);
     // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
     // simulan y, si no vienen, no se dibujan (el canvas publica al dibujar, con el reloj andando).
     const shown = Number(before.replace(/\D/g, ''));
@@ -3839,7 +3836,6 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
     await control.getByRole('radio', { name: UI.scopeNetwork }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(page, (d) => d.coming != null && d.hidden === '0', 'no micro hidden with "Toda la red" and "Cerca de ti"');
-    if ((await control.locator('[data-micros-nearby]').count()) > 0) fail('"Toda la red" still adds the nearby line.');
   }),
 );
 
@@ -4067,7 +4063,7 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
     await visible(
-      page.locator(`[data-legend-symbol="future-${FUTURE_PROJECT.mode}"]`).filter({ hasText: 'Tramo futuro (proyecto)' }),
+      page.locator(`[data-legend-symbol="future-${FUTURE_PROJECT.mode}"]`).filter({ hasText: 'Tramo futuro' }),
       'legend row for the future layer',
     );
     if (geometryRequests.length === 0) fail('The future projects geometry never loaded with the layer on.');
@@ -5107,7 +5103,15 @@ step('U9 herramientas y barra: a la vista solo el planificador y la tarjeta, el 
     if (focused !== 'En el mapa') fail(`Unchecking a drawn line left focus on ${focused}.`);
     await onMap.getByRole('button', { name: 'Quitar todo' }).click();
     await waitForUrl(page, (u) => !u.searchParams.has('lineas'), '«Quitar todo» drops lineas=');
-    await visible(onMap.filter({ hasText: 'Ninguna línea en el mapa' }), 'empty «En el mapa» hint');
+    // Sin líneas no queda renglón ni una nota que explique la casilla; el foco pasa a la lista
+    // (no cae en <body> ni va al buscador, que en el teléfono abriría el teclado).
+    await onMap.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => fail('The empty «En el mapa» section is still showing.'));
+    if (/Ninguna línea|Marca la casilla/.test(await sidebar.innerText())) fail('The sidebar still explains the checkboxes with no lines on the map.');
+    const afterClear = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el?.closest('aside') && el.tagName !== 'INPUT' ? 'list' : (el?.tagName ?? 'none');
+    });
+    if (afterClear !== 'list') fail(`«Quitar todo» left focus on ${afterClear}.`);
   });
   // En el teléfono la columna deja libre la ficha: solo el planificador; la tarjeta, primera del menú.
   await withSession({ mobile: true, url: '/' }, async ({ page }) => {
@@ -5297,27 +5301,19 @@ step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; 
   });
 });
 
-step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descargar datos; teclas del buscador con nombre', async () => {
+step('U5 recorridos contados igual en Calidad de datos y Descargar datos; la bienvenida, sin cifras ni instrucciones; teclas del buscador con nombre', async () => {
   const counts: string[] = [];
   const countIn = async (scope: Locator, label: string) => {
     await visible(scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first(), `route count in ${label}`);
     counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
   };
-  await withSession({ welcome: true }, async ({ page }) => {
-    // Mientras llega el chunk de las micros solo están las del Biotrén: la bienvenida no dice «0 de micro».
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(/gtfs-bus-routes\.generated/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+  await withSession({ welcome: true, url: '/' }, async ({ page }) => {
+    // La bienvenida dice qué es el visor en un renglón y ofrece dos formas de empezar: nada más.
     const welcome = page.getByRole('region', { name: UI.welcome });
-    await visible(welcome.getByText('Recorridos', { exact: true }), 'route count in the welcome card while the micro routes load');
-    const early = (await welcome.innerText()).replace(/\s+/g, ' ');
-    release();
-    if (/de micro/.test(early)) fail(`Before the micro routes load the welcome card reads: ${early}`);
-    await countIn(welcome, 'welcome');
+    await visible(welcome.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card');
+    const text = (await welcome.innerText()).replace(/\s+/g, ' ');
+    if (/\d|Toca |Arriba |Atrás /.test(text.replace(/Ctrl K|⌘ K/, ''))) fail(`The welcome card explains the interface or gives figures: ${text}`);
+    if ((await welcome.getByRole('button').count()) !== 3) fail('The welcome card should have its two actions and the close button.');
     await page.getByRole('button', { name: UI.search, exact: true }).click();
     const hints = page.locator('[data-key-hint]');
     await visible(hints.first(), 'palette key hints');
@@ -5342,7 +5338,7 @@ step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descarga
   });
   await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Descargar datos'));
   const numbers = new Set(counts.map((c) => c.split(': ')[1]));
-  if (numbers.size !== 1 || counts.length !== 3) fail(`Route counts differ: ${counts.join(' · ')}.`);
+  if (numbers.size !== 1 || counts.length !== 2) fail(`Route counts differ: ${counts.join(' · ')}.`);
 });
 
 // ── Corrida ─────────────────────────────────────────────────────────────────

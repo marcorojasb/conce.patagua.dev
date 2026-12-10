@@ -1,8 +1,8 @@
 // Detalle del modo "GPS en vivo": una fila por línea del mapa con lo que se
 // sabe de su GPS. Las líneas sin GPS se nombran, nunca se rellenan con
-// estimadas: "sin GPS ahora" (la fuente responde sin micros), "la fuente no
-// la sigue" (Biotrén, 302/304) y "no se pudo consultar". Se consultan todas
-// las líneas del mapa, sin tope.
+// estimadas: "sin GPS ahora" (la fuente responde sin micros), "sin GPS" (la
+// fuente no la sigue: Biotrén, 302/304) y "no se pudo consultar". Se consultan
+// todas las líneas del mapa, sin tope.
 
 import { RouteBadge } from '@/components/route-badge';
 import { StatusChip, type StatusChipTone } from '@/components/ui/status-chip';
@@ -22,14 +22,14 @@ const STATUS_TONE: Record<GpsLineStatus['status'], StatusChipTone> = {
   pending: 'muted',
 };
 
-function statusText(line: GpsLineStatus, isBiotren: boolean): string {
+function statusText(line: GpsLineStatus): string {
   switch (line.status) {
     case 'live':
       return line.vehicles === 1 ? '1 micro' : `${line.vehicles} micros`;
     case 'no-gps':
       return noGpsText(line);
     case 'untracked':
-      return isBiotren ? 'Biotrén: sin GPS (la fuente no la sigue)' : 'sin GPS (la fuente no la sigue)';
+      return 'sin GPS';
     case 'unavailable':
       return 'no se pudo consultar';
     case 'pending':
@@ -39,12 +39,11 @@ function statusText(line: GpsLineStatus, isBiotren: boolean): string {
 
 function LineRow({ line }: { line: GpsLineStatus }) {
   const route = ROUTES_BY_ID.get(line.routeId);
-  const isBiotren = route?.type === 'biotren';
   return (
     <li data-gps-line={line.code} data-status={line.status} className="flex min-h-5 items-center gap-2">
       <RouteBadge code={route ? routePillCode(route) : line.code} color={line.color} size="sm" />
       <StatusChip tone={STATUS_TONE[line.status]} className="min-w-0">
-        <span className="truncate">{statusText(line, isBiotren)}</span>
+        <span className="truncate">{statusText(line)}</span>
       </StatusChip>
     </li>
   );

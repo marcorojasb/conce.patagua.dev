@@ -283,7 +283,7 @@ export default function CommandPalette({
           wikiMatches.length === 0 && (
             <CommandEmpty>
               Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-detalle">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
+              <span className="mt-1 block text-detalle">Busca por número de micro, calle, paradero o lugar.</span>
             </CommandEmpty>
           )}
         {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (

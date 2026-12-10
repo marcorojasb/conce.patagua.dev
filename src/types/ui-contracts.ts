@@ -217,7 +217,7 @@ export interface VehicleFeed {
  * desteñido con flecha hueca y anillo ámbar cortado.
  */
 export const VEHICLE_STYLE = {
-  estimate: { shape: 'circle', label: 'Micro estimada según el programa' },
+  estimate: { shape: 'circle', label: 'Micro estimada' },
   gps: { shape: 'square', label: 'Micro con GPS en vivo' },
   gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
   /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
@@ -357,12 +357,6 @@ export interface MicrosControlProps {
   /** Líneas en el mapa (red + foco): sin ninguna, Horario lo dice en vez de culpar al horario. */
   linesOnMap?: number;
   /**
-   * "Cerca de ti" en el mapa con recorridos que no son de mis líneas: de ellos
-   * se dibujan, destacadas, las micros que vienen a sus paraderos. No entran
-   * en la cifra de "Mis líneas".
-   */
-  nearby?: boolean;
-  /**
    * Detalle por línea plegado (se puede abrir a mano): con una ficha abierta
    * en escritorio o con avisos debajo, la lista larga taparía el mapa.
    */
@@ -403,7 +397,6 @@ export interface MapHintsProps {
 }
 
 export interface MapLayerControlProps {
-  counts: { terminals: number; paraderos: number; pois: number };
   layers: MapLayersState;
   onLayersChange: (patch: Partial<MapLayersState>) => void;
   status: Record<LoadableLayer, LayerLoadStatus> & {
@@ -418,12 +411,6 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  /**
-   * Recorridos cargados por tipo. Las micros llegan en un chunk aparte: hasta
-   * entonces (o si falla) `microsLoaded` es false y solo están las del Biotrén.
-   */
-  routeCounts: { micro: number; biotren: number; microsLoaded: boolean };
-  stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;
   onDismiss: () => void;

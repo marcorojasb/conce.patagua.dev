@@ -17,10 +17,7 @@ import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
 import { ServiceNoticeChip } from '@/components/service-notice';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
-import { POIS } from '@/data/pois.generated';
-import { TERMINALS } from '@/data/terminals.generated';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
@@ -59,7 +56,6 @@ import type {
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
-const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -382,15 +378,6 @@ export default function App() {
     [closeSurface, backSurface, backLabel, overlay],
   );
 
-  const routeCounts = useMemo(() => {
-    void routesVersion;
-    return {
-      micro: ROUTES.filter((r) => r.type === 'micro').length,
-      biotren: ROUTES.filter((r) => r.type === 'biotren').length,
-      microsLoaded: microRoutesReady,
-    };
-  }, [routesVersion]);
-
   const pickHint = useMemo(
     () => (planner.pick ? { target: planner.pick, onCancel: planner.panel.onCancelPick } : null),
     [planner.pick, planner.panel.onCancelPick],
@@ -526,7 +513,6 @@ export default function App() {
                 stopLive={liveSource ? live : null}
                 onOpenLines={onOpenLines}
                 compact={surfaceOpen && !isDesktop}
-                nearby={!!approach && approach.onlyNearby.size > 0}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
               />
@@ -561,8 +547,6 @@ export default function App() {
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
-                  routeCounts={routeCounts}
-                  stopsCount={GTFS_STOPS.length}
                   onSearch={onSearch}
                   onShowStops={onShowStops}
                   onDismiss={hideWelcome}
@@ -572,7 +556,6 @@ export default function App() {
           </MapOverlayColumn>
 
           <MapLayerControl
-            counts={LAYER_COUNTS}
             layers={prefs.layers}
             onLayersChange={onLayersChange}
             status={layers.status}
