@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
 import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
+import { OnMapMark } from '@/components/on-map-mark';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -113,12 +114,8 @@ export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap, detour
   if (onlyUntrackedLines(routes)) {
     return (
       <section aria-label="Llegadas en vivo" data-live-state="untracked">
-        <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />}>Llegadas en vivo · GPS</SectionLabel>
-        <Notice>
-          La fuente en vivo no sigue las líneas de este paradero (
-          {routes.filter((r) => (r.directions ?? []).length > 0).map((r) => r.code).join(', ')});
-          guíate por el horario.
-        </Notice>
+        <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />}>Llegadas en vivo</SectionLabel>
+        <Notice>Sin llegadas en vivo para las líneas de este paradero.</Notice>
       </section>
     );
   }
@@ -168,9 +165,6 @@ function TrackedLiveArrivals({
   // regla del mapa; pasado eso la lista las sigue mostrando, el mapa no.
   const onMap = stopGpsOnMap(view);
   const withPosition = onMap?.arrivals.length ?? 0;
-  // Las que la fuente no anuncia y el GPS de su línea ve venir, y las que van con los minutos del GPS (stop-gps.ts).
-  const unlisted = showsArrivals ? view.arrivals.filter((a) => a.unlisted) : [];
-  const byGps = showsArrivals && view.arrivals.some((a) => a.gps?.timed);
   // Tocar una de esas micros lleva el mapa a ella y abre su globo (en modo
   // GPS: si no, lo prende). En el teléfono la hoja baja a la mitad si tapaba
   // el mapa; el mapa la encuadra en lo que queda a la vista.
@@ -219,7 +213,7 @@ function TrackedLiveArrivals({
           )
         }
       >
-        Llegadas en vivo · GPS
+        Llegadas en vivo
       </SectionLabel>
 
       <div className="space-y-2">
@@ -253,14 +247,7 @@ function TrackedLiveArrivals({
 
         {offline && (
           <Notice tone="warning" icon={<WifiOff />} data-live-offline>
-            {showsArrivals && dataClock ? (
-              <>
-                Sin conexión: datos de las {dataClock}, y sus minutos se descuentan desde entonces. Se
-                actualiza solo cuando vuelva la señal.
-              </>
-            ) : (
-              <>Sin conexión. Se actualiza solo cuando vuelva la señal; mientras tanto, guíate por el horario.</>
-            )}
+            {showsArrivals && dataClock ? <>Sin conexión: datos de las {dataClock}.</> : <>Sin conexión.</>}
           </Notice>
         )}
 
@@ -268,66 +255,33 @@ function TrackedLiveArrivals({
             ficha seguía igual, sin aviso, hasta que el dato se ponía viejo. */}
         {updateFailed && (
           <Notice tone="warning" icon={<WifiOff />} data-live-update-failed>
-            No se pudo actualizar: datos de las {dataClock}
-            {showsArrivals ? ', y sus minutos se descuentan desde entonces' : ''}. Se reintenta solo.
+            No se pudo actualizar: datos de las {dataClock}.
           </Notice>
         )}
 
         {view.kind === 'stale' && !offline && !view.lastFailure && (
-          <Notice tone="warning">
-            Dato viejo: la fuente no entrega nada nuevo desde {formatAge(view.ageMs ?? 0)}. Los
-            minutos se descuentan desde entonces.
-          </Notice>
+          <Notice tone="warning">Sin datos nuevos desde {formatAge(view.ageMs ?? 0)}.</Notice>
         )}
 
-        {(byGps || unlisted.length > 0) && (
-          <p className="text-nota leading-snug text-muted-foreground" data-gps-minutes-note>
-            {unlisted.length === 1 && 'Una micro viene según su GPS, pero la app no la anuncia. '}
-            {unlisted.length > 1 && `${unlisted.length} micros vienen según su GPS, pero la app no las anuncia. `}
-            {byGps
-              ? 'Los minutos y la distancia de las micros que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora.'
-              : 'Sin velocidad medida para estimar sus minutos, se dice su distancia por el recorrido.'}
-          </p>
+        {/* Con el mapa en GPS, cada fila que el mapa dibuja ya es un botón que lleva a su micro. */}
+        {withPosition > 0 && micros !== 'gps' && (
+          <Button type="button" size="sm" variant="outline" className="w-full justify-center" onClick={onShowGpsOnMap}>
+            <MapPinned className="size-3.5 text-live" />
+            Ver en el mapa con GPS en vivo
+          </Button>
         )}
-
-        {withPosition > 0 &&
-          (micros === 'gps' ? (
-            <p className="flex items-start gap-1.5 text-nota leading-snug text-muted-foreground" data-gps-on-map>
-              <MapPinned className="mt-px size-3.5 shrink-0 text-live" aria-hidden />
-              El mapa dibuja {withPosition === 1 ? 'esta micro' : `estas ${withPosition} micros`} con su
-              posición GPS (cuadradas,{' '}
-              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).{' '}
-              {withPosition === 1 ? 'Tócala para verla en el mapa.' : 'Toca una para verla en el mapa.'}
-            </p>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full justify-center"
-              onClick={onShowGpsOnMap}
-            >
-              <MapPinned className="size-3.5 text-live" />
-              Ver en el mapa con GPS en vivo
-            </Button>
-          ))}
 
         {view.kind === 'no-live-data' && (
           <Notice>Ninguna micro con GPS en camino ahora.</Notice>
         )}
 
         {view.kind === 'empty' && (
-          <Notice>
-            Sin micros en camino según el GPS. La fuente solo informa las que llegan en los
-            próximos ~30 min.
-          </Notice>
+          <Notice>Sin micros en camino en los próximos 30 min.</Notice>
         )}
 
         {view.kind === 'down' && !offline && (
           <Notice tone="danger" icon={<WifiOff />}>
-            Fuente en vivo caída o sin respuesta. Se reintenta sola
-            {live.state.failures >= 3 ? ' cada 5 min' : ' en 1 min'}; mientras tanto, guíate por
-            el horario.
+            Las llegadas en vivo no responden.
             {/* Sin esperar el próximo intento: quien acaba de recuperar la señal no sabe cuánto falta. */}
             <Button
               type="button"
@@ -343,7 +297,7 @@ function TrackedLiveArrivals({
         )}
 
         {view.kind === 'unconfigured' && (
-          <Notice>Las llegadas en vivo no están activadas en este despliegue.</Notice>
+          <Notice>Llegadas en vivo no disponibles.</Notice>
         )}
 
         {view.notes.length > 0 && (
@@ -399,8 +353,8 @@ export function stopDetourOf(
  * visor (gpsMetersNow): es una estimación, con «unos» y de a 10 m.
  */
 function gpsDistanceNow(meters: number): string {
-  if (meters < 50) return 'a menos de 50 m por el recorrido';
-  return `a unos ${formatDistance(meters < 1000 ? Math.round(meters / 10) * 10 : meters)} por el recorrido`;
+  if (meters < 50) return 'a menos de 50 m';
+  return `a unos ${formatDistance(meters < 1000 ? Math.round(meters / 10) * 10 : meters)}`;
 }
 
 /** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
@@ -463,11 +417,8 @@ export function ArrivalRow({
   const details = (
     gps
       ? [
-          untimed
-            ? 'sin velocidad medida para dar minutos'
-            : byVisor
-              ? gpsDistanceNow(gpsMetersNow(arrival, now) ?? gps.alongM)
-              : `a ${formatDistance(gps.alongM)} por el recorrido`,
+          // Sin minutos, la distancia ya va en el lugar de la hora.
+          untimed ? null : byVisor ? gpsDistanceNow(gpsMetersNow(arrival, now) ?? gps.alongM) : `a ${formatDistance(gps.alongM)}`,
           positionAge >= 60_000 ? `GPS de ${formatAge(positionAge)}` : null,
           arrival.plate ? `patente ${arrival.plate}` : null,
         ]
@@ -477,6 +428,8 @@ export function ArrivalRow({
         ]
   ).filter((text): text is string => text != null);
   const destination = match?.direction.destination;
+  // Sin chips, marca del mapa, distancia ni patente, la fila queda en un renglón (una que no pasa por aquí lo dice).
+  const bare = !detour && arrival.realtime && !arrival.unlisted && !departure && !onShowOnMap && details.length === 0;
   return (
     <LineRow
       onClick={onShowOnMap}
@@ -497,7 +450,7 @@ export function ArrivalRow({
         ) : undefined
       }
       detail={
-        compact ? undefined : (
+        compact || bare ? undefined : (
         // Que no pasa por aquí va primero, y después sin GPS: es lo que distingue la fila.
         <>
           {detour && (
@@ -519,16 +472,14 @@ export function ArrivalRow({
               en cabecera
             </StatusChip>
           )}
-          {details.length > 0 ? (
-            details.map((text, i) => (
-              <span key={text} className="whitespace-nowrap">
-                {text}
-                {i < details.length - 1 && ' ·'}
-              </span>
-            ))
-          ) : (
-            <span>sin distancia informada</span>
-          )}
+          {/* La micro que el mapa dibuja: su fila lleva el mapa a ella. */}
+          {onShowOnMap && <OnMapMark />}
+          {details.map((text, i) => (
+            <span key={text} className="whitespace-nowrap">
+              {text}
+              {i < details.length - 1 && ' ·'}
+            </span>
+          ))}
         </>
         )
       }

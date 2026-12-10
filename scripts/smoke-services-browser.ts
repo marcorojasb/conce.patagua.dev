@@ -656,7 +656,10 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
       // Fixture: la 62H llega con GPS y posición (patente de mentira PRUE20).
       const row = rows.filter({ hasText: '62H' });
       if ((await row.evaluate((el) => el.tagName)) !== 'BUTTON') fail(`The 62H arrival (GPS, on the map) is not a button (${where}).`);
-      await visible(page.locator('[data-gps-on-map]').filter({ hasText: /Toca una para verla en el mapa/ }), `the GPS note says the rows can be tapped (${where})`);
+      // La fila que el mapa dibuja lleva su marca; ninguna nota explica que se puede tocar.
+      await visible(row.locator('[data-on-map-mark]'), `the 62H row is marked as drawn on the map (${where})`);
+      const liveText = await page.locator('[data-live-state="live"]').innerText();
+      if (/El mapa dibuja|para verla en el mapa|los calcula el visor/.test(liveText)) fail(`The live block explains itself (${where}): ${liveText}`);
       await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
       if (mobile) await row.tap();
       else await row.click();
@@ -1001,7 +1004,7 @@ step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el por
     if ((await rows.count()) < 20) fail(`Expected the ~28 lines of the notice as detoured rows, got ${await rows.count()}`);
     // El porqué no se repite en cada fila, y no se dice «nada en los próximos 30 min» cuando el horario sí trae pasadas.
     if (await group.getByText(/aviso de desvío/).count() !== 1) fail('The detour reason is repeated on the rows.');
-    if (await section.getByText(/^Nada en los próximos/).count()) fail('«Nada en los próximos 30 min» shown above detoured lines.');
+    if (await section.getByText(/^Sin pasadas en los próximos/).count()) fail('«Sin pasadas en los próximos 30 min» shown above detoured lines.');
     await rows.filter({ hasText: /^14U/ }).first().click();
     await waitForUrl(page, (u) => param(u, 'route') != null && param(u, 'stop') == null, 'Expected the detoured row to open its line');
   }),
@@ -1263,10 +1266,15 @@ step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal c
 // domingo.
 step('S14 la 201: salidas del operador todos los días, no las 420 del programa', () =>
   withSession({ url: '/?route=201' }, async ({ page }) => {
-    await surfaceWith(page, /según el operador/, '201 departures come from the operator on a weekday');
-    await surfaceWith(page, /\b113\b/, '201 shows the 113 operator departures');
+    await surfaceWith(page, /Salidas, ambos sentidos\s+113\b/, '201 shows the 113 operator departures');
+    // De dónde salen lo dice «Sobre estos datos», no el tile.
+    await visible(
+      surface(page).first().locator('[data-about-data] > summary').filter({ hasText: /kupos\.cl/ }),
+      '201 names the operator list in «Sobre estos datos»',
+    );
     const info = await surface(page).first().innerText();
     if (/\b420\b/.test(info)) fail('201 route sheet shows the 420 departures of the GTFS program.');
+    if (/según el operador|primera y última salida/.test(info)) fail(`201 Info explains its tiles: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /kupos\.cl/, '201 schedule cites the operator list');
     const days = page.getByRole('group', { name: UI.weekday });
@@ -1371,7 +1379,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
     async ({ page }) => {
       const board = departuresBoard(page);
       await visible(board, '201 departures board on a Wednesday');
-      await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 board header');
+      await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 board header');
       // En escritorio la próxima (08:35) ya se ve al abrir: nada se desplaza y el
       // selector de día sigue a la vista.
       await wait(1_000);
@@ -1497,7 +1505,7 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SATURDAY_0810, playwrightClock: true }, async ({ page }) => {
     const board = departuresBoard(page);
     await visible(board, '201 departures board on a Saturday');
-    await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 Saturday board header');
+    await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
     await surfaceWith(page, /kupos\.cl \(5 dic 2026\) · .*sábados/, '201 Saturday board cites its source');
@@ -1519,17 +1527,17 @@ const TUESDAY_0600 = '2026-12-15T06:00:00-03:00';
 step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la lista del domingo', async () => {
   await withSession({ url: '/?route=201', clock: HOLIDAY_1000 }, async ({ page }) => {
     await surfaceWith(page, /hoy, martes festivo/, '201 Info names the holiday');
-    await surfaceWith(page, /según el operador/, '201 on a holiday lists the operator departures');
     // 20 desde Santa Juana y 21 desde Concepción, como el domingo (día hábil, 113).
-    await surfaceWith(page, /\b41\b/, '201 on a holiday counts the Sunday list');
+    await surfaceWith(page, /Salidas, ambos sentidos\s+41\b/, '201 on a holiday counts the Sunday list');
     const info = await surface(page).first().innerText();
     if (/cada 5 min|\b113\b/.test(info)) fail(`201 on a holiday shows the program or the weekday list: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
     await visible(departuresBoard(page), '201 departures board on a holiday');
     await surfaceWith(page, /domingos y festivos/, '201 holiday board cites the Sunday list');
-    const schedule = await surface(page).first().innerText();
-    if (/es un programa, no un itinerario/.test(schedule)) fail('201 on a holiday explains the program instead of the list.');
+    if ((await surface(page).first().locator('[data-schedule-holiday]').count()) > 0) {
+      fail('201 on a holiday says the program applies instead of the list.');
+    }
   });
   // A las 10:00 la próxima desde Santa Juana es la de 10:30, como el domingo (un martes cualquiera, 10:01).
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: HOLIDAY_1000, playwrightClock: true }, async ({ page }) => {
@@ -1563,7 +1571,6 @@ step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tabl
     await visible(page.getByRole('group', { name: /^Salidas por hora/ }), '201 weekday chart "Salidas por hora"');
     await goto(page, '/?route=30QE&tab=horarios');
     await surfaceWith(page, /cada 5 min/, '30QE schedule shows the program frequency');
-    await surfaceWith(page, /es un programa, no un itinerario/, '30QE schedule explains the program');
     if ((await page.getByRole('group', { name: /^Salidas por hora/ }).count()) > 0) {
       fail('30QE schedule draws departures per hour for a fixed-interval program.');
     }
@@ -1627,42 +1634,39 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
   }),
 );
 
-// El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
-// «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
-// no proyecta una salida del intervalo fijo, y la fecha del programa queda a
-// la vista.
-step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
+// El programa no se explica en las pestañas: Info dice «programada» en el tile
+// de la frecuencia y Horarios, «cada 5 min» por sentido; qué es el programa va
+// una sola vez, en «Sobre estos datos». «Ahora» no proyecta una salida del
+// intervalo fijo, y la fecha del programa queda a la vista.
+step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos» y «Ahora» va sin próxima del programa', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
     await surfaceWith(page, /Ahora\s+En servicio\s+última salida \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 5 min\s+programada/, '30QE frequency tile labelled «programada»');
     const info = await sheet.innerText();
     if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
-    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
+    if (/¿Por qué|según el programa|ventana del programa|distintos/.test(info)) fail(`30QE Info explains its tiles: ${info}`);
     // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
+    const about = sheet.locator('[data-about-data]');
     await visible(
-      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
+      about.locator('> summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
       'both sources, with the program date, in the summary',
     );
-    const why = sheet.getByRole('button', { name: UI.whySchedule });
-    await why.click();
-    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');
-    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué…?"');
-    const besideButton = await why.evaluate((el) => {
-      const next = el.nextElementSibling;
-      return !!next && next.id === el.getAttribute('aria-controls') && /es un programa, no un itinerario/.test(next.textContent ?? '');
-    });
-    if (!besideButton) fail('The program sentence does not open right after "¿Por qué…?".');
+    // Cerrado, la frase del programa no está a la vista; al abrirlo, una vez.
+    if (/no un itinerario/.test(info)) fail('30QE Info shows the program sentence outside «Sobre estos datos».');
+    await about.locator('> summary').click();
+    await surfaceWith(page, /programa a intervalo fijo de 2025, no un itinerario/, 'the program sentence inside «Sobre estos datos»');
+    await surfaceWith(page, /Las salidas reales pueden ser otras, casi siempre menos/, 'the caveat about real departures inside «Sobre estos datos»');
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
-    await surfaceWith(page, /programa cada 5 min/, '30QE schedule by direction');
-    if ((await sheet.locator('[data-schedule-program]').count()) !== 1) fail('Expected exactly one [data-schedule-program].');
-    const mentions = (await sheet.innerText()).match(/es un programa, no un itinerario/g)?.length ?? 0;
-    if (mentions !== 1) fail(`30QE Horarios names the program ${mentions} times (expected 1).`);
+    await surfaceWith(page, /\d{2}:\d{2}–\d{2}:\d{2} · cada 5 min/, '30QE schedule by direction');
+    const schedule = await sheet.innerText();
+    if (/programa cada|no un itinerario/.test(schedule)) fail(`30QE Horarios explains the program outside «Sobre estos datos»: ${schedule}`);
+    if ((await sheet.locator('[data-schedule-holiday]').count()) > 0) fail('30QE Horarios shows a holiday notice on a working day.');
   }),
 );
 
-// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea:
-// «¿Por qué…?» no cabe en el tile y va bajo la grilla (con 40 px para el dedo),
+// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea,
 // y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
 step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
   withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
@@ -1673,7 +1677,8 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
         await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
-      if ((await details.count()) < 4) fail(`${code}: expected at least 4 tile details.`);
+      // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.
+      if ((await details.count()) < 2) fail(`${code}: expected at least 2 tile details.`);
       const wrapped = await details.evaluateAll((els) =>
         els.flatMap((el) => {
           const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
@@ -1681,10 +1686,6 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
         }),
       );
       if (wrapped.length > 0) fail(`${code}: tile details wrap at 360 px: ${wrapped.join(', ')}`);
-      if (code === '30QE') {
-        const box = await surface(page).first().getByRole('button', { name: UI.whySchedule }).boundingBox();
-        if (!box || box.height < 40) fail(`"¿Por qué…?" is ${box?.height ?? 0} px tall on a phone (expected ≥ 40).`);
-      }
     }
   }),
 );
@@ -1698,11 +1699,13 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
 step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin salidas inventadas', () =>
   withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
     const sheet = surface(page).first();
-    await surfaceWith(page, /línea nueva de 2026/, '20NF says it is new and has no frequency');
+    await surfaceWith(page, /Frecuencia\s+Sin dato/, '20NF says its frequency is not known');
     await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
     await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
     const info = await sheet.innerText();
-    if (/no tiene horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    if (/Sin horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    // El porqué va en «Sobre estos datos», no en un aviso sobre los tiles.
+    if (/línea nueva de 2026|no está en el programa/.test(info)) fail(`20NF Info explains why it has no frequency: ${info}`);
     if (/próxima|cada \d+ min/.test(info)) fail(`20NF shows a departure or a frequency: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     const hours = sheet.locator('section[aria-label="Horario de servicio"]');

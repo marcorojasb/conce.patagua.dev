@@ -240,7 +240,7 @@ describe('tile «Ahora»', () => {
       value: 'Últimos viajes',
       detail: 'última salida 21:48',
     });
-    expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('según el programa');
+    expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('programado');
     for (const next of [at(515), at(348, 1), null]) {
       for (const operatingNow of [true, false]) {
         expect(nowStatus({ ...base, operatingNow, next }).detail).not.toMatch(/próxima/);

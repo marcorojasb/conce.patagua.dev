@@ -244,9 +244,6 @@ export function windowsOfDay(directions: readonly DirectionView[], day: number):
 }
 
 /** Aviso de las líneas sin frecuencia: qué se sabe y qué no. */
-export const NO_FREQUENCY_SENTENCE =
-  'Es una línea nueva de 2026 que no estaba en el programa de la DTPR: se sabe a qué horas sale de su cabecera, según el GTFS de Transapp, pero no cada cuánto pasa.';
-
 export function formatKm(km: number): string {
   return `${km.toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;
 }
@@ -305,7 +302,7 @@ export function nowStatus({
   }
   const value = !next || next.dayOffset > 0 ? 'Últimos viajes' : 'En servicio';
   if (listed) return { value, detail: next && next.dayOffset === 0 ? `próxima salida ${nextLabel}` : 'sin más salidas hoy' };
-  return { value, detail: last !== null ? `última salida ${formatServiceClock(last)}` : 'según el programa' };
+  return { value, detail: last !== null ? `última salida ${formatServiceClock(last)}` : 'programado' };
 }
 
 const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
