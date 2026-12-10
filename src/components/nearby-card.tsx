@@ -215,7 +215,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
     view.kind === 'loading'
       ? 'Consultando micros en camino…'
       : view.kind === 'empty'
-        ? 'Sin micros en camino según el GPS.'
+        ? 'Sin micros en camino.'
         : view.kind === 'no-live-data'
           ? 'Ninguna micro con GPS en camino ahora.'
           : null;

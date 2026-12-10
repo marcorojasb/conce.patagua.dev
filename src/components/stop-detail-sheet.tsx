@@ -245,9 +245,7 @@ export function StopDetailSheet({
           )}
           <div className="flex flex-wrap items-center gap-1.5 text-detalle">
             {wikidata.openedYear && (
-              <Badge variant="secondary" className="font-mono">
-                Inaugurada {wikidata.openedYear}
-              </Badge>
+              <Badge variant="secondary">Inaugurada {wikidata.openedYear}</Badge>
             )}
             {wikidata.wikipediaEs && (
               <a
@@ -263,9 +261,6 @@ export function StopDetailSheet({
         </section>
       )}
 
-      <p className="font-mono text-nota text-muted-foreground">
-        Ubicación {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}
-      </p>
       {shareCard && (
         <Suspense fallback={null}>
           <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
@@ -298,12 +293,7 @@ function ScheduleView({ stopId, onSelectRoute, routes, hasRoutes, windows, now, 
       {hasRoutes ? (
         <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} />
       ) : (
-        <Notice icon={<Info />}>
-          Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
-          de paraderos (GTFS), pero no en los viajes que usamos para dibujar los recorridos, así
-          que no podemos decir qué líneas se detienen aquí ni a qué hora. Igual puedes salir desde
-          aquí o llegar hasta aquí con el planificador.
-        </Notice>
+        <Notice icon={<Info />}>Sin recorridos asociados a este paradero.</Notice>
       )}
       <FrequencyBlock
         stopId={stopId}
@@ -546,25 +536,17 @@ function FrequencyBlock({
     return (
       <section aria-label="Programa por hora">
         {label}
-        <Notice>
-          Sin frecuencia por hora: los recorridos de este paradero no traen horario.
-        </Notice>
+        <Notice>Sin horario publicado.</Notice>
       </section>
     );
   }
 
-  const lines = listed.join(' y la ');
   return (
     <section aria-label="Programa por hora">
       {label}
       <p className="mb-1 text-cuerpo tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
-      {listed.length > 0 && !fromSources && (
-        <p className="mt-2 text-nota leading-snug text-muted-foreground">
-          Hoy la {lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.
-        </p>
-      )}
     </section>
   );
 }

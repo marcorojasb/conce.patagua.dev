@@ -52,7 +52,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: `${formatClp(BIOTREN_ADULT_RANGE.min)} – ${formatClp(BIOTREN_ADULT_RANGE.max)}`,
       unit: 'CLP adulto, por tramo',
       payment: 'Tarjeta Conecta',
-      note: 'Tarifas vigentes desde el 2 ene 2026: se cobra según la zona de la estación donde se sube y la de la estación donde se baja (10 zonas). Abre una estación para ver el pasaje desde ahí a cada una de las otras. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
+      note: 'Se cobra según la zona donde se sube y la zona donde se baja (10 zonas), desde el 2 ene 2026. Se paga con la tarjeta Conecta en la estación; la tarjeta BusApp de las micros no sirve en el Biotrén.',
       busapp: false,
       validation: null,
     };
@@ -85,7 +85,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: 'Sin tarifa única',
       unit: 'interurbano',
       payment: null,
-      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. No está confirmado que acepte el pago electrónico BusApp: las comunas anunciadas no incluyen Coronel ni Lota. Revisa el artículo del corredor en el wiki.',
+      note: 'Varía por operador y tramo. Sin confirmar si acepta el pago electrónico BusApp: las comunas anunciadas no incluyen Coronel ni Lota.',
       busapp: false,
       validation: null,
     };
@@ -95,7 +95,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: 'Tarifa propia',
       unit: 'interurbano',
       payment: null,
-      note: 'No aplica la tarifa urbana. Revisa el artículo del recorrido en el wiki.',
+      note: 'No aplica la tarifa urbana.',
       busapp: false,
       validation: null,
     };

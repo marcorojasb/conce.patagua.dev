@@ -11,11 +11,6 @@ export interface BoardBlock {
   departures: DayDepartures;
 }
 
-const SOURCE_NOUN: Record<DayDepartures['source'], string> = {
-  operator: 'lista del operador',
-  efe: 'itinerario de\u00a0EFE',
-};
-
 /** Quietud del alto antes de medir: la hoja móvil crece con una transición de 300 ms. */
 const SETTLE_MS = 150;
 /** Degradado de los bordes de la pestaña (`scroll-fade-y`): lo que queda ahí se ve a medias. */
@@ -180,7 +175,7 @@ export function DeparturesBoard({
                 )}
               </div>
               <p id={noteId} className="pb-2 text-detalle leading-snug text-muted-foreground">
-                Sale de {departures.origin} · {SOURCE_NOUN[departures.source]}
+                Sale de {departures.origin}
               </p>
               <table
                 aria-labelledby={headId}

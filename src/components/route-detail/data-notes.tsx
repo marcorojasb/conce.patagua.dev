@@ -23,21 +23,11 @@ import { EFE_VALID_FROM, type StaticServicePattern } from '@/data/static-service
 import { routePillCode } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
-export const PROGRAM_SENTENCE =
-  'La frecuencia es la del programa de 2025 de la DTPR, que reparte las salidas a intervalo fijo: es un programa, no un itinerario. Las salidas reales pueden ser otras, casi siempre menos, y variar según la hora.';
-
 /** Letrero de un recorrido por su id ("30Q/E"), para nombrar los que comparten flota. */
 export function routeCodeOf(routeId: string): string | undefined {
   const route = ROUTES_BY_ID.get(routeId);
   return route ? routePillCode(route) : undefined;
 }
-
-/** Frase del programa más, si se conoce, la flota real de la línea. */
-export function programNote(route: Route): string {
-  const fleet = knownFleetOfRoute(route.id);
-  return fleet ? `${PROGRAM_SENTENCE} ${fleetClause(fleet, routeCodeOf)}, según ${fleet.sourceLabel}.` : PROGRAM_SENTENCE;
-}
-
 
 export function ScheduleError({ retry }: { retry: () => void }) {
   return (
@@ -55,19 +45,18 @@ export function ScheduleError({ retry }: { retry: () => void }) {
 /**
  * De dónde salen el trazado, los paraderos y los horarios de la ficha, en un
  * solo desplegable al pie. El resumen, siempre a la vista, nombra la fuente y
- * si su calendario venció: eso no puede quedar escondido.
+ * si su calendario venció: eso no puede quedar escondido. Es el único lugar de
+ * la ficha que explica qué es el programa, por qué una línea no tiene
+ * frecuencia y de dónde sale la flota: las pestañas solo nombran el dato.
  */
 export function AboutData({
   route,
   schedule,
   now,
-  withFleet = true,
 }: {
   route: Route;
   schedule: ScheduleState;
   now: Date;
-  /** false cuando la pestaña ya cita la flota (el aviso del programa de Horarios). */
-  withFleet?: boolean;
 }) {
   const patterns = PATTERNS_BY_ROUTE.get(route.id);
   const data = schedule.status === 'ready' ? schedule.data : null;
@@ -79,7 +68,7 @@ export function AboutData({
   const note = patterns
     ? patternNote(route, patterns)
     : route.id.startsWith('gtfs-route-')
-      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now, withFleet)
+      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now)
       : {
           source: ['OpenStreetMap', 'descripción oficial del servicio'],
           body: (
@@ -91,6 +80,13 @@ export function AboutData({
   return (
     <AboutDataFold source={[...note.source, ...(noGps ? [GPS_ALERT_SOURCE] : []), ...(anomaly ? [ANOMALY_SOURCE] : [])]}>
       {note.body}
+      {/* Recorrido dice solo «Trazado aproximado»: el porqué va aquí. */}
+      {route.digitized && (
+        <p data-about-digitized>
+          El trazado es aproximado: se reconstruyó con la descripción oficial del recorrido y calles de
+          OpenStreetMap, no con un trazado oficial georreferenciado.
+        </p>
+      )}
       {noGps && <GpsAlertAbout />}
       {anomaly && <AnomalyAbout />}
     </AboutDataFold>
@@ -102,12 +98,11 @@ function gtfsNote(
   hasSchedule: boolean,
   operatorTimetables: OperatorTimetable[],
   now: Date,
-  withFleet: boolean,
 ) {
   const dtpr = routeFeed(route) === 'dtpr';
   const program = routeHasProgram(route);
   const expired = Date.parse(`${PROGRAM_END}T23:59:59-03:00`) < now.getTime();
-  const fleet = withFleet ? knownFleetOfRoute(route.id) : null;
+  const fleet = knownFleetOfRoute(route.id);
   const programSource = PROGRAM_DATE ? `programa DTPR del ${PROGRAM_DATE}` : 'programa DTPR';
   const source = [
     ...(operatorTimetables.length > 0 ? [`kupos.cl (${operatorDays(operatorTimetables).short})`] : []),
@@ -134,7 +129,7 @@ function gtfsNote(
                 ? 'Su calendario declarado ya venció, pero es la última programación publicada: puede no reflejar cambios posteriores.'
                 : null}
               {hasSchedule &&
-                ' Ese programa reparte las salidas a intervalo fijo; no es un itinerario ni son llegadas en vivo.'}
+                ' Ese programa reparte las salidas a intervalo fijo; no es un itinerario ni son llegadas en vivo. Las salidas reales pueden ser otras, casi siempre menos, y variar según la hora.'}
             </p>
           </>
         ) : (
@@ -148,8 +143,9 @@ function gtfsNote(
               {program
                 ? <>Las salidas reparten ese horario con la frecuencia del programa oficial de la DTPR
                     {PROGRAM_DATE ? ` del ${PROGRAM_DATE}` : ''} ({programLink}), el último publicado: es un
-                    programa a intervalo fijo de 2025, no un itinerario ni son llegadas en vivo.</>
-                : 'La línea no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué hora empieza y termina el servicio.'}
+                    programa a intervalo fijo de 2025, no un itinerario ni son llegadas en vivo. Las salidas
+                    reales pueden ser otras, casi siempre menos, y variar según la hora.</>
+                : 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué horas sale de su cabecera.'}
             </p>
           </>
         )}
