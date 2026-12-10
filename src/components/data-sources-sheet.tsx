@@ -144,7 +144,7 @@ function buildSources(): Source[] {
     {
       title: 'Velocidad de las micros (medición propia)',
       detail:
-        'La capa Velocidad de las micros, apagada de entrada: cada 15 minutos un servicio propio del visor sigue el GPS de todas las líneas (la misma fuente de las micros en vivo) y mide cuánto tardan entre paraderos. El mapa muestra el promedio de la última hora por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte. Solo se publican km/h y cuántas micros midieron cada tramo: nunca patentes ni posiciones.',
+        'La capa Velocidad de las micros, apagada de entrada: un servicio propio del visor sigue sin pausa el GPS de todas las líneas (la misma fuente de las micros en vivo; cada 30 s las que tienen micros) y mide cuánto tardan entre paraderos y cuánto se quedan en cada uno. Cada 5 minutos rehace la velocidad de cada tramo con la última hora, y lo de los últimos 15 a 30 minutos pesa más donde pasaron varias micros, para seguir rápido los cambios del taco. El mapa la muestra por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte y dan los minutos de las que vienen a un paradero. Solo se publican km/h, cuántas micros midieron cada tramo y cuánto duran las paradas en cada paradero: nunca patentes ni posiciones.',
     },
     {
       title: 'Esri · Gray Canvas (respaldo)',
