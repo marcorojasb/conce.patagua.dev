@@ -4,8 +4,8 @@
 //
 // Los trazados (/api/speed-segments, cambian con la red) se bajan una vez por
 // visita; las velocidades (/api/speeds) al prender la capa y cada 5 min
-// mientras la pestaña está a la vista: el recolector cierra un ciclo cada
-// 15 min, así que más seguido solo gasta consultas del Worker.
+// mientras la pestaña está a la vista: el recolector rehace la foto cada
+// 5 min, así que más seguido solo gasta consultas del Worker.
 //
 // Cada tramo es una línea delgada debajo de los recorridos, en el canvas
 // compartido (L.featureGroup imperativo, como ciclovías), corrida a la

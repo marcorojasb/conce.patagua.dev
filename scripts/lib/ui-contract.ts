@@ -140,4 +140,8 @@ export const DATA = {
   detourMap: '[data-detour-map]',
   /** «Ver en el mapa» de un desvío, en la ficha de avisos y en las de línea y paradero. */
   detourShow: '[data-detour-show]',
+  /** Nota «Ninguna micro con GPS ahora» de la ficha de una línea (gps-alert-note.tsx): sus sentidos en el valor («0 1»). */
+  routeNoGps: '[data-route-no-gps]',
+  /** De dónde sale esa nota, en «Sobre estos datos» de la ficha. */
+  routeNoGpsAbout: '[data-route-no-gps-about]',
 } as const;

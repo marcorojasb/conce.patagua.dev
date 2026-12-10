@@ -3,6 +3,7 @@ import worker, { type WorkerContext } from './index';
 import {
   readDetours,
   readFleet,
+  readGpsAlerts,
   readSegments,
   readSpeeds,
   readStatus,
@@ -306,6 +307,63 @@ describe('worker/velocidad', () => {
       routes: { '22XE': [20, 6], '30ZH': [40, 5] },
     });
     expect(binding.paths).toEqual(['/fleet']);
+  });
+
+  it('sirve los sentidos sin GPS según la app: líneas, sentidos y cuántos paraderos y micros, con 60 s de caché', async () => {
+    const at = new Date(Date.now() - 4 * 60_000).toISOString();
+    const binding = collector({
+      '/gps-alerts': {
+        at,
+        network: NETWORK,
+        asked: 2110,
+        failed: 10,
+        skipped: 0,
+        services: [
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 114, of: 114, gps: 0, extra: 'x' },
+          // Los buses con acceso universal de la 201 van aparte en la fuente; la app avisa también donde la red no los hace pasar.
+          { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], stops: 45, of: 41, gps: 1 },
+          { service: '201R:R', lines: [{ route: '201', directionId: 1 }], stops: 42, of: 41, gps: 2 },
+          // Antes del 10-12-2026 no traía las micros de la ronda.
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], stops: 61, of: 61 },
+          // Sin líneas del GTFS, con un nombre que no es de la fuente o sin paraderos: fuera; un sentido repetido, una vez.
+          { service: '99Z:I', lines: [], stops: 3, of: 3, gps: 0 },
+          { service: 'nada', lines: [{ route: '10BO', directionId: 1 }], stops: 3, of: 3, gps: 0 },
+          { service: '22K:I', lines: [{ route: '22KR', directionId: 0 }], stops: 0, of: 59, gps: 0 },
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 1, of: 114, gps: 0 },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/gps-alerts'].GET!(new Request('https://x.test/api/gps-alerts'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      answered: 2100,
+      lines: [
+        { route: '10BO', directionId: 0, universal: false, stops: 114, of: 114, gps: 0 },
+        { route: '201', directionId: 1, universal: true, stops: 45, of: 41, gps: 1 },
+        { route: '201', directionId: 1, universal: false, stops: 42, of: 41, gps: 2 },
+        { route: '24MF', directionId: 1, universal: false, stops: 61, of: 61, gps: null },
+      ],
+    });
+    expect(binding.paths).toEqual(['/gps-alerts']);
+  });
+
+  it('una lista sin GPS de una ronda de hace más de 15 min (o sin ronda) sale vacía', () => {
+    const now = Date.parse('2026-12-10T01:30:00Z');
+    const raw = {
+      at: '2026-12-10T01:10:00Z',
+      network: NETWORK,
+      asked: 10,
+      failed: 0,
+      skipped: 0,
+      services: [{ service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 10, of: 10, gps: 0 }],
+    };
+    expect(readGpsAlerts(raw, now)).toEqual({ network: NETWORK, at: null, answered: 0, lines: [] });
+    expect(readGpsAlerts({ ...raw, at: '2026-12-10T01:20:00Z' }, now)?.lines).toHaveLength(1);
+    expect(readGpsAlerts({ ...raw, at: null }, now)?.lines).toEqual([]);
+    expect(readGpsAlerts({ network: NETWORK }, now)).toBeNull();
   });
 
   it('una cuenta de la flota vieja (el recolector dejó de rehacerla) sale sin líneas', () => {

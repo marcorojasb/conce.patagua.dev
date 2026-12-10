@@ -33,7 +33,7 @@ import type { ServiceDetour, ServiceNotice } from '@/data/service-notices';
 import { useClock } from '@/hooks/use-clock';
 import { flyMapTo } from '@/hooks/use-view-state';
 import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
-import { directionCode } from '@/lib/route-labels';
+import { directionCode, directionName } from '@/lib/route-labels';
 import {
   activeServiceNotices,
   directionDetour,
@@ -424,12 +424,6 @@ export function GpsDetourDetails({
       })}
     </div>
   );
-}
-
-/** «24F a Candelaria», el sentido desviado como junto a su insignia, o el código si no tiene destino. */
-function directionName(route: Route, directionId: 0 | 1): string {
-  const direction = route.directions?.find((d) => d.directionId === directionId);
-  return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
 }
 
 /**
