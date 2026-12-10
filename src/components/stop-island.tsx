@@ -12,6 +12,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import { touchFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
@@ -64,7 +65,8 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
 
   // El dato en vivo es de este paradero solo si App lo está consultando.
   const ours = !paused && live.stopCode != null && live.stopCode === liveStopCode(stop.id);
-  const view = ours ? liveView(live.state, now, live.loading) : null;
+  const correct = useAppMinutesCorrection(ours ? stop.id : null, services);
+  const view = ours ? liveView(live.state, now, live.loading, correct) : null;
   let state: StopIslandState;
   if (paused) state = 'paused';
   else if (!view || view.kind === 'loading') state = 'loading';
@@ -193,6 +195,7 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
             <span
               data-realtime={departure ? 'waiting' : untimed ? 'gps-distance' : gps ? 'gps' : 'estimate'}
               data-by-gps={departure ? undefined : byVisor ? 'timed' : untimed ? 'distance' : undefined}
+              data-corrected={arrival.corrected || undefined}
               className={cn('font-semibold tabular-nums', gps && !stale ? 'text-live' : 'text-foreground')}
             >
               {label}
@@ -201,8 +204,10 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
             {arrival.unlisted ? (
               <span className="sr-only"> (la app no la anuncia: según su GPS)</span>
+            ) : byVisor ? (
+              <span className="sr-only"> (según su GPS)</span>
             ) : (
-              byVisor && <span className="sr-only"> (según su GPS)</span>
+              arrival.corrected && <span className="sr-only"> (la de la app, corregida)</span>
             )}
           </span>
         );

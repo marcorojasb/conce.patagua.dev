@@ -18,6 +18,7 @@ import { StopRow } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import { formatAge, indexLiveServices, LIVE_CLOCK_TICK_MS, liveStopCode, liveView } from '@/realtime/live-arrivals';
 import { getMyLocation, setMyLocationFollow, subscribeMyLocation } from '@/lib/my-location';
@@ -184,7 +185,8 @@ function NearbyArrivals({ live, stopId }: { live: LiveArrivalsSnapshot; stopId: 
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
   const detoured = useStopDetouredDirections(stopId, ROUTES, now);
-  const view = liveView(live.state, now, live.loading);
+  const correct = useAppMinutesCorrection(stopId, services);
+  const view = liveView(live.state, now, live.loading, correct);
 
   if (view.kind === 'live' || view.kind === 'stale') {
     const stale = view.kind === 'stale';
