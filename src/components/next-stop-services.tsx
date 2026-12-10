@@ -95,15 +95,12 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
     content = (
       <>
         {services.length === 0 && (
-          <Notice className="mb-2">
-            Sin próximas pasadas en el horario publicado para estos recorridos. Si una línea no
-            publica horario, el visor no inventa una hora.
-          </Notice>
+          <Notice className="mb-2">Sin próximas pasadas en el horario.</Notice>
         )}
         {/* Con desviadas arriba no se dice «nada»: el horario sí trae pasadas, pero esas líneas hoy no paran aquí. */}
         {services.length > 0 && list.soon.length === 0 && list.detoured.length === 0 && (
           <p className="mb-1 text-detalle leading-snug text-muted-foreground">
-            Nada en los próximos {SOON_MINUTES} min según el horario.
+            Sin pasadas en los próximos {SOON_MINUTES} min.
           </p>
         )}
         {list.soon.length > 0 && (
@@ -148,7 +145,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
         <SectionLabel
           aside={clock ? <span title="Hora de Chile">{clock}</span> : undefined}
         >
-          Próximas pasadas · horario
+          Próximas pasadas
         </SectionLabel>
 
         {content}

@@ -8,6 +8,7 @@ import { ChevronRight } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { MicroPictogram } from '@/components/brand/pictogram';
 import { LineLabel, LineRow } from '@/components/line-row';
+import { OnMapMark } from '@/components/on-map-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow, type StopLine } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -177,19 +178,24 @@ export function RowsSection() {
           ],
           [
             '5. Tocarla',
-            'Una llegada con GPS que el mapa dibuja es un botón: el mapa va a esa micro, la dibuja destacada encima de las demás y abre su globo (en el teléfono la hoja baja a la mitad si tapaba el mapa). Las estimadas sin GPS y las del horario no se tocan: no hay una micro que mostrar.',
+            'Una llegada con GPS que el mapa dibuja es un botón y lleva la marca del mapa delante de su distancia, sin texto que lo explique: el mapa va a esa micro, la dibuja destacada encima de las demás y abre su globo (en el teléfono la hoja baja a la mitad si tapaba el mapa). Las estimadas sin GPS y las del horario no se tocan: no hay una micro que mostrar.',
           ],
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Llegadas en vivo · GPS (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
+        <Sample label="Llegadas en vivo (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; la marca del mapa, en las que el mapa dibuja; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
           <List lines>
             <LineRow
               code="24T"
               color="#9f2a24"
               destination="Los Fresnos"
               livery={['San', 'Remo']}
-              detail="a menos de 50 m por el recorrido · patente PRUE20"
+              detail={
+                <>
+                  <OnMapMark />
+                  <span>a menos de 50 m · patente PRUE20</span>
+                </>
+              }
               arrival={{ minutes: 0, live: true, byVisor: true }}
               timeNote="luego 8 y 15 min"
             />
@@ -199,7 +205,12 @@ export function RowsSection() {
               destination="Prat con Freire"
               livery={['Hualpencillo']}
               marks={<AccessSymbol />}
-              detail="a unos 1,2 km por el recorrido · patente PRUE21"
+              detail={
+                <>
+                  <OnMapMark />
+                  <span>a unos 1,2 km · patente PRUE21</span>
+                </>
+              }
               arrival={{ minutes: 4, live: true, byVisor: true }}
               timeNote="luego 26 min"
             />
@@ -239,7 +250,8 @@ export function RowsSection() {
               detail={
                 <>
                   <StatusChip tone="muted">no la anuncia la app</StatusChip>
-                  <span>a unos 3,8 km por el recorrido · patente PRUE50</span>
+                  <OnMapMark />
+                  <span>a unos 3,8 km · patente PRUE50</span>
                 </>
               }
               arrival={{ minutes: 11, live: true, byVisor: true }}
