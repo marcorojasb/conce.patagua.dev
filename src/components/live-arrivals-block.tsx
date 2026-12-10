@@ -472,10 +472,15 @@ export function ArrivalRow({
               en cabecera
             </StatusChip>
           )}
-          {/* La micro que el mapa dibuja: su fila lleva el mapa a ella. */}
-          {onShowOnMap && <OnMapMark />}
+          {/* La micro que el mapa dibuja lleva su marca dentro del primer dato. */}
+          {onShowOnMap && details.length === 0 && (
+            <span>
+              <OnMapMark />
+            </span>
+          )}
           {details.map((text, i) => (
             <span key={text} className="whitespace-nowrap">
+              {i === 0 && onShowOnMap && <OnMapMark />}
               {text}
               {i < details.length - 1 && ' ·'}
             </span>

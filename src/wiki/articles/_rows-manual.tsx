@@ -191,10 +191,9 @@ export function RowsSection() {
               destination="Los Fresnos"
               livery={['San', 'Remo']}
               detail={
-                <>
-                  <OnMapMark />
-                  <span>a menos de 50 m · patente PRUE20</span>
-                </>
+                <span>
+                  <OnMapMark />a menos de 50 m · patente PRUE20
+                </span>
               }
               arrival={{ minutes: 0, live: true, byVisor: true }}
               timeNote="luego 8 y 15 min"
@@ -206,10 +205,9 @@ export function RowsSection() {
               livery={['Hualpencillo']}
               marks={<AccessSymbol />}
               detail={
-                <>
-                  <OnMapMark />
-                  <span>a unos 1,2 km · patente PRUE21</span>
-                </>
+                <span>
+                  <OnMapMark />a unos 1,2 km · patente PRUE21
+                </span>
               }
               arrival={{ minutes: 4, live: true, byVisor: true }}
               timeNote="luego 26 min"
@@ -250,8 +248,9 @@ export function RowsSection() {
               detail={
                 <>
                   <StatusChip tone="muted">no la anuncia la app</StatusChip>
-                  <OnMapMark />
-                  <span>a unos 3,8 km · patente PRUE50</span>
+                  <span>
+                    <OnMapMark />a unos 3,8 km · patente PRUE50
+                  </span>
                 </>
               }
               arrival={{ minutes: 11, live: true, byVisor: true }}

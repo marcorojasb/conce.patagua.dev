@@ -51,7 +51,7 @@ function seen(fields: Partial<LiveArrival> = {}, gps: Partial<NonNullable<LiveAr
   });
 }
 
-function row(group: ArrivalGroup, compact = false, detour?: StopDetourKind) {
+function row(group: ArrivalGroup, compact = false, detour?: StopDetourKind, onShowOnMap?: () => void) {
   const services = indexLiveServices(ROUTES);
   return render(
     <List lines>
@@ -59,7 +59,7 @@ function row(group: ArrivalGroup, compact = false, detour?: StopDetourKind) {
         group={group}
         match={services.get(group.next.route)}
         detour={detour}
-        onShowOnMap={undefined}
+        onShowOnMap={onShowOnMap}
         now={NOW}
         fetchedAt={NOW}
         stale={false}
@@ -186,5 +186,21 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     expect(container.textContent).toContain('4 min');
     expect(container.textContent).not.toContain('~');
     expect(container.textContent).not.toContain('no la anuncia la app');
+  });
+
+  it('la que el mapa dibuja lleva la marca del mapa dentro de su primer dato; las demás, no', () => {
+    const gps = { alongM: 900, positionAt: NOW - 30_000, bearing: 90, timed: true };
+    const onMap = row({ next: arrival({ gps }), later: [] }, false, undefined, () => {});
+    const mark = onMap.querySelector('[data-on-map-mark]')!;
+    expect(mark.getAttribute('aria-label')).toBe('Ver en el mapa');
+    // Dentro del texto del dato, no como una pieza aparte del renglón: así no
+    // mueve la línea de base ni le quita ancho a lo que sigue a la hora.
+    expect(mark.parentElement!.textContent).toMatch(/^a unos 830 m/);
+    expect(onMap.querySelector('button')).not.toBeNull();
+    cleanup();
+    expect(row({ next: arrival({ gps }), later: [] }).querySelector('[data-on-map-mark]')).toBeNull();
+    cleanup();
+    // En Cerca de ti (compacta) no hay detalle: tampoco la marca.
+    expect(row({ next: arrival({ gps }), later: [] }, true, undefined, () => {}).querySelector('[data-on-map-mark]')).toBeNull();
   });
 });

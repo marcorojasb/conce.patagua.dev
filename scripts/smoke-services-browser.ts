@@ -5076,9 +5076,28 @@ function smallTargets(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Espera a que terminen las animaciones de entrada en curso: lo que abre con
+ * zoom mide menos mientras crece (el campo del buscador, 41,8 px y recién al
+ * final 44). Las que no terminan nunca, como un indicador que gira, no se
+ * esperan, y ninguna más de 2 s.
+ */
+function animationsDone(page: Page): Promise<void> {
+  return page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.playState === 'running' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    await Promise.race([
+      Promise.all(running.map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  });
+}
+
 step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (barra, buscador, fichas, planificador y capas)', async () => {
   const found: string[] = [];
   const check = async (page: Page, where: string) => {
+    await animationsDone(page);
     for (const target of await smallTargets(page)) found.push(`${where}: ${target}`);
   };
   await withSession({ mobile: true, url: '/' }, async ({ page }) => {
