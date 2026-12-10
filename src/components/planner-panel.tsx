@@ -335,11 +335,11 @@ function Parts({ parts }: { parts: readonly string[] }) {
 /**
  * La espera de un tramo y su dato: «~4 min» con «pasa cada ~8 min»; con
  * horario, «9 min» con «el tren de las 08:35»; en vivo, la micro anunciada.
- * De dónde sale cada una lo dice «Sobre estos datos».
+ * Sin medir, `main` es null. De dónde sale cada una lo dice «Sobre estos datos».
  */
-function waitText(leg: JourneyLeg): { main: string; note: string | null; live?: LiveWait } {
+function waitText(leg: JourneyLeg): { main: string | null; note: string | null; live?: LiveWait } {
   const { time } = leg;
-  if (time.waitS == null) return { main: 'sin medir', note: null };
+  if (time.waitS == null) return { main: null, note: null };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
   if (time.live) {
     const error = Math.max(1, Math.round(time.live.typicalErrorMin));
@@ -397,11 +397,15 @@ function todayText(leg: LegTime): string | null {
   return delta > 0 ? `hoy ~${minutes} min más por el taco` : `hoy ~${minutes} min menos que lo usual`;
 }
 
-/** «34–45 min · 49 paradas · 14,2 km»; sin minutos, «sin medición» en su lugar. */
-function rideText(trip: PlannedTrip, leg: LegTime | null): string {
+/** «34–45 min»: lo que tarda la micro o el tren, de un día normal a uno lento. */
+function rideMinutes(leg: LegTime): string {
+  return minutesRange(Math.max(1, Math.round(leg.rideS / 60)), Math.max(1, Math.round(leg.slowS / 60)));
+}
+
+/** «49 paradas · 14,2 km». */
+function rideText(trip: PlannedTrip): string {
   const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
-  const minutes = leg ? minutesRange(Math.max(1, Math.round(leg.rideS / 60)), Math.max(1, Math.round(leg.slowS / 60))) : 'sin medición';
-  return `${minutes} · ${stops} · ${formatKm(trip.km)}`;
+  return `${stops} · ${formatKm(trip.km)}`;
 }
 
 /** «o 304», «o 30M, 42U y 7 más». */
@@ -736,11 +740,12 @@ function JourneyControls({
 }
 
 /**
- * Pase de una forma de ir: el total arriba, el paso a paso (de A a B, con la
- * misma línea que la barra y el mapa: a pie punteado, la espera en gris y
- * cada micro en su color) y los pasajes. Cada micro o tren dice su espera y
- * lo que tarda (del GPS o del horario; nunca del programa, que no trae
- * tiempos fiables), y la subida, la próxima pasada con su fuente.
+ * Pase de una forma de ir: el paso a paso (de A a B, con los trazos de la
+ * barra y del mapa: puntos a pie, la espera en gris y cada micro en su
+ * color; a la derecha, lo que dura cada trecho), el total y los pasajes.
+ * Cada micro o tren dice su espera y lo que tarda (del GPS o del horario;
+ * nunca del programa, que no trae tiempos fiables), y la subida, la próxima
+ * pasada con su fuente.
  */
 function JourneyPass({
   id,
@@ -788,23 +793,13 @@ function JourneyPass({
     (firstTime?.source === 'gps' && firstTime.waitS != null && (next.programFrequency || first.also.length > 0));
   const steps = useMemo(() => journeySteps(journey), [journey]);
   const walks = steps.some((step) => step.kind === 'walk');
+  // Con otra hora, las puntas del paso a paso dicen cuándo se sale de A y cuándo se llega a B (de un día normal a uno lento).
+  const ends =
+    time && clock && mode !== 'now'
+      ? { leave: instantText(floorMinute(clock.leave)), arrive: clockRange(clock.arrive, clock.arriveSlow) }
+      : null;
   return (
     <div id={id} className="space-y-2 pb-3" data-planner-pass={journey.key}>
-      {time && (
-        <dl className="text-cuerpo leading-5">
-          <TotalRow time={time} />
-          {clock && mode !== 'now' && (
-            <>
-              <PassRow label="Sales de A">
-                <span data-planner-pass-leave>{instantText(floorMinute(clock.leave))}</span>
-              </PassRow>
-              <PassRow label="Llegas a B">
-                <span data-planner-pass-arrive>{clockRange(clock.arrive, clock.arriveSlow)}</span>
-              </PassRow>
-            </>
-          )}
-        </dl>
-      )}
       <ol className="border-y py-1" data-planner-steps>
         {steps.map((_, i) => (
           <JourneyStepItem
@@ -814,11 +809,14 @@ function JourneyPass({
             index={i}
             streets={streets}
             next={hideNext ? null : next.label}
+            ends={ends}
             onShowWalk={onShowWalk}
           />
         ))}
       </ol>
+      {/* Bajo la columna de minutos, lo que suman; y lo que se paga. */}
       <dl className="text-cuerpo leading-5">
+        {time && <TotalRow time={time} />}
         <FareRow journey={journey} fareKind={fareKind} phase={phase} />
       </dl>
       {walks && walkTrace.state === 'error' && <Notice tone="danger">{walkTrace.error}</Notice>}
@@ -937,33 +935,57 @@ function journeySteps(journey: Journey): JourneyStep[] {
   return steps;
 }
 
-/** El trecho de la línea del paso a paso: punteado a pie, gris la espera, la micro en su color (como la barra y el mapa). */
-function railLine(journey: Journey, step: JourneyStep | undefined): { className: string; style?: CSSProperties } | null {
+/** El carril del paso a paso: 4 px de ancho, al centro de su columna. */
+const LANE = 'absolute left-1/2 w-1 -translate-x-1/2';
+
+/**
+ * El trecho de línea de un paso, con los trazos de la barra de tiempo y del
+ * mapa: puntos a pie, gris la espera y la micro o el tren en el color de su
+ * insignia.
+ */
+function railLine(journey: Journey, step: JourneyStep | undefined): { dots: boolean; className: string; style?: CSSProperties } | null {
   if (!step) return null;
-  if (step.kind === 'walk') return { className: 'w-0 border-l-2 border-dotted border-muted-foreground' };
-  if (step.kind === 'wait') return { className: 'w-1 bg-muted-foreground/35' };
+  if (step.kind === 'walk') return { dots: true, className: 'walk-dots-y' };
+  if (step.kind === 'wait') return { dots: false, className: 'bg-muted-foreground/35' };
   if (step.kind === 'ride') {
     return {
-      className: 'w-1 bg-[var(--route)] dark:bg-[var(--route-dark)]',
+      dots: false,
+      className: 'bg-[var(--route)] dark:bg-[var(--route-dark)]',
       style: routeColorVars(journey.legs[step.leg].trip.route.color) as CSSProperties,
     };
   }
   return null;
 }
 
-/** La línea a la izquierda de un paso: entera en un trecho; en un nodo, la mitad de arriba y la de abajo con el punto encima. */
+/**
+ * La línea a la izquierda de un paso. En un trecho (caminar, esperar, ir
+ * arriba) ocupa todo el alto; la espera termina redonda 2 px antes de la
+ * micro, que empieza redonda: son dos piezas, como en la barra. En un nodo
+ * (A, subir, cambiar, bajar, B) va la mitad de arriba y la de abajo con su
+ * marca encima; los puntos de la caminata se detienen 2 px antes de la marca.
+ */
 function StepRail({ journey, steps, index }: { journey: Journey; steps: readonly JourneyStep[]; index: number }) {
   const step = steps[index];
   const own = railLine(journey, step);
-  if (own) return <span aria-hidden className={cn('absolute inset-y-0 left-1/2 -translate-x-1/2', own.className)} style={own.style} />;
+  if (own) {
+    const span = own.dots
+      ? 'inset-y-0.5'
+      : step.kind === 'wait'
+        ? 'bottom-px top-0 rounded-b-full'
+        : steps[index - 1]?.kind === 'wait'
+          ? 'bottom-0 top-px rounded-t-full'
+          : 'inset-y-0';
+    return <span aria-hidden className={cn(LANE, span, own.className)} style={own.style} />;
+  }
   const above = railLine(journey, steps[index - 1]);
   const below = railLine(journey, steps[index + 1]);
+  const end = step.kind === 'start' || step.kind === 'end';
   const route = 'leg' in step ? journey.legs[step.leg].trip.route : null;
   return (
     <>
-      {above && <span aria-hidden className={cn('absolute left-1/2 top-0 h-4 -translate-x-1/2', above.className)} style={above.style} />}
-      {below && <span aria-hidden className={cn('absolute bottom-0 left-1/2 top-4 -translate-x-1/2', below.className)} style={below.style} />}
-      {step.kind === 'start' || step.kind === 'end' ? (
+      {above && <span aria-hidden className={cn(LANE, 'top-0', above.dots ? (end ? 'h-1' : 'h-2') : 'h-4', above.className)} style={above.style} />}
+      {below && <span aria-hidden className={cn(LANE, 'bottom-0', below.dots ? (end ? 'top-7' : 'top-6') : 'top-4', below.className)} style={below.style} />}
+      {end ? (
         <span
           aria-hidden
           className={cn(
@@ -992,15 +1014,19 @@ function stopName(route: Route, name: string): string {
   return route.type === 'biotren' ? `la estación ${name}` : name;
 }
 
-/** «Camina 320 m · 5 min», por calles; sin los datos de calles, «Camina ~320 m · 5 min» (estimado). */
+/** «Camina 320 m», por calles; sin los datos de calles, «Camina ~320 m» (estimado). Sus minutos van en la columna de la derecha. */
 function walkStepText(meters: number, streets: boolean): string {
-  return `Camina ${streets ? '' : '~'}${walkMeters(meters)} · ${walkingMinutes(meters)} min`;
+  return `Camina ${streets ? '' : '~'}${walkMeters(meters)}`;
 }
 
+/** La columna de la derecha del paso a paso: lo que dura cada trecho (o la hora, en las puntas), alineado para sumarlo de una mirada. */
+const STEP_SIDE = 'shrink-0 whitespace-nowrap tabular-nums';
+
 /**
- * Un paso del pase, con su trecho de línea a la izquierda. `next`: la
- * próxima pasada por la primera subida (null si la espera ya dice cuál o
- * contradiría a la medida).
+ * Un paso del pase, con su trecho de línea a la izquierda y, a la derecha,
+ * lo que dura (caminar, esperar, ir arriba) o la hora (en A y en B, con
+ * «Salir a las» o «Llegar a las»). `next`: la próxima pasada por la primera
+ * subida (null si la espera ya dice cuál o contradiría a la medida).
  */
 function JourneyStepItem({
   journey,
@@ -1008,6 +1034,7 @@ function JourneyStepItem({
   index,
   streets,
   next,
+  ends,
   onShowWalk,
 }: {
   journey: Journey;
@@ -1015,33 +1042,47 @@ function JourneyStepItem({
   index: number;
   streets: boolean;
   next: string | null;
+  /** A qué hora se sale de A y se llega a B; null con «Ahora» o sin minutos. */
+  ends: { leave: string; arrive: string } | null;
   /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
   onShowWalk: (index: number) => void;
 }) {
   const step = steps[index];
   const detail = (text: ReactNode) => <span className="block text-detalle text-muted-foreground">{text}</span>;
+  /** Lo que se hace y, a la derecha, lo que dura. */
+  const row = (main: ReactNode, side: ReactNode = null) => (
+    <span className="flex items-baseline justify-between gap-3">
+      <span className="min-w-0">{main}</span>
+      {side != null && <span className={STEP_SIDE}>{side}</span>}
+    </span>
+  );
   let content: ReactNode;
   switch (step.kind) {
     case 'start':
-      content = <span className="font-medium">Desde A</span>;
+      content = row(<span className="font-medium">{ends ? 'Sales de A' : 'Desde A'}</span>, ends && <span data-planner-pass-leave>{ends.leave}</span>);
       break;
     case 'end':
-      content = <span className="font-medium">Llegas a B</span>;
+      content = row(<span className="font-medium">Llegas a B</span>, ends && <span data-planner-pass-arrive>{ends.arrive}</span>);
       break;
     case 'walk': {
       // El trecho N del pase es el N del mapa (journeyGeometry los cuenta igual).
       const walk = steps.slice(0, index).filter((candidate) => candidate.kind === 'walk').length;
       const text = walkStepText(step.meters, streets);
+      const minutes = `${walkingMinutes(step.meters)} min`;
+      // Toda la fila lleva el mapa al trecho: los metros a la izquierda y los minutos en su columna.
       content = (
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-sm text-left hover:underline focus-ring"
-          aria-label={`${text}: ver en el mapa`}
+          className="group flex w-full items-baseline justify-between gap-3 rounded-sm text-left focus-ring"
+          aria-label={`${text} · ${minutes}: ver en el mapa`}
           data-planner-walk-step={walk}
           onClick={() => onShowWalk(walk)}
         >
-          {text}
-          <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="inline-flex min-w-0 items-center gap-1 group-hover:underline">
+            {text}
+            <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          </span>
+          <span className={STEP_SIDE}>{minutes}</span>
         </button>
       );
       break;
@@ -1079,7 +1120,7 @@ function JourneyStepItem({
       const { main, note, live } = waitText(journey.legs[step.leg]);
       content = (
         <>
-          Espera {main}
+          {row('Espera', main ?? <span className="text-muted-foreground">sin medir</span>)}
           {/* La micro anunciada que se alcanza: en verde y con el símbolo de en vivo, como en la fila. */}
           {live && (
             <span className="flex items-center gap-1 text-detalle font-medium text-live" data-planner-pass-live>
@@ -1099,16 +1140,21 @@ function JourneyStepItem({
       const leg = journey.legs[step.leg];
       const { trip } = leg;
       const legTime = leg.measured ? leg.time : null;
+      // «sin medición» distingue a esta micro de las que sí traen minutos; si ninguna los trae, ya lo dice la fila de la opción.
+      const unmeasured = journey.legs.some((other) => other.measured && other.time) ? <span className="text-muted-foreground">sin medición</span> : null;
       const others = alsoLabel(leg.also);
       const slower = slowerLabel(leg.slower);
       const source = legTime ? rideSource(legTime) : null;
       content = (
         <>
-          <span className="inline-flex flex-wrap items-center gap-x-1.5">
-            <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />
-            <span>a {trip.destination}</span>
-          </span>
-          {detail(rideText(trip, legTime))}
+          {row(
+            <span className="inline-flex flex-wrap items-center gap-x-1.5">
+              <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />
+              <span>a {trip.destination}</span>
+            </span>,
+            legTime ? rideMinutes(legTime) : unmeasured,
+          )}
+          {detail(rideText(trip))}
           {source && detail(source)}
           {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
           {others && detail(others)}
@@ -1249,7 +1295,7 @@ function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; c
   );
 }
 
-/** «48–58 min»: lo que suma va en los pasos de abajo (a pie, espera, trayecto). */
+/** «48–58 min»: lo que suman los pasos de arriba (a pie, espera, trayecto), de un día normal a uno lento. */
 function TotalRow({ time }: { time: TripTime }) {
   return (
     <PassRow label="Total" icon={<Timer />}>

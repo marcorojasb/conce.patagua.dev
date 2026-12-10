@@ -1,12 +1,15 @@
 // Leyenda del mapa: qué significa cada símbolo y las líneas que hay en el mapa
 // (trazo, código y nombre, como la leyenda de siempre). Todo se dibuja con
 // map-swatches.tsx, el mismo código (o el mismo HTML de los pines) que pinta
-// el mapa: la muestra es el símbolo. Cada fila nombra su símbolo y nada más,
-// sin paréntesis ni aclaraciones. Las micros van primero (la del modo activo
-// de "Micros en el mapa", de cerca y de lejos). Después, las claves de cada capa
-// temática mientras está encendida (la última prendida arriba), y al final
-// los símbolos de siempre y las líneas, tras su propio botón, plegado (en
-// escritorio ya están en la barra).
+// el mapa: la muestra es el símbolo, directo sobre la ficha y centrada en una
+// columna pareja. Cada fila nombra su símbolo y nada más, sin paréntesis ni
+// aclaraciones. Una capa que ordena de bien a mal (velocidad, Tráfico,
+// distancia al paradero) no gasta una fila por nivel: va en una sola regla
+// con sus cortes debajo (`ScaleRamp`). Las micros van primero (la del modo
+// activo de "Micros en el mapa", de cerca y de lejos). Después, las claves de
+// cada capa temática mientras está encendida (la última prendida arriba), y
+// al final los símbolos de siempre y las líneas, tras su propio botón,
+// plegado (en escritorio ya están en la barra).
 //
 // Abierta de entrada solo en escritorio ancho (≥ 1024 px) y compacta (~180 px
 // de alto): abierta con todo tapaba el doble de mapa que la del original y,
@@ -17,12 +20,14 @@ import { ChevronDown } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { ElectricSymbol } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
+import { ScaleRamp, type ScaleStep } from '@/components/ui/scale-ramp';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
 import {
+  BareSwatches,
   CircleMarkerSwatch,
   LineSwatch,
   PinSwatch,
@@ -43,7 +48,7 @@ import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import type { SchoolKind } from '@/data/schools.generated';
 import { categorize } from '@/hooks/use-air-quality';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
+import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { tacoView } from '@/lib/anomalies';
 import { chileClock } from '@/lib/chile-time';
 import {
@@ -93,20 +98,27 @@ const AIR_SAMPLES: Array<[number, string]> = [
   [130, '110 a 169'],
   [200, '170 o más'],
 ];
-/** Niveles de la capa Tráfico, de más lento a menos (a flujo normal no se pinta). */
-const TRAFFIC_ROWS: Array<[TrafficLevel, string]> = [
-  ['jammed', 'Muy lento o detenido'],
-  ['slow', 'Lento'],
-  ['slower', 'Algo más lento que lo normal'],
-  ['closed', 'Calle cortada'],
+/**
+ * Niveles de la capa Tráfico, de más lento a menos (a flujo normal no se
+ * pinta): el nombre completo y el corto que va bajo su paso en la regla.
+ */
+const TRAFFIC_STEPS: Array<[Exclude<TrafficLevel, 'closed'>, string, string]> = [
+  ['jammed', 'Muy lento o detenido', 'Muy lento'],
+  ['slow', 'Lento', 'Lento'],
+  ['slower', 'Algo más lento que lo normal', 'Algo lento'],
 ];
 /** Muestra de micro de 24 px: la estimada queda de Ø18 (en el mapa, Ø20 a zoom 13). */
 const VEHICLE_SWATCH_PX = 24;
+/** Ancho de toda muestra de línea de la leyenda: 24 px de trazo, lo que necesitan dos guiones del más largo. */
+const LINE_SWATCH_PX = 32;
+
+/** «200 m», «1 km»: un corte de la escala de distancia. */
+const cutMeters = (meters: number) => (meters < 1000 ? `${meters} m` : `${meters / 1000} km`);
 
 /** Pin A del planificador, como en el mapa (mismo token --origin). */
 function PlannerPinSwatch() {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden className="size-5 shrink-0 rounded-md bg-map-land">
+    <svg viewBox="0 0 20 20" aria-hidden className="size-5 shrink-0">
       <circle cx="10" cy="10" r="7" fill="hsl(var(--origin))" stroke="hsl(var(--background))" strokeWidth="2" />
       <text
         x="10"
@@ -137,8 +149,23 @@ function Row({
   );
 }
 
-function GroupTitle({ children }: { children: ReactNode }) {
-  return <li className="pb-1 pt-2 text-nota font-semibold text-foreground">{children}</li>;
+/** Título de un grupo, con una línea fina que lo separa del anterior; `aside`, la unidad de su escala («km/h»). */
+function GroupTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <li className="flex items-baseline justify-between gap-2 pb-1 pt-2 text-nota font-semibold text-foreground [&:not(:first-child)]:mt-1.5 [&:not(:first-child)]:border-t">
+      <span className="min-w-0">{children}</span>
+      {aside && <span className="shrink-0 font-normal text-muted-foreground">{aside}</span>}
+    </li>
+  );
+}
+
+/** Una escala en una regla (`ScaleRamp`), a todo el ancho de la leyenda. */
+function ScaleRow(props: Parameters<typeof ScaleRamp>[0]) {
+  return (
+    <li className="pb-1 pt-0.5">
+      <ScaleRamp {...props} />
+    </li>
+  );
 }
 
 /** Cuándo cerró la medición que está en el mapa, o que no hay tramos medidos. */
@@ -154,20 +181,17 @@ function speedsNote(snapshot: SpeedsSnapshot | null): string | null {
 
 function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
   const note = speedsNote(useSpeedsSnapshot());
+  // En el orden del eje: de la más lenta (el paso más oscuro) a la más rápida, con los km/h de cada corte debajo.
+  const steps: ScaleStep[] = [...SPEED_LEVELS]
+    .reverse()
+    .map((level) => ({ color: SPEED_COLOR[theme][level], name: SPEED_LEVEL_LABEL[level], symbol: `speed-${level}` }));
+  const cuts = [null, ...[...SPEED_BREAKS].reverse().map(String), null];
   return (
     <>
-      <GroupTitle>{title}</GroupTitle>
-      {SPEED_LEVELS.map((level) => (
-        <Row
-          key={level}
-          swatch={<LineSwatch color={SPEED_COLOR[theme][level]} weight={4} height={10} cap="round" casing={false} />}
-          data-legend-symbol={`speed-${level}`}
-        >
-          {SPEED_LEVEL_LABEL[level]}
-        </Row>
-      ))}
+      <GroupTitle aside="km/h">{title}</GroupTitle>
+      <ScaleRow steps={steps} cuts={cuts} />
       <Row
-        swatch={<LineSwatch color={SPEED_COLOR[theme][2]} weight={4} width={30} height={10} cap="round" casing={false} dash="4 10" />}
+        swatch={<LineSwatch color={SPEED_COLOR[theme][2]} weight={4} width={LINE_SWATCH_PX} height={10} cap="round" casing={false} dash="4 10" />}
         data-legend-symbol="speed-lone"
       >
         Medido por una sola micro
@@ -189,13 +213,13 @@ function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; t
     <>
       <GroupTitle>Desvíos</GroupTitle>
       <Row
-        swatch={<LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={32} height={10} />}
+        swatch={<LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={LINE_SWATCH_PX} height={10} />}
         data-legend-symbol="detour-skipped"
       >
         Recorrido por donde no están pasando
       </Row>
       {drawings.some((d) => d.streets.length > 0) && (
-        <Row swatch={<LineSwatch color={colors.stale} weight={street.weight} width={32} height={10} />} data-legend-symbol="detour-street">
+        <Row swatch={<LineSwatch color={colors.stale} weight={street.weight} width={LINE_SWATCH_PX} height={10} />} data-legend-symbol="detour-street">
           Por dónde van
         </Row>
       )}
@@ -229,7 +253,7 @@ function TacoRows({ theme }: { theme: Theme }) {
     <>
       <GroupTitle>Tacos</GroupTitle>
       <Row
-        swatch={<LineSwatch color={SEVERITY_COLOR[theme][4]} weight={TACO_STYLE.weight} width={32} height={12} />}
+        swatch={<LineSwatch color={SEVERITY_COLOR[theme][4]} weight={TACO_STYLE.weight} width={LINE_SWATCH_PX} height={12} />}
         data-legend-symbol="taco"
       >
         Fuera de lo común
@@ -337,15 +361,17 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
   traffic: ({ theme, title }) => (
     <>
       <GroupTitle>{title}</GroupTitle>
-      {TRAFFIC_ROWS.map(([level, text]) => (
-        <Row
-          key={level}
-          swatch={<LineSwatch color={TRAFFIC_COLOR[theme][level]} dash={level === 'closed' ? '3 2' : undefined} weight={3} casing={false} />}
-          data-legend-symbol={`traffic-${level}`}
-        >
-          {text}
-        </Row>
-      ))}
+      <ScaleRow
+        steps={TRAFFIC_STEPS.map(([level, name]) => ({ color: TRAFFIC_COLOR[theme][level], name, symbol: `traffic-${level}` }))}
+        captions={TRAFFIC_STEPS.map(([, , short]) => short)}
+      />
+      {/* No es un paso de la escala: es un estado, a trazos y en gris. */}
+      <Row
+        swatch={<LineSwatch color={TRAFFIC_COLOR[theme].closed} dash="3 2" weight={3} width={LINE_SWATCH_PX} casing={false} />}
+        data-legend-symbol="traffic-closed"
+      >
+        Calle cortada
+      </Row>
     </>
   ),
   airQuality: ({ title }) => (
@@ -366,27 +392,21 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
     </>
   ),
   coverage: ({ layers, theme, title }) => {
-    const bins =
-      layers.coverageThreshold === 'underserved' ? COVERAGE_BINS.filter((b) => b.min >= UNDERSERVED_MIN_M) : COVERAGE_BINS;
+    const underserved = layers.coverageThreshold === 'underserved';
+    const bins = underserved ? COVERAGE_BINS.filter((b) => b.min >= UNDERSERVED_MIN_M) : COVERAGE_BINS;
     return (
       <>
         <GroupTitle>{title}</GroupTitle>
-        {bins.map((bin) => (
-          <Row
-            key={bin.label}
-            swatch={
-              <span
-                aria-hidden
-                className="h-3 w-5 shrink-0 rounded-sm"
-                // El color mezclado con la tierra, como se ve en el mapa.
-                style={{ background: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY) }}
-              />
-            }
-            data-legend-symbol={`coverage-${bin.level}`}
-          >
-            {bin.label}
-          </Row>
-        ))}
+        <ScaleRow
+          steps={bins.map((bin) => ({
+            // El color mezclado con la tierra, como se ve en el mapa.
+            color: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY),
+            name: bin.label,
+            symbol: `coverage-${bin.level}`,
+          }))}
+          // De más cerca a más lejos; con «mal servidas» la regla parte en su umbral, rotulado en la punta.
+          cuts={[underserved ? cutMeters(bins[0].min) : null, ...bins.slice(0, -1).map((bin) => cutMeters(bin.max)), null]}
+        />
       </>
     );
   },
@@ -410,7 +430,7 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
       {CYCLEWAY_KINDS.map((kind) => (
         <Row
           key={kind.label}
-          swatch={<LineSwatch color={MAP_THEME[theme].cycleway} dash={kind.dash} weight={kind.weight} casing={false} />}
+          swatch={<LineSwatch color={MAP_THEME[theme].cycleway} dash={kind.dash} weight={kind.weight} width={LINE_SWATCH_PX} casing={false} />}
         >
           {kind.label}
         </Row>
@@ -547,6 +567,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
         <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} />
       </button>
       {open && (
+        <BareSwatches>
         <ul className="thin-scroll max-h-[40vh] overflow-y-auto rounded-b-lg border-t px-3 py-1.5">
           {micros === 'schedule' && (
             <VehicleRow kind="estimate">{VEHICLE_STYLE.estimate.label}</VehicleRow>
@@ -579,7 +600,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           {tacos.length > 0 && <TacoRows theme={theme} />}
           <LayerKeys order={keyOrder} layers={layers} theme={theme} />
           {(keyOrder.length > 0 || detours.length > 0 || tacos.length > 0) && <GroupTitle>Recorridos y paraderos</GroupTitle>}
-          {routes.length === 0 && <Row swatch={<LineSwatch />}>Recorrido</Row>}
+          {routes.length === 0 && <Row swatch={<LineSwatch width={LINE_SWATCH_PX} />}>Recorrido</Row>}
           <Row swatch={<StopSwatch color={top && displayRouteColor(top.color, theme)} />} data-legend-symbol="stop">
             Paradero
           </Row>
@@ -610,7 +631,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                   weight={CORRIDOR_LINE.weight}
                   cap="butt"
                   casing={false}
-                  width={32}
+                  width={LINE_SWATCH_PX}
                 />
               }
               data-legend-symbol="corridor"
@@ -627,7 +648,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                   weight={RURAL_LINE.weight}
                   cap="round"
                   casing={false}
-                  width={32}
+                  width={LINE_SWATCH_PX}
                 />
               }
               data-legend-symbol="rural"
@@ -646,7 +667,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                     weight={FUTURE_LINE.weight}
                     cap="butt"
                     casing={false}
-                    width={32}
+                    width={LINE_SWATCH_PX}
                   />
                 }
                 data-legend-symbol={`future-${mode}`}
@@ -667,6 +688,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {routes.length > 0 && <LineRows routes={routes} />}
         </ul>
+        </BareSwatches>
       )}
     </section>
   );
