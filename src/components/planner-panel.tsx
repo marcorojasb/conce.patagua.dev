@@ -341,7 +341,10 @@ function waitText(leg: JourneyLeg): { main: string; note: string | null; live?: 
   const { time } = leg;
   if (time.waitS == null) return { main: 'sin medir', note: null };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
-  if (time.live) return { main: `${minutes} min`, note: null, live: time.live };
+  if (time.live) {
+    const error = Math.max(1, Math.round(time.live.typicalErrorMin));
+    return { main: `${minutes} min`, note: `suele errar ±${error} min`, live: time.live };
+  }
   if (time.source === 'horario') {
     const at = time.departure != null ? clockLabel(time.departure) : null;
     if (time.schedule === 'operador') return { main: `${minutes} min`, note: at ? `la salida de las ${at}` : 'hasta la próxima salida' };

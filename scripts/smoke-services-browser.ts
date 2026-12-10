@@ -3092,6 +3092,31 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
   ),
 );
 
+step('N21b planificador en vivo: con la medición del error de la app, los minutos de la micro anunciada se corrigen', () =>
+  withSession(
+    { url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989', travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures' },
+    async ({ page }) => {
+      const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+      const rows = planner.locator('[data-planner-journey]');
+      await visible(rows.first(), 'options from Plaza Perú to the north');
+      // La 30Q que la app anuncia a 4 min: a esa hora y plazo, en Arturo Prat la app es optimista (src/realtime/app-error.fixtures.ts).
+      const liveRow = rows.filter({ has: page.locator(DATA.plannerLive) }).first();
+      await visible(liveRow, 'an option waiting for the announced bus');
+      const label = await liveRow.locator(DATA.plannerLive).innerText();
+      const minutes = Number(/la 30Q pasa en (\d+) min/.exec(label)?.[1] ?? NaN);
+      if (!(minutes >= 6)) fail(`The announced 4 min were not corrected with the measured error: ${label}`);
+      await liveRow.locator('button').first().click();
+      const passLive = planner.locator(DATA.plannerPassLive).first();
+      await visible(passLive, 'the pass says the bus is announced live');
+      // El minuto puede cambiar entre la fila y el pase (se rehace cada minuto).
+      const inPass = Number(/La 30Q pasa en (\d+) min, en vivo/.exec((await passLive.textContent()) ?? '')?.[1] ?? NaN);
+      if (!(inPass >= minutes - 1 && inPass <= minutes)) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      const wait = passLive.locator('xpath=..');
+      if (!/suele errar ±1 min/.test(await wait.innerText())) fail(`The pass should give the corrected minutes' error: ${await wait.innerText()}`);
+    },
+  ),
+);
+
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
   withSession({ mobile: true, welcome: true, url: '/' }, async ({ page }) => {
     await visible(page.getByRole('button', { name: /Buscar recorrido|Buscar/ }).first(), 'welcome / search');
