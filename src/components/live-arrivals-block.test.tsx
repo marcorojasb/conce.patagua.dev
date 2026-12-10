@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ArrivalRow } from './live-arrivals-block';
+import { ArrivalRow, stopDetourOf } from './live-arrivals-block';
 import { List } from '@/components/ui/list';
 import { ROUTES } from '@/data/routes';
+import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import { indexLiveServices, type ArrivalGroup, type LiveArrival } from '@/realtime/live-arrivals';
 
 afterEach(cleanup);
@@ -50,13 +51,14 @@ function seen(fields: Partial<LiveArrival> = {}, gps: Partial<NonNullable<LiveAr
   });
 }
 
-function row(group: ArrivalGroup, compact = false) {
+function row(group: ArrivalGroup, compact = false, detour?: StopDetourKind) {
   const services = indexLiveServices(ROUTES);
   return render(
     <List lines>
       <ArrivalRow
         group={group}
         match={services.get(group.next.route)}
+        detour={detour}
         onShowOnMap={undefined}
         now={NOW}
         fetchedAt={NOW}
@@ -66,6 +68,38 @@ function row(group: ArrivalGroup, compact = false) {
     </List>,
   ).container;
 }
+
+describe('ArrivalRow de una línea que no pasa por el paradero', () => {
+  it('la fuente la anuncia igual: la fila lo dice primero, con el motivo corto', () => {
+    const bypass = row({ next: arrival({ realtime: false }), later: [] }, false, 'bypass').querySelector('[data-realtime]')!;
+    expect(bypass.getAttribute('data-detoured')).toBe('bypass');
+    expect(bypass.querySelector('[data-row-below]')!.textContent).toMatch(/^va por otra calleestimado, sin GPS/);
+    cleanup();
+    const gps = row({ next: arrival(), later: [] }, false, 'gps').querySelector('[data-realtime]')!;
+    expect(gps.getAttribute('data-detoured')).toBe('gps');
+    expect(gps.textContent).toContain('desviada hoy');
+    cleanup();
+    const plain = row({ next: arrival(), later: [] }).querySelector('[data-realtime]')!;
+    expect(plain.hasAttribute('data-detoured')).toBe(false);
+    expect(plain.textContent).not.toMatch(/desviada|otra calle/);
+  });
+
+  it('en Cerca de ti, más corto y junto a su hora', () => {
+    const el = row({ next: arrival(), later: [] }, true, 'bypass').querySelector('[data-realtime]')!;
+    expect(el.textContent).toContain('otra calle');
+    expect(el.textContent).not.toContain('va por otra calle');
+    expect(el.querySelector('[data-row-below]')).toBeNull();
+  });
+
+  it('busca la línea y el sentido de la fila entre las que no pasan', () => {
+    const match = indexLiveServices(ROUTES).get('201I')!;
+    const key = `${match.route.id}#${match.direction.directionId}`;
+    expect(stopDetourOf(new Map([[key, 'bypass']]), match)).toBe('bypass');
+    expect(stopDetourOf(new Map([[`${match.route.id}#${1 - match.direction.directionId}`, 'bypass']]), match)).toBeUndefined();
+    expect(stopDetourOf(undefined, match)).toBeUndefined();
+    expect(stopDetourOf(new Map([[key, 'gps']]), undefined)).toBeUndefined();
+  });
+});
 
 describe('ArrivalRow con una micro que solo ve el GPS', () => {
   it('dice que la app no la anuncia, su distancia y los minutos que estima el visor, en verde', () => {

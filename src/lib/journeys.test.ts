@@ -362,6 +362,46 @@ describe('con «Ahora», lo de hoy', () => {
     // Sin «Ahora», el desvío de hoy no cuenta.
     expect(plan(base).journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H0');
   });
+
+  it('un sentido con dos desvíos (o un desvío y un aviso) se salta los paraderos de los dos', () => {
+    const both = plan({
+      ...base,
+      live: {
+        speeds: null,
+        detours: [
+          { route: '96X', directionId: 0, stops: ['H0'] },
+          { route: '96X', directionId: 0, stops: ['H1'] },
+        ],
+      },
+    });
+    expect(both.journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H2');
+  });
+});
+
+describe('paraderos por donde las micros van por otra calle', () => {
+  const east = eastStops('K', [0, 1, 2, 3, 4, 5]);
+  const r97 = route('97X', east);
+  const times = travel({ '97X#0': { stops: east } });
+  const base = { origin: at(east[0]), destination: at(east[4]), routes: [r97], travel: times };
+
+  it('no sube ni baja ahí a ninguna hora; si no queda cómo, la nombra una vez', () => {
+    const bypassed = [{ route: '97X', directionId: 0 as const, stops: ['K0', 'K4'] }];
+    // Sin «Ahora» también: no es un desvío de hoy.
+    const [journey] = plan({ ...base, bypassed }).journeys;
+    expect(journey.legs[0].trip.board.id).toBe('gtfs-stop-K1');
+    expect(journey.legs[0].trip.alight.id).not.toBe('gtfs-stop-K4');
+    const all = [{ route: '97X', directionId: 0 as const, stops: ['K0', 'K1', 'K2'] }];
+    const none = plan({ ...base, bypassed: all });
+    expect(none.journeys).toHaveLength(0);
+    expect(none.bypassing.map((r) => r.code)).toEqual(['97X']);
+    expect(none.skipping).toEqual([]);
+    // Con «Ahora» y además un desvío de hoy en el mismo paradero, se dice como de otra calle y no dos veces.
+    const live = plan({ ...base, bypassed: all, live: { speeds: null, detours: [{ route: '97X', directionId: 0, stops: ['K0'] }] } });
+    expect(live.bypassing.map((r) => r.code)).toEqual(['97X']);
+    expect(live.skipping).toEqual([]);
+    // Otro sentido u otra línea no cuentan.
+    expect(plan({ ...base, bypassed: [{ route: '97X', directionId: 1, stops: ['K0'] }] }).journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-K0');
+  });
 });
 
 describe('los viajes de referencia, con los tiempos de ejemplo', () => {

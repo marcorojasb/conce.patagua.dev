@@ -163,6 +163,12 @@ export default function ComoCalculaElPlanificador() {
           Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
           se mira a la hora en que se sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
         </p>
+        <p>
+          <strong>Paraderos por donde no pasa.</strong> Tampoco se sube ni se baja donde el GPS ve, desde hace días, que las
+          micros de esa línea van por otra calle: el recorrido oficial dice que pasan, pero no pasan (la ficha del paradero lo
+          avisa, con cuántas micros y en cuántos días). Vale a cualquier hora, no solo con «Ahora», y se quita solo cuando vuelven
+          a pasar. Si una que iría de A a B sin cambiar queda fuera por eso, el panel lo dice.
+        </p>
       </Section>
 
       <Section title="Trenes y la 201, con horario">
@@ -280,7 +286,8 @@ export default function ComoCalculaElPlanificador() {
       <Section title="Privacidad">
         <p>
           El planificador corre en tu navegador. Para armar el viaje le pide al servidor del visor los minutos medidos (los
-          mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS y, con «Ahora», las llegadas
+          mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS, los paraderos por donde las
+          micros van por otra calle y, con «Ahora», las llegadas
           de hasta tres paraderos de subida, con solo su código. A y B no salen a ningún servicio para eso; quedan en el enlace
           de la página, para que puedas compartirlo. Lo que escribes para buscarlos, la hora elegida, el orden y el tipo de
           pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando y el de la caminata por calles en el mapa sí mandan A y B (y

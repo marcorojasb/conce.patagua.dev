@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
 import {
   readAnomalies,
+  readBypassedStops,
   readDetours,
   readFleet,
   readGpsAlerts,
@@ -504,6 +505,98 @@ describe('worker/velocidad', () => {
     expect(readAnomalies({ ...raw, at: null }, now)?.at).toBeNull();
     expect(readAnomalies({ ...raw, v: 2 }, now)).toBeNull();
     expect(readAnomalies({ v: 1, network: NETWORK }, now)).toBeNull();
+  });
+
+  it('sirve los paraderos por donde las micros van por otra calle: línea, sentido, paradero y cuántos días y micros, con una hora de caché', async () => {
+    const at = new Date().toISOString();
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const before = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const binding = collector({
+      '/bypass': {
+        network: NETWORK,
+        at,
+        date: '2026-12-12',
+        days: [before, yesterday],
+        pending: 0,
+        lines: [
+          {
+            route: '401',
+            directionId: 1,
+            service: '401R:R',
+            stops: ['1566281', '42315', '35223'],
+            evidence: [
+              [2, 2, 37, 0, yesterday],
+              [2, 2, 37, 0, yesterday],
+              [2, 3, 30, 2, yesterday],
+            ],
+            extra: 'x',
+          },
+          // La 201 AU va aparte en la fuente: el mismo sentido del visor, junto con la 201 (sin repetir el paradero: el de más micros).
+          { route: '201', directionId: 0, service: '201I:I', stops: ['20306', '20307'], evidence: [[2, 2, 5, 0, yesterday], [2, 2, 4, 0, yesterday]] },
+          { route: '201', directionId: 0, service: '201AUI:I', stops: ['20307', '20308'], evidence: [[2, 2, 6, 1, yesterday], [3, 3, 3, 0, yesterday]] },
+          // Mal formados: fuera el paradero (evidencia que no calza, más días de los mirados, sin micros, día raro) o la línea entera.
+          {
+            route: '72ZK',
+            directionId: 1,
+            service: '72K:R',
+            stops: ['90003', '90004', '90005', '90006', 'x y'],
+            evidence: [[3, 2, 5, 0, yesterday], [2, 2, 0, 0, yesterday], [2, 2, 5, 0, 'ayer'], [2, 2, 5], [2, 2, 5, 0, yesterday]],
+          },
+          { route: '14zu', directionId: 0, service: '14Z:I', stops: ['49281'], evidence: [[2, 2, 13, 0, yesterday]] },
+          { route: '14ZU', directionId: 2, service: '14Z:I', stops: ['49281'], evidence: [[2, 2, 13, 0, yesterday]] },
+          { route: '14ZU', directionId: 0, service: '14Z:I', stops: ['49281'], evidence: [] },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/bypassed-stops'].GET!(new Request('https://x.test/api/bypassed-stops'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      days: [before, yesterday],
+      lines: [
+        {
+          route: '401',
+          directionId: 1,
+          stops: [
+            { stop: '1566281', days: 2, of: 2, micros: 37, passed: 0, last: yesterday },
+            { stop: '42315', days: 2, of: 2, micros: 37, passed: 0, last: yesterday },
+            { stop: '35223', days: 2, of: 3, micros: 30, passed: 2, last: yesterday },
+          ],
+        },
+        {
+          route: '201',
+          directionId: 0,
+          stops: [
+            { stop: '20306', days: 2, of: 2, micros: 5, passed: 0, last: yesterday },
+            { stop: '20307', days: 2, of: 2, micros: 6, passed: 1, last: yesterday },
+            { stop: '20308', days: 3, of: 3, micros: 3, passed: 0, last: yesterday },
+          ],
+        },
+      ],
+    });
+    expect(binding.paths).toEqual(['/bypass']);
+  });
+
+  it('una lista de paraderos por donde no pasan sin días recientes (o sin lista) sale vacía', () => {
+    const now = Date.parse('2026-12-20T15:00:00Z');
+    const raw = {
+      network: NETWORK,
+      at: '2026-12-20T05:30:00Z',
+      date: '2026-12-20',
+      days: ['2026-12-18', '2026-12-19'],
+      pending: 0,
+      lines: [{ route: '401', directionId: 1, service: '401R:R', stops: ['42315'], evidence: [[2, 2, 9, 0, '2026-12-19']] }],
+    };
+    expect(readBypassedStops(raw, now)?.lines).toHaveLength(1);
+    // El recolector falla y guarda la lista de antes con la hora nueva: manda el último día mirado.
+    const old = { ...raw, days: ['2026-12-14', '2026-12-15'] };
+    expect(readBypassedStops(old, now)).toEqual({ network: NETWORK, at: null, days: [], lines: [] });
+    expect(readBypassedStops({ ...raw, at: new Date(0).toISOString() }, now)?.lines).toEqual([]);
+    expect(readBypassedStops({ ...raw, days: [] }, now)?.lines).toEqual([]);
+    expect(readBypassedStops({ network: NETWORK, at: raw.at }, now)).toBeNull();
+    expect(readBypassedStops({ ...raw, network: 'red' }, now)).toBeNull();
   });
 
   it('una cuenta de la flota vieja (el recolector dejó de rehacerla) sale sin líneas', () => {

@@ -30,6 +30,10 @@
 //   el GPS ve que esa línea se está saltando hoy (/api/detours) o que un aviso
 //   de desvío vigente dice que no pasa. Las que irían
 //   directo pero se saltan el paradero se dicen.
+// - A cualquier hora (`bypassed`): no se sube ni se baja en un paradero por
+//   donde las micros de esa línea van por otra calle desde hace días
+//   (/api/bypassed-stops): el recorrido oficial ya no calza con la calle. Las
+//   que irían directo pero no pasan por ese paradero también se dicen.
 //
 // Todo corre en el navegador: A y B no salen a ningún servicio.
 
@@ -164,13 +168,15 @@ export interface JourneyPlan {
   notRunning: Route[];
   /** Con «Ahora»: las que van de A a B sin cambiar pero hoy se saltan ese paradero, según el GPS (y no salen en ninguna opción). */
   skipping: Route[];
+  /** Las que van de A a B sin cambiar pero no pasan por ese paradero porque sus micros van por otra calle (y no salen en ninguna opción). */
+  bypassing: Route[];
   /** true si los metros a pie son por calles. */
   streets: boolean;
   /** Alguna opción tiene minutos. */
   timed: boolean;
 }
 
-/** Paraderos por donde un sentido de una línea hoy no pasa (como los manda /api/detours). */
+/** Paraderos por donde un sentido de una línea no pasa (como los mandan /api/detours y /api/bypassed-stops). */
 export interface SkippedStops {
   /** Código de la línea («14ZU»). */
   route: string;
@@ -195,6 +201,8 @@ export interface JourneyQuery {
   travel: TravelTimes | null;
   now: Date;
   live?: JourneyLive | null;
+  /** Paraderos por donde una línea no pasa porque sus micros van por otra calle desde hace días: valen a cualquier hora. */
+  bypassed?: readonly SkippedStops[];
 }
 
 interface Pattern {
@@ -628,10 +636,21 @@ function metersOf(pattern: Pattern): Float64Array {
 
 const stopCode = (stopId: string) => stopId.replace(/^gtfs-stop-/, '');
 
-/** Por sentido, los paraderos que se está saltando hoy según el GPS; null si ninguno. */
-function detourSkips(patterns: readonly Pattern[], detours: readonly SkippedStops[]): (Uint8Array | null)[] {
+/** Por sentido («código#sentido»), todos los paraderos saltados de la lista: un sentido puede venir más de una vez (dos desvíos, un aviso y el GPS). */
+function skippedByKey(detours: readonly SkippedStops[]): Map<string, Set<string>> {
   const byKey = new Map<string, Set<string>>();
-  for (const item of detours) byKey.set(`${item.route}#${item.directionId}`, new Set(item.stops));
+  for (const item of detours) {
+    const key = `${item.route}#${item.directionId}`;
+    const stops = byKey.get(key);
+    if (stops) for (const stop of item.stops) stops.add(stop);
+    else byKey.set(key, new Set(item.stops));
+  }
+  return byKey;
+}
+
+/** Por sentido, los paraderos donde no se sube ni se baja (desvíos de hoy y otra calle); null si ninguno. */
+function detourSkips(patterns: readonly Pattern[], detours: readonly SkippedStops[]): (Uint8Array | null)[] {
+  const byKey = skippedByKey(detours);
   return patterns.map((pattern) => {
     const skipped = pattern.travelKey ? byKey.get(pattern.travelKey) : undefined;
     if (!skipped) return null;
@@ -655,7 +674,7 @@ class Search {
   readonly runs: (Uint8Array | null)[];
   /** Paraderos con algún sentido que empieza o termina de correr dentro de la búsqueda. */
   readonly unsteady: Uint8Array;
-  /** Con «Ahora»: por sentido, los paraderos que se salta hoy (1) según el GPS. */
+  /** Por sentido, los paraderos donde no se sube ni se baja (1): con «Ahora», los que se salta hoy; siempre, los de otra calle. */
   readonly skips: (Uint8Array | null)[];
   /** Con «Ahora»: velocidades de la última hora, para la franja de ahora. */
   readonly speeds: BusSpeeds | null;
@@ -682,7 +701,15 @@ class Search {
     measured: false,
   };
 
-  constructor(net: Network, walk: StreetWalk, travel: TravelTimes | null, now: Date, destination: LatLng, live: JourneyLive | null) {
+  constructor(
+    net: Network,
+    walk: StreetWalk,
+    travel: TravelTimes | null,
+    now: Date,
+    destination: LatLng,
+    live: JourneyLive | null,
+    bypassed: readonly SkippedStops[] = [],
+  ) {
     this.net = net;
     this.walk = walk;
     this.neighbors = neighborsOf(net, walk);
@@ -694,7 +721,8 @@ class Search {
     }
     this.nowBand = this.bandAt(0);
     this.speeds = live ? freshSpeeds(live.speeds, now.getTime()) : null;
-    this.skips = live && live.detours.length > 0 ? detourSkips(net.patterns, live.detours) : net.patterns.map(() => null);
+    const skipped = [...(live?.detours ?? []), ...bypassed];
+    this.skips = skipped.length > 0 ? detourSkips(net.patterns, skipped) : net.patterns.map(() => null);
     const day = serviceDayOf(now);
     this.schedules = net.patterns.map((pattern) => {
       if (pattern.route.type !== 'biotren' && pattern.system !== 'santa-juana') return null;
@@ -1393,28 +1421,34 @@ function pick(search: Search, targets: Target[]): Journey[] {
 }
 
 /** Todas las formas de ir de A a B que valen la pena, de la más rápida a la más lenta. */
-export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WALK, travel, now, live = null }: JourneyQuery): JourneyPlan {
+export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WALK, travel, now, live = null, bypassed = [] }: JourneyQuery): JourneyPlan {
   const net = networkOf(routes);
-  const search = new Search(net, walk, travel, now, destination, live);
+  const search = new Search(net, walk, travel, now, destination, live, bypassed);
   const journeys = pick(search, search.run(origin));
   const direct = journeys.some((journey) => journey.legs.length === 1);
   const used = new Set(journeys.flatMap((journey) => journey.legs.flatMap((leg) => [leg.trip.route.id, ...leg.also.map((route) => route.id)])));
   const sleeping = notRunning(origin, destination, routes, walk, now).filter((route) => !used.has(route.id));
+  const bypassing = skippingRoutes(origin, destination, routes, walk, bypassed).filter((route) => !used.has(route.id) && !sleeping.includes(route));
   return {
     journeys,
     oppositeOnly: direct ? [] : planTrips(origin, destination, routes, PLANNER_RADIUS_M, walk).oppositeOnly,
     notRunning: sleeping,
-    skipping: live ? skippingRoutes(origin, destination, routes, walk, live.detours).filter((route) => !used.has(route.id) && !sleeping.includes(route)) : [],
+    // Una que no pasa por ese paradero desde hace días se dice una vez, como de otra calle.
+    skipping: live
+      ? skippingRoutes(origin, destination, routes, walk, live.detours).filter(
+          (route) => !used.has(route.id) && !sleeping.includes(route) && !bypassing.includes(route),
+        )
+      : [],
+    bypassing,
     streets: walk.streets,
     timed: journeys.some((journey) => journey.time != null),
   };
 }
 
-/** Las que van de A a B sin cambiar, pero subiendo o bajando en un paradero que hoy se saltan según el GPS. */
+/** Las que van de A a B sin cambiar, pero subiendo o bajando en un paradero de la lista (que hoy se saltan, o por donde no pasan). */
 function skippingRoutes(origin: LatLng, destination: LatLng, routes: readonly Route[], walk: StreetWalk, detours: readonly SkippedStops[]): Route[] {
   if (detours.length === 0) return [];
-  const byKey = new Map<string, Set<string>>();
-  for (const item of detours) byKey.set(`${item.route}#${item.directionId}`, new Set(item.stops));
+  const byKey = skippedByKey(detours);
   const found: Route[] = [];
   for (const trip of planTrips(origin, destination, routes, ACCESS_MAX_M, walk).trips) {
     if (found.includes(trip.route) || trip.directionId == null) continue;

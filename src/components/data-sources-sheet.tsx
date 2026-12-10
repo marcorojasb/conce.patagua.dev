@@ -152,6 +152,11 @@ function buildSources(): Source[] {
         'El mismo servicio propio suma una vez al día lo normal de cada tramo y de cada línea con lo que midió el GPS los días anteriores, por tipo de día y franja de 15 minutos, y cada 5 minutos compara lo de ahora con eso. Un taco fuera de lo común es un trecho de tramos seguidos donde al menos tres micros fueron a 70 % o menos de lo común y la mediana de todas queda muy por debajo de lo que cambia ese tramo de un día a otro y de una micro a otra. Una línea no pasa cuando tiene micros con GPS, pero ninguna cruza la mitad de su recorrido en mucho más que su intervalo común. Si la mayoría de las líneas que a esa hora suelen tener micros con GPS no tiene ninguna, el aviso es que falta el GPS, sin nombrarlas una por una. Cada cosa se dice solo si ya se cumplía 5 minutos antes y se quita sola cuando deja de cumplirse. Salen en el aviso del mapa y en las fichas de línea y de paradero; los tacos se dibujan en el mapa con esas fichas abiertas o con la capa Velocidad de las micros. Se publican solo trechos por sus paraderos, líneas por su código y sentido, y cuentas: nunca patentes ni posiciones (/api/anomalies).',
     },
     {
+      title: 'Paraderos por donde no pasan (medición propia)',
+      detail:
+        'El mismo servicio propio mira cada noche el día anterior: por línea, sentido y paradero, cuántas micros distintas pasaron por el paradero (o a menos de 50 m) y cuántas, con el GPS cada 30 s, se fueron por otra calle entre el paradero de antes y el de después (dos reportes o más a más de 60 m del recorrido, por fuera del paradero). Un día cuenta «por otra calle» si lo hicieron 2 micros o más y pasaron como mucho 1 de cada 5. El paradero sale en su ficha y en la de la línea, y el planificador no sube ni baja ahí, si el último día con datos fue así, con 2 días o más y 3 micros o más en los últimos 7 días con datos; se quita solo el primer día en que vuelven a pasar. Se publican solo la línea, el sentido, el paradero y cuántos días y micros: nunca patentes ni posiciones.',
+    },
+    {
       title: 'Esri · Gray Canvas (respaldo)',
       detail:
         'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',

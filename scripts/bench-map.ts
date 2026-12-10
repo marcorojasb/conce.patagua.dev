@@ -431,6 +431,9 @@ async function runScenario(
       if (pathname === '/api/anomalies') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"outage":false,"tacos":[],"lines":[]}' });
       }
+      if (pathname === '/api/bypassed-stops') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
+      }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });

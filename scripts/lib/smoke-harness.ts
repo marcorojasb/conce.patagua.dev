@@ -13,6 +13,7 @@ import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.
 import { gpsDetoursFixture } from '../../src/realtime/gps-detours.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
 import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
+import { bypassedStopsFixture, emptyBypassedStops } from '../../src/realtime/bypassed-stops.fixtures.ts';
 import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
 import { emptyTravelTimes, travelTimesFixture } from '../../src/realtime/travel-times.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
@@ -112,8 +113,12 @@ export interface OpenOptions {
   geolocation?: { latitude: number; longitude: number } | 'denied';
   /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
   cardBalance?: 'on' | 'off';
-  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera), solo con GPS o sin micros. */
-  live?: 'withBuses' | 'onlyGps' | 'empty';
+  /**
+   * Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en
+   * cabecera), solo con GPS, sin micros o `bypassed` (la 401 y la 411, que van
+   * por otra calle en San Martín esq. Serrano, y una 11F).
+   */
+  live?: 'withBuses' | 'onlyGps' | 'empty' | 'bypassed';
   /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
   speeds?: 'fixtures' | 'unconfigured';
   /**
@@ -131,6 +136,8 @@ export interface OpenOptions {
    * de src/realtime/anomalies.fixtures.ts o la fuente sin GPS.
    */
   anomalies?: 'empty' | 'fixtures' | 'outage';
+  /** /api/bypassed-stops: sin lista (por omisión) o la de src/realtime/bypassed-stops.fixtures.ts. */
+  bypassed?: 'empty' | 'fixtures';
   /** /api/travel-times: sin medición (por omisión) o los de src/realtime/travel-times.fixtures.ts. */
   travelTimes?: 'empty' | 'fixtures';
 }
@@ -295,6 +302,10 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
           : options.anomalies === 'outage'
             ? outageAnomaliesFixture(nowMs)
             : emptyAnomalies();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/bypassed-stops') {
+      const body = options.bypassed === 'fixtures' ? bypassedStopsFixture(nowMs) : emptyBypassedStops();
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/travel-times') {

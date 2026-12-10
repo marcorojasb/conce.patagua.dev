@@ -222,7 +222,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'De dónde salen las opciones, los minutos, la caminata y el pasaje del planificador de viajes, qué mira en vivo con «Ahora» y lo que todavía no sabe.',
     section: 'fuentes',
-    updated: '2026-12-09',
+    updated: '2026-12-10',
     keywords: ['planificador', 'cómo llegar', 'viaje', 'combinación', 'transbordo', 'tiempo de viaje', 'gps', 'raptor'],
     Component: lazy(() => import('./articles/como-calcula-el-planificador')),
   },

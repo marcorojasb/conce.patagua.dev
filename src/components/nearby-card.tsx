@@ -12,7 +12,8 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
-import { ArrivalRow, groupByLineAndDirection } from '@/components/live-arrivals-block';
+import { ArrivalRow, groupByLineAndDirection, stopDetourOf } from '@/components/live-arrivals-block';
+import { useStopDetouredDirections } from '@/components/service-notice';
 import { StopRow } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
@@ -123,7 +124,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
                   setMyLocationFollow(false);
                   onSelectStop(item.id);
                 }}
-                after={index === 0 && liveHere ? <NearbyArrivals live={live} /> : undefined}
+                after={index === 0 && liveHere ? <NearbyArrivals live={live} stopId={item.id} /> : undefined}
               />
             ))}
           </List>
@@ -172,15 +173,17 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
  * micro. Así cabe con el pie de la tarjeta en un teléfono. Antes eran insignias sueltas
  * con la hora al lado y una leyenda «verde: con GPS»: un tercer formato de
  * llegada. Si la fuente está caída o no está activada no se dice nada: la
- * ficha del paradero lo explica.
+ * ficha del paradero lo explica. Una línea que no pasa por el paradero (un
+ * desvío de hoy, o sus micros van por otra calle) lo dice junto a su hora.
  */
-function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
+function NearbyArrivals({ live, stopId }: { live: LiveArrivalsSnapshot; stopId: string }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
   const routesVersion = useRoutesVersion();
   const services = useMemo(() => {
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  const detoured = useStopDetouredDirections(stopId, ROUTES, now);
   const view = liveView(live.state, now, live.loading);
 
   if (view.kind === 'live' || view.kind === 'stale') {
@@ -194,6 +197,7 @@ function NearbyArrivals({ live }: { live: LiveArrivalsSnapshot }) {
               key={`${group.next.route}-${group.next.direction ?? ''}`}
               group={group}
               match={services.get(group.next.route)}
+              detour={stopDetourOf(detoured, services.get(group.next.route))}
               onShowOnMap={undefined}
               now={now}
               fetchedAt={view.fetchedAt}

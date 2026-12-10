@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { GpsDetourDetails, gpsSummary } from '@/components/service-notice';
+import { GpsDetourDetails, gpsSummary, RouteDetourNotice, StopDetourNotice } from '@/components/service-notice';
 import { resolveGpsDetours } from '@/lib/gps-detours';
-import { parseGpsDetours } from '@/realtime/gps-detours';
+import { resetBypassedStops } from '@/realtime/bypassed-stops';
+import { bypassedStopsFixture } from '@/realtime/bypassed-stops.fixtures';
+import { parseGpsDetours, resetGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
 
 afterEach(cleanup);
@@ -45,5 +47,85 @@ describe('desvíos del GPS que se repiten otros días a la misma hora', () => {
       'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí. Puede que a esta hora siempre vayan por otro lado.',
     );
     expect(notes[0].closest('[data-gps-detour]')?.textContent).toContain('Dejan el recorrido después de Serrano esq. Chacabuco');
+  });
+});
+
+describe('paraderos por donde las micros van por otra calle', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetBypassedStops();
+    resetGpsDetours();
+  });
+
+  const serve = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const body =
+          url === '/api/bypassed-stops'
+            ? bypassedStopsFixture(Date.now())
+            : { network: 'fixture', generatedAt: new Date().toISOString(), sections: [], detours: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+  const routesAt = (stopId: string) => routes.ROUTES.filter((r) => r.directions?.some((d) => d.stops.some((s) => s.id === stopId)));
+
+  it('la ficha del paradero dice qué líneas no pasan por aquí, con cuántas micros y días', async () => {
+    serve();
+    const stopId = 'gtfs-stop-42315';
+    render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
+    const title = await screen.findByText('Estas líneas no pasan por aquí: van por otra calle.');
+    const notice = title.closest('[data-stop-bypass]')!;
+    expect(notice.getAttribute('data-stop-bypass')).toBe('2');
+    expect([...notice.querySelectorAll('[aria-label^="Abrir la línea"]')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Abrir la línea 401',
+      'Abrir la línea 411',
+    ]);
+    expect(notice.textContent).toContain('El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.');
+    // Que la fuente la anuncia igual lo dice la fila de la llegada; que se quita sola, Fuentes de datos.
+    expect(notice.textContent).not.toMatch(/fuente en vivo|se quita/);
+    // Tres paraderos seguidos: hay un tramo del recorrido oficial que dibujar.
+    expect(notice.querySelector('[data-detour-show]')).not.toBeNull();
+  });
+
+  it('un paradero suelto no ofrece «Ver en el mapa»: el mapa ya está en él', async () => {
+    serve();
+    const stopId = 'gtfs-stop-90003';
+    render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
+    const title = await screen.findByText('Esta línea no pasa por aquí: va por otra calle.');
+    const notice = title.closest('[data-stop-bypass]')!;
+    expect(notice.textContent).toContain('El GPS vio 11 micros ir por otra calle en 2 días y ninguna pasar por aquí.');
+    expect(notice.querySelector('[data-detour-show]')).toBeNull();
+  });
+
+  it('la ficha de la línea dice por qué paraderos de su recorrido oficial no pasa cada sentido', async () => {
+    serve();
+    const route = routes.ROUTES.find((r) => r.code === '401')!;
+    render(<RouteDetourNotice route={route} directionId={1} />);
+    const notice = (await screen.findByText(/: va por otra calle y no pasa por 3 paraderos\./)).closest('[data-route-bypass]')!;
+    expect(notice.getAttribute('data-route-bypass')).toBe('1');
+    expect(notice.textContent).toMatch(/^401 a [^:]+: va por otra calle y no pasa por 3 paraderos\. Portal, /);
+    expect(notice.textContent).toContain('San Martín esq. Serrano');
+    expect(notice.textContent).toContain('El GPS vio 37 micros ir por otra calle en 2 días y ninguna pasar por esos paraderos.');
+  });
+
+  it('una línea que ya tiene desvío del GPS en ese paradero no se repite como «va por otra calle»', async () => {
+    const now = Date.now();
+    const lientur = gpsDetoursFixture(now);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        // La lista de otra calle con la 14U en el paradero 37496 de Lientur, que también tiene desvío del GPS hoy.
+        const body =
+          url === '/api/bypassed-stops'
+            ? { ...bypassedStopsFixture(now), lines: [{ route: '14ZU', directionId: 1, stops: [{ stop: '37496', days: 2, of: 2, micros: 5, passed: 0, last: '2026-12-09' }] }] }
+            : lientur;
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    const stopId = 'gtfs-stop-37496';
+    render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
+    await screen.findByText(/El GPS ve que estas líneas no pasan por aquí/);
+    expect(document.querySelector('[data-stop-bypass]')).toBeNull();
   });
 });
