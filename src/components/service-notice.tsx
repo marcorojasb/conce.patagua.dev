@@ -309,7 +309,7 @@ export const GPS_TITLE = 'Desvíos que ve el GPS';
  * los que terminaron hace poco, para la ficha de avisos. `anomalies` es lo que
  * no anda como lo común: cada taco y cada línea que no pasa va en `ids`, pero
  * el chip los cuenta como un aviso por tipo (anomalyGroup). `every`: cada
- * cuánto se quiere al día eso último (el chip solo, como los desvíos del GPS).
+ * cuánto se quiere al día eso último (con el chip solo, menos seguido).
  */
 export function useActiveNotices(
   now: number,
