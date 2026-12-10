@@ -86,8 +86,8 @@ export function PlannerAboutData({
       {mode === 'arrive' && <p>Con «Llegar a las», la hora de salir alcanza también en un día lento.</p>}
       {timed && (
         <p>
-          La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con borde
-          discontinuo, lo que suma un día lento.
+          La barra va en la misma escala para todas: puntos a pie, gris la espera, cada micro en su color y, al final, una
+          línea delgada hasta donde llega un día lento.
         </p>
       )}
       <p>

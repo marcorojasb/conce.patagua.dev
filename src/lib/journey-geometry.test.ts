@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as data from '@/data/routes';
 import { distanceMeters } from '@/lib/geo';
-import { journeyGeometry } from '@/lib/journey-geometry';
+import { journeyGeometry, pointAlong } from '@/lib/journey-geometry';
 import { planJourneys } from '@/lib/journeys';
 import { parseTravelTimes } from '@/realtime/travel-times';
 import { travelTimesFixture } from '@/realtime/travel-times.fixtures';
@@ -36,6 +36,40 @@ describe('journeyGeometry', () => {
     }
   });
 
+  it('el código de la línea a mitad del trecho y los paraderos por los que pasa, sobre el trazado y en orden', async () => {
+    for (const journey of await journeysBetween(origin, destination)) {
+      const geometry = journeyGeometry(journey, origin, destination);
+      geometry.rides.forEach((ride, i) => {
+        const { trip } = journey.legs[i];
+        expect(ride.code).toMatch(/^[0-9A-Z]+$/);
+        expect(Math.abs(ride.meters / 1000 - trip.km)).toBeLessThan(Math.max(0.5, trip.km * 0.1));
+        // La mitad queda sobre el trazado, tan lejos de la subida como de la bajada.
+        const along = (to: LatLngTuple) => {
+          let best = Infinity;
+          let at = 0;
+          let walked = 0;
+          for (let k = 1; k < ride.path.length; k++) {
+            walked += distanceMeters([ride.path[k - 1][0], ride.path[k - 1][1]], [ride.path[k][0], ride.path[k][1]]);
+            const d = distanceMeters([ride.path[k][0], ride.path[k][1]], [to[0], to[1]]);
+            if (d < best) {
+              best = d;
+              at = walked;
+            }
+          }
+          return at;
+        };
+        // La mitad cae dentro de un tramo: el vértice más cercano queda a menos de un tramo largo.
+        expect(Math.abs(along(ride.middle) - ride.meters / 2)).toBeLessThan(600);
+        // Las paradas entre la subida y la bajada (sin ellas), salvo alguna lejos del trazado.
+        expect(ride.passing.length).toBeLessThanOrEqual(Math.max(0, trip.stopsBetween - 1));
+        expect(ride.passing.length).toBeGreaterThanOrEqual(Math.floor((trip.stopsBetween - 1) * 0.9));
+        // En el orden del viaje: cada una más adelante que la anterior.
+        const order = ride.passing.map(along);
+        for (let k = 1; k < order.length; k++) expect(order[k]).toBeGreaterThanOrEqual(order[k - 1] - 1);
+      });
+    }
+  });
+
   it('a pie desde A, en cada cambio y hasta B, y los paraderos en orden', async () => {
     const journeys = await journeysBetween(origin, destination);
     const changing = journeys.find((journey) => journey.legs.length > 1 && journey.transfers.some((m) => m >= 15));
@@ -55,5 +89,27 @@ describe('journeyGeometry', () => {
     const [journey] = await journeysBetween(origin, destination);
     const atStop = { ...journey, legs: journey.legs.map((leg, i) => (i === 0 ? { ...leg, trip: { ...leg.trip, boardMeters: 5 } } : leg)) };
     expect(journeyGeometry(atStop, origin, destination).walks.some((walk) => walk.kind === 'access')).toBe(false);
+  });
+});
+
+describe('pointAlong', () => {
+  const path: LatLngTuple[] = [
+    [-36.8, -73.05],
+    [-36.8, -73.04],
+    [-36.79, -73.04],
+  ];
+
+  it('las puntas y la mitad por el largo del trazado', () => {
+    expect(pointAlong(path, 0)).toEqual(path[0]);
+    expect(pointAlong(path, 1)).toEqual(path[2]);
+    // El primer tramo (~890 m) es más corto que el segundo (~1.110 m): la mitad cae en el segundo.
+    const [lat, lng] = pointAlong(path, 0.5);
+    expect(lng).toBeCloseTo(-73.04, 6);
+    expect(lat).toBeGreaterThan(-36.8);
+    expect(lat).toBeLessThan(-36.79);
+  });
+
+  it('un trazado de un solo punto', () => {
+    expect(pointAlong([path[0]], 0.5)).toEqual(path[0]);
   });
 });

@@ -1,12 +1,14 @@
 // HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, centro de recarga, paradero
-// de «Cerca de ti», puntos del planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
-// pueden usar el mapa (map-markers.tsx, recharge-layer.tsx), la leyenda y el
+// de «Cerca de ti», puntos del planificador, el código de la línea sobre un viaje del
+// planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
+// pueden usar el mapa (map-markers.tsx, recharge-layer.tsx, journey-layer.tsx), la leyenda y el
 // manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
 // están en src/index.css (.terminal-marker, .poi-marker, .nearby-stop-pin,
-// .planner-pin, .interurban-pin).
+// .planner-pin, .journey-line-pin, .interurban-pin).
 
 import { pictogramSvg } from '@/brand/pictograms';
 import { POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
+import { routeColorVars } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
 
 // Lugares que no son de transporte: íconos Lucide (grilla 24, trazo 2), no
@@ -74,6 +76,19 @@ export function plannerPinColor(label: PlannerPinLabel): string {
 /** Gota del planificador: A (origen), B (destino) o M (punto medio). */
 export function plannerPinHtml(label: PlannerPinLabel): string {
   return `<div class="planner-pin" style="--pin-bg:${plannerPinColor(label)}">${label}</div>`;
+}
+
+/**
+ * El código de una línea sobre su trecho del viaje abierto del planificador:
+ * la insignia chica del visor (el color de la píldora de cada tema), con un
+ * borde del color de la ficha que la despega del trazo.
+ */
+export function journeyLinePinHtml(code: string, color: string): string {
+  const name = code.replace(/[<>&"]/g, '');
+  const vars = Object.entries(routeColorVars(color))
+    .map(([key, value]) => `${key}:${value}`)
+    .join(';');
+  return `<div class="journey-line-pin" style="${vars}" data-planner-journey-line="${name}">${name}</div>`;
 }
 
 /** Ancho del pin de un corredor: pictograma, nombre del pueblo y márgenes (Inter 600 de 12 px, ~7 px por letra). */

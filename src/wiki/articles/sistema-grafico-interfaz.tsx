@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
+import { ScaleRamp } from '@/components/ui/scale-ramp';
 import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -46,7 +47,7 @@ import {
   type SeverityLevel,
 } from '@/lib/map-theme';
 import { blendOver, COLOR_VISION_LABEL, COLOR_VISIONS, colorDistance, minStepDistance, simulateColorVision } from '@/lib/color-vision';
-import { SPEED_LEVEL_LABEL } from '@/lib/bus-speeds';
+import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
@@ -421,6 +422,20 @@ function CheckboxSample() {
   );
 }
 
+function ScaleRampSample({ theme }: { theme: Theme }) {
+  // La misma regla de la leyenda de Velocidad: de la más lenta a la más rápida, con los km/h de cada corte.
+  const steps = [...SPEED_LEVELS]
+    .reverse()
+    .map((level) => ({ color: SEVERITY_COLOR[theme][level], name: SPEED_LEVEL_LABEL[level] }));
+  return (
+    <ScaleRamp
+      className="w-full max-w-[220px] text-[11px]"
+      steps={steps}
+      cuts={[null, ...[...SPEED_BREAKS].reverse().map(String), null]}
+    />
+  );
+}
+
 function SwitchSample() {
   const [on, setOn] = useState(true);
   return (
@@ -759,7 +774,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Barra de tiempo"
-            rule="Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos. A pie va punteado, la espera en gris, cada micro o tren en el color de su insignia y, al final con borde discontinuo, lo que suma un día lento (desde 2 min, como el rango del total). Todas las barras de una lista van en la misma escala: la más larga, con su día lento, ocupa el ancho. Una espera que no se sabe no se dibuja, y una opción sin minutos del GPS no lleva barra. Es solo para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee. El paso a paso de la opción abierta y su dibujo en el mapa repiten los mismos trazos."
+            rule="Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos. Cada trecho es una pieza de 8 px de alto con las puntas redondas, separada de la siguiente por 2 px: a pie son puntos, la espera va en gris y cada micro o tren en el color de su insignia. Al final, una línea delgada con tope llega hasta donde termina el viaje un día lento (desde 2 min, como el rango del total). Todas las barras de una lista van en la misma escala: la más larga, con su día lento, ocupa el ancho. Una espera que no se sabe no se dibuja, y una opción sin minutos del GPS no lleva barra. Es solo para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee. El paso a paso de la opción abierta repite los mismos trazos de arriba abajo, con lo que dura cada trecho en una columna a la derecha y el total debajo, y el mapa dibuja el viaje con ellos."
             className="block"
           >
             <JourneyBarSample />
@@ -833,6 +848,13 @@ export default function SistemaGraficoInterfaz() {
               <Kbd>K</Kbd>
               <span className="ml-1 text-muted-foreground">Buscar recorrido o paradero</span>
             </span>
+          </Specimen>
+
+          <Specimen
+            name="Regla de escala"
+            rule="Una escala de datos en la leyenda del mapa (velocidad, tráfico, distancia al paradero): un paso de color por nivel, en el orden del eje, y debajo los cortes entre un paso y el siguiente. Reemplaza a una fila por nivel. Los colores salen de la escala de severidad, nunca de otra."
+          >
+            <ScaleRampSample theme={theme} />
           </Specimen>
         </div>
 
@@ -1117,8 +1139,10 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">TRAFFIC_SEVERITY</code>; no escribe colores propios.
           </li>
           <li>
-            La cobertura sale de <code className="font-mono">coverageBin(distancia)</code> y se pinta a{' '}
-            <code className="font-mono">COVERAGE_OPACITY</code>; la muestra de su leyenda es{' '}
+            La cobertura usa los cortes de <code className="font-mono">COVERAGE_BINS</code> y se pinta a{' '}
+            <code className="font-mono">COVERAGE_OPACITY</code>. En el mapa la distancia se interpola entre los centros
+            de celda antes de pasar a un paso de la escala (<code className="font-mono">coverage-raster.ts</code>): las
+            zonas salen con borde suave, no como cuadros. La muestra de su leyenda es{' '}
             <code className="font-mono">blendOver</code> sobre la tierra del tema.
           </li>
           <li>

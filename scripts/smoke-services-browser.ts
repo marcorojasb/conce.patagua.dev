@@ -2855,7 +2855,7 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
     const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
     const walks = await pass.locator('[data-step="walk"]').allInnerTexts();
-    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /^Camina (\d+ m|\d+,\d km) · \d+ min/.test(walk.trim()))) {
+    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /^Camina (\d+ m|\d+,\d km)\s+\d+ min/.test(walk.trim()))) {
       fail(`The combination pass should say the walk by streets: ${steps.join(' ')} / ${walks.join(' | ')}`);
     }
   }),
