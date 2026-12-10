@@ -8,7 +8,8 @@ describe('routing helpers', () => {
 
   it('formats distance and duration labels', () => {
     expect(formatDistanceMeters(850)).toBe('850 m');
-    expect(formatDistanceMeters(1250)).toBe('1.25 km');
+    expect(formatDistanceMeters(1250)).toBe('1,3 km');
+    expect(formatDistanceMeters(14_200)).toBe('14,2 km');
     expect(formatDurationSeconds(45)).toBe('45 s');
     expect(formatDurationSeconds(3700)).toBe('1 h 02 min');
   });

@@ -415,7 +415,7 @@ export default function CommandPalette({
             ))}
             {moreStops > 0 && (
               <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
-                {moreStops === 1 ? 'Hay 1 paradero más' : `Hay ${moreStops} paraderos más`}: escribe otra palabra para acotar.
+                {moreStops === 1 ? '1 paradero más' : `${moreStops} paraderos más`}
               </p>
             )}
           </CommandGroup>

@@ -33,7 +33,7 @@ const CATEGORY_LABEL: Record<DataQualityCategory, string> = {
   stops: 'Paraderos',
   schedules: 'Horarios',
   geometry: 'Trazado',
-  simulation: 'Simulación',
+  simulation: 'Estimación',
 };
 
 const SEVERITY_TONE: Record<DataQualitySeverity, string> = {
@@ -42,25 +42,28 @@ const SEVERITY_TONE: Record<DataQualitySeverity, string> = {
   info: 'text-muted-foreground',
 };
 
-const FILTER_OPTIONS = (['all', 'error', 'warning', 'info'] as const).map((value) => ({
-  value,
-  label: value === 'all' ? 'Todo' : SEVERITY_LABEL[value],
-}));
+const FILTERS = ['all', 'error', 'warning', 'info'] as const;
 
 export default function DataQualityTool({ onSelectRoute }: Props) {
   const report = useMemo(() => buildDataQualityReport(), []);
   // El filtro sigue igual al volver con Atrás desde un recorrido abierto aquí.
   const [filter, setFilter] = useStickyState<DataQualitySeverity | 'all'>('quality.filter', 'all');
   const visible = report.issues.filter((issue) => filter === 'all' || issue.severity === filter);
+  // El filtro lleva la cuenta de cada severidad: no hace falta repetirla en casillas aparte.
+  const filterOptions = FILTERS.map((value) => ({
+    value,
+    label:
+      value === 'all' ? (
+        'Todo'
+      ) : (
+        <>
+          {SEVERITY_LABEL[value]} <span className="font-normal tabular-nums">{report.summary[value]}</span>
+        </>
+      ),
+  }));
 
   return (
     <div className="space-y-3">
-      <p className="text-detalle leading-snug text-muted-foreground">
-        Diagnóstico de los datos que trae el visor: trazados, paraderos, horarios y
-        cobertura de la simulación. Las alertas no siempre son errores: algunas marcan
-        datos de la fuente aproximados que el visor corrige al cargar.
-      </p>
-
       <div className="grid grid-cols-3 gap-2">
         <StatTile
           compact
@@ -69,7 +72,7 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
           detail={routeCountsText(report.routeCounts)}
         />
         <StatTile compact label="Paraderos" value={report.stopCount.toLocaleString('es-CL')} />
-        <StatTile compact label="Simulables" value={report.simulatedRouteCount.toLocaleString('es-CL')} />
+        <StatTile compact label="Con horario" value={report.simulatedRouteCount.toLocaleString('es-CL')} />
       </div>
 
       <ProgramList programs={report.programs} onSelectRoute={onSelectRoute} />
@@ -79,15 +82,9 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
         size="sm"
         label="Filtrar hallazgos"
         value={filter}
-        options={FILTER_OPTIONS}
+        options={filterOptions}
         onChange={setFilter}
       />
-
-      <div className="grid grid-cols-3 gap-2">
-        <SeverityCard severity="error" count={report.summary.error} />
-        <SeverityCard severity="warning" count={report.summary.warning} />
-        <SeverityCard severity="info" count={report.summary.info} />
-      </div>
 
       <div className="overflow-hidden rounded-md border">
         {visible.length === 0 ? (
@@ -106,7 +103,7 @@ export default function DataQualityTool({ onSelectRoute }: Props) {
       </div>
 
       {visible.length > 80 && (
-        <Notice>Mostrando 80 de {visible.length} hallazgos para mantener el panel liviano.</Notice>
+        <Notice>80 de {visible.length.toLocaleString('es-CL')} hallazgos</Notice>
       )}
     </div>
   );
@@ -142,10 +139,10 @@ function ProgramList({
       <summary className="cursor-pointer rounded-md px-3 py-2 text-cuerpo leading-5 font-medium focus-ring">
         Programa a intervalo fijo · {programs.length} recorridos
       </summary>
+      {/* La leyenda de las filas: qué es «pico» y el del grupo. */}
       <p className="border-t px-3 py-2 text-nota leading-snug text-muted-foreground">
-        El GTFS reparte las salidas de estos recorridos a intervalo fijo de la primera a la última:
-        es un programa, no un itinerario. «Pico» es cuántas micros pondría en ruta a la vez en día
-        hábil.
+        Pico: micros que el programa pone en ruta a la vez en día hábil. El del grupo suma las líneas que comparten la
+        flota.
       </p>
       <ul className="divide-y border-t">
         {programs.map((row) => (
@@ -169,7 +166,7 @@ function ProgramList({
                   <>
                     {' · '}
                     <span className={cn(row.fleet.groupPeak > row.fleet.buses && 'text-stale')}>
-                      flota {row.fleet.buses} (grupo {row.fleet.groupPeak})
+                      flota {row.fleet.buses} · pico del grupo {row.fleet.groupPeak}
                     </span>
                   </>
                 )}
@@ -180,22 +177,6 @@ function ProgramList({
         ))}
       </ul>
     </details>
-  );
-}
-
-function SeverityCard({ severity, count }: { severity: DataQualitySeverity; count: number }) {
-  const Icon = severity === 'info' ? Info : AlertTriangle;
-  return (
-    <StatTile
-      compact
-      label={
-        <span className={`inline-flex items-center gap-1 ${SEVERITY_TONE[severity]}`}>
-          <Icon className="size-3" />
-          {SEVERITY_LABEL[severity]}
-        </span>
-      }
-      value={count}
-    />
   );
 }
 

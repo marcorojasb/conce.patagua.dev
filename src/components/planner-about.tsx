@@ -1,7 +1,9 @@
 // «Sobre estos datos» del planificador, al pie del panel (anatomía de ficha):
-// cerrado dice de qué medición salen los minutos de las filas; abierto, cómo se
-// leen los minutos y la barra, lo que no entra y el artículo del wiki que lo
-// explica entero (src/wiki/articles/como-calcula-el-planificador.tsx).
+// cerrado dice de qué medición salen los minutos de las filas; abierto, lo que
+// el panel ya no explica en cada fila (qué se busca, de dónde salen los minutos
+// y la espera, qué es «sin medición», la barra, el pasaje), lo que no entra y
+// el artículo del wiki que lo explica entero
+// (src/wiki/articles/como-calcula-el-planificador.tsx).
 
 import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
@@ -9,6 +11,8 @@ import { EFE_VALID_FROM } from '@/data/static-service-patterns';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { LIVE_OPTIONS } from '@/lib/journey-live';
 import type { WhenMode } from '@/lib/journey-when';
+import { ACCESS_MAX_M, MAX_RIDES, TRANSFER_MAX_M } from '@/lib/journeys';
+import { ridesWord, walkLimitLabel } from '@/lib/planner';
 import type { PlannerMeasurement } from '@/types/ui-contracts';
 import type { TravelDayType } from '@/realtime/travel-times';
 import { wikiUrl } from '@/wiki/map-links';
@@ -51,27 +55,35 @@ export function PlannerAboutData({
   timed: boolean;
   mode: WhenMode;
 }) {
-  const few = measurement != null && measurement.serviceDays > 0 && measurement.serviceDays < FEW_DAYS;
+  const measured = measurement != null && measurement.serviceDays > 0;
+  const few = measured && measurement.serviceDays < FEW_DAYS;
+  const hour = mode === 'now' ? 'esta hora' : 'esa hora';
   return (
     <AboutDataFold source={plannerSourceParts(measurement, streets)}>
+      <p data-planner-limits-note>
+        Viajes con hasta {ridesWord(MAX_RIDES)} micros o trenes, caminando hasta {walkLimitLabel(ACCESS_MAX_M)} a los paraderos y{' '}
+        {walkLimitLabel(TRANSFER_MAX_M)} en cada cambio. No entran los buses rurales ni los colectivos.
+      </p>
       <p data-planner-times-note>
-        Los minutos son {mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: a pie{' '}
-        {streets ? 'por calles y veredas de OpenStreetMap' : 'estimado en línea recta'}, la espera media en el paradero y lo que
-        tardaron las micros según su GPS en los últimos {measurement?.days ?? 21} días; el rango llega hasta un día lento. Con
-        varias líneas en un tramo, la espera es hasta la primera que pase. El Biotrén y la 201, según su horario.
-        {measurement && measurement.serviceDays > 0 && (
-          <>
-            {' '}
-            En esos días hay {measuredDays(measurement)} con medición{few ? ': todavía es poco y el rango puede quedar corto' : ''}.
-          </>
-        )}
+        Los minutos son {mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: la caminata{' '}
+        {streets ? 'por calles y veredas' : 'en línea recta, con «~»'}, la espera media en el paradero y el viaje según el GPS de
+        las micros en los últimos {measurement?.days ?? 21} días{measured && `, ${measuredDays(measurement)} con medición`}
+        {few && ' (todavía pocos: el rango puede quedar corto)'}. El rango va de un día normal a uno lento. El Biotrén y la 201
+        van con su horario.
+      </p>
+      <p data-planner-unmeasured-note>
+        Con poca medición a {hour}, los minutos de una línea salen de las que van por los mismos paraderos o de otras horas, y
+        su paso lo dice. Sin medición suficiente, o en micros que el GPS no sigue, como la 302 y la 304, la opción queda sin
+        minutos{mode === 'arrive' && ' ni hora de salida'} y, por tiempo, va al final. Una espera sin medir deja el total con «+».
       </p>
       {mode === 'now' && (
         <p>
-          Con «Ahora», además, la espera de las {LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo y que alcanzas
-          caminando; los tramos llevan la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy.
+          Con «Ahora», la espera de las {LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo, contando lo que
+          suele errar a ese plazo; el viaje lleva la velocidad de la última hora y no se sube ni se baja donde la línea va
+          desviada hoy.
         </p>
       )}
+      {mode === 'arrive' && <p>Con «Llegar a las», la hora de salir alcanza también en un día lento.</p>}
       {timed && (
         <p>
           La barra va en la misma escala para todas: punteado a pie, gris la espera, cada micro en su color y, con borde
@@ -79,8 +91,12 @@ export function PlannerAboutData({
         </p>
       )}
       <p>
-        No entran los buses rurales ni los colectivos. El punto medio caminando y la caminata por calles en el mapa los traza routing.openstreetmap.de con A y B, solo
-        si lo pides; lo demás se calcula en tu navegador.
+        El pasaje es el del pasajero elegido. Entre micros no hay transbordo: en una combinación se paga cada una; L2 con L1 del
+        Biotrén es un solo pasaje.
+      </p>
+      <p>
+        La caminata por calles en el mapa y el punto medio los traza routing.openstreetmap.de con A y B, solo al pedirlos; lo
+        demás se calcula en tu navegador.
       </p>
       <p>
         Cómo se calcula, con sus fuentes y lo que todavía no sabe:{' '}

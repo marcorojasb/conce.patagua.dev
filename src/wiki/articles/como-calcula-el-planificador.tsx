@@ -135,7 +135,7 @@ export default function ComoCalculaElPlanificador() {
         </ul>
         <p>
           Mientras baja la red de calles (unos 105 KB al abrir el planificador), la caminata es la línea recta × 1,3 y el panel
-          no dice «por calles». No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
+          pone «~» antes de sus metros. No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
         </p>
       </Section>
 
