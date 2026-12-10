@@ -2034,9 +2034,9 @@ step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas l
 
 step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen con su evidencia, el Horario no lo promete, se dibuja y no es un aviso del día', () =>
   // San Martín esq. Serrano: la 401 y la 411 a Tomé van por otra calle (la medición de la noche del 9-12-2026, como si fueran dos días).
-  withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures' }, async ({ page }) => {
+  withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'bypassed' }, async ({ page }) => {
     const notice = page.locator('[data-stop-bypass]');
-    await visible(notice.filter({ hasText: 'Estas líneas no pasan por aquí: sus micros van por otra calle.' }), 'stop whose lines go by another street');
+    await visible(notice.filter({ hasText: 'Estas líneas no pasan por aquí: van por otra calle.' }), 'stop whose lines go by another street');
     await visible(
       notice.filter({ hasText: 'El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.' }),
       'the stop says how many micros and days',
@@ -2045,16 +2045,22 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
     const group = page.locator('section[aria-label="Próximas pasadas según el horario"] [data-detoured-lines]');
     await visible(group, 'lines that do not pass in the Horario');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (heading !== '2 líneas no pasan por aquí: van por otra calle (lo ve el GPS).') fail(`Unexpected heading of the lines that go by another street: ${heading}`);
+    if (heading !== '2 líneas no pasan por aquí: van por otra calle.') fail(`Unexpected heading of the lines that go by another street: ${heading}`);
     if ((await group.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the 401 and the 411 as rows that do not pass.');
     // Se dibuja el recorrido oficial por donde no pasan, con sus 3 paraderos y sin calle (no se sabe por dónde van).
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3 && map.streets === 0, 'the stop sheet draws where they do not pass');
     // No es un aviso del día: sin chip.
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts the stops where the micros go by another street.');
+    // La fuente anuncia igual la 401 y la 411: su fila de las llegadas en vivo lo dice; la de la 11F, que sí pasa, no.
+    await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeGps, exact: true }).click();
+    const live = page.locator('section[aria-label="Llegadas en vivo"]');
+    await visible(live.locator('[data-detoured="bypass"]').filter({ hasText: 'va por otra calle' }).first(), 'live rows of the lines that go by another street');
+    if ((await live.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the live 401 and 411 rows to say they go by another street.');
+    if ((await live.locator('[data-realtime]:not([data-detoured])').count()) !== 1) fail('Expected the live 11F row without the label.');
     // La ficha de la línea: por sentido, sus paraderos y la evidencia; se dibuja con esa ficha.
     await goto(page, '/?route=401&dir=1');
     await visible(
-      page.locator('[data-route-bypass="1"]').filter({ hasText: /^401 a [^:]+: sus micros van por otra calle y no pasan por 3 paraderos de su recorrido oficial\./ }),
+      page.locator('[data-route-bypass="1"]').filter({ hasText: /^401 a [^:]+: va por otra calle y no pasa por 3 paraderos\./ }),
       '401 sheet with the stops where it does not pass',
     );
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3, 'the 401 sheet draws where it does not pass');

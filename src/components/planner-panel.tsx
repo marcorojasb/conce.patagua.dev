@@ -1496,7 +1496,7 @@ function JourneysHeader({
       : '';
   const otherStreet =
     bypassing.length > 0
-      ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: el GPS ve sus micros ir por otra calle.`
+      ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${bypassing.length === 1 ? 'va' : 'van'} por otra calle.`
       : '';
   if (count === 0) {
     const what =

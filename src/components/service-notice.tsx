@@ -631,14 +631,12 @@ function RouteBypassNotice({
       <Notice tone="warning" icon={<AlertTriangle />}>
         <p>
           <strong className="font-semibold">
-            {directionName(route, direction.directionId)}: sus micros van por otra calle y no pasan por{' '}
-            {n === 1 ? 'un paradero' : `${n} paraderos`} de su recorrido oficial.
+            {directionName(route, direction.directionId)}: va por otra calle y no pasa por {n === 1 ? 'un paradero' : `${n} paraderos`}.
           </strong>{' '}
           {capitalize(listJoin(names))}.
         </p>
         <p className="mt-1 text-muted-foreground">
-          {bypassEvidenceSentence(evidenceAcrossStops(direction.stops), n === 1 ? 'ese paradero' : 'esos paraderos', now)} El aviso se quita
-          solo cuando vuelvan a pasar.
+          {bypassEvidenceSentence(evidenceAcrossStops(direction.stops), n === 1 ? 'ese paradero' : 'esos paraderos', now)}
         </p>
         {runs.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => onShow(toDraw)} />}
       </Notice>
@@ -799,18 +797,12 @@ function StopBypassNotice({
       <Notice tone="warning" icon={<AlertTriangle />}>
         <p className="mb-1.5">
           <strong className="font-semibold">
-            {plural ? 'Estas líneas no pasan' : 'Esta línea no pasa'} por aquí: sus micros van por otra calle.
+            {plural ? 'Estas líneas no pasan por aquí: van por otra calle.' : 'Esta línea no pasa por aquí: va por otra calle.'}
           </strong>
         </p>
         <LineBadges lines={gpsLines(entries.map(({ direction }) => direction))} onSelectRoute={onSelectRoute} />
         <p className="mt-1.5 text-muted-foreground">
-          {bypassEvidenceSentence(
-            evidenceAcrossLines(entries.map(({ stop }) => stop)),
-            'aquí',
-            now,
-            plural ? ' de estas líneas' : '',
-          )}{' '}
-          La fuente en vivo puede {plural ? 'anunciarlas' : 'anunciarla'} igual. El aviso se quita solo cuando vuelvan a pasar.
+          {bypassEvidenceSentence(evidenceAcrossLines(entries.map(({ stop }) => stop)), 'aquí', now, plural ? ' de estas líneas' : '')}
         </p>
         {drawing && drawing.bounds.length > 1 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(toDraw, view)} />}
       </Notice>

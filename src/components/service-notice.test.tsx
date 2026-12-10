@@ -74,16 +74,16 @@ describe('paraderos por donde las micros van por otra calle', () => {
     serve();
     const stopId = 'gtfs-stop-42315';
     render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
-    const title = await screen.findByText('Estas líneas no pasan por aquí: sus micros van por otra calle.');
+    const title = await screen.findByText('Estas líneas no pasan por aquí: van por otra calle.');
     const notice = title.closest('[data-stop-bypass]')!;
     expect(notice.getAttribute('data-stop-bypass')).toBe('2');
     expect([...notice.querySelectorAll('[aria-label^="Abrir la línea"]')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'Abrir la línea 401',
       'Abrir la línea 411',
     ]);
-    expect(notice.textContent).toContain(
-      'El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí. La fuente en vivo puede anunciarlas igual. El aviso se quita solo cuando vuelvan a pasar.',
-    );
+    expect(notice.textContent).toContain('El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.');
+    // Que la fuente la anuncia igual lo dice la fila de la llegada; que se quita sola, Fuentes de datos.
+    expect(notice.textContent).not.toMatch(/fuente en vivo|se quita/);
     // Tres paraderos seguidos: hay un tramo del recorrido oficial que dibujar.
     expect(notice.querySelector('[data-detour-show]')).not.toBeNull();
   });
@@ -92,9 +92,9 @@ describe('paraderos por donde las micros van por otra calle', () => {
     serve();
     const stopId = 'gtfs-stop-90003';
     render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
-    const title = await screen.findByText('Esta línea no pasa por aquí: sus micros van por otra calle.');
+    const title = await screen.findByText('Esta línea no pasa por aquí: va por otra calle.');
     const notice = title.closest('[data-stop-bypass]')!;
-    expect(notice.textContent).toContain('El GPS vio 11 micros ir por otra calle en 2 días y ninguna pasar por aquí. La fuente en vivo puede anunciarla igual.');
+    expect(notice.textContent).toContain('El GPS vio 11 micros ir por otra calle en 2 días y ninguna pasar por aquí.');
     expect(notice.querySelector('[data-detour-show]')).toBeNull();
   });
 
@@ -102,9 +102,9 @@ describe('paraderos por donde las micros van por otra calle', () => {
     serve();
     const route = routes.ROUTES.find((r) => r.code === '401')!;
     render(<RouteDetourNotice route={route} directionId={1} />);
-    const notice = (await screen.findByText(/sus micros van por otra calle y no pasan por 3 paraderos de su recorrido oficial\./)).closest('[data-route-bypass]')!;
+    const notice = (await screen.findByText(/: va por otra calle y no pasa por 3 paraderos\./)).closest('[data-route-bypass]')!;
     expect(notice.getAttribute('data-route-bypass')).toBe('1');
-    expect(notice.textContent).toMatch(/^401 a [^:]+: sus micros van por otra calle/);
+    expect(notice.textContent).toMatch(/^401 a [^:]+: va por otra calle y no pasa por 3 paraderos\. Portal, /);
     expect(notice.textContent).toContain('San Martín esq. Serrano');
     expect(notice.textContent).toContain('El GPS vio 37 micros ir por otra calle en 2 días y ninguna pasar por esos paraderos.');
   });

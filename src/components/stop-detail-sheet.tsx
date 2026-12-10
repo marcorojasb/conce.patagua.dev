@@ -28,7 +28,7 @@ import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
 import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
-import { StopDetourNotice } from '@/components/service-notice';
+import { StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
 import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { AIRPORT } from '@/data/airport';
@@ -107,6 +107,8 @@ export function StopDetailSheet({
   // Un reloj para toda la ficha: las pasadas programadas y la hora de la tira
   // siguen a la hora mientras está abierta.
   const now = useClock(SHEET_CLOCK_MS);
+  // Las líneas que no pasan por aquí (aviso, desvío del GPS u otra calle): la fuente en vivo puede anunciarlas igual.
+  const detoured = useStopDetouredDirections(stop.id, routes, now);
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
   // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
@@ -210,14 +212,14 @@ export function StopDetailSheet({
             <ScheduleView {...scheduleProps} />
           </TabsContent>
           <TabsContent value="gps">
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
           </TabsContent>
         </Tabs>
       ) : (
         <>
           {/* Paradero con solo líneas que la fuente no sigue (302/304): en GPS, el aviso y luego el horario. */}
           {liveStopCode(stop.id) && view === 'gps' && (
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
           )}
           <ScheduleView {...scheduleProps} />
         </>

@@ -105,22 +105,3 @@ export function stopScheduleList(
   const later = rest.filter((e) => !soon.includes(e)).sort(byTime);
   return { soon, detoured: detouredRows, later };
 }
-
-/**
- * Encabezado de las que no pasan, dicho una vez para todas: «28 líneas
- * desviadas hoy: no pasan por aquí (aviso de desvío)», «2 líneas no pasan
- * por aquí: van por otra calle (lo ve el GPS)». Si hay de más de un motivo,
- * cada fila dice el suyo.
- */
-export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
-  const n = detoured.length;
-  const one = n === 1;
-  const kinds = new Set(detoured.map((entry) => entry.detour));
-  if (kinds.has('bypass')) {
-    if (kinds.size > 1) return one ? '1 línea no pasa por aquí.' : `${n} líneas no pasan por aquí.`;
-    return one ? '1 línea no pasa por aquí: va por otra calle (lo ve el GPS).' : `${n} líneas no pasan por aquí: van por otra calle (lo ve el GPS).`;
-  }
-  const lines = one ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
-  if (kinds.size > 1) return `${lines} por aquí.`;
-  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
-}

@@ -42,6 +42,7 @@ import { useSheet } from '@/components/sheet-context';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { chileClock } from '@/lib/chile-time';
 import { formatServiceClock } from '@/lib/stop-services';
+import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { routeLiveryName } from '@/lib/route-labels';
@@ -55,11 +56,16 @@ interface Props {
   /** Fuera del modo GPS el mapa no dibuja estas micros: se ofrece cambiarlo. */
   micros: MicrosMode;
   onShowGpsOnMap: () => void;
+  /** Líneas y sentidos («routeId#directionId») que no pasan por este paradero (useStopDetouredDirections): la fuente puede anunciarlas igual y su fila lo dice. */
+  detoured?: ReadonlyMap<string, StopDetourKind>;
 }
 
 const NEUTRAL_COLOR = '#71717a';
 /** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
 const LATER_SHOWN = 2;
+/** La fila de una línea que no pasa por el paradero lo dice; el porqué va en el aviso de arriba. En Cerca de ti, más corto. */
+const DETOUR_CHIP: Record<StopDetourKind, string> = { notice: 'desviada hoy', gps: 'desviada hoy', bypass: 'va por otra calle' };
+const DETOUR_MARK: Record<StopDetourKind, string> = { notice: 'desviada', gps: 'desviada', bypass: 'otra calle' };
 /** Lo que tarda la hoja del teléfono en bajar (duration-300 de FloatingInfoPanel): el mapa se mide al final. */
 const SHEET_SETTLE_MS = 320;
 /** Aire bajo la fila tocada al dejarla a la vista: el degradado del borde de la ficha (scroll-fade-y). */
@@ -101,7 +107,7 @@ export function groupByLineAndDirection(
   });
 }
 
-export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Props) {
+export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap, detoured }: Props) {
   // Paradero solo con líneas que la fuente no sigue (Coronel–Lota): App no
   // la consulta y aquí solo se avisa.
   if (onlyUntrackedLines(routes)) {
@@ -116,17 +122,19 @@ export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Prop
       </section>
     );
   }
-  return <TrackedLiveArrivals live={live} micros={micros} onShowGpsOnMap={onShowGpsOnMap} />;
+  return <TrackedLiveArrivals live={live} micros={micros} onShowGpsOnMap={onShowGpsOnMap} detoured={detoured} />;
 }
 
 function TrackedLiveArrivals({
   live,
   micros,
   onShowGpsOnMap,
+  detoured,
 }: {
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
   onShowGpsOnMap: () => void;
+  detoured: ReadonlyMap<string, StopDetourKind> | undefined;
 }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
@@ -225,17 +233,21 @@ function TrackedLiveArrivals({
 
         {(view.kind === 'live' || view.kind === 'stale') && (
           <List lines className="-mt-1">
-            {groups.map((group) => (
-              <ArrivalRow
-                key={`${group.next.route}-${group.next.direction ?? ''}`}
-                group={group}
-                match={services.get(group.next.route)}
-                onShowOnMap={showOnMap(group.next, services.get(group.next.route))}
-                now={now}
-                fetchedAt={view.fetchedAt}
-                stale={view.kind === 'stale' || offline || view.lastFailure != null}
-              />
-            ))}
+            {groups.map((group) => {
+              const match = services.get(group.next.route);
+              return (
+                <ArrivalRow
+                  key={`${group.next.route}-${group.next.direction ?? ''}`}
+                  group={group}
+                  match={match}
+                  detour={stopDetourOf(detoured, match)}
+                  onShowOnMap={showOnMap(group.next, match)}
+                  now={now}
+                  fetchedAt={view.fetchedAt}
+                  stale={view.kind === 'stale' || offline || view.lastFailure != null}
+                />
+              );
+            })}
           </List>
         )}
 
@@ -374,6 +386,14 @@ function TrackedLiveArrivals({
   );
 }
 
+/** Por qué la línea y sentido de esta fila no pasa por el paradero, si no pasa. */
+export function stopDetourOf(
+  detoured: ReadonlyMap<string, StopDetourKind> | undefined,
+  match: LiveServiceMatch | undefined,
+): StopDetourKind | undefined {
+  return match ? detoured?.get(`${match.route.id}#${match.direction.directionId}`) : undefined;
+}
+
 /**
  * Lo que le falta ahora por el recorrido a una micro con los minutos del
  * visor (gpsMetersNow): es una estimación, con «unos» y de a 10 m.
@@ -398,11 +418,14 @@ const UNLISTED_TITLE =
  * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts) y la
  * distancia que le falta ahora según esos minutos («a unos 250 m»,
  * gpsMetersNow); una que la fuente no anuncia, además con «no la anuncia la
- * app» (sin velocidad medida, la distancia en lugar de los minutos).
+ * app» (sin velocidad medida, la distancia en lugar de los minutos). Una
+ * línea que no pasa por el paradero (un desvío de hoy, o sus micros van por
+ * otra calle) lo dice primero: la fuente la anuncia igual.
  */
 export function ArrivalRow({
   group,
   match,
+  detour,
   onShowOnMap,
   now,
   fetchedAt,
@@ -411,6 +434,8 @@ export function ArrivalRow({
 }: {
   group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
+  /** No pasa por este paradero, y por qué (stopDetourOf). */
+  detour?: StopDetourKind;
   /** Solo las que el mapa dibuja en modo GPS: tocarla lleva el mapa a ella. */
   onShowOnMap: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   now: number;
@@ -462,8 +487,9 @@ export function ArrivalRow({
       livery={match ? routeLiveryName(match.route) : undefined}
       badgeSize={compact ? 'sm' : undefined}
       marks={
-        arrival.universalAccess || arrival.electric || (compact && !arrival.realtime) ? (
+        arrival.universalAccess || arrival.electric || (compact && (!arrival.realtime || detour)) ? (
           <>
+            {compact && detour && <span className="text-detalle font-normal text-stale">{DETOUR_MARK[detour]}</span>}
             {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
             {arrival.universalAccess && <AccessSymbol />}
             {arrival.electric && <ElectricSymbol />}
@@ -472,8 +498,13 @@ export function ArrivalRow({
       }
       detail={
         compact ? undefined : (
-        // Sin GPS va primero: es lo que distingue la fila.
+        // Que no pasa por aquí va primero, y después sin GPS: es lo que distingue la fila.
         <>
+          {detour && (
+            <StatusChip tone="stale" icon={<AlertTriangle />}>
+              {DETOUR_CHIP[detour]}
+            </StatusChip>
+          )}
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
           {arrival.unlisted && (
             <StatusChip tone="muted" title={UNLISTED_TITLE}>
@@ -515,6 +546,7 @@ export function ArrivalRow({
       timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-by-gps={byVisor ? 'timed' : untimed ? 'distance' : undefined}
+      data-detoured={detour}
       data-unlisted={arrival.unlisted || undefined}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}

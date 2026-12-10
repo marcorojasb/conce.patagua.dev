@@ -15,7 +15,7 @@ import {
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
 import { routeLiveryName, routeRowText } from '@/lib/route-labels';
-import { detouredHeading, SOON_MINUTES, stopScheduleList, type StopDetourKind, type StopLineEntry } from '@/lib/stop-schedule-list';
+import { SOON_MINUTES, stopScheduleList, type StopDetourKind, type StopLineEntry } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
@@ -159,6 +159,23 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
       )}
     </>
   );
+}
+
+/**
+ * Encabezado de las desviadas, dicho una vez para todas: «28 líneas desviadas
+ * hoy: no pasan por aquí (aviso de desvío)». Si hay de más de un motivo, cada
+ * fila dice el suyo. Ir por otra calle no es de hoy: viene de días.
+ */
+export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
+  const n = detoured.length;
+  const kinds = new Set(detoured.map((entry) => entry.detour));
+  if (kinds.has('bypass')) {
+    if (kinds.size > 1) return `${n} líneas no pasan por aquí.`;
+    return n === 1 ? '1 línea no pasa por aquí: va por otra calle.' : `${n} líneas no pasan por aquí: van por otra calle.`;
+  }
+  const lines = n === 1 ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
+  if (kinds.size > 1) return `${lines} por aquí.`;
+  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
 }
 
 /** Lo que dice una fila que no pasa si en el grupo hay de más de un motivo. */

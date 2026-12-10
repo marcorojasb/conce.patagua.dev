@@ -112,8 +112,12 @@ export interface OpenOptions {
   geolocation?: { latitude: number; longitude: number } | 'denied';
   /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
   cardBalance?: 'on' | 'off';
-  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera), solo con GPS o sin micros. */
-  live?: 'withBuses' | 'onlyGps' | 'empty';
+  /**
+   * Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en
+   * cabecera), solo con GPS, sin micros o `bypassed` (la 401 y la 411, que van
+   * por otra calle en San Martín esq. Serrano, y una 11F).
+   */
+  live?: 'withBuses' | 'onlyGps' | 'empty' | 'bypassed';
   /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
   speeds?: 'fixtures' | 'unconfigured';
   /**
