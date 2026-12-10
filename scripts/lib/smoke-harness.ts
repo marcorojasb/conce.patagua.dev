@@ -12,6 +12,7 @@ import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixture
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture } from '../../src/realtime/gps-detours.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
+import { bypassedStopsFixture, emptyBypassedStops } from '../../src/realtime/bypassed-stops.fixtures.ts';
 import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
 import { emptyTravelTimes, travelTimesFixture } from '../../src/realtime/travel-times.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
@@ -125,6 +126,8 @@ export interface OpenOptions {
   fleet?: 'empty' | 'fixtures';
   /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
   gpsAlerts?: 'empty' | 'fixtures';
+  /** /api/bypassed-stops: sin lista (por omisión) o la de src/realtime/bypassed-stops.fixtures.ts. */
+  bypassed?: 'empty' | 'fixtures';
   /** /api/travel-times: sin medición (por omisión) o los de src/realtime/travel-times.fixtures.ts. */
   travelTimes?: 'empty' | 'fixtures';
 }
@@ -280,6 +283,10 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     }
     if (url.pathname === '/api/gps-alerts') {
       const body = options.gpsAlerts === 'fixtures' ? gpsAlertsFixture(nowMs) : emptyGpsAlerts();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/bypassed-stops') {
+      const body = options.bypassed === 'fixtures' ? bypassedStopsFixture(nowMs) : emptyBypassedStops();
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/travel-times') {

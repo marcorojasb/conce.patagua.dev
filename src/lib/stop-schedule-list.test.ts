@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOON_MINUTES, stopScheduleList } from '@/lib/stop-schedule-list';
+import { detouredHeading, SOON_MINUTES, stopScheduleList } from '@/lib/stop-schedule-list';
 import type { NextStopService } from '@/lib/stop-services';
 import type { Route, Stop } from '@/types/transport';
 
@@ -62,6 +62,19 @@ describe('la vista Horario del paradero en una sola lista', () => {
     const list = stopScheduleList('aqui', [r1, r2], services, new Map([['r1#0', 'notice' as const]]));
     expect(list.soon.map((e) => e.key)).toEqual(['r2#0']);
     expect(list.detoured.map((e) => [e.key, e.detour])).toEqual([['r1#0', 'notice']]);
+  });
+
+  it('la que va por otra calle desde hace días tampoco: va con las que no pasan, con su motivo', () => {
+    const services = [pass('r2', '20A', 'Centro', 4), pass('r1', '10A', 'Centro', 12)];
+    const list = stopScheduleList('aqui', [r1, r2], services, new Map([['r2#0', 'bypass' as const]]));
+    expect(list.soon.map((e) => e.key)).toEqual(['r1#0']);
+    expect(list.detoured.map((e) => [e.key, e.detour])).toEqual([['r2#0', 'bypass']]);
+    // El encabezado lo dice una vez; con más de un motivo, cada fila dice el suyo.
+    expect(detouredHeading(list.detoured)).toBe('1 línea no pasa por aquí: va por otra calle (lo ve el GPS).');
+    expect(detouredHeading([{ detour: 'bypass' }, { detour: 'bypass' }])).toBe('2 líneas no pasan por aquí: van por otra calle (lo ve el GPS).');
+    expect(detouredHeading([{ detour: 'bypass' }, { detour: 'gps' }])).toBe('2 líneas no pasan por aquí.');
+    expect(detouredHeading([{ detour: 'notice' }, { detour: 'gps' }])).toBe('2 líneas desviadas hoy: no pasan por aquí.');
+    expect(detouredHeading([{ detour: 'gps' }])).toBe('1 línea desviada hoy: no pasa por aquí (lo ve el GPS).');
   });
 
   it('el Biotrén (sin sentidos): una fila por sentido con pasada, y una pasada que no calza no se pierde', () => {

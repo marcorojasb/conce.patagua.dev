@@ -103,7 +103,7 @@ export function PlannerPanel({
     setSearchedOnce(true);
   };
   const phase = busPaymentPhase(new Date());
-  const { journeys, oppositeOnly, notRunning, skipping, streets, timed } = plan;
+  const { journeys, oppositeOnly, notRunning, skipping, bypassing, streets, timed } = plan;
   const unmeasured = journeys.some((journey) => journey.time == null);
   const rows = useMemo(() => {
     const sorted = sortJourneys(journeys, order, fareKind);
@@ -189,6 +189,7 @@ export function PlannerPanel({
               journeys={journeys}
               notRunning={notRunning}
               skipping={skipping}
+              bypassing={bypassing}
               live={when.mode === 'now'}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
@@ -1452,6 +1453,7 @@ function JourneysHeader({
   journeys,
   notRunning,
   skipping,
+  bypassing,
   live,
   searchAll,
   linesOnMap,
@@ -1462,6 +1464,8 @@ function JourneysHeader({
   notRunning: readonly Route[];
   /** Con «Ahora»: las que irían directo pero hoy no pasan por ese paradero (desvío del GPS o aviso). */
   skipping: readonly Route[];
+  /** Las que irían directo pero no pasan por ese paradero porque sus micros van por otra calle desde hace días. */
+  bypassing: readonly Route[];
   /** «Ahora» (y no otra hora elegida). */
   live: boolean;
   searchAll: boolean;
@@ -1490,6 +1494,10 @@ function JourneysHeader({
     skipping.length > 0
       ? `${capitalize(sleepingNamed(skipping))} ${skipping.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero hoy no ${skipping.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${skipping.length === 1 ? 'va desviada' : 'van desviadas'}.`
       : '';
+  const otherStreet =
+    bypassing.length > 0
+      ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: el GPS ve sus micros ir por otra calle.`
+      : '';
   if (count === 0) {
     const what =
       linesOnMap === 0 && !searchAll
@@ -1501,6 +1509,7 @@ function JourneysHeader({
           {what}
           {sleeping && ` ${sleeping}`}
           {detoured && <span data-planner-skipping>{` ${detoured}`}</span>}
+          {otherStreet && <span data-planner-bypassing>{` ${otherStreet}`}</span>}
         </span>{' '}
         {!searchAll && <>· {toggle}</>}
       </Notice>
@@ -1530,6 +1539,11 @@ function JourneysHeader({
       {detoured && (
         <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-skipping>
           {detoured}
+        </p>
+      )}
+      {otherStreet && (
+        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-bypassing>
+          {otherStreet}
         </p>
       )}
     </>

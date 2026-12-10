@@ -13,7 +13,9 @@
 // (su espera es hasta la próxima salida). Con «Ahora» entra además lo de hoy:
 // el taco de la última hora (/api/speeds), los paraderos saltados (desvíos del
 // GPS y avisos vigentes) y las llegadas en vivo de las primeras opciones
-// (src/lib/journey-live.ts), que mueven las esperas cada minuto.
+// (src/lib/journey-live.ts), que mueven las esperas cada minuto. A cualquier
+// hora, no se sube ni se baja donde las micros de una línea van por otra calle
+// desde hace días (/api/bypassed-stops).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
@@ -31,11 +33,13 @@ import { DEFAULT_JOURNEY_ORDER, sortJourneys, type JourneyOrder } from '@/lib/jo
 import { journeyGeometry } from '@/lib/journey-geometry';
 import { applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
 import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
-import type { Journey, JourneyLive } from '@/lib/journeys';
+import { bypassedSkippedStops } from '@/lib/bypassed-stops';
+import type { Journey, JourneyLive, SkippedStops } from '@/lib/journeys';
 import { noticeSkippedStops } from '@/lib/service-notices';
 import { routeBetween, walkPaths, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
+import { useBypassedStops } from '@/realtime/bypassed-stops';
 import { useGpsDetourItems } from '@/realtime/gps-detours';
 import { usePlannerArrivals } from '@/realtime/planner-arrivals';
 import { useBusSpeeds } from '@/realtime/segment-speeds';
@@ -213,15 +217,18 @@ export function usePlannerState({
     void tick;
     return { speeds, detours: [...gpsDetours, ...noticeSkippedStops(pool, Date.now())] };
   }, [live, speeds, gpsDetours, pool, tick]);
+  // A cualquier hora: los paraderos por donde las micros van por otra calle desde hace días.
+  const bypassedList = useBypassedStops(ready);
+  const bypassed = useMemo<SkippedStops[]>(() => bypassedSkippedStops(bypassedList?.lines ?? []), [bypassedList]);
   const searched = useMemo<WhenPlan>(() => {
     // `tick` decide cuándo se recalcula con «Ahora»; la hora es la de ese momento.
     void tick;
     if (!a || !b || !ready) {
-      const empty = { journeys: [], oppositeOnly: [], notRunning: [], skipping: [], streets: walk.streets, timed: false };
+      const empty = { journeys: [], oppositeOnly: [], notRunning: [], skipping: [], bypassing: [], streets: walk.streets, timed: false };
       return { plan: empty, start: new Date(), clocks: new Map() };
     }
-    return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, live: today }, when, Date.now());
-  }, [a, b, ready, pool, walk, travel, tick, when, today]);
+    return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, live: today, bypassed }, when, Date.now());
+  }, [a, b, ready, pool, walk, travel, tick, when, today, bypassed]);
   // Las llegadas en vivo de los paraderos de subida de las primeras opciones en el orden elegido (las que se ven
   // arriba; las de la búsqueda, no las de después de corregir: así una ronda no lleva a otra), y la espera hasta
   // la micro que se alcanza, cada minuto.

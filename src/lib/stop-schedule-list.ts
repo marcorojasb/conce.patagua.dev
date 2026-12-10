@@ -3,12 +3,16 @@
 // «cada ~5 min», y debajo «Recorridos que pasan», con las mismas líneas otra
 // vez. Ahora, una fila por línea y sentido del paradero:
 // - arriba, lo que pasa en los próximos SOON_MINUTES, con su hora;
-// - después, las que un aviso vigente o el GPS dicen que hoy no pasan por
-//   aquí (antes el Horario las prometía cada 5 min bajo el aviso que lo negaba);
+// - después, las que un aviso vigente o el GPS dicen que no pasan por aquí:
+//   hoy por un desvío, o desde hace días porque sus micros van por otra calle
+//   (antes el Horario las prometía cada 5 min bajo el aviso que lo negaba);
 // - plegado, el resto: más tarde, mañana, sin horario publicado o que
 //   terminan aquí.
 
 import { directionsServing, endsAt, type NextStopService } from '@/lib/stop-services';
+
+/** Por qué una línea no pasa por el paradero (el mismo de service-notice.tsx). */
+export type StopDetourKind = 'notice' | 'gps' | 'bypass';
 import type { Route } from '@/types/transport';
 
 /** Lo que pasa dentro de estos minutos va arriba, a la vista. */
@@ -25,8 +29,8 @@ export interface StopLineEntry {
   ends: boolean;
   /** La próxima pasada según el horario, o null si no hay en lo que se mira. */
   service: NextStopService | null;
-  /** Hoy no pasa por aquí: por un aviso vigente o porque lo ve el GPS. */
-  detour: 'notice' | 'gps' | null;
+  /** No pasa por aquí: por un aviso vigente, por un desvío que ve hoy el GPS o porque sus micros van por otra calle desde hace días. */
+  detour: StopDetourKind | null;
 }
 
 export interface StopScheduleList {
@@ -44,7 +48,7 @@ export function stopScheduleList(
   stopId: string,
   routes: readonly Route[],
   services: readonly NextStopService[],
-  detoured: ReadonlyMap<string, 'notice' | 'gps'>,
+  detoured: ReadonlyMap<string, StopDetourKind>,
 ): StopScheduleList {
   const used = new Set<NextStopService>();
   const entries: StopLineEntry[] = [];
@@ -100,4 +104,23 @@ export function stopScheduleList(
   // Más tarde por hora; sin pasada (sin horario o termina aquí) al final, en el orden de las líneas.
   const later = rest.filter((e) => !soon.includes(e)).sort(byTime);
   return { soon, detoured: detouredRows, later };
+}
+
+/**
+ * Encabezado de las que no pasan, dicho una vez para todas: «28 líneas
+ * desviadas hoy: no pasan por aquí (aviso de desvío)», «2 líneas no pasan
+ * por aquí: van por otra calle (lo ve el GPS)». Si hay de más de un motivo,
+ * cada fila dice el suyo.
+ */
+export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
+  const n = detoured.length;
+  const one = n === 1;
+  const kinds = new Set(detoured.map((entry) => entry.detour));
+  if (kinds.has('bypass')) {
+    if (kinds.size > 1) return one ? '1 línea no pasa por aquí.' : `${n} líneas no pasan por aquí.`;
+    return one ? '1 línea no pasa por aquí: va por otra calle (lo ve el GPS).' : `${n} líneas no pasan por aquí: van por otra calle (lo ve el GPS).`;
+  }
+  const lines = one ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
+  if (kinds.size > 1) return `${lines} por aquí.`;
+  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
 }

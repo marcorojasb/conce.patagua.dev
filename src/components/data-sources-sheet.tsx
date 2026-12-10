@@ -147,6 +147,11 @@ function buildSources(): Source[] {
         'La capa Velocidad de las micros, apagada de entrada: un servicio propio del visor sigue sin pausa el GPS de todas las líneas (la misma fuente de las micros en vivo; cada 30 s las que tienen micros) y mide cuánto tardan entre paraderos y cuánto se quedan en cada uno. Cada 5 minutos rehace la velocidad de cada tramo con la última hora, y lo de los últimos 15 a 30 minutos pesa más donde pasaron varias micros, para seguir rápido los cambios del taco. El mapa la muestra por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte y dan los minutos de las que vienen a un paradero. Solo se publican km/h, cuántas micros midieron cada tramo y cuánto duran las paradas en cada paradero: nunca patentes ni posiciones.',
     },
     {
+      title: 'Paraderos por donde no pasan (medición propia)',
+      detail:
+        'El mismo servicio propio mira cada noche el día anterior: por línea, sentido y paradero, cuántas micros distintas pasaron por el paradero (o a menos de 50 m) y cuántas, con el GPS cada 30 s, se fueron por otra calle entre el paradero de antes y el de después (dos reportes o más a más de 60 m del recorrido, por fuera del paradero). Un día cuenta «por otra calle» si lo hicieron 2 micros o más y pasaron como mucho 1 de cada 5. El paradero sale en su ficha y en la de la línea, y el planificador no sube ni baja ahí, si el último día con datos fue así, con 2 días o más y 3 micros o más en los últimos 7 días con datos; se quita solo el primer día en que vuelven a pasar. Se publican solo la línea, el sentido, el paradero y cuántos días y micros: nunca patentes ni posiciones.',
+    },
+    {
       title: 'Esri · Gray Canvas (respaldo)',
       detail:
         'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',
