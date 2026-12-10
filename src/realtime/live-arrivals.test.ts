@@ -592,6 +592,21 @@ describe('minutos con el GPS: las micros que la lista trae', () => {
     expect(shown(withGps([], ['PRUE20'])).map((a) => a.plate)).toEqual(['PRUE10', 'PRUE21', 'PRUE50', 'PRUE30', 'PRUE40']);
   });
 
+  it('una que según su GPS ya llegó sale al pasar lo que duran las paradas en el paradero (gps.holdMs), aunque la fuente la siga anunciando', () => {
+    // La fuente dice «Llegando» (40 s) a la 62H PRUE20; según su GPS llegó hace 30 s.
+    const arrived = (holdMs?: number) => withGps([bus('PRUE20', '62H', -30, { alongM: 0, ...(holdMs != null ? { holdMs } : {}) })]);
+    const has = (state: ReturnType<typeof withGps>, now: number) => shown(state, now).some((a) => a.plate === 'PRUE20');
+    // Paradas de 10 s (20 s con el margen): ya se fue, y no vuelve con los minutos de la fuente.
+    expect(has(arrived(20_000), NOW)).toBe(false);
+    // Donde las paradas duran 46 s (56 s): sigue hasta 26 s después.
+    expect(shown(arrived(56_000), NOW).find((a) => a.plate === 'PRUE20')).toMatchObject({ arrivalAt: NOW - 30_000 });
+    expect(has(arrived(56_000), NOW + 25_000)).toBe(true);
+    expect(has(arrived(56_000), NOW + 27_000)).toBe(false);
+    // Sin esa medida, como antes: hasta 2 min después de su hora.
+    expect(has(arrived(), NOW + 85_000)).toBe(true);
+    expect(has(arrived(), NOW + 91_000)).toBe(false);
+  });
+
   it('una que espera en la cabecera según la fuente y el GPS ve en camino ya salió: vale la hora del GPS', () => {
     // PRUE50 sale en 12 min según su viaje; su GPS la ve a 900 m del paradero.
     const prue50 = shown(withGps([bus('PRUE50', '30Q', 3 * 60)])).find((a) => a.plate === 'PRUE50')!;

@@ -14,6 +14,15 @@ export interface BusSpeeds {
   generatedAt: number | null;
   windowMinutes: number;
   segments: ReadonlyMap<string, readonly [number, number]>;
+  /**
+   * Cuánto se quedan las micros en cada paradero en la misma ventana:
+   * stop_id del GTFS → [mediana en segundos, paradas], solo los que juntan
+   * varias paradas (lib/dwell.ts del recolector). Vacío o sin él con una foto
+   * de antes del 10-12-2026.
+   */
+  stopDwell?: ReadonlyMap<string, readonly [number, number]>;
+  /** La de toda la red: [mediana en segundos, paradas]; null o sin él si no hay. */
+  networkDwell?: readonly [number, number] | null;
 }
 
 export interface SpeedSegments {
@@ -45,8 +54,19 @@ export function speedLevel(kmh: number): SpeedLevel {
 }
 
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
+const STOP_ID = /^[0-9A-Za-z_-]{1,24}$/;
 const VERSION = /^[0-9a-f]{6,40}$/;
 const MAX_KMH = 120;
+const MAX_DWELL_S = 900;
+
+/** [mediana en segundos, paradas] de lo que se queda una micro en un paradero, o null. */
+function parseDwell(value: unknown): readonly [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [seconds, n] = value as unknown[];
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DWELL_S) return null;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) return null;
+  return [seconds, n];
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -64,6 +84,13 @@ export function parseSpeeds(raw: unknown): BusSpeeds | null {
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) continue;
     segments.set(key, [kmh, n]);
   }
+  const stopDwell = new Map<string, readonly [number, number]>();
+  if (isRecord(raw.stops)) {
+    for (const [key, value] of Object.entries(raw.stops)) {
+      const dwell = STOP_ID.test(key) ? parseDwell(value) : null;
+      if (dwell) stopDwell.set(key, dwell);
+    }
+  }
   const at = typeof raw.generatedAt === 'string' ? Date.parse(raw.generatedAt) : NaN;
   const window = raw.windowMinutes;
   return {
@@ -71,6 +98,8 @@ export function parseSpeeds(raw: unknown): BusSpeeds | null {
     generatedAt: Number.isFinite(at) ? at : null,
     windowMinutes: typeof window === 'number' && Number.isInteger(window) && window > 0 ? window : 60,
     segments,
+    stopDwell,
+    networkDwell: parseDwell(raw.dwell),
   };
 }
 

@@ -32,12 +32,20 @@
 //   minutos del visor: la velocidad de respaldo solo ordena (como en el
 //   planificador). Una que la lista no trae entra si llegaría en
 //   UNLISTED_HORIZON_MS, lo mismo que anuncia la fuente.
+// - Una micro que según esos minutos ya llegó puede seguir en el paradero lo
+//   que duran ahí las paradas: la mediana de la última hora en ese paradero
+//   (/api/speeds, lib/dwell.ts del recolector; la de la red si el paradero
+//   junta pocas) más STOP_GPS.dwellMarginS (stopHoldMs). Pasado eso se da por
+//   ida, también si la lista la sigue anunciando. Sin esa medida, hasta
+//   PASSED_TOLERANCE_MS como antes. Medido el 9-12-2026: 45–56 % de los
+//   «llegando» con GPS eran micros que ya habían salido del paradero (el GPS
+//   llega con ~45 s de atraso y la fila seguía 2 min).
 // - Cómo se junta con la lista (por patente, nunca una micro sin GPS): ver
 //   «Minutos con el GPS» en live-arrivals.ts.
 
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { AHEAD, directionTrack, secondsAlong, trackSpeeds, usableSpeeds, type DirectionTrack } from '@/realtime/gps-ahead';
-import { arrivalOrder, isGone, visorServiceNames, type LiveArrival, type LiveDirection } from '@/realtime/live-arrivals';
+import { arrivalOrder, visorServiceNames, type LiveArrival, type LiveDirection } from '@/realtime/live-arrivals';
 import { GPS_MAX_AGE_MS, vehicleAge, type GpsVehicle, type ServiceGps } from '@/realtime/route-vehicles';
 import type { Route, RouteDirection } from '@/types/transport';
 
@@ -50,7 +58,35 @@ export const STOP_GPS = {
   minMeasuredShare: 0.7,
   /** Sin ninguna velocidad medida, solo para ordenar y para el horizonte: nunca se muestra. */
   orderKmh: 20,
+  /**
+   * Lo que se suma a la mediana de lo que se quedan las micros en el paradero
+   * para darla por ida (stopHoldMs). Con 10 s, sobre lo medido el 9-12-2026 en
+   * 15 paraderos (2.393 «llegando»), las de micros que ya habían salido bajan
+   * de 49 a 24 %, y se quitan antes de tiempo el 3,5 % de las que aún venían
+   * (vuelven con el GPS siguiente) y el 11 % de las que seguían en el
+   * paradero (al final de su parada). Con 0 s: 15 %, 8,6 % y 24 %; con 20 s:
+   * 31 %, 1,5 % y 5 %.
+   */
+  dwellMarginS: 10,
 } as const;
+
+/** El stop_id del GTFS de un paradero del visor ("gtfs-stop-37506" → "37506"), con el que el recolector lo nombra. */
+export function gtfsStopId(stopId: string): string {
+  return stopId.replace(/^gtfs-stop-/, '');
+}
+
+/**
+ * Hasta cuánto después de la hora en que llega según su GPS puede seguir una
+ * micro en el paradero: la mediana de lo que se quedan las micros ahí en la
+ * última hora (la de la red si el paradero junta pocas paradas) más
+ * STOP_GPS.dwellMarginS. null sin esa medida (velocidades viejas, o de un
+ * recolector de antes del 10-12-2026): vale PASSED_TOLERANCE_MS.
+ */
+export function stopHoldMs(speeds: BusSpeeds | null, stopId: string, now: number): number | null {
+  const usable = usableSpeeds(speeds, now);
+  const dwell = usable?.stopDwell?.get(gtfsStopId(stopId)) ?? usable?.networkDwell ?? null;
+  return dwell ? (dwell[0] + STOP_GPS.dwellMarginS) * 1000 : null;
+}
 
 export interface StopGpsTarget {
   route: Route;
@@ -258,12 +294,17 @@ export function approachingVehicles(
  * UNLISTED_HORIZON_MS: withGpsArrivals en live-arrivals.ts). `now` en
  * el reloj del servidor; `deviceOffsetMs` (hora del equipo menos la del
  * servidor, solo si el equipo está corrido) pasa las horas al del equipo.
+ * `holdMs` (stopHoldMs): hasta cuánto después de esa hora puede seguir en el
+ * paradero una con minutos del visor (`gps.holdMs`). Una que ya se da por ida
+ * también va, para que la lista no la vuelva a mostrar con sus minutos: la
+ * ficha no la muestra (isGone).
  */
 export function approachArrivals(
   approaching: readonly ApproachingVehicle[],
   speeds: BusSpeeds | null,
   now: number,
   deviceOffsetMs = 0,
+  holdMs: number | null = null,
 ): LiveArrival[] {
   const usable = usableSpeeds(speeds, now);
   const out: LiveArrival[] = [];
@@ -303,10 +344,9 @@ export function approachArrivals(
         positionAt: a.positionAt + deviceOffsetMs,
         bearing: a.vehicle.bearing,
         timed,
+        ...(timed && holdMs != null ? { holdMs } : {}),
       },
     };
-    // Según su GPS ya debía haber pasado: no se dice que viene.
-    if (isGone(arrival, now + deviceOffsetMs)) continue;
     out.push(arrival);
   }
   return out.sort((x, y) => arrivalOrder(x) - arrivalOrder(y));
