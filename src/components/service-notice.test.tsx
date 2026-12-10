@@ -44,7 +44,7 @@ describe('desvíos del GPS que se repiten otros días a la misma hora', () => {
     const notes = [...document.querySelectorAll('[data-gps-repeats]')];
     expect(notes).toHaveLength(1);
     expect(notes[0].textContent).toBe(
-      'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí. Puede que a esta hora siempre vayan por otro lado.',
+      'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí.',
     );
     expect(notes[0].closest('[data-gps-detour]')?.textContent).toContain('Dejan el recorrido después de Serrano esq. Chacabuco');
   });

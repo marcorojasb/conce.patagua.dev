@@ -1012,7 +1012,7 @@ step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el por
     const group = section.locator('[data-detoured-lines]');
     await visible(group, 'detoured lines at 39600');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (!/^\d+ líneas desviadas hoy: no pasan por aquí \(aviso de desvío\)\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
+    if (!/^\d+ líneas desviadas hoy por un aviso de desvío: no pasan por aquí\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
     const rows = group.locator('[data-detoured="notice"]');
     if ((await rows.count()) < 20) fail(`Expected the ~28 lines of the notice as detoured rows, got ${await rows.count()}`);
     // El porqué no se repite en cada fila, y no se dice «nada en los próximos 30 min» cuando el horario sí trae pasadas.

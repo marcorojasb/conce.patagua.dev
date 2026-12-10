@@ -109,7 +109,7 @@ export function ArrivalTime({ minutes, live, stale, label, byVisor, className }:
           : byVisor
             ? BY_VISOR_TITLE
             : 'En vivo, con GPS'
-        : 'Estimada por la fuente, sin GPS';
+        : 'Estimada por la app, sin GPS';
   return (
     <span
       className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}

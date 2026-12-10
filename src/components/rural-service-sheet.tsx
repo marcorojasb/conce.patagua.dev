@@ -152,7 +152,7 @@ function RouteBlock({ route, now, titled }: { route: RuralRoute; now: number; ti
         <p className="text-cuerpo leading-snug">{route.places.map(placeName).join(' – ')}</p>
         {unlocated.length > 0 && (
           <p className="mt-1 text-detalle text-muted-foreground">
-            Sin ubicar en OpenStreetMap, fuera del dibujo: {unlocated.join(', ')}.
+            Sin ubicar en el mapa: {unlocated.join(', ')}.
           </p>
         )}
       </div>
