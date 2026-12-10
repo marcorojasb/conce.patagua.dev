@@ -1982,7 +1982,47 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
   }),
 );
 
-step('D7 desvío del GPS que se repite otros días a la misma hora: las fichas lo dicen, se dibuja y el chip no lo cuenta como novedad', () =>
+step('D7 ficha de recorrido: «Ninguna micro con GPS ahora» solo si la app lo dice en casi todos los paraderos del sentido, sin anunciar micros suyas con GPS, y la línea opera', async () => {
+  const noGps = (page: Page) => surface(page).first().locator(DATA.routeNoGps);
+  /** Abre la ficha, espera la lista de la app y comprueba que no hay nota. */
+  const without = async (page: Page, code: string, why: string) => {
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/gps-alerts', { timeout: 15_000 });
+    await goto(page, `/?route=${code}`);
+    await asked.catch(() => fail(`${code}: the sheet did not ask for the app GPS alerts.`));
+    await surfaceWith(page, /hoy, /, `${code} Info`);
+    await wait(750);
+    if ((await noGps(page).count()) > 0) fail(`${code} says no micro has GPS (${why}).`);
+    if ((await surface(page).first().locator(DATA.routeNoGpsAbout).count()) > 0) fail(`${code} explains a note it does not show.`);
+  };
+  await withSession({ url: '/?route=10BO', gpsAlerts: 'fixtures' }, async ({ page }) => {
+    // Los dos sentidos: sin nombrarlos.
+    await surfaceWith(page, /Ninguna micro con GPS ahora, en ningún sentido\./, '10BO without GPS in both directions');
+    if ((await noGps(page).getAttribute('data-route-no-gps')) !== '0 1') fail('The 10BO note does not carry both directions.');
+    // De dónde sale va en «Sobre estos datos», no en la nota.
+    const fold = surface(page).first().locator('[data-about-data]').first();
+    const summary = fold.locator('summary');
+    await visible(summary.filter({ hasText: /alertas GPS de la app, cada 5 min/ }), '«Sobre estos datos» names the app GPS alerts');
+    await summary.click();
+    await visible(fold.locator(DATA.routeNoGpsAbout), 'where the note comes from, in «Sobre estos datos»');
+    // También en Recorrido.
+    await page.getByRole('tab', { name: UI.tabRoute }).click();
+    await visible(noGps(page), '10BO note in the Recorrido tab');
+    // Un solo sentido: lo nombra.
+    await goto(page, '/?route=24MF');
+    await surfaceWith(page, /24F a Candelaria: ninguna micro con GPS ahora\./, '24MF without GPS towards Candelaria');
+    if ((await noGps(page).getAttribute('data-route-no-gps')) !== '1') fail('The 24MF note does not carry its direction.');
+    // La app lo dijo en una parte de los paraderos (17M), la misma ronda anunció micros suyas con GPS (201, y la 201 AU va aparte) o la línea no opera a esta hora (421: de 06:00 a 07:50 y de 18:00 a 21:26).
+    await without(page, '17MC', 'the app said so in 16 of 89 stops');
+    await without(page, '201', 'the round announced its micros with GPS');
+    await without(page, '421', 'it does not run at 08:30');
+  });
+  // Sin una ronda reciente, nada.
+  await withSession({ url: '/' }, async ({ page }) => {
+    await without(page, '10BO', 'there is no recent round');
+  });
+});
+
+step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas lo dicen, se dibuja y el chip no lo cuenta como novedad', () =>
   withSession({ url: '/?stop=gtfs-stop-39547', detours: 'repeating' }, async ({ page }) => {
     await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Serrano esq\. Chacabuco/, 'stop with a GPS detour that repeats');
     await visible(
@@ -5322,7 +5362,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D7, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D8, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

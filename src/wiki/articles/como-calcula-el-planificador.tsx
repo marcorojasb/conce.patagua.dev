@@ -218,8 +218,10 @@ export default function ComoCalculaElPlanificador() {
         </DataTable>
         <p>
           <strong>El taco de hoy.</strong> En la franja de ahora, cada tramo medido tarda su largo por el trazado a los km/h que
-          midió el GPS en la última hora, si los midieron 2 micros o más y el dato es de hace menos de 35 minutos, y entre 0,6 y
-          2,5 veces lo típico (para que un dato raro no lo dispare). El día lento queda en lo más lento entre hoy y el día lento de siempre.
+          midió el GPS en la última hora (la medición se rehace cada 5 minutos), si los midieron 2 micros o más y el dato es de
+          hace menos de 15 minutos, y entre 0,6 y 2,5 veces lo típico (para que un dato raro no lo dispare). Con un dato más
+          viejo el taco ya no ayuda: medido el 9 dic 2026, en un trecho de 8 tramos se equivoca ±12,8 % con el dato al día,
+          ±13,3 % con uno de hace 15 minutos y ±13,8 % con uno de hace 30, contra ±13,5 % sin taco. El día lento queda en lo más lento entre hoy y el día lento de siempre.
           El pase dice lo que suma desde 2 minutos: «hoy ~4 min más por el taco».
         </p>
         <p>

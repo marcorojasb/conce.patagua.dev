@@ -337,7 +337,9 @@ describe('con «Ahora», lo de hoy', () => {
   });
 
   it('sin «Ahora», con una sola micro medida o con velocidades viejas, lo típico', () => {
-    for (const live of [null, { speeds: speeds([['H1>H2', 10.7, 1]]), detours: [] }, { speeds: speeds([['H1>H2', 10.7, 3]], 60), detours: [] }]) {
+    // Una foto de hace 20 min ya es vieja: el recolector la rehace cada 5.
+    const old = [20, 60].map((age) => ({ speeds: speeds([['H1>H2', 10.7, 3]], age), detours: [] }));
+    for (const live of [null, { speeds: speeds([['H1>H2', 10.7, 1]]), detours: [] }, ...old]) {
       const [journey] = plan({ ...base, live }).journeys;
       expect(journey.legs[0].time.rideS).toBe(240);
       expect(journey.legs[0].time.todayDeltaS).toBeUndefined();

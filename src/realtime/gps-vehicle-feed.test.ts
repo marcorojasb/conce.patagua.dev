@@ -252,7 +252,8 @@ describe('buildGpsMapVehicles', () => {
           plate: 'PRUE31',
           // La consulta de la lista es de antes: no por eso es una que «dejó de anunciar».
           seenAt: STOP_AT - 60_000,
-          gpsOnly: { alongM: 900, positionAt, bearing: 123, timed: true },
+          gps: { alongM: 900, positionAt, bearing: 123, timed: true },
+          unlisted: true,
         }),
       ],
     });

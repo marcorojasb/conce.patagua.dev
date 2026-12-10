@@ -425,6 +425,9 @@ async function runScenario(
       if (pathname === '/api/travel-times') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"dayType":0,"bands":[[0,24]],"directions":{}}' });
       }
+      if (pathname === '/api/gps-alerts') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"answered":0,"lines":[]}' });
+      }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
     });

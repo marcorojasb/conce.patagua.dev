@@ -82,6 +82,19 @@ describe('DirectionTrack', () => {
     expect(loop.project(latAt(200), LNG0, 0)!.along).toBeCloseTo(200, 0);
     expect(loop.project(latAt(200), LNG0, 180)!.along).toBeCloseTo(1000, 0);
   });
+
+  it('passesTwice: sin rumbo, dónde no se sabe en cuál de dos pasadas va una micro', () => {
+    // Ida al norte 600 m y vuelta 30 m al este, hasta los 300 m.
+    const east = (m: number) => LNG0 + m / (M_PER_DEG_LAT * Math.cos(LAT0 * (Math.PI / 180)));
+    const there: LatLngTuple[] = Array.from({ length: 13 }, (_, i) => [latAt(i * 50), LNG0]);
+    const back: LatLngTuple[] = Array.from({ length: 7 }, (_, i) => [latAt(600 - i * 50), east(30)]);
+    const loop = new DirectionTrack([...there, ...back], [STOPS[0], STOPS[1]]);
+    expect(loop.passesTwice(latAt(450), east(15), AHEAD.maxOffsetM)).toBe(true);
+    // Junto a una sola pasada, o en la vuelta de arriba (una sola pasada que dobla), no.
+    expect(loop.passesTwice(latAt(150), LNG0, AHEAD.maxOffsetM)).toBe(false);
+    expect(loop.passesTwice(latAt(600), east(15), AHEAD.maxOffsetM)).toBe(false);
+    expect(track.passesTwice(latAt(700), LNG0, AHEAD.maxOffsetM)).toBe(false);
+  });
 });
 
 describe('advanceAlong', () => {

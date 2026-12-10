@@ -337,6 +337,12 @@ export function directionCode(
   return direction?.variant ?? route.code;
 }
 
+/** «24F a Candelaria»: un sentido como se nombra en una nota de la ficha, o su código si no tiene destino. */
+export function directionName(route: Pick<Route, 'code' | 'directions'>, directionId: DirectionId): string {
+  const direction = route.directions?.find((d) => d.directionId === directionId);
+  return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
+}
+
 // ── Grupos de la lista: líneas urbanas y corredores interurbanos ───────────
 
 type GroupableRoute = Pick<Route, 'code' | 'name' | 'operator' | 'directions' | 'network'>;
