@@ -1,10 +1,11 @@
 // Velocidad de las micros por tramo, del recolector propio (Worker privado
-// "conce-velocidad", repo privado aparte): cada 15 min sigue el GPS de todas
-// las líneas y mide cuánto tardan entre paraderos. Ese Worker no tiene URL
-// pública; el visor lo lee por el binding de servicio VELOCIDAD
-// (wrangler.jsonc) y publica solo el resultado agregado:
+// "conce-velocidad", repo privado aparte): sigue sin pausa el GPS de todas las
+// líneas (cada 30 s las que tienen micros) y mide cuánto tardan entre
+// paraderos. Ese Worker no tiene URL pública; el visor lo lee por el binding
+// de servicio VELOCIDAD (wrangler.jsonc) y publica solo el resultado agregado:
 //
-//   GET /api/speeds          km/h y micros medidas por tramo en la última hora
+//   GET /api/speeds          km/h y micros medidas por tramo en la última
+//                            hora, rehecha cada 5 min
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
 //   GET /api/detours         desvíos que ve el GPS: por tramo (paraderos por
@@ -19,12 +20,16 @@
 //                            seguidos y espera media por sentido y franja
 //                            horaria, del GPS de los últimos 21 días (0 hábil,
 //                            1 sábado, 2 domingo o festivo; rehecho una vez al día)
+//   GET /api/gps-alerts      líneas y sentidos en que la app no tiene micros
+//                            con GPS: sus «Alerta GPS» de todos los paraderos,
+//                            juntadas en cada ronda de 5 min del recolector
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
 
 import { sourceId } from '../api/_transapp.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
+import { UNIVERSAL_ACCESS_SERVICE } from '../src/realtime/source-names.js';
 import type { HandlerModule } from './index.js';
 
 export interface ServiceBinding {
@@ -33,8 +38,14 @@ export interface ServiceBinding {
 
 export type SpeedsError = 'unconfigured' | 'upstream';
 
-/** Segundos en la caché del Worker: el recolector cierra un ciclo cada 15 min. */
+/** Segundos en la caché del Worker: el recolector rehace la foto cada 5 min. */
 const SPEEDS_SECONDS = 60;
+/** El recolector rehace la lista de sentidos sin GPS con cada ronda de paraderos (5 min). */
+const GPS_ALERTS_SECONDS = 60;
+/** Una lista de una ronda más vieja que esto no dice nada de ahora (las rondas se apagaron). */
+const GPS_ALERTS_STALE_MS = 15 * 60_000;
+// Sentido como lo nombra la fuente en el recolector ("10B:I", "201AUR:R").
+const SOURCE_SERVICE = /^([0-9A-Z-]{1,12}):([IR])$/;
 const SEGMENTS_SECONDS = 86_400;
 /** El recolector rehace los desvíos una vez por hora, después de guardar en su base. */
 const DETOURS_SECONDS = 300;
@@ -74,7 +85,7 @@ const FLUSH_ERROR = /^(?:auth|missing|permission|network|timeout|schema|other)$/
 
 export interface SpeedsBody {
   network: string;
-  /** Cierre del último ciclo (ISO); null si todavía no hay ninguno. */
+  /** Cuándo se armó la foto (ISO; el recolector la rehace cada 5 min); null si todavía no hay ninguna. */
   generatedAt: string | null;
   windowMinutes: number;
   cycles: number;
@@ -583,6 +594,66 @@ export function readTravelTimes(raw: unknown, now = Date.now()): TravelTimesBody
   return body;
 }
 
+/** Una línea en un sentido que la app da sin GPS. */
+export interface GpsAlertLineBody {
+  /** Código de la línea en el GTFS ("10BO", "201"), el `code` del recorrido en el visor. */
+  route: string;
+  directionId: 0 | 1;
+  /** Si son los buses con acceso universal de la línea (la 201 AU), que la fuente sigue aparte. */
+  universal: boolean;
+  /** En cuántos paraderos lo dijo la app en la ronda… */
+  stops: number;
+  /**
+   * …por cuántos de los paraderos que respondieron pasa ese sentido según la
+   * red (null si no se supo; puede ser menos que `stops`: la app avisa también
+   * en paraderos que la red no le da a ese sentido)…
+   */
+  of: number | null;
+  /** …y cuántas micros de ese sentido anunció la misma ronda con GPS en algún paradero (null si no se supo). */
+  gps: number | null;
+}
+
+export interface GpsAlertsBody {
+  network: string;
+  /** Inicio de la ronda de paraderos que lo dijo (ISO); null si no hay una reciente. */
+  at: string | null;
+  /** Paraderos que respondieron en esa ronda. */
+  answered: number;
+  lines: GpsAlertLineBody[];
+}
+
+/**
+ * Solo líneas, sentidos y cuántos paraderos y micros: el nombre del servicio
+ * en la fuente se queda aquí (sirve para saber si son los buses con acceso
+ * universal). Una lista de hace más de 15 min sale vacía.
+ */
+export function readGpsAlerts(raw: unknown, now = Date.now()): GpsAlertsBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.services)) return null;
+  const at = isoOrNull(raw.at);
+  const empty: GpsAlertsBody = { network: raw.network, at: null, answered: 0, lines: [] };
+  if (!at || now - Date.parse(at) > GPS_ALERTS_STALE_MS) return empty;
+  const body: GpsAlertsBody = { network: raw.network, at, answered: Math.max(0, count(raw.asked) - count(raw.failed)), lines: [] };
+  const seen = new Set<string>();
+  for (const s of raw.services) {
+    if (!isRecord(s) || typeof s.service !== 'string' || !Array.isArray(s.lines)) continue;
+    const name = SOURCE_SERVICE.exec(s.service);
+    const stops = count(s.stops);
+    if (!name || stops < 1) continue;
+    const of = countOrNull(s.of);
+    const gps = countOrNull(s.gps);
+    for (const l of s.lines) {
+      if (!isRecord(l) || typeof l.route !== 'string' || !ROUTE_CODE.test(l.route)) continue;
+      if (l.directionId !== 0 && l.directionId !== 1) continue;
+      const universal = UNIVERSAL_ACCESS_SERVICE[l.route] != null && name[1] === `${UNIVERSAL_ACCESS_SERVICE[l.route]}${name[2]}`;
+      const key = `${l.route}#${l.directionId}#${universal}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      body.lines.push({ route: l.route, directionId: l.directionId, universal, stops, of, gps });
+    }
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -610,6 +681,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
     '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
+    '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
     '/api/travel-times': {
       GET: async (request) => {
         const day = new URL(request.url).searchParams.get('day');

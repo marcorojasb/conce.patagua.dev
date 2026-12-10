@@ -1,7 +1,7 @@
 // Velocidades de la última hora por tramo (/api/speeds), compartidas por la
 // capa "Velocidad de las micros" y el modo GPS (que con ellas hace avanzar
-// cada micro entre reportes, src/realtime/gps-ahead.ts). El recolector cierra
-// un ciclo cada 15 min y el Worker guarda la respuesta 60 s: se pide de nuevo
+// cada micro entre reportes, src/realtime/gps-ahead.ts). El recolector rehace
+// la foto cada 5 min y el Worker guarda la respuesta 60 s: se pide de nuevo
 // recién pasados REFRESH_MS, y dos pedidos a la vez quedan en uno.
 
 import { useEffect, useState } from 'react';

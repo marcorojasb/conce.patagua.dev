@@ -1,16 +1,16 @@
 // Velocidad de las micros por tramo entre paraderos, de /api/speeds y
-// /api/speed-segments (worker/velocidad.ts): el recolector propio sigue el GPS
-// de todas las líneas cada 15 min y publica solo km/h y cuántas micros se
-// midieron por tramo en la última hora. Aquí se leen esas respuestas (con la
-// misma desconfianza que el Worker) y se reparten los km/h en los tramos de
-// la leyenda.
+// /api/speed-segments (worker/velocidad.ts): el recolector propio sigue sin
+// pausa el GPS de todas las líneas y publica solo km/h y cuántas micros se
+// midieron por tramo en la última hora, en una foto que rehace cada 5 min.
+// Aquí se leen esas respuestas (con la misma desconfianza que el Worker) y se
+// reparten los km/h en los tramos de la leyenda.
 
 import type { LatLngTuple } from 'leaflet';
 
 /** Tramo → [km/h, micros medidas]. */
 export interface BusSpeeds {
   network: string;
-  /** Cierre del último ciclo (ms); null si el recolector todavía no cierra ninguno. */
+  /** Cuándo se armó la foto (ms; el recolector la rehace cada 5 min); null si todavía no hay ninguna. */
   generatedAt: number | null;
   windowMinutes: number;
   segments: ReadonlyMap<string, readonly [number, number]>;

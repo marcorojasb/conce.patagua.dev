@@ -16,8 +16,16 @@ import type { BusSpeeds } from '@/lib/bus-speeds';
 import type { PatternTimes } from '@/lib/trip-times';
 import type { Stop } from '@/types/transport';
 
-/** El recolector cierra un ciclo cada 15 min: más viejo que esto, ya no es «hoy». */
-export const TODAY_MAX_AGE_MS = 35 * 60_000;
+/**
+ * La foto de más edad que se usa. El recolector la rehace cada 5 min y el
+ * visor la pide cada 5 (con 60 s de caché): en uso normal llega con 11 min o
+ * menos. Medido el 9-12-2026 (consulta «taco» del recolector, corrida
+ * 48450600342), un trecho de 8 tramos con la foto de ahora se equivoca
+ * ±12,8 % contra ±13,5 % de lo típico; con la foto atrasada 15 min, ±13,3 %;
+ * con 20, ±13,5 % (ya no ayuda), y con 30, ±13,8 % (peor). Más vieja, la foto
+ * es de un recolector atrasado o detenido y no se usa.
+ */
+export const TODAY_MAX_AGE_MS = 15 * 60_000;
 /** Micros medidas en la última hora para creerle a un tramo. */
 export const TODAY_MIN_BUSES = 2;
 export const TODAY_FACTOR_MIN = 0.6;
@@ -27,7 +35,7 @@ const MIN_SEGMENT_M = 40;
 
 const gtfsCode = (stopId: string) => stopId.replace(/^gtfs-stop-/, '');
 
-/** Las velocidades si son de la última media hora; si no, null. */
+/** Las velocidades si la foto tiene TODAY_MAX_AGE_MS o menos; si no, null. */
 export function freshSpeeds(speeds: BusSpeeds | null | undefined, now: number): BusSpeeds | null {
   if (!speeds || speeds.generatedAt == null || speeds.segments.size === 0) return null;
   return now - speeds.generatedAt <= TODAY_MAX_AGE_MS ? speeds : null;

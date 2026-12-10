@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import { AboutDataFold, SourceLink } from '@/components/about-data-fold';
+import { GPS_ALERT_SOURCE, GpsAlertAbout, useRouteWithoutGps } from '@/components/route-detail/gps-alert-note';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { fleetClause, PATTERNS_BY_ROUTE } from '@/components/route-detail/schedule-data';
@@ -69,6 +70,8 @@ export function AboutData({
 }) {
   const patterns = PATTERNS_BY_ROUTE.get(route.id);
   const data = schedule.status === 'ready' ? schedule.data : null;
+  // La nota «Ninguna micro con GPS ahora» de arriba de la ficha dice aquí de dónde sale.
+  const noGps = useRouteWithoutGps(route).length > 0;
   const note = patterns
     ? patternNote(route, patterns)
     : route.id.startsWith('gtfs-route-')
@@ -81,7 +84,12 @@ export function AboutData({
             </p>
           ),
         };
-  return <AboutDataFold source={note.source}>{note.body}</AboutDataFold>;
+  return (
+    <AboutDataFold source={noGps ? [...note.source, GPS_ALERT_SOURCE] : note.source}>
+      {note.body}
+      {noGps && <GpsAlertAbout />}
+    </AboutDataFold>
+  );
 }
 
 function gtfsNote(
