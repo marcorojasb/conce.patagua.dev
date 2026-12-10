@@ -21,6 +21,10 @@
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
 // todos, con la de una línea o un paradero los suyos; «Ver en el mapa» lleva
 // el mapa a cada uno.
+//
+// El chip y la ficha de avisos también dicen lo que no anda como lo común a
+// esta hora (src/components/anomaly-notice.tsx): los tacos fuera de lo común,
+// las líneas que no pasan y la fuente sin GPS.
 
 import { useMemo, useSyncExternalStore } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, History, MapPinned } from 'lucide-react';
@@ -33,6 +37,7 @@ import { Notice } from '@/components/ui/notice';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import type { ServiceDetour, ServiceNotice } from '@/data/service-notices';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { useClock } from '@/hooks/use-clock';
 import { flyMapTo } from '@/hooks/use-view-state';
 import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
@@ -56,8 +61,10 @@ import {
   type GpsDetour,
   type GpsDetourSection,
 } from '@/lib/gps-detours';
+import { anomalyGroup, anomalyNoticeIds, anomalyTitle, type ResolvedAnomalies } from '@/lib/anomalies';
 import { stopCode } from '@/lib/stop-lines';
 import { cn } from '@/lib/utils';
+import { ANOMALIES_IDLE_REFRESH_MS } from '@/realtime/anomalies';
 import { useGpsDetourSections } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
@@ -79,7 +86,7 @@ export function subscribeDismissed(listener: () => void): () => void {
 }
 export const getDismissed = () => dismissed;
 
-interface DetourLine {
+export interface DetourLine {
   service: string;
   code: string;
   color: string;
@@ -132,7 +139,7 @@ function noticeDetourToDraw(notice: ServiceNotice, detour: ServiceDetour, routes
   return noticeDetoursToDraw([{ ...notice, detours: [detour] }], routes)[0];
 }
 
-function ShowOnMapButton({ onClick, className }: { onClick: () => void; className?: string }) {
+export function ShowOnMapButton({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
     <Button type="button" size="sm" variant="outline" className={cn('gap-1.5', className)} onClick={onClick} data-detour-show>
       <MapPinned className="size-3.5 text-stale" aria-hidden />
@@ -161,7 +168,7 @@ function useDetourLines(detour: ServiceDetour): DetourLine[] {
   }, [detour, routesVersion]);
 }
 
-function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute }) {
+export function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute }) {
   return (
     <ul className="flex flex-wrap gap-1" aria-label="Líneas">
       {lines.map((line) => (
@@ -196,9 +203,9 @@ function SourceLinks({ notice }: { notice: ServiceNotice }) {
   );
 }
 
-const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
+export const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
 /** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron). */
-const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
+export const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
 
 export function DetourDetails({
   notice,
@@ -290,13 +297,40 @@ export const GPS_TITLE = 'Desvíos que ve el GPS';
  * Avisos vigentes: los curados y, si alguno es novedad, el de los desvíos que
  * ve el GPS (`ids`, lo que cuenta el chip del mapa). Uno que se repite otros
  * días a la misma hora no hace salir el chip. `gps` los trae todos, también
- * los que terminaron hace poco, para la ficha de avisos.
+ * los que terminaron hace poco, para la ficha de avisos. `anomalies` es lo que
+ * no anda como lo común: cada taco y cada línea que no pasa va en `ids`, pero
+ * el chip los cuenta como un aviso por tipo (anomalyGroup). `every`: cada
+ * cuánto se quiere al día eso último (el chip solo, como los desvíos del GPS).
  */
-export function useActiveNotices(now: number): { notices: ServiceNotice[]; gps: GpsDetourSection[]; ids: string[] } {
+export function useActiveNotices(
+  now: number,
+  every = ANOMALIES_IDLE_REFRESH_MS,
+): { notices: ServiceNotice[]; gps: GpsDetourSection[]; anomalies: ResolvedAnomalies; ids: string[] } {
   const notices = activeServiceNotices(now);
   const gps = useGpsDetours(now);
+  const anomalies = useResolvedAnomalies(true, every);
   const fresh = gps.some(isNewGpsDetour);
-  return { notices, gps, ids: [...notices.map((n) => n.id), ...(fresh ? [GPS_ID] : [])] };
+  return { notices, gps, anomalies, ids: [...notices.map((n) => n.id), ...(fresh ? [GPS_ID] : []), ...anomalyNoticeIds(anomalies)] };
+}
+
+/** El aviso del chip de cada id: un aviso curado, los desvíos del GPS o un tipo de lo que no anda como lo común. */
+const noticeGroup = (id: string): string => anomalyGroup(id) ?? id;
+
+/**
+ * Lo que dice el chip: con un aviso, su título; con más, cuántos son («N
+ * avisos de desvío» si todos son desvíos).
+ */
+export function chipLabel(shown: readonly string[], notices: readonly ServiceNotice[], anomalies: ResolvedAnomalies): string | null {
+  const groups = [...new Set(shown.map(noticeGroup))];
+  if (groups.length === 0) return null;
+  if (groups.length > 1) {
+    const detours = groups.every((g) => g === GPS_ID || notices.some((n) => n.id === g));
+    return detours ? `${groups.length} avisos de desvío` : `${groups.length} avisos`;
+  }
+  const [group] = groups;
+  const anomaly = anomalyGroup(group);
+  if (anomaly) return anomalyTitle(anomaly, anomalies);
+  return notices.find((n) => n.id === group)?.title ?? GPS_TITLE;
 }
 
 /**
@@ -306,16 +340,15 @@ export function useActiveNotices(now: number): { notices: ServiceNotice[]; gps: 
 export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, ids } = useActiveNotices(now);
+  const { notices, anomalies, ids } = useActiveNotices(now);
   const shown = ids.filter((id) => !closed.has(id));
-  if (shown.length === 0) return null;
-  const label =
-    shown.length > 1 ? `${shown.length} avisos de desvío` : (notices.find((n) => n.id === shown[0])?.title ?? GPS_TITLE);
+  const label = chipLabel(shown, notices, anomalies);
+  if (label == null) return null;
   return (
     <button
       type="button"
       onClick={onOpen}
-      data-service-notice-chip={shown.length}
+      data-service-notice-chip={new Set(shown.map(noticeGroup)).size}
       className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
       <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
@@ -384,7 +417,7 @@ export function NoticeSummary({ title, lead, detail }: { title: string; lead: st
   );
 }
 
-const stopName = (id: string) => GTFS_STOPS.find((s) => s.id === id)?.name ?? stopCode(id) ?? id;
+export const stopName = (id: string) => GTFS_STOPS.find((s) => s.id === id)?.name ?? stopCode(id) ?? id;
 
 /**
  * Por dónde se van: «dejan el recorrido después de Lientur esq. Freire y lo
@@ -401,7 +434,7 @@ function routeChange(from: string | null, to: string | null, plural: boolean, en
   return '';
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** El detalle de los desvíos que ve el GPS: por tramo, qué líneas no pasan, por dónde se van y desde cuándo. */
 export function GpsDetourDetails({
@@ -673,7 +706,7 @@ export function StopDetourNotice({
 }
 
 /** «A, B y C». */
-function listJoin(items: readonly string[]): string {
+export function listJoin(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }

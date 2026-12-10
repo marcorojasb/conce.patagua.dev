@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
 import {
+  readAnomalies,
   readDetours,
   readFleet,
   readGpsAlerts,
@@ -394,6 +395,115 @@ describe('worker/velocidad', () => {
     expect(readGpsAlerts({ ...raw, at: '2026-12-10T01:20:00Z' }, now)?.lines).toHaveLength(1);
     expect(readGpsAlerts({ ...raw, at: null }, now)?.lines).toEqual([]);
     expect(readGpsAlerts({ network: NETWORK }, now)).toBeNull();
+  });
+
+  it('sirve lo que no anda como lo común: trechos con taco y líneas por código y sentido, sin el nombre del servicio, con 60 s de caché', async () => {
+    const at = new Date(Date.now() - 3 * 60_000).toISOString();
+    const since = new Date(Date.now() - 20 * 60_000).toISOString();
+    const binding = collector({
+      '/anomalies': {
+        v: 1,
+        at,
+        network: NETWORK,
+        date: '2026-12-15',
+        dayType: 0,
+        slot: 72,
+        outage: false,
+        tacos: [
+          // Entre el primero y el segundo tramo falta uno de menos de 5 m: el trecho igual va de punta a punta.
+          {
+            segments: ['39615>39616', '39617>39618'],
+            from: '39615',
+            to: '39618',
+            meters: 815.4,
+            kmh: 6.84,
+            typicalKmh: 18.63,
+            ratio: 0.37,
+            z: -4.2,
+            micros: 5,
+            of: 6,
+            since,
+            routes: ['10AN', '40GN', '40GN', 'no vale'],
+          },
+          // Más rápido que lo común, puntas que no calzan o un tramo roto: fuera.
+          { segments: ['1>2'], from: '1', to: '2', meters: 300, kmh: 20, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+          { segments: ['1>2'], from: '1', to: '3', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+          { segments: ['1>2', 'roto'], from: '1', to: '2', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+        ],
+        lines: [
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 4.237, share: 96, gpsNow: 0, app: { stops: 61, of: 61 } },
+          {
+            service: '62M:R',
+            lines: [{ route: '62HM', directionId: 1 }],
+            kind: 'no-pasa',
+            since,
+            expectedMicros: 6.4,
+            share: 100,
+            gpsNow: 3,
+            minutes: 38,
+            typicalMinutes: 9.2,
+          },
+          // Los buses con acceso universal de la 201 van aparte en la fuente.
+          { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], kind: 'no-pasa', since, expectedMicros: 1, share: 92, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+          // Sin minutos, con un nombre que no es de la fuente o de otro tipo: fuera; un sentido repetido, una vez.
+          { service: '40G:I', lines: [{ route: '40GN', directionId: 0 }], kind: 'no-pasa', since, expectedMicros: 5, share: 100, gpsNow: 4 },
+          { service: 'nada', lines: [{ route: '10BO', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 3, share: 100, gpsNow: 0 },
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], kind: 'lento', since, expectedMicros: 3, share: 100, gpsNow: 0 },
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 4, share: 96, gpsNow: 0 },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/anomalies'].GET!(new Request('https://x.test/api/anomalies'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      outage: false,
+      tacos: [
+        {
+          segments: ['39615>39616', '39617>39618'],
+          from: '39615',
+          to: '39618',
+          meters: 815,
+          kmh: 6.8,
+          typicalKmh: 18.6,
+          micros: 5,
+          of: 6,
+          since,
+          routes: ['10AN', '40GN'],
+        },
+      ],
+      lines: [
+        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
+        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
+        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+      ],
+    });
+    expect(binding.paths).toEqual(['/anomalies']);
+  });
+
+  it('una evaluación de hace más de 15 min (o sin evaluación) sale vacía; la fuente sin GPS se dice', () => {
+    const now = Date.parse('2026-12-15T21:30:00Z');
+    const raw = {
+      v: 1,
+      at: '2026-12-15T21:10:00Z',
+      network: NETWORK,
+      outage: true,
+      tacos: [],
+      lines: [],
+    };
+    expect(readAnomalies(raw, now)).toEqual({ network: NETWORK, at: null, outage: false, tacos: [], lines: [] });
+    expect(readAnomalies({ ...raw, at: '2026-12-15T21:20:00Z' }, now)).toEqual({
+      network: NETWORK,
+      at: '2026-12-15T21:20:00Z',
+      outage: true,
+      tacos: [],
+      lines: [],
+    });
+    expect(readAnomalies({ ...raw, at: null }, now)?.at).toBeNull();
+    expect(readAnomalies({ ...raw, v: 2 }, now)).toBeNull();
+    expect(readAnomalies({ v: 1, network: NETWORK }, now)).toBeNull();
   });
 
   it('una cuenta de la flota vieja (el recolector dejó de rehacerla) sale sin líneas', () => {
