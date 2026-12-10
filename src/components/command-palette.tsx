@@ -281,10 +281,7 @@ export default function CommandPalette({
           placeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
-            <CommandEmpty>
-              Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-detalle">Busca por número de micro, calle, paradero o lugar.</span>
-            </CommandEmpty>
+            <CommandEmpty>Sin resultados para «{query.trim()}».</CommandEmpty>
           )}
         {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (
           <CommandGroup heading="Favoritos" className={ROUTE_GROUP} data-palette-favorites>

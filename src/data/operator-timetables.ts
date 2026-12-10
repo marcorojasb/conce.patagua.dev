@@ -59,20 +59,20 @@ function departures(list: string, durationMin: number, exceptions: Record<string
 }
 
 const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (25 nov 2026)';
-// El 05:30 es de la página de la empresa y solo desde Santa Juana: el pie lo dice
-// así porque los dos sentidos comparten el mismo pie.
-const KUPOS_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (25 nov 2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana (la empresa dice 05:30) · días hábiles';
+// El pie del tablero, uno para los dos sentidos: quién, de dónde, de cuándo y
+// lo que cambia el viaje (desde Santa Juana pueden faltar las primeras). El
+// resto (el 05:30 de la empresa, que no distingue el acceso universal y qué
+// días vale) lo dice la nota de «Sobre estos datos».
+const KUPOS_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana';
 const KUPOS_NOTE =
   'Lista de venta del operador del miércoles 25 nov 2026, igual el jueves 3 dic 2026: el visor la usa de lunes a viernes. No dice qué salidas hacen los buses con acceso universal (201 AU). La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
 // La página desde Santa Juana se generó a las 06:12, con la de 06:30 ya agotada:
 // pueden faltar salidas anteriores. La de Concepción, a las 03:59, está completa.
 const KUPOS_SATURDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (5 dic 2026)';
-const KUPOS_SATURDAY_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (5 dic 2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · sábados';
+const KUPOS_SATURDAY_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 5 dic 2026 · pueden faltar las primeras desde Santa Juana';
 const KUPOS_SATURDAY_NOTE =
-  'Lista de venta del operador del sábado 5 dic 2026: el visor la usa los sábados. La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
+  'Lista de venta del operador del sábado 5 dic 2026: el visor la usa los sábados. No dice qué salidas hacen los buses con acceso universal (201 AU). La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
 
 // Igual que el sábado: la página desde Santa Juana se generó a las 06:12 y la de
 // Concepción, a las 03:57. La del martes festivo 8-12-2026 trajo las mismas
@@ -80,10 +80,9 @@ const KUPOS_SATURDAY_NOTE =
 // las mismas sin la de 06:30 (página de las 06:19, cuando ya pudo haber
 // salido de la venta): vale también los festivos.
 const KUPOS_SUNDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (6 dic 2026 y 8 dic 2026)';
-const KUPOS_SUNDAY_BOARD_SOURCE_LABEL =
-  'Transportes Santa Juana · kupos.cl (domingo 6 dic 2026, igual el festivo 8 dic 2026) · no distingue los buses con acceso universal · puede que falten las primeras desde Santa Juana · domingos y festivos';
+const KUPOS_SUNDAY_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 6 dic 2026 · pueden faltar las primeras desde Santa Juana';
 const KUPOS_SUNDAY_NOTE =
-  'Lista de venta del operador del domingo 6 dic 2026, igual el martes festivo 8 dic 2026: el visor la usa los domingos y los festivos. La página desde Santa Juana se generó a las 06:12 (el festivo, a las 06:19, ya sin la de 06:30), así que puede que falten salidas antes de las 06:30.';
+  'Lista de venta del operador del domingo 6 dic 2026, igual el martes festivo 8 dic 2026: el visor la usa los domingos y los festivos. No dice qué salidas hacen los buses con acceso universal (201 AU). La página desde Santa Juana se generó a las 06:12 (el festivo, a las 06:19, ya sin la de 06:30), así que puede que falten salidas antes de las 06:30.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {

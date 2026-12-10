@@ -52,9 +52,9 @@ export const GPS_ALERT_SOURCE = 'alertas GPS de la app, cada 5 min';
 export function GpsAlertAbout() {
   return (
     <p data-route-no-gps-about>
-      «Ninguna micro con GPS ahora» lo avisa la app de la fuente en vivo («no está enviando información en tiempo real»)
-      en casi todos los paraderos de ese sentido, sin anunciar en ninguno una micro suya con GPS. El visor junta esos
-      avisos de todos los paraderos cada 5 minutos. Puede ser que no haya micros en servicio en ese sentido o que no estén
+      «Ninguna micro con GPS ahora» lo avisa la app Transapp («no está enviando información en tiempo real») en casi
+      todos los paraderos de ese sentido, sin anunciar en ninguno una micro suya con GPS. El visor junta esos avisos de
+      todos los paraderos cada 5 minutos. Puede ser que no haya micros en servicio en ese sentido o que no estén
       transmitiendo su posición.
     </p>
   );

@@ -113,11 +113,7 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="top-[4%] max-h-[92dvh] max-w-md overflow-y-auto p-5 max-sm:w-[calc(100%-1rem)]">
         <DialogTitle className="text-titulo leading-7">Compartir</DialogTitle>
-        <DialogDescription className="mt-1.5 text-cuerpo leading-snug">
-          {url
-            ? 'El enlace abre esta ficha en el visor. La imagen lleva la marca del visor y cita la fuente de cada dato.'
-            : 'La imagen lleva la marca del visor y cita la fuente de cada dato.'}
-        </DialogDescription>
+        <DialogDescription className="sr-only">{url ? 'El enlace a esta ficha y una imagen para redes.' : 'Una imagen para redes.'}</DialogDescription>
 
         {url && (
           <section aria-labelledby="share-link-heading" className="mt-4">
@@ -206,9 +202,6 @@ export default function ShareCardDialog({ card: given, onClose }: { card: ShareC
               {copied ? 'Copiado' : 'Copiar'}
             </Button>
           </div>
-          <p className="mt-1 text-detalle leading-snug text-muted-foreground">
-            Pégalo como descripción de la imagen al publicar, para quien usa lector de pantalla.
-          </p>
           <p className="mt-2 rounded-md border bg-muted/40 px-3 py-2 text-cuerpo leading-relaxed">{alt}</p>
         </div>
       </DialogContent>

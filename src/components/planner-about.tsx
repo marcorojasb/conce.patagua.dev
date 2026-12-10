@@ -67,9 +67,9 @@ export function PlannerAboutData({
       <p data-planner-times-note>
         Los minutos son {mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: la caminata{' '}
         {streets ? 'por calles y veredas' : 'en línea recta, con «~»'}, la espera media en el paradero y el viaje según el GPS de
-        las micros en los últimos {measurement?.days ?? 21} días{measured && `, ${measuredDays(measurement)} con medición`}
-        {few && ' (todavía pocos: el rango puede quedar corto)'}. El rango va de un día normal a uno lento. El Biotrén y la 201
-        van con su horario.
+        las micros en los últimos {measurement?.days ?? 21} días{measured && `, ${measuredDays(measurement)} con medición`}. El
+        rango va de un día normal a uno lento{few && ' y, con tan pocos días, puede quedar corto'}. El Biotrén y la 201 van con
+        su horario.
       </p>
       <p data-planner-unmeasured-note>
         Con poca medición a {hour}, los minutos de una línea salen de las que van por los mismos paraderos o de otras horas, y

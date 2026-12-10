@@ -135,7 +135,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toConcepcion?.minutes).toHaveLength(53);
     expect(toSantaJuana?.minutes).toHaveLength(60);
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 400, 410]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25 nov 2026\) · no distingue los buses con acceso universal · /);
+    expect(toConcepcion?.sourceLabel).toBe('Transportes Santa Juana · kupos.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana');
     // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
     const data = dataOf(route);
     for (const direction of routeDirections(route)) {
@@ -150,7 +150,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     const holiday = routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true));
     expect(holiday).toEqual(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY)));
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
-    expect(holiday[0]?.sourceLabel).toMatch(/igual el festivo 8 dic 2026\) · .*domingos y festivos$/);
+    expect(holiday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl · 6 dic 2026 · /);
   });
 
   it('la 201 lista la del sábado y la del domingo; en festivo, la del domingo', () => {
@@ -160,10 +160,10 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 421, 450]);
     expect(toSantaJuana?.minutes.slice(0, 3)).toEqual([450, 481, 510]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(5 dic 2026\) · .*sábados/);
+    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl · 5 dic 2026 · /);
     expect(countsOf(route, SATURDAY)).toEqual([33, 34]);
     const sunday = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
-    expect(sunday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(domingo 6 dic 2026, .*domingos/);
+    expect(sunday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl · 6 dic 2026 · /);
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
     // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) va con la del domingo.
     expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual(sunday);

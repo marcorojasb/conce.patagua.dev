@@ -1012,7 +1012,7 @@ step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el por
     const group = section.locator('[data-detoured-lines]');
     await visible(group, 'detoured lines at 39600');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (!/^\d+ líneas desviadas hoy: no pasan por aquí \(aviso de desvío\)\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
+    if (!/^\d+ líneas desviadas hoy por un aviso de desvío: no pasan por aquí\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
     const rows = group.locator('[data-detoured="notice"]');
     if ((await rows.count()) < 20) fail(`Expected the ~28 lines of the notice as detoured rows, got ${await rows.count()}`);
     // El porqué no se repite en cada fila, y no se dice «nada en los próximos 30 min» cuando el horario sí trae pasadas.
@@ -1293,9 +1293,9 @@ step('S14 la 201: salidas del operador todos los días, no las 420 del programa'
     const days = page.getByRole('group', { name: UI.weekday });
     await days.getByRole('button', { name: /^Sáb/ }).click();
     await visible(departuresBoard(page), '201 departures board on Saturday');
-    await surfaceWith(page, /kupos\.cl \(5 dic 2026\)/, '201 Saturday board cites the Saturday list');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026/, '201 Saturday board cites the Saturday list');
     await days.getByRole('button', { name: /^Dom/ }).click();
-    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026/, '201 Sunday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 Sunday board cites the Sunday list');
     await visible(departuresBoard(page), '201 departures board on Sunday');
     const sunday = await surface(page).first().innerText();
     if (/cada 10 min/.test(sunday)) fail('201 on Sunday still shows the program frequency.');
@@ -1401,7 +1401,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25 nov 2026\) · no distingue los buses con acceso universal/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana/, '201 board cites its source');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
@@ -1521,13 +1521,13 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
     await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(5 dic 2026\) · .*sábados/, '201 Saturday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026 · /, '201 Saturday board cites its source');
   });
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026, igual el festivo 8 dic 2026\) · .*domingos y festivos/, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 Sunday board cites its source');
   });
 });
 
@@ -1547,7 +1547,7 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la l
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
     await visible(departuresBoard(page), '201 departures board on a holiday');
-    await surfaceWith(page, /domingos y festivos/, '201 holiday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 holiday board cites the Sunday list');
     if ((await surface(page).first().locator('[data-schedule-holiday]').count()) > 0) {
       fail('201 on a holiday says the program applies instead of the list.');
     }

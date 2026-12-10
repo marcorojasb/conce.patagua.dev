@@ -72,7 +72,8 @@ describe('salidas del operador de la 201 (kupos.cl, 25 nov 2026, 5 dic 2026, 6 d
     expect([saturdayToSantaJuana.trips[0][0], saturdayToSantaJuana.trips.at(-1)![0]]).toEqual([450, 1382]);
     expect(new Set(saturdayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(saturdayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(5 dic 2026\).*sábados/);
+    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl · 5 dic 2026/);
+    expect(saturdayToConcepcion.note).toMatch(/los sábados/);
   });
 
   it('el domingo y los festivos traen 20 salidas desde Santa Juana y 21 desde Concepción (kupos.cl, 6 dic 2026 y 8 dic 2026)', () => {
@@ -82,7 +83,8 @@ describe('salidas del operador de la 201 (kupos.cl, 25 nov 2026, 5 dic 2026, 6 d
     expect([sundayToSantaJuana.trips[0][0], sundayToSantaJuana.trips.at(-1)![0]]).toEqual([465, 1350]);
     expect(new Set(sundayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(sundayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl \(domingo 6 dic 2026, igual el festivo 8 dic 2026\).*domingos y festivos/);
+    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl · 6 dic 2026/);
+    expect(sundayToConcepcion.note).toMatch(/igual el martes festivo 8 dic 2026: el visor la usa los domingos y los festivos/);
   });
 
   it('en festivo vale solo la del domingo, caiga el día que caiga', () => {

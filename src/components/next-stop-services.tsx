@@ -160,8 +160,8 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
 
 /**
  * Encabezado de las desviadas, dicho una vez para todas: «28 líneas desviadas
- * hoy: no pasan por aquí (aviso de desvío)». Si hay de más de un motivo, cada
- * fila dice el suyo. Ir por otra calle no es de hoy: viene de días.
+ * hoy por un aviso de desvío: no pasan por aquí». Si hay de más de un motivo,
+ * cada fila dice el suyo. Ir por otra calle no es de hoy: viene de días.
  */
 export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
   const n = detoured.length;
@@ -170,9 +170,10 @@ export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>
     if (kinds.size > 1) return `${n} líneas no pasan por aquí.`;
     return n === 1 ? '1 línea no pasa por aquí: va por otra calle.' : `${n} líneas no pasan por aquí: van por otra calle.`;
   }
-  const lines = n === 1 ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
-  if (kinds.size > 1) return `${lines} por aquí.`;
-  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
+  const lines = n === 1 ? '1 línea desviada hoy' : `${n} líneas desviadas hoy`;
+  const here = n === 1 ? 'no pasa por aquí.' : 'no pasan por aquí.';
+  if (kinds.size > 1) return `${lines}: ${here}`;
+  return `${lines} ${kinds.has('gps') ? 'según el GPS' : 'por un aviso de desvío'}: ${here}`;
 }
 
 /** Lo que dice una fila que no pasa si en el grupo hay de más de un motivo. */
