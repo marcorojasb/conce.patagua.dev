@@ -39,6 +39,7 @@ import { noticeSkippedStops } from '@/lib/service-notices';
 import { routeBetween, walkPaths, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
 import { pickStep } from '@/lib/view-state';
+import { useAppError } from '@/realtime/app-error';
 import { useBypassedStops } from '@/realtime/bypassed-stops';
 import { useGpsDetourItems } from '@/realtime/gps-detours';
 import { usePlannerArrivals } from '@/realtime/planner-arrivals';
@@ -237,11 +238,13 @@ export function usePlannerState({
     [live, searched, order, fareKind],
   );
   const arrivals = usePlannerArrivals(liveStops);
+  // Cuánto se equivoca la app a cada hora, en cada línea y en cada paradero: se pide solo si hay paraderos que mirar.
+  const appError = useAppError(liveStops.length > 0);
   const liveTick = usePlanTick(ready && live && arrivals.size > 0, true);
   const planned = useMemo<WhenPlan>(() => {
     void liveTick;
-    return live ? applyLiveArrivals(searched, arrivals, Date.now()) : searched;
-  }, [live, searched, arrivals, liveTick]);
+    return live ? applyLiveArrivals(searched, arrivals, Date.now(), appError) : searched;
+  }, [live, searched, arrivals, liveTick, appError]);
   const { plan } = planned;
   const measurement = useMemo<PlannerMeasurement | null>(
     () => (travel ? { generatedAt: travel.generatedAt, dayType: travel.dayType, days: travel.days, serviceDays: travel.serviceDays } : null),

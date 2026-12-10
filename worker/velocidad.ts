@@ -32,6 +32,11 @@
 //                            pasan porque el GPS las ve ir por otra calle varios
 //                            días (lib/bypass.ts del recolector, rehecha una vez
 //                            al día): solo cuántos días y cuántas micros
+//   GET /api/app-error       cuánto se equivocan los minutos que anuncia la
+//                            app contra el paso real de cada micro según su
+//                            GPS (lib/app-error.ts del recolector, rehecho una
+//                            vez al día): por tipo de día, hora y plazo, y lo
+//                            que se aparta cada línea y cada paradero
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
@@ -80,6 +85,26 @@ const BYPASSED_SECONDS = 3_600;
 const BYPASSED_STALE_MS = 4 * 86_400_000;
 /** Paraderos por sentido, como mucho (un sentido largo tiene ~150). */
 const MAX_BYPASSED_STOPS = 200;
+/** El recolector rehace el error de los minutos de la app una vez al día. */
+const APP_ERROR_SECONDS = 3_600;
+/**
+ * Una medición cuyo último día mirado es de hace más de esto sale vacía: el
+ * recolector dejó de procesar días y el planificador vuelve al error fijo por
+ * plazo. Lo normal es ayer, o anteayer de madrugada; como la corrección junta
+ * 14 días, unos días de atraso no la cambian.
+ */
+const APP_ERROR_STALE_MS = 7 * 86_400_000;
+/** Tipos de día: 0 hábil, 1 sábado, 2 domingo o festivo (como /api/travel-times). */
+const APP_ERROR_DAY_TYPES = 3;
+/** Un atraso o un desvío de más minutos que esto es un dato roto; un error, de más que MAX_APP_ERROR_MIN. */
+const MAX_APP_BIAS_MIN = 30;
+const MAX_APP_ERROR_MIN = 60;
+/** Plazos y bloques de horas, como mucho (el recolector manda 4 y 6). */
+const MAX_APP_ERROR_BANDS = 8;
+const MAX_APP_ERROR_HOURS = 12;
+/** Sentidos y paraderos, como mucho (la red tiene ~200 sentidos y ~3.000 paraderos). */
+const MAX_APP_ERROR_LINES = 1_000;
+const MAX_APP_ERROR_STOPS = 10_000;
 // Día de Chile, como lo cuenta el recolector.
 const CHILE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isChileDay = (value: unknown): value is string => typeof value === 'string' && CHILE_DAY.test(value) && Number.isFinite(Date.parse(value));
@@ -909,6 +934,135 @@ export function readBypassedStops(raw: unknown, now = Date.now()): BypassedStops
   return { network: raw.network, at, days, lines: [...byKey.values()] };
 }
 
+/** El desvío por plazo de un sentido de una línea. */
+export interface AppErrorLineBody {
+  /** Código de la línea en el GTFS ("30QE", "201"), el `code` del recorrido en el visor. */
+  route: string;
+  directionId: 0 | 1;
+  /** Si son los buses con acceso universal de la línea (la 201 AU), que la fuente sigue aparte. */
+  universal: boolean;
+  /** Minutos que se aparta de lo de su hora, por plazo (positivo: llega después de lo anunciado). */
+  bias: number[];
+}
+
+export interface AppErrorBody {
+  network: string;
+  /** Cuándo la armó el recolector (ISO); null sin medición o con su último día viejo: entonces lo demás va vacío. */
+  at: string | null;
+  /** Los días que junta, del más viejo al más nuevo (YYYY-MM-DD, de Chile). */
+  days: string[];
+  /** Plazos anunciados: hasta antes de tantos minutos; el último sin tope. */
+  bands: number[];
+  /** Bloques de horas de Chile: desde tal hora (el primero, desde la medianoche). */
+  hours: number[];
+  /**
+   * Por tipo de día (0 hábil, 1 sábado, 2 domingo o festivo), bloque y plazo,
+   * en minutos con un decimal: atraso mediano de la app, error típico y del
+   * 90 % de los minutos ya corregidos, y anuncios medidos (0: sin dato).
+   */
+  bias: number[][][];
+  typical: number[][][];
+  p90: number[][][];
+  n: number[][][];
+  lines: AppErrorLineBody[];
+  /** Lo que se aparta cada paradero (stop_id del GTFS) por plazo, después del de su línea. */
+  stops: Record<string, number[]>;
+}
+
+const tenths = (value: number) => Math.round(value * 10) / 10 || 0;
+
+/** Minutos por plazo (`length` cifras de a lo más ±MAX_APP_BIAS_MIN), con un decimal; null si no. */
+function readBiasRow(value: unknown, length: number): number[] | null {
+  if (!Array.isArray(value) || value.length !== length) return null;
+  const row = value.map((v) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MAX_APP_BIAS_MIN ? tenths(v) : null));
+  return row.every((v) => v != null) ? (row as number[]) : null;
+}
+
+/** Cifras en aumento (plazos o bloques de horas) entre `min` y `max`, de a lo más `most`; null si no. */
+function readSteps(value: unknown, most: number, min: number, max: number, integers: boolean): number[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > most) return null;
+  for (let i = 0; i < value.length; i++) {
+    const v = value[i];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max || (integers && !Number.isInteger(v))) return null;
+    if (i > 0 && v <= value[i - 1]) return null;
+  }
+  return value as number[];
+}
+
+/**
+ * Cuánto se equivocan los minutos que anuncia la app (lib/app-error.ts del
+ * recolector): por tipo de día, bloque de horas y plazo, y lo que se aparta
+ * cada sentido y cada paradero. El nombre del servicio en la fuente se queda
+ * aquí (sirve para saber si son los buses con acceso universal): salen la
+ * línea y el sentido. Una celda con una cifra fuera de rango sale sin dato
+ * (n = 0); con otra forma que la de `bands` y `hours`, o con el último día de
+ * hace más de APP_ERROR_STALE_MS, sale vacía.
+ */
+export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  if (!Array.isArray(raw.services) || !isRecord(raw.stops)) return null;
+  const empty: AppErrorBody = { network: raw.network, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+  const at = isoOrNull(raw.at);
+  const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isChileDay))].sort().slice(-31) : [];
+  if (!at || Date.parse(at) <= 0 || days.length === 0 || now - Date.parse(days[days.length - 1]) > APP_ERROR_STALE_MS) return empty;
+  const bands = readSteps(raw.bands, MAX_APP_ERROR_BANDS, 0.5, 120, false);
+  const hours = readSteps(raw.hours, MAX_APP_ERROR_HOURS, 1, 23, true);
+  if (!bands || !hours) return empty;
+  const width = bands.length + 1;
+  const blocks = hours.length + 1;
+  const grid = (name: 'bias' | 'typical' | 'p90' | 'n') => {
+    const g = raw[name];
+    return Array.isArray(g) && g.length === APP_ERROR_DAY_TYPES && g.every((t) => Array.isArray(t) && t.length === blocks && t.every((r) => Array.isArray(r) && r.length === width))
+      ? (g as unknown[][][])
+      : null;
+  };
+  const [bias, typical, p90, n] = [grid('bias'), grid('typical'), grid('p90'), grid('n')];
+  if (!bias || !typical || !p90 || !n) return empty;
+  const body: AppErrorBody = { network: raw.network, at, days, bands, hours, bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+  const error = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_APP_ERROR_MIN;
+  for (let t = 0; t < APP_ERROR_DAY_TYPES; t++) {
+    const rows = { bias: [] as number[][], typical: [] as number[][], p90: [] as number[][], n: [] as number[][] };
+    for (let h = 0; h < blocks; h++) {
+      const cells = Array.from({ length: width }, (_, k) => {
+        const [b, ty, p, c] = [bias[t][h][k], typical[t][h][k], p90[t][h][k], n[t][h][k]];
+        const ok = typeof b === 'number' && Number.isFinite(b) && Math.abs(b) <= MAX_APP_BIAS_MIN && error(ty) && error(p) && countOrNull(c) != null;
+        return ok ? [tenths(b as number), tenths(ty as number), tenths(p as number), c as number] : [0, 0, 0, 0];
+      });
+      rows.bias.push(cells.map((c) => c[0]));
+      rows.typical.push(cells.map((c) => c[1]));
+      rows.p90.push(cells.map((c) => c[2]));
+      rows.n.push(cells.map((c) => c[3]));
+    }
+    body.bias.push(rows.bias);
+    body.typical.push(rows.typical);
+    body.p90.push(rows.p90);
+    body.n.push(rows.n);
+  }
+  const seen = new Set<string>();
+  for (const s of raw.services) {
+    if (body.lines.length >= MAX_APP_ERROR_LINES) break;
+    if (!isRecord(s) || typeof s.service !== 'string' || typeof s.route !== 'string' || !ROUTE_CODE.test(s.route)) continue;
+    if (s.directionId !== 0 && s.directionId !== 1) continue;
+    const name = SOURCE_SERVICE.exec(s.service);
+    const row = readBiasRow(s.bias, width);
+    if (!name || !row || row.every((v) => v === 0)) continue;
+    const universal = UNIVERSAL_ACCESS_SERVICE[s.route] != null && name[1] === `${UNIVERSAL_ACCESS_SERVICE[s.route]}${name[2]}`;
+    const key = `${s.route}#${s.directionId}#${universal}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    body.lines.push({ route: s.route, directionId: s.directionId, universal, bias: row });
+  }
+  let stops = 0;
+  for (const [stop, value] of Object.entries(raw.stops)) {
+    if (stops >= MAX_APP_ERROR_STOPS) break;
+    const row = STOP_ID.test(stop) ? readBiasRow(value, width) : null;
+    if (!row || row.every((v) => v === 0)) continue;
+    body.stops[stop] = row;
+    stops++;
+  }
+  return body;
+}
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
@@ -939,6 +1093,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
+    '/api/app-error': { GET: async () => fromCollector(binding, '/app-error', (raw) => readAppError(raw), APP_ERROR_SECONDS) },
     '/api/travel-times': {
       GET: async (request) => {
         const day = new URL(request.url).searchParams.get('day');

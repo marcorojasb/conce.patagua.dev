@@ -5,10 +5,13 @@
 // del paradero) y la espera media del GPS pasa a ser la de la micro anunciada
 // que se alcanza caminando.
 //
-// La app se equivoca, y cuánto lo midió el recolector (APP_ERROR): a más
-// plazo, más error, sin atraso de fondo. Por eso:
+// La app se equivoca, y cuánto lo mide el recolector cada día con el paso
+// real de cada micro (/api/app-error, src/realtime/app-error.ts): por tipo de
+// día, hora y plazo, y lo que se aparta cada línea y cada paradero. Los
+// minutos anunciados se corrigen con eso (appErrorOf); sin medición, con el
+// error fijo por plazo (APP_ERROR), que casi no tiene atraso de fondo. Y:
 // - se cuenta la micro solo si se llega al paradero antes que ella aun si
-//   pasa antes de lo anunciado por su error típico (la mediana del error);
+//   pasa antes de lo corregido por su error típico (la mediana del error);
 // - un día lento, la espera suma el error del 90 % (la micro llega tarde).
 // - Solo cuentan las llegadas con GPS (`realtime`), no las que esperan en la
 //   cabecera, y con el dato de hace menos de SNAPSHOT_MAX_AGE_MS. Sin una
@@ -23,11 +26,15 @@ import { walkMinutesOf, type Journey, type JourneyLeg } from '@/lib/journeys';
 import { directionCode } from '@/lib/route-labels';
 import type { WhenPlan } from '@/lib/journey-when';
 import { LATE_WAIT_FACTOR, SCHEDULE_MARGIN_MIN, UNKNOWN_WAIT_MIN, tripTimeOf, type LegTime } from '@/lib/trip-times';
-import { SNAPSHOT_MAX_AGE_MS, liveStopCode, visorServiceNames, type StopInfoSnapshot } from '@/realtime/live-arrivals';
+import { appErrorLineKey, measuredAppError, type AppErrorEstimate, type AppErrorTable } from '@/realtime/app-error';
+import { SNAPSHOT_MAX_AGE_MS, liveStopCode, visorServiceNames, type LiveArrival, type StopInfoSnapshot } from '@/realtime/live-arrivals';
+import { UNIVERSAL_ACCESS_SERVICE } from '@/realtime/source-names';
 import type { Route } from '@/types/transport';
 
 /** Cuántas opciones miran las llegadas en vivo (y, como mucho, cuántos paraderos se consultan por búsqueda). */
 export const LIVE_OPTIONS = 3;
+
+const MINUTE_MS = 60_000;
 
 export interface AppErrorBand {
   /** Hasta cuántos minutos anunciados vale la fila. */
@@ -41,10 +48,11 @@ export interface AppErrorBand {
 }
 
 /**
- * Error de los minutos que anuncia la app para una micro con GPS, por plazo:
- * informe del recolector («Error de los minutos de la app»), 7 días al
- * 9 dic 2026, 259.730 anuncios en 120 paraderos de muestra, 184.024 con su
- * paso medido por el GPS de la misma micro.
+ * Error de los minutos que anuncia la app para una micro con GPS, por plazo,
+ * cuando no llega la medición de /api/app-error: informe del recolector
+ * («Error de los minutos de la app»), 7 días al 9 dic 2026, 259.730 anuncios
+ * en 120 paraderos de muestra, 184.024 con su paso medido por el GPS de la
+ * misma micro.
  */
 export const APP_ERROR: readonly AppErrorBand[] = [
   { upToMin: 2, biasMin: 0, typicalMin: 0.8, p90Min: 2.9 },
@@ -58,7 +66,22 @@ export function appErrorFor(announcedMin: number): AppErrorBand {
   return APP_ERROR.find((band) => announcedMin < band.upToMin) ?? APP_ERROR[APP_ERROR.length - 1];
 }
 
-const MINUTE_MS = 60_000;
+/**
+ * Lo que se le corrige a lo que anunció la app para una micro (`line`, clave
+ * de appErrorLineKey) en el paradero `stop` (stop_id del GTFS), y cuánto se
+ * equivoca lo corregido: lo medido a la hora y al plazo en que lo anunció
+ * (una que retuvo el visor, en su última consulta), con lo que se apartan su
+ * línea y su paradero; sin medición, el error fijo por plazo.
+ */
+export function appErrorOf(
+  table: AppErrorTable | null,
+  arrival: Pick<LiveArrival, 'arrivalAt' | 'seenAt'>,
+  line: string,
+  stop: string,
+): AppErrorEstimate {
+  const announcedMin = Math.max(0, (arrival.arrivalAt - arrival.seenAt) / MINUTE_MS);
+  return measuredAppError(table, { at: arrival.seenAt, announcedMin, line, stop }) ?? appErrorFor(announcedMin);
+}
 
 /** El sentido de `route` que sube en `boardId` y baja después en `alightId`. */
 function directionServing(route: Route, boardId: string, alightId: string): 0 | 1 | null {
@@ -69,14 +92,25 @@ function directionServing(route: Route, boardId: string, alightId: string): 0 | 
   return null;
 }
 
-/** Nombre en la fuente → código del sentido en el visor, de las micros del primer tramo. */
-function firstServices(journey: Journey): Map<string, string> {
+/** Una micro del primer tramo: el código de su sentido, como su insignia en el pase («30Q»), y la clave de su sentido en appErrorLineKey. */
+interface FirstService {
+  code: string;
+  line: string;
+}
+
+/** Nombre en la fuente → la micro del primer tramo que lleva ese nombre. */
+function firstServices(journey: Journey): Map<string, FirstService> {
   const [first] = journey.legs;
-  const services = new Map<string, string>();
+  const services = new Map<string, FirstService>();
   const add = (route: Route, directionId: 0 | 1 | null) => {
     if (directionId == null) return;
-    // El código que lleva la micro en ese sentido («30Q»), como su insignia en el pase.
-    for (const name of visorServiceNames(route.code, { directionId })) services.set(name, directionCode(route, directionId));
+    const code = directionCode(route, directionId);
+    // En la 201, la fuente sigue aparte sus buses con acceso universal («201AUI»), y la app se equivoca distinto con ellos.
+    const universal = UNIVERSAL_ACCESS_SERVICE[route.code];
+    for (const name of visorServiceNames(route.code, { directionId })) {
+      const line = appErrorLineKey(route.code, directionId, universal != null && name === `${universal}${directionId === 0 ? 'I' : 'R'}`);
+      services.set(name, { code, line });
+    }
   };
   add(first.trip.route, first.trip.directionId);
   for (const route of first.also) add(route, directionServing(route, first.trip.board.id, first.trip.alight.id));
@@ -106,32 +140,34 @@ export function liveStopsFor(journeys: readonly Journey[]): string[] {
 }
 
 /** La espera hasta la micro anunciada que se alcanza; null si ninguna. */
-function liveFirstLeg(journey: Journey, snapshot: StopInfoSnapshot, nowMs: number): LegTime | null {
+function liveFirstLeg(journey: Journey, snapshot: StopInfoSnapshot, nowMs: number, appError: AppErrorTable | null): LegTime | null {
   const [first] = journey.legs;
   const services = firstServices(journey);
+  const stop = first.trip.board.id.replace(/^gtfs-stop-/, '');
   const reachAt = nowMs + walkMinutesOf(first.trip.boardMeters) * MINUTE_MS;
-  let best: { passAt: number; code: string; announcedMin: number; band: AppErrorBand } | null = null;
+  let best: { passAt: number; code: string; announcedMin: number; error: AppErrorEstimate } | null = null;
   for (const arrival of snapshot.arrivals) {
-    const code = services.get(arrival.route);
-    if (!code || !arrival.realtime || arrival.departsAt != null) continue;
+    const service = services.get(arrival.route);
+    if (!service || !arrival.realtime || arrival.departsAt != null) continue;
+    const error = appErrorOf(appError, arrival, service.line, stop);
+    // No pasa antes de que la anunciaran: una corrección grande hacia antes no la deja en el pasado.
+    const passAt = Math.max(arrival.seenAt, Math.round(arrival.arrivalAt + error.biasMin * MINUTE_MS));
+    if (passAt - error.typicalMin * MINUTE_MS < reachAt) continue;
     const announcedMin = Math.max(0, (arrival.arrivalAt - snapshot.fetchedAt) / MINUTE_MS);
-    const band = appErrorFor(announcedMin);
-    const passAt = arrival.arrivalAt + band.biasMin * MINUTE_MS;
-    if (passAt - band.typicalMin * MINUTE_MS < reachAt) continue;
-    if (!best || passAt < best.passAt) best = { passAt, code, announcedMin, band };
+    if (!best || passAt < best.passAt) best = { passAt, code: service.code, announcedMin, error };
   }
   if (!best) return null;
   const waitS = Math.round((best.passAt - reachAt) / 1000);
   return {
     ...first.time,
     waitS,
-    slowWaitS: waitS + Math.round(best.band.p90Min * 60),
+    slowWaitS: waitS + Math.round(best.error.p90Min * 60),
     live: {
       code: best.code,
       announcedMin: Math.round(best.announcedMin),
       passAt: best.passAt,
       passInMin: Math.max(0, Math.round((best.passAt - nowMs) / MINUTE_MS)),
-      typicalErrorMin: best.band.typicalMin,
+      typicalErrorMin: best.error.typicalMin,
       fetchedAt: snapshot.fetchedAt,
     },
   };
@@ -186,10 +222,16 @@ export function withLiveFirst(journey: Journey, first: LegTime, start: Date, now
 
 /**
  * Las opciones con las llegadas en vivo de `snapshots` (por stopCode de la
- * fuente): la espera del primer tramo (y la de un tren o la 201 que venga
- * después) y su reloj. Las demás quedan igual.
+ * fuente), con los minutos de la app corregidos con `appError` (null: el error
+ * fijo por plazo): la espera del primer tramo (y la de un tren o la 201 que
+ * venga después) y su reloj. Las demás quedan igual.
  */
-export function applyLiveArrivals(planned: WhenPlan, snapshots: ReadonlyMap<string, StopInfoSnapshot>, nowMs: number): WhenPlan {
+export function applyLiveArrivals(
+  planned: WhenPlan,
+  snapshots: ReadonlyMap<string, StopInfoSnapshot>,
+  nowMs: number,
+  appError: AppErrorTable | null = null,
+): WhenPlan {
   if (snapshots.size === 0) return planned;
   let changed = false;
   const clocks = new Map(planned.clocks);
@@ -197,7 +239,7 @@ export function applyLiveArrivals(planned: WhenPlan, snapshots: ReadonlyMap<stri
     const code = liveBoardCode(journey);
     const snapshot = code ? snapshots.get(code) : undefined;
     if (!snapshot || !journey.time || nowMs - snapshot.fetchedAt > SNAPSHOT_MAX_AGE_MS) return journey;
-    const leg = liveFirstLeg(journey, snapshot, nowMs);
+    const leg = liveFirstLeg(journey, snapshot, nowMs, appError);
     const legs = leg && withLiveFirst(journey, leg, planned.start, nowMs);
     if (!legs) return journey;
     const time = tripTimeOf(
