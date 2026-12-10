@@ -32,7 +32,15 @@ import {
 } from '@/realtime/live-arrivals';
 import { CLOCK_SKEW_TOLERANCE_MS, fetchRouteVehicles, keepMissingVehicles, type ServiceGps } from '@/realtime/route-vehicles';
 import { loadBusSpeeds, SPEEDS_REFRESH_MS } from '@/realtime/segment-speeds';
-import { STOP_GPS, approachArrivals, listedPositionAt, sourceRejected, stopGpsSelection, stopGpsVehicles } from '@/realtime/stop-gps';
+import {
+  STOP_GPS,
+  approachArrivals,
+  listedPositionAt,
+  sourceRejected,
+  stopGpsSelection,
+  stopGpsVehicles,
+  stopHoldMs,
+} from '@/realtime/stop-gps';
 
 const ENDPOINT = '/api/stop-arrivals';
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -146,7 +154,7 @@ async function completeWithGps(stopId: string, state: LiveArrivalsState, signal:
   const speeds = approaching.length > 0 ? await loadBusSpeeds(SPEEDS_REFRESH_MS).catch(() => null) : null;
   return applyGpsCompletion(state, {
     fetchedAt: receivedAt,
-    arrivals: approachArrivals(approaching, speeds, sourceNow, deviceOffset),
+    arrivals: approachArrivals(approaching, speeds, sourceNow, deviceOffset, stopHoldMs(speeds, stopId, sourceNow)),
     passed,
   });
 }

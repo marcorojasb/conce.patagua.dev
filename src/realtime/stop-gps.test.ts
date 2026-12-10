@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { BusSpeeds } from '@/lib/bus-speeds';
-import { GPS_ONLY_MAX_AGE_MS, UNLISTED_HORIZON_MS, type LiveArrival } from '@/realtime/live-arrivals';
+import { GPS_ONLY_MAX_AGE_MS, PASSED_TOLERANCE_MS, UNLISTED_HORIZON_MS, isGone, type LiveArrival } from '@/realtime/live-arrivals';
 import { GPS_MAX_AGE_MS, type GpsVehicle, type ServiceGps } from '@/realtime/route-vehicles';
 import {
   STOP_GPS,
   approachArrivals,
   approachingVehicles,
+  gtfsStopId,
   listedPositionAt,
   sourceRejected,
   stopGpsSelection,
   stopGpsVehicles,
+  stopHoldMs,
 } from '@/realtime/stop-gps';
 import type { LatLngTuple, Route, RouteDirection, ServiceSpans, Stop } from '@/types/transport';
 
@@ -370,11 +372,28 @@ describe('approachArrivals: la hora que estima el visor', () => {
     expect(far.gps!.timed).toBe(true);
   });
 
-  it('una que según su GPS ya debía haber pasado no viene; recién en el paradero, llega ya', () => {
-    expect(approachArrivals(at(1230, { reportedAt: NOW - 3 * 60_000 }), STEADY, NOW)).toEqual([]);
+  it('una que según su GPS ya debía haber pasado va dada por ida (así la lista no la vuelve a mostrar); recién en el paradero, llega ya', () => {
+    const [gone] = approachArrivals(at(1230, { reportedAt: NOW - 3 * 60_000 }), STEADY, NOW);
+    expect(gone.arrivalAt).toBe(NOW - 3 * 60_000);
+    expect(isGone(gone, NOW)).toBe(true);
     const [arriving] = approachArrivals(at(1230, { reportedAt: NOW - 20_000 }), STEADY, NOW);
     expect(arriving.arrivalAt).toBe(NOW - 20_000);
     expect(arriving.gps).toMatchObject({ alongM: 0, timed: true });
+    expect(isGone(arriving, NOW)).toBe(false);
+  });
+
+  it('con lo que duran las paradas en el paradero (holdMs), la que ya llegó se da por ida al pasar ese rato', () => {
+    // En el paradero hace 25 s: con paradas de 10 s (más el margen, 20 s) ya se fue; con 46 s (56 s), sigue.
+    const [short] = approachArrivals(at(1230, { reportedAt: NOW - 25_000 }), STEADY, NOW, 0, 20_000);
+    expect(short.gps).toMatchObject({ timed: true, holdMs: 20_000 });
+    expect(isGone(short, NOW)).toBe(true);
+    const [long] = approachArrivals(at(1230, { reportedAt: NOW - 25_000 }), STEADY, NOW, 0, 56_000);
+    expect(isGone(long, NOW)).toBe(false);
+    expect(isGone(long, NOW + 32_000)).toBe(true);
+    // Sin minutos del visor (poco camino medido) no lleva holdMs: vale PASSED_TOLERANCE_MS.
+    const [untimed] = approachArrivals(at(400), speedsOf({ 'B>C': 36 }), NOW, 0, 20_000);
+    expect(untimed.gps).not.toHaveProperty('holdMs');
+    expect(isGone(untimed, untimed.arrivalAt + PASSED_TOLERANCE_MS - 1_000)).toBe(false);
   });
 
   it('con el equipo corrido, las horas quedan en su reloj', () => {
@@ -391,5 +410,29 @@ describe('approachArrivals: la hora que estima el visor', () => {
       NOW,
     );
     expect(approachArrivals(many, STEADY, NOW).map((a) => a.plate)).toEqual(['PRUE12', 'PRUE13', 'PRUE11']);
+  });
+});
+
+describe('stopHoldMs: hasta cuándo puede seguir en el paradero una micro que ya llegó', () => {
+  const withDwell = (stops: Record<string, [number, number]>, network: [number, number] | null, generatedAt = NOW - 10 * 60_000): BusSpeeds => ({
+    ...speedsOf({ 'A>B': 36 }, generatedAt),
+    stopDwell: new Map(Object.entries(stops)),
+    networkDwell: network,
+  });
+
+  it('la mediana de la última hora en ese paradero más el margen', () => {
+    expect(gtfsStopId('gtfs-stop-37506')).toBe('37506');
+    expect(stopHoldMs(withDwell({ '37506': [46, 180] }, [11, 9500]), 'gtfs-stop-37506', NOW)).toBe((46 + STOP_GPS.dwellMarginS) * 1000);
+  });
+
+  it('la de la red si el paradero junta pocas paradas', () => {
+    expect(stopHoldMs(withDwell({ '37506': [46, 180] }, [11, 9500]), 'gtfs-stop-38535', NOW)).toBe((11 + STOP_GPS.dwellMarginS) * 1000);
+  });
+
+  it('sin esa medida, o con velocidades viejas, null (vale PASSED_TOLERANCE_MS)', () => {
+    expect(stopHoldMs(withDwell({}, null), 'gtfs-stop-37506', NOW)).toBeNull();
+    expect(stopHoldMs(STEADY, 'gtfs-stop-37506', NOW)).toBeNull();
+    expect(stopHoldMs(null, 'gtfs-stop-37506', NOW)).toBeNull();
+    expect(stopHoldMs(withDwell({ '37506': [46, 180] }, [11, 9500], NOW - 2 * 3600_000), 'gtfs-stop-37506', NOW)).toBeNull();
   });
 });

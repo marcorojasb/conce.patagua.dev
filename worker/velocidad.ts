@@ -66,6 +66,8 @@ const TIMEOUT_MS = 5_000;
 const SEGMENT_KEY = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
 const VERSION = /^[0-9a-f]{6,40}$/;
 const MAX_KMH = 120;
+// Una parada en un paradero más larga que esto no la publica el recolector (DWELL.maxZoneS).
+const MAX_DWELL_S = 900;
 // Motivo de una consulta fallida a la fuente, como lo cuenta el recolector.
 const FAILURE_REASON = /^(?:timeout|network|unreadable|other|http_\d{3})$/;
 const FLUSH_ERROR = /^(?:auth|missing|permission|network|timeout|schema|other)$/;
@@ -78,6 +80,14 @@ export interface SpeedsBody {
   cycles: number;
   /** Tramo → [km/h, micros medidas]. */
   segments: Record<string, [number, number]>;
+  /**
+   * Cuánto se quedan las micros en cada paradero en la misma ventana:
+   * stop_id → [mediana en segundos, paradas] (lib/dwell.ts del recolector;
+   * vacío con un recolector de antes del 10-12-2026).
+   */
+  stops: Record<string, [number, number]>;
+  /** La de toda la red: [mediana en segundos, paradas], o null. */
+  dwell: [number, number] | null;
 }
 
 export interface CycleSummary {
@@ -159,13 +169,31 @@ export function readSpeeds(raw: unknown): SpeedsBody | null {
     if (typeof samples !== 'number' || !Number.isInteger(samples) || samples < 1) continue;
     segments[key] = [kmh, samples];
   }
+  const stops: Record<string, [number, number]> = {};
+  if (isRecord(raw.stops)) {
+    for (const [key, value] of Object.entries(raw.stops)) {
+      const dwell = STOP_ID.test(key) ? readDwell(value) : null;
+      if (dwell) stops[key] = dwell;
+    }
+  }
   return {
     network: raw.network,
     generatedAt,
     windowMinutes: count(raw.windowMinutes),
     cycles: count(raw.cycles),
     segments,
+    stops,
+    dwell: readDwell(raw.dwell),
   };
+}
+
+/** [mediana en segundos, paradas] de lo que se queda una micro en un paradero, o null. */
+function readDwell(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [seconds, samples] = value;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DWELL_S) return null;
+  if (typeof samples !== 'number' || !Number.isInteger(samples) || samples < 1) return null;
+  return [seconds, samples];
 }
 
 function count(value: unknown): number {

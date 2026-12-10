@@ -67,6 +67,8 @@ describe('worker/velocidad', () => {
         windowMinutes: 60,
         cycles: 4,
         segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+        stops: { '37506': [46, 180], '20118': [7, 12] },
+        dwell: [11, 9500],
       },
     });
     const res = await speedRoutes(binding)['/api/speeds'].GET!(new Request('https://x.test/api/speeds'));
@@ -78,6 +80,8 @@ describe('worker/velocidad', () => {
       windowMinutes: 60,
       cycles: 4,
       segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+      stops: { '37506': [46, 180], '20118': [7, 12] },
+      dwell: [11, 9500],
     });
     expect(binding.paths).toEqual(['/speeds']);
   });
@@ -389,8 +393,30 @@ describe('worker/velocidad', () => {
         'k>l': ['10', 2],
         'm>n': [10, 2, 'ABCD12'],
       },
+      stops: {
+        '37506': [46, 180],
+        'a>b': [10, 5],
+        'P 1': [10, 5],
+        '1': [-1, 5],
+        '2': [901, 5],
+        '3': [10, 0],
+        '4': [10, 2.5],
+        '5': ['10', 5],
+        '6': [10, 5, 'ABCD12'],
+      },
+      dwell: [11],
     });
-    expect(speeds).toEqual({ network: NETWORK, generatedAt: null, windowMinutes: 0, cycles: 0, segments: { 'a>b': [12, 3] } });
+    expect(speeds).toEqual({
+      network: NETWORK,
+      generatedAt: null,
+      windowMinutes: 0,
+      cycles: 0,
+      segments: { 'a>b': [12, 3] },
+      stops: { '37506': [46, 180] },
+      dwell: null,
+    });
+    // Una foto de un recolector de antes del 10-12-2026, sin paradas.
+    expect(readSpeeds({ network: NETWORK, segments: {} })).toMatchObject({ stops: {}, dwell: null });
     expect(readSpeeds({ network: 'no-es-version', segments: {} })).toBeNull();
     expect(readSpeeds([])).toBeNull();
     expect(readSegments({ version: NETWORK, segments: { 'a>b': 'xyz', 'c>d': 5, 'e>f': '' } })).toEqual({

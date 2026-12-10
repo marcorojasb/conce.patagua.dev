@@ -101,6 +101,13 @@ export interface GpsApproach {
    * la distancia, sin minutos.
    */
   timed: boolean;
+  /**
+   * Con `timed`: hasta cuánto después de `arrivalAt` puede seguir en el
+   * paradero, según lo que duran ahí las paradas (stopHoldMs en
+   * stop-gps.ts). Pasado eso se da por ida (isGone). Sin él,
+   * PASSED_TOLERANCE_MS.
+   */
+  holdMs?: number;
 }
 
 /** Lo que el GPS de las líneas del paradero dice de sus micros, de una consulta. */
@@ -425,10 +432,14 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
 /**
  * Ya pasó por el paradero. Una que esperaba en la cabecera se da por pasada
  * cuando vence su salida, no su llegada: sin un dato posterior a la salida no
- * se sabe dónde va.
+ * se sabe dónde va. Una con la hora del GPS (`gps.holdMs`), cuando pasó lo
+ * que duran las paradas en ese paradero; las demás, PASSED_TOLERANCE_MS
+ * después de su hora.
  */
 export function isGone(arrival: LiveArrival, now: number): boolean {
-  return (arrival.departsAt ?? arrival.arrivalAt) < now - PASSED_TOLERANCE_MS;
+  if (arrival.departsAt != null) return arrival.departsAt < now - PASSED_TOLERANCE_MS;
+  const hold = arrival.gps?.timed && arrival.gps.holdMs != null ? arrival.gps.holdMs : PASSED_TOLERANCE_MS;
+  return arrival.arrivalAt < now - hold;
 }
 
 /** Minutos que faltan: redondeado, nunca negativo. */
@@ -723,6 +734,9 @@ export function listedIn(listed: readonly Pick<LiveArrival, 'plate' | 'route'>[]
 // - Una de la lista que el GPS no trae en esa consulta (ni lo conservaba de
 //   antes: al abrir la ficha) va con la posición que trae la lista, que es la
 //   de su GPS sin hora ni rumbo (withListedPositions en stop-gps.ts).
+// - Una que según el GPS ya llegó se da por ida cuando pasa lo que duran las
+//   paradas en ese paradero (`gps.holdMs`, stopHoldMs en stop-gps.ts), aunque
+//   la fuente la siga anunciando: no vuelve con sus minutos (isGone).
 // Se reconoce por patente. Sin patente, o sin GPS de hace a lo más
 // GPS_ONLY_MAX_AGE_MS, queda lo de la fuente.
 

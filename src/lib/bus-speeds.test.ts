@@ -33,10 +33,30 @@ describe('bus-speeds', () => {
         ['10217>20118', [18.4, 6]],
         ['20118>20120', [9.1, 1]],
       ]),
+      stopDwell: new Map(),
+      networkDwell: null,
     });
     expect(parseSpeeds({ network: NETWORK, generatedAt: null, segments: {} })).toMatchObject({ generatedAt: null, windowMinutes: 60 });
     expect(parseSpeeds({ network: 'otra', segments: {} })).toBeNull();
     expect(parseSpeeds({ error: 'upstream' })).toBeNull();
+  });
+
+  it('lee cuánto se quedan las micros en cada paradero y en la red, y descarta lo mal formado', () => {
+    const speeds = parseSpeeds({
+      network: NETWORK,
+      generatedAt: '2026-12-10T00:00:00.000Z',
+      segments: {},
+      stops: { '37506': [46, 180], '20118': [7, 12], 'a>b': [5, 5], '1': [-1, 5], '2': [901, 5], '3': [5, 0], '4': ['5', 5] },
+      dwell: [11, 9500],
+    });
+    expect(speeds?.stopDwell).toEqual(
+      new Map([
+        ['37506', [46, 180]],
+        ['20118', [7, 12]],
+      ]),
+    );
+    expect(speeds?.networkDwell).toEqual([11, 9500]);
+    expect(parseSpeeds({ network: NETWORK, segments: {}, dwell: [11] })?.networkDwell).toBeNull();
   });
 
   it('lee los trazados y decodifica la polilínea', () => {
