@@ -115,8 +115,12 @@ export interface OpenOptions {
   live?: 'withBuses' | 'onlyGps' | 'empty';
   /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
   speeds?: 'fixtures' | 'unconfigured';
-  /** /api/detours: sin desvíos (por omisión) o los de ejemplo de src/realtime/gps-detours.fixtures.ts. */
-  detours?: 'empty' | 'fixtures';
+  /**
+   * /api/detours: sin desvíos (por omisión), los de ejemplo de
+   * src/realtime/gps-detours.fixtures.ts o, de ellos, solo el que se repite
+   * otros días a la misma hora.
+   */
+  detours?: 'empty' | 'fixtures' | 'repeating';
   /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
   fleet?: 'empty' | 'fixtures';
   /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
@@ -257,10 +261,14 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/detours') {
-      const body =
-        options.detours === 'fixtures'
-          ? gpsDetoursFixture(nowMs)
-          : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), sections: [], detours: [] };
+      const fixture = gpsDetoursFixture(nowMs);
+      let body: unknown = { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), sections: [], detours: [] };
+      if (options.detours === 'fixtures') body = fixture;
+      if (options.detours === 'repeating') {
+        const sections = fixture.sections.filter((s) => s.repeats?.length);
+        const detours = sections.flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
+        body = { ...fixture, sections, detours };
+      }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/fleet') {

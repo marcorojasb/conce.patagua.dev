@@ -4,7 +4,9 @@ import {
   activeGpsDetours,
   GPS_ENDED_KEEP_MS,
   gpsAtLabel,
+  gpsRepeatsLabel,
   gpsSinceLabel,
+  isNewGpsDetour,
   resolveGpsDetours,
   stopGpsDetours,
   stopGpsSections,
@@ -48,28 +50,65 @@ describe('desvíos que ve el GPS', () => {
     }
   });
 
-  it('los que siguen van primero, los de más líneas antes; el que terminó, al final y con su hora', () => {
+  it('los que siguen van primero, los nuevos antes de los que se repiten y los de más líneas antes; el que terminó, al final y con su hora', () => {
     const sections = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
-    expect(sections.map((s) => [s.kind, s.lines.length, s.endedAt])).toEqual([
-      ['calle', 27, null],
-      ['calle', 13, null],
-      ['linea', 1, null],
-      ['calle', 3, MAY - 20 * MIN],
+    expect(sections.map((s) => [s.kind, s.lines.length, s.endedAt, s.repeats.length])).toEqual([
+      ['calle', 27, null, 0],
+      ['calle', 13, null, 0],
+      ['linea', 1, null, 0],
+      ['calle', 6, null, 1],
+      ['calle', 3, MAY - 20 * MIN, 0],
     ]);
-    expect(activeGpsDetours(sections)).toHaveLength(41);
+    expect(activeGpsDetours(sections)).toHaveLength(47);
+  });
+
+  it('se repite: los días anteriores con aviso a la misma hora, y entonces no es novedad', () => {
+    const sections = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    const victorLamas = sections.find((s) => s.stopIds[0] === stop('39547'))!;
+    expect(victorLamas).toMatchObject({ stopIds: [stop('39547'), stop('35224')], fromStopId: stop('35223'), toStopId: stop('35225'), micros: 21 });
+    expect(victorLamas.repeats).toEqual([MAY - 1530 * MIN]);
+    expect(sections.map(isNewGpsDetour)).toEqual([true, true, true, false, false]);
+    // Del recolector llegan como horas ISO: sin las que no se leen, sin repetidas, solo de antes del tramo y la más reciente primero.
+    const raw = gpsDetoursFixture(MAY);
+    const since = Date.parse(raw.sections[0].since);
+    const iso = (ms: number) => new Date(ms).toISOString();
+    (raw.sections[0] as { repeats: unknown }).repeats = ['no', iso(since - 2 * 1440 * MIN), iso(since - 1440 * MIN), iso(since - 2 * 1440 * MIN), iso(since + MIN), 7];
+    const resolved = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
+    const lientur = resolved.find((s) => s.stopIds[0] === stop('39600'))!;
+    expect(lientur.repeats).toEqual([since - 1440 * MIN, since - 2 * 1440 * MIN]);
+    expect(isNewGpsDetour(lientur)).toBe(false);
+    // Aunque tiene más líneas, va después de los nuevos.
+    expect(resolved.map((s) => s.stopIds[0]).slice(0, 2)).toEqual([stop('39660'), stop('42521')]);
+  });
+
+  it('dice en qué días se repite, desde hoy y en la hora de Chile', () => {
+    const day = (iso: string) => Date.parse(iso);
+    const monday = day('2026-12-07T07:30:00-03:00');
+    const sunday = day('2026-12-06T07:20:00-03:00');
+    const saturday = day('2026-12-05T07:45:00-03:00');
+    const friday = day('2026-12-04T07:10:00-03:00');
+    expect(gpsRepeatsLabel([monday], VIRGEN)).toBe('ayer');
+    expect(gpsRepeatsLabel([monday, day('2026-12-07T08:30:00-03:00'), sunday], VIRGEN)).toBe('ayer y el domingo 6');
+    expect(gpsRepeatsLabel([monday, sunday, saturday], VIRGEN)).toBe('ayer, el domingo 6 y el sábado 5');
+    expect(gpsRepeatsLabel([monday, sunday, saturday, friday], VIRGEN)).toBe('ayer y otros 3 días');
+    // Pasada la medianoche, el día anterior al de hoy en Chile (las 01:00 UTC del 8 son las 22:00 del 7).
+    expect(gpsRepeatsLabel([day('2026-12-08T01:00:00Z')], VIRGEN)).toBe('ayer');
   });
 
   it('un desvío que terminó se muestra una hora y después sale', () => {
     const later = MAY + GPS_ENDED_KEEP_MS - 20 * MIN + MIN;
     const sections = resolveGpsDetours(items(MAY), routes.ROUTES, later);
     expect(sections.some((s) => s.endedAt != null)).toBe(false);
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(4);
   });
 
   it('un sentido con aviso curado vigente no repite el desvío del GPS, y un tramo sin otras líneas no sale', () => {
     const sections = resolveGpsDetours(items(VIRGEN), routes.ROUTES, VIRGEN);
     // Las 27 líneas que bajan por Lientur ya están en el aviso del cerro La Virgen: el tramo entero sale.
-    expect(sections.map((s) => s.stopIds[0])).toEqual([stop('39660'), stop('42521'), stop('49137')]);
+    expect(sections.map((s) => s.stopIds[0])).toEqual([stop('39660'), stop('42521'), stop('39547'), stop('49137')]);
+    // En Víctor Lamas, las cuatro que bajan por Lientur también: quedan la 40G y la 20A, con sus micros y desde la primera.
+    expect(sections[2].lines.map((l) => l.code)).toEqual(['40G', '20A']);
+    expect(sections[2]).toMatchObject({ micros: 4, since: VIRGEN - 114 * MIN });
     // En Bulgaria, la 43T (que baja por Lientur) también: quedan las otras 12, con sus micros.
     expect(sections[0].lines.map((l) => l.code)).not.toContain('43T');
     expect(sections[0]).toMatchObject({ micros: 31 });
@@ -135,15 +174,18 @@ describe('desvíos que ve el GPS', () => {
   it('lee la lista de antes, sin tramos, como un tramo por línea y sentido', () => {
     const { network, generatedAt, detours } = gpsDetoursFixture(MAY);
     const old = parseGpsDetours({ network, generatedAt, detours })!;
-    expect(old).toHaveLength(41);
+    expect(old).toHaveLength(47);
+    expect(old.every((s) => s.repeats.length === 0)).toBe(true);
     expect(old[0]).toMatchObject({ kind: 'linea', from: null, to: null, endedAt: null, lines: [expect.objectContaining({ route: '43JT' })] });
     expect(resolveGpsDetours(old, routes.ROUTES, MAY).every((s) => s.lines.length === 1)).toBe(true);
     expect(parseGpsDetours({ network })).toBeNull();
   });
 
   it('el planificador recibe solo los sentidos de los desvíos que siguen', () => {
+    // También los de un tramo que se repite: esas micros igual no pasan.
     const active = activeGpsDetourItems(items(MAY));
-    expect(active).toHaveLength(41);
+    expect(active).toHaveLength(47);
+    expect(active.some((d) => d.route === '20VA')).toBe(true);
     expect(active.some((d) => d.route === '44AB')).toBe(false);
     expect(active[0]).toEqual({ route: '43JT', directionId: 1, stops: ['39600', '37496', '45064', '49496', '49497'], micros: 9, since: expect.any(String) });
   });

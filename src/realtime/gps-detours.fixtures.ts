@@ -8,6 +8,9 @@
 // ajuste a las calles de OpenStreetMap del mismo servicio que usa el
 // recolector: ese día todavía no guardaba posiciones fuera del trazado. Los
 // otros tramos van sin calle, como cuando el recolector no la puede ajustar.
+// Uno «se repite»: el de Víctor Lamas y Esmeralda de las mañanas hábiles,
+// como lo vio el detector con la copia de Neon el 9-12-2026 a las 09:00, con
+// el aviso del día anterior a la misma hora (lib/detours.ts, repeatsOf).
 // Sin imports del visor: lo leen también los scripts de Playwright.
 
 export interface GpsDetoursFixtureLine {
@@ -39,6 +42,8 @@ export interface GpsDetoursFixtureSection {
   detectedAt: string;
   endedAt: string | null;
   paths: GpsDetoursFixturePath[];
+  /** Los días anteriores en que se repite a la misma hora (ISO, el más reciente primero); no va si no se repite. */
+  repeats?: string[];
 }
 
 /** Lientur esq. Freire → Freire → Paicaví → O'Higgins esq. Orompello (routing.openstreetmap.de, servicio match, como el recolector). */
@@ -67,7 +72,18 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
     lastJump: number,
   ): GpsDetoursFixtureLine => ({ route, directionId, stops, from, to, micros, since: at(since), lastJump: at(lastJump) });
   const section = (
-    s: { anchor: string; kind: 'calle' | 'linea'; stops: string[]; from: string; to: string; micros: number; since: number; detectedAt: number; endedAt: number | null },
+    s: {
+      anchor: string;
+      kind: 'calle' | 'linea';
+      stops: string[];
+      from: string;
+      to: string;
+      micros: number;
+      since: number;
+      detectedAt: number;
+      endedAt: number | null;
+      repeats?: number[];
+    },
     lines: GpsDetoursFixtureLine[],
     paths: GpsDetoursFixturePath[] = [],
   ): GpsDetoursFixtureSection => ({
@@ -82,6 +98,7 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
     detectedAt: at(s.detectedAt),
     endedAt: s.endedAt == null ? null : at(s.endedAt),
     paths,
+    ...(s.repeats ? { repeats: s.repeats.map(at) } : {}),
   });
   const sections = [
     // Bajando por Lientur hacia el centro: dejan el recorrido después de Lientur esq. Freire y lo retoman en O'Higgins esq. Orompello.
@@ -146,6 +163,16 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
     // La 12Q por Gran Bretaña, desde la noche anterior.
     section({ anchor: '91164', kind: 'linea', stops: ['42521', '91164'], from: '42428', to: '42436', micros: 5, since: 810, detectedAt: 708, endedAt: null }, [
       line('12QA', 1, ['42521', '91164'], '42428', '42436', 5, 810, 24),
+    ]),
+    // Víctor Lamas y Esmeralda hacia Candelaria y el sur, una mañana hábil: dejan el recorrido después de Serrano esq. Chacabuco
+    // y lo retoman en Costanera esq. Central Norte. Se repite: el día anterior, a la misma hora, también tuvo aviso.
+    section({ anchor: '39547', kind: 'calle', stops: ['39547', '35224'], from: '35223', to: '35225', micros: 21, since: 114, detectedAt: 90, endedAt: null, repeats: [1530] }, [
+      line('24MF', 1, ['39547', '35224'], '35223', '35225', 8, 97, 5),
+      line('21QB', 1, ['39547', '35224'], '35223', '35225', 4, 95, 6),
+      line('22RC', 1, ['39547', '35224'], '35223', '35225', 3, 52, 5),
+      line('40GN', 0, ['39547', '35224'], '35223', '35225', 3, 114, 21),
+      line('22KD', 1, ['39547', '35224'], '35223', '35225', 2, 114, 22),
+      line('20VA', 1, ['39547', '35224'], '35223', '35225', 1, 52, 52),
     ]),
     // La Reconquista en Hualpén, el 6 dic: las micros volvieron a pasar.
     section({ anchor: '49335', kind: 'calle', stops: ['49137', '49138'], from: '49135', to: '40760', micros: 15, since: 401, detectedAt: 374, endedAt: 20 }, [

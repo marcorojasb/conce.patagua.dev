@@ -31,11 +31,11 @@ const line = (n: number, step: number, north = 0, west = 0): LatLngTuple[] =>
   Array.from({ length: n }, (_, i) => [-36.82 + north, -73.05 + west + i * step]);
 
 describe('desvíos en el mapa', () => {
-  it('con la ficha de avisos se dibujan los que siguen; el que terminó, no', () => {
+  it('con la ficha de avisos se dibujan los que siguen, también el que se repite otros días; el que terminó, no', () => {
     const drawings = detourDrawings(sections(), routes.ROUTES, ALL);
-    expect(drawings.map((d) => d.id.split('@')[0])).toEqual(['39600', '39660', '91164']);
-    // Lientur trae la calle por donde van (por Freire y Paicaví); los otros dos, no.
-    expect(drawings.map((d) => d.streets.length)).toEqual([1, 0, 0]);
+    expect(drawings.map((d) => d.id.split('@')[0])).toEqual(['39600', '39660', '91164', '39547']);
+    // Lientur trae la calle por donde van (por Freire y Paicaví); los otros, no.
+    expect(drawings.map((d) => d.streets.length)).toEqual([1, 0, 0, 0]);
   });
 
   it('el tramo saltado pasa por los paraderos por donde no pasan, y las puntas no son paraderos saltados', () => {

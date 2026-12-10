@@ -6,7 +6,9 @@
 // donde pasan antes de dejar el recorrido y el primero al volver, sus líneas
 // y, si el recolector lo pudo ajustar a las calles, por dónde van. Lo arma el
 // recolector juntando las líneas de cada paradero; uno que terminó (las micros
-// volvieron a pasar) se muestra una hora más.
+// volvieron a pasar) se muestra una hora más. Si sus paraderos ya tuvieron
+// aviso otros días a la misma hora, «se repite»: no es novedad (el chip del
+// mapa no lo cuenta), aunque las fichas lo siguen mostrando.
 //
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
@@ -63,6 +65,12 @@ export interface GpsDetourSection {
   endedAt: number | null;
   /** Por dónde van, solo con los sentidos que quedan en el tramo; vacío si el recolector no lo pudo ajustar. */
   paths: GpsDetourPath[];
+  /**
+   * Los días anteriores en que estos paraderos también tuvieron aviso a la
+   * misma hora (ms, el más reciente primero): lo que se repite, como una calle
+   * de las mañanas, no es novedad. Vacío si no se repite.
+   */
+  repeats: number[];
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
@@ -149,11 +157,32 @@ export function resolveGpsDetours(
       since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
       endedAt,
       paths,
+      repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
     });
   }
+  // Los que siguen primero, los nuevos antes de los que se repiten; entre ellos, los de más líneas.
   return out.sort(
-    (a, b) => Number(a.endedAt != null) - Number(b.endedAt != null) || b.lines.length - a.lines.length || a.since - b.since,
+    (a, b) =>
+      Number(a.endedAt != null) - Number(b.endedAt != null) ||
+      Number(a.repeats.length > 0) - Number(b.repeats.length > 0) ||
+      b.lines.length - a.lines.length ||
+      a.since - b.since,
   );
+}
+
+/** Si el tramo es novedad: sigue y no se repite otros días a la misma hora. */
+export const isNewGpsDetour = (section: Pick<GpsDetourSection, 'endedAt' | 'repeats'>): boolean =>
+  section.endedAt == null && section.repeats.length === 0;
+
+/**
+ * Los días en que se repite, dichos desde `now`, el más reciente primero:
+ * «ayer», «ayer y el martes 8», «ayer, el martes 8 y el lunes 7»; con más de
+ * tres, «ayer y otros 4 días».
+ */
+export function gpsRepeatsLabel(repeats: readonly number[], now: number): string {
+  const days = [...new Set(repeats.map((at) => dayLabel(at, now)))];
+  if (days.length > 3) return `${days[0]} y otros ${days.length - 1} días`;
+  return days.length <= 1 ? (days[0] ?? '') : `${days.slice(0, -1).join(', ')} y ${days[days.length - 1]}`;
 }
 
 /** Los sentidos de los desvíos que siguen. */
