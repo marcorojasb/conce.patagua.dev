@@ -91,7 +91,7 @@ export default function Privacidad() {
           <li>Que ya cerraste la guía de inicio.</li>
           <li>
             El número de tu tarjeta BusApp y tu tarifa, solo si marcas que la recuerde. Sin esa marca, se olvida al cerrar la
-            pestaña.
+            pestaña. Nunca va a la dirección de la página ni al historial.
           </li>
           <li>
             Tus líneas y paraderos favoritos, los que marcas con la estrella de su ficha. Un paradero guardado puede decir dónde
@@ -143,8 +143,8 @@ export default function Privacidad() {
             ['TomTom', 'La capa Tráfico.', 'Desde el servidor del visor: qué parte del mapa. No te ve a ti.'],
             [
               'BusApp (mibusapp.cl)',
-              'El saldo de la tarjeta, si esa consulta está encendida.',
-              'Desde el servidor del visor: el número de tarjeta, sin guardarlo. No te ve a ti.',
+              'El saldo de la tarjeta, si esa consulta está encendida, y la recarga, que se hace en su sitio.',
+              'Al consultar el saldo, desde el servidor del visor: el número de tarjeta, sin guardarlo ni registrarlo. No te ve a ti. Al abrir el botón de recarga, tu navegador va a mibusapp.cl con el número en el enlace, como su propio botón «Recargar esta tarjeta».',
             ],
             [
               'Cloudflare',

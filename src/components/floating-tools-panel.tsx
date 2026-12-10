@@ -1,9 +1,11 @@
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import { Building2, CreditCard, Download, Gauge, ImageDown, Plus, Route as RouteIcon } from 'lucide-react';
+import { AboutDataFold } from '@/components/about-data-fold';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { PlannerPanel } from '@/components/planner-panel';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { NETWORK_COPY_DATE } from '@/data/bus-feeds';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useOperatorStats } from '@/lib/operator-stats';
 import { routeColorVars } from '@/lib/route-colors';
@@ -16,37 +18,13 @@ const DataQualityTool = lazy(() => import('@/components/data-quality-tool'));
 const BusappCardTool = lazy(() => import('@/components/busapp-card-tool'));
 
 // Mismos nombres que los botones de la columna de herramientas (map-layer-control).
-const TOOL_META: Record<ToolId, { label: string; description: string; Icon: typeof RouteIcon }> = {
-  planner: {
-    label: 'Planificador',
-    description: 'Formas de ir de A a B, con cambios, minutos y pasaje',
-    Icon: RouteIcon,
-  },
-  card: {
-    label: 'Tarjeta BusApp',
-    description: 'Ver el saldo y recargar en mibusapp.cl, y cuántos pasajes alcanzan.',
-    Icon: CreditCard,
-  },
-  operators: {
-    label: 'Operadores',
-    description: 'Cuántos recorridos y kilómetros tiene cada operador del GTFS.',
-    Icon: Building2,
-  },
-  quality: {
-    label: 'Calidad de datos',
-    description: 'Trazados, paraderos, horarios y cobertura de la simulación.',
-    Icon: Gauge,
-  },
-  export: {
-    label: 'Descargar datos',
-    description: 'Descarga capas en un archivo GeoJSON para QGIS, Python o R.',
-    Icon: Download,
-  },
-  wallpaper: {
-    label: 'Fondo de pantalla',
-    description: 'Un PNG de la red para usar como fondo de pantalla.',
-    Icon: ImageDown,
-  },
+const TOOL_META: Record<ToolId, { label: string; Icon: typeof RouteIcon }> = {
+  planner: { label: 'Planificador', Icon: RouteIcon },
+  card: { label: 'Tarjeta BusApp', Icon: CreditCard },
+  operators: { label: 'Operadores', Icon: Building2 },
+  quality: { label: 'Calidad de datos', Icon: Gauge },
+  export: { label: 'Descargar datos', Icon: Download },
+  wallpaper: { label: 'Fondo de pantalla', Icon: ImageDown },
 };
 
 export function FloatingToolsPanel({
@@ -74,7 +52,6 @@ export function FloatingToolsPanel({
           Herramienta
         </>
       }
-      description={meta.description}
       closeLabel="Cerrar herramienta"
       // Las herramientas cortas no ocupan toda la altura en escritorio (con
       // contenido largo el panel igual tiene tope y desplazamiento propio).
@@ -170,9 +147,12 @@ function OperatorsTool({
                   onClick={() => onShowOperatorRoutes(s.operator)}
                 >
                   <Plus className="size-3" />
-                  {/* En 320 px, «Mostrar 8»: con la palabra el botón dejaba al nombre en «Las Ga…». */}
-                  Mostrar {s.routesCount}{' '}
-                  <span className="max-[359px]:sr-only">{s.routesCount === 1 ? 'recorrido' : 'recorridos'}</span>
+                  {/* En 320 px, «Mostrar 8»: con la palabra el botón dejaba al nombre en «Las Ga…».
+                      Todo en un tramo: suelto, el espacio del botón separaba la cifra de su palabra. */}
+                  <span>
+                    Mostrar {s.routesCount}{' '}
+                    <span className="max-[359px]:sr-only">{s.routesCount === 1 ? 'recorrido' : 'recorridos'}</span>
+                  </span>
                 </Button>
               ) : (
                 <span className="shrink-0 text-nota text-muted-foreground">Todos en el mapa</span>
@@ -181,25 +161,23 @@ function OperatorsTool({
           );
         })}
       </ul>
-      <Notice>
-        Los km suman el largo de cada recorrido con todos sus sentidos, según el trazado del GTFS
-        simplificado (~9 m): no son los km que hacen las micros en el día.{' '}
-        <span className="tabular-nums">
-          {microCounts.all} recorridos de micro en el GTFS ({microCounts.urban} urbanos y{' '}
-          {microCounts.interurban} interurbanos).
-        </span>
-      </Notice>
+      {/* Qué miden los kilómetros y de dónde salen los recorridos: una vez, al pie. */}
+      <AboutDataFold source={[`GTFS de Transapp del ${NETWORK_COPY_DATE}`]}>
+        <p>
+          Los kilómetros suman el largo de cada recorrido con todos sus sentidos: no son los que hacen las micros en el
+          día.
+        </p>
+        <p className="tabular-nums">
+          {microCounts.all} recorridos de micro: {microCounts.urban} urbanos y {microCounts.interurban} interurbanos.
+        </p>
+      </AboutDataFold>
     </div>
   );
 }
 
 function LazyPanelFallback({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <Notice>Cargando herramienta…</Notice>
-      }
-    >
+    <Suspense fallback={<Notice>Cargando…</Notice>}>
       {children}
     </Suspense>
   );

@@ -266,8 +266,8 @@ export function buildDataQualityReport(): DataQualityReport {
     issues,
     'info',
     'simulation',
-    'Cobertura de simulación',
-    `${simulatedRouteCount} recorridos tienen horario (el programa del GTFS o un itinerario transcrito) para estimar en el mapa dónde van sus micros y trenes.`,
+    'Recorridos con horario',
+    `${simulatedRouteCount} recorridos tienen programa o itinerario: con él se estima en el mapa dónde van sus micros y trenes.`,
   );
 
   const programs = checkFixedIntervalPrograms(issues, gtfsRouteIds, directionScheduleIds);

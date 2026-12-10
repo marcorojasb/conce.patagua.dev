@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distanceMeters } from '@/lib/geo';
-import { oppositeOnlySentence, planTrips, plannerPoolLabel, walkLimitLabel } from '@/lib/planner';
+import { oppositeOnlySentence, planTrips, plannerPoolLabel, ridesWord, walkLimitLabel } from '@/lib/planner';
 import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
 
@@ -171,5 +171,13 @@ describe('walkLimitLabel', () => {
     expect(walkLimitLabel(400)).toBe('400 m');
     expect(walkLimitLabel(1000)).toBe('1 km');
     expect(walkLimitLabel(1500)).toBe('1,5 km');
+  });
+});
+
+describe('ridesWord', () => {
+  it('con letras hasta cuatro y en cifras desde ahí', () => {
+    expect(ridesWord(1)).toBe('una');
+    expect(ridesWord(3)).toBe('tres');
+    expect(ridesWord(7)).toBe('7');
   });
 });

@@ -43,7 +43,7 @@ const STACKED_OPTIONS =
 
 const MODE_OPTIONS = [
   { value: 'current', label: 'Vista actual' },
-  { value: 'curated', label: 'Vistas curadas' },
+  { value: 'curated', label: 'Sugeridas' },
   { value: 'manual', label: 'Manual' },
 ] as const;
 
@@ -283,11 +283,6 @@ export default function WallpaperTool({
 
   return (
     <div className="space-y-3">
-      <p className="text-detalle leading-snug text-muted-foreground">
-        Elige estilo, capas y encuadre, y descarga un PNG en alta resolución. Lo que
-        configures se mantiene si abres otra cosa y vuelves.
-      </p>
-
       <div>
         <SectionLabel className="mb-1.5">Estilo</SectionLabel>
         <SegmentedControl
@@ -303,7 +298,10 @@ export default function WallpaperTool({
         />
       </div>
 
-      <SegmentedControl variant="toggle" label="Encuadre" value={mode} onChange={setMode} options={MODE_OPTIONS} />
+      <div>
+        <SectionLabel className="mb-1.5">Encuadre</SectionLabel>
+        <SegmentedControl variant="toggle" label="Encuadre" value={mode} onChange={setMode} options={MODE_OPTIONS} />
+      </div>
 
       {mode === 'curated' && (
         <div>
@@ -361,11 +359,12 @@ export default function WallpaperTool({
           className="w-full"
         >
           <RefreshCw className="size-3.5" />
-          Usar vista actual para encuadre manual
+          Usar la vista actual
         </Button>
       </div>
 
       <div className="grid gap-2">
+        <SectionLabel className="mb-0">Título</SectionLabel>
         <Input
           value={titleText}
           onChange={(e) => setTitleText(e.target.value)}
@@ -381,11 +380,10 @@ export default function WallpaperTool({
       </div>
 
       <div>
-        <SectionLabel className="mb-1.5">Capas a incluir</SectionLabel>
+        <SectionLabel className="mb-1.5">Capas</SectionLabel>
         <div className="overflow-hidden rounded-md border">
           <LayerToggle
             label="Recorridos"
-            detail="Trazados de los recorridos elegidos"
             checked={layers.recorridos}
             onChange={setLayer('recorridos')}
           />
@@ -393,7 +391,7 @@ export default function WallpaperTool({
             <SegmentedRows
               label="Recorridos"
               options={[
-                ['visible', 'Visibles'],
+                ['visible', 'Del mapa'],
                 ['all', 'Toda la red'],
                 ['biotren', 'Biotrén'],
                 ['interurban', 'Interurbanos'],
@@ -403,8 +401,8 @@ export default function WallpaperTool({
             />
           )}
           <LayerToggle
-            label="Micros según el programa"
-            detail="Dónde deberían ir según el programa: estimadas, no GPS"
+            label="Micros estimadas"
+            detail="Según el programa"
             checked={layers.servicios}
             onChange={setLayer('servicios')}
           />
@@ -412,7 +410,7 @@ export default function WallpaperTool({
             <SegmentedRows
               label="Micros"
               options={[
-                ['visible', 'Solo visibles'],
+                ['visible', 'Del mapa'],
                 ['all', 'Toda la red'],
               ]}
               value={servicesScope}
@@ -421,54 +419,49 @@ export default function WallpaperTool({
           )}
           <LayerToggle
             label="Punto medio caminando"
-            detail={
-              midpointAvailable
-                ? 'Trazado peatonal A → M → B y pines'
-                : 'Calcula primero un punto medio en el planificador'
-            }
+            detail={midpointAvailable ? 'De A a B por calles' : 'Sin punto medio en el planificador'}
             checked={layers.punto_medio && midpointAvailable}
             onChange={setLayer('punto_medio')}
             disabled={!midpointAvailable}
           />
           <LayerToggle
-            label="Paraderos"
-            detail={`${GTFS_STOPS.length.toLocaleString('es-CL')} puntos GTFS (visibles a zoom 12+)`}
+            label={MAP_LAYER_BY_KEY.paraderos.label}
+            detail="Solo en vistas cercanas"
             checked={layers.paraderos}
             onChange={setLayer('paraderos')}
           />
           <LayerToggle
-            label="Terminales"
-            detail={`${TERMINALS.length} estaciones intermodales`}
+            label={MAP_LAYER_BY_KEY.terminals.label}
             checked={layers.terminales}
             onChange={setLayer('terminales')}
           />
           <LayerToggle
             label={MAP_LAYER_BY_KEY.coverage.label}
-            detail="Mapa de calor por distancia al paradero más cercano"
+            detail={MAP_LAYER_BY_KEY.coverage.detail}
             checked={layers.cobertura}
             onChange={setLayer('cobertura')}
           />
           <LayerToggle
-            label="Ciclovías"
-            detail="Infraestructura ciclista desde OSM"
+            label={MAP_LAYER_BY_KEY.cycleways.label}
+            detail={MAP_LAYER_BY_KEY.cycleways.detail}
             checked={layers.ciclovias}
             onChange={setLayer('ciclovias')}
           />
           <LayerToggle
-            label="Áreas verdes"
-            detail="Parques, plazas, bosques y reservas"
+            label={MAP_LAYER_BY_KEY.greenspace.label}
+            detail={MAP_LAYER_BY_KEY.greenspace.detail}
             checked={layers.areas_verdes}
             onChange={setLayer('areas_verdes')}
           />
           <LayerToggle
-            label="Educación"
-            detail="Establecimientos educacionales"
+            label={MAP_LAYER_BY_KEY.schools.label}
+            detail={MAP_LAYER_BY_KEY.schools.detail}
             checked={layers.educacion}
             onChange={setLayer('educacion')}
           />
           <LayerToggle
-            label="Centros de atracción"
-            detail={`${POIS.length} hospitales, universidades, malls y similares`}
+            label={MAP_LAYER_BY_KEY.pois.label}
+            detail={MAP_LAYER_BY_KEY.pois.detail}
             checked={layers.centros}
             onChange={setLayer('centros')}
           />
@@ -492,7 +485,7 @@ export default function WallpaperTool({
           />
         ) : (
           <div className="grid h-40 place-items-center rounded border border-dashed text-nota text-muted-foreground">
-            Sin vista previa todavía
+            Sin vista previa
           </div>
         )}
         <Button type="button" variant="outline" onClick={generatePreview} disabled={previewBusy || busy} className="w-full">
@@ -508,10 +501,7 @@ export default function WallpaperTool({
 
       {progress && !busy && <Notice tone="danger">{progress}</Notice>}
 
-      <Notice>
-        El PNG incluye la atribución embebida (OSM · Esri · GTFS Transapp y DTPR ·
-        itinerarios EFE). Si lo publicas, mantén esa franja visible.
-      </Notice>
+      <Notice>La imagen lleva la atribución de sus fuentes: al publicarla, esa franja debe quedar visible.</Notice>
     </div>
   );
 }
@@ -539,8 +529,7 @@ function SegmentedRows({
 }) {
   return (
     <div className="border-b bg-muted/20 px-3 py-2">
-      <SectionLabel className="mb-1.5">{label}</SectionLabel>
-      {/* Cada opción crece desde su ancho natural: a partes iguales "Interurbanos" no cabe. */}
+      {/* Sin título: va justo bajo el interruptor que lo nombra. Cada opción crece desde su ancho natural: a partes iguales "Interurbanos" no cabe. */}
       <SegmentedControl
         variant="toggle"
         size="sm"
@@ -562,7 +551,8 @@ function LayerToggle({
   disabled,
 }: {
   label: string;
-  detail: string;
+  /** Qué dibuja, si el nombre no basta; las capas del mapa usan el renglón de su registro (map-layers.ts). */
+  detail?: string;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
@@ -576,7 +566,7 @@ function LayerToggle({
       {/* Apagada, el interruptor se atenúa solo; el texto se sigue leyendo (dice qué falta para usarla). */}
       <div className="min-w-0 flex-1">
         <div className={`text-cuerpo leading-5 font-medium ${disabled ? 'text-muted-foreground' : ''}`}>{label}</div>
-        <div className="text-nota text-muted-foreground">{detail}</div>
+        {detail && <div className="text-nota text-muted-foreground">{detail}</div>}
       </div>
       <Switch
         checked={checked}

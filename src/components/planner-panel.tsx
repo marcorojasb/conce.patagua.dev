@@ -31,10 +31,10 @@ import {
   type JourneyLabel,
   type JourneyOrder,
 } from '@/lib/journey-order';
-import { ACCESS_MAX_M, MAX_RIDES, TRANSFER_MAX_M, type Journey, type JourneyLeg } from '@/lib/journeys';
+import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
-import { oppositeOnlySentence, plannerPoolLabel, walkLimitLabel, type PlannedTrip } from '@/lib/planner';
+import { oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
 import { routeColorVars } from '@/lib/route-colors';
 import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -104,7 +104,6 @@ export function PlannerPanel({
   };
   const phase = busPaymentPhase(new Date());
   const { journeys, oppositeOnly, notRunning, skipping, bypassing, streets, timed } = plan;
-  const unmeasured = journeys.some((journey) => journey.time == null);
   const rows = useMemo(() => {
     const sorted = sortJourneys(journeys, order, fareKind);
     const bars = new Map(sorted.map((journey) => [journey.key, journeyBar(journey)]));
@@ -175,13 +174,7 @@ export function PlannerPanel({
         )}
       </Suspense>
 
-      {!a || !b ? (
-        <p className="text-detalle leading-snug text-muted-foreground">
-          Escribe el origen (A) y el destino (B), o elígelos en el mapa: aquí aparecen las formas de ir de A a B, con hasta{' '}
-          {ridesWord(MAX_RIDES)} micros o trenes, caminando hasta {walkLimitLabel(ACCESS_MAX_M)} a los paraderos, ordenadas
-          por lo que demoran.
-        </p>
-      ) : (
+      {a && b && (
         <>
           <section ref={resultsRef} aria-label="Recorridos que sirven" className="scroll-mt-2">
             <PlannerWhenControls when={when} onWhenChange={onWhenChange} />
@@ -231,17 +224,6 @@ export function PlannerPanel({
                 ))}
               </List>
             )}
-            {unmeasured && (
-              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-unmeasured-note>
-                «Sin medición»: van en micros que el GPS no sigue (la 302 y la 304) o que casi no midió a {when.mode === 'now' ? 'esta' : 'esa'} hora. No tienen minutos
-                {when.mode === 'arrive' ? ' ni hora de salida' : ''} y, por tiempo, van al final.
-              </p>
-            )}
-            {journeys.some((journey) => journey.legs.length > 1) && (
-              <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-fare-note>
-                Sin transbordo entre micros: si combinas, pagas cada una. L2 con L1 del Biotrén es un solo pasaje.
-              </p>
-            )}
             {/* Los que pasan en el otro sentido no sirven: van al final, después de los que sí. */}
             {oppositeOnly.length > 0 && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-opposite>
@@ -263,13 +245,6 @@ export function PlannerPanel({
       )}
     </div>
   );
-}
-
-const NUMBER_WORDS = ['cero', 'una', 'dos', 'tres', 'cuatro'];
-
-/** «tres»: los números chicos de los textos, con letras. */
-function ridesWord(count: number): string {
-  return NUMBER_WORDS[count] ?? String(count);
 }
 
 /**
@@ -357,32 +332,29 @@ function Parts({ parts }: { parts: readonly string[] }) {
   );
 }
 
-/** La espera de un tramo: «~4 min · pasa cada ~8 min a esta hora», «9 min hasta el próximo tren». */
-function waitText(leg: JourneyLeg, live: boolean): { main: string; note: string | null; live?: string } {
+/**
+ * La espera de un tramo y su dato: «~4 min» con «pasa cada ~8 min»; con
+ * horario, «9 min» con «el tren de las 08:35»; en vivo, la micro anunciada.
+ * De dónde sale cada una lo dice «Sobre estos datos».
+ */
+function waitText(leg: JourneyLeg): { main: string; note: string | null; live?: LiveWait } {
   const { time } = leg;
-  const hour = live ? 'esta hora' : 'esa hora';
-  if (time.waitS == null) return { main: 'Sin medir', note: `el GPS casi no la ve pasar a ${hour}` };
+  if (time.waitS == null) return { main: 'sin medir', note: null };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
   if (time.live) {
     const error = Math.max(1, Math.round(time.live.typicalErrorMin));
-    return {
-      main: `${minutes} min`,
-      note: `suele errar ±${error} min; un día lento cuenta que llegue más tarde`,
-      live: `La ${time.live.code} ${passIn(time.live)}, en vivo`,
-    };
+    return { main: `${minutes} min`, note: `suele errar ±${error} min`, live: time.live };
   }
   if (time.source === 'horario') {
     const at = time.departure != null ? clockLabel(time.departure) : null;
-    if (time.schedule === 'operador') {
-      return { main: `${minutes} min`, note: at ? `la salida de las ${at}, según la lista del operador` : 'hasta la próxima salida, según la lista del operador' };
-    }
-    return { main: `${minutes} min`, note: at ? `el tren de las ${at}, según el itinerario` : 'hasta el próximo tren, según el itinerario' };
+    if (time.schedule === 'operador') return { main: `${minutes} min`, note: at ? `la salida de las ${at}` : 'hasta la próxima salida' };
+    return { main: `${minutes} min`, note: at ? `el tren de las ${at}` : 'hasta el próximo tren' };
   }
   const together = leg.also.length > 0;
   const every =
     time.headwayS != null ? `${together ? 'entre todas pasan' : 'pasa'} cada ~${Math.max(1, Math.round(time.headwayS / 60))} min` : null;
-  const when = time.waitOtherBand ? 'medida en otra hora del día' : `en promedio a ${hour}`;
-  return { main: `~${minutes} min`, note: every ? `${every}, ${when}` : when };
+  const band = time.waitOtherBand ? 'medida en otra hora del día' : null;
+  return { main: `~${minutes} min`, note: every && band ? `${every}, ${band}` : (every ?? band) };
 }
 
 /** «08:05»: un minuto del día de Chile (pasada la medianoche vuelve a 00:00). */
@@ -408,29 +380,28 @@ function clockPart(clock: JourneyClock | null, mode: WhenMode, departAt: number 
   return departAt != null && floorMinute(clock.leave) - departAt >= 2 * 60_000 ? `${leave} · ${arrive}` : arrive;
 }
 
-/** De dónde salen los minutos arriba de la micro. */
-function rideSource(leg: LegTime, live: boolean): string {
-  if (leg.source === 'horario') return leg.schedule === 'operador' ? 'según la lista de salidas del operador' : 'según el itinerario de EFE';
-  if (leg.quality === 'linea') return `según el GPS de esta línea a ${live ? 'esta' : 'esa'} hora`;
-  if (leg.quality === 'par') return 'según el GPS de las líneas que van por los mismos paraderos';
-  return 'según el GPS de esta línea en otras horas o días';
+/**
+ * Solo cuando los minutos de arriba no son los de esta línea a esa hora (ni
+ * de un horario): con qué otra medición se armaron. Lo común no se rotula.
+ */
+function rideSource(leg: LegTime): string | null {
+  if (leg.source === 'horario' || leg.quality === 'linea') return null;
+  return leg.quality === 'par' ? 'medido con las líneas que van por los mismos paraderos' : 'medido en otras horas o días';
 }
 
-/** Lo que cambia el taco de hoy, si es de 2 min o más: «hoy ~4 min más por el taco, según la velocidad de la última hora». */
+/** Lo que cambia el taco de hoy, si es de 2 min o más: «hoy ~4 min más por el taco». */
 function todayText(leg: LegTime): string | null {
   const delta = leg.todayDeltaS;
   if (delta == null || Math.abs(delta) < 120) return null;
   const minutes = Math.round(Math.abs(delta) / 60);
-  return delta > 0
-    ? `hoy ~${minutes} min más por el taco, según la velocidad de la última hora`
-    : `hoy ~${minutes} min menos que lo usual, según la velocidad de la última hora`;
+  return delta > 0 ? `hoy ~${minutes} min más por el taco` : `hoy ~${minutes} min menos que lo usual`;
 }
 
-/** «34–45 min · 49 paradas · 14,2 km»; sin minutos, solo paradas y kilómetros. */
+/** «34–45 min · 49 paradas · 14,2 km»; sin minutos, «sin medición» en su lugar. */
 function rideText(trip: PlannedTrip, leg: LegTime | null): string {
   const stops = trip.stopsBetween === 1 ? '1 parada' : `${trip.stopsBetween} paradas`;
-  const minutes = leg ? `${minutesRange(Math.max(1, Math.round(leg.rideS / 60)), Math.max(1, Math.round(leg.slowS / 60)))} · ` : '';
-  return `${minutes}${stops} · ${formatKm(trip.km)}`;
+  const minutes = leg ? minutesRange(Math.max(1, Math.round(leg.rideS / 60)), Math.max(1, Math.round(leg.slowS / 60))) : 'sin medición';
+  return `${minutes} · ${stops} · ${formatKm(trip.km)}`;
 }
 
 /** «o 304», «o 30M, 42U y 7 más». */
@@ -829,7 +800,6 @@ function JourneyPass({
               </PassRow>
               <PassRow label="Llegas a B">
                 <span data-planner-pass-arrive>{clockRange(clock.arrive, clock.arriveSlow)}</span>
-                {mode === 'arrive' && <span className="block text-detalle text-muted-foreground">a tiempo también un día lento</span>}
               </PassRow>
             </>
           )}
@@ -843,7 +813,6 @@ function JourneyPass({
             steps={steps}
             index={i}
             streets={streets}
-            live={mode === 'now'}
             next={hideNext ? null : next.label}
             onShowWalk={onShowWalk}
           />
@@ -1023,9 +992,9 @@ function stopName(route: Route, name: string): string {
   return route.type === 'biotren' ? `la estación ${name}` : name;
 }
 
-/** «Camina 320 m por calles · 5 min»; sin los datos de calles, «Camina ~320 m · 5 min» (estimado). */
+/** «Camina 320 m · 5 min», por calles; sin los datos de calles, «Camina ~320 m · 5 min» (estimado). */
 function walkStepText(meters: number, streets: boolean): string {
-  return streets ? `Camina ${walkMeters(meters)} por calles · ${walkingMinutes(meters)} min` : `Camina ~${walkMeters(meters)} · ${walkingMinutes(meters)} min`;
+  return `Camina ${streets ? '' : '~'}${walkMeters(meters)} · ${walkingMinutes(meters)} min`;
 }
 
 /**
@@ -1038,7 +1007,6 @@ function JourneyStepItem({
   steps,
   index,
   streets,
-  live,
   next,
   onShowWalk,
 }: {
@@ -1046,8 +1014,6 @@ function JourneyStepItem({
   steps: readonly JourneyStep[];
   index: number;
   streets: boolean;
-  /** Con «Ahora»: la espera es «a esta hora»; con otra, «a esa hora». */
-  live: boolean;
   next: string | null;
   /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
   onShowWalk: (index: number) => void;
@@ -1110,14 +1076,18 @@ function JourneyStepItem({
       );
       break;
     case 'wait': {
-      const { main, note, live: liveText } = waitText(journey.legs[step.leg], live);
+      const { main, note, live } = waitText(journey.legs[step.leg]);
       content = (
         <>
-          Espera {main === 'Sin medir' ? 'sin medir' : main}
-          {liveText && (
+          Espera {main}
+          {/* La micro anunciada que se alcanza: en verde y con el símbolo de en vivo, como en la fila. */}
+          {live && (
             <span className="flex items-center gap-1 text-detalle font-medium text-live" data-planner-pass-live>
               <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
-              {liveText}
+              <span>
+                La {live.code} {passIn(live)}
+                <span className="sr-only">, en vivo</span>
+              </span>
             </span>
           )}
           {note && detail(note)}
@@ -1131,6 +1101,7 @@ function JourneyStepItem({
       const legTime = leg.measured ? leg.time : null;
       const others = alsoLabel(leg.also);
       const slower = slowerLabel(leg.slower);
+      const source = legTime ? rideSource(legTime) : null;
       content = (
         <>
           <span className="inline-flex flex-wrap items-center gap-x-1.5">
@@ -1138,7 +1109,7 @@ function JourneyStepItem({
             <span>a {trip.destination}</span>
           </span>
           {detail(rideText(trip, legTime))}
-          {detail(legTime ? rideSource(legTime, live) : `sin medición del GPS a ${live ? 'esta' : 'esa'} hora`)}
+          {source && detail(source)}
           {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
           {others && detail(others)}
           {slower && detail(slower)}
@@ -1214,7 +1185,8 @@ function FareRow({ journey, fareKind, phase }: { journey: Journey; fareKind: Far
     const route = journey.legs[part.legs[0]].trip.route;
     const amount = part.amounts[fareKind];
     const fare = routeFare(route, phase);
-    const others = part.amounts.adult != null ? otherFares(part.amounts, fareKind) : null;
+    // El selector «Pasaje» ya cambia el monto: los de los demás solo si el elegido no tiene uno publicado.
+    const others = amount == null && part.amounts.adult != null ? otherFares(part.amounts, fareKind) : null;
     return (
       <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
         <span data-planner-pass-fare>
@@ -1259,7 +1231,7 @@ function FareRow({ journey, fareKind, phase }: { journey: Journey; fareKind: Far
       </span>
       <span className="block text-detalle text-muted-foreground">
         {sum != null ? `${formatClp(sum)} en total: ${count}` : count}
-        {integrated && ' (L2 con L1, uno solo)'}
+        {integrated && ' · L2 con L1, uno solo'}
       </span>
     </PassRow>
   );
@@ -1277,16 +1249,13 @@ function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; c
   );
 }
 
-/** «48–58 min»: lo que suma va en las filas de abajo (a pie, espera, trayecto). */
+/** «48–58 min»: lo que suma va en los pasos de abajo (a pie, espera, trayecto). */
 function TotalRow({ time }: { time: TripTime }) {
   return (
     <PassRow label="Total" icon={<Timer />}>
       <span className="font-medium" data-planner-pass-total>
         {totalLabel(time)}
       </span>
-      {time.slowTotalMin - time.totalMin >= 2 && (
-        <span className="block text-detalle text-muted-foreground">un día normal y uno lento</span>
-      )}
     </PassRow>
   );
 }
@@ -1370,7 +1339,7 @@ function PointRow({
           <div className="text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
           <div className="flex items-center gap-1 text-cuerpo font-medium">
             <LocateFixed className="size-3.5 shrink-0" aria-hidden />
-            Toca el mapa…
+            Eligiendo en el mapa
           </div>
         </div>
       ) : (
@@ -1499,10 +1468,9 @@ function JourneysHeader({
       ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${bypassing.length === 1 ? 'va' : 'van'} por otra calle.`
       : '';
   if (count === 0) {
+    // Los topes de la búsqueda (hasta cuántas micros, cuánto se camina) los dice «Sobre estos datos», no este aviso.
     const what =
-      linesOnMap === 0 && !searchAll
-        ? 'No tienes líneas en el mapa.'
-        : `Ninguna forma de ir de A a B ${searchAll ? `a ${hour}` : `en ${pool}`} con hasta ${ridesWord(MAX_RIDES)} micros o trenes, caminando hasta ${walkLimitLabel(ACCESS_MAX_M)} a los paraderos y ${walkLimitLabel(TRANSFER_MAX_M)} en cada cambio.`;
+      linesOnMap === 0 && !searchAll ? 'Ninguna línea en el mapa.' : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
     return (
       <Notice className="mb-2">
         <span data-planner-none>
@@ -1511,7 +1479,7 @@ function JourneysHeader({
           {detoured && <span data-planner-skipping>{` ${detoured}`}</span>}
           {otherStreet && <span data-planner-bypassing>{` ${otherStreet}`}</span>}
         </span>{' '}
-        {!searchAll && <>· {toggle}</>}
+        {!searchAll && toggle}
       </Notice>
     );
   }
@@ -1526,8 +1494,8 @@ function JourneysHeader({
         </Notice>
       )}
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-nota text-muted-foreground">
-        <span>
-          {count} {count === 1 ? 'forma de ir' : 'formas de ir'} de A a B · en {pool}
+        <span data-planner-count>
+          {count} {count === 1 ? 'opción' : 'opciones'} en {pool}
         </span>
         {toggle}
       </div>
@@ -1605,30 +1573,19 @@ function MidpointSection({
 
       {loading && (
         <div role="status">
-          <Notice>Consultando OSRM (ruteo peatonal)…</Notice>
+          <Notice>Calculando…</Notice>
         </div>
       )}
 
       {error && !loading && <Notice tone="danger">{error}</Notice>}
 
       {midpoint && !loading && (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            <StatTile compact label="Distancia" value={formatDistanceMeters(midpoint.distanceMeters)} />
-            <StatTile compact label="Tiempo a pie" value={formatDurationSeconds(midpoint.durationSeconds)} />
-            <StatTile compact label="A → M" value={formatDistanceMeters(midpoint.distanceFromAMeters)} />
-            <StatTile compact label="M → B" value={formatDistanceMeters(midpoint.distanceToBMeters)} />
-          </div>
-          <div className="text-nota text-muted-foreground">
-            Punto medio:{' '}
-            <span className="font-mono tabular-nums">
-              {midpoint.midpoint[0].toFixed(5)}, {midpoint.midpoint[1].toFixed(5)}
-            </span>
-          </div>
-          <div className="text-nota leading-snug text-muted-foreground">
-            El punto medio es exacto sobre la mitad del recorrido a pie, no la línea recta entre A y B.
-          </div>
-        </>
+        // El punto medio parte el trazado en dos mitades iguales: una sola casilla para las dos.
+        <div className="grid grid-cols-3 gap-2">
+          <StatTile compact label="De A a B" value={formatDistanceMeters(midpoint.distanceMeters)} />
+          <StatTile compact label="A pie" value={formatDurationSeconds(midpoint.durationSeconds)} />
+          <StatTile compact label="Al punto medio" value={formatDistanceMeters(midpoint.distanceFromAMeters)} />
+        </div>
       )}
     </section>
   );

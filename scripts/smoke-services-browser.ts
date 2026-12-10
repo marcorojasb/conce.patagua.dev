@@ -1094,7 +1094,7 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner surface');
     await menuTool(page, 'Calidad de datos');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.dataQuality }), 'data quality surface');
-    await waitForBody(page, /Cobertura de simulación|Tramo largo|Calidad de datos/, 'data quality tool');
+    await waitForBody(page, /Recorridos con horario|Tramo largo/, 'data quality tool');
     await waitForBody(page, /Programa a intervalo fijo/, 'fixed-interval program check');
     await menuTool(page, 'Fondo de pantalla');
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
@@ -2759,8 +2759,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
     await visible(
-      planner.locator(DATA.plannerPass).getByText(/la salida de las \d\d:\d\d, según la lista del operador/),
-      '201 wait up to the departure from the operator list',
+      planner.locator(DATA.plannerPass).getByText(/la salida de las \d\d:\d\d/),
+      '201 wait up to its scheduled departure',
     );
     // Con horario no va «Próxima» desde ahora: puede irse antes de llegar al paradero.
     if ((await planner.locator(DATA.plannerNext).count()) > 0) fail('The 201 pass repeats «Próxima» next to its scheduled departure.');
@@ -2796,11 +2796,12 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
     for (const step of ['board', 'wait', 'ride', 'alight']) await visible(pass.locator(`[data-step="${step}"]`).first(), `pass step «${step}»`);
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
-    if (!passText.includes('según el GPS de esta línea a esta hora')) fail(`Pass lacks the source of the minutes: ${passText}`);
+    // De dónde salen los minutos lo dice «Sobre estos datos» (arriba), no cada paso.
+    if (/según el GPS|en promedio a esta hora|un día normal y uno lento/.test(passText)) fail(`Pass repeats where the minutes come from: ${passText}`);
     // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
     if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
     // Una línea sola «pasa cada», varias juntas en el mismo tramo «entre todas pasan cada».
-    if (!/pasan? cada ~\d+ min, en promedio a esta hora/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+    if (!/Espera ~\d+ min (entre todas pasan|pasa) cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
     // Y el enlace de «Sobre estos datos» abre el artículo que lo explica entero.
     await article.click();
     await waitForBody(page, /Lo que se camina[\s\S]*Con «Ahora»: lo que pasa hoy/, 'planner article from «Sobre estos datos»');
@@ -2814,15 +2815,15 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
     await goto(page, trip.url.replace(/&lineas=[^&]+/, ''));
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line without lines on the map');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line without lines on the map');
     if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
       fail('«Solo las del mapa» offered with no lines on the map.');
     }
     // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
     await goto(page, trip.url);
-    await visible(planner.getByText(/de A a B · en la única línea del mapa/), 'pool is the map line');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'pool is the map line');
     await planner.getByRole('button', { name: 'Buscar en todas' }).click();
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line after «Buscar en todas»');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Buscar en todas»');
     await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
   }),
 );
@@ -2851,10 +2852,10 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     if (!/[Ss]egún el tramo en la 30[24] \+ .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
-    // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador).
+    // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
     const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
     const walks = await pass.locator('[data-step="walk"]').allInnerTexts();
-    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /\d+ m por calles · \d+ min/.test(walk))) {
+    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /^Camina (\d+ m|\d+,\d km) · \d+ min/.test(walk.trim()))) {
       fail(`The combination pass should say the walk by streets: ${steps.join(' ')} / ${walks.join(' | ')}`);
     }
   }),
@@ -3081,7 +3082,7 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
       await liveRow.locator('button').first().click();
       const passLive = planner.locator(DATA.plannerPassLive).first();
       await visible(passLive, 'the pass says the bus is announced live');
-      if (!/La 30Q pasa en \d+ min, en vivo/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      if (!/La 30Q pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
       // Con otra hora no hay nada en vivo.
       await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
@@ -3108,7 +3109,7 @@ step('N21b planificador en vivo: con la medición del error de la app, los minut
       const passLive = planner.locator(DATA.plannerPassLive).first();
       await visible(passLive, 'the pass says the bus is announced live');
       // El minuto puede cambiar entre la fila y el pase (se rehace cada minuto).
-      const inPass = Number(/La 30Q pasa en (\d+) min, en vivo/.exec(await passLive.innerText())?.[1] ?? NaN);
+      const inPass = Number(/La 30Q pasa en (\d+) min, en vivo/.exec((await passLive.textContent()) ?? '')?.[1] ?? NaN);
       if (!(inPass >= minutes - 1 && inPass <= minutes)) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       const wait = passLive.locator('xpath=..');
       if (!/suele errar ±1 min/.test(await wait.innerText())) fail(`The pass should give the corrected minutes' error: ${await wait.innerText()}`);
@@ -4055,7 +4056,7 @@ step('C2 Tarjeta BusApp: saldo con la consulta activada, recordar y olvidar', ()
     await page.getByRole('button', { name: UI.useCard }).click();
     await page.getByRole('button', { name: UI.checkBalance }).click();
     await visible(page.locator('[data-busapp-balance="ok"]', { hasText: '$3.420' }), 'balance from the fixture');
-    await visible(page.getByText('5 pasajes de adulto ($580)'), 'trips for the balance');
+    await visible(page.getByText('5 pasajes de adulto · $580'), 'trips for the balance');
     if (cardBalanceBodies.length !== 1 || JSON.parse(cardBalanceBodies[0]).cardNumber !== TEST_CARD) {
       fail(`Unexpected balance requests: ${cardBalanceBodies.join(' | ')}`);
     }

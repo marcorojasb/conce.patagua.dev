@@ -213,10 +213,10 @@ const STYLE_META: Record<
 };
 
 export const WALLPAPER_STYLES: Array<{ id: WallpaperStyle; label: string; description: string }> = [
-  { id: 'clean', label: 'Limpio', description: 'Mapa sobrio, rutas y marca discreta.' },
-  { id: 'technical', label: 'Técnico', description: 'Leyenda, escala y capas analíticas.' },
-  { id: 'editorial', label: 'Editorial', description: 'Título más visible, composición tipo póster.' },
-  { id: 'night', label: 'Nocturno', description: 'Alto contraste para pantallas OLED.' },
+  { id: 'clean', label: 'Limpio', description: 'Sin leyenda' },
+  { id: 'technical', label: 'Técnico', description: 'Con leyenda y escala' },
+  { id: 'editorial', label: 'Editorial', description: 'Título grande' },
+  { id: 'night', label: 'Nocturno', description: 'Fondo oscuro' },
 ];
 
 export function padBbox(
@@ -925,7 +925,7 @@ export const CURATED_VIEWS: CuratedView[] = [
   {
     id: 'biotren',
     label: 'Biotrén completo',
-    description: 'Las dos líneas del tren urbano, Hualqui–Talcahuano y Coronel–Concepción.',
+    description: 'Hualqui–Talcahuano y Coronel–Concepción',
     bbox: [[-37.05, -73.18], [-36.69, -72.93]],
     includeBiotren: true,
     includeMicros: false,
@@ -934,7 +934,7 @@ export const CURATED_VIEWS: CuratedView[] = [
   {
     id: 'micros-centro',
     label: 'Red de micros centro',
-    description: 'Concepción centro + Hualpén/San Pedro: la maraña de servicios urbanos.',
+    description: 'Concepción, Hualpén y San Pedro de la Paz',
     bbox: [[-36.86, -73.12], [-36.78, -73.02]],
     includeBiotren: true,
     includeMicros: true,
@@ -943,7 +943,7 @@ export const CURATED_VIEWS: CuratedView[] = [
   {
     id: 'cobertura-metro',
     label: 'Distancia al paradero',
-    description: 'Heatmap de distancia al paradero más cercano, vista metropolitana.',
+    description: 'Todo el Gran Concepción',
     bbox: [[-37.08, -73.20], [-36.66, -72.90]],
     includeBiotren: true,
     includeMicros: true,

@@ -209,6 +209,13 @@ export function planTrips(
   return { trips, oppositeOnly, streets: walk.streets };
 }
 
+const NUMBER_WORDS = ['cero', 'una', 'dos', 'tres', 'cuatro'];
+
+/** «tres»: los números chicos de los textos del planificador, con letras («hasta tres micros», «dos pasajes»). */
+export function ridesWord(count: number): string {
+  return NUMBER_WORDS[count] ?? String(count);
+}
+
 /** «500 m», «1 km»: los topes de caminata en los textos del planificador. */
 export function walkLimitLabel(meters: number): string {
   return meters < 1000 ? `${meters} m` : `${(meters / 1000).toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;
