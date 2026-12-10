@@ -146,19 +146,19 @@ describe('gpsHeadline y compactGpsNotice', () => {
 
   it('el servidor sin GPS va antes que todo', () => {
     expect(gpsHeadline(view([line('401', 'pending')], 0, 'unconfigured')).state).toBe('unconfigured');
-    expect(compactGpsNotice(view([], 0, 'unconfigured'), null, label)).toMatch(/no está activado/);
+    expect(compactGpsNotice(view([], 0, 'unconfigured'), null, label)).toBe('GPS en vivo no disponible');
   });
 
   it('solo líneas que la fuente no sigue no es "sin líneas"', () => {
     const lines = [line('L1', 'untracked'), line('302', 'untracked')];
     expect(gpsHeadline(view(lines))).toMatchObject({ state: 'untracked-only', untracked: lines });
     expect(gpsHeadline(view([])).state).toBe('no-lines');
-    expect(compactGpsNotice(view(lines), null, label)).toBe('Tus líneas no tienen GPS en la fuente');
+    expect(compactGpsNotice(view(lines), null, label)).toBe('Tus líneas no tienen GPS');
   });
 
   it('cuántas líneas se consultan acompaña a todos los estados', () => {
     const lines = [line('10AN', 'no-gps'), line('20VA', 'no-gps'), line('L1', 'untracked')];
-    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'empty', queried: 2, failing: 0 });
+    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'empty', queried: 2 });
     expect(gpsHeadline(view([line('10AN', 'live', 3), line('20VA', 'no-gps')], 3))).toMatchObject({
       state: 'live',
       liveLines: 1,
@@ -170,7 +170,7 @@ describe('gpsHeadline y compactGpsNotice', () => {
 
   it('todas sin poder consultar es una falla; mezcla de vacías y fallidas, "ninguna transmite"', () => {
     expect(gpsHeadline(view([line('421', 'unavailable')])).state).toBe('failed');
-    expect(gpsHeadline(view([line('401', 'no-gps'), line('421', 'unavailable')]))).toMatchObject({ state: 'empty', failing: 1 });
+    expect(gpsHeadline(view([line('401', 'no-gps'), line('421', 'unavailable')]))).toMatchObject({ state: 'empty', queried: 2 });
   });
 
   it('compacto: la línea abierta sin GPS se nombra; con GPS funcionando no dice nada', () => {
@@ -179,7 +179,7 @@ describe('gpsHeadline y compactGpsNotice', () => {
     expect(compactGpsNotice(view(lines, 5), 'id-421', label)).toBe('421: no se pudo consultar');
     expect(compactGpsNotice(view(lines, 5), 'id-24MF', label)).toBeNull();
     expect(compactGpsNotice(view(lines, 5), null, label)).toBeNull();
-    expect(selectedLineNotice([line('L1', 'untracked')], 'id-L1', label)).toBe('L1: sin GPS (la fuente no la sigue)');
+    expect(selectedLineNotice([line('L1', 'untracked')], 'id-L1', label)).toBe('L1: sin GPS');
     expect(selectedLineNotice(lines, 'id-24MF', label)).toBeNull();
   });
 });

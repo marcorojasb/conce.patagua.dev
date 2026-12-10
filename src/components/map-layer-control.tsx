@@ -2,7 +2,7 @@
 // ("?") y las herramientas. Capas es una ventanita no modal junto a la
 // columna (en móvil, un panel abajo): no es una superficie, no toca la ficha
 // abierta y se cierra con Escape, Atrás, "×" o tocando fuera. Las capas, sus
-// grupos y lo que dice cada fila salen de src/lib/map-layers.ts. Las micros
+// grupos y lo que dice cada fila (el nombre y un renglón) salen de src/lib/map-layers.ts. Las micros
 // no están aquí: tienen su propio control sobre el mapa ("Micros en el mapa"),
 // porque se ve una sola fuente a la vez.
 
@@ -45,7 +45,6 @@ import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import {
   enabledLayerCount,
-  layerDetail,
   MAP_LAYER_BY_KEY,
   MAP_LAYER_GROUPS,
   MAP_LAYERS,
@@ -107,10 +106,7 @@ const SHOWN_GROUPS = MAP_LAYER_GROUPS.map((group) => ({
 
 const ALL_OFF: Partial<MapLayersState> = Object.fromEntries(MAP_LAYERS.map((layer) => [layer.key, false]));
 
-function loadState(
-  layer: MapLayerDef,
-  status: MapLayerControlProps['status'],
-): (LayerLoadStatus & { detail?: string }) | null {
+function loadState(layer: MapLayerDef, status: MapLayerControlProps['status']): LayerLoadStatus | null {
   if (!layer.load) return null;
   if (layer.load === 'airQuality') {
     const air = status.airQuality;
@@ -118,7 +114,6 @@ function loadState(
       loading: air.loading,
       error: air.error,
       ready: !air.loading && !air.error && air.stations > 0,
-      detail: air.stations > 0 ? `${air.stations.toLocaleString('es-CL')} estaciones SINCA` : undefined,
     };
   }
   return status[layer.load];
@@ -147,22 +142,17 @@ const LAYER_ICON: Record<MapLayerDef['key'], ReactNode> = {
 
 function LayerRow({
   layer,
-  counts,
   layers,
   onLayersChange,
   status,
   onRetry,
-}: { layer: MapLayerDef } & Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+}: { layer: MapLayerDef } & Pick<MapLayerControlProps, 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   const checked = layers[layer.key] === true;
   const load = loadState(layer, status);
   const loading = checked && !!load?.loading;
   const error = checked ? (load?.error ?? null) : null;
-  // Qué muestra y de dónde sale; cargando o con error, solo eso.
-  const detail = error
-    ? 'No se pudo cargar'
-    : loading && layer.loadingText
-      ? layer.loadingText
-      : `${checked && load?.detail ? load.detail : layerDetail(layer, counts)} · ${layer.source}`;
+  // Qué muestra, en un renglón; cargando o con error, solo eso.
+  const detail = error ? 'No se pudo cargar' : loading && layer.loadingText ? layer.loadingText : layer.detail;
   return (
     <div data-layer={layer.key}>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-cuerpo leading-5 transition-colors hover:bg-accent/50">
@@ -206,7 +196,7 @@ function LayerRow({
 }
 
 /** Las capas por grupo (map-layers.ts), cada grupo con su título. */
-function LayersPopover(props: Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+function LayersPopover(props: Pick<MapLayerControlProps, 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   return (
     <div className="px-3 pb-2">
       {SHOWN_GROUPS.map((group) => (
@@ -348,7 +338,6 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
 }
 
 export function MapLayerControl({
-  counts,
   layers,
   onLayersChange,
   status,
@@ -468,13 +457,13 @@ export function MapLayerControl({
             </Button>
           </Tooltip>
 
-          <Tooltip content="Cómo usar el mapa" side="left">
+          <Tooltip content="Cómo empezar" side="left">
             <Button
               type="button"
               variant="ghost"
               size="icon"
               onClick={welcome.show}
-              aria-label="Cómo usar el mapa"
+              aria-label="Cómo empezar"
               className={cn(BTN_CLASS, 'rounded-b-lg')}
             >
               <CircleHelp />
@@ -569,7 +558,6 @@ export function MapLayerControl({
           </div>
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
             <LayersPopover
-              counts={counts}
               layers={layers}
               onLayersChange={onLayersChange}
               status={status}

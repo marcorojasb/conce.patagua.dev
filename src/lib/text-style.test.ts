@@ -68,10 +68,11 @@ describe('hoja de estilo de textos', () => {
     expect(routeOperatorNote(routeOf('201'))).toBeNull();
     expect(routeOperatorNote(routeOf('401'))).toBeNull();
     expect(routeOperatorNote(routeOf('30QE'))).toBeNull();
-    // Dice algo más: quién opera el Biotrén, la empresa de la «Tomé – Dichato», que no se sabe.
+    // Dice algo más: quién opera el Biotrén, la empresa de la «Tomé – Dichato».
     expect(routeOperatorNote(routeOf('L1'))).toBe('EFE Sur');
     expect(routeOperatorNote(routeOf('411'))).toBe('Transportes Tomé');
-    expect(routeOperatorNote(routeOf('302'))).toBe('Operador sin confirmar');
+    // Si no se sabe quién opera, no se dice nada.
+    expect(routeOperatorNote(routeOf('302'))).toBeNull();
     expect(operatorNote('Buses Hualpensan', 'Hualpensan')).toBeNull();
     expect(operatorNote('Empresa de Transportes Vía Láctea', 'Vía Láctea')).toBeNull();
     expect(operatorNote(undefined, 'Vía Láctea')).toBeNull();

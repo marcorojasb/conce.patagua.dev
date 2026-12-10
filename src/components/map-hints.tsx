@@ -102,12 +102,12 @@ export function MapHints({
           <div className={CHIP} data-map-hint="operating">
             <Clock className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0">
-              Operando ahora ·{' '}
-              {operatingFilter.hiddenCount === 0
-                ? 'ninguna línea oculta'
-                : operatingFilter.hiddenCount === 1
-                  ? '1 línea oculta'
-                  : `${operatingFilter.hiddenCount} líneas ocultas`}
+              Operando ahora
+              {operatingFilter.hiddenCount === 1
+                ? ' · 1 línea oculta'
+                : operatingFilter.hiddenCount > 1
+                  ? ` · ${operatingFilter.hiddenCount} líneas ocultas`
+                  : ''}
             </span>
             <button type="button" onClick={operatingFilter.onClear} className={CHIP_ACTION}>
               Quitar
