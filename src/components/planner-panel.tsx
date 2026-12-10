@@ -1074,14 +1074,15 @@ function JourneyStepItem({
         <button
           type="button"
           className="group flex w-full items-baseline justify-between gap-3 rounded-sm text-left focus-ring"
-          aria-label={`${text} · ${minutes}: ver en el mapa`}
+          // El nombre empieza con lo que se lee en la fila, tal cual (quien dicta «Camina 350 m 5 min» la activa).
+          aria-label={`${text} ${minutes}: ver en el mapa`}
           data-planner-walk-step={walk}
           onClick={() => onShowWalk(walk)}
         >
           <span className="inline-flex min-w-0 items-center gap-1 group-hover:underline">
             {text}
             <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          </span>
+          </span>{' '}
           <span className={STEP_SIDE}>{minutes}</span>
         </button>
       );
