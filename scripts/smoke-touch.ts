@@ -26,7 +26,7 @@ import type { Browser, Page } from 'playwright';
 import { HEALTH_COLOR, MAP_THEME, RECHARGE_COLOR, RURAL_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
 import { MAP_PROBE_SCRIPT, probe, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
-import { TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
+import { DOUBLE_TAP_MS, TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
 
 // ── Argumentos ──────────────────────────────────────────────────────────────
@@ -488,9 +488,12 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     // a la vista y nada se mueve entre sus dos toques.
     p = await here();
     await doTap(p.x, p.y);
-    // El clic de ese toque es el que anota la corrida pendiente: dos cuadros
-    // después ya pasó por la página, y `here` espera a que termine.
-    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    // Ese toque va aparte: más cerca del que sigue que DOUBLE_TAP_MS, el
+    // navegador los junta en un doble toque, el mapa empieza su zoom y el toque
+    // siguiente cae en medio de la animación, donde una micro no se encuentra
+    // bajo el dedo y el globo se cierra. Con la pausa, además, el clic ya anotó
+    // su corrida pendiente y `here` espera a que termine.
+    await wait(DOUBLE_TAP_MS * 2);
     before = await probe(page, 'selection');
     p = await here();
     await doTap(p.x, p.y);
