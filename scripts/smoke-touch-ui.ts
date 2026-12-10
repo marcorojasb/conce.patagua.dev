@@ -49,11 +49,20 @@ async function tapOn(run: Run, locator: Locator): Promise<void> {
   await tap(run.c, box.x + box.width / 2, box.y + box.height / 2);
 }
 
-/** Aparece (hasta 3 s: un chunk que se carga) y sigue visible 0,1, 0,7 y 1,5 s después. */
-async function stays(run: Run, locator: Locator, what: string): Promise<boolean> {
+/**
+ * Lo que puede tardar en verse una ficha al cargar su URL: con Vite en
+ * desarrollo la página vuelve a pedir todos sus módulos, además del chunk de
+ * la ficha. La de recorrido en un Pixel 7 con Chromium (10-12-2026): 0,5 s
+ * sola y hasta 1,9 s con tres casos a la vez en cuatro núcleos; en el CI pasó
+ * una vez de 3 s.
+ */
+const AFTER_NAVIGATION_MS = 10_000;
+
+/** Aparece (hasta `appearMs`: 3 s, un chunk que se carga) y sigue visible 0,1, 0,7 y 1,5 s después. */
+async function stays(run: Run, locator: Locator, what: string, appearMs = 3000): Promise<boolean> {
   const shown = await locator
     .first()
-    .waitFor({ state: 'visible', timeout: 3000 })
+    .waitFor({ state: 'visible', timeout: appearMs })
     .then(() => true)
     .catch(() => false);
   if (!shown) {
@@ -296,7 +305,7 @@ const SCENARIOS: Scenario[] = [
         ['/?panel=fondo', 'fondo de pantalla'],
       ] as const) {
         await gotoApp(page, run.base, url);
-        await stays(run, sheet(run), screen);
+        await stays(run, sheet(run), screen, AFTER_NAVIGATION_MS);
         await checkScreen(run, screen);
         // El campo de la tarjeta queda abajo, donde se abre el teclado.
         if (url === '/?panel=tarjeta') await checkScrollAfterKeyboard(run, page.getByLabel('Número de la tarjeta'), screen);
@@ -321,7 +330,7 @@ const SCENARIOS: Scenario[] = [
         ['/?route=30QE&lineas=30QE', 'ficha de recorrido'],
       ] as const) {
         if (url !== '/?stop=gtfs-stop-37477') await gotoApp(page, run.base, url);
-        if (!(await stays(run, sheet(run), screen))) continue;
+        if (!(await stays(run, sheet(run), screen, AFTER_NAVIGATION_MS))) continue;
         const m = await sheet(run).evaluate((surface) => {
           const tools = surface.querySelector('[data-sheet-tools]');
           const title = surface.querySelector('h2');
