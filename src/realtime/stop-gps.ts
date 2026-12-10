@@ -112,19 +112,104 @@ export interface StopGpsVehicles {
 }
 
 /**
+ * La lista de la fuente, para sumar las micros que el GPS no trae en una
+ * consulta (withListedPositions): solo lo que anuncia ahora (sin las que
+ * retuvo el visor) y la hora que se les da a sus posiciones (listedPositionAt).
+ */
+export interface ListedPositions {
+  arrivals: readonly LiveArrival[];
+  positionAt: number;
+}
+
+/**
+ * Hora que se le da a la posición que trae la lista, que no trae la suya: la
+ * de la consulta de la lista (`listedAt`) menos la edad mediana de las
+ * posiciones del GPS al consultarlo (`fresh`, solo la respuesta de ahora: lo
+ * conservado de antes es más viejo). Las dos salen del mismo servidor de la
+ * fuente. null si el GPS no trae posiciones con hora. Reloj del servidor.
+ */
+export function listedPositionAt(fresh: Readonly<Record<string, ServiceGps>>, listedAt: number): number | null {
+  const ages: number[] = [];
+  for (const service of Object.values(fresh)) {
+    if (service.status !== 'ok') continue;
+    for (const vehicle of service.vehicles) {
+      if (vehicle.reportedAt != null) ages.push(Math.max(0, service.fetchedAt - vehicle.reportedAt));
+    }
+  }
+  if (ages.length === 0) return null;
+  ages.sort((a, b) => a - b);
+  return listedAt - ages[Math.floor(ages.length / 2)];
+}
+
+/**
+ * Las micros de la lista de la fuente que el GPS de su sentido no trae en esta
+ * consulta (ni lo que se conservó de las anteriores, keepMissingVehicles), como
+ * micros del GPS de su par. La lista trae la misma posición que el GPS (en 4
+ * paraderos el 9-12-2026, 252 de 253 micros con la posición idéntica), pero
+ * no su hora ni su rumbo: va con `listed.positionAt` y sin rumbo. Así, al
+ * abrir la ficha, una micro que la fuente dejó fuera de esa consulta también
+ * va con los minutos del visor y no con los de la app. Solo las que la lista
+ * anuncia con patente y posición, en vivo y fuera de la cabecera, en un par
+ * del paradero que respondió. `plates`: las que se sumaron.
+ */
+export function withListedPositions(
+  services: Readonly<Record<string, ServiceGps>>,
+  listed: ListedPositions,
+  selection: StopGpsSelection,
+): { services: Readonly<Record<string, ServiceGps>>; plates: Set<string> } {
+  const plates = new Set<string>();
+  const present = new Set<string>();
+  for (const service of Object.values(services)) {
+    if (service.status !== 'ok') continue;
+    for (const vehicle of service.vehicles) if (vehicle.plate) present.add(vehicle.plate);
+  }
+  let out: Record<string, ServiceGps> | null = null;
+  for (const arrival of listed.arrivals) {
+    const { plate, position, direction } = arrival;
+    if (!plate || !position || !direction || !arrival.realtime || arrival.departsAt != null || present.has(plate)) continue;
+    const pair = `${arrival.route}:${direction}`;
+    const service = (out ?? services)[pair];
+    if (!selection.targets.has(pair) || service?.status !== 'ok') continue;
+    present.add(plate);
+    plates.add(plate);
+    const vehicle: GpsVehicle = {
+      service: arrival.route,
+      direction,
+      plate,
+      lat: position.lat,
+      lng: position.lng,
+      bearing: null,
+      reportedAt: listed.positionAt,
+      universalAccess: arrival.universalAccess,
+      electric: arrival.electric,
+    };
+    out ??= { ...services };
+    out[pair] = { ...service, vehicles: [...service.vehicles, vehicle] };
+  }
+  return { services: out ?? services, plates };
+}
+
+/**
  * Las micros de los pares consultados, según su GPS y su trazado: las que
  * vienen al paradero y las que ya lo pasaron. `now` en el reloj del servidor
- * de /api/route-vehicles (sourceClock).
+ * de /api/route-vehicles (sourceClock). Con `listed` también las de la lista
+ * que el GPS no trae en esta consulta (withListedPositions): sin rumbo ni hora
+ * propia, nunca se dan por pasadas. Una micro sin rumbo donde el recorrido
+ * pasa dos veces cerca (passesTwice) no se usa: no se sabe en cuál de las dos
+ * pasadas va (ni viene ni pasó; la de la lista queda con lo de la fuente).
  */
 export function stopGpsVehicles(
   stopId: string,
   selection: StopGpsSelection,
-  services: Readonly<Record<string, ServiceGps>>,
+  gps: Readonly<Record<string, ServiceGps>>,
   now: number,
+  listed: ListedPositions | null = null,
 ): StopGpsVehicles {
   const approaching: ApproachingVehicle[] = [];
   const indexByPlate = new Map<string, number>();
   const passed = new Set<string>();
+  const fromList = listed ? withListedPositions(gps, listed, selection) : { services: gps, plates: new Set<string>() };
+  const services = fromList.services;
   for (const [pair, target] of selection.targets) {
     const service = services[pair];
     if (service?.status !== 'ok' || service.vehicles.length === 0) continue;
@@ -137,10 +222,11 @@ export function stopGpsVehicles(
       if (age > GPS_MAX_AGE_MS) continue;
       const projected = track.project(vehicle.lat, vehicle.lng, vehicle.bearing);
       if (!projected || !projected.aligned || projected.offset > AHEAD.maxOffsetM || projected.along < AHEAD.headM) continue;
+      if (vehicle.bearing == null && track.passesTwice(vehicle.lat, vehicle.lng, AHEAD.maxOffsetM)) continue;
       // El paradero que le queda por delante (uno que el sentido toca dos veces: el próximo).
       const ahead = stopIndexes.find((i) => track.stopAlong[i] >= projected.along - STOP_GPS.passedM);
       if (ahead == null) {
-        if (vehicle.plate) passed.add(vehicle.plate);
+        if (vehicle.plate && !fromList.plates.has(vehicle.plate)) passed.add(vehicle.plate);
         continue;
       }
       const vehicleApproaching: ApproachingVehicle = { pair, vehicle, positionAt, track, along: projected.along, stopAlong: track.stopAlong[ahead] };

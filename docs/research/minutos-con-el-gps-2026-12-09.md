@@ -42,6 +42,34 @@ Cuántas veces la micro pasó más de 2 min antes de lo anunciado (quien llega j
 - **Ejemplos.** En Correos de Chile a las 18:36:05 la app daba «Llegando» a una 24F a 521 m y a una 40G a 699 m: pasaron a las 18:45:11 y a las 18:43:46 (a esa 24F el visor nuevo le daba 5 min). A las 18:48:45 daba «Llegando» a una 22C a 850 m y a una 63I a 650 m: pasaron 10,9 y 3,4 min después; el visor nuevo les daba 10 y 7 min.
 - **Sin GPS sigue lo de la app.** De los 1.422 «llegando» de la ficha nueva, 66 (5 %) eran de micros que el GPS no veía hacía más de 5 min: quedan con el «Llegando» de la app, y en casi todas la micro estaba a más de 2 min. Son la mayor parte de lo que falla.
 
+## Comprobación fuera de hora punta (19:40–20:10)
+
+- La misma medición, con las reglas tal como quedaron (también la micro que la fuente deja fuera de una consulta), en otros 8 paraderos: Lientur esq. Freire (39599), Gómez Carreño esq. Autopista (38537), Banco Encalada Norte (49364), Cno. a Chiguayante esq. Pje. C Oriente (42295), Manuel Rodríguez esq. Sta. María (42277), Veintiuno de Mayo esq. Pto. Saavedra (39643), Av. Alemana Oriente (49300) y Colón esq. Buzo Sobenez (38548). 93 sentidos, 60 vueltas, ninguna consulta rechazada.
+- En los mismos anuncios (6.970 con su paso real, a 45 min o menos): error típico de 1,7 min la app (y la ficha de antes, que en estos casos dice lo mismo) y de 0,9 la ficha nueva; p90 de 5,8 y 3,3; la micro pasó más de 2 min antes de lo anunciado en el 35 % y el 19 %, y más de 2 min después en el 10 % y el 5 %.
+
+| Faltaba de verdad | App y ficha de antes | Ficha nueva |
+| --- | --- | --- |
+| 0–1 min | 0,8 (p90 2,2) | 0,2 (0,6) |
+| 1–2 min | 1,0 (3,2) | 0,4 (1,0) |
+| 2–5 min | 1,4 (3,9) | 0,6 (1,9) |
+| 5–10 min | 1,7 (5,7) | 1,0 (2,6) |
+| 10–20 min | 2,9 (7,2) | 1,7 (4,5) |
+| 20–45 min | 2,5 (8,7) | 2,6 (8,6) |
+
+- Fuera de hora punta la app exagera menos el «Llegando» (7 % con la micro a más de 2 min, contra 53 % en hora punta) y se equivoca para el otro lado: anuncia las micros más tarde de lo que llegan (mediana +1,0 min). La ficha nueva dijo «llegando» con la micro a más de 2 min en el 3 % de los casos.
+- **El «sale HH:MM».** La ficha de antes ponía la hora de salida del viaje que da la app («sale 20:00», del `tripId`) en lugar de sus minutos, como si la micro esperara en la cabecera, y esa hora sale también en micros que ya vienen por el recorrido. En 1.544 anuncios así de micros que el GPS veía venir, la hora de salida erraba por 8,1 min (típico; p90 29) y los minutos del GPS por 1,0 (p90 3,3). En Av. Alemana Oriente a las 19:40, tres micros con «sale 20:00» pasaron a los 4,8, 7,0 y 11,3 min; el visor nuevo les daba 4, 8 y 9. Una que el GPS no ve venir (en la cabecera, o sin GPS) sigue con su hora de salida.
+- Con micros a 20–45 min no mejora: la velocidad de la última hora queda lenta mientras baja el tráfico (sesgo +1,9 min). Lo arreglaría una velocidad más reciente (ver «Lo que no se hizo»).
+- La distancia de una fila con minutos del GPS era la de su último GPS, que llega con ~45 s de atraso: una 10T salía «llegando · a 676 m» y pasó 40 s después. Desde el mismo PR es la que le falta según esos minutos («a unos 290 m»), lo mismo que dibuja el mapa.
+
+## Al abrir la ficha: la micro que el GPS no trae en esa consulta (20:18–20:43)
+
+- La misma medición, otra vez en los 8 paraderos de la hora punta (94 sentidos, 50 vueltas, ninguna consulta rechazada), con las reglas ya en producción. En 3.153 anuncios con su paso real: error típico de 2,2 min la app y de 1,0 la ficha (p90 de 5,3 y 3,6); con «llegando» la micro estaba a más de 2 min en el 31 % de los casos de la app y en el 1 % de la ficha.
+- Quedaba un caso: la primera consulta del GPS deja fuera a algunas micros que la lista sí trae (la fuente omite a cerca del 17 % en cada consulta), y como el visor no las había visto antes, iban con los minutos de la app. En grabaciones de producción de las 20:32–20:33: 9 de 68 micros en vivo en O'Higgins esq. Orompello, 12 de 69 en Autopista Concep Talcahuano esq. Jaime Repullo, 6 de 75 en Banco Encalada esq. Baquedano y 0 de 7 en Correos de Chile. En O'Higgins, una 13S y una 90X salían a «1 min» a 615 y 721 m.
+- La lista trae la posición de cada micro, la misma del GPS (252 de 253 micros en 4 paraderos), pero no su hora ni su rumbo. Se le da la hora de la consulta de la lista menos la edad mediana de las posiciones del GPS al consultarlo (las dos salen del mismo servidor de la fuente) y, con eso, los minutos del visor como a cualquier otra.
+- En las micros que la primera consulta del GPS dejó fuera y que pasaron durante la medición (24 anuncios de 20 micros): error típico de 2,2 min la app (p90 4,0; pasó más de 2 min antes de lo anunciado en el 20 %, después en el 36 %) y de 0,9 con su posición (p90 2,1; 12 % y 0 %). Con la posición dada por nueva (edad 0) el error sube a 1,3; con 90 s de edad baja a 0,7, pero con 24 casos no se ajustó: queda la mediana, que sale de la misma consulta. El sesgo, +0,7 min (anuncia la micro algo más tarde de lo que pasa), es en parte el de la velocidad de la última hora con el tráfico bajando (+0,3 en todas las micros con GPS en el mismo rato).
+- Las mismas grabaciones servidas a producción y a la rama, con el reloj fijo: en O'Higgins, la 90X pasa de «1 min» a 4 min (pasó a los 4,4) y la 13S de «1 min» a 4 min (pasó a los 1,5: esa micro fue más rápido que la velocidad medida de la última hora); en Jaime Repullo, una 32J y una 32E pasan de «llegando» a 1 min (pasaron a los 1,2 y 0,8); en Banco Encalada, una 70J de 7 a 5 min (pasó a los 6,4).
+- Resguardos: solo micros en vivo, con patente y posición, en un sentido del paradero que respondió y sin «sale HH:MM» (una con hora de salida puede venir todavía en su viaje anterior, por el otro sentido); nunca se dan por pasadas; y sin rumbo no se usa la posición donde el recorrido pasa dos veces cerca (`passesTwice`: la ida y la vuelta por la misma calle de una vuelta a la manzana), porque no se sabe en cuál de las dos pasadas va: ahí queda lo de la app.
+
 ## Qué hace el visor desde ahora
 
 `src/realtime/stop-gps.ts`, «Minutos con el GPS» en `src/realtime/live-arrivals.ts`, y `keepMissingVehicles` en `src/realtime/route-vehicles.ts`. En cada vuelta de la ficha (cada 30 s), después de la lista, se pide el GPS de todos los sentidos del paradero (sin los que nacen o terminan en él), como desde la mañana (bitácora `llegadas-que-la-app-omite-2026-12-09.md`), y:
@@ -51,12 +79,14 @@ Cuántas veces la micro pasó más de 2 min antes de lo anunciado (quien llega j
 - **Una que la app no trae** va marcada «no la anuncia la app», como desde la mañana, si llegaría en 30 min; también una que la app dejó de anunciar y el GPS ve venir (antes quedaba con la última hora de la app). Una que la app trae va con la hora del GPS aunque pase de 30 min: en una captura de Correos de Chile, una 20A iba con los 17 min de la app delante de otra a 28 min según su GPS, porque el GPS de la primera la daba a más de 30 y se descartaba; pasaron en el orden contrario.
 - **Sin velocidad medida** en al menos el 70 % del camino, la de la lista queda con los minutos de la app y la que la app no trae, con la distancia por el recorrido. A 40 m o menos del paradero ya está en él: «llegando», con o sin medida.
 - **Una micro que el GPS de esta consulta no trae** sigue con su última posición mientras no pase de 5 min (lo mismo que una posición vieja que la fuente sí trae), si no aparece en otro sentido. También en el mapa.
-- **Sin GPS** (sin patente, o que el GPS no ve) queda lo de la app, como antes: con «~» si la app la da sin GPS, y retenida hasta 3 min si la app la suelta.
+- **Una que el GPS de esta consulta no trae y que el visor no había visto** (al abrir la ficha) va con la posición que trae la lista, con la hora de la consulta de la lista menos la edad mediana del GPS (`listedPositionAt` y `withListedPositions`): ver «Al abrir la ficha».
+- **Sin GPS** (sin patente o sin posición) queda lo de la app, como antes: con «~» si la app la da sin GPS, y retenida hasta 3 min si la app la suelta.
 - Lo mismo en la isla del paradero seguido, Cerca de ti y el mapa.
 
 ## Lo que no se hizo
 
 - **El planificador** sigue con los minutos de la app corregidos por su error medido (`src/lib/journey-live.ts`, PR del 9-dic). Pasarlo a los minutos del GPS queda para después.
 - **Una velocidad más reciente.** Lo que corrige de verdad el sesgo de cuando el tráfico cambia rápido es que el recolector dé también la velocidad del último cuarto de hora y el visor la use cuando tenga suficientes micros medidas. Queda para después.
-- **Las micros sin GPS** siguen con lo de la app. La lista trae la posición de cada micro, pero no de cuándo es: no se usa para estimar.
-- **Fuera de hora punta y en fin de semana** no se midió. Con poco tráfico la app debería errar menos; la regla es la misma porque la velocidad medida es la de la última hora.
+- **Las micros sin patente o sin posición** siguen con lo de la app.
+- **El «llegando» de una micro que ya se fue.** De los «llegando» con minutos del GPS, la micro ya había dejado el paradero (más de 40 m pasado) en el 57 % de los casos fuera de hora punta y en el 46 % en hora punta, y la fila sigue después de que se va 32–40 s en la mediana (p75 48–62 s): es el atraso del GPS (~45 s). En casi todos los paraderos, una micro cuyo último GPS ya la ponía en el paradero se había ido en el 86–100 % de los casos; en O'Higgins esq. Orompello y Correos de Chile en hora punta seguía ahí en el 43 % y el 57 % (filas de micros: pasan 48 y 93 s en la mediana entre 30 m antes y 40 m después del paradero, contra 4–17 s en los demás). Con posiciones cada ~30 s, el momento en que la micro deja el paradero se interpola entre dos reportes: si se quedó detenida después del primero, se fue hasta ~20 s más tarde de lo que se calculó, así que estas cifras exageran algo lo que dura la fila de más. Una regla fija no sirve para los dos casos: hace falta el tiempo en el paradero medido por paradero y franja (el recolector lo puede medir con su GPS cada 30 s). Queda para después.
+- **En fin de semana y de madrugada** no se midió. Fuera de hora punta, ver «Comprobación fuera de hora punta».
