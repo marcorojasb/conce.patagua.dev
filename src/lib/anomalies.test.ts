@@ -51,7 +51,7 @@ describe('lo que no anda como lo común', () => {
     expect(parseAnomalies('nada')).toBeNull();
   });
 
-  it('una evaluación de hace más de 15 min no dice nada', () => {
+  it('una evaluación de hace más de 20 min no dice nada', () => {
     const parsed = parseAnomalies(anomaliesFixture(NOW))!;
     expect(currentAnomalies(parsed, NOW).tacos).toHaveLength(2);
     expect(currentAnomalies(parsed, parsed.at + ANOMALIES_MAX_AGE_MS + 1).tacos).toEqual([]);

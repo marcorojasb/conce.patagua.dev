@@ -24,10 +24,14 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 /** Cada cuánto evalúa el recolector: más seguido solo gasta llamadas al Worker. */
 export const ANOMALIES_REFRESH_MS = 5 * 60_000;
-/** Solo el chip del mapa: como los desvíos del GPS. */
-export const ANOMALIES_IDLE_REFRESH_MS = 15 * 60_000;
-/** Una evaluación más vieja que esto no dice nada de ahora. */
-export const ANOMALIES_MAX_AGE_MS = 15 * 60_000;
+/** Solo el chip del mapa. */
+export const ANOMALIES_IDLE_REFRESH_MS = 10 * 60_000;
+/**
+ * Una evaluación más vieja que esto no dice nada de ahora. Llega con hasta
+ * ~6 min (una cada 5 min y 60 s en el Worker); con el chip solo, a lo más
+ * ~17 min antes de la siguiente consulta: así no se apaga entre una y otra.
+ */
+export const ANOMALIES_MAX_AGE_MS = 20 * 60_000;
 
 /** Un trecho de tramos seguidos donde las micros van mucho más lento que lo común a esta hora. */
 export interface TacoItem {
