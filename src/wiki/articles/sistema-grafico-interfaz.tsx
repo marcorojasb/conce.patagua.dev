@@ -709,7 +709,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Punto de estado"
-            rule="Sí o no de un vistazo (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title."
+            rule="Sí o no de un vistazo en una fila de lista (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
           >
             <span className="flex items-center gap-1.5 text-[13px]">
               <StatusDot on label="Operando ahora" /> Operando ahora
@@ -742,7 +742,7 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />} aside="recién">
-              Llegadas en vivo · GPS
+              Llegadas en vivo
             </SectionLabel>
           </Specimen>
 
