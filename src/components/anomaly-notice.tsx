@@ -232,6 +232,13 @@ export function RouteAnomalyNote({
   );
 }
 
+/**
+ * En la ficha de un paradero, un taco de una avenida pasa por casi todas sus
+ * líneas: van las primeras y «+N», como en las filas de paradero; todas, en
+ * la ficha de avisos.
+ */
+const STOP_BADGES = 5;
+
 /** Notas en la ficha de un paradero: los tacos fuera de lo común que pasan por él y sus líneas que no pasan. */
 export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; onSelectRoute: SelectRoute }) {
   const now = useClock(CLOCK_MS);
@@ -264,7 +271,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
             <p className="mb-1.5 text-muted-foreground">
               {capitalize(tacoSpeedLabel(taco))} · {gpsSinceLabel(taco.since, now)}
             </p>
-            {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} />}
+            {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
           </Notice>
         );

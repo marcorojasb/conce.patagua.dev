@@ -42,7 +42,7 @@ describe('lo que no anda como lo común', () => {
     expect(parsed?.lines.map((l) => `${l.kind} ${l.route} ${l.directionId}`)).toEqual([
       'sin-gps 24MF 1',
       'no-pasa 62HM 1',
-      'no-pasa 40GN 0',
+      'no-pasa 11EQ 1',
       'no-pasa 201 1',
     ]);
     expect(parseAnomalies({ at: null, tacos: [], lines: [] })).toEqual({ at: 0, outage: false, tacos: [], lines: [] });
@@ -81,7 +81,7 @@ describe('lo que no anda como lo común', () => {
 
   it('las líneas, en sentidos del visor y sin los buses con acceso universal de la 201; la que lleva más rato sin pasar primero', () => {
     const resolved = resolveAnomalies(parseAnomalies(anomaliesFixture(NOW))!, routes.ROUTES);
-    expect(resolved.lines.map((l) => `${l.kind} ${l.code}`)).toEqual(['no-pasa 62M', 'no-pasa 40G', 'sin-gps 24F']);
+    expect(resolved.lines.map((l) => `${l.kind} ${l.code}`)).toEqual(['no-pasa 62M', 'no-pasa 11Q', 'sin-gps 24F']);
     expect(resolved.lines[0]).toMatchObject({ destination: 'San Vicente', minutes: 38, typicalMinutes: 9.2, gpsNow: 3 });
     expect(resolveAnomalies(parseAnomalies(outageAnomaliesFixture(NOW))!, routes.ROUTES)).toMatchObject({ outage: true, tacos: [], lines: [] });
     expect(resolveAnomalies(parseAnomalies(emptyAnomalies())!, routes.ROUTES).at).toBe(0);
@@ -100,9 +100,13 @@ describe('lo que no anda como lo común', () => {
     }
     expect(tacosFor(resolved.tacos, { kind: 'stop', stopId: 'gtfs-stop-39620' })).toEqual([]);
 
-    expect(noPassFor(resolved.lines, { kind: 'all' }, routes.ROUTES).map((l) => l.code)).toEqual(['62M', '40G']);
-    expect(noPassFor(resolved.lines, { kind: 'route', routeId: fortyG.id, directionId: null }, routes.ROUTES).map((l) => l.code)).toEqual(['40G']);
+    expect(noPassFor(resolved.lines, { kind: 'all' }, routes.ROUTES).map((l) => l.code)).toEqual(['62M', '11Q']);
+    const elevenQ = route('11EQ');
+    expect(noPassFor(resolved.lines, { kind: 'route', routeId: elevenQ.id, directionId: null }, routes.ROUTES).map((l) => l.code)).toEqual(['11Q']);
+    expect(noPassFor(resolved.lines, { kind: 'route', routeId: elevenQ.id, directionId: 0 }, routes.ROUTES)).toEqual([]);
+    expect(noPassFor(resolved.lines, { kind: 'route', routeId: fortyG.id, directionId: null }, routes.ROUTES)).toEqual([]);
     expect(noPassFor(resolved.lines, { kind: 'stop', stopId: 'gtfs-stop-49317' }, routes.ROUTES).map((l) => l.code)).toEqual(['62M']);
+    expect(noPassFor(resolved.lines, { kind: 'stop', stopId: 'gtfs-stop-39617' }, routes.ROUTES).map((l) => l.code)).toEqual(['11Q']);
   });
 
   it('dibuja cada taco sobre el recorrido, de punta a punta; en la ficha de una línea, sobre el de esa línea', () => {

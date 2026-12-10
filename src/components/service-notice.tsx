@@ -168,10 +168,13 @@ function useDetourLines(detour: ServiceDetour): DetourLine[] {
   }, [detour, routesVersion]);
 }
 
-export function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute }) {
+/** Las insignias de las líneas, cada una abre su ficha; con `max`, las primeras y «+N» (como StopLineBadges). */
+export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute; max?: number }) {
+  const shown = max == null ? lines : lines.slice(0, max);
+  const more = lines.length - shown.length;
   return (
-    <ul className="flex flex-wrap gap-1" aria-label="Líneas">
-      {lines.map((line) => (
+    <ul className="flex flex-wrap items-center gap-1" aria-label="Líneas">
+      {shown.map((line) => (
         <li key={line.service}>
           <button
             type="button"
@@ -183,6 +186,12 @@ export function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLin
           </button>
         </li>
       ))}
+      {more > 0 && (
+        <li className="text-nota tabular-nums text-muted-foreground" data-line-badges-more={more}>
+          +{more}
+          <span className="sr-only"> {more === 1 ? 'línea' : 'líneas'} más</span>
+        </li>
+      )}
     </ul>
   );
 }

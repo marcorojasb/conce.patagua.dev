@@ -47,8 +47,8 @@ export function ServiceNoticesSheet({
   const rows = notices.length + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
   const single = rows === 1;
   const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
-  // Los del GPS que se repiten otros días no cuentan en el chip, pero rigen igual.
-  const current = notices.length > 0 || gps.some((s) => s.endedAt == null);
+  // Sin filas ni la nota de la fuente sin GPS, lo dice; con algo, las filas hablan solas.
+  const empty = rows === 0 && !anomalies.outage;
   const onMap = ids.filter((id) => !closed.has(id));
   return (
     <FloatingInfoPanel
@@ -57,14 +57,10 @@ export function ServiceNoticesSheet({
       eyebrow={
         <>
           <AlertTriangle />
-          Desvíos
+          Hoy
         </>
       }
-      description={
-        current
-          ? 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
-          : 'No hay desvíos vigentes ahora.'
-      }
+      description={empty ? 'Sin avisos ahora.' : undefined}
     >
       <OutageNotice anomalies={anomalies} className="mb-3" />
       {rows > 0 && (

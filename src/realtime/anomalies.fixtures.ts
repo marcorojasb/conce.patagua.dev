@@ -6,8 +6,9 @@
 // las que pide cada regla (un taco, al menos 3 micros a 70 % o menos de lo
 // común; una línea que no pasa, mucho más que su intervalo común). Paicaví
 // hacia el centro, de Paredes a General Cruz (3 tramos, 33 líneas), y 21 de
-// Mayo en Laguna Redonda (2 tramos); la 62M y la 40G no pasan; la 24F va sin
-// GPS (la app también lo dice en gps-alerts.fixtures.ts), y los buses con
+// Mayo en Laguna Redonda (2 tramos); la 62M y la 11Q no pasan (ninguna de las
+// dos va sin GPS en gps-alerts.fixtures.ts); la 24F va sin GPS (la app
+// también lo dice), y los buses con
 // acceso universal de la 201, que la fuente sigue aparte, tampoco (el visor
 // no los dice).
 // Sin imports del visor: lo leen también los scripts de Playwright.
@@ -95,7 +96,7 @@ export function anomaliesFixture(nowMs: number): AnomaliesFixture {
     lines: [
       { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since: ago(22), expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
       { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since: ago(9), expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
-      { route: '40GN', directionId: 0, universal: false, kind: 'no-pasa', since: ago(4), expectedMicros: 5.1, gpsNow: 4, minutes: 27, typicalMinutes: 7.5 },
+      { route: '11EQ', directionId: 1, universal: false, kind: 'no-pasa', since: ago(4), expectedMicros: 5.1, gpsNow: 4, minutes: 27, typicalMinutes: 7.5 },
       // 201AUR: los buses con acceso universal de la 201.
       { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since: ago(30), expectedMicros: 1.1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
     ],
