@@ -905,6 +905,14 @@ export default function SistemaGrafico() {
             ],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
             [
+              'Nombrar, no explicar',
+              'La interfaz nombra cada cosa y muestra su dato; no dice cómo usarla ni cómo se calcula. Sin instrucciones («Toca…», «Marca la casilla…»), sin paréntesis que aclaran y sin la misma nota en cada fila. La explicación va una sola vez: en «Sobre estos datos» de la ficha, en Fuentes de datos o en el wiki.',
+            ],
+            [
+              'Palabras de oficio',
+              '«GTFS», «la fuente», «el servidor», una dirección de API o un comando no van en pantalla. Sí en Fuentes de datos y en el wiki, que son para quien quiere el detalle.',
+            ],
+            [
               'Sentido',
               <>
                 Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
@@ -953,7 +961,8 @@ export default function SistemaGrafico() {
               'Empresa',
               <>
                 Solo si la insignia no la dice: la 201 ya dice «Santa Juana»; la 411 «Tomé – Dichato» dice debajo
-                «Transportes Tomé», y la 302 «Operador sin confirmar». <code className="font-mono">routeOperatorNote</code>.
+                «Transportes Tomé». Si no se sabe quién opera (la 302), no se dice nada.{' '}
+                <code className="font-mono">routeOperatorNote</code>.
               </>,
             ],
             [

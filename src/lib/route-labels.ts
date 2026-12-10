@@ -70,6 +70,9 @@ export function placePair(from: string, to: string): string {
   return `${from} ↔ ${to}`;
 }
 
+/** Lo que trae `operator` cuando ninguna fuente dice quién opera el recorrido (routes.ts). */
+export const UNKNOWN_OPERATOR = 'Operador sin confirmar';
+
 /** Palabras de empresa que no distinguen nada: «Transportes Santa Juana» bajo la insignia «Santa Juana». */
 const COMPANY_WORDS = /^(?:empresa\s+de\s+)?(?:transportes?|buses|expresos?|sociedad|l[ií]nea)\s+/i;
 
@@ -77,11 +80,12 @@ const COMPANY_WORDS = /^(?:empresa\s+de\s+)?(?:transportes?|buses|expresos?|soci
  * La empresa, solo si dice algo que el nombre de la línea (la insignia) no
  * dice: sin «Biotrén» en «EFE Sur · Biotrén» y nada cuando es ese nombre con
  * «Transportes» o «Buses» delante («Transportes Santa Juana» bajo «201 Santa
- * Juana»). «Operador sin confirmar» se dice siempre.
+ * Juana»). Un operador que no se sabe no se dice: «Operador sin confirmar»
+ * bajo la 302 no le sirve a quien viaja.
  */
 export function operatorNote(operator: string | undefined | null, lineName: string | undefined): string | null {
   const text = operator?.trim();
-  if (!text) return null;
+  if (!text || text === UNKNOWN_OPERATOR) return null;
   if (!lineName) return text;
   const rest = text
     .split(/\s+·\s+/)
@@ -299,7 +303,7 @@ export function routeLineName(route: Pick<Route, 'code' | 'type' | 'operator' | 
   const name =
     line && !line.operatorPerRoute
       ? line.name
-      : route.operator && route.operator !== 'Operador sin confirmar'
+      : route.operator && route.operator !== UNKNOWN_OPERATOR
         ? route.operator
         : undefined;
   return name && (BADGE_NAMES[name] ?? name);
@@ -445,7 +449,7 @@ export function routeLiveryName(route: Pick<Route, 'code' | 'type' | 'operator' 
   }
   const line = curatedLine(lineFamily(route.code));
   if (line && !line.operatorPerRoute) return LIVERY_LINES[line.number];
-  const operator = route.operator && route.operator !== 'Operador sin confirmar' ? route.operator : undefined;
+  const operator = route.operator && route.operator !== UNKNOWN_OPERATOR ? route.operator : undefined;
   return operator ? liveryOf(operator) : undefined;
 }
 
@@ -461,10 +465,10 @@ const SHORT_COMMUNE: Readonly<Record<string, string>> = { 'San Pedro de la Paz':
  * Segunda línea del encabezado. Línea: de qué comuna a qué comuna llega
  * ("Chiguayante ↔ Talcahuano", "San Pedro ↔ Concepción"; la lista completa,
  * con Concepción al medio y los nombres enteros, va en el title). Corredor:
- * su operador.
+ * su operador, o nada si no se sabe.
  */
 export function groupDetail(group: Pick<RouteGroup<GroupableRoute>, 'kind' | 'communes' | 'operator'>): string {
-  if (group.kind === 'corridor') return group.operator ?? 'Operador sin confirmar';
+  if (group.kind === 'corridor') return group.operator ?? '';
   const { communes } = group;
   // De punta a punta, como un recorrido (placePair): «Chiguayante ↔ Talcahuano».
   return (communes.length > 2 ? [communes[0], communes[communes.length - 1]] : communes)
@@ -478,7 +482,7 @@ export function groupDetail(group: Pick<RouteGroup<GroupableRoute>, 'kind' | 'co
  * su letrero), "Tomé · Transportes Tomé".
  */
 export function routeGroupContext<R extends GroupableRoute>(group: RouteGroup<R>, route: R): string {
-  if (group.kind === 'corridor') return `${group.name} · ${groupDetail(group)}`;
+  if (group.kind === 'corridor') return [group.name, groupDetail(group)].filter(Boolean).join(' · ');
   const name = group.operators.length > 1 ? route.operator : group.name;
   return `${group.number} · ${name}`;
 }

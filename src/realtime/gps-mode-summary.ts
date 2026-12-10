@@ -87,7 +87,7 @@ export type GpsHeadline = (
   | { state: 'untracked-only'; untracked: readonly GpsLineStatus[] }
   | { state: 'live'; liveLines: number }
   | { state: 'failed' }
-  | { state: 'empty'; failing: number }
+  | { state: 'empty' }
   | { state: 'loading' }
 ) & { queried: number };
 
@@ -105,7 +105,7 @@ export function gpsHeadline(view: Pick<GpsModeView, 'failure' | 'lines' | 'vehic
   }
   if (view.failure || (queried.length > 0 && failing === queried.length)) return { state: 'failed', ...counts };
   if (queried.length > 0 && queried.every((l) => l.status === 'no-gps' || l.status === 'unavailable')) {
-    return { state: 'empty', failing, ...counts };
+    return { state: 'empty', ...counts };
   }
   return { state: 'loading', ...counts };
 }
@@ -113,7 +113,7 @@ export function gpsHeadline(view: Pick<GpsModeView, 'failure' | 'lines' | 'vehic
 const COMPACT_ROW_TEXT: Partial<Record<GpsLineStatus['status'], string>> = {
   'no-gps': 'sin GPS ahora',
   unavailable: 'no se pudo consultar',
-  untracked: 'sin GPS (la fuente no la sigue)',
+  untracked: 'sin GPS',
 };
 
 /** "401: sin GPS ahora" si la línea elegida no tiene micros con GPS por una razón que se puede decir. */
@@ -139,12 +139,12 @@ export function compactGpsNotice(
   labelOf: (line: GpsLineStatus) => string,
 ): string | null {
   const headline = gpsHeadline(view);
-  if (headline.state === 'unconfigured') return 'El GPS en vivo no está activado en este servidor';
+  if (headline.state === 'unconfigured') return 'GPS en vivo no disponible';
   if (headline.state === 'failed') return 'No se pudo consultar el GPS · reintentando';
   const selected = selectedLineNotice(view.lines, selectedRouteId, labelOf);
   if (selected) return selected;
-  if (headline.state === 'untracked-only') return 'Tus líneas no tienen GPS en la fuente';
-  if (headline.state === 'no-lines') return 'Sin líneas en el mapa para ver su GPS';
+  if (headline.state === 'untracked-only') return 'Tus líneas no tienen GPS';
+  if (headline.state === 'no-lines') return 'Sin líneas en el mapa';
   if (headline.state === 'empty') return 'Ninguna de tus líneas transmite GPS ahora';
   return null;
 }

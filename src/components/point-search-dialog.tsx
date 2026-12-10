@@ -189,7 +189,7 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
           <CommandEmpty>
             {corners ? `Sin resultados para «${typed}».` : 'Buscando…'}
             <span className="mt-1 block text-detalle">
-              Prueba con el nombre o el código del paradero, un lugar (hospital, universidad, mall) o dos calles: «Colo Colo con Barros Arana».
+              Busca un paradero, un lugar o dos calles: «Colo Colo con Barros Arana».
             </span>
           </CommandEmpty>
         )}

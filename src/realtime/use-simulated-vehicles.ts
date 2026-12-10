@@ -20,7 +20,7 @@
 // src/realtime/schedule-index.ts).
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { simulationCounts, type SimulationCounting } from '@/lib/micros-meta';
+import { simulationCount, type SimulationCounting } from '@/lib/micros-meta';
 import { capToKnownFleets, loadHolidaySchedules, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
 import type { RouteSchedule, SimulatedVehicle } from '@/types/transport';
@@ -32,12 +32,9 @@ export interface SimulationStatus {
   error: string | null;
   /** Las del alcance elegido que el mapa dibuja (ver `SimulationCounting`). */
   count: number;
-  nonGtfsCount: number;
-  /** Micros urbanas (red del perímetro): se comparan con su flota inscrita. */
-  urbanCount: number;
 }
 
-const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, nonGtfsCount: 0, urbanCount: 0 };
+const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0 };
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
@@ -67,15 +64,7 @@ export function loadSimulationSchedules(): Promise<SimulationSchedules> {
 }
 
 function setStatus(next: SimulationStatus): void {
-  if (
-    next.loading === status.loading &&
-    next.error === status.error &&
-    next.count === status.count &&
-    next.nonGtfsCount === status.nonGtfsCount &&
-    next.urbanCount === status.urbanCount
-  ) {
-    return;
-  }
+  if (next.loading === status.loading && next.error === status.error && next.count === status.count) return;
   status = next;
   for (const listener of statusListeners) listener();
 }
@@ -83,7 +72,7 @@ function setStatus(next: SimulationStatus): void {
 function publish(next: SimulatedVehicle[], counting: SimulationCounting): void {
   vehicles = next;
   for (const listener of vehicleListeners) listener(next);
-  setStatus({ loading: false, error: null, ...simulationCounts(next, counting) });
+  setStatus({ loading: false, error: null, count: simulationCount(next, counting) });
 }
 
 /** La capa del mapa recibe cada tick sin pasar por React. */
