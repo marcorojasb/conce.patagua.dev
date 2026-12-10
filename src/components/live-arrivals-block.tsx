@@ -13,6 +13,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useOnline } from '@/hooks/use-online';
+import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
@@ -134,9 +135,18 @@ function TrackedLiveArrivals({
   detoured: ReadonlyMap<string, StopDetourKind> | undefined;
 }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
+  // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
+  // este paradero: el calce se busca en toda la red, no solo en `routes`.
+  const routesVersion = useRoutesVersion();
+  const services = useMemo(() => {
+    void routesVersion;
+    return indexLiveServices(ROUTES);
+  }, [routesVersion]);
+  // Los minutos de la app que quedan van corregidos con lo medido.
+  const correct = useAppMinutesCorrection(live.stopId, services);
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
   // muestra como cargando, nunca como "sin micros".
-  const view = liveView(live.state, now, live.loading || live.stopCode == null);
+  const view = liveView(live.state, now, live.loading || live.stopCode == null, correct);
   // Sin red (el navegador lo sabe) el último dato se queda en pantalla: se
   // dice por qué y sus horas dejan de verse en vivo aunque tenga menos de 2 min.
   const online = useOnline();
@@ -145,13 +155,6 @@ function TrackedLiveArrivals({
   const dataClock = view.fetchedAt != null ? formatServiceClock(chileClock(new Date(view.fetchedAt)).minutes) : null;
   const showsArrivals = view.kind === 'live' || view.kind === 'stale';
   const updateFailed = dataClock != null && view.lastFailure != null && view.lastFailure !== 'unconfigured' && !offline;
-  // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
-  // este paradero: el calce se busca en toda la red, no solo en `routes`.
-  const routesVersion = useRoutesVersion();
-  const services = useMemo(() => {
-    void routesVersion;
-    return indexLiveServices(ROUTES);
-  }, [routesVersion]);
   // Una fila por línea y sentido: en un paradero grande la fuente anuncia
   // hasta ~30 micros (27 en Rotonda Aeropuerto, la 60M seis veces). La 201 y
   // la 201 AU de un sentido calzan con el mismo sentido del visor: van juntas.
@@ -497,11 +500,12 @@ export function ArrivalRow({
               byVisor: true,
               label: untimed ? formatDistance(gps.alongM) : undefined,
             }
-          : { minutes, live: arrival.realtime, stale, label: departure ?? undefined }
+          : { minutes, live: arrival.realtime, stale, label: departure ?? undefined, corrected: arrival.corrected }
       }
       timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-by-gps={byVisor ? 'timed' : untimed ? 'distance' : undefined}
+      data-corrected={arrival.corrected || undefined}
       data-detoured={detour}
       data-unlisted={arrival.unlisted || undefined}
       data-universal-access={arrival.universalAccess || undefined}

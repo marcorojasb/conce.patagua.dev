@@ -166,7 +166,7 @@ export function RowsSection() {
           ['1. Arriba', 'Lo que se busca de un vistazo: la insignia, «a destino» (hasta dos renglones antes de cortarse) y la hora a la derecha.'],
           [
             '2. La hora',
-            'En vivo, en verde. Si el GPS de su línea ve venir a la micro, los minutos los estima el visor con ese GPS y la velocidad medida en la última hora, la anuncie o no la app (los de la app son optimistas cerca del paradero); si no, son los de la app. Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y va por un trecho sin velocidad medida lleva la distancia por el recorrido («4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
+            'En vivo, en verde. Si el GPS de su línea ve venir a la micro, los minutos los estima el visor con ese GPS y la velocidad medida en la última hora, la anuncie o no la app (los de la app son optimistas cerca del paradero); si no, son los de la app, corregidos con lo que suele errar a esa hora, en esa línea y en ese paradero. Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y va por un trecho sin velocidad medida lleva la distancia por el recorrido («4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
           ],
           [
             '3. Símbolos de la micro',

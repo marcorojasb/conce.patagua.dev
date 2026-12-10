@@ -694,6 +694,36 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
   }
 });
 
+step('S5e ficha del paradero: con la medición del error de la app, los minutos de la app que quedan van corregidos; «sale HH:MM» y los sin GPS, no', () =>
+  withSession({ url: '/?stop=gtfs-stop-49311&micros=gps', appError: 'fixtures' }, async ({ page }) => {
+    const rows = page.locator('[data-live-state="live"] [data-realtime]');
+    await visible(rows.first(), 'live arrivals');
+    // Fixture: la 30Q (PRUE10) anunciada a 4 min, con GPS y sin la velocidad
+    // medida de su camino, así que queda con los minutos de la app. En Arturo
+    // Prat esq. Hipermercado Líder la app es optimista (src/realtime/app-error.fixtures.ts):
+    // un lunes a las 08:30, a 2–5 min, +4,7 min con su línea y el paradero.
+    const row = rows.filter({ hasText: '30Q' });
+    await visible(row, 'the 30Q row');
+    if ((await row.getAttribute('data-corrected')) !== 'true') fail('The 30Q row should go with the app’s minutes corrected.');
+    if ((await row.getAttribute('data-realtime')) !== 'gps') fail('The corrected 30Q row should still be live.');
+    const time = row.locator('[title^="En vivo: la hora de la app, corregida"]');
+    await visible(time, 'the corrected time says so in its title');
+    const minutes = Number(/(\d+) min/.exec(await time.innerText())?.[1] ?? NaN);
+    if (!(minutes >= 7 && minutes <= 9)) fail(`The 4 min announced by the app were not corrected with the measured error: ${await time.innerText()}`);
+    // La que espera en la cabecera sigue con su salida, no con minutos corregidos;
+    // la 62H sin GPS (PRUE21), con «~» como siempre.
+    await visible(row.locator('[data-later-passes]').filter({ hasText: /^luego sale \d{2}:\d{2} y \d+ min$/ }), 'the bus waiting at its terminal keeps its departure');
+    await visible(rows.filter({ hasText: '62H' }).locator('[data-later-passes]').filter({ hasText: /^luego ~\d+ min sin GPS$/ }), '62H later pass without GPS');
+    // En pantalla no se explica: la fila se ve como las demás (lo dicen solo el title y el texto para lectores de pantalla).
+    const liveText = await page.locator('[data-live-state="live"]').evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      for (const hidden of copy.querySelectorAll('.sr-only')) hidden.remove();
+      return copy.textContent ?? '';
+    });
+    if (/corregid|se atrasa|suele errar/i.test(liveText)) fail(`The live block explains the correction: ${liveText}`);
+  }),
+);
+
 /** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
 async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
   return page.locator('section[aria-label="Últimas de hoy"] li').evaluateAll((items) =>
