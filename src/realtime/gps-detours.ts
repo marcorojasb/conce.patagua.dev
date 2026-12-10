@@ -218,3 +218,11 @@ export function useGpsDetourItems(): readonly GpsDetourItem[] {
   useEffect(startRefreshing, []);
   return useSyncExternalStore(subscribe, getItems, getItems);
 }
+
+/** Solo para pruebas: olvida lo guardado. */
+export function resetGpsDetours(): void {
+  sections = EMPTY_SECTIONS;
+  items = EMPTY_ITEMS;
+  loadedAt = 0;
+  inFlight = null;
+}
