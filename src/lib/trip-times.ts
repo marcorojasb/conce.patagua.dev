@@ -19,6 +19,7 @@
 import { OPERATOR_TIMETABLES, operatorListRuns } from '@/data/operator-timetables';
 import { STATIC_SERVICE_PATTERNS, staticPatternRuns, type StaticServiceDay } from '@/data/static-service-patterns';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
+import { fitFromWait, type HeadwayFit } from '@/lib/common-lines';
 import type { TravelDirection } from '@/realtime/travel-times';
 import type { DirectionId } from '@/types/ui-contracts';
 import type { Route, Stop } from '@/types/transport';
@@ -123,6 +124,8 @@ export interface PatternTimes {
   /** Espera media de la franja (o de la más cercana con intervalos), en segundos; null si no hay. */
   waitS: number | null;
   headwayS: number | null;
+  /** Los intervalos de esa misma franja, ajustados por su media y su variación (src/lib/common-lines.ts); null sin espera medida. */
+  headway: HeadwayFit | null;
   waitOtherBand: boolean;
   /** Un día lento: p80/mediana de los tramos. */
   slowRatio: number;
@@ -203,13 +206,17 @@ export function gpsPatternTimes(
     if (direction.w[band - d] > 0) waitBand = band - d;
     else if (direction.w[band + d] > 0) waitBand = band + d;
   }
+  const waitS = waitBand >= 0 ? direction.w[waitBand] : null;
+  // El intervalo medio; sin él (datos de antes del 12-12-2026), el mediano.
+  const meanS = waitBand >= 0 ? direction.m?.[waitBand] || direction.h[waitBand] : 0;
   return {
     cum,
     known,
     own,
     pair,
-    waitS: waitBand >= 0 ? direction.w[waitBand] : null,
+    waitS,
     headwayS: waitBand >= 0 && direction.h[waitBand] > 0 ? direction.h[waitBand] : null,
+    headway: waitS != null ? fitFromWait(waitS, meanS > 0 ? meanS : waitS) : null,
     waitOtherBand: waitBand >= 0 && waitBand !== band,
     slowRatio: Math.max(1, direction.r[band] / 100),
   };
@@ -221,7 +228,7 @@ export function estimatedPatternTimes(km: Float64Array, kmh: number): PatternTim
   const cum = new Float64Array(n);
   for (let i = 1; i < n; i++) cum[i] = (km[i] / kmh) * 3600;
   const none = new Uint16Array(n);
-  return { cum, known: none, own: none, pair: none, waitS: null, headwayS: null, waitOtherBand: false, slowRatio: 1.25 };
+  return { cum, known: none, own: none, pair: none, waitS: null, headwayS: null, headway: null, waitOtherBand: false, slowRatio: 1.25 };
 }
 
 /** Parte de los tramos medidos entre los paraderos i y j (i < j). */

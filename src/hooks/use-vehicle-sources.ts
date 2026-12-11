@@ -11,6 +11,7 @@ import { buildApproach } from '@/lib/nearby-approach';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import { gpsVehicleFeed } from '@/realtime/gps-vehicle-feed';
 import { scheduleVehicleFeed } from '@/realtime/schedule-vehicle-feed';
+import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
 import { buildSimulationRoutes } from '@/realtime/simulated-vehicles';
 import { useSimulationControl } from '@/realtime/use-simulated-vehicles';
 import type { MapFocus, MicrosMode, Selection, SimulationScope } from '@/types/ui-contracts';
@@ -78,7 +79,9 @@ export function useVehicleSources({
   }, [simulationKey, routesVersion]);
   const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
-  useSimulationControl({ enabled: micros === 'schedule', routes: simulationRoutes, counting, retryKey: scheduleRetryKey });
+  // Cada cuánto pasan según el GPS, solo con el modo Horario: las estimadas salen a ese intervalo.
+  const frequency = useMeasuredFrequency(micros === 'schedule' ? serviceMoment(new Date()).dayType : null);
+  useSimulationControl({ enabled: micros === 'schedule', routes: simulationRoutes, counting, retryKey: scheduleRetryKey, frequency });
 
   // GPS: todas las líneas del mapa, primero el foco y luego las agregadas más
   // recientemente.

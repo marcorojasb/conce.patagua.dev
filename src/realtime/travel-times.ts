@@ -28,6 +28,12 @@ export interface TravelDirection {
   w: readonly number[];
   /** Por franja: intervalo mediano entre micros, en segundos; 0 = sin dato. */
   h: readonly number[];
+  /**
+   * Por franja: intervalo medio entre micros, en segundos; 0 = sin dato. Con
+   * la espera media da cuán parejas pasan (c² = 2w/m − 1). Lo publica el
+   * recolector desde el 12-12-2026: sin él, el planificador usa el mediano.
+   */
+  m?: readonly number[];
 }
 
 export interface TravelTimes {
@@ -61,6 +67,7 @@ function parseDirection(raw: unknown, bands: number): TravelDirection | null {
     r: d.r as number[],
     w: d.w as number[],
     h: d.h as number[],
+    ...(perBand(d.m, isWhole) && { m: d.m as number[] }),
   };
 }
 
