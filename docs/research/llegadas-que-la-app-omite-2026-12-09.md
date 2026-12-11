@@ -21,9 +21,9 @@ Respuesta corta: **la lista de llegadas de la fuente en vivo (la que arma el ser
 
 `src/realtime/stop-gps.ts`, desde `src/hooks/use-live-arrivals.ts`. En cada vuelta de la ficha (cada 30 s), después de la lista:
 
-- Pide el GPS (`/api/route-vehicles`) de los sentidos que pasan por el paradero, sin los que nacen o terminan en él, de a lo más 8 por vuelta. Si el paradero tiene más, las tandas rotan: va primero el que hace más tiempo no se pide (en la primera, los que la lista no trae y están en servicio, luego los que trae con menos micros y al final los de servicio fuera de hora), así cada sentido se vuelve a pedir a lo más cada N / 8 vueltas (1 min con 16 sentidos, 3,5 min con 55), y lo que trajeron las anteriores sigue valiendo mientras su GPS no pase de 5 min. Si la intermediaria responde `rate_limited`, un minuto sin pedir.
+- Pide el GPS (`/api/route-vehicles`) de todos los sentidos que pasan por el paradero, sin los que nacen o terminan en él: en una llamada hasta 45 y en dos si son más (O'Higgins esq. Orompello tiene 55). Si la fuente rechaza consultas (la intermediaria responde `rate_limited`), un minuto sin pedir. (La primera versión, de la mañana, pedía de a 8 por vuelta en tandas que rotaban: ver «Sin topes propios», abajo.)
 - Una micro de esos sentidos viene si su GPS es de 5 min o menos, está a 60 m o menos de su trazado y en su sentido, fuera de la cabecera (200 m) y antes del paradero o a 40 m pasándolo: las mismas reglas con que el mapa la hace avanzar.
-- Si la lista no la trae (por patente), entra en la fila de su línea marcada «no la anuncia la app», con la distancia por el recorrido y los minutos que estima el visor desde su GPS con la velocidad medida en la última hora en cada tramo (`/api/speeds`), con «~» y nunca en verde. Si menos del 70 % del camino tiene velocidad medida, solo la distancia (la regla del planificador). Solo las que llegarían en 30 min. Nunca entra una micro sin GPS ni se repite una que la lista trae.
+- Si la lista no la trae (por patente), entra en la fila de su línea marcada «no la anuncia la app», con la distancia por el recorrido y los minutos que estima el visor desde su GPS con la velocidad medida en la última hora en cada tramo (`/api/speeds`), con «~» y nunca en verde. Si menos del 70 % del camino tiene velocidad medida, solo la distancia (la regla del planificador). Solo las que llegarían en 30 min. Nunca entra una micro sin GPS ni se repite una que la lista trae. (Esa misma tarde los minutos del visor pasaron a toda micro que el GPS ve venir, en verde: ver `minutos-con-el-gps-2026-12-09.md`.)
 - Lo mismo en la isla del paradero seguido, Cerca de ti y el mapa (la micro con su GPS; el globo dice que la app no la anuncia en el paradero).
 
 ### Cuánto cuesta
@@ -33,10 +33,19 @@ Consultas a la fuente por minuto de una ficha abierta, sin contar las que compar
 | | 20318 (2 sentidos) | mediana (4) | O'Higgins esq. Orompello (55) |
 | --- | --- | --- | --- |
 | solo la lista de la app | 2 | 2 | 2 |
-| todos los sentidos en cada vuelta | +4 | +8 | +110 |
-| de a 8 por vuelta (lo que se hizo) | +4 | +8 | +16 |
+| todos los sentidos en cada vuelta (lo que se hace) | +4 | +8 | +110 |
 
-De 2.075 paraderos con sentidos que pasan, el 76 % tiene 8 o menos (ahí se piden todos en cada vuelta), el 87 % tiene 16 o menos (todos cada 1 min) y 47 tienen más de 30: pidiendo todos en cada vuelta, una sola ficha abierta en uno de ellos pasaría el tope de 60 consultas por minuto de `/api/route-vehicles`, y el mapa y las demás fichas quedarían con GPS de hasta 2 min o sin GPS. Además, cada ficha abierta suma una llamada al Worker cada 30 s: una visita de 5 min con la ficha en vivo pasa de unas 11 a unas 21 llamadas.
+De 2.075 paraderos con sentidos que pasan, el 76 % tiene 8 o menos, el 87 % tiene 16 o menos y 47 tienen más de 30. Cada ficha abierta suma una llamada al Worker cada 30 s (dos en los paraderos de más de 45 sentidos): una visita de 5 min con la ficha en vivo pasa de unas 11 a unas 21 llamadas, del tope de 100.000 al día del plan gratis.
+
+## Sin topes propios (9-dic, tarde)
+
+La primera versión pedía de a 8 sentidos por vuelta, en tandas que rotaban, porque `/api/route-vehicles` tenía un tope propio de 60 consultas por minuto por instancia (y `/api/stop-arrivals`, de 30) y se suponía que la fuente frenaría con más. Ese mismo día la sonda de carga del recolector (escalones crecientes hasta el primer 429 o 403) midió que la fuente aguantó unas 790 consultas por minuto con la misma identidad, el GPS de todos los sentidos cada 30 s más todos los paraderos cada 5 min, sin un rechazo ni fallas (GPS p50 ~50 ms, paraderos p50 ~90 ms); lo único raro fue un momento lento, no un límite. No se midió un tope diario ni la hora punta.
+
+Con eso se sacaron los topes propios:
+
+- Las intermediarias no cuentan consultas. Frenan juntas solo si la fuente las rechaza (429 o 403; `api/_transapp.ts`): lo que pida su Retry-After o, sin él, 1 min la primera vez y el doble cada vez que vuelve a rechazar, hasta 15 min, y una respuesta buena lo reinicia. Una fuente lenta o con otras fallas no frena (la misma regla del recolector). Con el freno puesto sirven lo último que guardaron o `rate_limited`.
+- `/api/route-vehicles` acepta 45 pares por llamada (antes 16) y los consulta de a 6 a la vez: son los límites del plan gratis de Cloudflare (50 consultas salientes por llamada y 6 conexiones abiertas a la vez), no de la fuente. Más pares van en varias llamadas a la vez, de tamaños parejos (`routeVehiclesBatches`).
+- La ficha pide todos los sentidos del paradero en cada vuelta, y el mapa en modo GPS todas sus líneas: ya no hay líneas «sin consultar (tope de 16 sentidos)».
 
 ## Comprobación con las respuestas grabadas
 
@@ -44,8 +53,6 @@ Con las 101 respuestas de 20318 y el GPS de esos mismos minutos, la ficha comple
 
 ## Lo que no se hizo
 
-- **Pedir todos los sentidos en cada vuelta**: en los paraderos grandes pasa el tope (ver la tabla).
 - **Recordar en el servidor lo que la app anunció** y devolverlo unos minutos: no sirve si la app nunca la anunció o con la ficha recién abierta, y ya lo hace `carryUnannounced` con la ficha abierta.
 - **Usar el GPS que junta el recolector**: no gastaría consultas, pero revisa cada línea una vez por minuto, se detiene si la fuente responde 429 y del recolector no salen patentes ni posiciones (AGENTS.md).
-- **Corregir los minutos pegados de la app**: cuando la app trae la micro, la ficha muestra sus minutos. Ahora que la ficha tiene el GPS de sus líneas, se podría corregir con él un tiempo que no baja mientras la micro avanza; queda para después.
-- **Soltar con el GPS una micro retenida apenas pasa** (`carryUnannounced`): la bitácora del 8-dic lo descartó porque sumaba una consulta cada 30 s; esa consulta ahora existe.
+- **Corregir los minutos pegados de la app** y **soltar con el GPS una micro retenida apenas pasa** (`carryUnannounced`): quedaron para después y se hicieron esa misma tarde, con los minutos del GPS para toda micro que el GPS ve venir y fuera la que el GPS ve pasada (`minutos-con-el-gps-2026-12-09.md`).

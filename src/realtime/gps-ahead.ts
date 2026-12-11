@@ -145,6 +145,24 @@ export class DirectionTrack {
     return best ? { along: best.along, offset: best.offset, aligned: best.aligned } : null;
   }
 
+  /**
+   * ¿El trazado pasa dos veces a `radiusM` o menos de este punto (la misma
+   * calle a la ida y a la vuelta de una vuelta a la manzana, un cruce consigo
+   * mismo)? Una sola pasada cerca del punto abarca a lo más unos 2 × radiusM
+   * de recorrido; más de 4 × radiusM entre los pedazos cercanos son dos
+   * pasadas. Sin rumbo no se sabe en cuál de las dos va una micro ahí.
+   */
+  passesTwice(lat: number, lng: number, radiusM: number): boolean {
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const c of this.candidates(this.toX(lng), this.toY(lat), 0)) {
+      if (c.d > radiusM) continue;
+      lo = Math.min(lo, c.along);
+      hi = Math.max(hi, c.along);
+    }
+    return hi - lo > 4 * radiusM;
+  }
+
   private indexAt(along: number): number {
     // Último vértice con cum ≤ along.
     let lo = 0;

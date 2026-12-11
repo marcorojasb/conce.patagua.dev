@@ -1,6 +1,5 @@
 // Micros en el mapa y llegadas en vivo. Una sola fuente de micros a la vez
-// (programa o GPS, nunca mezcladas) y un solo paradero consultado en vivo, así
-// el tope de consultas por minuto de la fuente alcanza.
+// (programa o GPS, nunca mezcladas) y un paradero consultado en vivo a la vez.
 
 import { useCallback, useMemo, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
@@ -81,8 +80,8 @@ export function useVehicleSources({
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
   useSimulationControl({ enabled: micros === 'schedule', routes: simulationRoutes, counting, retryKey: scheduleRetryKey });
 
-  // GPS: primero el foco, luego las líneas agregadas más recientemente (el
-  // tope de 16 sentidos deja fuera las más antiguas).
+  // GPS: todas las líneas del mapa, primero el foco y luego las agregadas más
+  // recientemente.
   const gpsRoutes = useMemo(() => {
     void routesVersion;
     const ids = [...(focus?.routeIds ?? []), ...[...networkIds].reverse()];

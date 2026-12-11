@@ -5,10 +5,11 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
-import { AboutData, programNote, ScheduleError } from '@/components/route-detail/data-notes';
+import { AboutData, ScheduleError } from '@/components/route-detail/data-notes';
 import { DeparturesBoard, type BoardBlock } from '@/components/route-detail/departures-board';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { HourlyChart } from '@/components/route-detail/hourly-chart';
+import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import {
   DAY_GROUPS,
   DAY_NAMES,
@@ -17,8 +18,8 @@ import {
   formatProgramHeadway,
   formatRange,
   formatWindows,
+  mergeWindows,
   groupOfDay,
-  NO_FREQUENCY_SENTENCE,
   representativeDay,
   type DayGroup,
   type DirectionView,
@@ -82,7 +83,6 @@ export function ScheduleTab({
   if (!schedule.data && windowDirections.length > 0) {
     return (
       <div className="space-y-4">
-        <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
         <ServiceWindowsByDay
           route={route}
           directions={windowDirections}
@@ -96,10 +96,7 @@ export function ScheduleTab({
   if (!schedule.data) {
     return (
       <div className="space-y-4">
-        <Notice icon={<Info />}>
-          No hay horario abierto para este recorrido: los datos que usa el visor no
-          incluyen sus viajes programados ni una frecuencia publicada.
-        </Notice>
+        <Notice icon={<Info />}>Sin horario publicado.</Notice>
         <AboutData route={route} schedule={schedule} now={now} />
       </div>
     );
@@ -127,8 +124,6 @@ export function ScheduleTab({
   // «Salidas por hora». Un programa sin sentidos no tiene gráfico: ahí lo
   // nombra solo el selector.
   const dayOnChart = scheduledDirections.length === 0;
-  // El aviso del programa ya cita la flota: «Sobre estos datos» no la repite.
-  const programNoticeShown = summary.departures > 0 && program !== null;
   // Solo salidas publicadas una a una (lista del operador, EFE): el programa del GTFS no se lista.
   const boardBlocks = directions.flatMap((direction): BoardBlock[] => {
     if (activeKey !== null && direction.key !== activeKey) return [];
@@ -139,6 +134,14 @@ export function ScheduleTab({
   const holidayList = holiday ? data.operatorTimetables.find((t) => t.holidays) : undefined;
   const holidayLike =
     holidayList && !holidayList.days.includes(groupOfDay(day)) ? HOLIDAY_LIKE[holidayList.days[0]] : null;
+  // Festivo con programa: qué programa vale hoy.
+  const programHoliday = !holiday
+    ? null
+    : data.operatorTimetables.length > 0
+      ? `Hoy es festivo y la lista del operador no cubre los festivos: vale el programa${sundayToday ? ' del domingo' : ''}.`
+      : sundayToday
+        ? 'Hoy es festivo: vale el programa del domingo.'
+        : holidayNote;
 
   return (
     <div className="space-y-4">
@@ -210,7 +213,7 @@ export function ScheduleTab({
                               direction.origin ? `sale de ${direction.origin}` : null,
                               range,
                               ...(directionHeadway
-                                ? [`programa cada ${formatHeadway(directionHeadway)}`]
+                                ? [`cada ${formatHeadway(directionHeadway)}`]
                                 : [
                                     `${s.departures} ${s.departures === 1 ? 'salida' : 'salidas'}`,
                                     s.medianHeadway ? `cada ~${formatHeadway(s.medianHeadway)}` : null,
@@ -220,27 +223,32 @@ export function ScheduleTab({
                               .join(' · ')
                           : 'sin servicio este día'}
                       </div>
+                      {s.first !== null && s.last !== null && (
+                        <ServiceDayStrip
+                          color={route.color}
+                          // A intervalo fijo, una barra de la primera a la última; con salidas publicadas, una marca por salida.
+                          spans={directionHeadway ? [[s.first, s.last]] : undefined}
+                          departures={directionHeadway ? undefined : schedules.flatMap((one) => one[day].map(([start]) => start))}
+                          nowMinutes={isToday ? clock.minutes : null}
+                        />
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              {summary.first !== null && <ServiceDayAxis />}
             </section>
           )}
 
           {program ? (
-            <div data-schedule-program>
-              <Notice icon={<Info />}>
-                {holiday &&
-                  (data.operatorTimetables.length > 0
-                    ? `Hoy es festivo y la lista del operador no cubre los festivos: vale el programa${sundayToday ? ' del domingo' : ''}. `
-                    : sundayToday
-                      ? 'Hoy es festivo: vale el programa del domingo. '
-                      : holidayNote
-                        ? `${holidayNote} `
-                        : '')}
-                {programNote(route)}
+            // Un programa a intervalo fijo no se lista ni se grafica por hora. Qué
+            // es el programa lo explica «Sobre estos datos»: aquí, solo lo que
+            // cambia hoy por ser festivo.
+            programHoliday && (
+              <Notice icon={<Info />} data-schedule-holiday>
+                {programHoliday}
               </Notice>
-            </div>
+            )
           ) : (
             <>
               {holidayLike && boardBlocks.length > 0 && (
@@ -281,16 +289,24 @@ export function ScheduleTab({
                 <li key={direction.key} className="py-2">
                   <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
                   <div className="mt-1 text-nota text-muted-foreground tabular-nums">
-                    {windows ? `sale ${windows} · no estaba en el programa de la DTPR` : 'sin servicio este día'}
+                    {windows ? `sale ${windows}` : 'sin servicio este día'}
                   </div>
+                  {windows && (
+                    <ServiceDayStrip
+                      color={route.color}
+                      spans={mergeWindows(direction.serviceWindows![day])}
+                      nowMinutes={isToday ? clock.minutes : null}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
+          {windowDirections.some((direction) => direction.serviceWindows![day].length > 0) && <ServiceDayAxis />}
         </section>
       )}
 
-      <AboutData route={route} schedule={schedule} now={now} withFleet={!programNoticeShown} />
+      <AboutData route={route} schedule={schedule} now={now} />
     </div>
   );
 }
@@ -311,7 +327,7 @@ function ServiceWindowsByDay({
   const todayGroup = groupOfDay(today);
   return (
     <section aria-label="Horario de servicio">
-      <SectionLabel aside="salidas desde la cabecera">Horario de servicio</SectionLabel>
+      <SectionLabel>Horario de servicio</SectionLabel>
       <ul className="-mt-1 divide-y">
         {directions.map((direction) => (
           <li key={direction.key} className="py-2">

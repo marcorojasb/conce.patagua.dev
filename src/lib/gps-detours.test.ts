@@ -1,8 +1,18 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { gpsDetourPlaces, gpsSinceLabel, resolveGpsDetours, stopGpsDetours } from '@/lib/gps-detours';
-import { parseGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
+import {
+  activeGpsDetours,
+  GPS_ENDED_KEEP_MS,
+  gpsAtLabel,
+  gpsRepeatsLabel,
+  gpsSinceLabel,
+  isNewGpsDetour,
+  resolveGpsDetours,
+  stopGpsDetours,
+  stopGpsSections,
+} from '@/lib/gps-detours';
+import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
+import { gpsDetoursFixture, LIENTUR_STREET } from '@/realtime/gps-detours.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -13,76 +23,177 @@ const MAY = Date.parse('2026-05-12T11:00:00-04:00');
 const VIRGEN = Date.parse('2026-12-08T11:30:00-03:00');
 const MIN = 60_000;
 const items = (now: number) => parseGpsDetours(gpsDetoursFixture(now))!;
+const stop = (id: string) => `gtfs-stop-${id}`;
 const directionStops = (routeId: string, directionId: 0 | 1) =>
   new Set(routes.ROUTES.find((r) => r.id === routeId)!.directions!.find((d) => d.directionId === directionId)!.stops.map((s) => s.id));
 
-// El detector del recolector armó su red con el GTFS de la DTPR: en Penco
-// (Las Magnolias) la 30B y la 50Y, y la 30E en dos paraderos de Bulgaria, se
-// «saltaban» paraderos que el GTFS de Transapp ya no les pone. El visor los
-// deja fuera porque no son de ese sentido.
 describe('desvíos que ve el GPS', () => {
-  it('lleva cada sentido a su línea del visor, con los paraderos de ese sentido', () => {
-    const detours = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
-    expect(detours.map((d) => d.code)).toEqual(['14U', '24F', '71Z', '30E']);
-    expect(detours.find((d) => d.code === '30E')!.stopIds).toEqual(['gtfs-stop-37581']);
-    expect(detours[0]).toMatchObject({ directionId: 1, micros: 4, stopIds: ['gtfs-stop-39600', 'gtfs-stop-37496', 'gtfs-stop-45064'] });
-    expect(routes.ROUTES.find((r) => r.id === detours[0].routeId)!.code).toBe('14ZU');
-    for (const d of detours) {
-      const stops = directionStops(d.routeId, d.directionId);
-      expect(d.stopIds.every((id) => stops.has(id))).toBe(true);
+  it('lleva cada tramo a las líneas y paraderos del visor, con dónde dejan y retoman el recorrido', () => {
+    const [lientur] = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    expect(lientur).toMatchObject({
+      kind: 'calle',
+      stopIds: ['39600', '37496', '45064', '49496', '49497', '39602'].map(stop),
+      fromStopId: stop('39599'),
+      toStopId: stop('37506'),
+      micros: 98,
+      endedAt: null,
+    });
+    expect(lientur.lines).toHaveLength(27);
+    const line14 = lientur.lines.find((l) => l.code === '14U')!;
+    expect(line14).toMatchObject({ directionId: 1, micros: 4, stopIds: ['39600', '37496', '45064'].map(stop), fromStopId: stop('39599') });
+    expect(routes.ROUTES.find((r) => r.id === line14.routeId)!.code).toBe('14ZU');
+    // Una línea sin puntas conocidas (la 30R no tenía saltos con dónde dejó el recorrido) queda sin ellas.
+    expect(lientur.lines.find((l) => l.code === '30R')).toMatchObject({ fromStopId: null, toStopId: null });
+    for (const l of lientur.lines) {
+      const stops = directionStops(l.routeId, l.directionId);
+      expect(l.stopIds.every((id) => stops.has(id))).toBe(true);
     }
   });
 
-  it('un sentido con aviso curado vigente no repite el desvío del GPS', () => {
-    // 14U y 24F bajan por Lientur: ya están en el aviso del cerro La Virgen.
-    expect(resolveGpsDetours(items(VIRGEN), routes.ROUTES, VIRGEN).map((d) => d.code)).toEqual(['71Z', '30E']);
+  it('los que siguen van primero, los nuevos antes de los que se repiten y los de más líneas antes; el que terminó, al final y con su hora', () => {
+    const sections = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    expect(sections.map((s) => [s.kind, s.lines.length, s.endedAt, s.repeats.length])).toEqual([
+      ['calle', 27, null, 0],
+      ['calle', 13, null, 0],
+      ['linea', 1, null, 0],
+      ['calle', 6, null, 1],
+      ['calle', 3, MAY - 20 * MIN, 0],
+    ]);
+    expect(activeGpsDetours(sections)).toHaveLength(47);
   });
 
-  it('deja fuera líneas que el visor no tiene y paraderos que no son de ese sentido', () => {
+  it('se repite: los días anteriores con aviso a la misma hora, y entonces no es novedad', () => {
+    const sections = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    const victorLamas = sections.find((s) => s.stopIds[0] === stop('39547'))!;
+    expect(victorLamas).toMatchObject({ stopIds: [stop('39547'), stop('35224')], fromStopId: stop('35223'), toStopId: stop('35225'), micros: 21 });
+    expect(victorLamas.repeats).toEqual([MAY - 1530 * MIN]);
+    expect(sections.map(isNewGpsDetour)).toEqual([true, true, true, false, false]);
+    // Del recolector llegan como horas ISO: sin las que no se leen, sin repetidas, solo de antes del tramo y la más reciente primero.
     const raw = gpsDetoursFixture(MAY);
-    raw.detours = [
-      { ...raw.detours[0], route: 'NO-EXISTE' },
-      { ...raw.detours[0], stops: ['99999999'] },
-      { ...raw.detours[0], stops: ['99999999', '39600'] },
-    ];
-    expect(resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY).map((d) => d.stopIds)).toEqual([['gtfs-stop-39600']]);
+    const since = Date.parse(raw.sections[0].since);
+    const iso = (ms: number) => new Date(ms).toISOString();
+    (raw.sections[0] as { repeats: unknown }).repeats = ['no', iso(since - 2 * 1440 * MIN), iso(since - 1440 * MIN), iso(since - 2 * 1440 * MIN), iso(since + MIN), 7];
+    const resolved = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
+    const lientur = resolved.find((s) => s.stopIds[0] === stop('39600'))!;
+    expect(lientur.repeats).toEqual([since - 1440 * MIN, since - 2 * 1440 * MIN]);
+    expect(isNewGpsDetour(lientur)).toBe(false);
+    // Aunque tiene más líneas, va después de los nuevos.
+    expect(resolved.map((s) => s.stopIds[0]).slice(0, 2)).toEqual([stop('39660'), stop('42521')]);
   });
 
-  it('dos tramos del mismo sentido van en una sola nota', () => {
+  it('dice en qué días se repite, desde hoy y en la hora de Chile', () => {
+    const day = (iso: string) => Date.parse(iso);
+    const monday = day('2026-12-07T07:30:00-03:00');
+    const sunday = day('2026-12-06T07:20:00-03:00');
+    const saturday = day('2026-12-05T07:45:00-03:00');
+    const friday = day('2026-12-04T07:10:00-03:00');
+    expect(gpsRepeatsLabel([monday], VIRGEN)).toBe('ayer');
+    expect(gpsRepeatsLabel([monday, day('2026-12-07T08:30:00-03:00'), sunday], VIRGEN)).toBe('ayer y el domingo 6');
+    expect(gpsRepeatsLabel([monday, sunday, saturday], VIRGEN)).toBe('ayer, el domingo 6 y el sábado 5');
+    expect(gpsRepeatsLabel([monday, sunday, saturday, friday], VIRGEN)).toBe('ayer y otros 3 días');
+    // Pasada la medianoche, el día anterior al de hoy en Chile (las 01:00 UTC del 8 son las 22:00 del 7).
+    expect(gpsRepeatsLabel([day('2026-12-08T01:00:00Z')], VIRGEN)).toBe('ayer');
+  });
+
+  it('un desvío que terminó se muestra una hora y después sale', () => {
+    const later = MAY + GPS_ENDED_KEEP_MS - 20 * MIN + MIN;
+    const sections = resolveGpsDetours(items(MAY), routes.ROUTES, later);
+    expect(sections.some((s) => s.endedAt != null)).toBe(false);
+    expect(sections).toHaveLength(4);
+  });
+
+  it('un sentido con aviso curado vigente no repite el desvío del GPS, y un tramo sin otras líneas no sale', () => {
+    const sections = resolveGpsDetours(items(VIRGEN), routes.ROUTES, VIRGEN);
+    // Las 27 líneas que bajan por Lientur ya están en el aviso del cerro La Virgen: el tramo entero sale.
+    expect(sections.map((s) => s.stopIds[0])).toEqual([stop('39660'), stop('42521'), stop('39547'), stop('49137')]);
+    // En Víctor Lamas, las cuatro que bajan por Lientur también: quedan la 40G y la 20A, con sus micros y desde la primera.
+    expect(sections[2].lines.map((l) => l.code)).toEqual(['40G', '20A']);
+    expect(sections[2]).toMatchObject({ micros: 4, since: VIRGEN - 114 * MIN });
+    // En Bulgaria, la 43T (que baja por Lientur) también: quedan las otras 12, con sus micros.
+    expect(sections[0].lines.map((l) => l.code)).not.toContain('43T');
+    expect(sections[0]).toMatchObject({ micros: 31 });
+    expect(sections[0].lines).toHaveLength(12);
+  });
+
+  it('deja fuera líneas que el visor no tiene y paraderos y puntas que no son de ese sentido', () => {
     const raw = gpsDetoursFixture(MAY);
-    raw.detours = [
-      { ...raw.detours[0], stops: ['39600'], since: new Date(MAY - 30 * MIN).toISOString(), micros: 3 },
-      { ...raw.detours[0], stops: ['45064'], since: new Date(MAY - 90 * MIN).toISOString(), micros: 5 },
+    const [lientur] = raw.sections;
+    raw.sections = [
+      {
+        ...lientur,
+        from: '99999999',
+        lines: [
+          { ...lientur.lines[0], route: 'NO-EXISTE' },
+          { ...lientur.lines[1], stops: ['99999999'] },
+          { ...lientur.lines[2], stops: ['99999999', '39600'], to: '99999999' },
+        ],
+      },
     ];
-    const [one, ...rest] = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
+    const [section, ...rest] = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
     expect(rest).toEqual([]);
-    expect(one).toMatchObject({ stopIds: ['gtfs-stop-39600', 'gtfs-stop-45064'], micros: 5, since: MAY - 90 * MIN });
+    expect(section.lines.map((l) => [l.code, l.stopIds, l.toStopId])).toEqual([['62N', [stop('39600')], null]]);
+    expect(section).toMatchObject({ stopIds: [stop('39600')], fromStopId: null, toStopId: stop('37506') });
+    // Sin todas sus líneas, las micros y desde cuándo son los de la que queda.
+    expect(section.micros).toBe(7);
+    expect(section.since).toBe(Date.parse(raw.sections[0].lines[2].since));
   });
 
-  it('junta en un lugar las líneas que se saltan los mismos paraderos', () => {
-    const places = gpsDetourPlaces(resolveGpsDetours(items(MAY), routes.ROUTES, MAY));
-    expect(places.map((p) => p.lines.map((l) => l.code))).toEqual([['14U', '24F'], ['30E'], ['71Z']]);
-    expect(places[0].stopIds).toEqual(['gtfs-stop-39600', 'gtfs-stop-37496', 'gtfs-stop-45064']);
-    expect(places[0].since).toBe(MAY - 170 * MIN);
+  it('trae por dónde van, por las calles, solo con las líneas que quedan en el tramo', () => {
+    const [lientur, hualpencillo] = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    expect(hualpencillo.paths).toEqual([]);
+    expect(lientur.paths).toHaveLength(1);
+    const [path] = lientur.paths;
+    expect(path.lines.map((l) => routes.ROUTES.find((r) => r.id === l.routeId)!.code)).toEqual(['90YX', '24MF', '30QE', '14ZU', '32EG', '72JW']);
+    expect(path.points).toHaveLength(39);
+    expect(path.points[0]).toEqual([-36.81951, -73.03669]);
+    // Una línea que el visor no tiene sale del camino; un camino sin líneas del tramo, o que no se puede leer, no sale.
+    const raw = gpsDetoursFixture(MAY);
+    raw.sections[0].paths = [
+      { lines: [{ route: 'NO-EXISTE', directionId: 1 }, { route: '14ZU', directionId: 1 }], points: LIENTUR_STREET },
+      { lines: [{ route: '14ZU', directionId: 0 }], points: LIENTUR_STREET },
+      { lines: [{ route: '24MF', directionId: 1 }], points: '??' },
+    ];
+    const [section] = resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, MAY);
+    expect(section.paths.map((p) => p.lines.map((l) => routes.ROUTES.find((r) => r.id === l.routeId)!.code))).toEqual([['14ZU']]);
   });
 
-  it('el paradero sabe qué líneas se lo saltan', () => {
-    const detours = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
-    expect(stopGpsDetours('gtfs-stop-37496', detours).map((d) => d.code)).toEqual(['14U', '24F']);
-    // Las Magnolias, en Penco: ninguna línea de Transapp para ahí.
-    expect(stopGpsDetours('gtfs-stop-45092', detours)).toEqual([]);
-    expect(stopGpsDetours('gtfs-stop-45011', detours)).toEqual([]);
+  it('el paradero sabe qué desvíos pasan por él y qué líneas se lo saltan', () => {
+    const sections = resolveGpsDetours(items(MAY), routes.ROUTES, MAY);
+    // O'Higgins esq. Galvarino: todas las de Lientur menos la 63H y la 63B, que van por Liceo Brasil.
+    const [{ section, lines }] = stopGpsSections(stop('37496'), sections);
+    expect(section.kind).toBe('calle');
+    expect(lines).toHaveLength(25);
+    expect(lines.map((l) => l.code)).not.toContain('63H');
+    expect(stopGpsDetours(stop('37496'), activeGpsDetours(sections))).toHaveLength(25);
+    // La Reconquista esq. Quileco: el desvío terminó, pero la ficha dice a qué hora volvieron a pasar.
+    expect(stopGpsSections(stop('49137'), sections)[0].section.endedAt).toBe(MAY - 20 * MIN);
+    expect(stopGpsDetours(stop('49137'), activeGpsDetours(sections))).toEqual([]);
+    expect(stopGpsSections(stop('45011'), sections)).toEqual([]);
   });
 
-  it('dice desde cuándo, en la hora de Chile', () => {
+  it('lee la lista de antes, sin tramos, como un tramo por línea y sentido', () => {
+    const { network, generatedAt, detours } = gpsDetoursFixture(MAY);
+    const old = parseGpsDetours({ network, generatedAt, detours })!;
+    expect(old).toHaveLength(47);
+    expect(old.every((s) => s.repeats.length === 0)).toBe(true);
+    expect(old[0]).toMatchObject({ kind: 'linea', from: null, to: null, endedAt: null, lines: [expect.objectContaining({ route: '43JT' })] });
+    expect(resolveGpsDetours(old, routes.ROUTES, MAY).every((s) => s.lines.length === 1)).toBe(true);
+    expect(parseGpsDetours({ network })).toBeNull();
+  });
+
+  it('el planificador recibe solo los sentidos de los desvíos que siguen', () => {
+    // También los de un tramo que se repite: esas micros igual no pasan.
+    const active = activeGpsDetourItems(items(MAY));
+    expect(active).toHaveLength(47);
+    expect(active.some((d) => d.route === '20VA')).toBe(true);
+    expect(active.some((d) => d.route === '44AB')).toBe(false);
+    expect(active[0]).toEqual({ route: '43JT', directionId: 1, stops: ['39600', '37496', '45064', '49496', '49497'], micros: 9, since: expect.any(String) });
+  });
+
+  it('dice desde cuándo y a qué hora terminó, en la hora de Chile', () => {
     expect(gpsSinceLabel(Date.parse('2026-12-08T08:30:00-03:00'), VIRGEN)).toBe('desde las 08:30');
     expect(gpsSinceLabel(Date.parse('2026-12-07T22:10:00-03:00'), VIRGEN)).toBe('desde ayer a las 22:10');
-  });
-
-  it('lo que llega mal formado se deja fuera', () => {
-    expect(parseGpsDetours({ error: 'upstream' })).toBeNull();
-    const ok = { route: '14ZU', directionId: 1, stops: ['39600'], micros: 3, since: '2026-12-08T11:00:00Z', lastJump: '2026-12-08T12:00:00Z' };
-    const raw = { detours: [ok, { ...ok, directionId: 2 }, { ...ok, stops: [] }, { ...ok, since: 'ayer' }, null, { ...ok, stops: [3, '45064'] }] };
-    expect(parseGpsDetours(raw)).toEqual([ok, { ...ok, stops: ['45064'] }]);
+    expect(gpsAtLabel(Date.parse('2026-12-08T10:45:00-03:00'), VIRGEN)).toBe('a las 10:45');
+    expect(gpsAtLabel(Date.parse('2026-12-07T23:50:00-03:00'), VIRGEN)).toBe('ayer a las 23:50');
   });
 });

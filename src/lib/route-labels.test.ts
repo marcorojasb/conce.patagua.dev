@@ -421,7 +421,7 @@ describe('groupByCorridor', () => {
     const corridors = groupByCorridor(INTERURBAN);
     expect(corridors.map((g) => [g.name, groupDetail(g), codes(g).join(' ')])).toEqual([
       ['Santa Juana', 'Transportes Santa Juana', '201'],
-      ['Lota', 'Operador sin confirmar', '302 304'],
+      ['Lota', '', '302 304'],
       ['Tomé', 'Transportes Tomé', '401 401Y 411 421'],
     ]);
     expect(routeGroupContext(corridors[2], corridors[2].routes[0])).toBe('Tomé · Transportes Tomé');

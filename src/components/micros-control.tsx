@@ -1,6 +1,6 @@
 // "Micros en el mapa": elige de dónde salen las micros que dibuja el mapa, una
 // sola fuente a la vez y siempre a la vista:
-// - Horario: estimadas desde los horarios GTFS/EFE. No son GPS y se dice.
+// - Horario: estimadas desde los horarios GTFS/EFE; la cuenta las llama «estimadas».
 // - GPS en vivo: solo micros que transmiten su posición. Una línea sin GPS
 //   queda sin micros y se nombra en el detalle; nunca se rellena con estimadas.
 // - Ocultar micros: ninguna.
@@ -19,11 +19,10 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
-import { gpsMeta, plural, scheduleMeta, scheduleProgramNote } from '@/lib/micros-meta';
+import { gpsMeta, plural, scheduleMeta } from '@/lib/micros-meta';
 import { routePillCode } from '@/lib/route-labels';
 import { formatAge } from '@/realtime/live-arrivals';
 import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
-import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
 import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
 import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
 import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
@@ -60,24 +59,11 @@ function StatusLine({ state, icon, children }: { state: string; icon?: ReactNode
   );
 }
 
-function ActionLink({
-  onClick,
-  children,
-  expanded,
-  controls,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-  /** Despliega algo debajo (aria-expanded). */
-  expanded?: boolean;
-  controls?: string;
-}) {
+function ActionLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-expanded={expanded}
-      aria-controls={controls}
       className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground focus-ring"
     >
       {children}
@@ -86,72 +72,30 @@ function ActionLink({
 }
 
 /**
- * Aviso del programa bajo la línea de estado. El corto lleva «¿Por qué?», que
- * despliega la explicación debajo; el del perímetro ya va entero.
- */
-function ProgramNote({ text, detail }: { text: string; detail: string }) {
-  const [open, setOpen] = useState(false);
-  const detailId = useId();
-  const expandable = detail !== text;
-  return (
-    <>
-      <p data-micros-note="program" className="leading-snug">
-        {text}
-        {expandable && (
-          <>
-            {' '}
-            <ActionLink onClick={() => setOpen(!open)} expanded={open} controls={open ? detailId : undefined}>
-              ¿Por qué?
-            </ActionLink>
-          </>
-        )}
-      </p>
-      {expandable && open && (
-        <p id={detailId} data-micros-note="program-detail" className="leading-snug">
-          {detail}
-        </p>
-      )}
-    </>
-  );
-}
-
-/**
- * Horario: primero el alcance, después la línea de estado y el aviso del
- * programa. Lo que cambia de alto al pasar de «Mis líneas» a «Toda la red»
- * queda bajo el selector y no lo mueve bajo el dedo.
+ * Horario: primero el alcance y, debajo, una línea de estado con la cuenta.
+ * De dónde sale la estimación se explica en Fuentes de datos, no aquí.
  */
 function ScheduleStatus({
   scope,
   onScopeChange,
   onRetry,
   linesOnMap,
-  nearby,
   onOpenLines,
 }: {
   scope: SimulationScope;
   onScopeChange: (s: SimulationScope) => void;
   onRetry?: () => void;
   linesOnMap: number | undefined;
-  nearby: boolean;
   onOpenLines: () => void;
 }) {
   const simulation = useSimulationStatus();
-  const programNote = scheduleProgramNote(simulation);
   const { count } = simulation;
-  // Sin cifra: son las que el mapa destaca porque vienen, no todas las de esos recorridos.
-  const nearbyLine = scope === 'visible' && nearby && (
-    <span data-micros-nearby className="block">
-      Además, las que vienen a los paraderos cerca de ti (destacadas)
-    </span>
-  );
   let line: ReactNode;
   if (scope === 'visible' && linesOnMap === 0) {
     // Sin líneas no hay qué estimar: se dice eso, no que el horario esté vacío.
     line = (
       <StatusLine state="schedule-no-lines">
-        No hay líneas en tu mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink> ·{' '}
-        <ActionLink onClick={() => onScopeChange('all')}>Toda la red</ActionLink>
-        {nearbyLine}
+        Sin líneas en el mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>
       </StatusLine>
     );
   } else if (simulation.error) {
@@ -174,20 +118,13 @@ function ScheduleStatus({
     );
   } else {
     line = (
-      <>
-        <StatusLine state="schedule">
-          {count > 0 ? (
-            <>
-              <span className="font-medium text-foreground">{plural(count, 'estimada', 'estimadas')}</span> ·
-              según el programa, no es GPS
-            </>
-          ) : (
-            'Ninguna micro programada ahora · según el programa, no es GPS'
-          )}
-          {nearbyLine}
-        </StatusLine>
-        {programNote && <ProgramNote text={programNote.text} detail={programNote.detail} />}
-      </>
+      <StatusLine state="schedule">
+        {count > 0 ? (
+          <span className="font-medium text-foreground">{plural(count, 'estimada', 'estimadas')}</span>
+        ) : (
+          'Ninguna micro programada ahora'
+        )}
+      </StatusLine>
     );
   }
   return (
@@ -209,17 +146,6 @@ function ScheduleStatus({
 function lineLabel(line: GpsLineStatus): string {
   const route = ROUTES_BY_ID.get(line.routeId);
   return route ? routePillCode(route) : line.code;
-}
-
-/** "Se consultan 8 de 20 líneas": con el detalle plegado igual se sabe que hay líneas sin consultar. */
-function OmittedSummary({ queried, omitted }: { queried: number; omitted: number }) {
-  if (omitted === 0) return null;
-  return (
-    <span data-gps-omitted-summary className="block">
-      Se consultan {queried} de {plural(queried + omitted, 'línea', 'líneas')} (tope de {MAX_GPS_PAIRS} sentidos por
-      consulta)
-    </span>
-  );
 }
 
 function GpsStatus({
@@ -247,31 +173,29 @@ function GpsStatus({
   const detailId = useId();
   const now = useClock(AGE_TICK_MS, gps.fetchedAt != null);
   const headline = gpsHeadline(gps);
-  const { queried, omitted } = headline;
+  const { queried } = headline;
   const toHorario = <ActionLink onClick={() => onModeChange('schedule')}>Cambiar a Horario</ActionLink>;
-  const omittedSummary = <OmittedSummary queried={queried} omitted={omitted} />;
 
   let line: ReactNode;
   switch (headline.state) {
     case 'unconfigured':
       line = (
         <StatusLine state="gps-unconfigured" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
-          El GPS en vivo no está activado en este servidor · {toHorario}
+          GPS en vivo no disponible · {toHorario}
         </StatusLine>
       );
       break;
     case 'no-lines':
       line = (
         <StatusLine state="gps-no-lines">
-          Agrega líneas al mapa para ver su GPS · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>
+          Sin líneas en el mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>
         </StatusLine>
       );
       break;
     case 'untracked-only':
       line = (
         <StatusLine state="gps-untracked-only">
-          Tus líneas no tienen GPS en la fuente ({headline.untracked.map(lineLabel).join(', ')}) ·{' '}
-          <ActionLink onClick={onOpenLines}>Elegir otras líneas</ActionLink>
+          Tus líneas no tienen GPS · <ActionLink onClick={onOpenLines}>Elegir otras</ActionLink>
         </StatusLine>
       );
       break;
@@ -300,7 +224,6 @@ function GpsStatus({
           {linesText}
           {age}
           {gps.stale > 0 && <> · {gps.stale.toLocaleString('es-CL')} con dato viejo</>}
-          {omittedSummary}
           {gps.failure && (
             <span className="block text-stale">No se pudo actualizar · reintentando</span>
           )}
@@ -312,20 +235,13 @@ function GpsStatus({
       line = (
         <StatusLine state="gps-failed" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
           No se pudo consultar el GPS · reintentando
-          {omittedSummary}
         </StatusLine>
       );
       break;
     case 'empty':
       line = (
         <StatusLine state="gps-empty">
-          {omitted > 0 ? (
-            <>Ninguna de las {plural(queried, 'línea consultada', 'líneas consultadas')} transmite GPS ahora</>
-          ) : (
-            'Ninguna de tus líneas transmite GPS ahora'
-          )}
-          {headline.failing > 0 && <> ({headline.failing.toLocaleString('es-CL')} sin poder consultar)</>} · {toHorario}
-          {omittedSummary}
+          Ninguna de tus líneas transmite GPS ahora · {toHorario}
         </StatusLine>
       );
       break;
@@ -333,7 +249,6 @@ function GpsStatus({
       line = (
         <StatusLine state="gps-loading" icon={<Loader2 className="mt-px size-3.5 shrink-0 animate-spin" />}>
           Buscando micros con GPS…
-          {omittedSummary}
         </StatusLine>
       );
       break;
@@ -438,7 +353,6 @@ export function MicrosControl({
   onRetrySchedule,
   selectedRouteId = null,
   linesOnMap,
-  nearby = false,
   detailCollapsed = false,
 }: MicrosControlProps) {
   const desktop = useIsDesktop();
@@ -572,7 +486,6 @@ export function MicrosControl({
               onScopeChange={onScopeChange}
               onRetry={onRetrySchedule}
               linesOnMap={linesOnMap}
-              nearby={nearby}
               onOpenLines={onOpenLines}
             />
           ) : (

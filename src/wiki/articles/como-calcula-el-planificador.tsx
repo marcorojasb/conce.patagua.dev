@@ -27,7 +27,7 @@ function WikiLink({ slug, children }: { slug: string; children: string }) {
   );
 }
 
-// Error de los minutos que anuncia la app, por plazo (APP_ERROR de src/lib/journey-live.ts).
+// Error de los minutos que anuncia la app, por plazo, cuando no hay medición (APP_ERROR de src/lib/journey-live.ts).
 const APP_ERROR_ROWS: [string, string, string, string][] = [
   ['Menos de 2 min', '0', '0,8', '2,9'],
   ['2 a 5 min', '0,1', '1,5', '4,6'],
@@ -64,8 +64,9 @@ export default function ComoCalculaElPlanificador() {
           </>,
           <>Lo que se camina va por calles y veredas de OpenStreetMap, no en línea recta.</>,
           <>
-            Con «Ahora», las tres primeras opciones esperan la micro que la app anuncia en vivo, los tramos llevan el taco de la
-            última hora y no se sube ni se baja donde una línea va desviada hoy.
+            Con «Ahora», las tres primeras opciones esperan la micro que la app anuncia en vivo, con sus minutos corregidos por lo
+            que la app suele errar a esa hora, en esa línea y en ese paradero; los tramos llevan el taco de la última hora y no se
+            sube ni se baja donde una línea va desviada hoy.
           </>,
           <>
             Todo se calcula en tu navegador: A, B y lo que escribes para buscarlos no salen a ningún servicio para armar el
@@ -135,7 +136,7 @@ export default function ComoCalculaElPlanificador() {
         </ul>
         <p>
           Mientras baja la red de calles (unos 105 KB al abrir el planificador), la caminata es la línea recta × 1,3 y el panel
-          no dice «por calles». No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
+          pone «~» antes de sus metros. No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
         </p>
       </Section>
 
@@ -162,6 +163,12 @@ export default function ComoCalculaElPlanificador() {
         <p>
           Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
           se mira a la hora en que se sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
+        </p>
+        <p>
+          <strong>Paraderos por donde no pasa.</strong> Tampoco se sube ni se baja donde el GPS ve, desde hace días, que las
+          micros de esa línea van por otra calle: el recorrido oficial dice que pasan, pero no pasan (la ficha del paradero lo
+          avisa, con cuántas micros y en cuántos días). Vale a cualquier hora, no solo con «Ahora», y se quita solo cuando vuelven
+          a pasar. Si una que iría de A a B sin cambiar queda fuera por eso, el panel lo dice.
         </p>
       </Section>
 
@@ -198,9 +205,21 @@ export default function ComoCalculaElPlanificador() {
           con la misma regla de los 2 minutos: la misma, la siguiente o, si tampoco, la opción queda como estaba.
         </p>
         <p>
-          La app se equivoca más a más plazo. El recolector lo midió comparando 184.024 anuncios con el paso real de esa misma
-          micro (7 días al 9-dic-2026). Una micro cuenta solo si llegas antes que ella aun si pasa antes de lo anunciado por
-          su error típico, y un día lento suma el error que no se pasa 9 de cada 10 veces:
+          <strong>Los minutos de la app, corregidos.</strong> La app se equivoca más a más plazo, y no igual a toda hora ni en
+          toda la red. El recolector lo mide cada día: junta lo que la app anunció para cada micro con GPS con el paso real de
+          esa misma micro por el paradero y saca, con los últimos 14 días, el atraso mediano por tipo de día, bloque de horas
+          (antes de las 6, desde las 6, las 9, las 12, las 15, las 17 y las 20) y plazo anunciado, y lo que se aparta cada
+          línea y cada paradero. Los minutos de la micro anunciada se corrigen con eso. Del 6 al 9-dic-2026: en las puntas de
+          la tarde las micros llegaban después de lo anunciado (hasta 2,4 minutos con 20 minutos o más de plazo) y de
+          madrugada, antes (hasta 6); la 201 y la 401 llegaban antes, y la 50S y la 90X, después; y en algunos paraderos la app
+          era muy optimista. Corregido con lo aprendido del 6 al 8, el 9 el error típico bajó de 3 a 2,4 minutos con 10 a 20
+          minutos de plazo y de 4,3 a 3,1 con 20 o más.
+        </p>
+        <p>
+          Una micro cuenta solo si llegas antes que ella aun si pasa antes de lo corregido por su error típico, y un día lento
+          suma el error que no se pasa 9 de cada 10 veces, los dos medidos con los minutos ya corregidos. Sin esa medición, o
+          con menos de 30 anuncios medidos a esa hora y plazo, valen los minutos de la app con el
+          error por plazo que se midió en 184.024 anuncios (7 días al 9-dic-2026):
         </p>
         <DataTable
           fitsPhone
@@ -218,8 +237,10 @@ export default function ComoCalculaElPlanificador() {
         </DataTable>
         <p>
           <strong>El taco de hoy.</strong> En la franja de ahora, cada tramo medido tarda su largo por el trazado a los km/h que
-          midió el GPS en la última hora, si los midieron 2 micros o más y el dato es de hace menos de 35 minutos, y entre 0,6 y
-          2,5 veces lo típico (para que un dato raro no lo dispare). El día lento queda en lo más lento entre hoy y el día lento de siempre.
+          midió el GPS en la última hora (la medición se rehace cada 5 minutos), si los midieron 2 micros o más y el dato es de
+          hace menos de 15 minutos, y entre 0,6 y 2,5 veces lo típico (para que un dato raro no lo dispare). Con un dato más
+          viejo el taco ya no ayuda: medido el 9 dic 2026, en un trecho de 8 tramos se equivoca ±12,8 % con el dato al día,
+          ±13,3 % con uno de hace 15 minutos y ±13,8 % con uno de hace 30, contra ±13,5 % sin taco. El día lento queda en lo más lento entre hoy y el día lento de siempre.
           El pase dice lo que suma desde 2 minutos: «hoy ~4 min más por el taco».
         </p>
         <p>
@@ -278,7 +299,8 @@ export default function ComoCalculaElPlanificador() {
       <Section title="Privacidad">
         <p>
           El planificador corre en tu navegador. Para armar el viaje le pide al servidor del visor los minutos medidos (los
-          mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS y, con «Ahora», las llegadas
+          mismos para todos, por tipo de día), la velocidad de la última hora, los desvíos del GPS, los paraderos por donde las
+          micros van por otra calle y, con «Ahora», cuánto se equivoca la app (lo mismo para todos) y las llegadas
           de hasta tres paraderos de subida, con solo su código. A y B no salen a ningún servicio para eso; quedan en el enlace
           de la página, para que puedas compartirlo. Lo que escribes para buscarlos, la hora elegida, el orden y el tipo de
           pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando y el de la caminata por calles en el mapa sí mandan A y B (y
@@ -300,8 +322,9 @@ export default function ComoCalculaElPlanificador() {
           ]}
         />
         <p>
-          Los minutos llegan de <code className="font-mono">/api/travel-times</code> (contrato en el README); las pruebas y los
-          smokes usan datos de ejemplo, nunca el recolector.
+          Los minutos llegan de <code className="font-mono">/api/travel-times</code> y el error de la app de{' '}
+          <code className="font-mono">/api/app-error</code> (contratos en el README); las pruebas y los smokes usan datos de
+          ejemplo, nunca el recolector.
         </p>
       </CollapsibleSection>
 

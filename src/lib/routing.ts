@@ -144,9 +144,10 @@ export async function walkPaths(walks: readonly WalkEnds[], opts: RouteBetweenOp
   );
 }
 
+/** «850 m», «1,3 km»: con coma decimal, como las demás distancias del visor. */
 export function formatDistanceMeters(m: number): string {
   if (m < 1000) return `${Math.round(m)} m`;
-  return `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
+  return `${(m / 1000).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
 export function formatDurationSeconds(s: number): string {

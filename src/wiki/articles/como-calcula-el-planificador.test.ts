@@ -16,6 +16,7 @@ import { walkLimitLabel } from '@/lib/planner';
 import { DEFAULT_WALK_FACTOR } from '@/lib/street-walk';
 import { TODAY_FACTOR_MAX, TODAY_FACTOR_MIN, TODAY_MAX_AGE_MS, TODAY_MIN_BUSES } from '@/lib/today-traffic';
 import { MAX_SCHEDULE_WAIT_MIN, MIN_MEASURED_SHARE, UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
+import { APP_ERROR_MIN_ANNOUNCEMENTS } from '@/realtime/app-error';
 import { SNAPSHOT_MAX_AGE_MS } from '@/realtime/live-arrivals';
 import { findArticle } from '@/wiki/articles';
 import { PLANNER_ARTICLE } from '@/components/planner-about';
@@ -71,7 +72,8 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`hace menos de ${SNAPSHOT_MAX_AGE_MS / 60_000} minutos`);
     expect(text).toContain(`${TODAY_MIN_BUSES} micros o más y el dato es de hace menos de ${TODAY_MAX_AGE_MS / 60_000} minutos`);
     expect(text).toContain(`entre ${num(TODAY_FACTOR_MIN)} y ${num(TODAY_FACTOR_MAX)} veces lo típico`);
-    // La tabla del error de la app, fila por fila y en el mismo orden.
+    expect(text).toContain(`con menos de ${APP_ERROR_MIN_ANNOUNCEMENTS} anuncios medidos a esa hora y plazo`);
+    // La tabla del error de la app sin medición, fila por fila y en el mismo orden.
     const rows = [...source.matchAll(/\['[^']+', '([^']+)', '([^']+)', '([^']+)'\]/g)].map((m) => m.slice(1, 4));
     expect(rows).toEqual(APP_ERROR.map((band) => [num(band.biasMin), num(band.typicalMin), num(band.p90Min)]));
   });

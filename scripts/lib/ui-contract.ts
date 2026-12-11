@@ -54,7 +54,6 @@ export const UI = {
   direction: 'Sentido',
   directionBoth: 'Ambos',
   weekday: 'Día de la semana',
-  whySchedule: '¿Por qué «según el programa»?',
   retryLive: 'Reintentar ahora',
 
   // Planificador y lugares
@@ -89,6 +88,8 @@ export const DATA = {
   searchButton: '[data-search-button]',
   microsControl: '[data-micros-control]',
   gpsStatus: '[data-gps-status]',
+  /** El mapa base vectorial (basemap-gl.ts); en el valor, las capas de área que lleva dentro: «coverage», «greenspace». */
+  basemapAreas: '.leaflet-gl-layer[data-area-layers]',
   gpsLine: '[data-gps-line]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',
@@ -136,4 +137,21 @@ export const DATA = {
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',
+  /** Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor; calles y paraderos saltados en data-detour-streets y data-detour-stops. */
+  detourMap: '[data-detour-map]',
+  /** «Ver en el mapa» de un desvío o de un taco fuera de lo común, en la ficha de avisos y en las de línea y paradero. */
+  detourShow: '[data-detour-show]',
+  /** Los tacos fuera de lo común dibujados en el mapa (anomaly-layer.tsx): cuántos en el valor. */
+  tacoMap: '[data-taco-map]',
+  /** Notas de tacos fuera de lo común y sentidos que no pasan de la ficha de una línea y de un paradero (anomaly-notice.tsx). */
+  routeAnomaly: '[data-route-anomaly]',
+  stopAnomaly: '[data-stop-anomaly]',
+  /** De dónde salen esas notas, en «Sobre estos datos» de la ficha de la línea. */
+  routeAnomalyAbout: '[data-route-anomaly-about]',
+  /** Nota de la ficha de avisos mientras la fuente no manda el GPS de la mayoría de las líneas. */
+  gpsOutage: '[data-gps-outage]',
+  /** Nota «Ninguna micro con GPS ahora» de la ficha de una línea (gps-alert-note.tsx): sus sentidos en el valor («0 1»). */
+  routeNoGps: '[data-route-no-gps]',
+  /** De dónde sale esa nota, en «Sobre estos datos» de la ficha. */
+  routeNoGpsAbout: '[data-route-no-gps-about]',
 } as const;

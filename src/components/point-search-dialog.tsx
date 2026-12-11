@@ -189,7 +189,7 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
           <CommandEmpty>
             {corners ? `Sin resultados para «${typed}».` : 'Buscando…'}
             <span className="mt-1 block text-detalle">
-              Prueba con el nombre o el código del paradero, un lugar (hospital, universidad, mall) o dos calles: «Colo Colo con Barros Arana».
+              Busca un paradero, un lugar o dos calles: «Colo Colo con Barros Arana».
             </span>
           </CommandEmpty>
         )}
@@ -248,7 +248,7 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
             ))}
             {stopHits.more > 0 && (
               <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
-                {stopHits.more === 1 ? 'Hay 1 paradero más' : `Hay ${stopHits.more} paraderos más`}: escribe otra palabra para acotar.
+                {stopHits.more === 1 ? '1 paradero más' : `${stopHits.more} paraderos más`}
               </p>
             )}
           </CommandGroup>

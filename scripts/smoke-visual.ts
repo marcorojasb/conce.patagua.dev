@@ -177,10 +177,10 @@ const STATES: State[] = [
     },
   },
   {
-    // «Ahora» en vivo: la 30Q anunciada a 4 min en la primera opción, con su pase abierto.
+    // «Ahora» en vivo: la 30Q anunciada a 4 min en la primera opción, con sus minutos corregidos y su pase abierto.
     id: 'planificador-en-vivo',
     url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989',
-    options: { travelTimes: 'fixtures', live: 'withBuses' },
+    options: { travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures' },
     async ready(page) {
       const row = page.locator('[data-planner-journey]').filter({ has: page.locator(DATA.plannerLive) }).first();
       await row.waitFor({ timeout: 15_000 });

@@ -36,7 +36,7 @@ import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { BIOTREN_HOLIDAY, STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
-import { lineOperatorName, routeCodeKey } from '@/lib/route-labels';
+import { lineOperatorName, routeCodeKey, UNKNOWN_OPERATOR } from '@/lib/route-labels';
 import { buildStaticHolidaySchedules, buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
 import type {
   BusRoute,
@@ -223,7 +223,7 @@ function busRouteToRoute(b: BusRoute): Route {
     // La empresa de la línea, no la del letrero ("Buses Cóndor", la 31 y la 32
     // por separado); el GTFS no trae operador en los interurbanos: el
     // confirmado también sale de bus-lines.ts. El color sigue saliendo del letrero.
-    operator: lineOperatorName(b.ref, b.operator) ?? interurbanOperator(b.network) ?? 'Operador sin confirmar',
+    operator: lineOperatorName(b.ref, b.operator) ?? interurbanOperator(b.network) ?? UNKNOWN_OPERATOR,
     headway: 'Programado GTFS',
     hours: 'Según calendario GTFS',
     frequencyByDay: {},

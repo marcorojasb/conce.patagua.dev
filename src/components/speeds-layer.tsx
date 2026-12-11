@@ -4,8 +4,8 @@
 //
 // Los trazados (/api/speed-segments, cambian con la red) se bajan una vez por
 // visita; las velocidades (/api/speeds) al prender la capa y cada 5 min
-// mientras la pestaña está a la vista: el recolector cierra un ciclo cada
-// 15 min, así que más seguido solo gasta consultas del Worker.
+// mientras la pestaña está a la vista: el recolector rehace la foto cada
+// 5 min, así que más seguido solo gasta consultas del Worker.
 //
 // Cada tramo es una línea delgada debajo de los recorridos, en el canvas
 // compartido (L.featureGroup imperativo, como ciclovías), corrida a la
@@ -36,12 +36,18 @@ import { SPEED_COLOR } from '@/lib/map-theme';
 import { offsetPath } from '@/lib/path-offset';
 import { loadBusSpeeds, SPEEDS_REFRESH_MS as REFRESH_MS } from '@/realtime/segment-speeds';
 
-/** Ancho de la línea de cada sentido por zoom. */
+/**
+ * Ancho de la línea de cada sentido por zoom. Con la ciudad entera a la vista
+ * va fina: ahí se lee la mancha de calles lentas, no cada tramo, y una línea
+ * gruesa tapa el mapa y se monta sobre la de la calle del lado.
+ */
 export function speedLineWeight(zoom: number): number {
-  if (zoom >= 15) return 6;
-  if (zoom >= 14) return 5;
-  if (zoom >= 13) return 4;
-  return 3;
+  if (zoom >= 16) return 6;
+  if (zoom >= 15) return 5;
+  if (zoom >= 14) return 4;
+  if (zoom >= 13) return 3;
+  if (zoom >= 12) return 2;
+  return 1.5;
 }
 
 /**
@@ -50,7 +56,7 @@ export function speedLineWeight(zoom: number): number {
  * encima (borde de 7 px) tapa solo el borde interior de cada uno.
  */
 export function speedLineOffset(zoom: number): number {
-  return speedLineWeight(zoom) / 2 + 1.5;
+  return speedLineWeight(zoom) / 2 + (zoom >= 14 ? 1.5 : 1);
 }
 
 /**

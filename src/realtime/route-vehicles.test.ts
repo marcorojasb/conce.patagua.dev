@@ -3,16 +3,19 @@ import {
   GPS_MAX_AGE_MS,
   GPS_STALE_AFTER_MS,
   INITIAL_ROUTE_VEHICLES_STATE,
-  MAX_GPS_PAIRS,
+  GPS_PAIRS_PER_REQUEST,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
   gpsServicesFor,
   gpsStatusByRoute,
   gpsVehiclesForMap,
+  keepMissingVehicles,
   normalizeGpsPairs,
   parseRouteVehiclesResponse,
   readRouteVehiclesResult,
   retainGpsPairs,
+  fetchRouteVehicles,
+  routeVehiclesBatches,
   routeVehiclesUrl,
   sourceClock,
   vehicleAge,
@@ -222,8 +225,6 @@ describe('gpsServicesFor', () => {
       ['201AUI:I', '201AUR:R', '201I:I', '201R:R', '401I:I', '401R:R', '401Y:I', '411I:I', '411R:R', '421I:I', '421R:R'],
     );
     expect(selection.untracked.map((r) => r.code).sort()).toEqual(['302', '304', 'L1', 'L2']);
-    expect(selection.omitted).toBe(0);
-    expect(selection.omittedRoutes).toEqual([]);
   });
 
   it('de todo el GTFS solo la 302 y la 304 quedan sin nombre en la fuente', () => {
@@ -246,41 +247,93 @@ describe('gpsServicesFor', () => {
     expect(gpsServicesFor([byCode('401'), byCode('401')]).pairs).toEqual(['401I:I', '401R:R']);
   });
 
-  it('tope: líneas completas en orden; pasado el tope ella y las siguientes se cuentan como omitidas', () => {
-    const selection = gpsServicesFor([byCode('24MF'), byCode('30QE'), byCode('401Y')], { max: 3 });
-    expect(selection.pairs).toEqual(['24M:I', '24F:R']);
-    expect(selection.omitted).toBe(3);
-    expect(selection.omittedRoutes.map((r) => r.code)).toEqual(['30QE', '401Y']);
-
+  it('sin tope: toda la red, con la seleccionada primero y cada línea con todos sus sentidos', () => {
     const all = gpsServicesFor(GTFS_ROUTES, { selectedRouteId: 'gtfs-route-540' });
     const total = GTFS_ROUTES.reduce((n, r) => n + gpsServicesFor([r]).pairs.length, 0);
-    expect(all.pairs.length).toBeLessThanOrEqual(MAX_GPS_PAIRS);
-    expect(all.pairs.length + all.omitted).toBe(total);
+    expect(all.pairs).toHaveLength(total);
+    expect(total).toBeGreaterThan(GPS_PAIRS_PER_REQUEST * 3);
     expect(all.pairs.slice(0, 2)).toEqual(['401I:I', '401R:R']);
-    // Ninguna línea queda con un solo sentido consultado.
-    for (const { routeId } of all.routeByPair.values()) {
-      const route = GTFS_ROUTES.find((r) => r.id === routeId)!;
+    for (const route of GTFS_ROUTES) {
       expect(gpsServicesFor([route]).pairs.every((p) => all.routeByPair.has(p))).toBe(true);
     }
-    // Las omitidas son líneas completas, sin repetir ninguna consultada.
-    expect(all.omittedRoutes.reduce((n, r) => n + gpsServicesFor([r]).pairs.length, 0)).toBe(all.omitted);
-    const queried = new Set([...all.routeByPair.values()].map((v) => v.routeId));
-    expect(all.omittedRoutes.some((r) => queried.has(r.id))).toBe(false);
-    // Nunca más de lo que acepta la intermediaria.
-    expect(gpsServicesFor(GTFS_ROUTES, { max: 99 }).pairs).toEqual(gpsServicesFor(GTFS_ROUTES).pairs);
   });
 });
 
 describe('pares para la URL', () => {
-  it('mayúsculas, sin repetidos ni inválidos, tope por prioridad y luego ordenados', () => {
+  it('mayúsculas, sin repetidos ni inválidos, todos y ordenados', () => {
     expect(normalizeGpsPairs([' 401i:I', '24F:R', '24F:R', '24f:r', 'basura', '24F:X'])).toEqual(['24F:R', '401I:I']);
-    const many = Array.from({ length: 20 }, (_, i) => `${String(90 - i).padStart(2, '0')}A:I`);
+    const many = Array.from({ length: 60 }, (_, i) => `${String(99 - i).padStart(2, '0')}A:I`);
     const normalized = normalizeGpsPairs(many);
-    expect(normalized).toHaveLength(MAX_GPS_PAIRS);
-    expect(normalized).toContain('90A:I');
-    expect(normalized).not.toContain('71A:I');
+    expect(normalized).toHaveLength(60);
     expect(normalized).toEqual([...normalized].sort());
     expect(routeVehiclesUrl(['401I:I', '24f:R'])).toBe('/api/route-vehicles?services=24F:R,401I:I');
+  });
+
+  it(`en tandas parejas de a lo más ${GPS_PAIRS_PER_REQUEST}, siempre las mismas para el mismo conjunto`, () => {
+    const pairsOf = (n: number) => Array.from({ length: n }, (_, i) => `S${String(i).padStart(3, '0')}:I`);
+    expect(routeVehiclesBatches([])).toEqual([]);
+    expect(routeVehiclesBatches(pairsOf(45)).map((b) => b.length)).toEqual([45]);
+    expect(routeVehiclesBatches(pairsOf(55)).map((b) => b.length)).toEqual([28, 27]);
+    expect(routeVehiclesBatches(pairsOf(200)).map((b) => b.length)).toEqual([40, 40, 40, 40, 40]);
+    const shuffled = [...pairsOf(55)].reverse();
+    expect(routeVehiclesBatches(shuffled)).toEqual(routeVehiclesBatches(pairsOf(55)));
+    expect(routeVehiclesBatches(pairsOf(91)).flat()).toEqual(pairsOf(91));
+  });
+});
+
+describe('fetchRouteVehicles: varias llamadas, una respuesta', () => {
+  const pairsOf = (n: number) => Array.from({ length: n }, (_, i) => `S${String(i).padStart(3, '0')}:I`);
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const okFor = (pairs: string[], fetchedAt: number) => ({
+    fetchedAt,
+    services: Object.fromEntries(pairs.map((pair) => [pair, { status: 'ok', fetchedAt, vehicles: [] }])),
+  });
+  const servicesOf = (url: string) => new URL(url, 'https://example.test').searchParams.get('services')!.split(',');
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('pide cada tanda a la vez y junta los servicios, con la hora más nueva', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      const pairs = servicesOf(String(input));
+      return reply(okFor(pairs, pairs[0] === 'S000:I' ? NOW : NOW + 1_000));
+    });
+    const result = await fetchRouteVehicles(pairsOf(55), new AbortController().signal);
+    expect(urls).toHaveLength(2);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.response.services)).toHaveLength(55);
+    expect(result.response.fetchedAt).toBe(NOW + 1_000);
+  });
+
+  it('si una tanda falla, sus pares quedan sin dato y las demás valen; si fallan todas, la falla', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const pairs = servicesOf(String(input));
+      return pairs[0] === 'S000:I' ? reply({ error: 'upstream' }, 502) : reply(okFor(pairs, NOW));
+    });
+    const partial = await fetchRouteVehicles(pairsOf(55), new AbortController().signal);
+    expect(partial.ok && partial.response.services['S000:I']).toEqual({ status: 'unavailable' });
+    expect(partial.ok && partial.response.services['S054:I'].status).toBe('ok');
+
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
+      servicesOf(String(input))[0] === 'S000:I' ? reply({ error: 'rate_limited' }, 429) : reply({}, 502),
+    );
+    expect(await fetchRouteVehicles(pairsOf(55), new AbortController().signal)).toEqual({ ok: false, failure: 'rate_limited' });
+  });
+
+  it('se corta si se aborta (cambió el paradero o las líneas), no si vence su tiempo', async () => {
+    vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      throw init?.signal?.reason ?? new Error('abortado');
+    });
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(fetchRouteVehicles(pairsOf(3), aborted.signal)).rejects.toBeDefined();
+    const late = new AbortController();
+    late.abort(new DOMException('timeout', 'TimeoutError'));
+    expect(await fetchRouteVehicles(pairsOf(3), late.signal)).toEqual({ ok: false, failure: 'unavailable' });
   });
 });
 
@@ -338,6 +391,65 @@ describe('estado entre consultas', () => {
     const state = retainGpsPairs(first(), ['24F:R', '30Q:I']);
     expect(Object.keys(state.byService)).toEqual(['24F:R']);
     expect(state.fetchedAt).toBe(NOW);
+  });
+});
+
+describe('una micro que la fuente dejó fuera de una consulta', () => {
+  const bus = (plate: string, reportedAt: number, lng = -73.05) => ({ plate, lat: -36.82, lng, bearing: 90, reportedAt, resourceId: -1, isElectric: false });
+  const response = (at: number, services: Record<string, unknown[]>) =>
+    parsed({ fetchedAt: at, services: Object.fromEntries(Object.entries(services).map(([pair, vehicles]) => [pair, { status: 'ok', fetchedAt: at, vehicles }])) }, at);
+  const plates = (services: RouteVehiclesResponse['services'], pair: string) => {
+    const service = services[pair];
+    return service?.status === 'ok' ? service.vehicles.map((v) => [v.plate, v.reportedAt]) : service?.status;
+  };
+
+  it('sigue en su par con su última posición; la que vuelve, con la nueva', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), bus('PRUE52', NOW - 40_000)], '24M:I': [bus('PRUE55', NOW - 10_000)] });
+    const now = response(NOW + 30_000, { '24F:R': [bus('PRUE51', NOW + 5_000)], '24M:I': [] });
+    const kept = keepMissingVehicles(before.services, now.services, now.fetchedAt);
+    expect(plates(kept, '24F:R')).toEqual([
+      ['PRUE51', NOW + 5_000],
+      ['PRUE52', NOW - 40_000],
+    ]);
+    expect(plates(kept, '24M:I')).toEqual([['PRUE55', NOW - 10_000]]);
+    // Lo que se recibió no se toca.
+    expect(plates(now.services, '24F:R')).toEqual([['PRUE51', NOW + 5_000]]);
+  });
+
+  it('hasta que su posición pasa de 5 min, como una posición vieja que la fuente sí trae', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE52', NOW - 40_000)] });
+    const at = (t: number) => keepMissingVehicles(before.services, response(t, { '24F:R': [] }).services, t);
+    expect(plates(at(NOW - 40_000 + GPS_MAX_AGE_MS), '24F:R')).toEqual([['PRUE52', NOW - 40_000]]);
+    expect(plates(at(NOW - 40_000 + GPS_MAX_AGE_MS + 1), '24F:R')).toEqual([]);
+  });
+
+  it('no se repite si ahora viene en otro par (cambió de sentido), ni sin patente u hora del GPS', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), { ...bus('PRUE53', NOW - 20_000), reportedAt: null }, { ...bus('', NOW - 20_000), plate: null }] });
+    const now = response(NOW + 30_000, { '24F:R': [], '24M:I': [bus('PRUE51', NOW + 10_000)] });
+    const kept = keepMissingVehicles(before.services, now.services, now.fetchedAt);
+    expect(plates(kept, '24F:R')).toEqual([]);
+    expect(plates(kept, '24M:I')).toEqual([['PRUE51', NOW + 10_000]]);
+  });
+
+  it('un par que no se pudo leer no recibe nada (ya conserva su dato bueno); uno que no se pidió, tampoco', () => {
+    const before = response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000)], '401I:I': [bus('PRUE60', NOW - 20_000)] });
+    const now = parsed({ fetchedAt: NOW + 30_000, services: { '24F:R': { status: 'unavailable' } } }, NOW + 30_000);
+    expect(keepMissingVehicles(before.services, now.services, NOW + 30_000)).toBe(now.services);
+  });
+
+  it('el mapa también la conserva entre consultas', () => {
+    const pairs = ['24F:R'];
+    let state = applyRouteVehicles(INITIAL_ROUTE_VEHICLES_STATE, response(NOW, { '24F:R': [bus('PRUE51', NOW - 20_000), bus('PRUE52', NOW - 30_000)] }), pairs);
+    state = applyRouteVehicles(state, response(NOW + 30_000, { '24F:R': [bus('PRUE51', NOW + 8_000)] }), pairs);
+    expect(gpsVehiclesForMap(state.byService, NOW + 30_000).map((v) => [v.plate, v.ageMs])).toEqual([
+      ['PRUE51', 22_000],
+      ['PRUE52', 60_000],
+    ]);
+    state = applyRouteVehicles(state, response(NOW + 60_000, { '24F:R': [bus('PRUE51', NOW + 40_000), bus('PRUE52', NOW + 35_000)] }), pairs);
+    expect(plates(state.byService, '24F:R')).toEqual([
+      ['PRUE51', NOW + 40_000],
+      ['PRUE52', NOW + 35_000],
+    ]);
   });
 });
 

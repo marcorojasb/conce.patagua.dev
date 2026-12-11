@@ -9,7 +9,7 @@ import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
-import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
+import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   airportPinHtml,
   corridorPinHtml,
@@ -21,7 +21,9 @@ import {
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { DETOUR_STYLE, MAP_THEME } from '@/lib/map-theme';
 import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
@@ -36,6 +38,29 @@ import {
 } from './_components';
 
 const LINK = 'underline underline-offset-2';
+
+/** Un desvío como lo dibuja el mapa (detour-layer.tsx): el tramo saltado con un paradero y, debajo, por dónde van entre sus dos puntas. */
+function DetourSample() {
+  const colors = MAP_THEME[useCurrentTheme()];
+  const { skipped, street, stop, end } = DETOUR_STYLE;
+  const dot = (radius: number, fillColor: string) => (
+    <CircleMarkerSwatch style={{ radius, weight: stop.weight, color: colors.casing, fillColor, fillOpacity: 1 }} />
+  );
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center">
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+        {dot(stop.radius, colors.muted)}
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+      </span>
+      <span className="flex items-center">
+        {dot(end.radius, colors.stale)}
+        <LineSwatch color={colors.stale} weight={street.weight} width={26} height={10} />
+        {dot(end.radius, colors.stale)}
+      </span>
+    </span>
+  );
+}
 const num = (n: number) => n.toLocaleString('es-CL');
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
@@ -814,6 +839,12 @@ export default function SistemaGrafico() {
             Placa gris con el pictograma «interurbano» y el pueblo al que van los buses, donde llegan. El camino es
             una línea gris discontinua (trazado aproximado); nunca el color de una línea con recorrido oficial.
           </SampleRow>
+          <SampleRow sample={<DetourSample />} title="Desvío">
+            Con la ficha de avisos, la de una línea desviada o la de un paradero que se saltan: el tramo del
+            recorrido por donde no pasan, en guiones grises sobre un borde ancho que tapa el color de la línea, con
+            sus paraderos en discos grises llenos (los de las líneas son anillos); por dónde van, si el GPS lo
+            muestra, en el ámbar de los avisos, y un punto ámbar donde dejan y retoman el recorrido.
+          </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».
           </SampleRow>
@@ -874,6 +905,14 @@ export default function SistemaGrafico() {
             ],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
             [
+              'Nombrar, no explicar',
+              'La interfaz nombra cada cosa y muestra su dato; no dice cómo usarla ni cómo se calcula. Sin instrucciones («Toca…», «Marca la casilla…»), sin paréntesis que aclaran y sin la misma nota en cada fila. La explicación va una sola vez: en «Sobre estos datos» de la ficha, en Fuentes de datos o en el wiki.',
+            ],
+            [
+              'Palabras de oficio',
+              '«GTFS», «la fuente», «el servidor», una dirección de API o un comando no van en pantalla. Sí en Fuentes de datos y en el wiki, que son para quien quiere el detalle.',
+            ],
+            [
               'Sentido',
               <>
                 Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
@@ -922,7 +961,8 @@ export default function SistemaGrafico() {
               'Empresa',
               <>
                 Solo si la insignia no la dice: la 201 ya dice «Santa Juana»; la 411 «Tomé – Dichato» dice debajo
-                «Transportes Tomé», y la 302 «Operador sin confirmar». <code className="font-mono">routeOperatorNote</code>.
+                «Transportes Tomé». Si no se sabe quién opera (la 302), no se dice nada.{' '}
+                <code className="font-mono">routeOperatorNote</code>.
               </>,
             ],
             [

@@ -3,8 +3,8 @@
 // GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera y el
 // símbolo de accesibilidad si la fuente la da como bus con acceso universal).
 // Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
-// de otro paradero abierta queda «En pausa» (App consulta solo ese, así el
-// tope de consultas no cambia); con la ficha del mismo, App no la muestra.
+// de otro paradero abierta queda «En pausa» (App consulta en vivo un
+// paradero a la vez); con la ficha del mismo, App no la muestra.
 
 import { useMemo } from 'react';
 import { X } from 'lucide-react';
@@ -12,6 +12,7 @@ import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import { touchFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
@@ -64,7 +65,8 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
 
   // El dato en vivo es de este paradero solo si App lo está consultando.
   const ours = !paused && live.stopCode != null && live.stopCode === liveStopCode(stop.id);
-  const view = ours ? liveView(live.state, now, live.loading) : null;
+  const correct = useAppMinutesCorrection(ours ? stop.id : null, services);
+  const view = ours ? liveView(live.state, now, live.loading, correct) : null;
   let state: StopIslandState;
   if (paused) state = 'paused';
   else if (!view || view.kind === 'loading') state = 'loading';
@@ -96,7 +98,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   const first = passes[0];
   const firstLine = first ? `${first.code}${first.universal ? ' con acceso universal' : ''}` : '';
   // Sin minutos (la ve solo el GPS, sin velocidad medida) no se anuncian los que solo ordenan.
-  const firstUntimed = first?.arrival.gpsOnly != null && !first.arrival.gpsOnly.timed;
+  const firstUntimed = first != null && first.arrival.unlisted === true && first.arrival.gps?.timed === false;
   const announcement = first
     ? first.departure
       ? `${stop.name}: próxima ${firstLine}, ${first.departure}`
@@ -170,13 +172,14 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-detalle leading-5" data-island-passes>
       {passes.map(({ code, color, arrival, minutes, departure, universal }, i) => {
-        // Una que la lista no trae y el GPS ve venir: los minutos los estima el visor (o, sin velocidad medida, su distancia).
-        const byVisor = arrival.gpsOnly;
-        const gps = !departure && arrival.realtime && !byVisor;
+        // Minutos que estima el visor con su GPS; una que la fuente no anuncia y sin velocidad medida, su distancia.
+        const byVisor = arrival.gps?.timed === true;
+        const untimed = arrival.unlisted === true && arrival.gps != null && !arrival.gps.timed;
+        const gps = !departure && arrival.realtime && !untimed;
         const label =
           departure ??
-          (byVisor && !byVisor.timed
-            ? formatDistance(byVisor.alongM)
+          (untimed && arrival.gps
+            ? formatDistance(arrival.gps.alongM)
             : `${gps ? '' : '~'}${minutes === 0 ? 'ahora' : `${minutes} min`}`);
         return (
           <span
@@ -190,14 +193,22 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
             )}
             <RouteBadge size="sm" code={code} color={color} />
             <span
-              data-realtime={departure ? 'waiting' : byVisor ? 'gps-only' : gps ? 'gps' : 'estimate'}
+              data-realtime={departure ? 'waiting' : untimed ? 'gps-distance' : gps ? 'gps' : 'estimate'}
+              data-by-gps={departure ? undefined : byVisor ? 'timed' : untimed ? 'distance' : undefined}
+              data-corrected={arrival.corrected || undefined}
               className={cn('font-semibold tabular-nums', gps && !stale ? 'text-live' : 'text-foreground')}
             >
               {label}
             </span>
             {universal && <AccessSymbol className="size-3.5" />}
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
-            {byVisor && <span className="sr-only"> (la app no la anuncia: según su GPS)</span>}
+            {arrival.unlisted ? (
+              <span className="sr-only"> (la app no la anuncia: según su GPS)</span>
+            ) : byVisor ? (
+              <span className="sr-only"> (según su GPS)</span>
+            ) : (
+              arrival.corrected && <span className="sr-only"> (la de la app, corregida)</span>
+            )}
           </span>
         );
       })}

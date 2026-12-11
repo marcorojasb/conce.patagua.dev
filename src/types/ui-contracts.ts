@@ -16,6 +16,7 @@ import type { TravelTimes } from '@/realtime/travel-times';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
 import type { Approach } from '@/lib/nearby-approach';
+import type { DetourView } from '@/lib/detour-map';
 import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
@@ -216,7 +217,7 @@ export interface VehicleFeed {
  * desteñido con flecha hueca y anillo ámbar cortado.
  */
 export const VEHICLE_STYLE = {
-  estimate: { shape: 'circle', label: 'Micro estimada según el programa' },
+  estimate: { shape: 'circle', label: 'Micro estimada' },
   gps: { shape: 'square', label: 'Micro con GPS en vivo' },
   gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
   /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
@@ -296,6 +297,8 @@ export interface ConceMapProps {
   /** "Cerca de ti" en el mapa: sus paraderos marcados y las micros que vienen destacadas. */
   nearby: NearbyState | null;
   approach: Approach | null;
+  /** Qué desvíos se dibujan: los de la ficha que se mira (avisos, línea o paradero); null, ninguno. */
+  detourView: DetourView | null;
   onSelect: (target: MapTarget) => void;
 }
 
@@ -314,8 +317,8 @@ export interface GpsLineStatus {
   routeId: string;
   code: string;
   color: string;
-  /** 'untracked': la fuente no la sigue (Biotrén, 302/304); 'omitted': quedó fuera del tope de 16 sentidos. */
-  status: RouteGpsStatus | 'untracked' | 'omitted';
+  /** 'untracked': la fuente no la sigue (Biotrén, 302/304). */
+  status: RouteGpsStatus | 'untracked';
   vehicles: number;
   /** 'no-gps' con micros listadas cuyo GPS pasó de 5 min: edad de la señal más reciente. */
   lastSignalAgeMs?: number;
@@ -354,12 +357,6 @@ export interface MicrosControlProps {
   /** Líneas en el mapa (red + foco): sin ninguna, Horario lo dice en vez de culpar al horario. */
   linesOnMap?: number;
   /**
-   * "Cerca de ti" en el mapa con recorridos que no son de mis líneas: de ellos
-   * se dibujan, destacadas, las micros que vienen a sus paraderos. No entran
-   * en la cifra de "Mis líneas".
-   */
-  nearby?: boolean;
-  /**
    * Detalle por línea plegado (se puede abrir a mano): con una ficha abierta
    * en escritorio o con avisos debajo, la lista larga taparía el mapa.
    */
@@ -377,6 +374,8 @@ export interface MapLegendProps {
   nearby?: boolean;
   /** Ids de los recorridos en el mapa, en orden de pintado. Sin ella la leyenda no lista líneas. */
   lines?: readonly string[];
+  /** Los desvíos que dibuja el mapa (ConceMapProps.detourView): sus claves entran si hay alguno dibujado. */
+  detourView?: DetourView | null;
 }
 
 export interface MapNotice {
@@ -398,7 +397,6 @@ export interface MapHintsProps {
 }
 
 export interface MapLayerControlProps {
-  counts: { terminals: number; paraderos: number; pois: number };
   layers: MapLayersState;
   onLayersChange: (patch: Partial<MapLayersState>) => void;
   status: Record<LoadableLayer, LayerLoadStatus> & {
@@ -413,12 +411,6 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  /**
-   * Recorridos cargados por tipo. Las micros llegan en un chunk aparte: hasta
-   * entonces (o si falla) `microsLoaded` es false y solo están las del Biotrén.
-   */
-  routeCounts: { micro: number; biotren: number; microsLoaded: boolean };
-  stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;
   onDismiss: () => void;

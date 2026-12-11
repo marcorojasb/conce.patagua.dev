@@ -85,10 +85,11 @@ for (const r of GTFS_BUS_ROUTES) {
 const lotaOnlyStop = [...refsByStop].find(([, refs]) => [...refs].every((ref) => ref === '302' || ref === '304'))?.[0];
 if (!lotaOnlyStop) throw new Error('No GTFS stop served only by 302/304');
 
-// 20 líneas urbanas de dos sentidos: 40 pares, más que el tope de 16.
-const TWENTY_LINES = GTFS_BUS_ROUTES.filter((r) => !r.network?.startsWith('Interurbano') && (r.directions ?? []).length === 2)
-  .slice(0, 20)
+// 30 líneas urbanas de dos sentidos: 60 pares, más de los 45 que caben en una llamada.
+const THIRTY_LINES = GTFS_BUS_ROUTES.filter((r) => !r.network?.startsWith('Interurbano') && (r.directions ?? []).length === 2)
+  .slice(0, 30)
   .map((r) => r.ref);
+const TWENTY_LINES = THIRTY_LINES.slice(0, 20);
 
 // ── Servidor y sesiones (scripts/lib/smoke-harness.ts) ─────────────────────
 
@@ -220,6 +221,100 @@ async function capas(page: Page): Promise<Locator> {
 /** Zoom del mapa, del `data-zoom` que publica conce-map.tsx tras cada movimiento. */
 async function mapZoom(page: Page): Promise<number> {
   return page.evaluate(() => Number(document.querySelector<HTMLElement>('.leaflet-container')?.dataset.zoom ?? NaN));
+}
+
+interface DetourMap {
+  drawings: number;
+  streets: number;
+  stops: number;
+}
+
+/** Lo que dibuja la capa de desvíos (detour-layer.tsx), de los data-* de su panel; sin nada dibujado, ceros. */
+async function detourMap(page: Page): Promise<DetourMap> {
+  return page.evaluate((selector) => {
+    const pane = document.querySelector<HTMLElement>(selector);
+    const count = (value: string | undefined) => Number(value ?? 0);
+    return { drawings: count(pane?.dataset.detourMap), streets: count(pane?.dataset.detourStreets), stops: count(pane?.dataset.detourStops) };
+  }, DATA.detourMap);
+}
+
+/** Cuántos tacos fuera de lo común dibuja el mapa (anomaly-layer.tsx). */
+async function waitForTacoMap(page: Page, test: (drawn: number) => boolean, label: string): Promise<number> {
+  const drawn = () =>
+    page.evaluate((selector) => Number(document.querySelector<HTMLElement>(selector)?.dataset.tacoMap ?? 0), DATA.tacoMap);
+  let n = await drawn();
+  for (let i = 0; i < 50 && !test(n); i++) {
+    await wait(200);
+    n = await drawn();
+  }
+  if (!test(n)) fail(`${label}: the map draws ${n} tacos.`);
+  return n;
+}
+
+async function waitForDetourMap(page: Page, test: (map: DetourMap) => boolean, label: string): Promise<DetourMap> {
+  let map = await detourMap(page);
+  for (let i = 0; i < 50 && !test(map); i++) {
+    await wait(200);
+    map = await detourMap(page);
+  }
+  if (!test(map)) fail(`${label}: the map draws ${JSON.stringify(map)}.`);
+  return map;
+}
+
+/** Píxeles pintados por la capa de desvíos que se ven: dentro del mapa y fuera de la ficha (uno de cada 2 × 2). */
+async function detourPixelsInView(page: Page): Promise<number> {
+  return page.evaluate(
+    ({ pane, sheet }) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(`${pane} canvas`);
+      const ctx = canvas?.getContext('2d');
+      const map = document.querySelector('.leaflet-container')?.getBoundingClientRect();
+      if (!canvas || !ctx || !map || canvas.width === 0) return 0;
+      const cover = document.querySelector(sheet)?.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let pixels = 0;
+      for (let y = 0; y < canvas.height; y += 2) {
+        for (let x = 0; x < canvas.width; x += 2) {
+          if (data[(y * canvas.width + x) * 4 + 3] < 128) continue;
+          const px = rect.left + (x * rect.width) / canvas.width;
+          const py = rect.top + (y * rect.height) / canvas.height;
+          if (px < map.left || px > map.right || py < map.top || py > map.bottom) continue;
+          if (cover && px >= cover.left && px <= cover.right && py >= cover.top && py <= cover.bottom) continue;
+          pixels += 1;
+        }
+      }
+      return pixels;
+    },
+    { pane: DATA.detourMap, sheet: DATA.surface },
+  );
+}
+
+/**
+ * El zoom del mapa ya quieto: sin cambiar durante 1,2 s, más que un vuelo
+ * (0,7 s). `data-zoom` cambia al terminar cada vuelo: el del enlace de una
+ * ficha puede terminar después de que la ficha ya se ve.
+ */
+async function settledZoom(page: Page): Promise<number> {
+  let zoom = await mapZoom(page);
+  let since = Date.now();
+  const until = since + 8_000;
+  while (Date.now() - since < 1_200 && Date.now() < until) {
+    await wait(100);
+    const now = await mapZoom(page);
+    if (now !== zoom) {
+      zoom = now;
+      since = Date.now();
+    }
+  }
+  return zoom;
+}
+
+/** Toca «Ver en el mapa» con el mapa quieto; devuelve el zoom de antes y el de después del vuelo. */
+async function showDetourOnMap(page: Page, button: Locator): Promise<{ before: number; after: number }> {
+  const before = await settledZoom(page);
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  return { before, after: await settledZoom(page) };
 }
 
 /**
@@ -360,7 +455,10 @@ step('S1 buscador: búsqueda sin tildes y selección', () =>
       interurban.filter({ hasText: /411\s*Tomé/ }).first().getByText('Transportes Tomé', { exact: false }),
       '411 shows its operator',
     );
-    await visible(interurban.filter({ hasText: /^\s*302/ }).first().getByText('Operador sin confirmar'), '302 says its operator is not confirmed');
+    // De la 302 no se sabe quién la opera: la fila no lo anuncia.
+    if (/sin confirmar/i.test(await interurban.filter({ hasText: /^\s*302/ }).first().innerText())) {
+      fail('The 302 row announces an unconfirmed operator.');
+    }
     if (/Transportes Tomé/.test(await interurban.filter({ hasText: /^\s*401\s*Tomé/ }).first().innerText())) {
       fail('«Transportes Tomé» repeats the badge «401 Tomé» in the sidebar.');
     }
@@ -571,7 +669,10 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
       // Fixture: la 62H llega con GPS y posición (patente de mentira PRUE20).
       const row = rows.filter({ hasText: '62H' });
       if ((await row.evaluate((el) => el.tagName)) !== 'BUTTON') fail(`The 62H arrival (GPS, on the map) is not a button (${where}).`);
-      await visible(page.locator('[data-gps-on-map]').filter({ hasText: /Toca una para verla en el mapa/ }), `the GPS note says the rows can be tapped (${where})`);
+      // La fila que el mapa dibuja lleva su marca; ninguna nota explica que se puede tocar.
+      await visible(row.locator('[data-on-map-mark]'), `the 62H row is marked as drawn on the map (${where})`);
+      const liveText = await page.locator('[data-live-state="live"]').innerText();
+      if (/El mapa dibuja|para verla en el mapa|los calcula el visor/.test(liveText)) fail(`The live block explains itself (${where}): ${liveText}`);
       await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
       if (mobile) await row.tap();
       else await row.click();
@@ -592,6 +693,36 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
     });
   }
 });
+
+step('S5e ficha del paradero: con la medición del error de la app, los minutos de la app que quedan van corregidos; «sale HH:MM» y los sin GPS, no', () =>
+  withSession({ url: '/?stop=gtfs-stop-49311&micros=gps', appError: 'fixtures' }, async ({ page }) => {
+    const rows = page.locator('[data-live-state="live"] [data-realtime]');
+    await visible(rows.first(), 'live arrivals');
+    // Fixture: la 30Q (PRUE10) anunciada a 4 min, con GPS y sin la velocidad
+    // medida de su camino, así que queda con los minutos de la app. En Arturo
+    // Prat esq. Hipermercado Líder la app es optimista (src/realtime/app-error.fixtures.ts):
+    // un lunes a las 08:30, a 2–5 min, +4,7 min con su línea y el paradero.
+    const row = rows.filter({ hasText: '30Q' });
+    await visible(row, 'the 30Q row');
+    if ((await row.getAttribute('data-corrected')) !== 'true') fail('The 30Q row should go with the app’s minutes corrected.');
+    if ((await row.getAttribute('data-realtime')) !== 'gps') fail('The corrected 30Q row should still be live.');
+    const time = row.locator('[title^="En vivo: la hora de la app, corregida"]');
+    await visible(time, 'the corrected time says so in its title');
+    const minutes = Number(/(\d+) min/.exec(await time.innerText())?.[1] ?? NaN);
+    if (!(minutes >= 7 && minutes <= 9)) fail(`The 4 min announced by the app were not corrected with the measured error: ${await time.innerText()}`);
+    // La que espera en la cabecera sigue con su salida, no con minutos corregidos;
+    // la 62H sin GPS (PRUE21), con «~» como siempre.
+    await visible(row.locator('[data-later-passes]').filter({ hasText: /^luego sale \d{2}:\d{2} y \d+ min$/ }), 'the bus waiting at its terminal keeps its departure');
+    await visible(rows.filter({ hasText: '62H' }).locator('[data-later-passes]').filter({ hasText: /^luego ~\d+ min sin GPS$/ }), '62H later pass without GPS');
+    // En pantalla no se explica: la fila se ve como las demás (lo dicen solo el title y el texto para lectores de pantalla).
+    const liveText = await page.locator('[data-live-state="live"]').evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      for (const hidden of copy.querySelectorAll('.sr-only')) hidden.remove();
+      return copy.textContent ?? '';
+    });
+    if (/corregid|se atrasa|suele errar/i.test(liveText)) fail(`The live block explains the correction: ${liveText}`);
+  }),
+);
 
 /** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
 async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
@@ -911,12 +1042,12 @@ step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el por
     const group = section.locator('[data-detoured-lines]');
     await visible(group, 'detoured lines at 39600');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (!/^\d+ líneas desviadas hoy: no pasan por aquí \(aviso de desvío\)\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
+    if (!/^\d+ líneas desviadas hoy por un aviso de desvío: no pasan por aquí\.$/.test(heading)) fail(`Unexpected detoured heading: ${heading}`);
     const rows = group.locator('[data-detoured="notice"]');
     if ((await rows.count()) < 20) fail(`Expected the ~28 lines of the notice as detoured rows, got ${await rows.count()}`);
     // El porqué no se repite en cada fila, y no se dice «nada en los próximos 30 min» cuando el horario sí trae pasadas.
     if (await group.getByText(/aviso de desvío/).count() !== 1) fail('The detour reason is repeated on the rows.');
-    if (await section.getByText(/^Nada en los próximos/).count()) fail('«Nada en los próximos 30 min» shown above detoured lines.');
+    if (await section.getByText(/^Sin pasadas en los próximos/).count()) fail('«Sin pasadas en los próximos 30 min» shown above detoured lines.');
     await rows.filter({ hasText: /^14U/ }).first().click();
     await waitForUrl(page, (u) => param(u, 'route') != null && param(u, 'stop') == null, 'Expected the detoured row to open its line');
   }),
@@ -961,6 +1092,22 @@ step('S8 capas con carga diferida: cobertura y áreas verdes', () =>
     await dialog.getByRole('switch', { name: UI.layerGreen }).click();
     await waitForBody(page, /Cargando polígonos|Parques, plazas y reservas|No se pudo cargar/, 'greenspace layer status');
     await waitForUrl(page, (u) => param(u, 'cobertura') === '1' && param(u, 'verdes') === '1', 'Expected layers in the URL');
+    // El WebGL de la prueba es por software: las dos capas van encima del mapa base, no dentro.
+    await page.locator('img.coverage-overlay').waitFor({ state: 'attached' });
+    await page.locator('.leaflet-greenspace-pane canvas').waitFor({ state: 'attached' });
+    if ((await page.locator(`${DATA.basemapAreas}[data-area-layers~="coverage"]`).count()) > 0) fail('Software WebGL drew the coverage zones inside the basemap.');
+  }),
+);
+
+step('S8b con tarjeta gráfica, cobertura y áreas verdes se dibujan dentro del mapa base', () =>
+  withSession({ url: '/?cobertura=1&verdes=1', graphicsCard: true }, async ({ page }) => {
+    await page.locator(`${DATA.basemapAreas}[data-area-layers="coverage greenspace"]`).waitFor({ state: 'attached' });
+    if ((await page.locator('img.coverage-overlay, .leaflet-greenspace-pane canvas').count()) > 0) fail('Area layers drew their fallback on top of the basemap.');
+    // Al apagarlas salen del estilo.
+    const dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerCoverage }).click();
+    await dialog.getByRole('switch', { name: UI.layerGreen }).click();
+    await page.locator(`${DATA.basemapAreas}[data-area-layers=""]`).waitFor({ state: 'attached' });
   }),
 );
 
@@ -970,17 +1117,9 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
     await visible(group.getByRole('radio', { name: UI.modeSchedule, checked: true }), 'Horario checked by default');
     const mine = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'estimates of my lines');
     if (mine.gps !== '0') fail(`Horario drew GPS vehicles: ${JSON.stringify(mine)}`);
-    await waitForBody(page, /estimadas/, 'MicrosControl estimate count');
-    // Mis líneas incluye interurbanos del GTFS: su programa a intervalo fijo lleva el aviso
-    // (una línea corta; la explicación entera, tras «¿Por qué?»).
-    await waitForBody(page, /En la calle suele haber menos micros\./, 'program caveat in Horario status');
-    const why = page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' });
-    await why.click();
-    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('«¿Por qué?» did not expand.');
-    await visible(
-      page.locator('[data-micros-note="program-detail"]').filter({ hasText: /casi siempre menos/ }),
-      'program caveat explanation after «¿Por qué?»',
-    );
+    // La línea de estado es la cuenta y nada más: de dónde sale la estimación lo dice Fuentes de datos.
+    const status = page.locator('[data-micros-status][data-state="schedule"]');
+    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'MicrosControl estimate count, alone');
     await page.getByRole('radio', { name: UI.scopeNetwork }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(
@@ -988,12 +1127,7 @@ step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
       (d) => Number(d.estimated) > Number(mine.estimated),
       `all-network scope adds vehicles (mine ${mine.estimated})`,
     );
-    // Lunes 08:30: el programa pone más urbanas que la flota inscrita del perímetro, y se dice con la cifra.
-    await waitForBody(page, /más micros urbanas que las 1\.894 inscritas en el perímetro/, 'perimeter fleet caveat');
-    // Ese aviso ya va entero: no hay nada que desplegar.
-    if ((await page.locator('[data-micros-note="program"]').getByRole('button', { name: '¿Por qué?' }).count()) > 0) {
-      fail('The perimeter caveat is shown whole but still offers «¿Por qué?».');
-    }
+    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'all-network estimate count, alone');
     if (vehicleQueries.length > 0) fail('Horario mode queried GPS vehicles.');
   }),
 );
@@ -1006,7 +1140,7 @@ step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =
     await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner surface');
     await menuTool(page, 'Calidad de datos');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.dataQuality }), 'data quality surface');
-    await waitForBody(page, /Cobertura de simulación|Tramo largo|Calidad de datos/, 'data quality tool');
+    await waitForBody(page, /Recorridos con horario|Tramo largo/, 'data quality tool');
     await waitForBody(page, /Programa a intervalo fijo/, 'fixed-interval program check');
     await menuTool(page, 'Fondo de pantalla');
     await visible(page.getByRole('dialog', { name: /Fondo de pantalla/ }), 'wallpaper surface');
@@ -1191,18 +1325,23 @@ step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal c
 // domingo.
 step('S14 la 201: salidas del operador todos los días, no las 420 del programa', () =>
   withSession({ url: '/?route=201' }, async ({ page }) => {
-    await surfaceWith(page, /según el operador/, '201 departures come from the operator on a weekday');
-    await surfaceWith(page, /\b113\b/, '201 shows the 113 operator departures');
+    await surfaceWith(page, /Salidas, ambos sentidos\s+113\b/, '201 shows the 113 operator departures');
+    // De dónde salen lo dice «Sobre estos datos», no el tile.
+    await visible(
+      surface(page).first().locator('[data-about-data] > summary').filter({ hasText: /kupos\.cl/ }),
+      '201 names the operator list in «Sobre estos datos»',
+    );
     const info = await surface(page).first().innerText();
     if (/\b420\b/.test(info)) fail('201 route sheet shows the 420 departures of the GTFS program.');
+    if (/según el operador|primera y última salida/.test(info)) fail(`201 Info explains its tiles: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /kupos\.cl/, '201 schedule cites the operator list');
     const days = page.getByRole('group', { name: UI.weekday });
     await days.getByRole('button', { name: /^Sáb/ }).click();
     await visible(departuresBoard(page), '201 departures board on Saturday');
-    await surfaceWith(page, /kupos\.cl \(5 dic 2026\)/, '201 Saturday board cites the Saturday list');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026/, '201 Saturday board cites the Saturday list');
     await days.getByRole('button', { name: /^Dom/ }).click();
-    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026/, '201 Sunday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 Sunday board cites the Sunday list');
     await visible(departuresBoard(page), '201 departures board on Sunday');
     const sunday = await surface(page).first().innerText();
     if (/cada 10 min/.test(sunday)) fail('201 on Sunday still shows the program frequency.');
@@ -1299,7 +1438,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
     async ({ page }) => {
       const board = departuresBoard(page);
       await visible(board, '201 departures board on a Wednesday');
-      await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 board header');
+      await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 board header');
       // En escritorio la próxima (08:35) ya se ve al abrir: nada se desplaza y el
       // selector de día sigue a la vista.
       await wait(1_000);
@@ -1308,7 +1447,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl \(25 nov 2026\) · no distingue los buses con acceso universal/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana/, '201 board cites its source');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
@@ -1425,16 +1564,16 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SATURDAY_0810, playwrightClock: true }, async ({ page }) => {
     const board = departuresBoard(page);
     await visible(board, '201 departures board on a Saturday');
-    await surfaceWith(page, /Sale de Santa Juana · lista del operador/, '201 Saturday board header');
+    await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(5 dic 2026\) · .*sábados/, '201 Saturday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026 · /, '201 Saturday board cites its source');
   });
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl \(domingo 6 dic 2026, igual el festivo 8 dic 2026\) · .*domingos y festivos/, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 Sunday board cites its source');
   });
 });
 
@@ -1447,17 +1586,17 @@ const TUESDAY_0600 = '2026-12-15T06:00:00-03:00';
 step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la lista del domingo', async () => {
   await withSession({ url: '/?route=201', clock: HOLIDAY_1000 }, async ({ page }) => {
     await surfaceWith(page, /hoy, martes festivo/, '201 Info names the holiday');
-    await surfaceWith(page, /según el operador/, '201 on a holiday lists the operator departures');
     // 20 desde Santa Juana y 21 desde Concepción, como el domingo (día hábil, 113).
-    await surfaceWith(page, /\b41\b/, '201 on a holiday counts the Sunday list');
+    await surfaceWith(page, /Salidas, ambos sentidos\s+41\b/, '201 on a holiday counts the Sunday list');
     const info = await surface(page).first().innerText();
     if (/cada 5 min|\b113\b/.test(info)) fail(`201 on a holiday shows the program or the weekday list: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
     await visible(departuresBoard(page), '201 departures board on a holiday');
-    await surfaceWith(page, /domingos y festivos/, '201 holiday board cites the Sunday list');
-    const schedule = await surface(page).first().innerText();
-    if (/es un programa, no un itinerario/.test(schedule)) fail('201 on a holiday explains the program instead of the list.');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 holiday board cites the Sunday list');
+    if ((await surface(page).first().locator('[data-schedule-holiday]').count()) > 0) {
+      fail('201 on a holiday says the program applies instead of the list.');
+    }
   });
   // A las 10:00 la próxima desde Santa Juana es la de 10:30, como el domingo (un martes cualquiera, 10:01).
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: HOLIDAY_1000, playwrightClock: true }, async ({ page }) => {
@@ -1491,7 +1630,6 @@ step('S15 micro urbana a intervalo fijo: frecuencia sin conteo, gráfico ni tabl
     await visible(page.getByRole('group', { name: /^Salidas por hora/ }), '201 weekday chart "Salidas por hora"');
     await goto(page, '/?route=30QE&tab=horarios');
     await surfaceWith(page, /cada 5 min/, '30QE schedule shows the program frequency');
-    await surfaceWith(page, /es un programa, no un itinerario/, '30QE schedule explains the program');
     if ((await page.getByRole('group', { name: /^Salidas por hora/ }).count()) > 0) {
       fail('30QE schedule draws departures per hour for a fixed-interval program.');
     }
@@ -1555,42 +1693,39 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
   }),
 );
 
-// El programa se nombra una vez por pestaña: en Info, bajo los tiles, con
-// «¿Por qué…?» y su explicación al lado; en Horarios, en un solo aviso. «Ahora»
-// no proyecta una salida del intervalo fijo, y la fecha del programa queda a
-// la vista.
-step('S18 ficha de recorrido: una mención del programa por pestaña y «Ahora» sin próxima del programa', () =>
+// El programa no se explica en las pestañas: Info dice «programada» en el tile
+// de la frecuencia y Horarios, «cada 5 min» por sentido; qué es el programa va
+// una sola vez, en «Sobre estos datos». «Ahora» no proyecta una salida del
+// intervalo fijo, y la fecha del programa queda a la vista.
+step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos» y «Ahora» va sin próxima del programa', () =>
   withSession({ url: '/?route=30QE' }, async ({ page }) => {
     const sheet = surface(page).first();
     await surfaceWith(page, /Ahora\s+En servicio\s+última salida \d{2}:\d{2}/, '30QE "Ahora" gives the last departure of the program');
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 5 min\s+programada/, '30QE frequency tile labelled «programada»');
     const info = await sheet.innerText();
     if (/próxima/.test(info)) fail('30QE "Ahora" names a departure projected from the program.');
-    if (/es un programa, no un itinerario/.test(info)) fail('30QE Info shows the program sentence before "¿Por qué…?".');
+    if (/¿Por qué|según el programa|ventana del programa|distintos/.test(info)) fail(`30QE Info explains its tiles: ${info}`);
     // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
+    const about = sheet.locator('[data-about-data]');
     await visible(
-      sheet.locator('[data-about-data] > summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
+      about.locator('> summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
       'both sources, with the program date, in the summary',
     );
-    const why = sheet.getByRole('button', { name: UI.whySchedule });
-    await why.click();
-    if ((await why.getAttribute('aria-expanded')) !== 'true') fail('"¿Por qué…?" does not report aria-expanded="true".');
-    await surfaceWith(page, /es un programa, no un itinerario/, 'the program sentence after "¿Por qué…?"');
-    const besideButton = await why.evaluate((el) => {
-      const next = el.nextElementSibling;
-      return !!next && next.id === el.getAttribute('aria-controls') && /es un programa, no un itinerario/.test(next.textContent ?? '');
-    });
-    if (!besideButton) fail('The program sentence does not open right after "¿Por qué…?".');
+    // Cerrado, la frase del programa no está a la vista; al abrirlo, una vez.
+    if (/no un itinerario/.test(info)) fail('30QE Info shows the program sentence outside «Sobre estos datos».');
+    await about.locator('> summary').click();
+    await surfaceWith(page, /programa a intervalo fijo de 2025, no un itinerario/, 'the program sentence inside «Sobre estos datos»');
+    await surfaceWith(page, /Las salidas reales pueden ser otras, casi siempre menos/, 'the caveat about real departures inside «Sobre estos datos»');
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
-    await surfaceWith(page, /programa cada 5 min/, '30QE schedule by direction');
-    if ((await sheet.locator('[data-schedule-program]').count()) !== 1) fail('Expected exactly one [data-schedule-program].');
-    const mentions = (await sheet.innerText()).match(/es un programa, no un itinerario/g)?.length ?? 0;
-    if (mentions !== 1) fail(`30QE Horarios names the program ${mentions} times (expected 1).`);
+    await surfaceWith(page, /\d{2}:\d{2}–\d{2}:\d{2} · cada 5 min/, '30QE schedule by direction');
+    const schedule = await sheet.innerText();
+    if (/programa cada|no un itinerario/.test(schedule)) fail(`30QE Horarios explains the program outside «Sobre estos datos»: ${schedule}`);
+    if ((await sheet.locator('[data-schedule-holiday]').count()) > 0) fail('30QE Horarios shows a holiday notice on a working day.');
   }),
 );
 
-// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea:
-// «¿Por qué…?» no cabe en el tile y va bajo la grilla (con 40 px para el dedo),
+// En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea,
 // y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
 step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
   withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
@@ -1601,7 +1736,8 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
         await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
-      if ((await details.count()) < 4) fail(`${code}: expected at least 4 tile details.`);
+      // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.
+      if ((await details.count()) < 2) fail(`${code}: expected at least 2 tile details.`);
       const wrapped = await details.evaluateAll((els) =>
         els.flatMap((el) => {
           const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
@@ -1609,10 +1745,6 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
         }),
       );
       if (wrapped.length > 0) fail(`${code}: tile details wrap at 360 px: ${wrapped.join(', ')}`);
-      if (code === '30QE') {
-        const box = await surface(page).first().getByRole('button', { name: UI.whySchedule }).boundingBox();
-        if (!box || box.height < 40) fail(`"¿Por qué…?" is ${box?.height ?? 0} px tall on a phone (expected ≥ 40).`);
-      }
     }
   }),
 );
@@ -1626,11 +1758,13 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
 step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin salidas inventadas', () =>
   withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
     const sheet = surface(page).first();
-    await surfaceWith(page, /línea nueva de 2026/, '20NF says it is new and has no frequency');
+    await surfaceWith(page, /Frecuencia\s+Sin dato/, '20NF says its frequency is not known');
     await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
     await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
     const info = await sheet.innerText();
-    if (/no tiene horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    if (/Sin horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
+    // El porqué va en «Sobre estos datos», no en un aviso sobre los tiles.
+    if (/línea nueva de 2026|no está en el programa/.test(info)) fail(`20NF Info explains why it has no frequency: ${info}`);
     if (/próxima|cada \d+ min/.test(info)) fail(`20NF shows a departure or a frequency: ${info}`);
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     const hours = sheet.locator('section[aria-label="Horario de servicio"]');
@@ -1832,6 +1966,246 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   await withSession({ url: '/?route=22XE' }, async ({ page }) => {
     await surfaceWith(page, /hoy, /, '22XE Info without a fleet count');
     if (/acceso universal/i.test(await surface(page).first().innerText())) fail('22XE shows a universal access count without one.');
+  });
+});
+
+step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, a qué hora', () =>
+  withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
+    const gps = page.locator('[data-service-notice="gps"]');
+    await visible(gps.locator('[data-gps-detour="active"]').first(), 'GPS detour sections');
+    const active = await gps.locator('[data-gps-detour="active"]').count();
+    const ended = await gps.locator('[data-gps-detour="ended"]').count();
+    if (active !== 4 || ended !== 1) fail(`Expected 4 GPS detours going on and 1 ended, found ${active} and ${ended}.`);
+    await surfaceWith(page, /41 líneas dejan su recorrido en 4 lugares\.\s*Uno se repite otros días a esta hora\./, 'GPS detours summary');
+    // El de Víctor Lamas se repite otros días a la misma hora: lo dice su bloque, el último de los que siguen, y ningún otro.
+    const repeats = gps.locator('[data-gps-repeats]');
+    if ((await repeats.count()) !== 1) fail(`Expected one GPS detour that repeats, found ${await repeats.count()}.`);
+    await visible(
+      gps
+        .locator('[data-gps-detour="active"]')
+        .nth(3)
+        .filter({ hasText: 'Serrano esq. Chacabuco' })
+        .locator('[data-gps-repeats]')
+        .filter({ hasText: 'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí.' }),
+      'Víctor Lamas section, after the new ones, says it repeats',
+    );
+    await surfaceWith(
+      page,
+      /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+Dejan el recorrido después de Lientur esq\. Freire y lo retoman en O.Higgins esq\. Orompello\./,
+      'Lientur section with where the micros leave and rejoin their route',
+    );
+    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+terminó a las \d\d:\d\d/, 'section that ended');
+    // En el mapa van los que siguen (el que terminó, no), y el de Lientur con la calle por donde van.
+    await waitForDetourMap(page, (map) => map.drawings >= 3 && map.streets === 1, 'GPS detours on the map with the notices sheet');
+    // «Ver en el mapa» acerca el mapa al tramo y lo deja a la vista, fuera de la ficha.
+    const seenBefore = await detourPixelsInView(page);
+    const zoom = await showDetourOnMap(page, gps.locator('[data-gps-detour="active"]').first().locator(DATA.detourShow));
+    if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
+    const seenAfter = await detourPixelsInView(page);
+    if (seenAfter < Math.max(1_000, seenBefore)) fail(`After «Ver en el mapa» the detour shows ${seenAfter} sampled pixels outside the sheet (before: ${seenBefore}).`);
+    // La ficha del paradero: el desvío que sigue, con sus puntas; donde terminó, a qué hora volvieron a pasar.
+    await goto(page, '/?stop=gtfs-stop-37496');
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Lientur esq\. Freire/, 'stop with a GPS detour');
+    // Hay desvíos nuevos: el chip del mapa los cuenta.
+    await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with new GPS detours');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops > 0, 'the stop sheet draws its detour');
+    await goto(page, '/?stop=gtfs-stop-49137');
+    await surfaceWith(page, /Volvieron a pasar por aquí a las \d\d:\d\d\./, 'stop where the micros came back');
+    const afterEnd = await detourMap(page);
+    if (afterEnd.drawings !== 0) fail(`A detour that ended is still drawn on the map: ${JSON.stringify(afterEnd)}.`);
+    // La ficha de la línea: solo su desvío, con la calle por donde va y sus 3 paraderos saltados.
+    await goto(page, '/?route=14ZU');
+    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido después de Lientur esq\. Freire y lo retoma en O.Higgins esq\. Orompello/, '14ZU with its GPS detour');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops === 3, 'the 14ZU sheet draws its detour');
+    // Con el otro sentido en el mapa no se dibuja; «Ver en el mapa» pasa al sentido desviado y lo encuadra.
+    await goto(page, '/?route=14ZU&dir=0');
+    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido/, '14ZU sheet showing the other direction');
+    const otherDirection = await detourMap(page);
+    if (otherDirection.drawings !== 0) fail(`The 14Z direction draws the 14U detour: ${JSON.stringify(otherDirection)}.`);
+    const turn = await showDetourOnMap(page, page.locator('[data-route-detour]').locator(DATA.detourShow).first());
+    await waitForUrl(page, (u) => param(u, 'dir') === '1', '«Ver en el mapa» switches the sheet to the detoured direction (dir=1)');
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1, 'the detoured direction draws its detour');
+    if (!(turn.after >= turn.before + 1)) fail(`«Ver en el mapa» from the other direction left the map at zoom ${turn.after} (it was ${turn.before}).`);
+    // La leyenda dice qué es cada trazo.
+    await page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle }).click();
+    for (const symbol of ['detour-skipped', 'detour-street', 'detour-stop', 'detour-end']) {
+      await visible(page.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
+    }
+  }),
+);
+
+step('D7 ficha de recorrido: «Ninguna micro con GPS ahora» solo si la app lo dice en casi todos los paraderos del sentido, sin anunciar micros suyas con GPS, y la línea opera', async () => {
+  const noGps = (page: Page) => surface(page).first().locator(DATA.routeNoGps);
+  /** Abre la ficha, espera la lista de la app y comprueba que no hay nota. */
+  const without = async (page: Page, code: string, why: string) => {
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/gps-alerts', { timeout: 15_000 });
+    await goto(page, `/?route=${code}`);
+    await asked.catch(() => fail(`${code}: the sheet did not ask for the app GPS alerts.`));
+    await surfaceWith(page, /hoy, /, `${code} Info`);
+    await wait(750);
+    if ((await noGps(page).count()) > 0) fail(`${code} says no micro has GPS (${why}).`);
+    if ((await surface(page).first().locator(DATA.routeNoGpsAbout).count()) > 0) fail(`${code} explains a note it does not show.`);
+  };
+  await withSession({ url: '/?route=10BO', gpsAlerts: 'fixtures' }, async ({ page }) => {
+    // Los dos sentidos: sin nombrarlos.
+    await surfaceWith(page, /Ninguna micro con GPS ahora, en ningún sentido\./, '10BO without GPS in both directions');
+    if ((await noGps(page).getAttribute('data-route-no-gps')) !== '0 1') fail('The 10BO note does not carry both directions.');
+    // De dónde sale va en «Sobre estos datos», no en la nota.
+    const fold = surface(page).first().locator('[data-about-data]').first();
+    const summary = fold.locator('summary');
+    await visible(summary.filter({ hasText: /alertas GPS de la app, cada 5 min/ }), '«Sobre estos datos» names the app GPS alerts');
+    await summary.click();
+    await visible(fold.locator(DATA.routeNoGpsAbout), 'where the note comes from, in «Sobre estos datos»');
+    // También en Recorrido.
+    await page.getByRole('tab', { name: UI.tabRoute }).click();
+    await visible(noGps(page), '10BO note in the Recorrido tab');
+    // Un solo sentido: lo nombra.
+    await goto(page, '/?route=24MF');
+    await surfaceWith(page, /24F a Candelaria: ninguna micro con GPS ahora\./, '24MF without GPS towards Candelaria');
+    if ((await noGps(page).getAttribute('data-route-no-gps')) !== '1') fail('The 24MF note does not carry its direction.');
+    // La app lo dijo en una parte de los paraderos (17M), la misma ronda anunció micros suyas con GPS (201, y la 201 AU va aparte) o la línea no opera a esta hora (421: de 06:00 a 07:50 y de 18:00 a 21:26).
+    await without(page, '17MC', 'the app said so in 16 of 89 stops');
+    await without(page, '201', 'the round announced its micros with GPS');
+    await without(page, '421', 'it does not run at 08:30');
+  });
+  // Sin una ronda reciente, nada.
+  await withSession({ url: '/' }, async ({ page }) => {
+    await without(page, '10BO', 'there is no recent round');
+  });
+});
+
+step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas lo dicen, se dibuja y el chip no lo cuenta como novedad', () =>
+  withSession({ url: '/?stop=gtfs-stop-39547', detours: 'repeating' }, async ({ page }) => {
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Serrano esq\. Chacabuco/, 'stop with a GPS detour that repeats');
+    await visible(
+      page.locator('[data-stop-detour] [data-gps-repeats]').filter({ hasText: 'Se repite: ayer, a la misma hora, las micros tampoco pasaban por aquí.' }),
+      'the stop sheet says the detour repeats',
+    );
+    // Esas micros igual no pasan: se dibuja como cualquier otro.
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops > 0, 'the stop sheet draws the detour that repeats');
+    // Los desvíos ya cargaron (la ficha los muestra): sin uno nuevo, no hay chip.
+    if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a GPS detour that repeats as news.');
+    await goto(page, '/?route=20VA');
+    await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite: ayer, a la misma hora/ }), 'the 20VA sheet says its detour repeats');
+    // La ficha de avisos lo tiene como vigente, con su resumen.
+    await goto(page, '/?panel=avisos');
+    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
+    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite: ayer pasó lo mismo a esta hora\./, 'summary of a GPS detour that repeats');
+  }),
+);
+
+step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen con su evidencia, el Horario no lo promete, se dibuja y no es un aviso del día', () =>
+  // San Martín esq. Serrano: la 401 y la 411 a Tomé van por otra calle (la medición de la noche del 9-12-2026, como si fueran dos días).
+  withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'bypassed' }, async ({ page }) => {
+    const notice = page.locator('[data-stop-bypass]');
+    await visible(notice.filter({ hasText: 'Estas líneas no pasan por aquí: van por otra calle.' }), 'stop whose lines go by another street');
+    await visible(
+      notice.filter({ hasText: 'El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.' }),
+      'the stop says how many micros and days',
+    );
+    // El Horario no promete una pasada de la 401 ni de la 411: van con las que no pasan, con el porqué una vez.
+    const group = page.locator('section[aria-label="Próximas pasadas según el horario"] [data-detoured-lines]');
+    await visible(group, 'lines that do not pass in the Horario');
+    const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
+    if (heading !== '2 líneas no pasan por aquí: van por otra calle.') fail(`Unexpected heading of the lines that go by another street: ${heading}`);
+    if ((await group.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the 401 and the 411 as rows that do not pass.');
+    // Se dibuja el recorrido oficial por donde no pasan, con sus 3 paraderos y sin calle (no se sabe por dónde van).
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3 && map.streets === 0, 'the stop sheet draws where they do not pass');
+    // No es un aviso del día: sin chip.
+    if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts the stops where the micros go by another street.');
+    // La fuente anuncia igual la 401 y la 411: su fila de las llegadas en vivo lo dice; la de la 11F, que sí pasa, no.
+    await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeGps, exact: true }).click();
+    const live = page.locator('section[aria-label="Llegadas en vivo"]');
+    await visible(live.locator('[data-detoured="bypass"]').filter({ hasText: 'va por otra calle' }).first(), 'live rows of the lines that go by another street');
+    if ((await live.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the live 401 and 411 rows to say they go by another street.');
+    if ((await live.locator('[data-realtime]:not([data-detoured])').count()) !== 1) fail('Expected the live 11F row without the label.');
+    // La ficha de la línea: por sentido, sus paraderos y la evidencia; se dibuja con esa ficha.
+    await goto(page, '/?route=401&dir=1');
+    await visible(
+      page.locator('[data-route-bypass="1"]').filter({ hasText: /^401 a [^:]+: va por otra calle y no pasa por 3 paraderos\./ }),
+      '401 sheet with the stops where it does not pass',
+    );
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3, 'the 401 sheet draws where it does not pass');
+    // Un paradero suelto (Diego Portales, siete líneas): la nota, sin «Ver en el mapa» (el mapa ya está ahí).
+    await goto(page, '/?stop=gtfs-stop-49281');
+    await visible(notice.filter({ hasText: 'El GPS vio 68 micros de estas líneas ir por otra calle en 2 días; 3 pasaron por aquí.' }), 'Diego Portales with seven lines');
+    if ((await notice.locator(DATA.detourShow).count()) > 0) fail('A single stop offers «Ver en el mapa».');
+  }),
+);
+
+step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta por tipo, la ficha de avisos, las de línea y paradero los dicen con sus datos y el mapa dibuja los tacos de lo que se mira', async () => {
+  await withSession({ url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
+    // Un aviso para los tacos y otro para las líneas que no pasan; ni la línea sin GPS ni los buses con acceso universal de la 201.
+    const chip = page.locator('[data-service-notice-chip]');
+    await visible(chip.filter({ hasText: /^2 avisos$/ }), 'notices chip with tacos and lines that do not pass');
+    if ((await chip.getAttribute('data-service-notice-chip')) !== '2') fail('The notices chip does not count one notice per kind.');
+    // Sin ficha y sin la capa de velocidad, el mapa no dibuja tacos.
+    await waitForTacoMap(page, (n) => n === 0, 'no tacos on the bare map');
+    await chip.click();
+    await surfaceWith(page, /2 tacos fuera de lo común\s*En 2 lugares\.\s*Desde las \d\d:\d\d\./, 'tacos row in the notices sheet');
+    await surfaceWith(page, /2 líneas no pasan\s*62M y 11Q\.\s*Hace 27 min o más\./, 'lines that do not pass in the notices sheet');
+    await waitForTacoMap(page, (n) => n === 2, 'both tacos on the map with the notices sheet');
+    await surface(page).first().locator('[data-service-notice="tacos"] summary').click();
+    await surfaceWith(
+      page,
+      /Entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\s*desde las \d\d:\d\d\s*815 m a 7 km\/h; lo común a esta hora, 19 km\/h\.\s*Lo muestran 5 de las 6 micros que pasaron\./,
+      'Paicaví taco with where, how fast, the usual and how many micros',
+    );
+    const zoom = await showDetourOnMap(page, surface(page).first().locator('[data-taco="39615>39618"]').locator(DATA.detourShow));
+    if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» of a taco left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
+    await surface(page).first().locator('[data-service-notice="no-pasa"] summary').click();
+    await visible(surface(page).first().locator('[data-no-pass]').filter({ hasText: /No pasa hace 38 min · suele pasar cada 9/ }), '62M row');
+    if ((await surface(page).first().locator('[data-no-pass]').count()) !== 2) fail('The notices sheet lists other lines than the 62M and the 11Q.');
+
+    // La ficha de la línea: el sentido que no pasa y el taco por donde pasa; de dónde sale, en «Sobre estos datos».
+    await goto(page, '/?route=11EQ');
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, '11EQ that does not pass');
+    await surfaceWith(page, /11Q a Los Bloques: taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\.\s*7 km\/h, lo común 19 · desde las \d\d:\d\d/, '11EQ taco');
+    await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
+    const fold = surface(page).first().locator('[data-about-data]').first();
+    await visible(fold.locator('summary').filter({ hasText: /GPS de las micros contra lo normal a esta hora, cada 5 min/ }), '«Sobre estos datos» names where the notes come from');
+    await fold.locator('summary').click();
+    await visible(fold.locator(DATA.routeAnomalyAbout), 'how the notes are worked out, in «Sobre estos datos»');
+    // La 24F no tiene ni taco ni sentido que no pase (la nota sin GPS es otra).
+    await goto(page, '/?route=24MF');
+    await surfaceWith(page, /24F a Candelaria: ninguna micro con GPS ahora\./, '24MF without GPS');
+    if ((await surface(page).first().locator(DATA.routeAnomaly).count()) > 0) fail('24MF shows a taco or a direction that does not pass.');
+
+    // Un paradero del medio del taco y uno de la 62M.
+    await goto(page, '/?stop=39617');
+    await surfaceWith(page, /Taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\./, 'stop inside the taco');
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, 'stop of the 11Q');
+    await waitForTacoMap(page, (n) => n === 1, 'the stop sheet draws its taco');
+    // Casi todas las líneas del paradero pasan por el taco: las primeras y «+N».
+    const stopTaco = surface(page).first().locator('[data-stop-taco]');
+    const badgeCount = await stopTaco.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (badgeCount !== 5 || (await stopTaco.locator('[data-line-badges-more]').count()) !== 1) {
+      fail(`The stop taco lists ${badgeCount} line badges instead of the first 5 and «+N».`);
+    }
+    await goto(page, '/?stop=49317');
+    await surfaceWith(page, /62M a San Vicente: no pasa hace 38 min · suele pasar cada 9\./, 'stop of a line that does not pass');
+
+    // Con la capa de velocidad, todos los tacos, y la leyenda dice qué son.
+    await goto(page, '/?velocidad=1');
+    await waitForTacoMap(page, (n) => n === 2, 'all tacos with the speeds layer');
+    // Prender una capa con clave abre la leyenda; si no, se abre.
+    const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
+    if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
+    await visible(page.locator('[data-legend-symbol="taco"]').filter({ hasText: 'Fuera de lo común' }), 'legend row for the tacos');
+  });
+  // La fuente sin GPS en la mayoría de las líneas: un aviso, con su nota en la ficha.
+  await withSession({ url: '/', anomalies: 'outage' }, async ({ page }) => {
+    const chip = page.locator('[data-service-notice-chip]').filter({ hasText: 'Sin GPS en la mayoría de las líneas' });
+    await visible(chip, 'notices chip with the source without GPS');
+    await chip.click();
+    await visible(page.locator(DATA.gpsOutage).filter({ hasText: /Sin GPS en la mayoría de las líneas\. En el mapa faltan micros y las llegadas van estimadas\./ }), 'outage note');
+  });
+  // Sin evaluación reciente, nada.
+  await withSession({ url: '/?route=11EQ' }, async ({ page }) => {
+    await surfaceWith(page, /hoy, /, '11EQ Info');
+    await wait(750);
+    if ((await surface(page).first().locator(DATA.routeAnomaly).count()) > 0) fail('A sheet shows a taco or a line that does not pass without a recent evaluation.');
+    if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip shows without anything to say.');
   });
 });
 
@@ -2231,7 +2605,7 @@ step('N7 "Operando ahora" de noche: foco, aviso, catálogo vacío y conteos', ()
     await visible(sidebar.getByRole('button', { name: 'Quitar filtro' }), 'sidebar empty catalog offers "Quitar filtro"');
     // «N en el mapa» las cuenta aunque no se dibujen, y apretado las lista (L1 incluida).
     const onMap = sidebar.locator('section[aria-label="En el mapa"]');
-    await visible(onMap.filter({ hasText: /fuera de horario: no se dibujan ahora/ }), '"En el mapa" says how many are out of service');
+    await visible(onMap.filter({ hasText: /\d+ fuera de horario\s*$/ }), '"En el mapa" says how many are out of service');
     await onMap.getByRole('button', { name: /^\d+ en el mapa$/ }).click();
     await visible(sidebar.getByRole('button', { name: /^L1\b/ }).first(), '"N en el mapa" lists the hidden lines');
     await chip.getByRole('button', { name: UI.remove }).click();
@@ -2431,8 +2805,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
     await visible(
-      planner.locator(DATA.plannerPass).getByText(/la salida de las \d\d:\d\d, según la lista del operador/),
-      '201 wait up to the departure from the operator list',
+      planner.locator(DATA.plannerPass).getByText(/la salida de las \d\d:\d\d/),
+      '201 wait up to its scheduled departure',
     );
     // Con horario no va «Próxima» desde ahora: puede irse antes de llegar al paradero.
     if ((await planner.locator(DATA.plannerNext).count()) > 0) fail('The 201 pass repeats «Próxima» next to its scheduled departure.');
@@ -2468,11 +2842,12 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
     for (const step of ['board', 'wait', 'ride', 'alight']) await visible(pass.locator(`[data-step="${step}"]`).first(), `pass step «${step}»`);
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
-    if (!passText.includes('según el GPS de esta línea a esta hora')) fail(`Pass lacks the source of the minutes: ${passText}`);
+    // De dónde salen los minutos lo dice «Sobre estos datos» (arriba), no cada paso.
+    if (/según el GPS|en promedio a esta hora|un día normal y uno lento/.test(passText)) fail(`Pass repeats where the minutes come from: ${passText}`);
     // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
     if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
     // Una línea sola «pasa cada», varias juntas en el mismo tramo «entre todas pasan cada».
-    if (!/pasan? cada ~\d+ min, en promedio a esta hora/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+    if (!/Espera ~\d+ min (entre todas pasan|pasa) cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
     // Y el enlace de «Sobre estos datos» abre el artículo que lo explica entero.
     await article.click();
     await waitForBody(page, /Lo que se camina[\s\S]*Con «Ahora»: lo que pasa hoy/, 'planner article from «Sobre estos datos»');
@@ -2486,15 +2861,15 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
     await goto(page, trip.url.replace(/&lineas=[^&]+/, ''));
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line without lines on the map');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line without lines on the map');
     if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
       fail('«Solo las del mapa» offered with no lines on the map.');
     }
     // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
     await goto(page, trip.url);
-    await visible(planner.getByText(/de A a B · en la única línea del mapa/), 'pool is the map line');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'pool is the map line');
     await planner.getByRole('button', { name: 'Buscar en todas' }).click();
-    await visible(planner.getByText(/de A a B · en todas las líneas/), 'pool is every line after «Buscar en todas»');
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Buscar en todas»');
     await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
   }),
 );
@@ -2523,10 +2898,10 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     if (!/[Ss]egún el tramo en la 30[24] \+ .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
-    // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador).
+    // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
     const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
     const walks = await pass.locator('[data-step="walk"]').allInnerTexts();
-    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /\d+ m por calles · \d+ min/.test(walk))) {
+    if (steps[1] !== 'walk' || steps.at(-2) !== 'walk' || walks.length < 2 || !walks.every((walk) => /^Camina (\d+ m|\d+,\d km)\s+\d+ min/.test(walk.trim()))) {
       fail(`The combination pass should say the walk by streets: ${steps.join(' ')} / ${walks.join(' | ')}`);
     }
   }),
@@ -2753,12 +3128,37 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
       await liveRow.locator('button').first().click();
       const passLive = planner.locator(DATA.plannerPassLive).first();
       await visible(passLive, 'the pass says the bus is announced live');
-      if (!/La 30Q pasa en \d+ min, en vivo/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      if (!/La 30Q pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
       // Con otra hora no hay nada en vivo.
       await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
       await visible(rows.first().getByText(/llegas \d\d:\d\d/), 'rows with a clock');
       if ((await planner.locator(DATA.plannerLive).count()) > 0) fail('«Salir a las» should not use live arrivals.');
+    },
+  ),
+);
+
+step('N21b planificador en vivo: con la medición del error de la app, los minutos de la micro anunciada se corrigen', () =>
+  withSession(
+    { url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989', travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures' },
+    async ({ page }) => {
+      const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+      const rows = planner.locator('[data-planner-journey]');
+      await visible(rows.first(), 'options from Plaza Perú to the north');
+      // La 30Q que la app anuncia a 4 min: a esa hora y plazo, en Arturo Prat la app es optimista (src/realtime/app-error.fixtures.ts).
+      const liveRow = rows.filter({ has: page.locator(DATA.plannerLive) }).first();
+      await visible(liveRow, 'an option waiting for the announced bus');
+      const label = await liveRow.locator(DATA.plannerLive).innerText();
+      const minutes = Number(/la 30Q pasa en (\d+) min/.exec(label)?.[1] ?? NaN);
+      if (!(minutes >= 6)) fail(`The announced 4 min were not corrected with the measured error: ${label}`);
+      await liveRow.locator('button').first().click();
+      const passLive = planner.locator(DATA.plannerPassLive).first();
+      await visible(passLive, 'the pass says the bus is announced live');
+      // El minuto puede cambiar entre la fila y el pase (se rehace cada minuto).
+      const inPass = Number(/La 30Q pasa en (\d+) min, en vivo/.exec((await passLive.textContent()) ?? '')?.[1] ?? NaN);
+      if (!(inPass >= minutes - 1 && inPass <= minutes)) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      const wait = passLive.locator('xpath=..');
+      if (!/suele errar ±1 min/.test(await wait.innerText())) fail(`The pass should give the corrected minutes' error: ${await wait.innerText()}`);
     },
   ),
 );
@@ -2802,11 +3202,11 @@ step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
       fail('Expected the sheet to peek while picking a point'),
     );
     await page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }).getByRole('button', { name: UI.cancel }).click();
-    // La bienvenida no vuelve tras el primer uso; "Cómo usar el mapa" la muestra.
+    // La bienvenida no vuelve tras el primer uso; "Cómo empezar" la muestra.
     await goto(page, '/');
     await wait(1_000);
     if (await page.getByRole('region', { name: UI.welcome }).count()) fail('Welcome card came back after first use.');
-    await page.getByRole('button', { name: 'Cómo usar el mapa' }).click();
+    await page.getByRole('button', { name: 'Cómo empezar' }).click();
     await visible(page.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card shown again from "?"');
   }),
 );
@@ -3207,10 +3607,10 @@ step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramo
     for (const level of [0, 1, 2, 3, 4, 'lone']) {
       await visible(page.locator(`[data-legend-symbol="speed-${level}"]`), `legend row speed-${level}`);
     }
-    // Los cinco tramos del fixture se decodificaron y dibujaron; la hora es la del cierre del ciclo, en Chile.
+    // La hora es la del cierre del ciclo, en Chile.
     await visible(
-      page.locator('[data-legend-speeds-note]').filter({ hasText: /^5 tramos en la última hora · medición de las 08:27$/ }),
-      'speeds note with five segments and the cycle time',
+      page.locator('[data-legend-speeds-note]').filter({ hasText: /^Medido a las 08:27$/ }),
+      'speeds note with the cycle time',
     );
     for (const path of ['/api/speed-segments', '/api/speeds']) {
       if (!session.speedQueries.includes(path)) fail(`Expected a request to ${path}`);
@@ -3395,15 +3795,25 @@ for (const [label, options, mobile] of [
       if (mobile) await control.getByRole('button', { name: UI.microsStatus }).click();
       const scope = page.getByRole('radiogroup', { name: UI.microsScope });
       await visible(scope, 'scope radiogroup');
-      await waitForBody(page, /En la calle suele haber menos micros\./, 'short program caveat with Mis líneas');
+      const count = control.locator('[data-micros-status][data-state="schedule"]');
+      await visible(count.filter({ hasText: /\d estimadas?/ }), 'estimate count with Mis líneas');
+      const estimates = async () => Number((await count.innerText()).replace(/\D/g, ''));
+      // La cuenta cambia con el alcance (lunes 08:30: toda la red pone varias veces las de mis líneas).
+      const until = async (test: (n: number) => boolean, label: string) => {
+        const deadline = Date.now() + 10_000;
+        while (!test(await estimates())) {
+          if (Date.now() > deadline) fail(`Timed out waiting for ${label}: "${await count.innerText()}".`);
+          await wait(100);
+        }
+      };
+      const mine = await estimates();
       const top = () => scope.evaluate((el) => el.getBoundingClientRect().top);
       const before = await top();
-      // Lunes 08:30: con toda la red el aviso pasa a la cifra del perímetro (tres líneas).
       await scope.getByRole('radio', { name: UI.scopeNetwork }).click();
-      await waitForBody(page, /inscritas en el perímetro/, 'perimeter caveat with Toda la red');
+      await until((n) => n > mine * 2, 'the estimate count of Toda la red');
       const all = await top();
       await scope.getByRole('radio', { name: UI.scopeMine }).click();
-      await waitForBody(page, /En la calle suele haber menos micros\./, 'short caveat back with Mis líneas');
+      await until((n) => n < mine * 2, 'the estimate count back with Mis líneas');
       const back = await top();
       if (all !== before || back !== before) {
         fail(`The scope selector moved: top ${before} → ${all} (Toda la red) → ${back} (Mis líneas).`);
@@ -3444,8 +3854,9 @@ step('G3 modo GPS con datos: conteos y estado por línea', () =>
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [
       ['401', 'no-gps', /sin GPS ahora/],
-      ['L1', 'untracked', /sin GPS \(la fuente no la sigue\)/],
-      ['302', 'untracked', /sin GPS \(la fuente no la sigue\)/],
+      // «sin GPS» a secas: no tiene y no es cosa de ahora.
+      ['L1', 'untracked', /sin GPS\s*$/],
+      ['302', 'untracked', /sin GPS\s*$/],
       ['421', 'unavailable', /no se pudo consultar/],
     ] as const) {
       await visible(
@@ -3465,7 +3876,7 @@ step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
     if (data.gps !== '0' || data.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(data)}`);
   });
   await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'unconfigured' }, async ({ page }) => {
-    await waitForBody(page, /El GPS en vivo no está activado en este servidor/, 'unconfigured GPS state');
+    await waitForBody(page, /GPS en vivo no disponible/, 'unconfigured GPS state');
   });
   // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
   await withSession({ url: '/?micros=gps&lineas=24MF', speeds: 'unconfigured' }, async ({ page }) => {
@@ -3476,23 +3887,26 @@ step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
   });
 });
 
-step('G5 veinte líneas en GPS: a lo más 16 sentidos y aviso de tope', () =>
-  withSession({ url: `/?micros=gps&lineas=${TWENTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
+step('G5 treinta líneas en GPS: se consultan todas, en llamadas de a lo más 45 sentidos', () =>
+  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
     await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
     const deadline = Date.now() + 10_000;
-    while (vehicleQueries.length === 0 && Date.now() < deadline) await wait(200);
-    if (vehicleQueries.length === 0) fail('No /api/route-vehicles request in GPS mode.');
+    while (new Set(vehicleQueries.flat()).size < 60 && Date.now() < deadline) await wait(200);
+    const asked = new Set(vehicleQueries.flat());
+    if (asked.size < 60) fail(`Asked ${asked.size} of 60 pairs for 30 lines.`);
     const widest = Math.max(...vehicleQueries.map((q) => q.length));
-    if (widest > 16) fail(`Requested ${widest} pairs in one URL (max 16).`);
+    if (widest > 45) fail(`Requested ${widest} pairs in one URL (max 45).`);
     await openGpsDetail(page);
-    await visible(page.locator(DATA.gpsStatus).getByText(/Solo se consultan las primeras \d+ líneas/), 'omitted lines row');
+    const rows = page.locator(`${DATA.gpsStatus} [data-gps-line]`);
+    if ((await rows.count()) !== 30) fail(`GPS detail lists ${await rows.count()} lines, expected 30.`);
+    if ((await page.getByText(/sin consultar|tope de \d+ sentidos/).count()) > 0) fail('A line is still left out by a cap.');
   }),
 );
 
-step('G5b tope de 16 sentidos sin micros: el estado dice que hay líneas sin consultar', () =>
-  withSession({ url: `/?micros=gps&lineas=${TWENTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
-    await waitForBody(page, /Ninguna de las \d+ líneas consultadas transmite GPS ahora/, 'empty state names the queried lines');
-    await visible(page.locator('[data-gps-omitted-summary]').filter({ hasText: /Se consultan \d+ de 20 líneas/ }), 'omitted summary');
+step('G5b treinta líneas sin micros: el estado dice que ninguna transmite, sin líneas sin consultar', () =>
+  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
+    await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty state');
+    if ((await page.getByText(/sin consultar|tope de \d+ sentidos/).count()) > 0) fail('A line is still left out by a cap.');
   }),
 );
 
@@ -3501,7 +3915,7 @@ step('G4b móvil con una ficha abierta: el GPS que falta se dice igual', async (
     await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: '401: sin GPS ahora' }), 'compact 401 notice');
   });
   await withSession({ mobile: true, url: '/?micros=gps&route=24MF', vehicles: 'unconfigured' }, async ({ page }) => {
-    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: /no está activado/ }), 'compact unconfigured notice');
+    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: 'GPS en vivo no disponible' }), 'compact unconfigured notice');
   });
 });
 
@@ -3610,12 +4024,8 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
     await wait(500);
     const after = (await meta.textContent())?.trim() ?? '';
     if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
-    await visible(
-      control.locator('[data-micros-nearby]').filter({ hasText: 'Además, las que vienen a los paraderos cerca de ti (destacadas)' }),
-      'status line names the nearby micros without a figure',
-    );
-    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ');
-    if (!status.startsWith(before)) fail(`The status line "${status}" does not lead with "${before}".`);
+    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ').trim();
+    if (status !== before) fail(`The status line "${status}" is not the count "${before}".`);
     // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
     // simulan y, si no vienen, no se dibujan (el canvas publica al dibujar, con el reloj andando).
     const shown = Number(before.replace(/\D/g, ''));
@@ -3629,7 +4039,6 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
     await control.getByRole('radio', { name: UI.scopeNetwork }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
     await waitForCanvas(page, (d) => d.coming != null && d.hidden === '0', 'no micro hidden with "Toda la red" and "Cerca de ti"');
-    if ((await control.locator('[data-micros-nearby]').count()) > 0) fail('"Toda la red" still adds the nearby line.');
   }),
 );
 
@@ -3693,7 +4102,7 @@ step('C2 Tarjeta BusApp: saldo con la consulta activada, recordar y olvidar', ()
     await page.getByRole('button', { name: UI.useCard }).click();
     await page.getByRole('button', { name: UI.checkBalance }).click();
     await visible(page.locator('[data-busapp-balance="ok"]', { hasText: '$3.420' }), 'balance from the fixture');
-    await visible(page.getByText('5 pasajes de adulto ($580)'), 'trips for the balance');
+    await visible(page.getByText('5 pasajes de adulto · $580'), 'trips for the balance');
     if (cardBalanceBodies.length !== 1 || JSON.parse(cardBalanceBodies[0]).cardNumber !== TEST_CARD) {
       fail(`Unexpected balance requests: ${cardBalanceBodies.join(' | ')}`);
     }
@@ -3857,7 +4266,7 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
     await visible(
-      page.locator(`[data-legend-symbol="future-${FUTURE_PROJECT.mode}"]`).filter({ hasText: 'Tramo futuro (proyecto)' }),
+      page.locator(`[data-legend-symbol="future-${FUTURE_PROJECT.mode}"]`).filter({ hasText: 'Tramo futuro' }),
       'legend row for the future layer',
     );
     if (geometryRequests.length === 0) fail('The future projects geometry never loaded with the layer on.');
@@ -4739,9 +5148,28 @@ function smallTargets(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Espera a que terminen las animaciones de entrada en curso: lo que abre con
+ * zoom mide menos mientras crece (el campo del buscador, 41,8 px y recién al
+ * final 44). Las que no terminan nunca, como un indicador que gira, no se
+ * esperan, y ninguna más de 2 s.
+ */
+function animationsDone(page: Page): Promise<void> {
+  return page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.playState === 'running' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    await Promise.race([
+      Promise.all(running.map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  });
+}
+
 step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (barra, buscador, fichas, planificador y capas)', async () => {
   const found: string[] = [];
   const check = async (page: Page, where: string) => {
+    await animationsDone(page);
     for (const target of await smallTargets(page)) found.push(`${where}: ${target}`);
   };
   await withSession({ mobile: true, url: '/' }, async ({ page }) => {
@@ -4897,7 +5325,15 @@ step('U9 herramientas y barra: a la vista solo el planificador y la tarjeta, el 
     if (focused !== 'En el mapa') fail(`Unchecking a drawn line left focus on ${focused}.`);
     await onMap.getByRole('button', { name: 'Quitar todo' }).click();
     await waitForUrl(page, (u) => !u.searchParams.has('lineas'), '«Quitar todo» drops lineas=');
-    await visible(onMap.filter({ hasText: 'Ninguna línea en el mapa' }), 'empty «En el mapa» hint');
+    // Sin líneas no queda renglón ni una nota que explique la casilla; el foco pasa a la lista
+    // (no cae en <body> ni va al buscador, que en el teléfono abriría el teclado).
+    await onMap.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => fail('The empty «En el mapa» section is still showing.'));
+    if (/Ninguna línea|Marca la casilla/.test(await sidebar.innerText())) fail('The sidebar still explains the checkboxes with no lines on the map.');
+    const afterClear = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el?.closest('aside') && el.tagName !== 'INPUT' ? 'list' : (el?.tagName ?? 'none');
+    });
+    if (afterClear !== 'list') fail(`«Quitar todo» left focus on ${afterClear}.`);
   });
   // En el teléfono la columna deja libre la ficha: solo el planificador; la tarjeta, primera del menú.
   await withSession({ mobile: true, url: '/' }, async ({ page }) => {
@@ -5087,27 +5523,19 @@ step('U6 ficha de lugar: primero los paraderos cerca y después los recorridos; 
   });
 });
 
-step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descargar datos; teclas del buscador con nombre', async () => {
+step('U5 recorridos contados igual en Calidad de datos y Descargar datos; la bienvenida, sin cifras ni instrucciones; teclas del buscador con nombre', async () => {
   const counts: string[] = [];
   const countIn = async (scope: Locator, label: string) => {
     await visible(scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first(), `route count in ${label}`);
     counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
   };
-  await withSession({ welcome: true }, async ({ page }) => {
-    // Mientras llega el chunk de las micros solo están las del Biotrén: la bienvenida no dice «0 de micro».
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(/gtfs-bus-routes\.generated/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
+  await withSession({ welcome: true, url: '/' }, async ({ page }) => {
+    // La bienvenida dice qué es el visor en un renglón y ofrece dos formas de empezar: nada más.
     const welcome = page.getByRole('region', { name: UI.welcome });
-    await visible(welcome.getByText('Recorridos', { exact: true }), 'route count in the welcome card while the micro routes load');
-    const early = (await welcome.innerText()).replace(/\s+/g, ' ');
-    release();
-    if (/de micro/.test(early)) fail(`Before the micro routes load the welcome card reads: ${early}`);
-    await countIn(welcome, 'welcome');
+    await visible(welcome.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card');
+    const text = (await welcome.innerText()).replace(/\s+/g, ' ');
+    if (/\d|Toca |Arriba |Atrás /.test(text.replace(/Ctrl K|⌘ K/, ''))) fail(`The welcome card explains the interface or gives figures: ${text}`);
+    if ((await welcome.getByRole('button').count()) !== 3) fail('The welcome card should have its two actions and the close button.');
     await page.getByRole('button', { name: UI.search, exact: true }).click();
     const hints = page.locator('[data-key-hint]');
     await visible(hints.first(), 'palette key hints');
@@ -5132,7 +5560,7 @@ step('U5 recorridos contados igual en la bienvenida, Calidad de datos y Descarga
   });
   await withSession({ url: '/?panel=exportar' }, async ({ page }) => countIn(surface(page), 'Descargar datos'));
   const numbers = new Set(counts.map((c) => c.split(': ')[1]));
-  if (numbers.size !== 1 || counts.length !== 3) fail(`Route counts differ: ${counts.join(' · ')}.`);
+  if (numbers.size !== 1 || counts.length !== 2) fail(`Route counts differ: ${counts.join(' · ')}.`);
 });
 
 // ── Corrida ─────────────────────────────────────────────────────────────────
@@ -5152,7 +5580,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D5, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D10, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

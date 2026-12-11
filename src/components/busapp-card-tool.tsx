@@ -34,6 +34,7 @@ import {
 } from '@/lib/busapp-card';
 import { formatClp, URBAN_FARES, type FareKind } from '@/lib/fares';
 import { cn } from '@/lib/utils';
+import { wikiUrl } from '@/wiki/map-links';
 import { Pictogram } from '@/components/brand/pictogram';
 
 const QUICK_AMOUNTS = [1_000, 2_000, 3_000, 5_000, 10_000];
@@ -199,24 +200,23 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
               <ExternalLink className="size-3.5" aria-hidden />
             </a>
             <p className="text-nota leading-snug text-muted-foreground">
-              Se abre el sitio oficial con tu número ya escrito: muestra el saldo, eliges el monto ({formatClp(RULES.min)} a{' '}
-              {formatClp(RULES.max)}) y pagas con transferencia desde tu banco. El visor no ve el pago.
+              Recargas de {formatClp(RULES.min)} a {formatClp(RULES.max)}, con transferencia bancaria.
             </p>
           </div>
         )}
+        {/* Sin escribir el número aquí: la consulta del sitio oficial. Fuera de un párrafo, con su zona de toque. */}
         {!card && (
-          <p className="mt-2 text-nota text-muted-foreground">
-            ¿Prefieres no escribirlo aquí?{' '}
+          <div className="mt-1">
             <a href={BUSAPP_BALANCE_PAGE} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
               Consultar saldo en mibusapp.cl
               <ExternalLink className="size-3" aria-hidden />
             </a>
-          </p>
+          </div>
         )}
       </section>
 
       <section>
-        <SectionLabel>¿Cuánto te alcanza?</SectionLabel>
+        <SectionLabel>Pasajes por carga</SectionLabel>
         <SegmentedControl
           label="Tarifa"
           variant="radio"
@@ -247,8 +247,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
           </tbody>
         </table>
         <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
-          Tarifa urbana. Cada micro se paga aparte (no hay transbordo) y hacia Tomé o Dichato el pasaje cuesta más. Saldo
-          máximo en la tarjeta: {formatClp(RULES.maxBalance)}.
+          Tarifa urbana, sin transbordo entre micros. Saldo máximo en la tarjeta: {formatClp(RULES.maxBalance)}.
         </p>
       </section>
 
@@ -266,7 +265,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
       <section>
         <SectionLabel>App BusApp</SectionLabel>
-        <p className="leading-snug">Paga con QR desde el celular y revisa tus movimientos con tu cuenta.</p>
+        <p className="leading-snug">Pago con QR desde el celular y movimientos de la cuenta.</p>
         <div className="mt-1 flex gap-4">
           <a href={BUSAPP_APP_LINKS.android} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
             Android
@@ -279,13 +278,15 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
         </div>
       </section>
 
-      <Notice icon={<ShieldCheck />}>
-        Tu número queda en esta pestaña{remembered ? ' y en este equipo, porque pediste recordarlo' : ''}: no va a la URL, al
-        historial ni a un servidor del visor
-        {canLookup
-          ? ', salvo al tocar "Consultar saldo": pasa una vez por el visor hacia mibusapp.cl, sin guardarse ni registrarse'
-          : ''}
-        . Los enlaces a mibusapp.cl lo llevan en el enlace, como su propio botón "Recargar esta tarjeta".
+      {/* Dónde queda el número y hacia dónde sale; el detalle, en el artículo de privacidad. */}
+      <Notice icon={<ShieldCheck />} data-busapp-privacy>
+        <p>
+          El número queda en esta pestaña{remembered ? ' y en este equipo' : ''}. Sale solo hacia mibusapp.cl, al abrir sus
+          enlaces{canLookup ? ' o consultar el saldo' : ''}.{' '}
+          <a href={wikiUrl('privacidad')} className="underline underline-offset-2 hover:text-foreground">
+            Privacidad
+          </a>
+        </p>
       </Notice>
     </div>
   );
@@ -337,15 +338,10 @@ function CardForm({
         className={cn('font-mono uppercase', invalid && 'border-[color:hsl(var(--destructive-text))]')}
       />
       <p id={hintId} className={cn('text-nota leading-snug', invalid ? 'text-destructive' : 'text-muted-foreground')}>
-        {invalid
-          ? 'Escribe el número impreso en el frente: letras y números, de 6 a 20.'
-          : 'Está impreso en el frente de la tarjeta (letras y números).'}
+        {invalid ? 'Número no válido: lleva de 6 a 20 letras y números.' : 'Impreso en el frente de la tarjeta.'}
       </p>
       <label className="flex min-h-10 items-center justify-between gap-3 md:min-h-8">
-        <span>
-          Recordar en este equipo
-          <span className="block text-nota text-muted-foreground">Si no, se olvida al cerrar la pestaña.</span>
-        </span>
+        <span>Recordar en este equipo</span>
         <Switch checked={remember} onCheckedChange={setRemember} aria-label="Recordar en este equipo" />
       </label>
       <div className="flex gap-2">
@@ -381,7 +377,7 @@ function BalanceBlock({
             <div className="text-nota text-muted-foreground">Saldo a las {timeLabel(lookup.at)}</div>
             <div className="text-titulo font-semibold tabular-nums">{formatClp(lookup.balance)}</div>
             <div className="text-nota text-muted-foreground">
-              {tripsFor(lookup.balance, fareAmount)} pasajes de {fareLabel.toLowerCase()} ({formatClp(fareAmount)})
+              {tripsFor(lookup.balance, fareAmount)} pasajes de {fareLabel.toLowerCase()} · {formatClp(fareAmount)}
             </div>
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onLookup}>

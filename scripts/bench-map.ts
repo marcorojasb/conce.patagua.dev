@@ -12,6 +12,9 @@
 // salen más altos que en un equipo con GPU. Sirve para comparar ramas en la
 // misma máquina y para el tope de `--assert` (ver THRESHOLDS), no como medida
 // de lo que ve un usuario.
+// Por lo mismo, las capas de área (cobertura, áreas verdes) se miden aquí en
+// su respaldo de imagen y canvas: con WebGL por software el visor no las
+// dibuja dentro del mapa base (src/components/map/basemap-layer.tsx).
 //
 // Nunca consulta la fuente en vivo: preview arranca sin TRANSAPP_PHONE_ID en el
 // entorno, /api/** se responde con datos de ejemplo (micros GPS sintéticas sobre
@@ -417,13 +420,25 @@ async function runScenario(
         return r.fulfill({ status: 200, contentType: 'application/json', body });
       }
       if (pathname === '/api/detours') {
-        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"sections":[],"detours":[]}' });
       }
       if (pathname === '/api/fleet') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });
       }
       if (pathname === '/api/travel-times') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"dayType":0,"bands":[[0,24]],"directions":{}}' });
+      }
+      if (pathname === '/api/gps-alerts') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"answered":0,"lines":[]}' });
+      }
+      if (pathname === '/api/anomalies') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"outage":false,"tacos":[],"lines":[]}' });
+      }
+      if (pathname === '/api/bypassed-stops') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
+      }
+      if (pathname === '/api/app-error') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"bands":[],"hours":[],"bias":[],"typical":[],"p90":[],"n":[],"lines":[],"stops":{}}' });
       }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });

@@ -42,7 +42,10 @@ import { centerOnPoint, coveredByRail, coveredBySurface } from '@/components/map
 import { attachKeepInView, revealOpenGlobe, type KeepInView } from '@/components/map/keep-in-view';
 import { isRequestedVehicle, subscribeVehicleFocus } from '@/realtime/vehicle-focus';
 import { MyLocationLayer } from '@/components/map/my-location-layer';
+import { tacoView } from '@/lib/anomalies';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
+import { AnomalyLayer } from '@/components/map/anomaly-layer';
+import { DetourLayer } from '@/components/map/detour-layer';
 import { JourneyLayer } from '@/components/map/journey-layer';
 import { setMapViewport } from '@/lib/map-viewport';
 import { selectionKey } from '@/lib/view-state';
@@ -386,6 +389,7 @@ function MapContent(props: ConceMapProps) {
     surfaceOpen,
     nearby,
     approach,
+    detourView,
   } = props;
   const actions = useRef<MapActions>({ pick, onPick: props.onPick, onSelect: props.onSelect });
   useLayoutEffect(() => {
@@ -395,6 +399,8 @@ function MapContent(props: ConceMapProps) {
     () => ({ a: planner.a, b: planner.b, midpoint: planner.midpoint }),
     [planner.a, planner.b, planner.midpoint],
   );
+  // Los tacos fuera de lo común: con la capa de velocidad, todos; si no, los de lo que se mira.
+  const tacoMapView = useMemo(() => tacoView(detourView, layers.speeds), [detourView, layers.speeds]);
   const selectedStopId = selection?.kind === 'stop' ? selection.id : null;
   const selectedCorridorId = selection?.kind === 'corridor' ? selection.id : null;
   const selectedProjectId = selection?.kind === 'project' ? selection.id : null;
@@ -452,6 +458,8 @@ function MapContent(props: ConceMapProps) {
         loadStatus={layerLoad.recharge}
         actions={actions}
       />
+      <AnomalyLayer view={tacoMapView} theme={theme} />
+      <DetourLayer view={detourView} theme={theme} />
       <JourneyLayer journey={planner.journey} walkPaths={planner.walkPaths} a={planner.a} b={planner.b} theme={theme} />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
@@ -495,9 +503,10 @@ export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
       renderer={renderer}
       style={MAP_BOX}
     >
-      <BasemapLayer theme={props.theme} traffic={props.layers.traffic} />
+      <BasemapLayer theme={props.theme} traffic={props.layers.traffic}>
+        <MapContent {...props} />
+      </BasemapLayer>
       <ZoomControl position="bottomright" zoomInTitle="Acercar el mapa" zoomOutTitle="Alejar el mapa" />
-      <MapContent {...props} />
     </MapContainer>
   );
 });

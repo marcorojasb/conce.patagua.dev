@@ -28,7 +28,8 @@ import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
 import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
-import { StopDetourNotice } from '@/components/service-notice';
+import { StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
+import { StopAnomalyNotice } from '@/components/anomaly-notice';
 import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { AIRPORT } from '@/data/airport';
@@ -107,6 +108,8 @@ export function StopDetailSheet({
   // Un reloj para toda la ficha: las pasadas programadas y la hora de la tira
   // siguen a la hora mientras está abierta.
   const now = useClock(SHEET_CLOCK_MS);
+  // Las líneas que no pasan por aquí (aviso, desvío del GPS u otra calle): la fuente en vivo puede anunciarlas igual.
+  const detoured = useStopDetouredDirections(stop.id, routes, now);
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
   // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
@@ -188,6 +191,7 @@ export function StopDetailSheet({
       <AccessibilityBadges stop={stop} />
 
       <StopDetourNotice stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
+      <StopAnomalyNotice stopId={stop.id} onSelectRoute={onSelectRoute} />
 
       {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
@@ -210,14 +214,14 @@ export function StopDetailSheet({
             <ScheduleView {...scheduleProps} />
           </TabsContent>
           <TabsContent value="gps">
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
           </TabsContent>
         </Tabs>
       ) : (
         <>
           {/* Paradero con solo líneas que la fuente no sigue (302/304): en GPS, el aviso y luego el horario. */}
           {liveStopCode(stop.id) && view === 'gps' && (
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
           )}
           <ScheduleView {...scheduleProps} />
         </>
@@ -243,9 +247,7 @@ export function StopDetailSheet({
           )}
           <div className="flex flex-wrap items-center gap-1.5 text-detalle">
             {wikidata.openedYear && (
-              <Badge variant="secondary" className="font-mono">
-                Inaugurada {wikidata.openedYear}
-              </Badge>
+              <Badge variant="secondary">Inaugurada {wikidata.openedYear}</Badge>
             )}
             {wikidata.wikipediaEs && (
               <a
@@ -261,9 +263,6 @@ export function StopDetailSheet({
         </section>
       )}
 
-      <p className="font-mono text-nota text-muted-foreground">
-        Ubicación {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}
-      </p>
       {shareCard && (
         <Suspense fallback={null}>
           <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
@@ -296,12 +295,7 @@ function ScheduleView({ stopId, onSelectRoute, routes, hasRoutes, windows, now, 
       {hasRoutes ? (
         <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} />
       ) : (
-        <Notice icon={<Info />}>
-          Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
-          de paraderos (GTFS), pero no en los viajes que usamos para dibujar los recorridos, así
-          que no podemos decir qué líneas se detienen aquí ni a qué hora. Igual puedes salir desde
-          aquí o llegar hasta aquí con el planificador.
-        </Notice>
+        <Notice icon={<Info />}>Sin recorridos asociados a este paradero.</Notice>
       )}
       <FrequencyBlock
         stopId={stopId}
@@ -544,25 +538,17 @@ function FrequencyBlock({
     return (
       <section aria-label="Programa por hora">
         {label}
-        <Notice>
-          Sin frecuencia por hora: los recorridos de este paradero no traen horario.
-        </Notice>
+        <Notice>Sin horario publicado.</Notice>
       </section>
     );
   }
 
-  const lines = listed.join(' y la ');
   return (
     <section aria-label="Programa por hora">
       {label}
       <p className="mb-1 text-cuerpo tabular-nums">{scheduledHoursSentence(daySlice)}</p>
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
-      {listed.length > 0 && !fromSources && (
-        <p className="mt-2 text-nota leading-snug text-muted-foreground">
-          Hoy la {lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.
-        </p>
-      )}
     </section>
   );
 }

@@ -37,6 +37,10 @@ export interface MapThemeColors {
   sample: string;
   /** Ciclovías: 6,63:1 y 6,22:1 contra la tierra. */
   cycleway: string;
+  /** Áreas verdes: parques, plazas y jardines. */
+  park: string;
+  /** Áreas verdes: bosques y reservas, más suave (son grandes y no son un destino del día a día). */
+  woodland: string;
 }
 
 export const MAP_THEME: Record<Theme, MapThemeColors> = {
@@ -55,6 +59,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#09090b',
     sample: '#52525b',
     cycleway: '#57534e',
+    park: '#a9d4a3',
+    woodland: '#c9dfc3',
   },
   dark: {
     land: '#474749',
@@ -71,6 +77,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#fafafa',
     sample: '#a1a1aa',
     cycleway: '#d6d3d1',
+    park: '#4f7f5b',
+    woodland: '#465c4c',
   },
 };
 
@@ -133,6 +141,27 @@ export const CORRIDOR_LINE = { weight: 3.5, selectedWeight: 5, dash: '7 6' } as 
 
 /** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
 export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
+
+/**
+ * Un desvío (detour-layer.tsx, la leyenda y el manual): el tramo por donde no
+ * pasan, guiones `muted` sobre un borde ancho que tapa la línea (6 px
+ * enfocada); por dónde van, `stale` (el ámbar de los avisos); los paraderos
+ * saltados, discos `muted` llenos (los de la capa Paraderos y los de las
+ * líneas son anillos), y las dos puntas, discos `stale`.
+ */
+export const DETOUR_STYLE = {
+  skipped: { casing: 10, weight: 4, dash: '5 7' },
+  street: { casing: 9, weight: 5 },
+  stop: { radius: 4.5, weight: 2 },
+  end: { radius: 5, weight: 2 },
+} as const;
+
+/**
+ * Un taco fuera de lo común (anomaly-layer.tsx y la leyenda): el trecho en el
+ * paso más oscuro de SEVERITY_COLOR, del ancho de una línea enfocada, sobre un
+ * borde que lo separa de ella y de la capa de velocidad de debajo.
+ */
+export const TACO_STYLE = { casing: 10, weight: 6 } as const;
 
 export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
   return FUTURE_PROJECT_COLOR[theme][mode];

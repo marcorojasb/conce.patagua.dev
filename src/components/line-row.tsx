@@ -35,11 +35,17 @@ export interface LineArrival {
   label?: string;
   /**
    * Los minutos no son de la fuente: los estima el visor con el GPS de la
-   * micro y la velocidad medida (una micro que la lista de la fuente no trae,
-   * src/realtime/stop-gps.ts). Van con «~», sin el verde, aunque la posición
-   * sea GPS; sin minutos, `label` es su distancia por el recorrido.
+   * micro y la velocidad medida («Minutos con el GPS», live-arrivals.ts). Son
+   * minutos en vivo, en verde como los de la fuente; sin minutos, `label` es
+   * su distancia por el recorrido.
    */
   byVisor?: boolean;
+  /**
+   * Los minutos de la fuente corregidos con lo que mide el recolector
+   * («Minutos de la app corregidos», live-arrivals.ts): se ven como los de la
+   * fuente; solo cambian el título y lo que se lee.
+   */
+  corrected?: boolean;
 }
 
 /**
@@ -88,28 +94,31 @@ export function LineLabel({
   );
 }
 
-const BY_VISOR_TITLE = 'Estimada por el visor con el GPS de la micro y la velocidad medida';
+const BY_VISOR_TITLE = 'En vivo: la estima el visor con el GPS de la micro y la velocidad medida en la última hora';
+const CORRECTED_TITLE = 'En vivo: la hora de la app, corregida con lo que suele errar a esta hora, en esta línea y en este paradero';
 
 /**
- * Minutos de una llegada, alineados a la derecha. En vivo van en verde; sin
- * GPS o estimados por el visor, con «~» delante: la diferencia no queda solo
- * en el color.
+ * Minutos de una llegada, alineados a la derecha. En vivo (con el GPS de la
+ * micro, los estime la fuente o el visor) van en verde; sin GPS, con «~»
+ * delante: la diferencia no queda solo en el color.
  */
-export function ArrivalTime({ minutes, live, stale, label, byVisor, className }: LineArrival & { className?: string }) {
-  const green = live && !stale && label == null && !byVisor;
-  const estimate = (!live || byVisor) && label == null;
+export function ArrivalTime({ minutes, live, stale, label, byVisor, corrected, className }: LineArrival & { className?: string }) {
+  const green = live && !stale && label == null;
+  const estimate = !live && label == null;
   const title =
     label != null
       ? byVisor
         ? 'Distancia por el recorrido según su GPS: sin velocidad medida para estimar los minutos'
         : 'Espera en la cabecera'
-      : byVisor
-        ? BY_VISOR_TITLE
-        : live
-          ? stale
-            ? 'Con GPS, dato viejo'
-            : 'En vivo, con GPS'
-          : 'Estimada por la fuente, sin GPS';
+      : live
+        ? stale
+          ? 'Con GPS, dato viejo'
+          : byVisor
+            ? BY_VISOR_TITLE
+            : corrected
+              ? CORRECTED_TITLE
+              : 'En vivo, con GPS'
+        : 'Estimada por la app, sin GPS';
   return (
     <span
       className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}
@@ -120,7 +129,15 @@ export function ArrivalTime({ minutes, live, stale, label, byVisor, className }:
       {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
       {label == null && (
         <span className="sr-only">
-          {byVisor ? ', estimada por el visor con el GPS' : live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}
+          {live
+            ? stale
+              ? ', dato viejo'
+              : byVisor
+                ? ', en vivo, según su GPS'
+                : corrected
+                  ? ', en vivo, la de la app corregida'
+                  : ', en vivo'
+            : ', estimada sin GPS'}
         </span>
       )}
       {label != null && byVisor && <span className="sr-only"> por el recorrido, según su GPS</span>}

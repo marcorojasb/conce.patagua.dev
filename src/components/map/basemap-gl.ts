@@ -26,11 +26,13 @@
 // de tema es un setStyle que MapLibre aplica por diferencia, sin volver a
 // pedir el mapa base. Sus teselas se vuelven a pedir cada TRAFFIC_REFRESH_MS
 // solo si la pestaña se ve; MapLibre deja las viejas hasta que llegan.
+// Distancia al paradero y Áreas verdes entran igual: sus zonas son una fuente más del estilo.
 
 import L from 'leaflet';
 import { Map as GlMap, setWorkerUrl, type VectorTileSource } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { basemapStyle, TRAFFIC_SOURCE } from '@/lib/basemap-style';
+import type { FeatureCollection } from 'geojson';
+import { basemapStyle, COVERAGE_SOURCE, GREENSPACE_SOURCE, TRAFFIC_SOURCE, type BasemapCoverage } from '@/lib/basemap-style';
 import { trafficTilesUrl } from '@/lib/traffic-tiles';
 import type { Theme } from '@/types/transport';
 
@@ -58,6 +60,10 @@ interface MapInternals {
 export interface Basemap {
   setTheme: (theme: Theme) => void;
   setTraffic: (on: boolean) => void;
+  /** Distancia al paradero: sus zonas, o null con la capa apagada. */
+  setCoverage: (coverage: BasemapCoverage | null) => void;
+  /** Áreas verdes: sus polígonos, o null con la capa apagada. */
+  setGreenspace: (areas: FeatureCollection | null) => void;
   remove: () => void;
 }
 
@@ -70,6 +76,8 @@ class BasemapGlLayer extends L.Layer {
   /** Plantilla de URL de las teselas de tráfico; null con la capa apagada. */
   private trafficTiles: string | null;
   private trafficTimer = 0;
+  private coverage: BasemapCoverage | null = null;
+  private greenspace: FeatureCollection | null = null;
   private container: HTMLDivElement | null = null;
   private gl: GlMap | null = null;
   /** Esquina superior izquierda del contenedor, en píxeles de mundo al zoom del último dibujo. */
@@ -161,8 +169,28 @@ class BasemapGlLayer extends L.Layer {
     this.gl?.setStyle(this.style());
   }
 
+  setCoverage(coverage: BasemapCoverage | null): void {
+    const before = this.coverage;
+    if (before?.zones === coverage?.zones && before?.fromLevel === coverage?.fromLevel) return;
+    this.coverage = coverage;
+    this.restyleAreas();
+  }
+
+  setGreenspace(areas: FeatureCollection | null): void {
+    if (this.greenspace === areas) return;
+    this.greenspace = areas;
+    this.restyleAreas();
+  }
+
+  /** Aplica el estilo y deja dicho en el contenedor qué capas de área lleva (lo leen los smokes). */
+  private restyleAreas(): void {
+    this.gl?.setStyle(this.style());
+    const areas = [this.coverage && COVERAGE_SOURCE, this.greenspace && GREENSPACE_SOURCE].filter(Boolean).join(' ');
+    this.container?.setAttribute('data-area-layers', areas);
+  }
+
   private style() {
-    return basemapStyle(this.theme, this.trafficTiles);
+    return basemapStyle(this.theme, this.trafficTiles, this.coverage, this.greenspace);
   }
 
   /** Renueva las teselas de tráfico si cambió el período y la pestaña se ve. */
@@ -260,6 +288,12 @@ export function addBasemap(map: L.Map, theme: Theme, traffic: boolean): Basemap 
     },
     setTraffic(on) {
       layer.setTraffic(on);
+    },
+    setCoverage(coverage) {
+      layer.setCoverage(coverage);
+    },
+    setGreenspace(areas) {
+      layer.setGreenspace(areas);
     },
     remove() {
       map.removeLayer(layer);

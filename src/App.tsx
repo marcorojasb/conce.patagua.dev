@@ -17,10 +17,7 @@ import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
 import { ServiceNoticeChip } from '@/components/service-notice';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
-import { POIS } from '@/data/pois.generated';
-import { TERMINALS } from '@/data/terminals.generated';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
@@ -29,6 +26,7 @@ import { LG_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
+import type { DetourView } from '@/lib/detour-map';
 import {
   LINES_CATALOG,
   findStop,
@@ -58,7 +56,6 @@ import type {
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
-const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -114,6 +111,18 @@ export default function App() {
     return null;
   }, [shownSelection, networkIds, routesVersion]);
   const surfaceOpen = !!panel || !!shownSelection;
+  // Los desvíos se dibujan en el mapa mientras se mira su ficha: con la de
+  // avisos, todos; con la de una línea o un paradero, los suyos.
+  const detourRouteId = shownSelection?.kind === 'route' ? shownSelection.id : null;
+  const detourDir = shownSelection?.kind === 'route' ? shownSelection.dir : null;
+  const detourStopId = shownSelection?.kind === 'stop' ? shownSelection.id : null;
+  const detourView = useMemo<DetourView | null>(() => {
+    if (panel === 'notices') return { kind: 'all' };
+    if (panel) return null;
+    if (detourRouteId) return { kind: 'route', routeId: detourRouteId, directionId: detourDir };
+    if (detourStopId) return { kind: 'stop', stopId: detourStopId };
+    return null;
+  }, [panel, detourRouteId, detourDir, detourStopId]);
 
   // ── Cerca de ti en el mapa ────────────────────────────────────────────────
   // Sus paraderos marcados y las micros que vienen a ellos destacadas. Con una
@@ -369,15 +378,6 @@ export default function App() {
     [closeSurface, backSurface, backLabel, overlay],
   );
 
-  const routeCounts = useMemo(() => {
-    void routesVersion;
-    return {
-      micro: ROUTES.filter((r) => r.type === 'micro').length,
-      biotren: ROUTES.filter((r) => r.type === 'biotren').length,
-      microsLoaded: microRoutesReady,
-    };
-  }, [routesVersion]);
-
   const pickHint = useMemo(
     () => (planner.pick ? { target: planner.pick, onCancel: planner.panel.onCancelPick } : null),
     [planner.pick, planner.panel.onCancelPick],
@@ -474,6 +474,7 @@ export default function App() {
             surfaceOpen={surfaceOpen}
             nearby={nearbyOnMap}
             approach={approach}
+            detourView={detourView}
             onSelect={onMapSelect}
           />
 
@@ -487,6 +488,7 @@ export default function App() {
                 plannerPoints={hasPlannerPoints}
                 nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
+                detourView={detourView}
               />
             }
           >
@@ -511,7 +513,6 @@ export default function App() {
                 stopLive={liveSource ? live : null}
                 onOpenLines={onOpenLines}
                 compact={surfaceOpen && !isDesktop}
-                nearby={!!approach && approach.onlyNearby.size > 0}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
               />
@@ -546,8 +547,6 @@ export default function App() {
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
-                  routeCounts={routeCounts}
-                  stopsCount={GTFS_STOPS.length}
                   onSearch={onSearch}
                   onShowStops={onShowStops}
                   onDismiss={hideWelcome}
@@ -557,7 +556,6 @@ export default function App() {
           </MapOverlayColumn>
 
           <MapLayerControl
-            counts={LAYER_COUNTS}
             layers={prefs.layers}
             onLayersChange={onLayersChange}
             status={layers.status}

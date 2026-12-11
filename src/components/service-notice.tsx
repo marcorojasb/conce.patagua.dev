@@ -8,21 +8,58 @@
 //
 // Aparte, los desvíos que ve el GPS sin que nadie los haya anunciado
 // (/api/detours, src/lib/gps-detours.ts): se publican solos, con un texto
-// prudente que dice que lo mide el GPS y desde qué hora, y se quitan solos
-// cuando una micro vuelve a pasar. Un sentido con aviso curado no los repite.
+// prudente que dice que lo mide el GPS y desde qué hora. Cada uno es un tramo:
+// los paraderos por donde no pasan, dónde dejan y retoman el recorrido las
+// micros y sus líneas. Cuando las micros vuelven a pasar sale el chip del mapa
+// y, por una hora, las fichas dicen a qué hora volvieron. Un sentido con aviso
+// curado no los repite. Uno que «se repite» (sus paraderos ya tuvieron aviso
+// otros días a la misma hora, como una calle de las mañanas hábiles) no es
+// novedad: el chip no lo cuenta y las fichas lo dicen, pero se sigue
+// mostrando y dibujando, porque esas micros igual no pasan.
+//
+// Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
+// src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
+// todos, con la de una línea o un paradero los suyos; «Ver en el mapa» lleva
+// el mapa a cada uno.
+//
+// El chip y la ficha de avisos también dicen lo que no anda como lo común a
+// esta hora (src/components/anomaly-notice.tsx): los tacos fuera de lo común,
+// las líneas que no pasan y la fuente sin GPS.
+//
+// Y los paraderos por donde una línea no pasa porque sus micros van por otra
+// calle varios días (/api/bypassed-stops, src/lib/bypassed-stops.ts): no son
+// un desvío de hoy sino el recorrido oficial que ya no calza con la calle. La
+// ficha del paradero y la de la línea lo dicen con su evidencia (días y
+// micros) y se dibujan como un desvío sin calle (no se sabe por dónde van);
+// la ficha de avisos no los lista ni el chip los cuenta. Una línea que en ese
+// paradero ya tiene aviso curado o desvío del GPS no se repite.
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, History, MapPinned } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
+import { Button } from '@/components/ui/button';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import type { ServiceDetour, ServiceNotice } from '@/data/service-notices';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { useClock } from '@/hooks/use-clock';
-import { directionCode } from '@/lib/route-labels';
+import { flyMapTo } from '@/hooks/use-view-state';
+import {
+  bypassDetoursToDraw,
+  bypassEvidenceSentence,
+  evidenceAcrossLines,
+  evidenceAcrossStops,
+  resolveBypassedStops,
+  stopBypasses,
+  type BypassedDirection,
+  type BypassedStop,
+} from '@/lib/bypassed-stops';
+import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
+import { directionCode, directionName } from '@/lib/route-labels';
 import {
   activeServiceNotices,
   directionDetour,
@@ -30,10 +67,25 @@ import {
   noticeWhenLabel,
   stopDetours,
 } from '@/lib/service-notices';
-import { gpsDetourPlaces, gpsSinceLabel, resolveGpsDetours, stopGpsDetours, type GpsDetour } from '@/lib/gps-detours';
+import {
+  activeGpsDetours,
+  gpsAtLabel,
+  gpsRepeatsLabel,
+  gpsSinceLabel,
+  isNewGpsDetour,
+  resolveGpsDetours,
+  stopGpsDetours,
+  stopGpsSections,
+  type GpsDetour,
+  type GpsDetourSection,
+} from '@/lib/gps-detours';
+import { anomalyGroup, anomalyNoticeIds, anomalyTitle, type ResolvedAnomalies } from '@/lib/anomalies';
 import { stopCode } from '@/lib/stop-lines';
+import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
-import { useGpsDetourItems } from '@/realtime/gps-detours';
+import { ANOMALIES_IDLE_REFRESH_MS } from '@/realtime/anomalies';
+import { useBypassedStops } from '@/realtime/bypassed-stops';
+import { useGpsDetourSections } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 
@@ -54,7 +106,7 @@ export function subscribeDismissed(listener: () => void): () => void {
 }
 export const getDismissed = () => dismissed;
 
-interface DetourLine {
+export interface DetourLine {
   service: string;
   code: string;
   color: string;
@@ -64,11 +116,11 @@ interface DetourLine {
 
 export type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
 
-/** Los desvíos que ve el GPS, ya llevados a las líneas del visor y sin los que tienen aviso curado. */
-function useGpsDetours(now: number): GpsDetour[] {
-  const items = useGpsDetourItems();
+/** Los desvíos que ve el GPS (los que siguen y los que terminaron hace poco), ya llevados a las líneas del visor y sin los que tienen aviso curado. */
+function useGpsDetours(now: number): GpsDetourSection[] {
+  const items = useGpsDetourSections();
   const routesVersion = useRoutesVersion();
-  // La hora solo cambia qué avisos curados rigen: basta con el minuto.
+  // La hora solo cambia qué avisos curados rigen y qué desvíos terminados se siguen mostrando: basta con el minuto.
   const minute = Math.floor(now / 60_000);
   return useMemo(() => {
     void routesVersion;
@@ -76,8 +128,70 @@ function useGpsDetours(now: number): GpsDetour[] {
   }, [items, routesVersion, minute]);
 }
 
-/** Las líneas de un desvío del GPS como insignias. */
-function gpsLines(detours: readonly GpsDetour[]): DetourLine[] {
+/** Lo que se puede dibujar en el mapa: los desvíos del GPS (detourDrawings deja fuera los que terminaron) y los de los avisos curados vigentes. */
+function useDetoursToDraw(now: number): DetourToDraw[] {
+  const gps = useGpsDetours(now);
+  const routesVersion = useRoutesVersion();
+  const minute = Math.floor(now / 60_000);
+  return useMemo(() => {
+    void routesVersion;
+    return [...gps, ...noticeDetoursToDraw(activeServiceNotices(minute * 60_000), ROUTES)];
+  }, [gps, routesVersion, minute]);
+}
+
+/** Los paraderos por donde las micros van por otra calle, en las líneas del visor. Sin `enabled` no se piden (queda lo que ya llegó). */
+function useBypassedDirections(enabled = true): BypassedDirection[] {
+  const list = useBypassedStops(enabled);
+  const routesVersion = useRoutesVersion();
+  return useMemo(() => {
+    void routesVersion;
+    return list ? resolveBypassedStops(list.lines, ROUTES) : [];
+  }, [list, routesVersion]);
+}
+
+/** Los paraderos por donde las micros van por otra calle, para dibujar: solo con la ficha de una línea o de un paradero. */
+function useBypassToDraw(enabled: boolean): DetourToDraw[] {
+  const directions = useBypassedDirections(enabled);
+  return useMemo(() => (enabled ? bypassDetoursToDraw(directions, ROUTES) : []), [directions, enabled]);
+}
+
+/**
+ * Los desvíos dibujados en el mapa para lo que se está mirando; sin nada que
+ * mirar (null), ninguno y sin reloj. Los paraderos por donde las micros van
+ * por otra calle, solo en la ficha de una línea o de un paradero: la de
+ * avisos no los lista.
+ */
+export function useDetourDrawings(view: DetourView | null): DetourDrawing[] {
+  const now = useClock(CLOCK_MS, view != null);
+  const detours = useDetoursToDraw(now);
+  const bypass = useBypassToDraw(view != null && view.kind !== 'all');
+  return useMemo(() => (view ? detourDrawings([...detours, ...bypass], ROUTES, view) : []), [detours, bypass, view]);
+}
+
+const ALL: DetourView = { kind: 'all' };
+
+/** Lleva el mapa al desvío, encuadrado como se dibuja para lo que se mira. */
+function showDetourOnMap(detour: DetourToDraw | undefined, view: DetourView): void {
+  const [drawing] = detour ? detourDrawings([detour], ROUTES, view) : [];
+  if (drawing && drawing.bounds.length > 0) flyMapTo({ kind: 'bounds', path: drawing.bounds });
+}
+
+/** El desvío de un aviso curado como desvío para dibujar, con las líneas que se le pasan. */
+function noticeDetourToDraw(notice: ServiceNotice, detour: ServiceDetour, routes: readonly Route[]): DetourToDraw | undefined {
+  return noticeDetoursToDraw([{ ...notice, detours: [detour] }], routes)[0];
+}
+
+export function ShowOnMapButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <Button type="button" size="sm" variant="outline" className={cn('gap-1.5', className)} onClick={onClick} data-detour-show>
+      <MapPinned className="size-3.5 text-stale" aria-hidden />
+      Ver en el mapa
+    </Button>
+  );
+}
+
+/** Las líneas de un desvío del GPS, o de un paradero por donde van por otra calle, como insignias. */
+function gpsLines(detours: readonly Pick<GpsDetour, 'routeId' | 'directionId' | 'code' | 'color'>[]): DetourLine[] {
   return detours.map((d) => ({ service: `${d.routeId}#${d.directionId}`, code: d.code, color: d.color, routeId: d.routeId, directionId: d.directionId }));
 }
 
@@ -96,10 +210,13 @@ function useDetourLines(detour: ServiceDetour): DetourLine[] {
   }, [detour, routesVersion]);
 }
 
-function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute }) {
+/** Las insignias de las líneas, cada una abre su ficha; con `max`, las primeras y «+N» (como StopLineBadges). */
+export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute; max?: number }) {
+  const shown = max == null ? lines : lines.slice(0, max);
+  const more = lines.length - shown.length;
   return (
-    <ul className="flex flex-wrap gap-1" aria-label="Líneas">
-      {lines.map((line) => (
+    <ul className="flex flex-wrap items-center gap-1" aria-label="Líneas">
+      {shown.map((line) => (
         <li key={line.service}>
           <button
             type="button"
@@ -111,6 +228,12 @@ function LineBadges({ lines, onSelectRoute }: { lines: readonly DetourLine[]; on
           </button>
         </li>
       ))}
+      {more > 0 && (
+        <li className="text-nota tabular-nums text-muted-foreground" data-line-badges-more={more}>
+          +{more}
+          <span className="sr-only"> {more === 1 ? 'línea' : 'líneas'} más</span>
+        </li>
+      )}
     </ul>
   );
 }
@@ -131,9 +254,9 @@ function SourceLinks({ notice }: { notice: ServiceNotice }) {
   );
 }
 
-const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
+export const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
 /** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron). */
-const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
+export const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
 
 export function DetourDetails({
   notice,
@@ -203,6 +326,7 @@ function DetourSection({
       <p className="mb-1.5">{detour.via}.</p>
       <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
       <p className="mt-1.5 text-muted-foreground">{detour.evidence}</p>
+      {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, ROUTES), ALL)} />}
       {stops.length > 0 && (
         <>
           <h4 className="mt-2 text-detalle font-medium text-foreground">Paraderos por donde no pasan</h4>
@@ -220,11 +344,44 @@ function DetourSection({
 export const GPS_ID = 'gps';
 export const GPS_TITLE = 'Desvíos que ve el GPS';
 
-/** Avisos vigentes: los curados y, si hay, el de los desvíos que ve el GPS. */
-export function useActiveNotices(now: number): { notices: ServiceNotice[]; gps: GpsDetour[]; ids: string[] } {
+/**
+ * Avisos vigentes: los curados y, si alguno es novedad, el de los desvíos que
+ * ve el GPS (`ids`, lo que cuenta el chip del mapa). Uno que se repite otros
+ * días a la misma hora no hace salir el chip. `gps` los trae todos, también
+ * los que terminaron hace poco, para la ficha de avisos. `anomalies` es lo que
+ * no anda como lo común: cada taco y cada línea que no pasa va en `ids`, pero
+ * el chip los cuenta como un aviso por tipo (anomalyGroup). `every`: cada
+ * cuánto se quiere al día eso último (con el chip solo, menos seguido).
+ */
+export function useActiveNotices(
+  now: number,
+  every = ANOMALIES_IDLE_REFRESH_MS,
+): { notices: ServiceNotice[]; gps: GpsDetourSection[]; anomalies: ResolvedAnomalies; ids: string[] } {
   const notices = activeServiceNotices(now);
   const gps = useGpsDetours(now);
-  return { notices, gps, ids: [...notices.map((n) => n.id), ...(gps.length > 0 ? [GPS_ID] : [])] };
+  const anomalies = useResolvedAnomalies(true, every);
+  const fresh = gps.some(isNewGpsDetour);
+  return { notices, gps, anomalies, ids: [...notices.map((n) => n.id), ...(fresh ? [GPS_ID] : []), ...anomalyNoticeIds(anomalies)] };
+}
+
+/** El aviso del chip de cada id: un aviso curado, los desvíos del GPS o un tipo de lo que no anda como lo común. */
+const noticeGroup = (id: string): string => anomalyGroup(id) ?? id;
+
+/**
+ * Lo que dice el chip: con un aviso, su título; con más, cuántos son («N
+ * avisos de desvío» si todos son desvíos).
+ */
+export function chipLabel(shown: readonly string[], notices: readonly ServiceNotice[], anomalies: ResolvedAnomalies): string | null {
+  const groups = [...new Set(shown.map(noticeGroup))];
+  if (groups.length === 0) return null;
+  if (groups.length > 1) {
+    const detours = groups.every((g) => g === GPS_ID || notices.some((n) => n.id === g));
+    return detours ? `${groups.length} avisos de desvío` : `${groups.length} avisos`;
+  }
+  const [group] = groups;
+  const anomaly = anomalyGroup(group);
+  if (anomaly) return anomalyTitle(anomaly, anomalies);
+  return notices.find((n) => n.id === group)?.title ?? GPS_TITLE;
 }
 
 /**
@@ -234,16 +391,15 @@ export function useActiveNotices(now: number): { notices: ServiceNotice[]; gps: 
 export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, ids } = useActiveNotices(now);
+  const { notices, anomalies, ids } = useActiveNotices(now);
   const shown = ids.filter((id) => !closed.has(id));
-  if (shown.length === 0) return null;
-  const label =
-    shown.length > 1 ? `${shown.length} avisos de desvío` : (notices.find((n) => n.id === shown[0])?.title ?? GPS_TITLE);
+  const label = chipLabel(shown, notices, anomalies);
+  if (label == null) return null;
   return (
     <button
       type="button"
       onClick={onOpen}
-      data-service-notice-chip={shown.length}
+      data-service-notice-chip={new Set(shown.map(noticeGroup)).size}
       className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
       <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
@@ -253,8 +409,46 @@ export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function countLines(detours: readonly GpsDetour[]): number {
-  return new Set(detours.map((d) => d.code)).size;
+/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si se repite, o que terminaron. */
+export function gpsSummary(sections: readonly GpsDetourSection[], now: number): { lead: string; detail: string } {
+  const active = sections.filter((s) => s.endedAt == null);
+  if (active.length === 0) {
+    const last = Math.max(...sections.map((s) => s.endedAt ?? 0));
+    return {
+      lead: sections.length === 1 ? 'Terminó el desvío.' : `Terminaron ${sections.length} desvíos.`,
+      detail: `Las micros volvieron a pasar ${gpsAtLabel(last, now)}.`,
+    };
+  }
+  const lines = new Set(active.flatMap((s) => s.lines.map((l) => l.code))).size;
+  const where = active.length > 1 ? ` en ${active.length} lugares` : '';
+  const repeating = active.filter((s) => s.repeats.length > 0);
+  let detail = 'Puede no haber aviso oficial.';
+  if (repeating.length === active.length) {
+    detail =
+      active.length === 1
+        ? `Se repite: ${gpsRepeatsLabel(active[0].repeats, now)} pasó lo mismo a esta hora.`
+        : `Los ${active.length} se repiten: pasó lo mismo otros días a esta hora.`;
+  } else if (repeating.length > 0) {
+    detail = `${repeating.length === 1 ? 'Uno se repite' : `${repeating.length} se repiten`} otros días a esta hora. ${detail}`;
+  }
+  return { lead: `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`, detail };
+}
+
+/**
+ * Si el desvío se repite: «Se repite: ayer, a la misma hora, las micros
+ * tampoco pasaban por ahí». Se dice de las micros y no de una línea: lo que
+ * se repite es el aviso de esos paraderos, juntando sus líneas.
+ */
+function GpsRepeats({ repeats, here = false, now, className }: { repeats: readonly number[]; here?: boolean; now: number; className?: string }) {
+  if (repeats.length === 0) return null;
+  return (
+    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-repeats={repeats.length}>
+      <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
+      <span>
+        Se repite: {gpsRepeatsLabel(repeats, now)}, a la misma hora, las micros tampoco pasaban por {here ? 'aquí' : 'ahí'}.
+      </span>
+    </p>
+  );
 }
 
 /** Resumen de un aviso en su ficha: título, cuándo y de qué se trata. */
@@ -273,102 +467,224 @@ export function NoticeSummary({ title, lead, detail }: { title: string; lead: st
   );
 }
 
-/** El detalle de los desvíos que ve el GPS: por paradero, qué líneas no pasan y desde cuándo. */
+export const stopName = (id: string) => GTFS_STOPS.find((s) => s.id === id)?.name ?? stopCode(id) ?? id;
+
+/**
+ * Por dónde se van: «dejan el recorrido después de Lientur esq. Freire y lo
+ * retoman en O'Higgins esq. Orompello», con lo que se sepa de las dos puntas.
+ * Vacío si no se sabe ninguna.
+ */
+function routeChange(from: string | null, to: string | null, plural: boolean, ended: boolean): string {
+  const verb = (one: string, many: string) => (plural ? many : one);
+  const leave = ended ? verb('dejaba', 'dejaban') : verb('deja', 'dejan');
+  const retake = ended ? verb('retomaba', 'retomaban') : verb('retoma', 'retoman');
+  if (from && to) return `${leave} el recorrido después de ${stopName(from)} y lo ${retake} en ${stopName(to)}`;
+  if (from) return `${leave} el recorrido después de ${stopName(from)}`;
+  if (to) return `lo ${retake} en ${stopName(to)}`;
+  return '';
+}
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** El detalle de los desvíos que ve el GPS: por tramo, qué líneas no pasan, por dónde se van y desde cuándo. */
 export function GpsDetourDetails({
-  detours,
+  sections,
   now,
   onSelectRoute,
   onSelectStop,
 }: {
-  detours: readonly GpsDetour[];
+  sections: readonly GpsDetourSection[];
   now: number;
   onSelectRoute: SelectRoute;
   onSelectStop: (stopId: string) => void;
 }) {
-  const places = gpsDetourPlaces(detours);
   return (
     <div className={DETAILS} data-service-notice-details>
-      <p className="text-muted-foreground">Lo mide el GPS de las micros. Se quita solo cuando una vuelve a pasar.</p>
-      {places.map((place) => (
-        <section key={place.stopIds.join(' ')} data-gps-detour>
-          <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-            <span>No pasan por {place.stopIds.length === 1 ? 'este paradero' : `estos ${place.stopIds.length} paraderos`}</span>
-            <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(place.since, now)}</span>
-          </h3>
-          <LineBadges lines={gpsLines(place.lines)} onSelectRoute={onSelectRoute} />
-          <List className="-mx-1 mt-1 px-1">
-            {place.stopIds.flatMap((id) => {
-              const stop = GTFS_STOPS.find((s) => s.id === id);
-              return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
-            })}
-          </List>
-        </section>
-      ))}
+      <p className="text-muted-foreground">Lo mide el GPS de las micros.</p>
+      {sections.map((section) => {
+        const ended = section.endedAt != null;
+        const plural = new Set(section.lines.map((l) => l.code)).size > 1;
+        const where = section.stopIds.length === 1 ? 'este paradero' : `estos ${section.stopIds.length} paraderos`;
+        const title = ended ? `${plural ? 'Volvieron' : 'Volvió'} a pasar por ${where}` : `No ${plural ? 'pasan' : 'pasa'} por ${where}`;
+        const change = routeChange(section.fromStopId, section.toStopId, plural, ended);
+        return (
+          <section key={section.id} data-gps-detour={ended ? 'ended' : 'active'}>
+            <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
+              <span className="flex items-baseline gap-1.5">
+                {ended && <CheckCircle2 className="size-3.5 shrink-0 translate-y-0.5 text-live" aria-hidden />}
+                {title}
+              </span>
+              <span className="shrink-0 font-normal text-muted-foreground">
+                {ended ? `terminó ${gpsAtLabel(section.endedAt!, now)}` : gpsSinceLabel(section.since, now)}
+              </span>
+            </h3>
+            {ended ? (
+              <p className="mb-1.5">
+                {capitalize(gpsSinceLabel(section.since, now))} {change || `no ${plural ? 'pasaban' : 'pasaba'}`}.
+              </p>
+            ) : (
+              <>
+                {change && <p className="mb-1.5">{capitalize(change)}.</p>}
+                <GpsRepeats className="mb-1.5" repeats={section.repeats} now={now} />
+              </>
+            )}
+            <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
+            {!ended && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, ALL)} />}
+            <List className="-mx-1 mt-1 px-1">
+              {section.stopIds.flatMap((id) => {
+                const stop = GTFS_STOPS.find((s) => s.id === id);
+                return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
+              })}
+            </List>
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-/** «24F a Candelaria», el sentido desviado como junto a su insignia, o el código si no tiene destino. */
-function directionName(route: Route, directionId: 0 | 1): string {
-  const direction = route.directions?.find((d) => d.directionId === directionId);
-  return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
-}
-
-/** Nota en la ficha de una línea: qué sentido va desviado hoy y por dónde. */
-export function RouteDetourNotice({ route, className }: { route: Route; className?: string }) {
+/**
+ * Nota en la ficha de una línea: qué sentido va desviado hoy y por dónde.
+ * «Ver en el mapa» de un sentido que no es el que dibuja el mapa cambia
+ * primero de sentido: el desvío se dibuja sobre su recorrido.
+ */
+export function RouteDetourNotice({
+  route,
+  directionId = null,
+  onDirectionChange,
+  className,
+}: {
+  route: Route;
+  /** El sentido que dibuja el mapa; null, los dos. */
+  directionId?: 0 | 1 | null;
+  onDirectionChange?: (directionId: 0 | 1) => void;
+  className?: string;
+}) {
   const now = useClock(CLOCK_MS);
+  const show = (detour: DetourToDraw | undefined, dir: 0 | 1) => {
+    if (directionId != null && directionId !== dir) onDirectionChange?.(dir);
+    showDetourOnMap(detour, { kind: 'route', routeId: route.id, directionId: dir });
+  };
   const hits = (route.directions ?? []).flatMap((direction) => {
     const match = directionDetour(route, direction, now);
     return match ? [{ directionId: direction.directionId, ...match }] : [];
   });
-  const gps = useGpsDetours(now).filter((d) => d.routeId === route.id);
-  if (hits.length === 0 && gps.length === 0) return null;
+  const gps = useGpsDetours(now).flatMap((section) =>
+    section.lines.filter((d) => d.routeId === route.id).map((detour) => ({ section, detour })),
+  );
+  const bypass = useBypassedDirections().filter((d) => d.routeId === route.id);
+  if (hits.length === 0 && gps.length === 0 && bypass.length === 0) return null;
   return (
     <div className={cn('space-y-1.5', className)} data-route-detour>
-      {gps.map((d) => {
-        const stops = d.stopIds.map((id) => GTFS_STOPS.find((s) => s.id === id)?.name ?? stopCode(id) ?? id);
+      {gps.map(({ section, detour: d }) => {
+        const stops = d.stopIds.map(stopName);
+        const change = routeChange(d.fromStopId, d.toStopId, false, d.endedAt != null);
+        const those = stops.length === 1 ? 'ese paradero' : 'esos paraderos';
+        if (d.endedAt != null) {
+          return (
+            <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="ended">
+              <Notice tone="success" icon={<CheckCircle2 />}>
+                <p>
+                  <strong className="font-semibold">
+                    {directionName(route, d.directionId)}: volvió a su recorrido {gpsAtLabel(d.endedAt, now)}.
+                  </strong>{' '}
+                  {capitalize(gpsSinceLabel(d.since, now))} el GPS veía que no pasaba por {listJoin(stops)}.
+                </p>
+              </Notice>
+            </div>
+          );
+        }
+        const others = new Set(section.lines.filter((l) => l.routeId !== route.id).map((l) => l.code)).size;
         return (
-          <div key={`gps-${d.directionId}`} data-gps-detour>
+          <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="active">
             <Notice tone="warning" icon={<AlertTriangle />}>
               <p>
                 <strong className="font-semibold">
-                  {directionName(route, d.directionId)}: el GPS ve que no pasa por {listJoin(stops)}
+                  {directionName(route, d.directionId)}: el GPS ve que {change || `no pasa por ${listJoin(stops)}`}
                 </strong>{' '}
                 {gpsSinceLabel(d.since, now)}.
               </p>
               <p className="mt-1 text-muted-foreground">
-                Lo muestran {d.micros} micros que se saltaron {stops.length === 1 ? 'ese paradero' : 'esos paraderos'}; puede no haber aviso
-                oficial. Se quita solo cuando una micro vuelve a pasar.
+                {change
+                  ? `No pasa por ${listJoin(stops)}. ${d.micros === 1 ? 'Lo muestra una micro' : `Lo muestran ${d.micros} micros`}`
+                  : d.micros === 1
+                    ? `Lo muestra una micro que se saltó ${those}`
+                    : `Lo muestran ${d.micros} micros que se saltaron ${those}`}
+                {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}. Puede no haber aviso
+                oficial.
               </p>
+              <GpsRepeats className="mt-1" repeats={section.repeats} now={now} />
+              <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
           </div>
         );
       })}
-      {hits.map(({ directionId, notice, detour }) => {
+      {hits.map(({ directionId: dir, notice, detour }) => {
         const stops = detour.skippedStops.flatMap((id) => {
-          const onRoute = route.directions?.find((d) => d.directionId === directionId)?.stops.some((s) => s.id === id);
+          const onRoute = route.directions?.find((d) => d.directionId === dir)?.stops.some((s) => s.id === id);
           const stop = onRoute ? GTFS_STOPS.find((s) => s.id === id) : undefined;
           return stop ? [stop.name ?? stopCode(id) ?? id] : [];
         });
         return (
-          <Notice key={`${notice.id}-${directionId}`} tone="warning" icon={<AlertTriangle />}>
+          <Notice key={`${notice.id}-${dir}`} tone="warning" icon={<AlertTriangle />}>
             <p>
               <strong className="font-semibold">
-                {directionName(route, directionId)}: desvío. {noticeWhenLabel(notice, now)}.
+                {directionName(route, dir)}: desvío. {noticeWhenLabel(notice, now)}.
               </strong>{' '}
               {detour.via}.{stops.length > 0 && ` No pasa por ${listJoin(stops)}.`}
             </p>
             <p className="mt-1 text-muted-foreground">
               {notice.reason}. GPS, {noticeCheckedLabel(notice, now)}. Fuente: <SourceLinks notice={notice} />
             </p>
+            {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => show(noticeDetourToDraw(notice, detour, [route]), dir)} />}
           </Notice>
         );
       })}
+      {bypass.map((d) => (
+        <RouteBypassNotice key={`otra-calle-${d.directionId}`} route={route} direction={d} now={now} onShow={(toDraw) => show(toDraw, d.directionId)} />
+      ))}
     </div>
   );
 }
 
-/** Nota en la ficha de un paradero: las líneas que hoy no pasan por él. */
+/**
+ * Un sentido de la línea que no pasa por unos paraderos de su recorrido
+ * oficial porque sus micros van por otra calle, con la evidencia. «Ver en el
+ * mapa» dibuja el recorrido oficial por donde no pasan y esos paraderos.
+ */
+function RouteBypassNotice({
+  route,
+  direction,
+  now,
+  onShow,
+}: {
+  route: Route;
+  direction: BypassedDirection;
+  now: number;
+  onShow: (toDraw: DetourToDraw) => void;
+}) {
+  const names = direction.stops.map((s) => stopName(s.stopId));
+  const n = names.length;
+  const runs = bypassDetoursToDraw([direction], ROUTES).flatMap((group) => group.lines);
+  const toDraw: DetourToDraw = { id: `otra-calle:${direction.routeId}#${direction.directionId}`, lines: runs, paths: [], endedAt: null };
+  return (
+    <div data-route-bypass={direction.directionId}>
+      <Notice tone="warning" icon={<AlertTriangle />}>
+        <p>
+          <strong className="font-semibold">
+            {directionName(route, direction.directionId)}: va por otra calle y no pasa por {n === 1 ? 'un paradero' : `${n} paraderos`}.
+          </strong>{' '}
+          {capitalize(listJoin(names))}.
+        </p>
+        <p className="mt-1 text-muted-foreground">
+          {bypassEvidenceSentence(evidenceAcrossStops(direction.stops), n === 1 ? 'ese paradero' : 'esos paraderos', now)}
+        </p>
+        {runs.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => onShow(toDraw)} />}
+      </Notice>
+    </div>
+  );
+}
+
 /** Los sentidos de estas líneas que pasan por el paradero y que el desvío deja fuera. */
 function detourLinesAtStop(stopId: string, routes: readonly Route[], detour: ServiceDetour): DetourLine[] {
   return routes.flatMap((route) =>
@@ -383,17 +699,17 @@ function detourLinesAtStop(stopId: string, routes: readonly Route[], detour: Ser
 }
 
 /**
- * Los sentidos («routeId#directionId») que hoy no pasan por este paradero:
- * por un aviso vigente o porque el GPS los ve saltárselo. Los lee el Horario
- * del paradero para no prometer una pasada que el aviso de arriba niega.
+ * Los sentidos («routeId#directionId») que no pasan por este paradero: por un
+ * aviso vigente, porque el GPS los ve saltárselo hoy o porque sus micros van
+ * por otra calle desde hace días. Los lee el Horario del paradero para no
+ * prometer una pasada que el aviso de arriba niega. Si hay más de un motivo,
+ * manda el aviso curado y después el desvío de hoy.
  */
-export function useStopDetouredDirections(
-  stopId: string,
-  routes: readonly Route[],
-  now: number,
-): ReadonlyMap<string, 'notice' | 'gps'> {
-  const gps = stopGpsDetours(stopId, useGpsDetours(now));
-  const out = new Map<string, 'notice' | 'gps'>();
+export function useStopDetouredDirections(stopId: string, routes: readonly Route[], now: number): ReadonlyMap<string, StopDetourKind> {
+  const gps = stopGpsDetours(stopId, activeGpsDetours(useGpsDetours(now)));
+  const bypass = stopBypasses(stopId, useBypassedDirections());
+  const out = new Map<string, StopDetourKind>();
+  for (const { direction: d } of bypass) out.set(`${d.routeId}#${d.directionId}`, 'bypass');
   for (const d of gps) out.set(`${d.routeId}#${d.directionId}`, 'gps');
   for (const { detour } of stopDetours(stopId, now)) {
     for (const line of detourLinesAtStop(stopId, routes, detour)) out.set(`${line.routeId}#${line.directionId}`, 'notice');
@@ -401,6 +717,7 @@ export function useStopDetouredDirections(
   return out;
 }
 
+/** Nota en la ficha de un paradero: las líneas que hoy no pasan por él. */
 export function StopDetourNotice({
   stopId,
   routes,
@@ -412,28 +729,58 @@ export function StopDetourNotice({
 }) {
   const now = useClock(CLOCK_MS);
   const matches = stopDetours(stopId, now);
-  const gps = stopGpsDetours(stopId, useGpsDetours(now));
-  if (matches.length === 0 && gps.length === 0) return null;
-  const gpsSince = Math.min(...gps.map((d) => d.since));
-  const gpsMicros = Math.max(0, ...gps.map((d) => d.micros));
+  const gps = stopGpsSections(stopId, useGpsDetours(now));
+  // Una línea que ya tiene aviso curado o desvío del GPS en este paradero no se repite como «va por otra calle».
+  const told = new Set([
+    ...gps.filter(({ section }) => section.endedAt == null).flatMap(({ lines }) => lines.map((l) => `${l.routeId}#${l.directionId}`)),
+    ...matches.flatMap(({ detour }) => detourLinesAtStop(stopId, routes, detour).map((l) => `${l.routeId}#${l.directionId}`)),
+  ]);
+  const bypass = stopBypasses(stopId, useBypassedDirections()).filter(({ direction: d }) => !told.has(`${d.routeId}#${d.directionId}`));
+  if (matches.length === 0 && gps.length === 0 && bypass.length === 0) return null;
   return (
     <div className="space-y-1.5" data-stop-detour>
-      {gps.length > 0 && (
-        <div data-gps-detour>
-          <Notice tone="warning" icon={<AlertTriangle />}>
-            <p className="mb-1.5">
-              <strong className="font-semibold">
-                El GPS ve que {gps.length === 1 ? 'esta línea no pasa' : 'estas líneas no pasan'} por aquí {gpsSinceLabel(gpsSince, now)}.
-              </strong>
-            </p>
-            <LineBadges lines={gpsLines(gps)} onSelectRoute={onSelectRoute} />
-            <p className="mt-1.5 text-muted-foreground">
-              {gpsMicros === 1 ? 'Una micro se saltó' : `Al menos ${gpsMicros} micros se saltaron`} este paradero; puede no haber aviso oficial. La
-              fuente en vivo puede anunciarlas igual.
-            </p>
-          </Notice>
-        </div>
-      )}
+      {gps.map(({ section, lines }) => {
+        // La misma hora que la ficha de avisos: desde cuándo no pasan por el tramo.
+        const since = section.since;
+        const plural = new Set(lines.map((l) => l.code)).size > 1;
+        if (section.endedAt != null) {
+          return (
+            <div key={section.id} data-gps-detour="ended">
+              <Notice tone="success" icon={<CheckCircle2 />}>
+                <p className="mb-1.5">
+                  <strong className="font-semibold">
+                    {plural ? 'Volvieron' : 'Volvió'} a pasar por aquí {gpsAtLabel(section.endedAt, now)}.
+                  </strong>
+                </p>
+                <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
+                <p className="mt-1.5 text-muted-foreground">
+                  {capitalize(gpsSinceLabel(since, now))} el GPS veía que {plural ? 'no pasaban' : 'no pasaba'} por este paradero.
+                </p>
+              </Notice>
+            </div>
+          );
+        }
+        const micros = Math.max(0, ...lines.map((d) => d.micros));
+        const change = routeChange(section.fromStopId, section.toStopId, plural, false);
+        return (
+          <div key={section.id} data-gps-detour="active">
+            <Notice tone="warning" icon={<AlertTriangle />}>
+              <p className="mb-1.5">
+                <strong className="font-semibold">
+                  El GPS ve que {plural ? 'estas líneas no pasan' : 'esta línea no pasa'} por aquí {gpsSinceLabel(since, now)}.
+                </strong>
+                {change && ` ${capitalize(change)}.`}
+              </p>
+              <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
+              <p className="mt-1.5 text-muted-foreground">
+                {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero. Puede no haber aviso oficial.
+              </p>
+              <GpsRepeats className="mt-1" repeats={section.repeats} here now={now} />
+              <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
+            </Notice>
+          </div>
+        );
+      })}
       {matches.map(({ notice, detour }) => {
         const lines = detourLinesAtStop(stopId, routes, detour);
         if (lines.length === 0) return null;
@@ -444,18 +791,67 @@ export function StopDetourNotice({
             </p>
             <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
             <p className="mt-1.5 text-muted-foreground">
-              {notice.reason}. La fuente en vivo puede anunciarlas igual. GPS, {noticeCheckedLabel(notice, now)}. Fuente:{' '}
+              {notice.reason}. GPS, {noticeCheckedLabel(notice, now)}. Fuente:{' '}
               <SourceLinks notice={notice} />
             </p>
+            <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, routes), { kind: 'stop', stopId })} />
           </Notice>
         );
       })}
+      {bypass.length > 0 && <StopBypassNotice stopId={stopId} entries={bypass} now={now} onSelectRoute={onSelectRoute} />}
+    </div>
+  );
+}
+
+/**
+ * Las líneas que no pasan por este paradero porque sus micros van por otra
+ * calle desde hace días, con la evidencia: cuántas micros, en cuántos días y
+ * si alguna pasó. «Ver en el mapa» solo si hay algo más que el paradero que
+ * dibujar (el tramo del recorrido oficial por donde no pasan).
+ */
+function StopBypassNotice({
+  stopId,
+  entries,
+  now,
+  onSelectRoute,
+}: {
+  stopId: string;
+  entries: readonly { direction: BypassedDirection; stop: BypassedStop }[];
+  now: number;
+  onSelectRoute: SelectRoute;
+}) {
+  const plural = new Set(entries.map(({ direction }) => direction.code)).size > 1;
+  const view: DetourView = { kind: 'stop', stopId };
+  const toDraw: DetourToDraw = {
+    id: `otra-calle:${stopId}`,
+    lines: bypassDetoursToDraw(
+      entries.map(({ direction }) => direction),
+      ROUTES,
+    ).flatMap((group) => group.lines.filter((line) => line.stopIds.includes(stopId))),
+    paths: [],
+    endedAt: null,
+  };
+  const [drawing] = detourDrawings([toDraw], ROUTES, view);
+  return (
+    <div data-stop-bypass={entries.length}>
+      <Notice tone="warning" icon={<AlertTriangle />}>
+        <p className="mb-1.5">
+          <strong className="font-semibold">
+            {plural ? 'Estas líneas no pasan por aquí: van por otra calle.' : 'Esta línea no pasa por aquí: va por otra calle.'}
+          </strong>
+        </p>
+        <LineBadges lines={gpsLines(entries.map(({ direction }) => direction))} onSelectRoute={onSelectRoute} />
+        <p className="mt-1.5 text-muted-foreground">
+          {bypassEvidenceSentence(evidenceAcrossLines(entries.map(({ stop }) => stop)), 'aquí', now, plural ? ' de estas líneas' : '')}
+        </p>
+        {drawing && drawing.bounds.length > 1 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(toDraw, view)} />}
+      </Notice>
     </div>
   );
 }
 
 /** «A, B y C». */
-function listJoin(items: readonly string[]): string {
+export function listJoin(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }

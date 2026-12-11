@@ -1,5 +1,5 @@
 import { ChevronRight, Info } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
@@ -7,8 +7,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
-import { StatusDot } from '@/components/ui/status-dot';
-import { AboutData, PROGRAM_SENTENCE, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
+import { AboutData, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
 import { FareCard } from '@/components/route-detail/fare-card';
 import {
   DAY_NAMES,
@@ -19,7 +18,6 @@ import {
   formatWindows,
   groupOfDay,
   mergeWindows,
-  NO_FREQUENCY_SENTENCE,
   nowStatus,
   PATTERNS_BY_ROUTE,
   stopsNoun,
@@ -67,11 +65,11 @@ export function InfoTab({
       <StatTile
         label="Recorrido"
         value={`${route.stops.length} ${stopsNoun(route, route.stops.length)}`}
-        // "Distintos": un paradero que sirve a los dos sentidos se cuenta una vez.
-        detail={(route.directions?.length ?? 0) > 1 ? 'distintos, 2 sentidos' : formatKm(directions[0]?.km ?? routeKm)}
+        // Un paradero que sirve a los dos sentidos se cuenta una vez.
+        detail={(route.directions?.length ?? 0) > 1 ? 'en 2 sentidos' : formatKm(directions[0]?.km ?? routeKm)}
       />
     ) : (
-      <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
+      <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos" />
     );
   const fleetTiles = <FleetTiles route={route} />;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
@@ -127,10 +125,7 @@ export function InfoTab({
           />
         ) : (
           <div className="space-y-2">
-            <Notice icon={<Info />}>
-              Este recorrido no tiene horario publicado en los datos abiertos que usa
-              el visor, así que no podemos indicar a qué hora pasa.
-            </Notice>
+            <Notice icon={<Info />}>Sin horario publicado.</Notice>
             <div className="grid grid-cols-2 gap-2">
               {routeCard}
               {fleetTiles}
@@ -194,11 +189,6 @@ export function InfoTab({
               );
             })}
           </ul>
-          {route.directions?.length === 1 && (
-            <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
-              El GTFS publica un solo sentido para este recorrido.
-            </p>
-          )}
         </section>
       )}
 
@@ -211,7 +201,9 @@ export function InfoTab({
 
 /**
  * Línea sin frecuencia (nueva de 2026): a qué horas sale de su cabecera según
- * Transapp y si anda ahora, sin salidas ni frecuencia inventadas.
+ * Transapp y si anda ahora, sin salidas ni frecuencia inventadas. Que no se
+ * sabe cada cuánto pasa lo dice el tile «Frecuencia: Sin dato»; el porqué va
+ * en «Sobre estos datos».
  */
 function NoFrequencyCards({
   route,
@@ -245,36 +237,24 @@ function NoFrequencyCards({
   else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
   else status = { value: 'Sin servicio', detail: nextStart !== undefined ? `vuelve ${formatServiceClock(nextStart)}` : 'sin más salidas hoy' };
   return (
-    <div className="space-y-2" data-no-frequency>
-      <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
-      <div className="grid grid-cols-2 gap-2">
-        <StatTile
-          label="Horario"
-          value={formatRange(first, last) ?? 'Sin servicio'}
-          detail={
-            first === null
-              ? holidayToday
-                ? 'no sale en festivo'
-                : 'no sale hoy'
-              : gaps.length > 0
-                ? `sin salidas de ${gaps.join(' y de ')}`
-                : 'salidas desde la cabecera'
-          }
-        />
-        <StatTile label="Frecuencia" value="Sin dato" detail="no está en el programa" />
-        <StatTile
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              <StatusDot on={operatingNow} label={operatingNow ? 'Operando ahora' : 'Fuera de horario ahora'} />
-              Ahora
-            </span>
-          }
-          value={status.value}
-          detail={status.detail}
-        />
-        {routeCard}
-        {fleetTiles}
-      </div>
+    <div className="grid grid-cols-2 gap-2" data-no-frequency>
+      <StatTile
+        label="Horario"
+        value={formatRange(first, last) ?? 'Sin servicio'}
+        detail={
+          first === null
+            ? holidayToday
+              ? 'no sale en festivo'
+              : 'no sale hoy'
+            : gaps.length > 0
+              ? `sin salidas de ${gaps.join(' y de ')}`
+              : undefined
+        }
+      />
+      <StatTile label="Frecuencia" value="Sin dato" />
+      <StatTile label="Ahora" value={status.value} detail={status.detail} />
+      {routeCard}
+      {fleetTiles}
     </div>
   );
 }
@@ -294,8 +274,6 @@ function TodayCards({
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
-  const [whyOpen, setWhyOpen] = useState(false);
-  const whyId = useId();
   const summary = summarizeToday(data.all, now);
   const operatorToday = data.operatorTimetables.some((t) =>
     operatorListRuns(t, groupOfDay(summary.day), holidayToday),
@@ -316,73 +294,41 @@ function TodayCards({
     today: summary.day,
   });
 
-  const nowTile = (
-    <StatTile
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot on={operatingNow} label={operatingNow ? 'Operando ahora' : 'Fuera de horario ahora'} />
-          Ahora
-        </span>
-      }
-      value={status.value}
-      detail={status.detail}
-    />
-  );
-  // Programa a intervalo fijo: su frecuencia y su ventana, nunca un conteo de salidas.
+  // El estado lo dice el valor («En servicio», «Sin servicio»): sin punto de color al lado.
+  const nowTile = <StatTile label="Ahora" value={status.value} detail={status.detail} />;
+  // Programa a intervalo fijo: su frecuencia y su ventana, nunca un conteo de
+  // salidas. «programada» es el estado del dato; qué es el programa lo explica
+  // «Sobre estos datos».
   if (program) {
     return (
-      <div>
-        <div className="grid grid-cols-2 gap-2">
-          <StatTile label="Horario" value={range} detail="ventana del programa" />
-          <StatTile
-            label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
-            value={formatProgramHeadway(program)}
-            detail="según el programa"
-          />
-          {nowTile}
-          {routeCard}
-          {fleetTiles}
-        </div>
-        {/* Fuera del tile: su detalle cabe en una línea y la explicación abre junto al botón. */}
-        <button
-          type="button"
-          aria-expanded={whyOpen}
-          aria-controls={whyOpen ? whyId : undefined}
-          onClick={() => setWhyOpen((open) => !open)}
-          className="mt-1 flex min-h-8 items-center gap-1.5 rounded-sm text-left text-detalle text-muted-foreground hover:text-foreground focus-ring max-md:min-h-10"
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn('size-3.5 shrink-0 transition-transform', whyOpen && 'rotate-90')}
-          />
-          ¿Por qué «según el programa»?
-        </button>
-        {whyOpen && (
-          <p id={whyId} className="pl-5 text-detalle leading-snug text-muted-foreground">
-            {PROGRAM_SENTENCE}
-          </p>
-        )}
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile label="Horario" value={range} />
+        <StatTile
+          label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
+          value={formatProgramHeadway(program)}
+          detail="programada"
+        />
+        {nowTile}
+        {routeCard}
+        {fleetTiles}
       </div>
     );
   }
 
-  let departuresDetail: string;
-  if (operatorToday) departuresDetail = 'según el operador';
-  else if (data.estimated) departuresDetail = 'estimadas hoy';
-  else if (route.type === 'biotren')
-    departuresDetail = !holidayToday
-      ? 'itinerario de EFE'
-      : holidayServiceOf(route) === 'none'
-        ? 'sin trenes en festivo'
-        : 'itinerario del domingo';
-  else departuresDetail = 'programadas hoy';
+  // De la lista del operador o del itinerario de EFE no se dice la fuente en el
+  // tile («Sobre estos datos»); sí que son estimadas o qué rige en un festivo.
+  let departuresDetail: string | undefined;
+  if (operatorToday) departuresDetail = undefined;
+  else if (data.estimated) departuresDetail = 'estimadas';
+  else if (route.type === 'biotren' && holidayToday)
+    departuresDetail = holidayServiceOf(route) === 'none' ? 'sin trenes en festivo' : 'itinerario del domingo';
 
   return (
     <div className="grid grid-cols-2 gap-2">
       <StatTile
         label="Horario"
         value={range ?? 'Sin servicio'}
-        detail={range ? 'primera y última salida' : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
+        detail={range ? undefined : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
       />
       <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
       {nowTile}

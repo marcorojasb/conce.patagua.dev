@@ -31,7 +31,6 @@ export function StopsTab({
   const patterns = directions.filter((d) => d.directionId === null);
   const stops = direction?.stops ?? (directions.length === 0 ? route.stops : []);
   const km = direction?.km ?? routeKm;
-  const place = route.type === 'biotren' ? 'una estación' : 'un paradero';
 
   return (
     <div className="space-y-3">
@@ -40,8 +39,7 @@ export function StopsTab({
         // waypoints OSM citados; no es un shape GTFS verificado. Los urbanos y
         // Biotrén no lo necesitan porque vienen de GTFS / OSM directos.
         <Notice tone="warning" icon={<AlertTriangle />}>
-          Trazado aproximado: se reconstruyó a partir de la descripción oficial del
-          recorrido y calles de OpenStreetMap, no de un trazado oficial georreferenciado.
+          Trazado aproximado.
         </Notice>
       )}
 
@@ -58,7 +56,6 @@ export function StopsTab({
       {!direction && directions.length > 1 ? (
         // "Ambos": el mapa sigue con los dos sentidos y la URL sin `dir`.
         <section aria-label={route.type === 'biotren' ? 'Estaciones por sentido' : 'Paraderos por sentido'}>
-          <p className="mb-1 text-nota text-muted-foreground">Toca {place} para ver su ficha.</p>
           <div className="divide-y">
             {directions.map((d, i) => (
               <DirectionStops key={d.key} route={route} direction={d} defaultOpen={i === 0} onSelectStop={onSelectStop} />
@@ -67,9 +64,8 @@ export function StopsTab({
         </section>
       ) : stops.length === 0 ? (
         <Notice icon={<Info />}>
-          Este recorrido viene de OpenStreetMap sin lista de paraderos. Largo total:{' '}
+          Sin lista de paraderos. Largo total:{' '}
           <span className="font-semibold text-foreground">{formatKm(km)}</span>.
-          Los paraderos cercanos se ven al acercar el mapa (capa Paraderos).
         </Notice>
       ) : (
         <section>
@@ -83,10 +79,6 @@ export function StopsTab({
                 ? 'Estaciones en orden'
                 : 'Paraderos en orden'}
           </SectionLabel>
-          <p className="mb-2 text-nota text-muted-foreground">
-            {route.directions?.length === 1 && 'El GTFS publica un solo sentido. '}
-            Toca {place} para ver su ficha.
-          </p>
           <StopList route={route} stops={stops} onSelectStop={onSelectStop} />
         </section>
       )}
