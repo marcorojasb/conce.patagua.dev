@@ -15,6 +15,7 @@ import { useStickyState } from '@/hooks/use-sticky-state';
 import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { getMapViewport, type MapBounds } from '@/lib/map-viewport';
 import { coverageBin, SCHOOL_COLOR } from '@/lib/map-theme';
+import { loadEducationPlaces } from '@/lib/places';
 import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulated-vehicles';
 import { loadSimulationSchedules } from '@/realtime/use-simulated-vehicles';
 import { buildWallpaper, buildWallpaperLegend, CURATED_VIEWS, downloadBlob, padBbox, selectWallpaperRoutes, wallpaperRenderTheme, WALLPAPER_SIZES, WALLPAPER_STYLES, type WallpaperRouteMode, type WallpaperSizePreset, type WallpaperStyle } from '@/lib/wallpaper';
@@ -653,8 +654,12 @@ async function loadGreenspace(bbox: [[number, number], [number, number]]) {
 }
 
 async function loadSchools(bbox: [[number, number], [number, number]]) {
-  const [osm, mineduc] = await Promise.all([import('@/data/schools.generated'), import('@/data/school-directory.generated')]);
-  const places = [...mineduc.OFFICIAL_SCHOOLS.map((s) => ({ kind: 'school' as const, lat: s.lat, lng: s.lng })), ...osm.SCHOOLS];
+  const { official, kindergartens, osm } = await loadEducationPlaces();
+  const places = [
+    ...official.map((s) => ({ kind: 'school' as const, lat: s.lat, lng: s.lng })),
+    ...kindergartens.map((k) => ({ kind: 'kindergarten' as const, lat: k.lat, lng: k.lng })),
+    ...osm,
+  ];
   return places.flatMap((s) =>
     pointInBbox(s.lat, s.lng, bbox)
       ? [{

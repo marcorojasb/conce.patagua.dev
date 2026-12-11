@@ -8,6 +8,7 @@ import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
 import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directory.generated';
+import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergartens.generated';
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
@@ -104,9 +105,17 @@ function buildSources(): Source[] {
     {
       title: 'Mineduc · directorio oficial de establecimientos',
       detail:
-        `Colegios de la capa «Educación»: los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los jardines infantiles, institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
+        `Colegios de la capa «Educación»: los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
       count: `${OFFICIAL_SCHOOLS.length} colegios · ${OFFICIAL_SCHOOLS.reduce((sum, s) => sum + s.enrollment, 0).toLocaleString('es-CL')} estudiantes`,
       link: { href: SCHOOL_DIRECTORY_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
+      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+    },
+    {
+      title: 'Mineduc · jardines de la JUNJI y de Integra',
+      detail:
+        `Jardines infantiles y salas cuna de la capa «Educación» que llevan la JUNJI (directos, con sus fondos o programas alternativos) e Integra, con los párvulos del resumen de matrícula de educación parvularia ${KINDERGARTEN_SOURCE.year} del Mineduc. El resumen no trae la posición: sale de las capas de puntos del Mineduc que publica la IDE de la SMA (JUNJI de abril de 2024 y educación parvularia de 2021). Quedan fuera los que ninguna capa ubica o que la capa pone en una oficina (${KINDERGARTEN_SOURCE.unlocated}). Se revisa cada noche. Los demás jardines (particulares y los oficiales sin ubicar) salen de OpenStreetMap; si uno de esos repite un jardín de esta lista, se muestra solo el oficial.`,
+      count: `${OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'junji').length} de la JUNJI · ${OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'integra').length} de Integra · ${OFFICIAL_KINDERGARTENS.reduce((sum, k) => sum + k.enrollment, 0).toLocaleString('es-CL')} párvulos`,
+      link: { href: KINDERGARTEN_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
       license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
     },
     {
@@ -127,7 +136,7 @@ function buildSources(): Source[] {
     {
       title: 'OpenStreetMap',
       detail:
-        'Estaciones y vía del Biotrén, terminales, lugares, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por calles, pasajes, veredas y escaleras, sin autopistas ni accesos privados, hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, sin datos publicados, se dibujan por los caminos entre su salida en Concepción y su llegada, con trazado aproximado. Los trazados de referencia de los tramos futuros también salen de aquí: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
+        'Estaciones y vía del Biotrén, terminales, lugares, ciclovías, áreas verdes, y los demás jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por calles, pasajes, veredas y escaleras, sin autopistas ni accesos privados, hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, sin datos publicados, se dibujan por los caminos entre su salida en Concepción y su llegada, con trazado aproximado. Los trazados de referencia de los tramos futuros también salen de aquí: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',

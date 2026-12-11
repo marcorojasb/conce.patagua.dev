@@ -260,7 +260,10 @@ function SelectedPlaceMarker({ placeId }: { placeId: string }) {
   const icon =
     place.source === 'health'
       ? layerPlaceIcon('health', HEALTH_COLOR)
-      : layerPlaceIcon('education', SCHOOL_COLOR[place.source === 'school' ? 'school' : place.education.kind]);
+      : layerPlaceIcon(
+          'education',
+          SCHOOL_COLOR[place.source === 'school' ? 'school' : place.source === 'kindergarten' ? 'kindergarten' : place.education.kind],
+        );
   return <StaticMarker lat={place.lat} lng={place.lng} icon={icon} zIndexOffset={500} />;
 }
 
