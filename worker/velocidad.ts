@@ -415,6 +415,16 @@ export interface DetourSection {
   paths?: DetourPathBody[];
   /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso), el más reciente primero. */
   repeats?: string[];
+  /** Si a esta hora es lo de siempre, según lo normal por hora y tipo de día del recolector; no va mientras no lo sepa. */
+  habit?: DetourHabit;
+}
+
+/** Lo que dice lo normal por hora y tipo de día de un desvío. */
+export interface DetourHabit {
+  /** El tipo de día de hoy: 0 hábil, 1 sábado, 2 domingo o festivo. */
+  dayType: 0 | 1 | 2;
+  /** Horas de Chile [desde, hasta) seguidas en que es lo de siempre, con la de ahora; null si a esta hora es novedad. */
+  hours: [number, number] | null;
 }
 
 /** Por dónde van las micros de unas líneas del tramo: la calle (polilínea de 5 decimales), nunca posiciones del GPS. */
@@ -474,6 +484,17 @@ function readRepeats(raw: unknown, since: string): string[] {
     .map((at) => new Date(at).toISOString());
 }
 
+/** Lo normal por hora de un desvío: un tipo de día y, si es lo de siempre, horas enteras de 0 a 24 en orden. */
+function readHabit(raw: unknown): DetourHabit | null {
+  if (!isRecord(raw) || (raw.dayType !== 0 && raw.dayType !== 1 && raw.dayType !== 2)) return null;
+  if (raw.hours === null) return { dayType: raw.dayType, hours: null };
+  if (!Array.isArray(raw.hours) || raw.hours.length !== 2) return null;
+  const [from, to] = raw.hours as unknown[];
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  if ((from as number) < 0 || (to as number) > 24 || (from as number) >= (to as number)) return null;
+  return { dayType: raw.dayType, hours: [from as number, to as number] };
+}
+
 /** Caracteres de una polilínea codificada (ASCII 63 a 126) y su largo máximo. */
 const POLYLINE = /^[?-~]{4,8000}$/;
 /** Caja holgada del Biobío: un camino que sale de ella no es de aquí. */
@@ -510,6 +531,7 @@ function readSection(raw: unknown): DetourSection | null {
   if (lines.length === 0 || stops.length === 0) return null;
   const paths = Array.isArray(raw.paths) ? raw.paths.slice(0, MAX_PATHS).flatMap((p) => readPath(p, lines) ?? []) : [];
   const repeats = readRepeats(raw.repeats, since);
+  const habit = readHabit(raw.habit);
   return {
     id: raw.id,
     kind: raw.kind,
@@ -523,13 +545,15 @@ function readSection(raw: unknown): DetourSection | null {
     endedAt,
     ...(paths.length > 0 ? { paths } : {}),
     ...(repeats.length > 0 ? { repeats } : {}),
+    ...(habit ? { habit } : {}),
   };
 }
 
 /**
- * Solo líneas, sentidos, paraderos, horas, cuántas micros, por qué calles van
- * y en qué días anteriores se repite: ni servicios internos, ni letreros, ni
- * metros del trazado, ni posiciones del GPS. Los tramos (`sections`) son
+ * Solo líneas, sentidos, paraderos, horas, cuántas micros, por qué calles van,
+ * en qué días anteriores se repite y si a esta hora es lo de siempre: ni
+ * servicios internos, ni letreros, ni metros del trazado, ni posiciones del
+ * GPS. Los tramos (`sections`) son
  * los del recolector desde que junta las líneas por paradero; `detours`, por
  * línea y sentido, es lo que leía el visor antes y sigue para las pestañas
  * abiertas con la versión anterior.

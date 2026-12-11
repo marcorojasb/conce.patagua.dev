@@ -1825,6 +1825,26 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
   });
 });
 
+// En Horario, las micros de un sentido medido salen al intervalo del GPS: la
+// 30Q/E a las 18:00 pasa cada 13–14 min y no cada 5 como en el programa, así
+// que el mapa dibuja menos de la mitad de estimadas. Sin medición, el programa.
+step('S26 micros en Horario con la frecuencia medida: menos de la mitad que con el programa en la 30Q/E', async () => {
+  const counts: Record<string, number> = {};
+  for (const frequency of ['empty', 'fixtures'] as const) {
+    await withSession({ url: '/?lineas=30QE', clock: MEASURED_CLOCK, frequency }, async ({ page, vehicleQueries }) => {
+      const drawn = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates (${frequency})`);
+      // La medición llega después del horario: se espera a que la cuenta se asiente.
+      await wait(1_500);
+      const settled = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates settled (${frequency})`);
+      counts[frequency] = Number(settled.estimated);
+      if (drawn.gps !== '0' || vehicleQueries.length > 0) fail('Horario drew or queried GPS vehicles.');
+    });
+  }
+  if (!(counts.fixtures > 0 && counts.fixtures * 2 < counts.empty)) {
+    fail(`30QE estimates with the measured frequency (${counts.fixtures}) should be under half of the program's (${counts.empty}).`);
+  }
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -2259,6 +2279,28 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip shows without anything to say.');
   });
 });
+
+step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen desde qué hora hasta qué hora, se dibuja y el chip no lo cuenta como novedad', () =>
+  withSession({ url: '/?stop=gtfs-stop-39547', detours: 'habitual' }, async ({ page }) => {
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Serrano esq\. Chacabuco/, 'stop with a usual GPS detour');
+    await visible(
+      page.locator('[data-stop-detour] [data-gps-habit="7-9"]').filter({ hasText: 'Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por aquí.' }),
+      'the stop sheet says the detour is the usual one at this hour',
+    );
+    if ((await page.locator('[data-stop-detour] [data-gps-repeats]').count()) > 0) fail('The stop sheet still says the usual detour repeats.');
+    // Esas micros igual no pasan: se dibuja como cualquier otro.
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops > 0, 'the stop sheet draws the usual detour');
+    if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a usual GPS detour as news.');
+    await goto(page, '/?route=20VA');
+    await visible(
+      page.locator('[data-route-detour] [data-gps-habit]').filter({ hasText: /^Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por ahí\.$/ }),
+      'the 20VA sheet says its detour is the usual one',
+    );
+    await goto(page, '/?panel=avisos');
+    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
+    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre: los días hábiles de 07:00 a 09:00\./, 'summary of a usual GPS detour');
+  }),
+);
 
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
@@ -5681,7 +5723,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D10, polish U1–U10, services S1–S25 (S14d festivo, S24 línea sin frecuencia, S25 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S26 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
