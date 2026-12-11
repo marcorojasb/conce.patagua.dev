@@ -7,11 +7,13 @@
 // lleva media duración. Cada viaje dura lo que el programa a esa hora. Las
 // horas sin medición quedan sin salidas, como en la tira de Horarios; con las
 // franjas de los tiempos de viaje, solo dentro del horario de servicio del día.
-// Los sentidos sin medición y los días con lista del operador (la 201) quedan
-// como estaban.
+// Una hora sin medición porque la app casi siempre dio el sentido sin GPS
+// (`a` ≥ NO_GPS_HOUR_PCT) no es una hora sin micros: ahí quedan las salidas
+// del programa. Los sentidos sin medición y los días con lista del operador
+// (la 201) quedan como estaban.
 
 import { hoursBetween } from '@/lib/measured-frequency';
-import type { MeasuredFrequency } from '@/realtime/frequency';
+import { NO_GPS_HOUR_PCT, type MeasuredFrequency } from '@/realtime/frequency';
 import type { TravelDayType } from '@/realtime/travel-times';
 import type { RouteSchedule, ScheduledTrip } from '@/types/transport';
 
@@ -32,13 +34,16 @@ const clockHour = (minute: number) => Math.floor((minute % 1440) / 60);
 /**
  * Salidas a partir de los intervalos medidos por hora de reloj (segundos; 0 =
  * sin dato) y las duraciones del programa de ese día; `hours`, si viene, son
- * las únicas horas que valen. Null si no queda ninguna salida (el sentido
- * sigue con su programa).
+ * las únicas horas que valen. En las horas de `programHours` sin intervalo
+ * medido van las salidas del programa cuya mitad del viaje cae en esa hora
+ * (horas que el GPS no pudo medir). Null si no queda ninguna salida (el
+ * sentido sigue con su programa).
  */
 export function measuredDepartures(
   headwaySeconds: readonly number[],
   program: readonly ScheduledTrip[],
   hours: ReadonlySet<number> | null = null,
+  programHours: ReadonlySet<number> | null = null,
 ): ScheduledTrip[] | null {
   if (program.length === 0) return null;
   const byStart = [...program].sort((a, b) => a[0] - b[0]);
@@ -65,7 +70,27 @@ export function measuredDepartures(
     if (start >= SERVICE_START && (out.length === 0 || start > out[out.length - 1][0])) out.push([start, duration]);
     middle += headwaySeconds[hour] / 60;
   }
+  if (programHours && programHours.size > 0) {
+    const kept = byStart.filter(([start, duration]) => {
+      const hour = clockHour(start + duration / 2);
+      return programHours.has(hour) && !counts(hour) && (hours == null || hours.has(hour));
+    });
+    if (kept.length > 0) {
+      const merged = [...out, ...kept].sort((a, b) => a[0] - b[0]);
+      return merged.filter((trip, i) => i === 0 || trip[0] > merged[i - 1][0]);
+    }
+  }
   return out.length > 0 ? out : null;
+}
+
+/** Horas de reloj que el GPS no pudo medir porque la app casi siempre dio el sentido sin GPS. */
+export function hoursWithoutGps(a: readonly number[] | undefined, headwaySeconds: readonly number[]): Set<number> | null {
+  if (!a) return null;
+  const out = new Set<number>();
+  a.forEach((pct, hour) => {
+    if (pct >= NO_GPS_HOUR_PCT && !(headwaySeconds[hour] > 0)) out.add(hour);
+  });
+  return out.size > 0 ? out : null;
 }
 
 /**
@@ -92,7 +117,7 @@ export function withMeasuredFrequency(
     for (const day of weekdays) {
       const program = schedule[day] ?? [];
       const hours = frequency.source === 'travel-times' ? windowHours(program) : null;
-      const trips = measuredDepartures(measured.h, program, hours);
+      const trips = measuredDepartures(measured.h, program, hours, hoursWithoutGps(measured.a, measured.h));
       if (!trips) continue;
       next ??= [...schedule] as RouteSchedule;
       next[day] = trips;

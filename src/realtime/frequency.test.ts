@@ -25,13 +25,18 @@ describe('parseFrequency', () => {
         },
         // Sin primera y última que calcen: queda con su frecuencia.
         '401#1': { h: hours(300), w: hours(200), s: ['1', '2'], f: [370], l: [1430], d: [3] },
+        '10TK#1': { h: hours(300), w: hours(200), a: hours(0).map((_, hour) => (hour === 12 ? 64 : 0)) },
+        '24F#0': { h: hours(300), w: hours(200), a: hours(120) },
         '88Z#0': { h: hours(300).slice(1), w: hours(200) },
         '77A#1': { h: hours(-5), w: hours(200) },
       },
     });
     expect(parsed?.source).toBe('service');
     expect(parsed?.days).toBe(3);
-    expect([...(parsed?.directions.keys() ?? [])]).toEqual(['30QE#0', '401#1']);
+    expect([...(parsed?.directions.keys() ?? [])]).toEqual(['30QE#0', '401#1', '10TK#1', '24F#0']);
+    // `a` va solo si viene bien (0 a 100 por hora).
+    expect(parsed?.directions.get('10TK#1')?.a?.[12]).toBe(64);
+    expect(parsed?.directions.get('24F#0')?.a).toBeUndefined();
     expect(parsed?.directions.get('30QE#0')?.stops).toEqual({ ids: ['1', '2', '3'], first: [370, 372, null], last: [1430, 1445, null], days: [3, 3, 0] });
     expect(parsed?.directions.get('30QE#0')?.m?.[8]).toBe(6);
     expect(parsed?.directions.get('401#1')).toEqual({ h: hours(300), w: hours(200), m: null, stops: null });
