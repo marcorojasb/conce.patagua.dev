@@ -139,8 +139,10 @@ const FREQUENCY_STALE_MS = 3 * 86_400_000;
 const MAX_FREQUENCY_MICROS = 300;
 /** Minutos del día de servicio (04:00 a 04:00 del día siguiente): una pasada de las 03:59 es 1679. */
 const MAX_SERVICE_MINUTE = 1_440 + 4 * 60;
-/** Días con dato de un paradero, como mucho (el recolector mira 21). */
+/** Días con dato de un paradero, como mucho (el recolector mira 28). */
 const MAX_FREQUENCY_DAYS = 60;
+/** Intervalos medidos de un sentido en una hora, sumando los días (28 días de una línea cada 2 min ≈ 840). */
+const MAX_FREQUENCY_INTERVALS = 100_000;
 // Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
 const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
@@ -699,8 +701,10 @@ export interface FrequencyDirectionBody {
   h: number[];
   /** Por hora: espera media de quien llega al azar, en segundos; 0 = sin dato. */
   w: number[];
-  /** Por hora: micros distintas en servicio (solo de /service). */
+  /** Por hora: micros distintas en servicio, con una décima (solo de /service). */
   m?: number[];
+  /** Por hora: intervalos medidos (solo de /service). */
+  n?: number[];
   /** Paraderos del sentido, en orden (solo junto a f, l y d). */
   s?: string[];
   /**
@@ -717,6 +721,8 @@ export interface FrequencyBody {
   network: string;
   generatedAt: string | null;
   dayType: 0 | 1 | 2;
+  /** Días hacia atrás que mira la medición (28 en /service, 21 en /travel-times). */
+  window: number;
   /** Días de ese tipo que entraron. */
   days: number;
   /** «service»: por hora, con primera y última; «travel-times»: sus franjas, repetidas en cada hora. */
@@ -731,6 +737,13 @@ function hourly(value: unknown, max: number): number[] | null {
   return Array.isArray(value) && value.length === HOURS && value.every((v) => wholeIn(v, max)) ? (value as number[]) : null;
 }
 
+/** Micros por hora, con una décima (un promedio de los días medidos). */
+function hourlyMicros(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length !== HOURS) return null;
+  const ok = value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_FREQUENCY_MICROS);
+  return ok ? value.map((v: number) => Math.round(v * 10) / 10) : null;
+}
+
 /** Primera y última pasada por paradero; si algo no calza, el sentido queda solo con su frecuencia. */
 function readStopTimes(raw: Record<string, unknown>): Pick<FrequencyDirectionBody, 's' | 'f' | 'l' | 'd'> {
   const { s, f, l, d } = raw;
@@ -739,7 +752,8 @@ function readStopTimes(raw: Record<string, unknown>): Pick<FrequencyDirectionBod
     if (!Array.isArray(value) || value.length !== s.length) return null;
     const out: (number | null)[] = [];
     for (const v of value) {
-      if (v === null || (typeof v === 'number' && v < 0)) out.push(null);
+      // 0 es «sin dato»: el día de servicio empieza a las 04:00, así que ninguna pasada cae a las 00:00 de ese día.
+      if (v === null || v === 0 || (typeof v === 'number' && v < 0)) out.push(null);
       else if (wholeIn(v, MAX_SERVICE_MINUTE)) out.push(v);
       else return null;
     }
@@ -760,17 +774,26 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
   if (raw.dayType !== 0 && raw.dayType !== 1 && raw.dayType !== 2) return null;
   const generatedAt = isoOrNull(raw.generatedAt);
-  const body: FrequencyBody = { network: raw.network, generatedAt, dayType: raw.dayType, days: count(raw.days), source: 'service', directions: {} };
+  const body: FrequencyBody = {
+    network: raw.network,
+    generatedAt,
+    dayType: raw.dayType,
+    window: count(raw.window),
+    days: count(raw.days),
+    source: 'service',
+    directions: {},
+  };
   if (!generatedAt || now - Date.parse(generatedAt) > FREQUENCY_STALE_MS || !isRecord(raw.directions)) return body;
   for (const [key, value] of Object.entries(raw.directions)) {
     if (!TRAVEL_KEY.test(key) || !isRecord(value)) continue;
     const h = hourly(value.h, MAX_WAIT_SECONDS);
     const w = hourly(value.w, MAX_WAIT_SECONDS);
     if (!h || !w) continue;
-    const m = hourly(value.m, MAX_FREQUENCY_MICROS);
+    const m = hourlyMicros(value.m);
+    const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
     const stops = readStopTimes(value);
     if (h.every((v) => v === 0) && !stops.f) continue;
-    body.directions[key] = { h, w, ...(m ? { m } : {}), ...stops };
+    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...stops };
   }
   return body;
 }
@@ -787,6 +810,7 @@ export function frequencyFromTravelTimes(travel: TravelTimesBody): FrequencyBody
     network: travel.network,
     generatedAt: travel.generatedAt,
     dayType: travel.dayType,
+    window: travel.days,
     days: travel.serviceDays,
     source: 'travel-times',
     directions,
@@ -802,14 +826,28 @@ async function collectorJson(binding: ServiceBinding, path: string): Promise<unk
   }
 }
 
-/** /service si ya tiene sentidos medidos; si no (o si falla), las franjas de /travel-times. */
+/**
+ * /service si ya midió la frecuencia por hora de algún sentido; si no (o si
+ * falla), las franjas de /travel-times, con la primera y la última pasada por
+ * paradero de /service donde las tenga (con un solo día de un tipo, /service
+ * deja las horas en 0 pero ya trae esas horas).
+ */
 async function frequencyResponse(binding: ServiceBinding | undefined, day: string): Promise<Response> {
   if (!binding) return fail('unconfigured', 503);
   const service = readService(await collectorJson(binding, `/service?day=${day}`));
-  if (service && Object.keys(service.directions).length > 0) return json(service, 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
+  const hourlyMeasured = service && Object.values(service.directions).some((d) => d.h.some((v) => v > 0));
+  if (service && hourlyMeasured) return json(service, 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
   const travel = readTravelTimes(await collectorJson(binding, `/travel-times?day=${day}`));
   if (!travel) return fail('upstream', 502);
-  return json(frequencyFromTravelTimes(travel), 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
+  const body = frequencyFromTravelTimes(travel);
+  if (service?.network === body.network) {
+    for (const [key, direction] of Object.entries(service.directions)) {
+      if (!direction.f) continue;
+      const stops = { s: direction.s, f: direction.f, l: direction.l, d: direction.d };
+      body.directions[key] = { ...(body.directions[key] ?? { h: Array(HOURS).fill(0), w: Array(HOURS).fill(0) }), ...stops };
+    }
+  }
+  return json(body, 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
 }
 
 /** Una línea en un sentido que la app da sin GPS. */

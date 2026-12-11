@@ -63,6 +63,7 @@ export interface FrequencyFixture {
   network: string;
   generatedAt: string | null;
   dayType: 0 | 1 | 2;
+  window: number;
   days: number;
   source: 'service' | 'travel-times';
   directions: Record<string, FrequencyFixtureDirection>;
@@ -101,6 +102,7 @@ export function frequencyFixture(nowMs: number, dayType: 0 | 1 | 2): FrequencyFi
     network: 'fixture',
     generatedAt: new Date(nowMs - 3_600_000).toISOString(),
     dayType,
+    window: 21,
     days: 3,
     source: 'travel-times',
     directions: fixtureDirections(dayType),
@@ -109,5 +111,5 @@ export function frequencyFixture(nowMs: number, dayType: 0 | 1 | 2): FrequencyFi
 
 /** Lo que responde el Worker antes de que el recolector mida nada. */
 export function emptyFrequency(dayType: 0 | 1 | 2): FrequencyFixture {
-  return { network: 'fixture', generatedAt: null, dayType, days: 0, source: 'travel-times', directions: {} };
+  return { network: 'fixture', generatedAt: null, dayType, window: 21, days: 0, source: 'travel-times', directions: {} };
 }

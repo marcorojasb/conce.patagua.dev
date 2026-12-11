@@ -734,18 +734,22 @@ describe('worker/velocidad', () => {
     const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
     const h = Array.from({ length: 24 }, (_, hour) => (hour >= 6 && hour < 22 ? 600 : 0));
     const w = h.map((v) => v / 2);
-    const m = h.map((v) => (v ? 8 : 0));
-    const stops = { s: ['51075', '51074', '51073'], f: [362, 365, 371], l: [1322, 1325, null], d: [5, 5, 0] };
+    const m = h.map((v) => (v ? 8.46 : 0));
+    const n = h.map((v) => (v ? 30 : 0));
+    // Como lo manda el recolector: 0 es «sin dato» en la primera y la última pasada.
+    const stops = { s: ['51075', '51074', '51073'], f: [362, 365, 371], l: [1322, 1325, 0], d: [5, 5, 0] };
     const binding = collector({
       '/service': {
         v: 1,
         network: NETWORK,
         generatedAt,
         dayType: 0,
+        window: 28,
         days: 5,
+        pending: 0,
         directions: {
-          '401#0': { h, w, m, ...stops, vehicles: ['ABCD12'] },
-          '401#1': { h, w, m, ...stops, f: [362, 365] },
+          '401#0': { h, w, m, n, ...stops, vehicles: ['ABCD12'] },
+          '401#1': { h, w, m, n, ...stops, f: [362, 365] },
           '10AN#0': { h: h.slice(1), w, m },
           '11EQ#0': { h: h.map(() => 0), w: h.map(() => 0) },
           '30ZH#0': { h, w: w.map(() => 99_999) },
@@ -760,9 +764,13 @@ describe('worker/velocidad', () => {
       network: NETWORK,
       generatedAt,
       dayType: 0,
+      window: 28,
       days: 5,
       source: 'service',
-      directions: { '401#0': { h, w, m, ...stops }, '401#1': { h, w, m } },
+      directions: {
+        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, ...stops, l: [1322, 1325, null] },
+        '401#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
+      },
     });
     expect(binding.paths).toEqual(['/service']);
     expect((await speedRoutes(binding)['/api/frequency'].GET!(new Request('https://x.test/api/frequency?day=7'))).status).toBe(400);
@@ -777,6 +785,7 @@ describe('worker/velocidad', () => {
       network: NETWORK,
       generatedAt,
       dayType: 2,
+      window: 21,
       days: 2,
       source: 'travel-times',
       directions: { '401#0': { h: hours({ 6: 600, 7: 480, 8: 480 }), w: hours({ 6: 300, 7: 240, 8: 240 }) } },
@@ -786,6 +795,23 @@ describe('worker/velocidad', () => {
     expect(sinService.paths).toEqual(['/service', '/travel-times']);
     const vacio = collector({ '/service': { v: 1, network: NETWORK, generatedAt, dayType: 2, days: 0, directions: {} }, '/travel-times': travel });
     expect(await (await speedRoutes(vacio)['/api/frequency'].GET!(new Request('https://x.test/api/frequency?day=2'))).json()).toEqual(expected);
+    // Con un solo día del tipo, /service deja las horas en 0 pero trae la primera y la última pasada: van con las franjas.
+    const zeros = Array.from({ length: 24 }, () => 0);
+    const unDia = collector({
+      '/service': {
+        v: 1,
+        network: NETWORK,
+        generatedAt,
+        dayType: 2,
+        days: 1,
+        directions: { '401#0': { s: ['51075', '51074'], h: zeros, w: zeros, m: zeros, n: zeros, f: [430, 0], l: [1290, 0], d: [1, 0] } },
+      },
+      '/travel-times': travel,
+    });
+    expect(await (await speedRoutes(unDia)['/api/frequency'].GET!(new Request('https://x.test/api/frequency?day=2'))).json()).toEqual({
+      ...expected,
+      directions: { '401#0': { ...expected.directions['401#0'], s: ['51075', '51074'], f: [430, null], l: [1290, null], d: [1, 0] } },
+    });
     const nada = collector({});
     expect((await speedRoutes(nada)['/api/frequency'].GET!(new Request('https://x.test/api/frequency?day=2'))).status).toBe(502);
     expect((await speedRoutes(undefined)['/api/frequency'].GET!(new Request('https://x.test/api/frequency?day=2'))).status).toBe(503);

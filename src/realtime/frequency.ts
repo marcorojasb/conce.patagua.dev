@@ -1,8 +1,8 @@
 // Cada cuánto pasan de verdad las micros (/api/frequency): por sentido y hora
 // de Chile, el intervalo mediano entre micros distintas y la espera media de
 // quien llega sin mirar la hora, medidos por el recolector con el GPS de los
-// últimos 21 días del mismo tipo de día (0 hábil, 1 sábado, 2 domingo o
-// festivo). El programa de la DTPR (2025, vencido) pide en la mediana 2,5
+// últimos 28 días (21 con las franjas) del mismo tipo de día (0 hábil, 1
+// sábado, 2 domingo o festivo). El programa de la DTPR (2025, vencido) pide en la mediana 2,5
 // veces más micros de las que pasan: donde hay medición, manda esta. Con el
 // /service del recolector trae además la primera y la última pasada por cada
 // paradero; mientras no tenga días, son las franjas de los tiempos de viaje
@@ -35,7 +35,7 @@ export interface MeasuredDirection {
   h: readonly number[];
   /** Por hora: espera media de quien llega al azar, en segundos; 0 = sin dato. */
   w: readonly number[];
-  /** Por hora: micros distintas en servicio (solo con `source` «service»). */
+  /** Por hora: micros distintas en servicio, promedio con una décima (solo con `source` «service»). */
   m: readonly number[] | null;
   stops: MeasuredStopTimes | null;
 }
@@ -43,6 +43,8 @@ export interface MeasuredDirection {
 export interface MeasuredFrequency {
   generatedAt: string;
   dayType: TravelDayType;
+  /** Días hacia atrás que mira la medición. */
+  window: number;
   /** Días de ese tipo que entraron a la medición. */
   days: number;
   source: 'service' | 'travel-times';
@@ -54,6 +56,12 @@ const isWhole = (value: unknown): value is number => typeof value === 'number' &
 
 function hourly(value: unknown): number[] | null {
   return Array.isArray(value) && value.length === HOURS && value.every(isWhole) ? (value as number[]) : null;
+}
+
+/** Micros por hora: un promedio de los días medidos, con una décima. */
+function hourlyMicros(value: unknown): number[] | null {
+  const ok = Array.isArray(value) && value.length === HOURS && value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+  return ok ? (value as number[]) : null;
 }
 
 function parseStops(d: Record<string, unknown>): MeasuredStopTimes | null {
@@ -73,7 +81,7 @@ function parseDirection(raw: unknown): MeasuredDirection | null {
   const h = hourly(d.h);
   const w = hourly(d.w);
   if (!h || !w) return null;
-  return { h, w, m: hourly(d.m), stops: parseStops(d) };
+  return { h, w, m: hourlyMicros(d.m), stops: parseStops(d) };
 }
 
 /** Lo que llega, validado; null si no hay medición (el recolector no la ha hecho o venció). */
@@ -90,7 +98,14 @@ export function parseFrequency(raw: unknown): MeasuredFrequency | null {
     if (direction) directions.set(key, direction);
   }
   if (directions.size === 0) return null;
-  return { generatedAt: r.generatedAt, dayType: r.dayType, days: isWhole(r.days) ? r.days : 0, source: r.source, directions };
+  return {
+    generatedAt: r.generatedAt,
+    dayType: r.dayType,
+    window: isWhole(r.window) && r.window > 0 ? r.window : 21,
+    days: isWhole(r.days) ? r.days : 0,
+    source: r.source,
+    directions,
+  };
 }
 
 export interface ServiceMoment {
