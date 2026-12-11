@@ -1876,6 +1876,31 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
   });
 });
 
+// En «Recorrido», los minutos del GPS desde el origen hasta cada paradero a
+// esta hora, con «con GPS» en la fila del origen; sin medición, el número de
+// orden de siempre.
+step('D12 Recorrido con los minutos del GPS desde el origen', async () => {
+  await withSession({ url: '/?route=30QE&tab=recorrido&dir=0', clock: MEASURED_CLOCK, travelTimes: 'fixtures' }, async ({ page }) => {
+    const cells = surface(page).first().locator('[data-stop-minutes]');
+    await visible(cells.first(), '30Q stop minutes');
+    const minutes = (await cells.evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-stop-minutes')))));
+    const texts = await cells.allInnerTexts();
+    if (texts[0] !== 'con GPS') fail(`The origin row should label the minutes column «con GPS»: «${texts[0]}»`);
+    if (minutes[0] !== 0 || minutes.some((m, i) => i > 0 && (m < minutes[i - 1] || texts[i] !== `${m} min`))) {
+      fail(`30Q minutes should start at 0 and never go back: ${texts.slice(0, 12).join(', ')}`);
+    }
+    await goto(page, '/?route=30QE&tab=recorrido');
+    const summary = surface(page).locator('[data-stops-direction="30Q"] > summary');
+    await visible(summary, '30Q direction summary');
+    if (!new RegExp(`· ${minutes[minutes.length - 1]} min$`).test((await summary.innerText()).trim())) fail(`The 30Q summary should end with its total: ${await summary.innerText()}`);
+  });
+  await withSession({ url: '/?route=30QE&tab=recorrido&dir=0', clock: MEASURED_CLOCK }, async ({ page }) => {
+    await visible(surface(page).getByText('Paraderos hacia Higueras'), '30Q stops without minutes');
+    await wait(1_000);
+    if ((await surface(page).locator('[data-stop-minutes]').count()) > 0) fail('Without travel times, Recorrido shows minutes.');
+  });
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -5781,7 +5806,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D12, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

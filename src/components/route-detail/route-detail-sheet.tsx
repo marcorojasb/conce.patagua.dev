@@ -192,6 +192,7 @@ export function RouteDetailSheet({
               activeKey={activeKey}
               onPickDirection={pickDirection}
               routeKm={routeKm}
+              now={now}
               onSelectStop={onSelectStop}
             />
           </ScrollArea>
