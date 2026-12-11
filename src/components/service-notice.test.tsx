@@ -7,7 +7,7 @@ import { resolveGpsDetours } from '@/lib/gps-detours';
 import { resetBypassedStops } from '@/realtime/bypassed-stops';
 import { bypassedStopsFixture } from '@/realtime/bypassed-stops.fixtures';
 import { parseGpsDetours, resetGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
+import { gpsDetoursFixture, withHabit } from '@/realtime/gps-detours.fixtures';
 
 afterEach(cleanup);
 
@@ -47,6 +47,42 @@ describe('desvíos del GPS que se repiten otros días a la misma hora', () => {
       'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí.',
     );
     expect(notes[0].closest('[data-gps-detour]')?.textContent).toContain('Dejan el recorrido después de Serrano esq. Chacabuco');
+  });
+});
+
+describe('desvíos del GPS que a esta hora son lo de siempre', () => {
+  const habitual = (hours: [number, number] | null = [7, 9]) =>
+    resolveGpsDetours(parseGpsDetours(withHabit(gpsDetoursFixture(NOW), hours))!, routes.ROUTES, NOW);
+
+  it('el resumen de la ficha de avisos dice desde qué hora hasta qué hora', () => {
+    const all = habitual();
+    const active = all.filter((s) => s.endedAt == null);
+    const usual = active.filter((s) => s.habit?.hours);
+    const fresh = active.filter((s) => !s.habit);
+    expect(usual).toHaveLength(1);
+    expect(gpsSummary(all, NOW).detail).toBe('Uno es lo de siempre a esta hora. Puede no haber aviso oficial.');
+    expect(gpsSummary(usual, NOW)).toEqual({ lead: '6 líneas dejan su recorrido.', detail: 'Lo de siempre: los días hábiles de 07:00 a 09:00.' });
+    expect(gpsSummary([...usual, { ...usual[0], id: 'otro' }], NOW).detail).toBe('Los 2 son lo de siempre a esta hora.');
+    // Si uno solo se repite (lo normal por hora no lo sabe todavía), se dice eso.
+    const repeating = { ...usual[0], id: 'otro', habit: null };
+    expect(gpsSummary([...usual, repeating], NOW).detail).toBe('Los 2 se repiten: pasó lo mismo otros días a esta hora.');
+    expect(gpsSummary([...usual, repeating, ...fresh], NOW).detail).toBe('2 se repiten otros días a esta hora. Puede no haber aviso oficial.');
+    // Novedad a esta hora, aunque se repita: no se cuenta como de siempre.
+    const novel = habitual(null).filter((s) => s.endedAt == null);
+    expect(gpsSummary(novel, NOW).detail).toBe('Puede no haber aviso oficial.');
+  });
+
+  it('el detalle lo dice en ese tramo en vez de «se repite»; si a esta hora es novedad, dice que se repite', () => {
+    render(<GpsDetourDetails sections={habitual()} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
+    const notes = [...document.querySelectorAll('[data-gps-habit]')];
+    expect(notes).toHaveLength(1);
+    expect(notes[0].getAttribute('data-gps-habit')).toBe('7-9');
+    expect(notes[0].textContent).toBe('Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por ahí.');
+    expect(document.querySelectorAll('[data-gps-repeats]')).toHaveLength(0);
+    cleanup();
+    render(<GpsDetourDetails sections={habitual(null)} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
+    expect(document.querySelectorAll('[data-gps-habit]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-gps-repeats]')).toHaveLength(1);
   });
 });
 

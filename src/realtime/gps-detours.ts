@@ -1,8 +1,9 @@
 // Desvíos que ve el GPS (/api/detours), del recolector propio: tramos por
 // donde las micros no están pasando, con dónde dejan y retoman su recorrido,
 // sus líneas, por qué calles van (si el recolector lo pudo ajustar), en qué
-// días anteriores pasó lo mismo a esa hora y, por una hora, los que ya
-// terminaron. El recolector los rehace al cerrar cada ciclo
+// días anteriores pasó lo mismo a esa hora, si a esta hora es lo de siempre
+// (lo normal por hora y tipo de día del recolector) y, por una hora, los que
+// ya terminaron. El recolector los rehace al cerrar cada ciclo
 // de 15 min y el Worker los guarda 5 min: se piden al abrir el visor y de
 // nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los
 // que los leen (chip y ficha de avisos, fichas de línea y de paradero, mapa y
@@ -52,6 +53,16 @@ export interface GpsDetourSectionItem {
   paths: GpsDetourPathItem[];
   /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso); vacío si no se repite. */
   repeats: string[];
+  /** Si a esta hora es lo de siempre; null mientras el recolector no lo sepa (entonces manda `repeats`). */
+  habit: GpsDetourHabitItem | null;
+}
+
+/** Lo que dice lo normal por hora y tipo de día del recolector de un desvío. */
+export interface GpsDetourHabitItem {
+  /** El tipo de día de hoy: 0 hábil, 1 sábado, 2 domingo o festivo. */
+  dayType: 0 | 1 | 2;
+  /** Horas de Chile [desde, hasta) seguidas en que es lo de siempre, con la de ahora; null si a esta hora es novedad. */
+  hours: [number, number] | null;
 }
 
 /** Un sentido que hoy se está saltando paraderos: lo que lee el planificador. */
@@ -103,6 +114,17 @@ function parsePath(raw: unknown): GpsDetourPathItem | null {
   return lines.length > 0 ? { lines, points: r.points } : null;
 }
 
+function parseHabit(raw: unknown): GpsDetourHabitItem | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.dayType !== 0 && r.dayType !== 1 && r.dayType !== 2) return null;
+  if (r.hours === null) return { dayType: r.dayType, hours: null };
+  if (!Array.isArray(r.hours) || r.hours.length !== 2) return null;
+  const [from, to] = r.hours as unknown[];
+  if (!Number.isInteger(from) || !Number.isInteger(to) || (from as number) < 0 || (to as number) > 24 || (from as number) >= (to as number)) return null;
+  return { dayType: r.dayType, hours: [from as number, to as number] };
+}
+
 function parseSection(raw: unknown): GpsDetourSectionItem | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
@@ -124,6 +146,7 @@ function parseSection(raw: unknown): GpsDetourSectionItem | null {
     endedAt: r.endedAt == null ? null : (r.endedAt as string),
     paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
     repeats: Array.isArray(r.repeats) ? r.repeats.filter(isTime) : [],
+    habit: parseHabit(r.habit),
   };
 }
 
@@ -143,7 +166,20 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
     if (!line) return [];
     const id = `${line.route}#${line.directionId}@${line.since}`;
     return [
-      { id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null, paths: [], repeats: [] },
+      {
+        id,
+        kind: 'linea' as const,
+        stops: line.stops,
+        from: null,
+        to: null,
+        lines: [line],
+        micros: line.micros,
+        since: line.since,
+        endedAt: null,
+        paths: [],
+        repeats: [],
+        habit: null,
+      },
     ];
   });
 }
