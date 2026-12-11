@@ -26,6 +26,7 @@ export function ServiceDayStrip({
   spans = [],
   departures = [],
   nowMinutes,
+  className = 'mt-1.5',
 }: {
   /** Color de identidad de la línea. */
   color: string;
@@ -35,9 +36,11 @@ export function ServiceDayStrip({
   departures?: readonly number[];
   /** La hora de ahora, si la tira es la de hoy. */
   nowMinutes: number | null;
+  /** El margen de arriba: en una fila de tabla no lleva. */
+  className?: string;
 }) {
   return (
-    <div aria-hidden className="relative mt-1.5 h-3" style={routeColorVars(color) as CSSProperties} data-service-strip>
+    <div aria-hidden className={`relative h-3 ${className}`} style={routeColorVars(color) as CSSProperties} data-service-strip>
       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
       {spans.map(([start, end]) => (
         <span
