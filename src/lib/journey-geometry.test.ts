@@ -16,7 +16,7 @@ async function journeysBetween(origin: LatLngTuple, destination: LatLngTuple) {
 }
 
 describe('journeyGeometry', () => {
-  // Talcahuano a la UdeC: directas y con un cambio.
+  // Talcahuano a la UdeC: directas.
   const origin: LatLngTuple = [-36.724, -73.117];
   const destination: LatLngTuple = [-36.8297, -73.0367];
 
@@ -71,18 +71,23 @@ describe('journeyGeometry', () => {
   });
 
   it('a pie desde A, en cada cambio y hasta B, y los paraderos en orden', async () => {
-    const journeys = await journeysBetween(origin, destination);
+    // Chiguayante al Trébol: Biotrén y una micro, cambiando a pie.
+    const [from, to]: LatLngTuple[] = [
+      [-36.925, -73.028],
+      [-36.7939, -73.0667],
+    ];
+    const journeys = await journeysBetween(from, to);
     const changing = journeys.find((journey) => journey.legs.length > 1 && journey.transfers.some((m) => m >= 15));
     expect(changing).toBeDefined();
-    const geometry = journeyGeometry(changing!, origin, destination);
-    expect(geometry.walks[0]).toMatchObject({ kind: 'access', from: origin });
-    expect(geometry.walks.at(-1)).toMatchObject({ kind: 'egress', to: destination });
+    const geometry = journeyGeometry(changing!, from, to);
+    expect(geometry.walks[0]).toMatchObject({ kind: 'access', from });
+    expect(geometry.walks.at(-1)).toMatchObject({ kind: 'egress', to });
     expect(geometry.walks.filter((walk) => walk.kind === 'transfer').length).toBe(changing!.transfers.filter((m) => m >= 15).length);
     expect(geometry.stops[0].kind).toBe('board');
     expect(geometry.stops.at(-1)!.kind).toBe('alight');
     expect(geometry.stops.slice(1, -1).every((stop) => stop.kind === 'transfer')).toBe(true);
-    expect(geometry.bounds).toContainEqual(origin);
-    expect(geometry.bounds).toContainEqual(destination);
+    expect(geometry.bounds).toContainEqual(from);
+    expect(geometry.bounds).toContainEqual(to);
   });
 
   it('sin trecho a pie junto al paradero', async () => {

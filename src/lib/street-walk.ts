@@ -7,8 +7,9 @@
 //   red sin un camino de 600 m o menos no sirven para cambiar, aunque en línea
 //   recta queden cerca (el Biobío, un cerro, una autopista).
 // - De A o B a un paradero: la línea recta por el factor de rodeo del
-//   paradero hacia el lado donde queda el punto y a esa distancia. Contra la
-//   caminata exacta, el error típico es de ~20 m (WALK_LINKS_META.check).
+//   paradero hacia el lado donde queda el punto y a esa distancia (medido hasta
+//   2 km: un río o una vía sin paso salen ahí). Contra la caminata exacta, el
+//   error típico es de ~20 m hasta 800 m (WALK_LINKS_META.check).
 //
 // Mientras el chunk no llega (o si no llega), la caminata es la línea recta
 // por DEFAULT_WALK_FACTOR y el planificador no dice «por calles».

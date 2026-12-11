@@ -132,6 +132,8 @@ export const DATA = {
   plannerLive: '[data-planner-live]',
   plannerPassLive: '[data-planner-pass-live]',
   plannerSkipping: '[data-planner-skipping]',
+  /** Ir todo a pie (`JourneyPlan.onFoot`): «Todo a pie: …» junto a las opciones o «Mejor todo a pie: …» sin ninguna. */
+  plannerOnFoot: '[data-planner-on-foot]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',

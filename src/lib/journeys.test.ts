@@ -3,7 +3,8 @@ import * as data from '@/data/routes';
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { distanceMeters } from '@/lib/geo';
 import { firstOf, fitFromWait } from '@/lib/common-lines';
-import { planJourneys, type JourneyQuery } from '@/lib/journeys';
+import { recommendJourneys } from '@/lib/journey-cost';
+import { planJourneys, TRANSFER_REACH_M, WALK_REACH_M, type JourneyQuery } from '@/lib/journeys';
 import { DEFAULT_WALK_FACTOR, type StreetWalk } from '@/lib/street-walk';
 import { UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
 import { parseTravelTimes, type TravelDirection, type TravelTimes } from '@/realtime/travel-times';
@@ -240,9 +241,9 @@ describe('con cambios', () => {
     expect(journey.legs[0].trip.board.id).toBe('gtfs-stop-I0');
     expect(journey.legs[1].trip.board.id).toBe('gtfs-stop-N0');
     expect(journey.legs[1].trip.alight.id).toBe('gtfs-stop-N4');
-    // Cambia a pie a menos de 400 m, sin repetir la misma micro.
+    // Cambia a pie en el cruce, sin repetir la misma micro.
     expect(journey.transfers[0]).toBeGreaterThan(50);
-    expect(journey.transfers[0]).toBeLessThan(400);
+    expect(journey.transfers[0]).toBeLessThan(TRANSFER_REACH_M);
     expect(journey.fare.parts).toHaveLength(2);
     expect(journey.fare.total.adult).toBe(1160);
     expect(journey.time?.waitMin).toBe(8);
@@ -256,11 +257,13 @@ describe('con cambios', () => {
   });
 
   it('llega con hasta tres micros (dos cambios)', () => {
-    // Al final de la que va al norte sale una hacia el oeste, a una B a ~1,6 km de A y a más de 1 km de la segunda.
-    const west = [3, 2, 1, 0].map((i) => stopAt(`W${i}`, latAt(4) + 0.0005, i === 3 ? NORTH_LNG : lngAt(i)));
-    const westbound = route('40W', west);
-    const all = travel({ '20E#0': { stops: east }, '30N#0': { stops: north }, '40W#0': { stops: west } });
-    const { journeys } = plan({ origin: a, destination: at(west[3]), routes: [eastbound, northbound, westbound], travel: all });
+    // La que va al norte sigue hasta ~2,4 km de A y de ahí sale una hacia el oeste, a una B a más de 2 km de A y de
+    // la segunda: a la tercera no se llega a pie desde A.
+    const longNorth = northStops('N', [0, 1, 2, 3, 4, 5, 6]);
+    const west = [3, 2, 1, 0, -1, -2, -3].map((i) => stopAt(`W${i}`, latAt(6) + 0.0005, i === 3 ? NORTH_LNG : lngAt(i)));
+    const routes = [eastbound, route('30N', longNorth), route('40W', west)];
+    const all = travel({ '20E#0': { stops: east }, '30N#0': { stops: longNorth }, '40W#0': { stops: west } });
+    const { journeys } = plan({ origin: a, destination: at(west.at(-1)!), routes, travel: all });
     expect(journeys.map((journey) => journey.legs.map(({ trip }) => trip.route.code))).toContainEqual(['20E', '30N', '40W']);
   });
 
@@ -307,11 +310,80 @@ describe('micros y cambios que no valen la pena', () => {
   });
 });
 
+describe('cuánto se camina', () => {
+  const codes = (journeys: { legs: { trip: { route: Route } }[] }[]) => journeys.map((journey) => journey.legs.map(({ trip }) => trip.route.code).join('+'));
+
+  it('sin tope fijo a pie: toma un paradero a más de 1 km si así se ahorra un cambio, y lo decide el costo', () => {
+    // La 40D va por la calle de B; A queda ~1,15 km al sur del I1. Desde A sale la 41S, que llega al norte a ~55 m del I1.
+    const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
+    const south = [0.01035, 0.0052, 0.0005].map((d, i) => stopAt(`S${i}`, LAT - d, lngAt(1)));
+    const routes = [route('40D', east), route('41S', south)];
+    const times = travel({ '40D#0': { stops: east }, '41S#0': { stops: south } });
+    const { journeys } = plan({ origin: at(south[0]), destination: at(east[5]), routes, travel: times });
+    const direct = journeys.find((journey) => journey.legs.length === 1)!;
+    expect(codes([direct])).toEqual(['40D']);
+    expect(direct.legs[0].trip.board.id).toBe('gtfs-stop-I1');
+    expect(direct.legs[0].trip.boardMeters).toBeGreaterThan(1000);
+    // Las dos micros llegan antes, pero otra espera, el cambio y otro pasaje cuestan más que caminar 15 min:
+    // con el pasaje adulto se recomienda ir a pie; con el de estudiante, el cambio sale más a cuenta.
+    expect(codes(journeys)).toEqual(['41S+40D', '40D']);
+    expect(recommendJourneys(journeys, 'adult').key).toBe(direct.key);
+  });
+
+  it('otra forma de partir se mide con el costo: caminar 1,5 km para llegar a la misma hora no entra, una cercana algo más lenta sí', () => {
+    // A y B, a ~5,3 km, en la calle de la 60A, que tarda 25 min arriba. La 61B va por otra calle desde ~1,5 km al
+    // sur de A y tarda 5; la 62C, desde ~300 m al norte de A, tarda 25.
+    const east = eastStops('I', [0, 3, 6, 9, 12, 15]);
+    const far = [stopAt('P0', LAT - 0.0135, lngAt(0)), stopAt('P1', LAT - 0.0135, lngAt(6)), stopAt('P2', LAT - 0.0135, lngAt(12)), stopAt('P3', LAT - 0.0068, lngAt(15)), stopAt('P4', LAT, lngAt(15) + 0.0001)];
+    const near = [stopAt('Q0', LAT + 0.0027, lngAt(0)), stopAt('Q1', LAT + 0.0027, lngAt(6)), stopAt('Q2', LAT + 0.0027, lngAt(12)), stopAt('Q3', LAT + 0.0001, lngAt(15))];
+    const routes = [route('60A', east), route('61B', far), route('62C', near)];
+    const times = travel({
+      '60A#0': { stops: east, t: perBand(Array(5).fill(300)) },
+      '61B#0': { stops: far, t: perBand(Array(4).fill(75)) },
+      '62C#0': { stops: near, t: perBand(Array(3).fill(500)) },
+    });
+    // Entre la calle de la 60A y la de la 62C no hay paso a pie (como con la vía del tren al medio): llegar al Q3
+    // bajando de la 60A no deja fuera a la 62C.
+    const walk = fakeWalk(east.flatMap((i) => near.map((q) => [i.id, q.id].map((id) => id.replace('gtfs-stop-', '')) as [string, string])));
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[5]), routes, travel: times, walk });
+    // La 61B llega a la misma hora (y antes un día lento), pero con 20 min a pie: no vale la pena ni como reemplazo.
+    expect(codes(journeys)).toEqual(['60A', '62C']);
+  });
+
+  it('ninguna opción que pierde contra ir todo a pie: caminar hasta B para subir y volver no va, y se dice', () => {
+    // A en el K0 y B en el K4 (~1,4 km); la línea no pasa por el K0 al K3, así que solo quedaría subir en B.
+    const east = eastStops('K', [0, 1, 2, 3, 4, 5]);
+    const bypassed = [{ route: '97X', directionId: 0 as const, stops: ['K0', 'K1', 'K2', 'K3'] }];
+    const result = plan({ origin: at(east[0]), destination: at(east[4]), routes: [route('97X', east)], travel: travel({ '97X#0': { stops: east } }), bypassed });
+    expect(result.journeys).toEqual([]);
+    // ~1.426 m a 75 m por minuto.
+    expect(result.onFoot).toMatchObject({ minutes: 20 });
+    expect(result.onFoot!.meters).toBeCloseTo(distanceMeters(at(east[0]), at(east[4])), 0);
+  });
+
+  it('dice cuánto es todo a pie solo si conviene tanto como alguna micro con algún peso', () => {
+    const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
+    const routes = [route('99X', east)];
+    const times = travel({ '99X#0': { stops: east } });
+    // A ~700 m: la micro tarda 6 min con la espera y a pie son 10, pero sin pasaje: para un adulto, caminar sale mejor.
+    const near = plan({ origin: at(east[0]), destination: at(east[2]), routes, travel: times });
+    expect(codes(near.journeys)).toEqual(['99X']);
+    expect(near.onFoot).toMatchObject({ minutes: 10 });
+    // A ~1,4 km, 8 min contra 19 a pie: con ningún peso conviene caminar.
+    const far = plan({ origin: at(east[0]), destination: at(east[4]), routes, travel: times });
+    expect(codes(far.journeys)).toEqual(['99X']);
+    expect(far.onFoot).toBeNull();
+    // Sin nada con qué comparar (no corre ninguna), no se dice.
+    const none = plan({ origin: at(east[0]), destination: at(east[2]), routes: [], travel: times });
+    expect(none.onFoot).toBeNull();
+  });
+});
+
 describe('lo que suma el costo del viaje', () => {
   it('esperar pesa más que ir arriba: no se descarta la que espera menos aunque llegue un poco después', () => {
-    // Del mismo punto: la A espera 10 min y va 5, siempre igual; la B espera 2 y va 14 (un día lento, 60 % más).
-    const a = route('A', eastStops('I', [0, 1]));
-    const b = route('B', [stopAt('J0', LAT, lngAt(0)), stopAt('I1', LAT, lngAt(1))]);
+    // Del mismo punto a ~5 km: la A espera 10 min y va 5, siempre igual; la B espera 2 y va 14 (un día lento, 60 % más).
+    const a = route('A', eastStops('I', [0, 14]));
+    const b = route('B', [stopAt('J0', LAT, lngAt(0)), stopAt('I14', LAT, lngAt(14))]);
     const times = travel({
       'A#0': { stops: a.directions![0].stops, t: perBand([300]), w: perBand(600), h: perBand(1200), r: perBand(100) },
       'B#0': { stops: b.directions![0].stops, t: perBand([840]), w: perBand(120), h: perBand(240), r: perBand(160) },
@@ -394,8 +466,8 @@ describe('con «Ahora», lo de hoy', () => {
     const skipFirst = plan({ ...base, live: { speeds: null, detours: [{ route: '96X', directionId: 0, stops: ['H0'] }] } });
     expect(skipFirst.journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H1');
     expect(skipFirst.skipping).toEqual([]);
-    // Saltándose todo lo que queda a 1 km de A, no hay opción y se dice.
-    const skipAll = plan({ ...base, live: { speeds: null, detours: [{ route: '96X', directionId: 0, stops: ['H0', 'H1', 'H2'] }] } });
+    // Saltándose todo lo que queda antes de B, no hay opción y se dice.
+    const skipAll = plan({ ...base, live: { speeds: null, detours: [{ route: '96X', directionId: 0, stops: ['H0', 'H1', 'H2', 'H3'] }] } });
     expect(skipAll.journeys).toHaveLength(0);
     expect(skipAll.skipping.map((route) => route.code)).toEqual(['96X']);
     // Sin «Ahora», el desvío de hoy no cuenta.
@@ -429,7 +501,7 @@ describe('paraderos por donde las micros van por otra calle', () => {
     const [journey] = plan({ ...base, bypassed }).journeys;
     expect(journey.legs[0].trip.board.id).toBe('gtfs-stop-K1');
     expect(journey.legs[0].trip.alight.id).not.toBe('gtfs-stop-K4');
-    const all = [{ route: '97X', directionId: 0 as const, stops: ['K0', 'K1', 'K2'] }];
+    const all = [{ route: '97X', directionId: 0 as const, stops: ['K0', 'K1', 'K2', 'K3'] }];
     const none = plan({ ...base, bypassed: all });
     expect(none.journeys).toHaveLength(0);
     expect(none.bypassing.map((r) => r.code)).toEqual(['97X']);
@@ -468,9 +540,9 @@ describe('los viajes de referencia, con los tiempos de ejemplo', () => {
     if (firstUntimed >= 0) expect(journeys.slice(firstUntimed).every((journey) => journey.time == null)).toBe(true);
     for (const journey of journeys) {
       expect(journey.legs.length).toBeLessThanOrEqual(3);
-      expect(journey.legs[0].trip.boardMeters).toBeLessThanOrEqual(1000);
-      expect(journey.legs.at(-1)!.trip.alightMeters).toBeLessThanOrEqual(1000);
-      for (const meters of journey.transfers) expect(meters).toBeLessThanOrEqual(400);
+      expect(journey.legs[0].trip.boardMeters).toBeLessThanOrEqual(WALK_REACH_M);
+      expect(journey.legs.at(-1)!.trip.alightMeters).toBeLessThanOrEqual(WALK_REACH_M);
+      for (const meters of journey.transfers) expect(meters).toBeLessThanOrEqual(TRANSFER_REACH_M);
     }
   });
 

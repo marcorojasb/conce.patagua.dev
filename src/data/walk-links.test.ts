@@ -36,6 +36,15 @@ describe('walk-links.generated', () => {
     expect(WALK_LINKS_META.check.p90).toBeLessThan(WALK_LINKS_META.check.straightP90 / 2);
   });
 
+  it('de 900 m a 2 km también, y mejor que con el último anillo de antes (900 m)', () => {
+    const { far } = WALK_LINKS_META.check;
+    expect(far.pairs).toBeGreaterThan(2_000);
+    expect(far.p90).toBeLessThan(600);
+    expect(far.p90).toBeLessThan(far.beforeP90);
+    // Quedarse 500 m o más corto (un río o una vía sin paso de por medio) es lo que más daña: lo da por cerca.
+    expect(far.short500).toBeLessThan(far.short500Before / 2);
+  });
+
   it('no cambia de micro cruzando la vía del tren en Chiguayante en línea recta', () => {
     // «Colón Viejo esq. Estadio Español Oriente» (8 Oriente, al oeste de la vía)
     // y «Estadio Español» (O'Higgins, al este) quedan a ~70 m, pero el cruce

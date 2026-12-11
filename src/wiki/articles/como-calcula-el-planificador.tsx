@@ -42,10 +42,10 @@ export default function ComoCalculaElPlanificador() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
       <FactStrip
-        snapshot="2026-12-09"
+        snapshot="2026-12-11"
         items={[
           { label: 'Busca', value: 'Hasta 3 micros o trenes (2 cambios)' },
-          { label: 'A pie', value: 'Hasta 1 km al paradero y 400 m en un cambio, por calles' },
+          { label: 'A pie', value: 'Lo decide el costo; mira paraderos hasta 2 km y cambios hasta 600 m, por calles' },
           { label: 'Minutos', value: 'GPS propio, últimos 21 días, por franja' },
           { label: 'Horario', value: 'Biotrén (EFE) y 201 (operador)' },
           { label: 'En vivo', value: 'Con «Ahora»: 3 paraderos por búsqueda' },
@@ -90,9 +90,12 @@ export default function ComoCalculaElPlanificador() {
           minutos por cada cambio y el pasaje al valor social del tiempo ($3.126 la hora): el de adulto entero o un tercio,
           lo que paga un estudiante ($190 de $580). Se muestra una opción si sería la mejor, o casi, para alguien con alguno
           de esos pesos: subirse a una micro para dos cuadras y cambiar casi nunca lo es, una parada de la 201 que avanza
-          kilómetros sí. Un tren o la 201 cuenta como alcanzado solo si se llega 2 minutos antes aunque la micro de antes se
-          atrase (la espera, el doble de la media); por eso lo que esa micro se atrase un día lento se espera en el andén, y el
-          rango del total cuenta lo lento desde la salida del tren. Con los mismos minutos, va primero la de menos micros.
+          kilómetros sí. También va alguna que parte con otra línea, por si esa no pasa, con no más micros que la que menos
+          tiene y que, con los pesos del medio, cueste a lo más un cuarto de lo que tarda la más rápida y 5 minutos más que la
+          de menor costo: una que camina mucho más tiene que ganarlo en tiempo. Un tren o la 201 cuenta como alcanzado solo si
+          se llega 2 minutos antes aunque la micro de antes se atrase (la espera, el doble de la media); por eso lo que esa
+          micro se atrase un día lento se espera en el andén, y el rango del total cuenta lo lento desde la salida del tren.
+          Con los mismos minutos, va primero la de menos micros.
         </p>
         <p>
           Las micros que suben y bajan en los mismos paraderos y se pagan igual van juntas en un tramo («10A, 11E, 16H y 12
@@ -122,9 +125,22 @@ export default function ComoCalculaElPlanificador() {
 
       <Section title="Lo que se camina">
         <p>
-          A pie se cuenta a 75 metros por minuto (4,5 km/h). Se camina hasta 1 km de A al primer paradero y del último a B, y
-          hasta 400 metros en cada cambio. Los metros son por calles y veredas de OpenStreetMap, calculados antes con la red
-          peatonal entera:
+          A pie se cuenta a 75 metros por minuto (4,5 km/h). Cuánto conviene caminar no tiene tope: lo decide el costo de cada
+          opción, como todo lo demás, con cada minuto a pie entre 1,5 y 2 veces uno arriba. Así, caminar algo más hasta una
+          micro que va directo le gana a subirse a otra para un par de paradas y cambiar, y una caminata larga sale solo si
+          ahorra lo suficiente. Es lo que hace OpenTripPlanner: un peso a cada minuto a pie y no un tope de metros. Lo que sí
+          tiene la búsqueda es hasta dónde mirar: paraderos hasta 2 km de A y de B y cambios a pie de hasta 600 metros (hasta
+          ahí se midieron las calles). En 448 búsquedas de prueba (64 pares de puntos a 7 horas de un miércoles, con los
+          minutos medidos al 11-dic-2026), mirar hasta 3 km no cambió ninguna recomendada; con los topes de antes, 1 km al
+          paradero y 400 m en un cambio, la recomendada era otra en 51, y en 15 la primera opción se subía a una micro para un
+          tramo corto antes de cambiar (ahora, en ninguna).
+        </p>
+        <p>
+          Cada opción se compara también con ir todo a pie, con los mismos pesos: una que con ninguno le gana a caminar no se
+          muestra (subirse para volver caminando, o caminar casi todo y subirse una parada), y si caminar conviene tanto como
+          alguna, el panel dice cuánto es todo a pie («Todo a pie: 17 min»). En esa cuenta, una espera sin medir no suma: se
+          compara con lo mejor que podría ser la micro. Los metros son por calles y veredas de OpenStreetMap, calculados antes
+          con la red peatonal entera:
         </p>
         <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
           <li>
@@ -133,13 +149,21 @@ export default function ComoCalculaElPlanificador() {
           </li>
           <li>
             De A o B al paradero es la línea recta por el rodeo que tienen las calles alrededor de ese paradero, hacia ese lado
-            y a esa distancia (16 direcciones y tres distancias: 250, 500 y 900 m). Contra la caminata exacta, en 38.858 pares
-            de prueba (9-dic-2026), se equivoca 21 m en la mitad de los casos y menos de 104 m en 9 de cada 10; la línea recta sola se
-            equivocaba 136 y 384 m.
+            y a esa distancia (16 direcciones y cinco distancias: hasta 250, 500, 900, 1.400 y 2.000 m). Un río, la vía del tren
+            o un cerro sin paso salen ahí: lo del otro lado queda lejos por calles. Contra la caminata exacta (11-dic-2026), en
+            38.858 pares de prueba hasta 800 m se equivoca 21 m en la mitad de los casos y menos de 105 m en 9 de cada 10 (la
+            línea recta sola, 136 y 384 m), y en 3.355 pares de 900 m a 2 km, 69 y 385 m. Antes se medía solo hasta 900 m y
+            más lejos se usaba eso: se equivocaba 131 y 927 m, y en 360 de esos pares se quedaba 500 m o más corto (ahora, en
+            134).
+          </li>
+          <li>
+            Todo a pie de A a B, para comparar, es la línea recta por el rodeo que miden hacia el otro punto el paradero más
+            cercano a A y el más cercano a B (el mayor de los dos, así un río de por medio cuenta). A más de 2 km no se
+            compara.
           </li>
         </ul>
         <p>
-          Mientras baja la red de calles (unos 105 KB al abrir el planificador), la caminata es la línea recta × 1,3 y el panel
+          Mientras baja la red de calles (unos 140 KB al abrir el planificador), la caminata es la línea recta × 1,3 y el panel
           pone «~» antes de sus metros. No se cuentan las pendientes: en un cerro se camina más lento de lo que dice.
         </p>
       </Section>
@@ -316,6 +340,14 @@ export default function ComoCalculaElPlanificador() {
             La caminata no cuenta las pendientes. En el mapa se dibuja en recta punteada entre sus puntas; por calles solo si
             aprietas «Trazar la caminata por calles» en la opción abierta. Tocar un «Camina …» lleva el mapa a ese trecho.
           </li>
+          <li>
+            Cada minuto a pie pesa lo mismo, sea el primero o el vigésimo: no sabe cuánto le cuesta caminar a cada uno. En
+            «Ordenar por», «A pie» pone primero las que caminan menos.
+          </li>
+          <li>
+            Con «Ahora», el rato hasta la salida de un tren o de la 201 cuenta como espera en el andén, aunque se pueda pasar en
+            otra parte; con «Salir a las» o «Llegar a las» ya no.
+          </li>
           <li>Un festivo se calcula como domingo, igual que el horario de las micros.</li>
           <li>Los primeros días de un tipo de día hay pocas mediciones (ver «Qué tan bien anda»).</li>
         </ul>
@@ -385,7 +417,8 @@ export default function ComoCalculaElPlanificador() {
           Operational Research, 1998)
         </SourceLink>
         <SourceLink href="https://docs.opentripplanner.org/en/latest/RouteRequest/">
-          OpenTripPlanner · pesos de caminar y de subirse (walk.reluctance, walk.boardCost)
+          OpenTripPlanner · pesos de caminar y de subirse (walk.reluctance, walk.boardCost) y el máximo para buscar a pie
+          (accessEgress.maxDuration)
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">OpenStreetMap · calles y veredas (ODbL)</SourceLink>
         <SourceLink href="https://www.efe.cl/itinerario-biotren/">EFE · itinerario del Biotrén</SourceLink>

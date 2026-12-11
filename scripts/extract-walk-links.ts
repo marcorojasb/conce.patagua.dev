@@ -7,16 +7,19 @@
 //    cruzar el Biobío, un cerro o una autopista en línea recta.
 // 2. Factor de rodeo: cuánto más que la línea recta se camina para llegar al
 //    paradero desde cada lado (16 sectores de 22,5°) y a cada distancia (hasta
-//    250 m, hasta 500 m y hasta 900 m). Sale de una grilla de puntos cada 40 m
-//    alrededor del paradero: para cada punto con calles a 60 m, los metros
-//    por la red hasta el paradero divididos por los metros en línea recta; el
-//    factor del sector es la mediana. El visor estima la caminata de A o B al
+//    250 m, 500 m, 900 m y 2 km, WALK_RINGS_M). Sale de una grilla de puntos
+//    alrededor del paradero (cada 40 m hasta 900 m y cada 80 m más allá): para
+//    cada punto con calles a 60 m, los metros por la red hasta el paradero
+//    divididos por los metros en línea recta; el factor del sector es la
+//    mediana. Un río, la vía del tren o un cerro sin paso salen ahí: lo del
+//    otro lado queda lejos por calles. El visor estima la caminata de A o B al
 //    paradero como la línea recta por el factor del lado donde queda el punto
 //    (interpolado entre sectores), sin mandar A ni B a ningún servicio.
 //
 // Al final mide el error de esa estimación contra la caminata exacta por la
-// red, con puntos al azar (semilla fija) cerca de los paraderos, y lo deja en
-// WALK_LINKS_META: es lo que cuenta el planificador en «Sobre estos datos».
+// red, con puntos al azar (semilla fija) cerca de los paraderos (hasta 800 m) y
+// entre 900 m y 2 km, y lo deja en WALK_LINKS_META: es lo que cuenta el
+// planificador en «Sobre estos datos» y el artículo del wiki.
 //
 // Igual que «Distancia al paradero», se rehace solo si cambiaron los
 // paraderos o si la última tiene más de 30 días (`--force` siempre). Si
@@ -35,6 +38,7 @@ import {
   WALK_FACTOR_MIN,
   WALK_FACTOR_STEP,
   WALK_LINK_ALPHABET,
+  WALK_LINK_MAX_M,
   WALK_LINK_STEP_M,
   WALK_RINGS_M,
   WALK_SECTORS,
@@ -45,30 +49,34 @@ import { writeGeneratedFiles } from './lib/write-generated.ts';
 const OUT = resolve('src/data/walk-links.generated.ts');
 
 /** Un cambio a pie más largo que esto no se guarda. */
-const LINK_MAX_M = 600;
+const LINK_MAX_M = WALK_LINK_MAX_M;
 /** Un paradero a más de esto de la red no entra (queda con la línea recta). */
 const STOP_SNAP_M = 150;
-/** Puntos de la grilla alrededor de cada paradero. */
+/** Puntos de la grilla alrededor de cada paradero; más allá del tercer anillo, uno de cada cuatro (cada 80 m). */
 const SAMPLE_STEP_M = 40;
 /** Un punto de la grilla sin calles a esto no cuenta (mar, campo). */
 const SAMPLE_SNAP_M = 60;
 /** Más cerca que esto, la línea recta y la calle son lo mismo. */
 const SAMPLE_MIN_M = 60;
-/** Hasta dónde busca por la red: lo que no se alcanza cuenta como el factor máximo. */
-const SEARCH_MAX_M = 2_500;
+/** Hasta dónde busca por la red: lo que no se alcanza cuenta como el factor máximo (a 2 km, un rodeo del doble). */
+const SEARCH_MAX_M = 4_000;
 /** Menos puntos que esto en un sector y distancia: sin factor (el visor usa el del paradero). */
 const MIN_SAMPLES = 3;
 const MAX_AGE_DAYS = 30;
 /** Puntos al azar para medir el error de la estimación. */
 const CHECK_POINTS = 1_500;
+/** Paraderos al azar, y puntos por paradero, para medirlo entre el tercer anillo y el último. */
+const CHECK_FAR_STOPS = 400;
+const CHECK_FAR_POINTS = 15;
 
 const seen = new Set<string>();
 const stops = [...GTFS_STOPS, ...BIOTREN_L1_STOPS, ...BIOTREN_L2_STOPS]
   .filter((s) => !seen.has(s.id) && seen.add(s.id))
   .map((s) => ({ id: s.id, lat: s.lat, lng: s.lng }))
   .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+// Con los paraderos va el formato: si cambian los anillos, los sectores o el largo de un cambio, se rehace.
 const sourcesHash = createHash('sha256')
-  .update(JSON.stringify(stops.map((s) => [s.id, s.lat, s.lng])))
+  .update(JSON.stringify({ stops: stops.map((s) => [s.id, s.lat, s.lng]), rings: WALK_RINGS_M, sectors: WALK_SECTORS, links: LINK_MAX_M }))
   .digest('hex')
   .slice(0, 16);
 
@@ -144,10 +152,14 @@ const median = (values: number[]) => {
   return values[values.length >> 1];
 };
 
+
 const links: Array<Array<[number, number]>> = stops.map(() => []);
 const factors: Array<Array<number | null>> = [];
 const allRatios: number[] = [];
 const outer = WALK_RINGS_M[WALK_RINGS_M.length - 1];
+/** Hasta aquí la grilla va cada SAMPLE_STEP_M y más allá cada el doble; era el último anillo hasta el 11-12-2026. */
+const near3 = 900;
+const near3Ring = WALK_RINGS_M.indexOf(near3);
 const started = Date.now();
 for (let i = 0; i < stops.length; i++) {
   const slots = WALK_SECTORS * WALK_RINGS_M.length;
@@ -174,6 +186,7 @@ for (let i = 0; i < stops.length; i++) {
     for (let dx = -outer; dx <= outer; dx += SAMPLE_STEP_M) {
       const straight = Math.hypot(dx, dy);
       if (straight < SAMPLE_MIN_M || straight > outer) continue;
+      if (straight > near3 && ((dx / SAMPLE_STEP_M) % 2 !== 0 || (dy / SAMPLE_STEP_M) % 2 !== 0)) continue;
       const near = graph.nodesNear(s.lat + dy / M_PER_DEG_LAT, s.lng + dx / mPerDegLng, SAMPLE_SNAP_M);
       if (near.length === 0) continue;
       let walk = Infinity;
@@ -212,9 +225,9 @@ const decodeFactor = (i: number, slot: number) => {
   const code = WALK_FACTOR_ALPHABET.indexOf(factorText[i][slot]);
   return code === WALK_FACTOR_ALPHABET.length - 1 ? null : WALK_FACTOR_MIN + code * WALK_FACTOR_STEP;
 };
-function estimate(i: number, lat: number, lng: number, straight: number): number {
+/** Metros a pie estimados del punto al paradero `i`; `ring` fuerza un anillo (para comparar con antes). */
+function estimate(i: number, lat: number, lng: number, straight: number, ring = Math.max(0, ringOf(straight))): number {
   const s = stops[i];
-  const ring = Math.max(0, ringOf(straight));
   const dy = (lat - s.lat) * M_PER_DEG_LAT;
   const dx = (lng - s.lng) * M_PER_DEG_LAT * Math.cos((s.lat * Math.PI) / 180);
   const pos = (((Math.atan2(dx, dy) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * WALK_SECTORS - 0.5;
@@ -245,6 +258,43 @@ for (let n = 0; n < CHECK_POINTS; n++) {
     errorsDefault.push(Math.abs(straight * defaultFactor - exact));
   }
 }
+// Entre el tercer anillo y el último (900 m a 2 km): puntos al azar alrededor de paraderos al azar, contra lo
+// que se estimaba antes con el factor del tercer anillo (era el último) y contra la recta por el factor típico.
+const farErrors: number[] = [];
+const farBefore: number[] = [];
+const farDefault: number[] = [];
+let farShort = 0;
+let farShortBefore = 0;
+let farLong = 0;
+let farLongBefore = 0;
+for (let n = 0; n < CHECK_FAR_STOPS; n++) {
+  const i = Math.floor(random() * stops.length);
+  if (seeds[i].length === 0) continue;
+  const s = stops[i];
+  search.run(seeds[i], 6_000);
+  for (let k = 0; k < CHECK_FAR_POINTS; k++) {
+    const angle = random() * 2 * Math.PI;
+    const radius = Math.sqrt(near3 ** 2 + random() * (outer ** 2 - near3 ** 2));
+    const lat = s.lat + (radius * Math.cos(angle)) / M_PER_DEG_LAT;
+    const lng = s.lng + (radius * Math.sin(angle)) / (M_PER_DEG_LAT * Math.cos((s.lat * Math.PI) / 180));
+    const near = graph.nodesNear(lat, lng, SAMPLE_SNAP_M);
+    if (near.length === 0) continue;
+    let exact = Infinity;
+    for (const { node, meters } of near) exact = Math.min(exact, meters + search.dist[node]);
+    exact = Math.min(6_000, exact);
+    const straight = distMeters(lat, lng, s.lat, s.lng);
+    const now = estimate(i, lat, lng, straight);
+    const before = estimate(i, lat, lng, straight, near3Ring);
+    farErrors.push(Math.abs(now - exact));
+    farBefore.push(Math.abs(before - exact));
+    farDefault.push(Math.abs(straight * defaultFactor - exact));
+    // Cuántas veces se estimaba 500 m o más de menos (un río o una vía sin paso), y de más.
+    if (exact - now >= 500) farShort++;
+    if (exact - before >= 500) farShortBefore++;
+    if (now - exact >= 500) farLong++;
+    if (before - exact >= 500) farLongBefore++;
+  }
+}
 const quantile = (values: number[], q: number) => [...values].sort((a, b) => a - b)[Math.floor(values.length * q)];
 const check = {
   pairs: errors.length,
@@ -254,10 +304,28 @@ const check = {
   straightP90: Math.round(quantile(errorsStraight, 0.9)),
   defaultP50: Math.round(quantile(errorsDefault, 0.5)),
   defaultP90: Math.round(quantile(errorsDefault, 0.9)),
+  far: {
+    pairs: farErrors.length,
+    p50: Math.round(quantile(farErrors, 0.5)),
+    p90: Math.round(quantile(farErrors, 0.9)),
+    beforeP50: Math.round(quantile(farBefore, 0.5)),
+    beforeP90: Math.round(quantile(farBefore, 0.9)),
+    defaultP50: Math.round(quantile(farDefault, 0.5)),
+    defaultP90: Math.round(quantile(farDefault, 0.9)),
+    short500: farShort,
+    short500Before: farShortBefore,
+    long500: farLong,
+    long500Before: farLongBefore,
+  },
 };
 console.log(
   `  → error de la estimación a pie en ${check.pairs.toLocaleString('en-US')} pares: mediana ${check.p50} m, p90 ${check.p90} m` +
     ` (línea recta: ${check.straightP50} y ${check.straightP90} m; recta × ${defaultFactor.toFixed(2)}: ${check.defaultP50} y ${check.defaultP90} m)`,
+);
+console.log(
+  `  → de ${near3} m a ${outer} m, en ${check.far.pairs.toLocaleString('en-US')} pares: mediana ${check.far.p50} m, p90 ${check.far.p90} m` +
+    ` (con el anillo de ${near3} m: ${check.far.beforeP50} y ${check.far.beforeP90} m; recta × ${defaultFactor.toFixed(2)}: ${check.far.defaultP50} y ${check.far.defaultP90} m);` +
+    ` 500 m o más de menos: ${check.far.short500} (antes ${check.far.short500Before}); de más: ${check.far.long500} (antes ${check.far.long500Before})`,
 );
 
 const banner = `// AUTO-GENERATED by scripts/extract-walk-links.ts on ${network.fetchedAt}.
