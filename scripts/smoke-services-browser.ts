@@ -1092,6 +1092,22 @@ step('S8 capas con carga diferida: cobertura y áreas verdes', () =>
     await dialog.getByRole('switch', { name: UI.layerGreen }).click();
     await waitForBody(page, /Cargando polígonos|Parques, plazas y reservas|No se pudo cargar/, 'greenspace layer status');
     await waitForUrl(page, (u) => param(u, 'cobertura') === '1' && param(u, 'verdes') === '1', 'Expected layers in the URL');
+    // El WebGL de la prueba es por software: las dos capas van encima del mapa base, no dentro.
+    await page.locator('img.coverage-overlay').waitFor({ state: 'attached' });
+    await page.locator('.leaflet-greenspace-pane canvas').waitFor({ state: 'attached' });
+    if ((await page.locator(`${DATA.basemapAreas}[data-area-layers~="coverage"]`).count()) > 0) fail('Software WebGL drew the coverage zones inside the basemap.');
+  }),
+);
+
+step('S8b con tarjeta gráfica, cobertura y áreas verdes se dibujan dentro del mapa base', () =>
+  withSession({ url: '/?cobertura=1&verdes=1', graphicsCard: true }, async ({ page }) => {
+    await page.locator(`${DATA.basemapAreas}[data-area-layers="coverage greenspace"]`).waitFor({ state: 'attached' });
+    if ((await page.locator('img.coverage-overlay, .leaflet-greenspace-pane canvas').count()) > 0) fail('Area layers drew their fallback on top of the basemap.');
+    // Al apagarlas salen del estilo.
+    const dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerCoverage }).click();
+    await dialog.getByRole('switch', { name: UI.layerGreen }).click();
+    await page.locator(`${DATA.basemapAreas}[data-area-layers=""]`).waitFor({ state: 'attached' });
   }),
 );
 

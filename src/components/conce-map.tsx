@@ -503,9 +503,10 @@ export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
       renderer={renderer}
       style={MAP_BOX}
     >
-      <BasemapLayer theme={props.theme} traffic={props.layers.traffic} />
+      <BasemapLayer theme={props.theme} traffic={props.layers.traffic}>
+        <MapContent {...props} />
+      </BasemapLayer>
       <ZoomControl position="bottomright" zoomInTitle="Acercar el mapa" zoomOutTitle="Alejar el mapa" />
-      <MapContent {...props} />
     </MapContainer>
   );
 });
