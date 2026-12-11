@@ -104,7 +104,7 @@ export function PlannerPanel({
     setSearchedOnce(true);
   };
   const phase = busPaymentPhase(new Date());
-  const { journeys, oppositeOnly, notRunning, skipping, bypassing, streets, timed } = plan;
+  const { journeys, oppositeOnly, notRunning, skipping, bypassing, onFoot, streets, timed } = plan;
   const rows = useMemo(() => {
     const sorted = sortJourneys(journeys, order, fareKind);
     const bars = new Map(sorted.map((journey) => [journey.key, journeyBar(journey)]));
@@ -184,6 +184,7 @@ export function PlannerPanel({
               notRunning={notRunning}
               skipping={skipping}
               bypassing={bypassing}
+              onFoot={onFoot}
               live={when.mode === 'now'}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
@@ -1511,6 +1512,7 @@ function JourneysHeader({
   notRunning,
   skipping,
   bypassing,
+  onFoot,
   live,
   searchAll,
   linesOnMap,
@@ -1523,6 +1525,8 @@ function JourneysHeader({
   skipping: readonly Route[];
   /** Las que irían directo pero no pasan por ese paradero porque sus micros van por otra calle desde hace días. */
   bypassing: readonly Route[];
+  /** Ir todo a pie, si conviene tanto como una opción o más (`JourneyPlan.onFoot`). */
+  onFoot: { meters: number; minutes: number } | null;
   /** «Ahora» (y no otra hora elegida). */
   live: boolean;
   searchAll: boolean;
@@ -1555,14 +1559,19 @@ function JourneysHeader({
     bypassing.length > 0
       ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${bypassing.length === 1 ? 'va' : 'van'} por otra calle.`
       : '';
+  // A y B no se mandan a ningún servicio: es la línea recta por lo que se rodea en la red, por eso «~».
+  const foot = onFoot ? `${onFoot.minutes} min (~${walkMeters(onFoot.meters)})` : '';
   if (count === 0) {
     // Los topes de la búsqueda (hasta cuántas micros, cuánto se camina) los dice «Sobre estos datos», no este aviso.
-    const what =
-      linesOnMap === 0 && !searchAll ? 'Ninguna línea en el mapa.' : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
+    const what = onFoot
+      ? `Mejor todo a pie: ${foot}.`
+      : linesOnMap === 0 && !searchAll
+        ? 'Ninguna línea en el mapa.'
+        : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
     return (
       <Notice className="mb-2">
         <span data-planner-none>
-          {what}
+          {onFoot ? <span data-planner-on-foot>{what}</span> : what}
           {sleeping && ` ${sleeping}`}
           {detoured && <span data-planner-skipping>{` ${detoured}`}</span>}
           {otherStreet && <span data-planner-bypassing>{` ${otherStreet}`}</span>}
@@ -1587,6 +1596,11 @@ function JourneysHeader({
         </span>
         {toggle}
       </div>
+      {onFoot && (
+        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-on-foot>
+          Todo a pie: {foot}.
+        </p>
+      )}
       {sleeping && (
         <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-not-running>
           {sleeping}

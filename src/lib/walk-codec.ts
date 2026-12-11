@@ -12,8 +12,12 @@
 //   pie dividido por WALK_LINK_STEP_M.
 
 export const WALK_SECTORS = 16;
-/** Hasta dónde llega cada anillo de distancia, en metros en línea recta. */
-export const WALK_RINGS_M = [250, 500, 900] as const;
+/**
+ * Hasta dónde llega cada anillo de distancia, en metros en línea recta. El
+ * último es hasta dónde busca paraderos a pie el planificador (WALK_REACH_M de
+ * src/lib/journeys.ts): más allá no hay medición.
+ */
+export const WALK_RINGS_M = [250, 500, 900, 1400, 2000] as const;
 export const WALK_FACTOR_MIN = 0.8;
 export const WALK_FACTOR_STEP = 0.05;
 /** 63 valores (0,8 a 3,9) más «sin dato». */
@@ -21,6 +25,8 @@ export const WALK_FACTOR_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg
 export const WALK_FACTOR_MAX = WALK_FACTOR_MIN + (WALK_FACTOR_ALPHABET.length - 2) * WALK_FACTOR_STEP;
 export const WALK_LINK_ALPHABET = WALK_FACTOR_ALPHABET;
 export const WALK_LINK_STEP_M = 10;
+/** Un cambio a pie entre paraderos se guarda hasta esto (una letra de metros ÷ WALK_LINK_STEP_M llega a 630). */
+export const WALK_LINK_MAX_M = 600;
 
 const SLOTS = WALK_SECTORS * WALK_RINGS_M.length;
 const NO_DATA = WALK_FACTOR_ALPHABET.length - 1;

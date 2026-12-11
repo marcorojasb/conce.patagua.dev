@@ -10,10 +10,11 @@ import { APP_ERROR, LIVE_OPTIONS } from '@/lib/journey-live';
 import { JOURNEY_LABEL_TEXT, JOURNEY_ORDER_TEXT } from '@/lib/journey-order';
 import { WHEN_DAYS, WHEN_STEP_MIN } from '@/lib/journey-when';
 import { COST_WEIGHTS, FARE_SHARES, OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
-import { ACCESS_MAX_M, MAX_JOURNEYS, MAX_RIDES, TRANSFER_MAX_M, WAIT_WEIGHT } from '@/lib/journeys';
+import { ALTERNATIVE_MIN, ALTERNATIVE_SHARE, MAX_JOURNEYS, MAX_RIDES, TRANSFER_REACH_M, WAIT_WEIGHT, WALK_REACH_M } from '@/lib/journeys';
 import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
 import { DEFAULT_WALK_FACTOR } from '@/lib/street-walk';
+import { WALK_RINGS_M } from '@/lib/walk-codec';
 import { RIDE_ALERT } from '@/lib/ride-alert';
 import { RIDE } from '@/lib/ride-progress';
 import { TODAY_FACTOR_MAX, TODAY_FACTOR_MIN, TODAY_MAX_AGE_MS, TODAY_MIN_BUSES } from '@/lib/today-traffic';
@@ -26,7 +27,7 @@ import { PLANNER_ARTICLE } from '@/components/planner-about';
 const source = readFileSync(new URL('./como-calcula-el-planificador.tsx', import.meta.url), 'utf8');
 // El texto de JSX parte renglones donde quiere: se compara con los espacios juntos.
 const text = source.replace(/\s+/g, ' ');
-const WORDS = ['cero', 'una', 'dos', 'tres', 'cuatro'];
+const WORDS = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis'];
 const num = (value: number) => value.toLocaleString('es-CL').replace('-', '−');
 
 describe('artículo «Cómo calcula el planificador»', () => {
@@ -44,11 +45,21 @@ describe('artículo «Cómo calcula el planificador»', () => {
     // El pasaje más bajo que se cuenta es el de estudiante (un tercio del adulto).
     expect(FARE_SHARES[0]).toBeCloseTo(1 / 3, 1);
     expect(text).toContain(`un tercio, lo que paga un estudiante (${formatClp(URBAN_FARES.student.amount)} de ${formatClp(URBAN_FARES.adult.amount)})`);
-    expect(text).toContain(`Hasta ${walkLimitLabel(ACCESS_MAX_M)} al paradero y ${TRANSFER_MAX_M} m en un cambio`);
-    expect(text).toContain(`hasta ${walkLimitLabel(ACCESS_MAX_M)} de A al primer paradero`);
-    expect(text).toContain(`hasta ${TRANSFER_MAX_M} metros en cada cambio`);
+    expect(text).toContain(`mira paraderos hasta ${walkLimitLabel(WALK_REACH_M)} y cambios hasta ${TRANSFER_REACH_M} m`);
+    expect(text).toContain(`paraderos hasta ${walkLimitLabel(WALK_REACH_M)} de A y de B y cambios a pie de hasta ${TRANSFER_REACH_M} metros`);
+    expect(text).toContain(`con cada minuto a pie entre ${num(OUTSIDE_WEIGHTS[0])} y ${num(OUTSIDE_WEIGHTS.at(-1)!)} veces uno arriba`);
+    // Otra forma de partir: un cuarto de la más rápida y ALTERNATIVE_MIN minutos, con los pesos del medio.
+    expect(ALTERNATIVE_SHARE).toBe(0.25);
+    expect(text).toContain(`a lo más un cuarto de lo que tarda la más rápida y ${ALTERNATIVE_MIN} minutos más que la de menor costo`);
     expect(text).toContain(`${WALK_M_PER_MIN} metros por minuto (${num((WALK_M_PER_MIN * 60) / 1000)} km/h)`);
     expect(text).toContain(`línea recta × ${num(DEFAULT_WALK_FACTOR)}`);
+    // Ir todo a pie entra a la comparación como en journeys.ts (onFootMeters), hasta donde hay medición.
+    expect(text).toContain('Todo a pie de A a B, para comparar, es la línea recta por el rodeo que miden');
+    expect(text).toContain(`A más de ${walkLimitLabel(WALK_REACH_M)} no se compara`);
+    expect(text).toContain('Cada opción se compara también con ir todo a pie, con los mismos pesos');
+    // Los anillos del rodeo (walk-codec.ts) y que la búsqueda no mira más allá del último.
+    expect(text).toContain(`${WORDS[WALK_RINGS_M.length]} distancias: hasta ${WALK_RINGS_M.map(num).join(', ').replace(/, ([\d.]+)$/, ' y $1')} m`);
+    expect(WALK_REACH_M).toBeLessThanOrEqual(WALK_RINGS_M.at(-1)!);
     for (const label of Object.values(JOURNEY_LABEL_TEXT)) expect(text).toContain(`«${label}»`);
   });
 

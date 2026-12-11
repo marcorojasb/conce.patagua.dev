@@ -17,10 +17,12 @@ import type { DirectionId } from '@/types/ui-contracts';
 
 /** «Pasa cerca»: los recorridos que pasan en el otro sentido se buscan a esto de A y de B. */
 export const PLANNER_RADIUS_M = 500;
-/** Lo más que se camina de A a la subida y de la bajada a B. */
+/**
+ * Las que irían de A a B sin cambiar pero hoy no sirven (no corren, van
+ * desviadas o por otra calle) se nombran si suben y bajan a esto o menos a pie
+ * de A y de B. Lo que camina una opción lo decide su costo (src/lib/journeys.ts).
+ */
 export const PLANNER_WIDE_RADIUS_M = 1000;
-/** Cambio de micro: del paradero donde se baja al de la otra, a pie, como mucho. */
-export const TRANSFER_RADIUS_M = 400;
 
 export interface PlannedTrip {
   route: Route;
