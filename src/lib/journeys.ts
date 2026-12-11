@@ -9,11 +9,13 @@
 // las opciones que ganan en algo, más alguna parecida con otras líneas.
 //
 // - Las micros que van del mismo paradero al mismo paradero son un solo
-//   tramo («10A, 11E, 16H y 12 más»): se espera a la primera que pase (con
-//   las esperas medidas w de cada una, la de todas es 1/Σ(1/w)) y se va lo que
-//   tarda en promedio la que llega, pesada por cuánto pasa cada una. Las que
-//   tardan mucho más que la más rápida en ese tramo (dan una vuelta) no se
-//   juntan; las que tardan bastante más, se dicen.
+//   tramo («10A, 11E, 16H y 12 más»): se espera a la primera que pase de las
+//   que conviene tomar y se va lo que tarda en promedio la que llega, pesada
+//   por la parte de las veces que pasa primero cada una. Cuáles conviene
+//   tomar y cuánto se espera lo dice src/lib/common-lines.ts (la estrategia
+//   óptima, con los intervalos de cada línea ajustados por su media y su
+//   variación): una que tarda más arriba que lo que cuesta esperar a las más
+//   rápidas no se junta. Las que tardan bastante más, se dicen.
 // - El Biotrén y la 201 van con su horario (src/lib/trip-times.ts): la espera
 //   es lo que falta para la próxima salida desde ese paradero a la hora en que
 //   se llega, y L2 con L1 en Concepción es un solo pasaje (src/lib/trip-fares.ts).
@@ -62,6 +64,7 @@ import {
   type TripFare,
 } from '@/lib/trip-fares';
 import { CENTRAL_WEIGHTS, COST_WEIGHTS, OUTSIDE_WEIGHTS, journeyCost, journeyCosts, type CostParts } from '@/lib/journey-cost';
+import { FirstOfSteps, attractiveCount, fitHeadway, meanWait, type HeadwayFit } from '@/lib/common-lines';
 import {
   LATE_WAIT_FACTOR,
   MAX_SCHEDULE_WAIT_MIN,
@@ -97,9 +100,10 @@ export const MAX_JOURNEYS = 8;
 /** Velocidad de respaldo (sin GPS), solo para ordenar: nunca se muestra. */
 const URBAN_FALLBACK_KMH = 17;
 const INTERURBAN_FALLBACK_KMH = 28;
-/** Una micro se junta con la más rápida del tramo si tarda menos de esto (vueltas fuera). */
-const GROUP_SLACK = 1.5;
-const GROUP_SLACK_S = 180;
+/** Una línea sin espera medida, en las cuentas de las líneas juntas: al azar, como si se esperara UNKNOWN_WAIT_MIN. */
+const UNKNOWN_HEADWAY = fitHeadway(UNKNOWN_WAIT_MIN * 60, 1);
+/** Al elegir con cuáles de las líneas de un tramo quedarse, un minuto esperando pesa como en el costo del medio de journey-cost.ts. */
+export const WAIT_WEIGHT = CENTRAL_WEIGHTS.outside;
 /** Una de las juntas «tarda bastante más» desde esto. */
 const SLOWER_MIN_S = 300;
 const SLOWER_SHARE = 0.25;
@@ -226,33 +230,156 @@ interface Network {
   key: string;
   stops: Stop[];
   patterns: Pattern[];
+  /**
+   * Tres números al azar por sentido: un grupo de sentidos se reconoce por el
+   * o exclusivo de los suyos (uno da su clave y dos la comprueban).
+   */
+  hashes: Uint32Array[];
   /** Sentidos que pasan por cada paradero: de atStart[s] a atStart[s + 1]. */
   atStart: Int32Array;
   atPattern: Int32Array;
   atPos: Int32Array;
   cells: Map<string, number[]>;
   scratch: Scratch;
-  /** Minutos por sentido y franja de los últimos datos del recolector (y sin datos). */
-  times: { travel: TravelTimes | null; byKey: Map<number, PatternTimes> };
+  /** Los tramos en micro de la búsqueda en curso. */
+  hopPool: HopPool;
+  /**
+   * Minutos por sentido y franja de los últimos datos del recolector (y sin
+   * datos), y la espera de cada grupo de líneas juntas por franja.
+   */
+  times: { travel: TravelTimes | null; byKey: Map<number, PatternTimes>; groups: GroupTable; steps: FirstOfSteps };
+}
+
+/** Cuántos sentidos guarda, sumando todos sus grupos, la tabla de esperas antes de empezar de nuevo. */
+const MAX_GROUP_ENTRIES = 1 << 19;
+
+/**
+ * La primera que pase de cada grupo de sentidos ya contado, por franja: cuánto
+ * se espera y la parte de cada uno. Una tabla abierta sobre arreglos, sin un
+ * objeto por grupo; cada grupo se reconoce por dos huellas de sus sentidos
+ * con su franja (`key`, de 30 bits, y `check`, de 53). Pasados
+ * MAX_GROUP_ENTRIES sentidos guardados empieza de nuevo (`clearIfFull`, entre
+ * tramos), así la memoria no crece sin tope.
+ */
+class GroupTable {
+  private slots = new Int32Array(1 << 14);
+  private keys = new Int32Array(1 << 12);
+  private checks = new Float64Array(1 << 12);
+  count = 0;
+  /** Por grupo: la espera (s), y desde dónde y cuántos de sus sentidos en `members` y `shares`. */
+  wait = new Float64Array(1 << 12);
+  from = new Int32Array(1 << 12);
+  size = new Int32Array(1 << 12);
+  members = new Int32Array(1 << 15);
+  shares = new Float64Array(1 << 15);
+  private used = 0;
+
+  /** El grupo con esas huellas, o −1. */
+  find(key: number, check: number): number {
+    const mask = this.slots.length - 1;
+    for (let slot = key & mask; ; slot = (slot + 1) & mask) {
+      const group = this.slots[slot] - 1;
+      if (group < 0) return -1;
+      if (this.keys[group] === key && this.checks[group] === check) return group;
+    }
+  }
+
+  /** Guarda un grupo: sus `size` sentidos desde `first` en `ps`, con su parte en `shares` (desde 0). */
+  add(key: number, check: number, wait: number, ps: ArrayLike<number>, first: number, shares: ArrayLike<number>, size: number): number {
+    if (this.count === this.wait.length) {
+      const grow = <T extends Int32Array | Float64Array>(array: T): T => {
+        const grown = new (array.constructor as new (n: number) => T)(array.length * 2);
+        grown.set(array);
+        return grown;
+      };
+      this.keys = grow(this.keys);
+      this.checks = grow(this.checks);
+      this.wait = grow(this.wait);
+      this.from = grow(this.from);
+      this.size = grow(this.size);
+    }
+    if (this.used + size > this.members.length) {
+      const length = Math.max(this.members.length * 2, this.used + size);
+      const members = new Int32Array(length);
+      members.set(this.members);
+      this.members = members;
+      const kept = new Float64Array(length);
+      kept.set(this.shares);
+      this.shares = kept;
+    }
+    const group = this.count++;
+    this.keys[group] = key;
+    this.checks[group] = check;
+    this.wait[group] = wait;
+    this.from[group] = this.used;
+    this.size[group] = size;
+    for (let i = 0; i < size; i++) {
+      this.members[this.used + i] = ps[first + i];
+      this.shares[this.used + i] = shares[i];
+    }
+    this.used += size;
+    if (this.count * 2 > this.slots.length) this.rehash(this.slots.length * 2);
+    else this.place(group);
+    return group;
+  }
+
+  clearIfFull(): void {
+    if (this.used <= MAX_GROUP_ENTRIES) return;
+    this.count = 0;
+    this.used = 0;
+    this.slots.fill(0);
+  }
+
+  private place(group: number): void {
+    const mask = this.slots.length - 1;
+    let slot = this.keys[group] & mask;
+    while (this.slots[slot] !== 0) slot = (slot + 1) & mask;
+    this.slots[slot] = group + 1;
+  }
+
+  private rehash(length: number): void {
+    this.slots = new Int32Array(length);
+    for (let group = 0; group < this.count; group++) this.place(group);
+  }
 }
 
 interface Scratch {
   gen: number;
+  /** Por destino (paradero y sistema de pago): la vuelta en que se tocó, su primera micro en las de la vuelta y cuántas. */
   stamp: Int32Array;
-  minRide: Float64Array;
-  lamAll: Float64Array;
-  lamKnown: Float64Array;
-  lamMeasured: Float64Array;
-  rideMeasured: Float64Array;
-  slowMeasured: Float64Array;
-  lamEstimated: Float64Array;
-  rideEstimated: Float64Array;
-  slowEstimated: Float64Array;
-  /** El sentido que más pasa del tramo y cuánto pasa. */
-  primary: Int32Array;
-  primaryLam: Float64Array;
-  /** Cuántos sentidos juntos hacen el tramo. */
-  members: Int32Array;
+  head: Int32Array;
+  count: Int32Array;
+  /** El último sentido anotado en cada destino y su micro: uno que pasa dos veces por ahí cuenta una vez. */
+  lastPattern: Int32Array;
+  lastEntry: Int32Array;
+  /** Las micros de la vuelta: sentido, lo que tarda, si está medida y la siguiente del mismo destino. */
+  entryPattern: Int32Array;
+  entryRide: Float64Array;
+  entryMeasured: Uint8Array;
+  entryNext: Int32Array;
+}
+
+/** Un número al azar de 32 bits a partir de otro (splitmix32). */
+function mix32(x: number): number {
+  let z = (x + 0x9e3779b9) | 0;
+  z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
+  z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+  return (z ^ (z >>> 16)) >>> 0;
+}
+
+const ENTRIES = 4096;
+
+function growEntries(sc: Scratch): void {
+  const size = sc.entryPattern.length * 2;
+  const grow = <T extends Int32Array | Float64Array | Uint8Array>(old: T, make: (n: number) => T): T => {
+    const next = make(size);
+    next.set(old);
+    return next;
+  };
+  sc.entryPattern = grow(sc.entryPattern, (n) => new Int32Array(n));
+  sc.entryRide = grow(sc.entryRide, (n) => new Float64Array(n));
+  sc.entryMeasured = grow(sc.entryMeasured, (n) => new Uint8Array(n));
+  sc.entryNext = grow(sc.entryNext, (n) => new Int32Array(n));
 }
 
 // Celdas de ~450 m para buscar paraderos cerca.
@@ -324,27 +451,25 @@ function buildNetwork(routes: readonly Route[], key: string): Network {
     key,
     stops,
     patterns,
+    hashes: [0, 1, 2].map((h) => Uint32Array.from(patterns, (_, p) => mix32(3 * p + h))),
     atStart,
     atPattern,
     atPos,
     cells,
-    times: { travel: null, byKey: new Map() },
+    times: { travel: null, byKey: new Map(), groups: new GroupTable(), steps: new FirstOfSteps() },
     scratch: {
       gen: 0,
       stamp: new Int32Array(slots),
-      minRide: new Float64Array(slots),
-      lamAll: new Float64Array(slots),
-      lamKnown: new Float64Array(slots),
-      lamMeasured: new Float64Array(slots),
-      rideMeasured: new Float64Array(slots),
-      slowMeasured: new Float64Array(slots),
-      lamEstimated: new Float64Array(slots),
-      rideEstimated: new Float64Array(slots),
-      slowEstimated: new Float64Array(slots),
-      primary: new Int32Array(slots),
-      primaryLam: new Float64Array(slots),
-      members: new Int32Array(slots),
+      head: new Int32Array(slots),
+      count: new Int32Array(slots),
+      lastPattern: new Int32Array(slots),
+      lastEntry: new Int32Array(slots),
+      entryPattern: new Int32Array(ENTRIES),
+      entryRide: new Float64Array(ENTRIES),
+      entryMeasured: new Uint8Array(ENTRIES),
+      entryNext: new Int32Array(ENTRIES),
     },
+    hopPool: new HopPool(),
   };
 }
 
@@ -436,19 +561,72 @@ function neighborsOf(net: Network, walk: StreetWalk): Neighbors {
   return cachedNeighbors;
 }
 
-/** Tramos en micro desde un paradero en una franja: un destino por paradero y sistema de pago. */
-interface Hops {
-  to: Int32Array;
-  sys: Uint8Array;
+/**
+ * Los tramos en micro de una búsqueda: un destino por paradero y sistema de
+ * pago, en arreglos que crecen y se reusan de una búsqueda a otra (sin crear
+ * arreglos en cada paradero). Los de un paradero en una franja van seguidos
+ * (`Hops`).
+ */
+class HopPool {
+  used = 0;
+  to = new Int32Array(1 << 14);
+  sys = new Uint8Array(1 << 14);
+  /**
+   * Con varias micros, con cuáles quedarse se elige al usar el tramo
+   * (`Search.resolve`): muchos no se usan, porque ni la más rápida llega a
+   * tiempo. Hasta entonces `ready` va en 0, `ride` es lo que tarda la más
+   * rápida (con eso se descarta un tramo sin elegir) y lo demás, sin llenar.
+   */
+  ready = new Uint8Array(1 << 14);
   /** Espera de la primera que pase, con las esperas medidas (s); NaN si ninguna tiene. */
-  wait: Float64Array;
-  /** Con la que se ordena: la medida, o UNKNOWN_WAIT_MIN. */
-  rankWait: Float64Array;
-  ride: Float64Array;
-  slow: Float64Array;
-  measured: Uint8Array;
-  /** El recorrido que más pasa del tramo: no se vuelve a subir al mismo recién bajado. */
-  route: Route[];
+  wait = new Float64Array(1 << 14);
+  ride = new Float64Array(1 << 14);
+  slow = new Float64Array(1 << 14);
+  measured = new Uint8Array(1 << 14);
+  /** El sentido que más se toma del tramo: no se vuelve a subir a su línea recién bajado. */
+  primary = new Int32Array(1 << 14);
+  /** Las micros de cada tramo de varias, de la que menos tarda a la que más: desde `first[h]`, `count[h]` de ellas. */
+  first = new Int32Array(1 << 14);
+  count = new Int32Array(1 << 14);
+  candidates = 0;
+  ps = new Int32Array(1 << 14);
+  rides = new Float64Array(1 << 14);
+  rideMeasured = new Uint8Array(1 << 14);
+
+  /** Hace lugar para `n` tramos más y `several` micros de tramos de varias. */
+  reserve(n: number, several: number): void {
+    const grow = <T extends Int32Array | Float64Array | Uint8Array>(array: T, length: number): T => {
+      const grown = new (array.constructor as new (n: number) => T)(length);
+      grown.set(array);
+      return grown;
+    };
+    if (this.used + n > this.to.length) {
+      const length = Math.max(2 * this.to.length, this.used + n);
+      this.to = grow(this.to, length);
+      this.sys = grow(this.sys, length);
+      this.ready = grow(this.ready, length);
+      this.wait = grow(this.wait, length);
+      this.ride = grow(this.ride, length);
+      this.slow = grow(this.slow, length);
+      this.measured = grow(this.measured, length);
+      this.primary = grow(this.primary, length);
+      this.first = grow(this.first, length);
+      this.count = grow(this.count, length);
+    }
+    if (this.candidates + several > this.ps.length) {
+      const length = Math.max(2 * this.ps.length, this.candidates + several);
+      this.ps = grow(this.ps, length);
+      this.rides = grow(this.rides, length);
+      this.rideMeasured = grow(this.rideMeasured, length);
+    }
+  }
+}
+
+/** Tramos en micro desde un paradero en una franja: los `n` de `HopPool` desde `from`. */
+interface Hops {
+  band: number;
+  from: number;
+  n: number;
 }
 
 type Step =
@@ -659,6 +837,222 @@ function detourSkips(patterns: readonly Pattern[], detours: readonly SkippedStop
   });
 }
 
+/**
+ * Las líneas juntas de un tramo (src/lib/common-lines.ts): con cuáles de sus
+ * micros quedarse y lo que eso da. La cuenta de cada grupo de sentidos se
+ * hace una vez por franja y se guarda mientras no cambien los datos del
+ * recolector (`groups` de la red); al probar las primeras 2, 3, … de un tramo,
+ * la que llega se suma a lo ya contado (FirstOfSteps). Lo elegido queda en los
+ * campos, para no crear objetos en cada tramo.
+ */
+class Chooser {
+  /** Por franja (desde −1) y sentido: intervalos ajustados, espera medida (NaN sin medir), día lento y si pasa más disparejo que al azar; `known` si ya se miró. */
+  private readonly fit: HeadwayFit[][] = [];
+  private readonly wait: Float64Array[] = [];
+  private readonly slowRatio: Float64Array[] = [];
+  private readonly irregular: Uint8Array[] = [];
+  private readonly known: Uint8Array[] = [];
+  /** Por sentido, en el tramo que se elige: lo que tarda y su parte entre las elegidas. */
+  private readonly ride: Float64Array;
+  private readonly share: Float64Array;
+  /** Cuántas de las primeras del tramo tiene contadas `steps` de la red (0: otras). */
+  private built = 0;
+  private readonly lineup: HeadwayFit[] = [];
+  // El tramo que se elige: sus sentidos de la que menos tarda a la que más, desde `first`.
+  private band = -1;
+  private salt0 = 0;
+  private salt1 = 0;
+  private salt2 = 0;
+  private ps: ArrayLike<number> = [];
+  private first = 0;
+  private h0 = 0;
+  private h1 = 0;
+  private h2 = 0;
+  /** El grupo de las primeras k, en el lugar k − 1. */
+  private prefix = new Int32Array(64);
+  /** Lo elegido: cuántas (las primeras del orden), y lo que da. */
+  size = 0;
+  waitS = Number.NaN;
+  rideS = 0;
+  slowS = 0;
+  measured = false;
+  /** La que más se toma (medida primero): su lugar en el orden. */
+  primary = 0;
+
+  constructor(
+    private readonly net: Network,
+    private readonly timesOf: (p: number, band: number) => PatternTimes,
+  ) {
+    const n = net.patterns.length;
+    this.ride = new Float64Array(n);
+    this.share = new Float64Array(n);
+  }
+
+  /** Mira, una vez por franja, los intervalos, la espera y el día lento del sentido `p`. */
+  private look(p: number, b: number): void {
+    if (!this.known[b]) {
+      const n = this.net.patterns.length;
+      this.fit[b] = new Array<HeadwayFit>(n).fill(UNKNOWN_HEADWAY);
+      this.wait[b] = new Float64Array(n);
+      this.slowRatio[b] = new Float64Array(n);
+      this.irregular[b] = new Uint8Array(n);
+      this.known[b] = new Uint8Array(n);
+    }
+    if (this.known[b][p]) return;
+    const times = this.timesOf(p, b - 1);
+    const fit = times.headway ?? UNKNOWN_HEADWAY;
+    this.fit[b][p] = fit;
+    this.wait[b][p] = times.waitS ?? Number.NaN;
+    this.slowRatio[b][p] = times.slowRatio;
+    this.irregular[b][p] = fit.c2 > 1 ? 1 : 0;
+    this.known[b][p] = 1;
+  }
+
+  /**
+   * El grupo de los `size` sentidos de `ps` desde `first`, con sus huellas ya
+   * sumadas: de la tabla, o contado. Con `grow` son las primeras del tramo, y
+   * si las de antes ya están contadas, se suma la última.
+   */
+  private group(ps: ArrayLike<number>, first: number, size: number, h0: number, h1: number, h2: number, grow: boolean): number {
+    const table = this.net.times.groups;
+    const key = (h0 ^ this.salt0) & 0x3fff_ffff;
+    const check = ((h1 ^ this.salt1) & 0x1f_ffff) * 0x1_0000_0000 + ((h2 ^ this.salt2) >>> 0);
+    const found = table.find(key, check);
+    if (found >= 0) return found;
+    const fits = this.fit[this.band + 1];
+    const { lineup } = this;
+    const { steps } = this.net.times;
+    if (grow && this.built === size - 1) steps.add(fits[ps[first + size - 1]]);
+    else {
+      lineup.length = 0;
+      for (let i = 0; i < size; i++) lineup.push(fits[ps[first + i]]);
+      steps.start(lineup);
+    }
+    this.built = grow ? size : 0;
+    return table.add(key, check, steps.wait, ps, first, steps.shares, size);
+  }
+
+  /** Lo que cuesta subirse a la primera que pase de las k primeras del orden (se pide con k = 1, 2, …). */
+  private readonly cost = (k: number): number => {
+    const p = this.ps[this.first + k - 1];
+    const { hashes } = this.net;
+    if (k === 1) {
+      this.h0 = hashes[0][p];
+      this.h1 = hashes[1][p];
+      this.h2 = hashes[2][p];
+      this.built = 0;
+      return WAIT_WEIGHT * meanWait(this.fit[this.band + 1][p]) + this.ride[p];
+    }
+    this.h0 ^= hashes[0][p];
+    this.h1 ^= hashes[1][p];
+    this.h2 ^= hashes[2][p];
+    const group = this.group(this.ps, this.first, k, this.h0, this.h1, this.h2, true);
+    if (k > this.prefix.length) {
+      const grown = new Int32Array(2 * k);
+      grown.set(this.prefix);
+      this.prefix = grown;
+    }
+    this.prefix[k - 1] = group;
+    const table = this.net.times.groups;
+    const from = table.from[group];
+    let cost = WAIT_WEIGHT * table.wait[group];
+    for (let i = 0; i < k; i++) cost += table.shares[from + i] * this.ride[table.members[from + i]];
+    return cost;
+  };
+
+  /** La parte de las veces que pasa primero la del lugar `i` del orden, entre las elegidas. */
+  shareAt(i: number): number {
+    return this.size > 1 ? this.share[this.ps[this.first + i]] : 1;
+  }
+
+  /**
+   * Con cuáles de las `n` micros de un tramo quedarse, en la franja `band`:
+   * desde `first`, `ps` son sus sentidos, de la que menos tarda a la que más,
+   * `rides` lo que tardan y `measured` si su tramo está medido. Deja lo
+   * elegido en los campos.
+   */
+  choose(band: number, ps: Int32Array, rides: Float64Array, measured: Uint8Array, first: number, n: number): void {
+    const table = this.net.times.groups;
+    table.clearIfFull();
+    const b = band + 1;
+    if (band !== this.band) {
+      this.band = band;
+      this.salt0 = mix32(1_000_003 + 3 * band);
+      this.salt1 = mix32(1_000_004 + 3 * band);
+      this.salt2 = mix32(1_000_005 + 3 * band);
+    }
+    this.ps = ps;
+    this.first = first;
+    let irregular = false;
+    for (let i = 0; i < n; i++) {
+      const p = ps[first + i];
+      this.look(p, b);
+      this.ride[p] = rides[first + i];
+    }
+    const irregularOf = this.irregular[b];
+    for (let i = 0; i < n && !irregular; i++) if (irregularOf[ps[first + i]]) irregular = true;
+    const size = attractiveCount(n, rides, this.cost, irregular, first);
+    this.size = size;
+    const chosen = size > 1 ? this.prefix[size - 1] : -1;
+    if (chosen >= 0) {
+      const from = table.from[chosen];
+      for (let i = 0; i < size; i++) this.share[table.members[from + i]] = table.shares[from + i];
+    }
+    const waits = this.wait[b];
+    // La espera que se dice: la de las que tienen espera medida (una sin medir no la acorta).
+    let known = 0;
+    let anyMeasured = false;
+    for (let i = 0; i < size; i++) {
+      if (!Number.isNaN(waits[ps[first + i]])) known++;
+      if (measured[first + i]) anyMeasured = true;
+    }
+    if (known === 0) this.waitS = Number.NaN;
+    else if (size === 1) this.waitS = waits[ps[first]];
+    else if (known === size) this.waitS = table.wait[chosen];
+    else {
+      const members: number[] = [];
+      for (let i = 0; i < size; i++) if (!Number.isNaN(waits[ps[first + i]])) members.push(ps[first + i]);
+      if (known === 1) this.waitS = waits[members[0]];
+      else {
+        const { hashes } = this.net;
+        let h0 = 0;
+        let h1 = 0;
+        let h2 = 0;
+        for (const p of members) {
+          h0 ^= hashes[0][p];
+          h1 ^= hashes[1][p];
+          h2 ^= hashes[2][p];
+        }
+        this.waitS = table.wait[this.group(members, 0, known, h0, h1, h2, false)];
+      }
+    }
+    this.measured = anyMeasured;
+    // Lo que tarda la que llega, pesada por su parte: entre las medidas, si hay.
+    const slowRatios = this.slowRatio[b];
+    let weight = 0;
+    let rideS = 0;
+    let slowS = 0;
+    let primary = 0;
+    let primaryShare = 0;
+    for (let i = 0; i < size; i++) {
+      const share = this.shareAt(i);
+      const ride = rides[first + i];
+      if (!anyMeasured || measured[first + i]) {
+        weight += share;
+        rideS += share * ride;
+        slowS += share * ride * slowRatios[ps[first + i]];
+      }
+      if (i === 0 || measured[first + i] > measured[first + primary] || (measured[first + i] === measured[first + primary] && share > primaryShare)) {
+        primary = i;
+        primaryShare = share;
+      }
+    }
+    this.rideS = rideS / weight;
+    this.slowS = slowS / weight;
+    this.primary = primary;
+  }
+}
+
 class Search {
   readonly net: Network;
   readonly walk: StreetWalk;
@@ -680,7 +1074,11 @@ class Search {
   readonly speeds: BusSpeeds | null;
   readonly nowBand: number;
   readonly todayTimes = new Map<number, PatternTimes | null>();
+  /** Lo de `times`, por franja (desde −1) y sentido, ya mirado en esta búsqueda. */
+  private readonly timesRows: (PatternTimes | undefined)[][] = [];
   readonly hopsCache = new Map<number, Hops>();
+  /** Con cuáles de las micros de cada tramo quedarse. */
+  readonly chooser: Chooser;
   readonly bags: Label[][];
   readonly egress: Float64Array;
   /** Minutos que faltan hasta B, como mínimo (línea recta a MAX_M_PER_MIN). */
@@ -713,6 +1111,9 @@ class Search {
     this.net = net;
     this.walk = walk;
     this.neighbors = neighborsOf(net, walk);
+    net.hopPool.used = 0;
+    net.hopPool.candidates = 0;
+    this.chooser = new Chooser(net, (p, band) => this.times(p, band));
     this.travel = travel;
     this.clockMin = chileClock(now).minutes;
     this.bandByHour = new Int8Array(24).fill(-1);
@@ -779,10 +1180,17 @@ class Search {
   }
 
   times(p: number, band: number): PatternTimes {
+    const row = (this.timesRows[band + 1] ??= new Array<PatternTimes | undefined>(this.net.patterns.length));
+    return (row[p] ??= this.lookTimes(p, band));
+  }
+
+  private lookTimes(p: number, band: number): PatternTimes {
     const cache = this.net.times;
     if (cache.travel !== this.travel) {
       cache.travel = this.travel;
       cache.byKey.clear();
+      cache.groups = new GroupTable();
+      cache.steps = new FirstOfSteps();
     }
     const key = p * 16 + band + 1;
     let times = cache.byKey.get(key);
@@ -819,88 +1227,117 @@ class Search {
     const sc = net.scratch;
     const gen = ++sc.gen;
     const touched: number[] = [];
-    for (let pass = 0; pass < 2; pass++) {
-      for (let k = net.atStart[s]; k < net.atStart[s + 1]; k++) {
-        const p = net.atPattern[k];
-        if (this.schedules[p] || !this.running(p, runSlot)) continue;
-        const pattern = net.patterns[p];
-        const i = net.atPos[k];
-        const skip = this.skips[p];
-        if (skip?.[i]) continue;
-        const times = this.times(p, band);
-        const lam = 1 / (times.waitS ?? UNKNOWN_WAIT_MIN * 60);
-        const only = last ? this.egressPos[p] : null;
-        const count = only ? only.length : pattern.at.length;
-        for (let q = only ? 0 : i + 1; q < count; q++) {
-          const j = only ? only[q] : q;
-          if (j <= i || skip?.[j]) continue;
-          const slot = pattern.at[j] * SYSTEMS + pattern.sys;
-          const ride = times.cum[j] - times.cum[i];
-          if (pass === 0) {
-            if (sc.stamp[slot] !== gen) {
-              sc.stamp[slot] = gen;
-              sc.minRide[slot] = ride;
-              sc.lamAll[slot] = sc.lamKnown[slot] = 0;
-              sc.lamMeasured[slot] = sc.rideMeasured[slot] = sc.slowMeasured[slot] = 0;
-              sc.lamEstimated[slot] = sc.rideEstimated[slot] = sc.slowEstimated[slot] = 0;
-              sc.primaryLam[slot] = -1;
-              sc.members[slot] = 0;
-              touched.push(slot);
-            } else if (ride < sc.minRide[slot]) sc.minRide[slot] = ride;
-            continue;
+    let entries = 0;
+    for (let k = net.atStart[s]; k < net.atStart[s + 1]; k++) {
+      const p = net.atPattern[k];
+      if (this.schedules[p] || !this.running(p, runSlot)) continue;
+      const pattern = net.patterns[p];
+      const i = net.atPos[k];
+      const skip = this.skips[p];
+      if (skip?.[i]) continue;
+      const times = this.times(p, band);
+      const only = last ? this.egressPos[p] : null;
+      const count = only ? only.length : pattern.at.length;
+      for (let q = only ? 0 : i + 1; q < count; q++) {
+        const j = only ? only[q] : q;
+        if (j <= i || skip?.[j]) continue;
+        const slot = pattern.at[j] * SYSTEMS + pattern.sys;
+        const ride = times.cum[j] - times.cum[i];
+        if (sc.stamp[slot] !== gen) {
+          sc.stamp[slot] = gen;
+          sc.head[slot] = -1;
+          sc.count[slot] = 0;
+          sc.lastPattern[slot] = -1;
+          touched.push(slot);
+        } else if (sc.lastPattern[slot] === p) {
+          // El mismo sentido llega otra vez ahí (un circuito, o pasa dos veces por `s`: sus pasadas van seguidas en atPattern): vale el viaje más corto.
+          const e = sc.lastEntry[slot];
+          if (ride < sc.entryRide[e]) {
+            sc.entryRide[e] = ride;
+            sc.entryMeasured[e] = measuredShare(times, i, j) >= MIN_MEASURED_SHARE ? 1 : 0;
           }
-          if (ride > sc.minRide[slot] * GROUP_SLACK + GROUP_SLACK_S) continue;
-          sc.lamAll[slot] += lam;
-          sc.members[slot]++;
-          if (times.waitS != null) sc.lamKnown[slot] += lam;
-          const measured = measuredShare(times, i, j) >= MIN_MEASURED_SHARE;
-          // Como en `members`: la medida que más pasa.
-          const weight = lam + (measured ? 1 : 0);
-          if (weight > sc.primaryLam[slot]) {
-            sc.primaryLam[slot] = weight;
-            sc.primary[slot] = p;
-          }
-          if (measured) {
-            sc.lamMeasured[slot] += lam;
-            sc.rideMeasured[slot] += lam * ride;
-            sc.slowMeasured[slot] += lam * ride * times.slowRatio;
-          } else {
-            sc.lamEstimated[slot] += lam;
-            sc.rideEstimated[slot] += lam * ride;
-            sc.slowEstimated[slot] += lam * ride * times.slowRatio;
-          }
+          continue;
         }
+        if (entries === sc.entryPattern.length) growEntries(sc);
+        const e = entries++;
+        sc.entryPattern[e] = p;
+        sc.entryRide[e] = ride;
+        sc.entryMeasured[e] = measuredShare(times, i, j) >= MIN_MEASURED_SHARE ? 1 : 0;
+        sc.entryNext[e] = sc.head[slot];
+        sc.head[slot] = e;
+        sc.count[slot]++;
+        sc.lastPattern[slot] = p;
+        sc.lastEntry[slot] = e;
       }
     }
     // Bajarse solo sirve cerca de B o donde se puede tomar algo que no sea una de estas mismas micros.
-    const useful = touched.filter((slot) => {
+    let n = 0;
+    let several = 0;
+    for (const slot of touched) {
       const to = Math.floor(slot / SYSTEMS);
-      return this.egress[to] >= 0 || this.neighbors.options[to] > sc.members[slot];
-    });
-    const n = useful.length;
-    const hops: Hops = {
-      to: new Int32Array(n),
-      sys: new Uint8Array(n),
-      wait: new Float64Array(n),
-      rankWait: new Float64Array(n),
-      ride: new Float64Array(n),
-      slow: new Float64Array(n),
-      measured: new Uint8Array(n),
-      route: new Array<Route>(n),
-    };
-    useful.forEach((slot, h) => {
-      hops.to[h] = Math.floor(slot / SYSTEMS);
-      hops.sys[h] = slot % SYSTEMS;
-      const measured = sc.lamMeasured[slot] > 0;
-      hops.measured[h] = measured ? 1 : 0;
-      hops.ride[h] = measured ? sc.rideMeasured[slot] / sc.lamMeasured[slot] : sc.rideEstimated[slot] / sc.lamEstimated[slot];
-      hops.slow[h] = measured ? sc.slowMeasured[slot] / sc.lamMeasured[slot] : sc.slowEstimated[slot] / sc.lamEstimated[slot];
-      hops.wait[h] = sc.lamKnown[slot] > 0 ? 1 / sc.lamKnown[slot] : Number.NaN;
-      hops.rankWait[h] = sc.lamKnown[slot] > 0 ? hops.wait[h] : UNKNOWN_WAIT_MIN * 60;
-      hops.route[h] = net.patterns[sc.primary[slot]].route;
-    });
+      if (this.egress[to] < 0 && this.neighbors.options[to] <= sc.count[slot]) continue;
+      touched[n++] = slot;
+      if (sc.count[slot] > 1) several += sc.count[slot];
+    }
+    const pool = net.hopPool;
+    pool.reserve(n, several);
+    const hops: Hops = { band, from: pool.used, n };
+    const { ps, rides, rideMeasured } = pool;
+    for (let u = 0; u < n; u++) {
+      const slot = touched[u];
+      const h = pool.used++;
+      pool.to[h] = Math.floor(slot / SYSTEMS);
+      pool.sys[h] = slot % SYSTEMS;
+      const candidates = sc.count[slot];
+      if (candidates === 1) {
+        const e = sc.head[slot];
+        const p = sc.entryPattern[e];
+        const times = this.times(p, band);
+        pool.ready[h] = 1;
+        pool.wait[h] = times.waitS ?? Number.NaN;
+        pool.ride[h] = sc.entryRide[e];
+        pool.slow[h] = sc.entryRide[e] * times.slowRatio;
+        pool.measured[h] = sc.entryMeasured[e];
+        pool.primary[h] = p;
+        continue;
+      }
+      // De la que menos tarda a la que más (a igual, por sentido).
+      const start = pool.candidates;
+      for (let e = sc.head[slot]; e >= 0; e = sc.entryNext[e]) {
+        const p = sc.entryPattern[e];
+        const r = sc.entryRide[e];
+        let i = pool.candidates++;
+        while (i > start && (rides[i - 1] > r || (rides[i - 1] === r && ps[i - 1] > p))) {
+          ps[i] = ps[i - 1];
+          rides[i] = rides[i - 1];
+          rideMeasured[i] = rideMeasured[i - 1];
+          i--;
+        }
+        ps[i] = p;
+        rides[i] = r;
+        rideMeasured[i] = sc.entryMeasured[e];
+      }
+      pool.ready[h] = 0;
+      pool.first[h] = start;
+      pool.count[h] = candidates;
+      pool.ride[h] = rides[start];
+    }
     this.hopsCache.set(key, hops);
     return hops;
+  }
+
+  /** Elige con cuáles de las micros del tramo `h` (de `HopPool`) quedarse (src/lib/common-lines.ts). */
+  resolve(band: number, h: number): void {
+    const { chooser } = this;
+    const pool = this.net.hopPool;
+    const first = pool.first[h];
+    chooser.choose(band, pool.ps, pool.rides, pool.rideMeasured, first, pool.count[h]);
+    pool.ready[h] = 1;
+    pool.wait[h] = chooser.waitS;
+    pool.ride[h] = chooser.rideS;
+    pool.slow[h] = chooser.slowS;
+    pool.measured[h] = chooser.measured ? 1 : 0;
+    pool.primary[h] = pool.ps[first + chooser.primary];
   }
 
   insert(label: Label): boolean {
@@ -1000,22 +1437,31 @@ class Search {
     const hops = this.hops(s, band, last, slot);
     const offer = this.offer;
     offer.slot = slot;
-    for (let h = 0; h < hops.to.length; h++) {
+    // Aquí no se piden más tramos: los arreglos de `pool` no cambian en la vuelta.
+    const pool = this.net.hopPool;
+    const { patterns } = this.net;
+    for (let h = hops.from, end = hops.from + hops.n; h < end; h++) {
+      const to = pool.to[h];
+      // Si ni la más rápida, sin esperar, llega a tiempo, no hay nada que elegir.
+      if (from.t + pool.ride[h] / 60 + this.remaining[to] > this.bound) continue;
+      if (!pool.ready[h]) this.resolve(band, h);
+      const route = patterns[pool.primary[h]].route;
       // Bajarse y volver a subir a la misma línea no lleva a ninguna parte.
-      if (hops.route[h] === from.route) continue;
-      const to = hops.to[h];
-      if (from.t + (hops.rankWait[h] + hops.ride[h]) / 60 + this.remaining[to] > this.bound) continue;
-      const wait = hops.wait[h];
-      offer.system = FARE_SYSTEMS[hops.sys[h]];
+      if (route === from.route) continue;
+      const wait = pool.wait[h];
+      // Para ordenar, una espera sin medir cuenta como UNKNOWN_WAIT_MIN.
+      const rankWait = Number.isNaN(wait) ? UNKNOWN_WAIT_MIN * 60 : wait;
+      if (from.t + (rankWait + pool.ride[h]) / 60 + this.remaining[to] > this.bound) continue;
+      offer.system = FARE_SYSTEMS[pool.sys[h]];
       offer.band = band;
       offer.pattern = -1;
       offer.departure = -1;
       offer.waitS = Number.isNaN(wait) ? null : wait;
-      offer.rankWaitMin = hops.rankWait[h] / 60;
-      offer.rideS = hops.ride[h];
-      offer.slowS = hops.slow[h];
-      offer.measured = hops.measured[h] === 1;
-      this.ride(from, to, hops.route[h], offer, out);
+      offer.rankWaitMin = rankWait / 60;
+      offer.rideS = pool.ride[h];
+      offer.slowS = pool.slow[h];
+      offer.measured = pool.measured[h] === 1;
+      this.ride(from, to, route, offer, out);
     }
     // Biotrén y 201: la próxima salida que se alcanza llegando SCHEDULE_MARGIN_MIN
     // antes aun un mal día (la micro de antes tarda); la espera es la de un día normal.
@@ -1154,10 +1600,13 @@ class Search {
     return targets;
   }
 
-  /** Las micros que hacen el tramo `from` → `to` en la franja, como en `hops`, de la que más pasa a la que menos. */
+  /**
+   * Las micros con que se queda el tramo `from` → `to` en la franja, como en
+   * `hops`: la que más se toma primero (las medidas antes).
+   */
   members(from: number, to: number, sys: number, band: number, slot: number) {
-    const { net } = this;
-    const found: { p: number; i: number; j: number; ride: number; lam: number; measured: boolean; times: PatternTimes }[] = [];
+    const { net, chooser } = this;
+    const found: { p: number; i: number; j: number; ride: number; measured: boolean; times: PatternTimes }[] = [];
     for (let k = net.atStart[from]; k < net.atStart[from + 1]; k++) {
       const p = net.atPattern[k];
       const pattern = net.patterns[p];
@@ -1167,20 +1616,26 @@ class Search {
       const skip = this.skips[p];
       if (j < 0 || skip?.[i] || skip?.[j]) continue;
       const times = this.times(p, band);
-      found.push({
-        p,
-        i,
-        j,
-        ride: times.cum[j] - times.cum[i],
-        lam: 1 / (times.waitS ?? UNKNOWN_WAIT_MIN * 60),
-        measured: measuredShare(times, i, j) >= MIN_MEASURED_SHARE,
-        times,
-      });
+      const ride = times.cum[j] - times.cum[i];
+      const measured = measuredShare(times, i, j) >= MIN_MEASURED_SHARE;
+      // Uno que pasa dos veces por `from` (un circuito) cuenta una vez, con el viaje más corto.
+      const twice = found.find((m) => m.p === p);
+      if (twice) {
+        if (ride < twice.ride) Object.assign(twice, { i, j, ride, measured, times });
+      } else found.push({ p, i, j, ride, measured, times });
     }
-    const fastest = Math.min(...found.map((m) => m.ride));
-    return found
-      .filter((m) => m.ride <= fastest * GROUP_SLACK + GROUP_SLACK_S)
-      .sort((a, b) => Number(b.measured) - Number(a.measured) || b.lam - a.lam || a.ride - b.ride);
+    found.sort((a, b) => a.ride - b.ride || a.p - b.p);
+    chooser.choose(
+      band,
+      Int32Array.from(found, (m) => m.p),
+      Float64Array.from(found, (m) => m.ride),
+      Uint8Array.from(found, (m) => (m.measured ? 1 : 0)),
+      0,
+      found.length,
+    );
+    const chosen = found.slice(0, chooser.size).map((m, i) => ({ ...m, share: chooser.shareAt(i) }));
+    chosen.sort((a, b) => Number(b.measured) - Number(a.measured) || b.share - a.share || a.ride - b.ride || a.p - b.p);
+    return chosen;
   }
 
   leg(label: Label): JourneyLeg {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as data from '@/data/routes';
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { distanceMeters } from '@/lib/geo';
+import { firstOf, fitFromWait } from '@/lib/common-lines';
 import { planJourneys, type JourneyQuery } from '@/lib/journeys';
 import { DEFAULT_WALK_FACTOR, type StreetWalk } from '@/lib/street-walk';
 import { UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
@@ -56,7 +57,7 @@ function route(code: string, stops: Stop[], fields: Partial<Route> = {}): Route 
 
 const perBand = <T,>(value: T) => BANDS.map(() => value);
 
-/** Tiempos del GPS de mentira: 60 s por tramo, espera 240 s, pasa cada 420 s y un día lento 20 % más largo. */
+/** Tiempos del GPS de mentira: 60 s por tramo, espera 240 s, pasa cada 420 s (mediana y media) y un día lento 20 % más largo. */
 function travel(directions: Record<string, Partial<Omit<TravelDirection, 'stops'>> & { stops: Stop[] }>): TravelTimes {
   const map = new Map<string, TravelDirection>();
   for (const [key, d] of Object.entries(directions)) {
@@ -67,6 +68,7 @@ function travel(directions: Record<string, Partial<Omit<TravelDirection, 'stops'
       r: perBand(120),
       w: perBand(240),
       h: perBand(420),
+      m: perBand(420),
       ...d,
       stops: d.stops.map((s) => s.id.replace(/^gtfs-stop-/, '')),
     });
@@ -154,32 +156,69 @@ describe('una micro', () => {
 
 describe('líneas que hacen lo mismo', () => {
   const east = eastStops('I', [0, 1, 2, 3, 4, 5]);
-  const fast = [route('11A', east), route('12B', east)];
-  const slow = route('13C', east);
-  const loop = route('14D', east);
-  const times = travel({
-    '11A#0': { stops: east, t: perBand(Array(5).fill(180)) },
-    '12B#0': { stops: east, t: perBand(Array(5).fill(180)) },
-    // 1.200 s del I0 al I4 contra 720: se junta (tope 720 × 1,5 + 180) y se dice que tarda más.
-    '13C#0': { stops: east, t: perBand(Array(5).fill(300)) },
-    // 1.600 s: da una vuelta, no se junta.
-    '14D#0': { stops: east, t: perBand(Array(5).fill(400)) },
-  });
+  const legs = (seconds: number) => perBand(Array(5).fill(seconds));
+  const codesOf = (journey: { legs: { trip: { route: Route }; also: Route[] }[] }) =>
+    [journey.legs[0].trip.route.code, ...journey.legs[0].also.map((r) => r.code)].sort();
 
-  it('van en un solo tramo, con la espera de la primera que pase y la que tarda bastante más dicha', () => {
-    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes: [...fast, slow, loop], travel: times });
+  it('van en un solo tramo, con la espera de la primera que pase según cuán parejas pasan', () => {
+    const fast = [route('11A', east), route('12B', east)];
+    const times = travel({ '11A#0': { stops: east, t: legs(180) }, '12B#0': { stops: east, t: legs(180) } });
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes: fast, travel: times });
     const grouped = journeys.find((journey) => journey.legs[0].also.length > 0);
     expect(grouped).toBeDefined();
+    expect(codesOf(grouped!)).toEqual(['11A', '12B']);
     const [leg] = grouped!.legs;
-    const codes = [leg.trip.route.code, ...leg.also.map((r) => r.code)].sort();
-    expect(codes).toEqual(['11A', '12B', '13C']);
-    // Tres esperas de 240 s: 1 / (3 / 240) = 80 s.
-    expect(leg.time.waitS).toBeCloseTo(80, 0);
-    // Lo que tarda la que llega primero, pesado por cuánto pasa cada una: (720 + 720 + 1.200) / 3.
-    expect(leg.time.rideS).toBeCloseTo(880, 0);
-    expect(leg.slower.map((s) => [s.route.code, s.extraMin])).toEqual([['13C', 5]]);
-    // La que da una vuelta no se junta: si sale, va sola.
-    expect(journeys.every((journey) => !journey.legs[0].also.some((r) => r.code === '14D'))).toBe(true);
+    // Cada una pasa cada 420 s y se espera 240 s (c² = 0,14): juntas, más que la mitad (120 s), que daría si pasaran al azar.
+    const fit = fitFromWait(240, 420);
+    expect(leg.time.waitS).toBeCloseTo(firstOf([fit, fit]).wait, 6);
+    expect(leg.time.waitS).toBeGreaterThan(140);
+    expect(leg.time.rideS).toBeCloseTo(720, 6);
+    expect(leg.slower).toEqual([]);
+  });
+
+  it('no junta la que tarda más que lo que cuesta esperar a las rápidas', () => {
+    const routes = [route('11A', east), route('12B', east), route('13C', east), route('14D', east)];
+    const times = travel({
+      '11A#0': { stops: east, t: legs(180) },
+      '12B#0': { stops: east, t: legs(180) },
+      // 1.200 s del I0 al I4 contra 720, pasando igual de seguido: esperar a la 11A o la 12B cuesta menos.
+      '13C#0': { stops: east, t: legs(300) },
+      // 1.600 s: da una vuelta.
+      '14D#0': { stops: east, t: legs(400) },
+    });
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes, travel: times });
+    const grouped = journeys.find((journey) => journey.legs[0].also.length > 0);
+    expect(codesOf(grouped!)).toEqual(['11A', '12B']);
+    expect(journeys.every((journey) => journey.legs[0].trip.route.code !== '14D' && !journey.legs[0].also.some((r) => r.code === '14D'))).toBe(true);
+  });
+
+  it('junta una lenta si las rápidas pasan poco, y dice que tarda bastante más', () => {
+    const routes = [route('21A', east), route('22B', east)];
+    const rare = { w: perBand(900), h: perBand(1600), m: perBand(1600) };
+    const times = travel({
+      '21A#0': { stops: east, t: legs(120), ...rare },
+      // 1.080 s del I0 al I4 contra 480, igual de seguido: esperar 15 min a la 21A cuesta más que esa diferencia.
+      '22B#0': { stops: east, t: legs(270), ...rare },
+    });
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes, travel: times });
+    const grouped = journeys.find((journey) => journey.legs[0].trip.board.id === east[0].id && journey.legs[0].trip.alight.id === east[4].id);
+    expect(codesOf(grouped!)).toEqual(['21A', '22B']);
+    const [leg] = grouped!.legs;
+    const fit = fitFromWait(900, 1600);
+    expect(leg.time.waitS).toBeCloseTo(firstOf([fit, fit]).wait, 6);
+    // Pasan igual de seguido: la mitad de las veces cada una, (480 + 1.080) / 2.
+    expect(leg.time.rideS).toBeCloseTo(780, 3);
+    expect(leg.slower.map((s) => [s.route.code, s.extraMin])).toEqual([['22B', 5]]);
+  });
+
+  it('una sin espera medida se junta, pero no acorta la espera que se dice', () => {
+    const routes = [route('11A', east), route('31X', east)];
+    const times = travel({ '11A#0': { stops: east, t: legs(180) }, '31X#0': { stops: east, t: legs(180), w: [0, 0, 0], h: [0, 0, 0], m: [0, 0, 0] } });
+    const { journeys } = plan({ origin: at(east[0]), destination: at(east[4]), routes, travel: times });
+    const grouped = journeys.find((journey) => journey.legs[0].also.length > 0);
+    expect(codesOf(grouped!)).toEqual(['11A', '31X']);
+    expect(grouped!.legs[0].time.waitS).toBe(240);
+    expect(grouped!.legs[0].trip.route.code).toBe('11A');
   });
 });
 

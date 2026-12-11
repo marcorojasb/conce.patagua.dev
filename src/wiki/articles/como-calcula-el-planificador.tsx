@@ -95,10 +95,13 @@ export default function ComoCalculaElPlanificador() {
         </p>
         <p>
           Las micros que suben y bajan en los mismos paraderos y se pagan igual van juntas en un tramo («10A, 11E, 16H y 12
-          más»): se espera a la primera que pase y el viaje dura lo que tarda en promedio la que llega, pesado por cuánto pasa
-          cada una. Una que tarda más de una vez y media lo de la más rápida, más 3 minutos (porque da una vuelta), no se junta;
-          una que tarda 5 minutos más que el promedio del tramo (y al menos un cuarto más), se dice: «la 11E tarda ~6 min
-          más».
+          más»): se espera a la primera que pase de las que conviene tomar, y el viaje dura lo que tarda en promedio la que
+          llega, pesado por las veces que pasa primero cada una. Cuáles conviene tomar es la estrategia óptima de Spiess y
+          Florian: se ordenan de la que menos tarda arriba a la que más, y se suma la siguiente mientras tarde menos que lo
+          que cuesta, en promedio, esperar a las que ya van y viajar en ellas, con cada minuto de espera a 1,75 veces uno
+          arriba. Una que da una vuelta no conviene aunque pase seguido: es mejor dejarla pasar y esperar a una rápida. Una de
+          las juntas que tarda 5 minutos más que el promedio del tramo (y al menos un cuarto más), se dice: «la 11E tarda ~6
+          min más».
         </p>
         <p>
           Arriba va la «Recomendada»: la que sería la mejor con más de esos 36 juegos de pesos (día normal o lento, tres pesos
@@ -157,8 +160,13 @@ export default function ComoCalculaElPlanificador() {
         <p>
           La espera es la media de quien llega al paradero sin mirar la hora, sacada de los intervalos reales entre micros
           distintas (por eso pesa más un intervalo largo: es más probable caer en él). Con varias líneas en el tramo, la espera
-          es hasta la primera que pase. Una línea sin intervalos medidos queda con «espera sin medir»: se ordena como si
-          esperara 15 minutos y no se le inventa una.
+          es hasta la primera que pase de las elegidas, y no la de micros que pasan al azar: en Concepción pasan bastante
+          parejas (la variación de sus intervalos es 0,16 en la mediana de línea y franja; 0 sería un reloj y 1 el azar), y
+          entre líneas parejas sumar otra acorta menos la espera. Por eso cada línea va con su intervalo medio y su variación,
+          que salen de su espera y su intervalo medidos. Contra la espera real hasta la primera que pasó, medida con el GPS
+          del 6 al 10 de diciembre de 2026 en 9.142 grupos de líneas de días hábiles, esta cuenta da 0,95 de la real (la
+          mediana); contarla como si pasaran al azar daba 0,70, y con 6 líneas o más, un tercio menos que la real. Una línea
+          sin intervalos medidos queda con «espera sin medir»: se ordena como si esperara 15 minutos y no se le inventa una.
         </p>
         <p>
           Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
@@ -312,6 +320,7 @@ export default function ComoCalculaElPlanificador() {
         <KeyValueList
           items={[
             ['Motor', <SourceLink href={`${REPO}/src/lib/journeys.ts`}>src/lib/journeys.ts</SourceLink>],
+            ['Líneas juntas', <SourceLink href={`${REPO}/src/lib/common-lines.ts`}>src/lib/common-lines.ts</SourceLink>],
             ['Minutos', <SourceLink href={`${REPO}/src/lib/trip-times.ts`}>src/lib/trip-times.ts</SourceLink>],
             ['Caminata', <SourceLink href={`${REPO}/src/lib/street-walk.ts`}>src/lib/street-walk.ts</SourceLink>],
             ['Cuándo', <SourceLink href={`${REPO}/src/lib/journey-when.ts`}>src/lib/journey-when.ts</SourceLink>],
@@ -341,6 +350,16 @@ export default function ComoCalculaElPlanificador() {
         <SourceLink href="https://doi.org/10.1016/j.tranpol.2012.10.006">
           Navarrete y Ortúzar · Subjective valuation of the transit transfer experience: Santiago de Chile (Transport Policy,
           2013)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1016/0191-2615(89)90034-9">
+          Spiess y Florian · Optimal strategies: A new assignment model for transit networks (Transportation Research B,
+          1989)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1287/trsc.9.2.115">
+          Chriqui y Robillard · Common bus lines (Transportation Science, 1975)
+        </SourceLink>
+        <SourceLink href="https://doi.org/10.1002/047001363X">
+          Tijms · A First Course in Stochastic Models (Wiley, 2003): el ajuste de dos momentos de cada línea
         </SourceLink>
         <SourceLink href="https://doi.org/10.1016/S0377-2217(97)00163-X">
           Lahdelma, Hokkanen y Salminen · SMAA: Stochastic multiobjective acceptability analysis (European Journal of
