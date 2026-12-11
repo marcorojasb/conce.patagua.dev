@@ -733,6 +733,12 @@ export interface FrequencyDirectionBody {
   m?: number[];
   /** Por hora: intervalos medidos (solo de /service). */
   n?: number[];
+  /**
+   * Por hora: % de las rondas de paraderos en que la app dio el sentido sin
+   * GPS mientras corría el servicio (solo de /service; va si alguna hora pasa
+   * de 0). Con la mitad o más, esa hora no tiene intervalo medido.
+   */
+  a?: number[];
   /** Paraderos del sentido, en orden (solo junto a f, l y d). */
   s?: string[];
   /**
@@ -819,9 +825,10 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
     if (!h || !w) continue;
     const m = hourlyMicros(value.m);
     const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
+    const a = hourly(value.a, 100);
     const stops = readStopTimes(value);
     if (h.every((v) => v === 0) && !stops.f) continue;
-    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...stops };
+    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...(a?.some((v) => v > 0) ? { a } : {}), ...stops };
   }
   return body;
 }

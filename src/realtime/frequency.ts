@@ -5,7 +5,8 @@
 // sábado, 2 domingo o festivo). El programa de la DTPR (2025, vencido) pide en la mediana 2,5
 // veces más micros de las que pasan: donde hay medición, manda esta. Con el
 // /service del recolector trae además la primera y la última pasada por cada
-// paradero; mientras no tenga días, son las franjas de los tiempos de viaje
+// paradero y, por hora, en qué parte de sus rondas la app dio el sentido sin
+// GPS (`a`); mientras no tenga días, son las franjas de los tiempos de viaje
 // repetidas en cada hora (`source`; ahí las horas 0 a 3 son las del día
 // calendario, no las de la madrugada siguiente: con pocas micros, casi igual).
 //
@@ -19,6 +20,12 @@ import type { TravelDayType } from '@/realtime/travel-times';
 const HOURS = 24;
 /** El día de servicio empieza a las 04:00, como cuenta el recolector. */
 const SERVICE_DAY_START_HOUR = 4;
+/**
+ * Una hora en que la app da el sentido sin GPS en este % de las rondas o más
+ * (mientras corre el servicio) no tiene intervalo medido: el GPS ve solo una
+ * parte de las micros. Es el SERVICE.noGpsPct del recolector.
+ */
+export const NO_GPS_HOUR_PCT = 50;
 
 export interface MeasuredStopTimes {
   /** stop_id del GTFS, sin el prefijo del visor, en el orden del sentido. */
@@ -37,6 +44,12 @@ export interface MeasuredDirection {
   w: readonly number[];
   /** Por hora: micros distintas en servicio, promedio con una décima (solo con `source` «service»). */
   m: readonly number[] | null;
+  /**
+   * Por hora: % de las rondas de paraderos en que la app dio el sentido sin GPS
+   * mientras corría el servicio (solo con `source` «service» y si alguna hora
+   * pasa de 0). Con NO_GPS_HOUR_PCT o más, esa hora no tiene intervalo.
+   */
+  a?: readonly number[];
   stops: MeasuredStopTimes | null;
 }
 
@@ -81,7 +94,9 @@ function parseDirection(raw: unknown): MeasuredDirection | null {
   const h = hourly(d.h);
   const w = hourly(d.w);
   if (!h || !w) return null;
-  return { h, w, m: hourlyMicros(d.m), stops: parseStops(d) };
+  const a = hourly(d.a);
+  const direction: MeasuredDirection = { h, w, m: hourlyMicros(d.m), stops: parseStops(d) };
+  return a && a.every((v) => v <= 100) ? { ...direction, a } : direction;
 }
 
 /** Lo que llega, validado; null si no hay medición (el recolector no la ha hecho o venció). */

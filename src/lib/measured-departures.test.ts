@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { measuredDepartures, withMeasuredFrequency, WEEKDAYS_OF_DAY_TYPE } from '@/lib/measured-departures';
+import { hoursWithoutGps, measuredDepartures, withMeasuredFrequency, WEEKDAYS_OF_DAY_TYPE } from '@/lib/measured-departures';
 import type { MeasuredFrequency } from '@/realtime/frequency';
 import type { RouteSchedule, ScheduledTrip } from '@/types/transport';
 
@@ -47,6 +47,26 @@ describe('measuredDepartures', () => {
     expect(measuredDepartures(hourly([], 600), PROGRAM)).toBeNull();
   });
 
+  it('en una hora que el GPS no pudo medir quedan las salidas del programa', () => {
+    const h = hourly([7, 9], 20 * 60);
+    const trips = measuredDepartures(h, PROGRAM, null, new Set([8]))!;
+    const middles = trips.map(([start, duration]) => start + duration / 2);
+    // De 08:00 a 09:00 van por la mitad las del programa (cada 5 min); antes y después, cada 20.
+    expect(middles.filter((m) => m >= 8 * 60 && m < 9 * 60)).toHaveLength(12);
+    expect(middles.filter((m) => m >= 7 * 60 && m < 8 * 60)).toHaveLength(3);
+    expect(trips.every((trip, i) => i === 0 || trip[0] > trips[i - 1][0])).toBe(true);
+    // Una hora con intervalo medido manda aunque esté en la lista.
+    expect(measuredDepartures(h, PROGRAM, null, new Set([7]))).toEqual(measuredDepartures(h, PROGRAM));
+  });
+
+  it('las horas sin GPS son las de `a` ≥ 50 % sin intervalo', () => {
+    const h = hourly([7], 600);
+    const a = Array.from({ length: 24 }, (_, hour) => (hour === 7 || hour === 12 ? 80 : hour === 13 ? 49 : 0));
+    expect([...(hoursWithoutGps(a, h) ?? [])]).toEqual([12]);
+    expect(hoursWithoutGps(undefined, h)).toBeNull();
+    expect(hoursWithoutGps(Array(24).fill(10), h)).toBeNull();
+  });
+
   it('nunca antes de las 04:00 y de madrugada en minutos sobre 24:00', () => {
     const h = hourly([4, 0], 30 * 60);
     const trips = measuredDepartures(h, PROGRAM)!;
@@ -84,6 +104,19 @@ describe('withMeasuredFrequency', () => {
     expect(out['gtfs-route-30#1']).toBe(index['gtfs-route-30#1']);
     expect(out['gtfs-route-201#0']).toBe(index['gtfs-route-201#0']);
     expect(index['gtfs-route-30#0'][0]).toBe(PROGRAM);
+  });
+
+  it('un sentido sin GPS a mediodía sigue con su programa en esas horas', () => {
+    const measured: MeasuredFrequency = {
+      ...frequency('service'),
+      directions: new Map([
+        ['30QE#0', { h: hourly([7, 8, 9, 10, 14, 15], 15 * 60), w: hourly([7, 8], 600), m: null, a: hourly([12, 13], 70), stops: null }],
+      ]),
+    };
+    const out = withMeasuredFrequency(index, measured, codeOf, [0], new Set());
+    const middles = out['gtfs-route-30#0'][0].map(([start, duration]) => start + duration / 2);
+    expect(middles.filter((m) => m >= 12 * 60 && m < 14 * 60)).toHaveLength(24);
+    expect(middles.filter((m) => m >= 11 * 60 && m < 12 * 60)).toHaveLength(0);
   });
 
   it('con las franjas de los tiempos de viaje, solo en el horario de servicio del programa', () => {

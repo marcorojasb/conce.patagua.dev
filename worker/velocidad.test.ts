@@ -791,8 +791,9 @@ describe('worker/velocidad', () => {
         days: 5,
         pending: 0,
         directions: {
-          '401#0': { h, w, m, n, ...stops, vehicles: ['ABCD12'] },
-          '401#1': { h, w, m, n, ...stops, f: [362, 365] },
+          '401#0': { h, w, m, n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), ...stops, vehicles: ['ABCD12'] },
+          '401#1': { h, w, m, n, a: h.map(() => 0), ...stops, f: [362, 365] },
+          '10TK#1': { h, w, m, n, a: h.map(() => 101) },
           '10AN#0': { h: h.slice(1), w, m },
           '11EQ#0': { h: h.map(() => 0), w: h.map(() => 0) },
           '30ZH#0': { h, w: w.map(() => 99_999) },
@@ -811,8 +812,9 @@ describe('worker/velocidad', () => {
       days: 5,
       source: 'service',
       directions: {
-        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, ...stops, l: [1322, 1325, null] },
+        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), ...stops, l: [1322, 1325, null] },
         '401#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
+        '10TK#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
       },
     });
     expect(binding.paths).toEqual(['/service']);
