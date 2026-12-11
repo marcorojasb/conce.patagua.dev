@@ -83,6 +83,14 @@ jobs:
         continue-on-error: true
         run: npm run sync:school-directory
 
+      - name: Sync JUNJI and Integra kindergartens
+        id: kindergartens
+        # Resumen de matrícula parvularia del Mineduc (un RAR por año) ubicado
+        # con las capas del Mineduc en la IDE de la SMA. Si falla o viene
+        # corto, no toca el dataset y el sync sigue.
+        continue-on-error: true
+        run: npm run sync:kindergartens
+
       - name: Restore GTFS zip cache
         # El script reutiliza .cache/gtfs/ si dtpr.gob.cl informa el mismo
         # ETag/Last-Modified y tamaño: evita bajar ~37 MB cada noche.
@@ -165,6 +173,7 @@ jobs:
           BUSAPP_OUTCOME: ${{ steps.busapp.outcome }}
           HEALTH_OUTCOME: ${{ steps.health.outcome }}
           SCHOOLS_OUTCOME: ${{ steps.schools.outcome }}
+          KINDERGARTENS_OUTCOME: ${{ steps.kindergartens.outcome }}
           GTFS_OUTCOME: ${{ steps.gtfs.outcome }}
         run: |
           git config user.name 'github-actions[bot]'
@@ -178,6 +187,8 @@ jobs:
           Falló el sync de establecimientos de salud del Minsal; el archivo quedó como estaba."
           [ "$SCHOOLS_OUTCOME" = failure ] && body="$body
           Falló el sync del directorio de colegios del Mineduc; el archivo quedó como estaba."
+          [ "$KINDERGARTENS_OUTCOME" = failure ] && body="$body
+          Falló el sync de jardines de la JUNJI y de Integra; el archivo quedó como estaba."
           [ "$GTFS_OUTCOME" = failure ] && body="$body
           Falló el sync del GTFS oficial; los archivos GTFS quedaron como estaban."
           git commit -q -m 'data: refresh OSM and GTFS datasets (automated sync)' -m "$body" -m "$(git diff --cached --stat)"

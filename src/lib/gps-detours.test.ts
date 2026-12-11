@@ -4,6 +4,8 @@ import {
   activeGpsDetours,
   GPS_ENDED_KEEP_MS,
   gpsAtLabel,
+  gpsDetourRoutine,
+  gpsHabitLabel,
   gpsRepeatsLabel,
   gpsSinceLabel,
   isNewGpsDetour,
@@ -12,7 +14,7 @@ import {
   stopGpsSections,
 } from '@/lib/gps-detours';
 import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture, LIENTUR_STREET } from '@/realtime/gps-detours.fixtures';
+import { gpsDetoursFixture, LIENTUR_STREET, withHabit } from '@/realtime/gps-detours.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -79,6 +81,46 @@ describe('desvíos que ve el GPS', () => {
     expect(isNewGpsDetour(lientur)).toBe(false);
     // Aunque tiene más líneas, va después de los nuevos.
     expect(resolved.map((s) => s.stopIds[0]).slice(0, 2)).toEqual([stop('39660'), stop('42521')]);
+  });
+
+  it('lo de siempre a esta hora, según lo normal por hora y tipo de día, manda sobre «se repite»', () => {
+    const habitual = resolveGpsDetours(parseGpsDetours(withHabit(gpsDetoursFixture(MAY)))!, routes.ROUTES, MAY);
+    const victorLamas = habitual.find((s) => s.stopIds[0] === stop('39547'))!;
+    expect(victorLamas.habit).toEqual({ dayType: 0, hours: [7, 9] });
+    expect(gpsDetourRoutine(victorLamas)).toBe('habitual');
+    expect(isNewGpsDetour(victorLamas)).toBe(false);
+    // Los demás no traen nada de lo normal por hora: siguen con «se repite» (o novedad).
+    expect(habitual.filter((s) => s !== victorLamas).every((s) => s.habit === null)).toBe(true);
+    expect(habitual.map(isNewGpsDetour)).toEqual([true, true, true, false, false]);
+
+    // Novedad a esta hora: aunque se repita otros días, cuenta como nuevo y va con los nuevos.
+    const novel = resolveGpsDetours(parseGpsDetours(withHabit(gpsDetoursFixture(MAY), null))!, routes.ROUTES, MAY);
+    const now = novel.find((s) => s.stopIds[0] === stop('39547'))!;
+    expect(now.repeats).toHaveLength(1);
+    expect(gpsDetourRoutine(now)).toBeNull();
+    expect(isNewGpsDetour(now)).toBe(true);
+    expect(novel.map((s) => [s.lines.length, isNewGpsDetour(s)])).toEqual([
+      [27, true],
+      [13, true],
+      [6, true],
+      [1, true],
+      [3, false],
+    ]);
+    // Lo que no calza no se lee: sin lo normal por hora.
+    const raw = withHabit(gpsDetoursFixture(MAY));
+    for (const bad of [{ dayType: 4, hours: [7, 9] }, { dayType: 0, hours: [9, 7] }, { dayType: 0, hours: [7, 25] }, { dayType: 0, hours: ['7', 9] }, 'hábil']) {
+      const copy = structuredClone(raw);
+      (copy.sections.find((s) => s.repeats?.length) as { habit: unknown }).habit = bad;
+      const section = parseGpsDetours(copy)!.find((s) => s.stops[0] === '39547')!;
+      expect(section.habit).toBeNull();
+    }
+  });
+
+  it('dice las horas de lo de siempre según el tipo de día', () => {
+    expect(gpsHabitLabel({ dayType: 0, hours: [7, 9] })).toBe('los días hábiles de 07:00 a 09:00');
+    expect(gpsHabitLabel({ dayType: 1, hours: [20, 24] })).toBe('los sábados de 20:00 a 00:00');
+    expect(gpsHabitLabel({ dayType: 2, hours: [10, 14] })).toBe('los domingos y festivos de 10:00 a 14:00');
+    expect(gpsHabitLabel({ dayType: 0, hours: null })).toBe('');
   });
 
   it('dice en qué días se repite, desde hoy y en la hora de Chile', () => {

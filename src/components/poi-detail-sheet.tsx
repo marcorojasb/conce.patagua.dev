@@ -11,7 +11,7 @@ import { AirportSheet } from '@/components/airport-sheet';
 import { NearbyService } from '@/components/nearby-service';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
 import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
-import { SCHOOL_KIND_LABEL, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
+import { SCHOOL_KIND_LABEL, officialKindergartenDetail, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
 import { usePlace } from '@/hooks/use-place';
 import { placeOsmUrl, type Place } from '@/lib/places';
 import type { PoiCategory } from '@/types/transport';
@@ -53,6 +53,12 @@ function describe(place: NearbyPlace): { Icon: typeof HeartPulse; eyebrow: strin
     }
     case 'school':
       return { Icon: GraduationCap, eyebrow: `Educación · ${SCHOOL_KIND_LABEL.school}`, detail: officialSchoolDetail(place.school) };
+    case 'kindergarten':
+      return {
+        Icon: GraduationCap,
+        eyebrow: `Educación · ${SCHOOL_KIND_LABEL.kindergarten}`,
+        detail: officialKindergartenDetail(place.kindergarten),
+      };
     case 'education':
       return {
         Icon: GraduationCap,

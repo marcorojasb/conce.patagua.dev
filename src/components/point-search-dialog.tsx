@@ -58,6 +58,8 @@ function placeHit(place: Place): PlaceHit {
       return { ...base, label: [place.health.type, place.health.commune].filter(Boolean).join(' · '), Icon: HeartPulse };
     case 'school':
       return { ...base, label: `${SCHOOL_KIND_LABEL.school} · ${place.school.commune}`, Icon: GraduationCap };
+    case 'kindergarten':
+      return { ...base, label: `${SCHOOL_KIND_LABEL.kindergarten} · ${place.kindergarten.commune}`, Icon: GraduationCap };
     case 'education':
       return { ...base, label: SCHOOL_KIND_LABEL[place.education.kind], Icon: GraduationCap };
   }
