@@ -7,8 +7,20 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { formatKm, stopsNoun, type DirectionView } from '@/components/route-detail/schedule-data';
 import { routeColorVars } from '@/lib/route-colors';
+import { stopMinutes, type StopMinutes } from '@/lib/stop-minutes';
 import { cn } from '@/lib/utils';
+import { travelDayType, useTravelTimes, type TravelTimes } from '@/realtime/travel-times';
 import type { Route, Stop } from '@/types/transport';
+
+/** Los minutos del GPS desde el origen de un sentido, a esta hora; null en el Biotrén o sin medición. */
+function minutesOf(travel: TravelTimes | null, route: Route, direction: DirectionView | null, now: Date): StopMinutes | null {
+  return direction?.directionId == null ? null : stopMinutes(travel, route, direction.directionId, direction.stops, now);
+}
+
+/** «· 52 min» de punta a punta para el resumen de un sentido plegable (la columna de minutos dice «con GPS»). */
+function totalLabel(minutes: StopMinutes | null): string {
+  return minutes ? ` · ${minutes.totalMin} min` : '';
+}
 
 export function StopsTab({
   route,
@@ -16,6 +28,7 @@ export function StopsTab({
   activeKey,
   onPickDirection,
   routeKm,
+  now,
   onSelectStop,
 }: {
   route: Route;
@@ -24,9 +37,13 @@ export function StopsTab({
   activeKey: string | null;
   onPickDirection: (key: string) => void;
   routeKm: number;
+  now: Date;
   onSelectStop: (id: string) => void;
 }) {
   const direction = directions.find((d) => d.key === activeKey) ?? null;
+  // Cuánto se tarda hasta cada paradero según el GPS a esta hora: solo las micros, solo con esta pestaña abierta.
+  const travel = useTravelTimes(directions.some((d) => d.directionId != null) ? travelDayType(now) : null);
+  const minutes = minutesOf(travel, route, direction, now);
   // Patrones de Biotrén: se eligen aquí (no cambian el mapa).
   const patterns = directions.filter((d) => d.directionId === null);
   const stops = direction?.stops ?? (directions.length === 0 ? route.stops : []);
@@ -58,7 +75,14 @@ export function StopsTab({
         <section aria-label={route.type === 'biotren' ? 'Estaciones por sentido' : 'Paraderos por sentido'}>
           <div className="divide-y">
             {directions.map((d, i) => (
-              <DirectionStops key={d.key} route={route} direction={d} defaultOpen={i === 0} onSelectStop={onSelectStop} />
+              <DirectionStops
+                key={d.key}
+                route={route}
+                direction={d}
+                minutes={minutesOf(travel, route, d, now)}
+                defaultOpen={i === 0}
+                onSelectStop={onSelectStop}
+              />
             ))}
           </div>
         </section>
@@ -79,7 +103,7 @@ export function StopsTab({
                 ? 'Estaciones en orden'
                 : 'Paraderos en orden'}
           </SectionLabel>
-          <StopList route={route} stops={stops} onSelectStop={onSelectStop} />
+          <StopList route={route} stops={stops} minutes={minutes} onSelectStop={onSelectStop} />
         </section>
       )}
     </div>
@@ -90,11 +114,13 @@ export function StopsTab({
 function DirectionStops({
   route,
   direction,
+  minutes,
   defaultOpen,
   onSelectStop,
 }: {
   route: Route;
   direction: DirectionView;
+  minutes: StopMinutes | null;
   defaultOpen: boolean;
   onSelectStop: (id: string) => void;
 }) {
@@ -116,22 +142,25 @@ function DirectionStops({
           <DirectionSign route={route} direction={direction} className="text-destacado leading-5 font-semibold" />
           <span className="mt-0.5 block text-detalle tabular-nums text-muted-foreground">
             {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
+            {totalLabel(minutes)}
           </span>
         </span>
       </summary>
-      <StopList route={route} stops={direction.stops} onSelectStop={onSelectStop} />
+      <StopList route={route} stops={direction.stops} minutes={minutes} onSelectStop={onSelectStop} />
     </details>
   );
 }
 
-/** Paraderos en orden, unidos por la línea del recorrido. */
+/** Paraderos en orden, unidos por la línea del recorrido; con medición, los minutos desde el origen en vez del número. */
 function StopList({
   route,
   stops,
+  minutes,
   onSelectStop,
 }: {
   route: Route;
   stops: Stop[];
+  minutes: StopMinutes | null;
   onSelectStop: (id: string) => void;
 }) {
   const last = stops.length - 1;
@@ -168,9 +197,16 @@ function StopList({
                   {stop.name}
                 </span>
               </span>
-              <span aria-hidden className="shrink-0 pt-0.5 text-nota text-muted-foreground tabular-nums">
-                {i + 1}
-              </span>
+              {minutes ? (
+                <span className="shrink-0 pt-0.5 text-nota text-muted-foreground tabular-nums" data-stop-minutes={minutes.minutes[i]}>
+                  {/* En el origen, el rótulo de la columna. */}
+                  {i === 0 ? 'con GPS' : `${minutes.minutes[i]} min`}
+                </span>
+              ) : (
+                <span aria-hidden className="shrink-0 pt-0.5 text-nota text-muted-foreground tabular-nums">
+                  {i + 1}
+                </span>
+              )}
             </button>
           </li>
         );
