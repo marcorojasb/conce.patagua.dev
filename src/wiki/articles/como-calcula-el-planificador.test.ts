@@ -10,7 +10,7 @@ import { APP_ERROR, LIVE_OPTIONS } from '@/lib/journey-live';
 import { JOURNEY_LABEL_TEXT, JOURNEY_ORDER_TEXT } from '@/lib/journey-order';
 import { WHEN_DAYS, WHEN_STEP_MIN } from '@/lib/journey-when';
 import { COST_WEIGHTS, FARE_SHARES, OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
-import { ACCESS_MAX_M, MAX_JOURNEYS, MAX_RIDES, TRANSFER_MAX_M } from '@/lib/journeys';
+import { ACCESS_MAX_M, MAX_JOURNEYS, MAX_RIDES, TRANSFER_MAX_M, WAIT_WEIGHT } from '@/lib/journeys';
 import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
 import { DEFAULT_WALK_FACTOR } from '@/lib/street-walk';
@@ -50,6 +50,11 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`${WALK_M_PER_MIN} metros por minuto (${num((WALK_M_PER_MIN * 60) / 1000)} km/h)`);
     expect(text).toContain(`línea recta × ${num(DEFAULT_WALK_FACTOR)}`);
     for (const label of Object.values(JOURNEY_LABEL_TEXT)) expect(text).toContain(`«${label}»`);
+  });
+
+  it('dice con qué peso se eligen las líneas juntas', () => {
+    expect(text).toContain(`con cada minuto de espera a ${num(WAIT_WEIGHT)} veces uno arriba`);
+    expect(text).toContain('src/lib/common-lines.ts');
   });
 
   it('dice cómo se elige la recomendada como journey-cost', () => {

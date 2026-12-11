@@ -646,6 +646,8 @@ export interface TravelDirectionBody {
   w: number[];
   /** Por franja: intervalo mediano entre micros, en segundos; 0 = sin dato. */
   h: number[];
+  /** Por franja: intervalo medio entre micros, en segundos; 0 = sin dato (el recolector lo manda desde el 12-12-2026). */
+  m?: number[];
 }
 
 export interface TravelTimesBody {
@@ -683,6 +685,8 @@ function readTravelDirection(raw: unknown, bands: number): TravelDirectionBody |
     r: raw.r as number[],
     w: raw.w as number[],
     h: raw.h as number[],
+    // Opcional: uno que no calza se deja fuera y el planificador usa el mediano.
+    ...(perBand(raw.m, (v) => wholeIn(v, MAX_WAIT_SECONDS)) && { m: raw.m as number[] }),
   };
 }
 
