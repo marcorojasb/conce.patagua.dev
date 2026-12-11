@@ -452,7 +452,7 @@ export function gpsSummary(sections: readonly GpsDetourSection[], now: number): 
 /**
  * Lo que se sabe del desvío otros días: si a esta hora es lo de siempre,
  * según lo normal por hora y tipo de día del recolector, «Lo de siempre: los
- * días hábiles de 07:00 a 09:00 las micros no pasan por ahí»; si no, y sus
+ * días hábiles de 07:00 a 09:00, las micros no pasan por ahí»; si no, y sus
  * paraderos ya tuvieron aviso otros días a la misma hora, «Se repite: ayer, a
  * la misma hora, las micros tampoco pasaban por ahí». Se dice de las micros y
  * no de una línea: es lo de esos paraderos, juntando sus líneas.
@@ -474,7 +474,7 @@ function GpsRoutine({
       <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-habit={section.habit.hours.join('-')}>
         <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
         <span>
-          Lo de siempre: {gpsHabitLabel(section.habit)} las micros no pasan por {where}.
+          Lo de siempre: {gpsHabitLabel(section.habit)}, las micros no pasan por {where}.
         </span>
       </p>
     );

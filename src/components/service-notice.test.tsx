@@ -77,7 +77,7 @@ describe('desvíos del GPS que a esta hora son lo de siempre', () => {
     const notes = [...document.querySelectorAll('[data-gps-habit]')];
     expect(notes).toHaveLength(1);
     expect(notes[0].getAttribute('data-gps-habit')).toBe('7-9');
-    expect(notes[0].textContent).toBe('Lo de siempre: los días hábiles de 07:00 a 09:00 las micros no pasan por ahí.');
+    expect(notes[0].textContent).toBe('Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por ahí.');
     expect(document.querySelectorAll('[data-gps-repeats]')).toHaveLength(0);
     cleanup();
     render(<GpsDetourDetails sections={habitual(null)} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
