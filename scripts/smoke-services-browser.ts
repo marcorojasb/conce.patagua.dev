@@ -1825,6 +1825,26 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
   });
 });
 
+// En Horario, las micros de un sentido medido salen al intervalo del GPS: la
+// 30Q/E a las 18:00 pasa cada 13–14 min y no cada 5 como en el programa, así
+// que el mapa dibuja menos de la mitad de estimadas. Sin medición, el programa.
+step('S26 micros en Horario con la frecuencia medida: menos de la mitad que con el programa en la 30Q/E', async () => {
+  const counts: Record<string, number> = {};
+  for (const frequency of ['empty', 'fixtures'] as const) {
+    await withSession({ url: '/?lineas=30QE', clock: MEASURED_CLOCK, frequency }, async ({ page, vehicleQueries }) => {
+      const drawn = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates (${frequency})`);
+      // La medición llega después del horario: se espera a que la cuenta se asiente.
+      await wait(1_500);
+      const settled = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates settled (${frequency})`);
+      counts[frequency] = Number(settled.estimated);
+      if (drawn.gps !== '0' || vehicleQueries.length > 0) fail('Horario drew or queried GPS vehicles.');
+    });
+  }
+  if (!(counts.fixtures > 0 && counts.fixtures * 2 < counts.empty)) {
+    fail(`30QE estimates with the measured frequency (${counts.fixtures}) should be under half of the program's (${counts.empty}).`);
+  }
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -5703,7 +5723,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S25 (S14d festivo, S24 línea sin frecuencia, S25 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S26 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
