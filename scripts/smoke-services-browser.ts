@@ -4448,8 +4448,13 @@ step('RU1 buses rurales: capa con replace, leyenda, ficha con Atrás y focus del
     await dialog.getByRole('switch', { name: UI.layerRural }).click();
     await waitForUrl(page, (u) => param(u, 'rurales') === '1', 'Expected rurales=1 after the switch');
     if ((await page.evaluate(() => history.length)) !== length) fail('Turning on Buses rurales pushed a history entry.');
+    // Los que caen fuera del mapa de la ciudad se cuentan, con «Ver» para encuadrarlos.
+    const outside = page.locator('[data-map-notice]').filter({ hasText: /\d+ servicios? rurales? fuera de la vista/ });
+    await visible(outside, 'notice "N servicios rurales fuera de la vista"');
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
+    await outside.getByRole('button', { name: 'Ver' }).click();
+    if ((await page.evaluate(() => history.length)) !== length) fail('«Ver» on the out-of-view notice pushed a history entry.');
     await visible(page.locator('[data-legend-symbol="rural"]'), 'legend row for the rural layer');
     if (geometryRequests.length === 0) fail('The rural routes never loaded with the layer on.');
 

@@ -39,6 +39,7 @@ import {
 import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedStop } from '@/lib/followed-stop';
 import { getRideAlert, startRideAlert, subscribeRideAlert, subscribeRideAlertExpired } from '@/lib/ride-alert';
 import { getMapViewport } from '@/lib/map-viewport';
+import { outOfView, SPARSE_LAYERS } from '@/lib/layer-extent';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
@@ -195,9 +196,16 @@ export default function App() {
   const onLayersChange = useCallback(
     (patch: Partial<MapLayersState>) => {
       if (patch.paraderos === true) setParaderosTurnedOn(true);
+      const before = getNavState().prefs.layers;
       setPrefs((p) => ({ layers: { ...p.layers, ...patch } }));
+      // Corredores, rurales y tramos futuros son pocos y lejos: encendidos con
+      // el mapa en otra parte, se dice cuántos no se ven y «Ver» los encuadra.
+      const view = getMapViewport()?.bounds;
+      const layer = SPARSE_LAYERS.find((key) => patch[key] === true && !before[key]);
+      const hidden = view && layer ? outOfView(layer, view) : null;
+      if (hidden) pushNotice(hidden.text, { label: 'Ver', run: () => flyMapTo({ kind: 'bounds', path: hidden.path }) });
     },
-    [setPrefs],
+    [setPrefs, pushNotice],
   );
   const onLayersOpenChange = useCallback(
     (open: boolean) => (open ? openOverlay('layers') : closeOverlay()),
