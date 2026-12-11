@@ -1776,6 +1776,55 @@ step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin sali
   }),
 );
 
+// Con la frecuencia medida (/api/frequency de src/realtime/frequency.fixtures.ts):
+// la ficha da cada cuánto pasan de verdad y la espera; el programa solo queda
+// donde no hay medición, rotulado «programada». «Ahora» cuenta solo los sentidos que
+// salen a esa hora (la 20N no sale a las 18:00, la 20F sí).
+const MEASURED_CLOCK = '2026-12-09T18:00:00-03:00';
+step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios con barras por hora y la fuente dicha una vez', async () => {
+  await withSession({ url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 13–14 min\s+espera ~9–10 min/, '30QE measured frequency now');
+    await surfaceWith(page, /a Higueras[\s\S]*ahora cada 14 min/, '30QE direction with its measured frequency now');
+    const info = await sheet.innerText();
+    if (/programada|cada 5 min/.test(info)) fail(`30QE Info shows the program with a measurement: ${info}`);
+    const about = sheet.locator('[data-about-data]');
+    await visible(about.locator('> summary').filter({ hasText: /frecuencia: GPS de 3 días hábiles, al \d{1,2} [a-z]{3} \d{4}/ }), 'the measurement as a source');
+    if ((await about.locator('> summary').innerText()).match(/frecuencia:/g)?.length !== 1) fail('«frecuencia:» named twice in the sources.');
+    await about.locator('> summary').click();
+    await visible(sheet.locator('[data-about-measured-frequency]'), 'how the frequency is measured, inside «Sobre estos datos»');
+
+    await page.getByRole('tab', { name: UI.tabSchedule }).click();
+    await surfaceWith(page, /05:00–21:00 · cada 10–26 min/, '30Q measured range by direction');
+    await surfaceWith(page, /Alto de cada barra: micros por hora, con GPS/, 'what the bars count');
+    if ((await sheet.locator('[data-frequency-strip]').count()) !== 2) fail('30QE Horarios: expected one strip per direction.');
+  });
+  await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 31 min\s+espera ~17 min/, '20NF counts only the direction departing now');
+    await surfaceWith(page, /a Lomas Coloradas[\s\S]*ahora cada 31 min/, '20F measured frequency now');
+    const north = (await surface(page).first().innerText()).match(/Pta\. Los Leones\s+\d+ paraderos[^\n]*/)?.[0];
+    if (!north) fail('20N direction row not found.');
+    if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    const rows = surface(page).first().locator('[data-measured-headway="gps"]');
+    await visible(rows.first(), 'stop rows with the measured frequency');
+    for (const text of await rows.allInnerTexts()) {
+      if (!/cada ~\d+ min[\s\S]*con GPS · espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+    }
+  });
+  await withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    await surfaceWith(page, /cada 13–14 min\s+espera ~9–10 min/, '30QE measured tile on a phone');
+    const wrapped = await surface(page).first().locator('[data-stat-detail]').evaluateAll((els) =>
+      els.flatMap((el) => {
+        const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+        return lines > 1 ? [`"${(el as HTMLElement).innerText}" (${lines} lines)`] : [];
+      }),
+    );
+    if (wrapped.length > 0) fail(`30QE measured tile details wrap at 360 px: ${wrapped.join(', ')}`);
+  });
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -5654,7 +5703,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S25 (S14d festivo, S24 línea sin frecuencia, S25 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

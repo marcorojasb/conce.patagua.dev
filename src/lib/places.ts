@@ -1,14 +1,15 @@
 // Lugares que abren la ficha de lugar (`?poi=`): el aeropuerto y los centros
 // de atracción (siempre cargados), los establecimientos de la capa Salud (Minsal) y los de
-// Educación (colegios del Mineduc; jardines, institutos y universidades de
-// OSM). Salud y Educación bajan al prender su capa o al abrir uno por enlace;
-// las capas y la ficha comparten estas cargas.
+// Educación (colegios del Mineduc, jardines de la JUNJI y de Integra, y los demás
+// jardines, institutos y universidades de OSM). Salud y Educación bajan al
+// prender su capa o al abrir uno por enlace; las capas y la ficha comparten estas cargas.
 
 import { AIRPORT } from '@/data/airport';
 import { POIS } from '@/data/pois.generated';
 import type { HealthPlace } from '@/data/health.generated';
 import type { School } from '@/data/schools.generated';
 import type { OfficialSchool } from '@/data/school-directory.generated';
+import type { OfficialKindergarten } from '@/data/kindergartens.generated';
 import type { Poi } from '@/types/transport';
 
 export type Place =
@@ -16,12 +17,54 @@ export type Place =
   | { source: 'poi'; id: string; name: string; lat: number; lng: number; poi: Poi }
   | { source: 'health'; id: string; name: string; lat: number; lng: number; health: HealthPlace }
   | { source: 'school'; id: string; name: string; lat: number; lng: number; school: OfficialSchool }
+  | { source: 'kindergarten'; id: string; name: string; lat: number; lng: number; kindergarten: OfficialKindergarten }
   | { source: 'education'; id: string; name: string; lat: number; lng: number; education: School };
 
 export interface EducationData {
   official: readonly OfficialSchool[];
-  /** Jardines, institutos y universidades de OSM (los colegios salen del Mineduc). */
+  /** Jardines de la JUNJI y de Integra. */
+  kindergartens: readonly OfficialKindergarten[];
+  /** Jardines, institutos y universidades de OSM (los colegios salen del Mineduc), sin los que repiten un jardín de la JUNJI o de Integra. */
   osm: readonly School[];
+}
+
+/** Un jardín de OSM a esta distancia de uno de la JUNJI o de Integra es el mismo. */
+const TWIN_M = 50;
+/** Con el mismo nombre, hasta esta distancia. */
+const NAMED_TWIN_M = 150;
+
+/** «Jardín Infantil Los Notros» y «Los Notros» se llaman igual. */
+function bareName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(jardin|infantil|sala|cuna|y|de|del|la|el|los|las)\b/g, ' ')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const dLat = (a.lat - b.lat) * 111_320;
+  const dLng = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
+
+/**
+ * Los jardines de OSM que no repiten uno de la JUNJI o de Integra: el mismo
+ * lugar (a 50 m o menos) o el mismo nombre cerca (150 m). Quedan los
+ * particulares y los que las capas oficiales no ubican; institutos y
+ * universidades pasan todos.
+ */
+export function withoutOfficialTwins(osm: readonly School[], official: readonly OfficialKindergarten[]): School[] {
+  const named = official.map((k) => ({ k, name: bareName(k.name) }));
+  return osm.filter((s) => {
+    if (s.kind !== 'kindergarten') return true;
+    const name = bareName(s.name);
+    return !named.some(({ k, name: officialName }) => {
+      const d = metersBetween(s, k);
+      return d <= TWIN_M || (d <= NAMED_TWIN_M && name !== '' && name === officialName);
+    });
+  });
 }
 
 let health: readonly HealthPlace[] | null = null;
@@ -48,9 +91,20 @@ export function loadHealthPlaces(): Promise<readonly HealthPlace[]> {
 
 export function loadEducationPlaces(): Promise<EducationData> {
   if (education) return Promise.resolve(education);
-  educationPromise ??= Promise.all([import('@/data/schools.generated'), import('@/data/school-directory.generated')]).then(
-    ([osm, mineduc]) => {
-      education = { official: mineduc.OFFICIAL_SCHOOLS, osm: osm.SCHOOLS.filter((s) => s.kind !== 'school') };
+  educationPromise ??= Promise.all([
+    import('@/data/schools.generated'),
+    import('@/data/school-directory.generated'),
+    import('@/data/kindergartens.generated'),
+  ]).then(
+    ([osm, mineduc, early]) => {
+      education = {
+        official: mineduc.OFFICIAL_SCHOOLS,
+        kindergartens: early.OFFICIAL_KINDERGARTENS,
+        osm: withoutOfficialTwins(
+          osm.SCHOOLS.filter((s) => s.kind !== 'school'),
+          early.OFFICIAL_KINDERGARTENS,
+        ),
+      };
       byId = null;
       return education;
     },
@@ -73,6 +127,7 @@ function index(): Map<string, Place> {
   for (const poi of POIS) put({ source: 'poi', id: poi.id, name: poi.name, lat: poi.lat, lng: poi.lng, poi });
   for (const h of health ?? []) put({ source: 'health', id: h.id, name: h.name, lat: h.lat, lng: h.lng, health: h });
   for (const s of education?.official ?? []) put({ source: 'school', id: s.id, name: s.name, lat: s.lat, lng: s.lng, school: s });
+  for (const k of education?.kindergartens ?? []) put({ source: 'kindergarten', id: k.id, name: k.name, lat: k.lat, lng: k.lng, kindergarten: k });
   for (const s of education?.osm ?? []) put({ source: 'education', id: s.id, name: s.name, lat: s.lat, lng: s.lng, education: s });
   byId = map;
   return map;
@@ -89,7 +144,7 @@ export function placeNow(id: string): Place | null {
 }
 
 const HEALTH_ID = /^minsal-\d+$/;
-const SCHOOL_ID = /^rbd-\d+$/;
+const SCHOOL_ID = /^(rbd|junji|integra)-\d+$/;
 const OSM_ID = /^osm-(node|way|relation)-\d+$/;
 
 /**
@@ -109,7 +164,7 @@ export async function loadPlace(id: string): Promise<Place | null> {
   return placeNow(id);
 }
 
-/** El lugar en OpenStreetMap, si sale de ahí (los de Salud y los colegios salen del Minsal y el Mineduc). */
+/** El lugar en OpenStreetMap, si sale de ahí (los de Salud, los colegios y los jardines de la JUNJI e Integra no). */
 export function placeOsmUrl(place: Place): string | null {
   if (place.source === 'airport') return `https://www.openstreetmap.org/${AIRPORT.osmType}/${AIRPORT.osmId}`;
   if (place.source === 'poi') return `https://www.openstreetmap.org/${place.poi.osmType}/${place.poi.osmId}`;

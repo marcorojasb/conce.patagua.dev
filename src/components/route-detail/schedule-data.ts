@@ -201,11 +201,27 @@ export function formatHeadway(minutes: number): string {
   return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+/** "cada 5 min"; "cada 15–30 min" si van de un intervalo a otro. */
+export function formatHeadwayRange(min: number, max: number): string {
+  if (min === max) return `cada ${formatHeadway(min)}`;
+  if (max < 60) return `cada ${min}–${max} min`;
+  return `cada ${formatHeadway(min)}–${formatHeadway(max)}`;
+}
+
 /** "cada 5 min"; "cada 15–30 min" si los sentidos salen a distinto intervalo. */
 export function formatProgramHeadway({ headwayMin, headwayMax }: ProgramDaySummary): string {
-  if (headwayMin === headwayMax) return `cada ${formatHeadway(headwayMin)}`;
-  if (headwayMax < 60) return `cada ${headwayMin}–${headwayMax} min`;
-  return `cada ${formatHeadway(headwayMin)}–${formatHeadway(headwayMax)}`;
+  return formatHeadwayRange(headwayMin, headwayMax);
+}
+
+/** "~10 min"; "~8–10 min" si va de una espera a otra. */
+export function formatWaitRange(min: number, max: number): string {
+  return min === max ? `~${formatHeadway(min)}` : max < 60 ? `~${min}–${max} min` : `~${formatHeadway(min)}–${formatHeadway(max)}`;
+}
+
+/** Tipo de día de la medición del GPS (0 hábil, 1 sábado, 2 domingo o festivo) que corresponde a un grupo de días. */
+export function dayTypeOfGroup(group: DayGroup, holiday: boolean): 0 | 1 | 2 {
+  if (holiday || group === 'sunday') return 2;
+  return group === 'saturday' ? 1 : 0;
 }
 
 export function formatNext(next: NextDeparture, today: number): string {
