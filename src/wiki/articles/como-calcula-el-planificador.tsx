@@ -17,7 +17,7 @@ import {
   Sources,
 } from './_components';
 
-const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
+const REPO = 'https://github.com/pataguadev/conce.patagua.dev/blob/main';
 
 function WikiLink({ slug, children }: { slug: string; children: string }) {
   return (
