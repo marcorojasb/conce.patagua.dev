@@ -284,3 +284,10 @@ Lo mínimo para saber si el sitio aguanta, sin datos de quien visita:
 - **Letras**: Inter y JetBrains Mono salen del mismo sitio (`src/fonts.css`, de `inter-ui` y `@fontsource`), sin Google Fonts.
 
 Lo que el sitio guarda y a quién le habla está explicado para el público en `/wiki/privacidad`.
+
+## Contacto y licencia
+
+- **Contacto**: `conce@patagua.dev`, en una sola constante (`CONTACT_EMAIL`, `src/lib/contact.ts`). La usan `/wiki/contacto`, Fuentes de datos («Reportar un error»), `/wiki/privacidad` y la bandera «Reportar» de la ficha del recorrido, que abre un correo con la línea y su enlace (`routeReportMailto`). GitHub (issues y «Editar en GitHub» del wiki) sigue como segunda vía.
+- **Código**: licencia MIT (`LICENSE`).
+- **Textos del wiki** (`src/wiki/articles/`): CC BY 4.0; el pie de cada artículo lo dice.
+- **Fuera de esas licencias**: los datos de terceros (Transapp, DTPR, EFE, Minsal, Mineduc, mibusapp.cl; OpenStreetMap bajo ODbL), que siguen con los términos de su fuente, y la marca (nombre, logotipo e isotipo de `src/brand/` y `public/brand/`). Las letras van con su SIL OFL 1.1. El detalle para el público está en `/wiki/contacto`.

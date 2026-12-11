@@ -15,7 +15,7 @@ export default function SobreEsteWiki() {
       <FactStrip
         items={[
           { label: 'Naturaleza', value: 'Comunitaria, no oficial' },
-          { label: 'Licencia', value: 'CC BY 4.0 (contenido)' },
+          { label: 'Licencia', value: 'CC BY 4.0 (textos) · MIT (código)' },
           { label: 'Editar', value: 'Pull request en GitHub' },
         ]}
       />
@@ -255,15 +255,11 @@ export default function SobreEsteWiki() {
 
       <Section title="Licencia">
         <p>
-          Contenido del wiki bajo <strong>CC&nbsp;BY&nbsp;4.0</strong>. Código del
-          visor y del wiki bajo la licencia abierta del repositorio:{' '}
-          <a
-            href="https://github.com/pataguadev/conce.patagua.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2"
-          >
-            github.com/pataguadev/conce.patagua.dev
+          Textos del wiki bajo <strong>CC&nbsp;BY&nbsp;4.0</strong> y código del visor y del wiki bajo la licencia{' '}
+          <strong>MIT</strong>. Los datos de terceros siguen con los términos de su fuente, y el nombre y el logotipo del sitio no
+          entran en esas licencias. El detalle, y a quién escribir, en{' '}
+          <a href="/wiki/contacto" className="underline underline-offset-2">
+            Contacto y licencia
           </a>
           .
         </p>

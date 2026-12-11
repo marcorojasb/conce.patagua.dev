@@ -44,6 +44,7 @@ import {
 } from '@/lib/route-labels';
 import { findStop } from '@/lib/stop-index';
 import { linesAtStop, stopCode } from '@/lib/stop-lines';
+import { CONTACT_PAGE } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import type { Route, StopWithRoutes } from '@/types/transport';
 import type { SidebarProps } from '@/types/ui-contracts';
@@ -498,14 +499,19 @@ export function Sidebar({
                 Wiki
               </a>
             </div>
-            <a
-              href="https://github.com/pataguadev/conce.patagua.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={FOOTER_LINK}
-            >
-              Código abierto<span className="sr-only"> en GitHub (abre en otra pestaña)</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <a href={CONTACT_PAGE} className={FOOTER_LINK}>
+                Contacto
+              </a>
+              <a
+                href="https://github.com/pataguadev/conce.patagua.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={FOOTER_LINK}
+              >
+                Código abierto<span className="sr-only"> en GitHub (abre en otra pestaña)</span>
+              </a>
+            </div>
           </div>
         </div>
       </aside>

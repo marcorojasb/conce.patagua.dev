@@ -32,10 +32,9 @@ import {
   routePillCode,
   routeShortName,
 } from '@/lib/route-labels';
+import { routeReportMailto } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
-
-const REPORT_URL = 'https://github.com/pataguadev/conce.patagua.dev/issues';
 
 // El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
 const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));
@@ -299,10 +298,10 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         className={SHEET_TOOL}
         title="Reportar un problema con este recorrido"
       >
-        <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
-          {/* Una bandera, no el logo de GitHub: se reporta un problema, no se visita un repositorio. */}
+        {/* Un correo con la línea y su enlace ya escritos: no hace falta cuenta en ningún sitio. */}
+        <a href={routeReportMailto(code)} data-route-report>
           <Flag className="size-[18px]" aria-hidden />
-          <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
+          <span className="sr-only">Reportar un problema con este recorrido (abre el correo)</span>
         </a>
       </Button>
     </>
