@@ -12,10 +12,12 @@
 // los paraderos por donde no pasan, dónde dejan y retoman el recorrido las
 // micros y sus líneas. Cuando las micros vuelven a pasar sale el chip del mapa
 // y, por una hora, las fichas dicen a qué hora volvieron. Un sentido con aviso
-// curado no los repite. Uno que «se repite» (sus paraderos ya tuvieron aviso
-// otros días a la misma hora, como una calle de las mañanas hábiles) no es
-// novedad: el chip no lo cuenta y las fichas lo dicen, pero se sigue
-// mostrando y dibujando, porque esas micros igual no pasan.
+// curado no los repite. Uno que a esta hora es lo de siempre (según lo normal
+// por hora y tipo de día del recolector, como una calle de las mañanas
+// hábiles) no es novedad: el chip no lo cuenta y las fichas lo dicen, pero se
+// sigue mostrando y dibujando, porque esas micros igual no pasan. Mientras el
+// recolector no lo sepa, vale lo mismo para uno que «se repite» (sus
+// paraderos ya tuvieron aviso otros días a la misma hora).
 //
 // Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
@@ -70,6 +72,8 @@ import {
 import {
   activeGpsDetours,
   gpsAtLabel,
+  gpsDetourRoutine,
+  gpsHabitLabel,
   gpsRepeatsLabel,
   gpsSinceLabel,
   isNewGpsDetour,
@@ -346,8 +350,8 @@ export const GPS_TITLE = 'Desvíos que ve el GPS';
 
 /**
  * Avisos vigentes: los curados y, si alguno es novedad, el de los desvíos que
- * ve el GPS (`ids`, lo que cuenta el chip del mapa). Uno que se repite otros
- * días a la misma hora no hace salir el chip. `gps` los trae todos, también
+ * ve el GPS (`ids`, lo que cuenta el chip del mapa). Uno que a esta hora es lo
+ * de siempre (o se repite) no hace salir el chip. `gps` los trae todos, también
  * los que terminaron hace poco, para la ficha de avisos. `anomalies` es lo que
  * no anda como lo común: cada taco y cada línea que no pasa va en `ids`, pero
  * el chip los cuenta como un aviso por tipo (anomalyGroup). `every`: cada
@@ -409,7 +413,7 @@ export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si se repite, o que terminaron. */
+/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si es lo de siempre o se repite, o que terminaron. */
 export function gpsSummary(sections: readonly GpsDetourSection[], now: number): { lead: string; detail: string } {
   const active = sections.filter((s) => s.endedAt == null);
   if (active.length === 0) {
@@ -421,31 +425,66 @@ export function gpsSummary(sections: readonly GpsDetourSection[], now: number): 
   }
   const lines = new Set(active.flatMap((s) => s.lines.map((l) => l.code))).size;
   const where = active.length > 1 ? ` en ${active.length} lugares` : '';
-  const repeating = active.filter((s) => s.repeats.length > 0);
+  const routine = active.filter((s) => gpsDetourRoutine(s) != null);
+  // Si todos los que no son novedad lo son por lo normal por hora, se dice así; si alguno solo se repite, se dice eso.
+  const habitual = routine.every((s) => gpsDetourRoutine(s) === 'habitual');
   let detail = 'Puede no haber aviso oficial.';
-  if (repeating.length === active.length) {
-    detail =
-      active.length === 1
-        ? `Se repite: ${gpsRepeatsLabel(active[0].repeats, now)} pasó lo mismo a esta hora.`
+  if (routine.length === active.length) {
+    if (active.length === 1) {
+      detail = habitual
+        ? `Lo de siempre: ${gpsHabitLabel(active[0].habit!)}.`
+        : `Se repite: ${gpsRepeatsLabel(active[0].repeats, now)} pasó lo mismo a esta hora.`;
+    } else {
+      detail = habitual
+        ? `Los ${active.length} son lo de siempre a esta hora.`
         : `Los ${active.length} se repiten: pasó lo mismo otros días a esta hora.`;
-  } else if (repeating.length > 0) {
-    detail = `${repeating.length === 1 ? 'Uno se repite' : `${repeating.length} se repiten`} otros días a esta hora. ${detail}`;
+    }
+  } else if (routine.length > 0) {
+    const n = routine.length;
+    const which = habitual
+      ? `${n === 1 ? 'Uno es' : `${n} son`} lo de siempre a esta hora`
+      : `${n === 1 ? 'Uno se repite' : `${n} se repiten`} otros días a esta hora`;
+    detail = `${which}. ${detail}`;
   }
   return { lead: `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`, detail };
 }
 
 /**
- * Si el desvío se repite: «Se repite: ayer, a la misma hora, las micros
- * tampoco pasaban por ahí». Se dice de las micros y no de una línea: lo que
- * se repite es el aviso de esos paraderos, juntando sus líneas.
+ * Lo que se sabe del desvío otros días: si a esta hora es lo de siempre,
+ * según lo normal por hora y tipo de día del recolector, «Lo de siempre: los
+ * días hábiles de 07:00 a 09:00, las micros no pasan por ahí»; si no, y sus
+ * paraderos ya tuvieron aviso otros días a la misma hora, «Se repite: ayer, a
+ * la misma hora, las micros tampoco pasaban por ahí». Se dice de las micros y
+ * no de una línea: es lo de esos paraderos, juntando sus líneas.
  */
-function GpsRepeats({ repeats, here = false, now, className }: { repeats: readonly number[]; here?: boolean; now: number; className?: string }) {
-  if (repeats.length === 0) return null;
+function GpsRoutine({
+  section,
+  here = false,
+  now,
+  className,
+}: {
+  section: Pick<GpsDetourSection, 'repeats' | 'habit'>;
+  here?: boolean;
+  now: number;
+  className?: string;
+}) {
+  const where = here ? 'aquí' : 'ahí';
+  if (section.habit?.hours) {
+    return (
+      <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-habit={section.habit.hours.join('-')}>
+        <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
+        <span>
+          Lo de siempre: {gpsHabitLabel(section.habit)}, las micros no pasan por {where}.
+        </span>
+      </p>
+    );
+  }
+  if (section.repeats.length === 0) return null;
   return (
-    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-repeats={repeats.length}>
+    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-repeats={section.repeats.length}>
       <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
       <span>
-        Se repite: {gpsRepeatsLabel(repeats, now)}, a la misma hora, las micros tampoco pasaban por {here ? 'aquí' : 'ahí'}.
+        Se repite: {gpsRepeatsLabel(section.repeats, now)}, a la misma hora, las micros tampoco pasaban por {where}.
       </span>
     </p>
   );
@@ -525,7 +564,7 @@ export function GpsDetourDetails({
             ) : (
               <>
                 {change && <p className="mb-1.5">{capitalize(change)}.</p>}
-                <GpsRepeats className="mb-1.5" repeats={section.repeats} now={now} />
+                <GpsRoutine className="mb-1.5" section={section} now={now} />
               </>
             )}
             <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
@@ -613,7 +652,7 @@ export function RouteDetourNotice({
                 {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}. Puede no haber aviso
                 oficial.
               </p>
-              <GpsRepeats className="mt-1" repeats={section.repeats} now={now} />
+              <GpsRoutine className="mt-1" section={section} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
           </div>
@@ -775,7 +814,7 @@ export function StopDetourNotice({
               <p className="mt-1.5 text-muted-foreground">
                 {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero. Puede no haber aviso oficial.
               </p>
-              <GpsRepeats className="mt-1" repeats={section.repeats} here now={now} />
+              <GpsRoutine className="mt-1" section={section} here now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
             </Notice>
           </div>
