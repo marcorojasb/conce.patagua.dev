@@ -18,6 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
+import { routeReportMailto } from '../src/lib/contact.ts';
 import { stopIdFromLink, stopLinkRef } from '../src/lib/stop-link.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
@@ -1683,12 +1684,13 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
 
     await goto(page, '/?route=401');
     await surfaceWith(page, /Flota\s+65 buses\s+compartida con 401Y, 411 y 421/, '401 fleet tile with the DTPR figure');
-    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open.
-    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre en otra pestaña)' });
+    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open:
+    // un correo a la dirección de contacto con la línea ya escrita, sin cuenta de GitHub.
+    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre el correo)' });
     await visible(report, '"Reportar" link');
-    const [href, target, rel] = await Promise.all(['href', 'target', 'rel'].map((name) => report.getAttribute(name)));
-    if (!href?.startsWith('https://github.com/') || target !== '_blank' || !/\bnoopener\b/.test(rel ?? '')) {
-      fail(`"Reportar" link is ${JSON.stringify({ href, target, rel })}.`);
+    const [href, target] = await Promise.all(['href', 'target'].map((name) => report.getAttribute(name)));
+    if (href !== routeReportMailto('401') || target !== null) {
+      fail(`"Reportar" link is ${JSON.stringify({ href, target })}.`);
     }
   }),
 );
@@ -1924,7 +1926,7 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
     for (const [role, name] of [
       ['button', UI.addToMap],
       ['button', 'Centrar en el mapa'],
-      ['link', 'Reportar un problema con este recorrido (abre en otra pestaña)'],
+      ['link', 'Reportar un problema con este recorrido (abre el correo)'],
       ['button', UI.close],
     ] as const) {
       const button = sheet.getByRole(role, { name, exact: true });
