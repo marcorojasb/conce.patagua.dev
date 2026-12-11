@@ -112,7 +112,8 @@ jobs:
         # con el GTFS y nombra las estaciones del Biotrén con OSM. Si sus datos
         # cambian, se rehace el afiche entero (el PNG y el PDF piden Chromium); si
         # no, nada cambia. Si falla (una estación nueva sin lugar en el trazado),
-        # network-diagram.test.ts deja los datos en data/auto-sync.
+        # network-diagram.test.ts deja los datos en data/auto-sync. Lo mismo el
+        # plano sobre la ciudad (npm run map:build, network-map.test.ts).
         continue-on-error: true
         run: |
           npm run diagram:build -- --svg
@@ -121,6 +122,13 @@ jobs:
           else
             npx playwright install --with-deps --only-shell chromium
             npm run diagram:build
+          fi
+          npm run map:build -- --svg
+          if git diff --quiet -- src/data/network-map.generated.ts public/plano/red-gran-concepcion-ciudad.svg; then
+            echo "El plano sobre la ciudad no cambia."
+          else
+            npx playwright install --with-deps --only-shell chromium
+            npm run map:build
           fi
 
       - name: Detect changes
