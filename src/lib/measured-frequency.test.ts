@@ -9,6 +9,7 @@ import {
   keysMeasuredAt,
   measuredDaysLabel,
   measuredHours,
+  measuredStopEdges,
   serviceHourStart,
   serviceMinute,
   waitRange,
@@ -103,5 +104,67 @@ describe('measuredDaysLabel', () => {
     expect(measuredDaysLabel({ dayType: 0, days: 3 })).toBe('3 días hábiles');
     expect(measuredDaysLabel({ dayType: 1, days: 1 })).toBe('1 sábado');
     expect(measuredDaysLabel({ dayType: 2, days: 2 })).toBe('2 domingos o festivos');
+  });
+});
+
+describe('measuredStopEdges', () => {
+  /** Un sentido de 7 paraderos con sus primeras, últimas y días. */
+  function line(first: (number | null)[], last: (number | null)[], days = first.map(() => 2), ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G'], measuredDays = 3): MeasuredFrequency {
+    const h = Array.from({ length: 24 }, () => 600);
+    return {
+      generatedAt: '2026-12-11T04:00:00Z',
+      dayType: 0,
+      window: 28,
+      days: measuredDays,
+      source: 'service',
+      directions: new Map([['99X#0', { h, w: h, m: null, stops: { ids, first, last, days } }]]),
+    };
+  }
+  const FIRST = [400, 402, 404, 406, 408, 410, 412];
+  const LAST = [1300, 1302, 1304, 1306, 1308, 1310, 1312];
+
+  it('la primera y la última del paradero cuando calzan con sus vecinos y el orden del recorrido', () => {
+    expect(measuredStopEdges(line(FIRST, LAST), '99X#0', 'gtfs-stop-D')).toEqual({ first: 406, last: 1306 });
+    expect(measuredStopEdges(line(FIRST, LAST), '99X#1', 'gtfs-stop-D')).toBeNull();
+    expect(measuredStopEdges(line(FIRST, LAST), '99X#0', 'gtfs-stop-Z')).toBeNull();
+    expect(measuredStopEdges(null, '99X#0', 'gtfs-stop-D')).toBeNull();
+  });
+
+  it('en las puntas del sentido no hay vecino de un lado: no vale', () => {
+    expect(measuredStopEdges(line(FIRST, LAST), '99X#0', 'gtfs-stop-A')).toBeNull();
+    expect(measuredStopEdges(line(FIRST, LAST), '99X#0', 'gtfs-stop-G')).toBeNull();
+  });
+
+  it('un vecino con otra hora (la medición cambia de micro) descarta esa punta', () => {
+    const jump = [...LAST];
+    jump[4] = 1240;
+    expect(measuredStopEdges(line(FIRST, jump), '99X#0', 'gtfs-stop-D')).toEqual({ first: 406, last: null });
+  });
+
+  it('la última que el GPS dejó de ver antes del final no vale: más atrás una micro pasó después', () => {
+    // El último viaje se apagó en E: de E en adelante la última es la micro anterior, una hora antes.
+    const off = [1300, 1302, 1304, 1306, 1250, 1252, 1254];
+    expect(measuredStopEdges(line(FIRST, off), '99X#0', 'gtfs-stop-F')?.last ?? null).toBeNull();
+    expect(measuredStopEdges(line(FIRST, off), '99X#0', 'gtfs-stop-C')?.last).toBe(1304);
+  });
+
+  it('la primera que el GPS vio recién avanzado el viaje no vale: más adelante una micro pasó antes', () => {
+    // El primer viaje se prendió en D: antes de D la primera es la micro siguiente, 40 min después.
+    const late = [440, 442, 444, 406, 408, 410, 412];
+    expect(measuredStopEdges(line(late, LAST), '99X#0', 'gtfs-stop-B')?.first ?? null).toBeNull();
+    expect(measuredStopEdges(line(late, LAST), '99X#0', 'gtfs-stop-E')?.first).toBe(408);
+  });
+
+  it('pide al menos 2 días y la mitad de los medidos, aquí y en los vecinos', () => {
+    expect(measuredStopEdges(line(FIRST, LAST, [2, 2, 2, 1, 2, 2, 2]), '99X#0', 'gtfs-stop-D')).toBeNull();
+    expect(measuredStopEdges(line(FIRST, LAST, [2, 2, 1, 2, 2, 2, 2]), '99X#0', 'gtfs-stop-D')).toBeNull();
+    expect(measuredStopEdges(line(FIRST, LAST, [3, 3, 3, 3, 3, 3, 3], undefined, 8), '99X#0', 'gtfs-stop-D')).toBeNull();
+    expect(measuredStopEdges(line(FIRST, LAST, [4, 4, 4, 4, 4, 4, 4], undefined, 8), '99X#0', 'gtfs-stop-D')).toEqual({ first: 406, last: 1306 });
+  });
+
+  it('si el sentido pasa dos veces por el paradero, la más temprana y la más tarde', () => {
+    const ids = ['A', 'B', 'X', 'C', 'D', 'X', 'E'];
+    const edges = measuredStopEdges(line(FIRST, LAST, undefined, ids), '99X#0', 'gtfs-stop-X');
+    expect(edges).toEqual({ first: 404, last: 1310 });
   });
 });

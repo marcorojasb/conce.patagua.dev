@@ -11,8 +11,10 @@ import {
   getLastStopServices,
   getNextStopServices,
   type LastStopServices,
+  type MeasuredEdges,
   type NextStopService,
 } from '@/lib/stop-services';
+import { directionKey, measuredStopEdges } from '@/lib/measured-frequency';
 import { chileClock } from '@/lib/chile-time';
 import { routeLiveryName, routeRowText } from '@/lib/route-labels';
 import { SOON_MINUTES, stopScheduleList, type StopDetourKind, type StopLineEntry } from '@/lib/stop-schedule-list';
@@ -57,16 +59,27 @@ function formatWait(minutesUntil: number): string {
 export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRoute }: Props) {
   const ready = !windows.loading && !windows.error;
   const stopWindows = windows.windows;
-  const state = useMemo(() => {
-    if (!ready) return null;
-    const input = { stopId, routes, windows: stopWindows, now: new Date(now) };
-    // Todas las líneas, no solo las 8 más próximas: la lista tiene una fila por línea y sentido.
-    return { snapshot: getNextStopServices({ ...input, limit: Infinity }), lasts: getLastStopServices(input) };
-  }, [ready, stopId, routes, stopWindows, now]);
-  const detouredDirections = useStopDetouredDirections(stopId, routes, now);
-  // Cada cuánto pasan según el GPS a esta hora; el programa queda solo donde no hay medición.
+  // Cada cuánto pasan según el GPS a esta hora y la primera y la última que vio por aquí; el programa queda solo donde no hay medición.
   const moment = serviceMoment(new Date(now));
   const frequency = useMeasuredFrequency(routes.some((route) => route.id.startsWith('gtfs-route-')) ? moment.dayType : null);
+  const measuredEdges = useMemo<MeasuredEdges | null>(() => {
+    if (!frequency) return null;
+    const codes = new Map(routes.map((route) => [route.id, route.code] as const));
+    return {
+      dayType: frequency.dayType,
+      at: (routeId, directionId) => {
+        const code = codes.get(routeId);
+        return code ? measuredStopEdges(frequency, directionKey(code, directionId), stopId) : null;
+      },
+    };
+  }, [frequency, routes, stopId]);
+  const state = useMemo(() => {
+    if (!ready) return null;
+    const input = { stopId, routes, windows: stopWindows, measuredEdges, now: new Date(now) };
+    // Todas las líneas, no solo las 8 más próximas: la lista tiene una fila por línea y sentido.
+    return { snapshot: getNextStopServices({ ...input, limit: Infinity }), lasts: getLastStopServices(input) };
+  }, [ready, stopId, routes, stopWindows, measuredEdges, now]);
+  const detouredDirections = useStopDetouredDirections(stopId, routes, now);
 
   const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));
@@ -268,6 +281,7 @@ function ScheduleLineRow({
       time={headway != null ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{headway} min</span> : <PassClock service={service} />}
       timeNote={projected ? undefined : passWait(service)}
       data-measured-headway={projected ? (measured ? 'gps' : 'program') : undefined}
+      data-measured-edge={service.windowEdge ? (service.measured ? 'gps' : 'program') : undefined}
     />
   );
 }
@@ -292,8 +306,8 @@ function passWait(service: NextStopService): string {
 const LAST_ROWS = 8;
 
 // Una fila por recorrido y sentido con su última pasada de hoy, sin acción y
-// aparte de las llegadas en vivo: horas del programa, de la lista del operador
-// o del itinerario EFE, cada una con su fuente.
+// aparte de las llegadas en vivo: horas del programa, de la lista del operador,
+// del itinerario EFE o la que midió el GPS, cada una con su fuente.
 function LastServicesSection({
   lasts,
   next,
@@ -310,7 +324,7 @@ function LastServicesSection({
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
         <p className="text-detalle leading-snug tabular-nums text-muted-foreground">
-          {afterLastSentence(next)}
+          {afterLastSentence(next, lasts.measured)}
         </p>
       ) : (
         <List lines className="-mt-1">
@@ -326,6 +340,7 @@ function LastServicesSection({
                 detail={lastServiceDetail(service) || undefined}
                 time={<PassClock service={service} />}
                 timeNote={formatWait(service.minutesUntil)}
+                data-measured-edge={service.source === 'gtfs-window' ? (service.measured ? 'gps' : 'program') : undefined}
               />
             );
           })}

@@ -6,6 +6,7 @@
 // del horario de servicio del sentido, porque fuera de él repetirían la franja
 // donde no pasa ninguna micro.
 
+import type { MeasuredStopEdges } from '@/lib/stop-services';
 import type { MeasuredFrequency } from '@/realtime/frequency';
 
 const DAY_MIN = 1440;
@@ -135,4 +136,60 @@ const DAY_NOUN: Readonly<Record<0 | 1 | 2, readonly [string, string]>> = {
 export function measuredDaysLabel(frequency: Pick<MeasuredFrequency, 'dayType' | 'days'>): string {
   const [one, many] = DAY_NOUN[frequency.dayType];
   return `${frequency.days} ${frequency.days === 1 ? one : many}`;
+}
+
+/** Minutos de holgura de los chequeos de la primera y la última pasada medidas. */
+const EDGE_SLACK_MIN = 10;
+
+/**
+ * Primera y última pasada típicas de un sentido por un paradero (`stopId` del
+ * visor, «gtfs-stop-37520»), en minutos desde las 00:00 del día de servicio.
+ * Cada una vale solo si calza con el resto del sentido:
+ * - entraron días suficientes (al menos 2 y la mitad de los días medidos, la
+ *   misma vara con que el recolector da una hora), aquí y en los dos
+ *   paraderos vecinos;
+ * - los dos vecinos dan casi la misma hora (están a uno o dos minutos):
+ *   descarta las puntas del sentido, donde no hay vecino de un lado, y los
+ *   saltos donde la medición cambia de micro;
+ * - respeta el orden del recorrido: la última micro que se vio antes en el
+ *   sentido pasa por aquí después, y la primera que se vio más adelante pasó
+ *   por aquí antes. Si no, el GPS no vio aquí esa micro (en el último viaje
+ *   suele apagarse antes del final del recorrido).
+ * Si el sentido pasa dos veces por el paradero, la más temprana y la más
+ * tarde de las que valen. Null sin ninguna.
+ */
+export function measuredStopEdges(frequency: MeasuredFrequency | null, key: string, stopId: string): MeasuredStopEdges | null {
+  const stops = frequency?.directions.get(key)?.stops;
+  if (!frequency || !stops) return null;
+  const code = stopId.replace(/^gtfs-stop-/, '');
+  const count = stops.ids.length;
+  const at = (list: readonly (number | null)[], i: number): number | null => {
+    if (i < 0 || i >= count) return null;
+    const days = stops.days[i] ?? 0;
+    return days >= 2 && days * 2 >= frequency.days ? (list[i] ?? null) : null;
+  };
+  const fits = (list: readonly (number | null)[], i: number, order: (other: number, own: number, j: number) => boolean) => {
+    const own = at(list, i);
+    if (own == null) return null;
+    for (const j of [i - 1, i + 1]) {
+      const near = at(list, j);
+      if (near == null || Math.abs(near - own) > EDGE_SLACK_MIN) return null;
+    }
+    for (let j = 0; j < count; j++) {
+      const other = at(list, j);
+      if (j !== i && other != null && !order(other, own, j)) return null;
+    }
+    return own;
+  };
+  let first: number | null = null;
+  let last: number | null = null;
+  stops.ids.forEach((id, i) => {
+    if (id !== code) return;
+    // Más adelante (j > i), la primera no pasa antes que aquí; más atrás (j < i), la última no pasa después.
+    const f = fits(stops.first, i, (other, own, j) => j < i || other >= own - EDGE_SLACK_MIN);
+    const l = fits(stops.last, i, (other, own, j) => j > i || other <= own + EDGE_SLACK_MIN);
+    if (f != null) first = first == null ? f : Math.min(first, f);
+    if (l != null) last = last == null ? l : Math.max(last, l);
+  });
+  return first == null && last == null ? null : { first, last };
 }

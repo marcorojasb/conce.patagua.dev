@@ -15,9 +15,9 @@ import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { formatServiceClock, SERVICE_DAY_START_MIN, type NextStopService } from '@/lib/stop-services';
 import type { RouteTypeId } from '@/types/transport';
 
-/** La hora es un cálculo del visor, no una hora publicada. */
+/** La hora es un cálculo del visor o la típica que midió el GPS, no una hora publicada. */
 export function isApproxPass(service: NextStopService): boolean {
-  return service.origin != null || service.source === 'static-frequency';
+  return service.origin != null || service.source === 'static-frequency' || service.measured === true;
 }
 
 // Fuera del Biotrén, la única lista salida por salida es la del operador de la 201.
@@ -40,8 +40,9 @@ function staticDetail(service: NextStopService): string {
 export function nextServiceDetail(service: NextStopService): string {
   if (service.source !== 'gtfs-window') return staticDetail(service);
   const passes = service.passesInDay ?? 0;
-  if (service.windowEdge === 'first') return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
-  if (service.windowEdge === 'last') return 'última pasada del día';
+  const gps = service.measured ? ' · con GPS' : '';
+  if (service.windowEdge === 'first') return `${passes > 1 ? 'primera pasada del día' : 'única pasada del día'}${gps}`;
+  if (service.windowEdge === 'last') return `última pasada del día${gps}`;
   // En servicio, la fila dice «cada ~N min» a la derecha y no necesita más.
   return service.headwayMin ? '' : 'aprox.';
 }
@@ -56,16 +57,18 @@ export function plannerNextLabel(service: NextStopService, routeType: RouteTypeI
   const tomorrow = service.scheduledMin >= 1440 && service.minutesUntil >= 60 ? 'mañana ' : '';
   const clock = `${tomorrow}${formatServiceClock(service.scheduledMin)}`;
   if (service.source === 'gtfs-window') {
-    if (service.windowEdge === 'first') return `${clock} · primera pasada del día, según el programa`;
-    if (service.windowEdge === 'last') return `${clock} · última pasada del día, según el programa`;
+    const source = service.measured ? 'con GPS' : 'según el programa';
+    if (service.windowEdge === 'first') return `${clock} · primera pasada del día, ${source}`;
+    if (service.windowEdge === 'last') return `${clock} · última pasada del día, ${source}`;
     return service.headwayMin ? `cada ~${service.headwayMin} min según el programa` : 'según el programa';
   }
   return `${clock} · ${publishedSource(service, routeType)}${isApproxPass(service) ? ', paso aprox.' : ''}`;
 }
 
-/** Segunda línea de «Últimas de hoy»: solo si sale de otra parte. */
+/** Segunda línea de «Últimas de hoy»: solo si sale de otra parte o la midió el GPS. */
 export function lastServiceDetail(service: NextStopService): string {
-  return service.source === 'gtfs-window' ? '' : staticDetail(service);
+  if (service.source === 'gtfs-window') return service.measured ? 'con GPS' : '';
+  return staticDetail(service);
 }
 
 /**
@@ -73,8 +76,9 @@ export function lastServiceDetail(service: NextStopService): string {
  * «Próximas pasadas») rotulada como su fila: «aprox.», cabecera, fuente y
  * «mañana». Si la próxima es una proyección dentro de una ventana, sin hora.
  */
-export function afterLastSentence(next: NextStopService | null): string {
-  const passed = 'Por aquí ya pasó la última programada de todas las líneas';
+export function afterLastSentence(next: NextStopService | null, measured = false): string {
+  // Con alguna última medida por el GPS, ya no son todas «programadas».
+  const passed = `Por aquí ya pasó la última${measured ? '' : ' programada'} de todas las líneas`;
   if (!next || (next.source === 'gtfs-window' && !next.windowEdge)) return `${passed}.`;
   // Pasada la medianoche y a más de una hora, es la de mañana (igual que en la fila).
   const day = next.scheduledMin >= 1440 && next.minutesUntil >= 60 ? 'mañana ' : '';

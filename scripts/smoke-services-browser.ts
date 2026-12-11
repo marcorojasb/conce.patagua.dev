@@ -1845,6 +1845,37 @@ step('S26 micros en Horario con la frecuencia medida: menos de la mitad que con 
   }
 });
 
+// La primera y la última pasada que midió el GPS por el paradero reemplazan
+// las del programa en la ficha, con «aprox.» y «con GPS»; las que no calzan
+// con sus vecinos (22E en el 37520) o tienen un solo día quedan del programa.
+step('S27 primera y última pasada medidas en la ficha del paradero', async () => {
+  const edges = async (page: Page, region: string) => {
+    const section = surface(page).first().getByRole('region', { name: region });
+    await visible(section, region);
+    await wait(1_000);
+    return {
+      gps: await section.locator('[data-measured-edge="gps"]').allInnerTexts(),
+      program: await section.locator('[data-measured-edge="program"]').allInnerTexts(),
+    };
+  };
+  await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
+    const { gps, program } = await edges(page, 'Últimas de hoy');
+    if (gps.length < 4) fail(`Only ${gps.length} measured last passes at 37520: ${gps.join(' | ')}`);
+    for (const text of gps) if (!/aprox\. \d\d:\d\d[\s\S]*con GPS/.test(text)) fail(`Measured last pass without «aprox.» and «con GPS»: ${text}`);
+    if (!program.some((text) => /^22E/.test(text))) fail(`22E, whose neighbours disagree, should keep the program's last pass: ${program.join(' | ')}`);
+    for (const text of program) if (/con GPS|aprox\./.test(text)) fail(`Program last pass labelled as measured: ${text}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T05:40:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
+    const { gps } = await edges(page, 'Próximas pasadas según el horario');
+    if (gps.length < 4) fail(`Only ${gps.length} measured first passes at 37520: ${gps.join(' | ')}`);
+    for (const text of gps) if (!/primera pasada del día · con GPS/.test(text)) fail(`Measured first pass without its label: ${text}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'empty' }, async ({ page }) => {
+    const { gps } = await edges(page, 'Últimas de hoy');
+    if (gps.length > 0) fail(`Without a measurement, last passes say «con GPS»: ${gps.join(' | ')}`);
+  });
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -5723,7 +5754,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S26 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D11, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
