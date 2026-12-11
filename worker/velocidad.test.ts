@@ -282,6 +282,49 @@ describe('worker/velocidad', () => {
     expect(body.sections[2]).not.toHaveProperty('repeats');
   });
 
+  it('si a esta hora es lo de siempre pasa con un tipo de día y horas enteras en orden; si no calza, no va', () => {
+    const now = Date.parse('2026-12-15T10:30:00Z');
+    const line = { route: '24MF', directionId: 1, stops: ['39547'], from: '35223', to: '35225', micros: 8, since: '2026-12-15T10:06:00.000Z', lastJump: '2026-12-15T10:25:00.000Z' };
+    const base = {
+      kind: 'calle',
+      stops: ['39547', '35224'],
+      from: '35223',
+      to: '35225',
+      lines: [line],
+      micros: 8,
+      since: '2026-12-15T10:06:00.000Z',
+      detectedAt: '2026-12-15T10:30:00.000Z',
+      endedAt: null,
+    };
+    const habits: unknown[] = [
+      { dayType: 0, hours: [7, 9] },
+      { dayType: 2, hours: null },
+      { dayType: 1, hours: [20, 24], extra: 'no pasa' },
+      { dayType: 3, hours: [7, 9] },
+      { dayType: 0, hours: [9, 7] },
+      { dayType: 0, hours: [7.5, 9] },
+      { dayType: 0, hours: [-1, 9] },
+      { dayType: 0, hours: [7, 25] },
+      { dayType: 0, hours: [7] },
+      { dayType: 0 },
+      'hábil',
+    ];
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-15T10:30:00.000Z',
+      sections: habits.map((habit, i) => ({ ...base, id: `3954${i % 10}@2026-12-15T10:06:00.000Z`, habit })),
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    expect(body.sections.map((s) => s.habit ?? null)).toEqual([
+      { dayType: 0, hours: [7, 9] },
+      { dayType: 2, hours: null },
+      { dayType: 1, hours: [20, 24] },
+      ...Array.from({ length: habits.length - 3 }, () => null),
+    ]);
+  });
+
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
     const now = Date.parse('2026-12-08T15:00:00Z');
     const raw = {

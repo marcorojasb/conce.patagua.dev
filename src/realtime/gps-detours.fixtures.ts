@@ -11,6 +11,9 @@
 // Uno «se repite»: el de Víctor Lamas y Esmeralda de las mañanas hábiles,
 // como lo vio el detector con la copia de Neon el 9-12-2026 a las 09:00, con
 // el aviso del día anterior a la misma hora (lib/detours.ts, repeatsOf).
+// `withHabit` le pone lo que dirá de él lo normal por hora y tipo de día del
+// recolector (lib/detour-hours.ts): con la copia de Neon del 9 al 11-12-2026,
+// los días hábiles de 7 a 9 ninguna micro de sus líneas pasa por ahí.
 // Sin imports del visor: lo leen también los scripts de Playwright.
 
 export interface GpsDetoursFixtureLine {
@@ -44,6 +47,8 @@ export interface GpsDetoursFixtureSection {
   paths: GpsDetoursFixturePath[];
   /** Los días anteriores en que se repite a la misma hora (ISO, el más reciente primero); no va si no se repite. */
   repeats?: string[];
+  /** Si a esta hora es lo de siempre (tipo de día y horas de Chile [desde, hasta), o null si es novedad); no va si no se sabe. */
+  habit?: { dayType: 0 | 1 | 2; hours: [number, number] | null };
 }
 
 /** Lientur esq. Freire → Freire → Paicaví → O'Higgins esq. Orompello (routing.openstreetmap.de, servicio match, como el recolector). */
@@ -186,4 +191,13 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
     .filter((s) => s.endedAt == null)
     .flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
   return { network: '3e1a4837d13c', generatedAt: at(3), sections, detours };
+}
+
+/**
+ * Los desvíos de ejemplo con lo que dice lo normal por hora y tipo de día del
+ * que se repite (Víctor Lamas): lo de siempre los días hábiles de 7 a 9 o, con
+ * `hours` null, novedad a esta hora.
+ */
+export function withHabit(fixture: GpsDetoursFixture, hours: [number, number] | null = [7, 9]): GpsDetoursFixture {
+  return { ...fixture, sections: fixture.sections.map((s) => (s.repeats?.length ? { ...s, habit: { dayType: 0, hours } } : s)) };
 }

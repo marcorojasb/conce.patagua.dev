@@ -6,9 +6,12 @@
 // donde pasan antes de dejar el recorrido y el primero al volver, sus líneas
 // y, si el recolector lo pudo ajustar a las calles, por dónde van. Lo arma el
 // recolector juntando las líneas de cada paradero; uno que terminó (las micros
-// volvieron a pasar) se muestra una hora más. Si sus paraderos ya tuvieron
-// aviso otros días a la misma hora, «se repite»: no es novedad (el chip del
-// mapa no lo cuenta), aunque las fichas lo siguen mostrando.
+// volvieron a pasar) se muestra una hora más. Si a esta hora es lo de
+// siempre según lo normal por hora y tipo de día del recolector («lo de
+// siempre los días hábiles de 07:00 a 09:00»), no es novedad: el chip del mapa
+// no lo cuenta, aunque se sigue dibujando y las fichas lo siguen mostrando.
+// Mientras el recolector no tenga días suficientes de esa hora, manda «se
+// repite»: si sus paraderos ya tuvieron aviso otros días a la misma hora.
 //
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
@@ -18,7 +21,7 @@ import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { decodePolyline } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
-import type { GpsDetourSectionItem } from '@/realtime/gps-detours';
+import type { GpsDetourHabitItem, GpsDetourSectionItem } from '@/realtime/gps-detours';
 import type { LatLngTuple, Route } from '@/types/transport';
 
 /** Cuánto se muestra un desvío que terminó (el recolector lo deja en la lista lo mismo). */
@@ -71,6 +74,12 @@ export interface GpsDetourSection {
    * de las mañanas, no es novedad. Vacío si no se repite.
    */
   repeats: number[];
+  /**
+   * Si a esta hora es lo de siempre, según lo normal por hora y tipo de día
+   * del recolector: con horas, lo es; con hours null, a esta hora es novedad
+   * (aunque se repita). Null mientras el recolector no lo sepa: manda `repeats`.
+   */
+  habit: GpsDetourHabitItem | null;
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
@@ -158,21 +167,41 @@ export function resolveGpsDetours(
       endedAt,
       paths,
       repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
+      habit: item.habit,
     });
   }
-  // Los que siguen primero, los nuevos antes de los que se repiten; entre ellos, los de más líneas.
+  // Los que siguen primero, los nuevos antes de los de siempre; entre ellos, los de más líneas.
   return out.sort(
     (a, b) =>
       Number(a.endedAt != null) - Number(b.endedAt != null) ||
-      Number(a.repeats.length > 0) - Number(b.repeats.length > 0) ||
+      Number(gpsDetourRoutine(a) != null) - Number(gpsDetourRoutine(b) != null) ||
       b.lines.length - a.lines.length ||
       a.since - b.since,
   );
 }
 
-/** Si el tramo es novedad: sigue y no se repite otros días a la misma hora. */
-export const isNewGpsDetour = (section: Pick<GpsDetourSection, 'endedAt' | 'repeats'>): boolean =>
-  section.endedAt == null && section.repeats.length === 0;
+/**
+ * Por qué un tramo no es novedad: «habitual» si a esta hora es lo de siempre
+ * según lo normal por hora y tipo de día; «repite» si eso no se sabe todavía y
+ * sus paraderos tuvieron aviso otros días a la misma hora; null si es novedad.
+ */
+export function gpsDetourRoutine(section: Pick<GpsDetourSection, 'repeats' | 'habit'>): 'habitual' | 'repite' | null {
+  if (section.habit) return section.habit.hours ? 'habitual' : null;
+  return section.repeats.length > 0 ? 'repite' : null;
+}
+
+/** Si el tramo es novedad: sigue y a esta hora no es lo de siempre (ni se repite, mientras eso no se sepa). */
+export const isNewGpsDetour = (section: Pick<GpsDetourSection, 'endedAt' | 'repeats' | 'habit'>): boolean =>
+  section.endedAt == null && gpsDetourRoutine(section) == null;
+
+const DAY_TYPE_LABELS = ['los días hábiles', 'los sábados', 'los domingos y festivos'] as const;
+
+/** «los días hábiles de 07:00 a 09:00»; la medianoche es 00:00. Vacío si a esta hora es novedad. */
+export function gpsHabitLabel(habit: GpsDetourHabitItem): string {
+  if (!habit.hours) return '';
+  const clock = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+  return `${DAY_TYPE_LABELS[habit.dayType]} de ${clock(habit.hours[0])} a ${clock(habit.hours[1])}`;
+}
 
 /**
  * Los días en que se repite, dichos desde `now`, el más reciente primero:
