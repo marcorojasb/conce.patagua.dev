@@ -127,6 +127,8 @@ export const CommandItem = React.forwardRef<
     className={cn(
       'relative flex min-h-10 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-cuerpo leading-5 outline-none md:min-h-8',
       'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
+      // El gris de los detalles no llega a 4,5:1 sobre el fondo de la opción elegida.
+      '[&_.text-muted-foreground]:data-[selected=true]:text-accent-foreground/70',
       'data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
       className,
     )}

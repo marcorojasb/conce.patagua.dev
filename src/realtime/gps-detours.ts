@@ -1,30 +1,73 @@
-// Desvíos que ve el GPS (/api/detours): paraderos que una línea se está
-// saltando hoy según el recolector propio. El recolector la rehace una vez por
-// hora y el Worker la guarda 5 min: se pide al abrir el visor y de nuevo
-// pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los que la
-// leen (tarjeta del mapa, ficha de línea y de paradero) comparten una sola
-// copia y una sola consulta. Si falla, no hay desvíos del GPS: quedan los
-// avisos curados.
+// Desvíos que ve el GPS (/api/detours), del recolector propio: tramos por
+// donde las micros no están pasando, con dónde dejan y retoman su recorrido,
+// sus líneas, por qué calles van (si el recolector lo pudo ajustar), en qué
+// días anteriores pasó lo mismo a esa hora y, por una hora, los que ya
+// terminaron. El recolector los rehace al cerrar cada ciclo
+// de 15 min y el Worker los guarda 5 min: se piden al abrir el visor y de
+// nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los
+// que los leen (chip y ficha de avisos, fichas de línea y de paradero, mapa y
+// planificador) comparten una sola copia y una sola consulta. Si falla, no
+// hay desvíos del GPS: quedan los avisos curados.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 export const GPS_DETOURS_REFRESH_MS = 15 * 60_000;
 
-/** Un sentido de una línea que se está saltando paraderos, como lo manda /api/detours. */
-export interface GpsDetourItem {
+/** Una línea de un tramo, como la manda /api/detours. */
+export interface GpsDetourLineItem {
   /** Código de la línea en el GTFS ("14ZU"), el `code` del recorrido en el visor. */
   route: string;
   directionId: 0 | 1;
-  /** stop_id del GTFS, sin el prefijo del visor, en orden. */
+  /** stop_id del GTFS, sin el prefijo del visor, en el orden del sentido. */
+  stops: string[];
+  /** Último paradero por donde pasa antes de dejar el recorrido y primero al volver (stop_id; null si no se sabe). */
+  from: string | null;
+  to: string | null;
+  micros: number;
+  since: string;
+}
+
+/** Por dónde van las micros de unas líneas del tramo, por las calles. */
+export interface GpsDetourPathItem {
+  lines: { route: string; directionId: 0 | 1 }[];
+  /** Polilínea codificada (5 decimales). */
+  points: string;
+}
+
+/** Un tramo por donde las micros no están pasando (o volvieron a pasar hace poco). */
+export interface GpsDetourSectionItem {
+  id: string;
+  /** calle: dejaron de pasar las micros de varias líneas; linea: cambió una línea. */
+  kind: 'calle' | 'linea';
+  /** Paraderos por donde no pasan (stop_id), en orden. */
+  stops: string[];
+  from: string | null;
+  to: string | null;
+  lines: GpsDetourLineItem[];
+  micros: number;
+  since: string;
+  /** Cuándo volvieron a pasar las micros; null mientras sigue. */
+  endedAt: string | null;
+  /** Por dónde van, un camino por grupo de líneas; vacío si el recolector no lo pudo ajustar a las calles. */
+  paths: GpsDetourPathItem[];
+  /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso); vacío si no se repite. */
+  repeats: string[];
+}
+
+/** Un sentido que hoy se está saltando paraderos: lo que lee el planificador. */
+export interface GpsDetourItem {
+  route: string;
+  directionId: 0 | 1;
   stops: string[];
   micros: number;
   since: string;
-  lastJump: string;
 }
 
-const EMPTY: readonly GpsDetourItem[] = [];
+const EMPTY_SECTIONS: readonly GpsDetourSectionItem[] = [];
+const EMPTY_ITEMS: readonly GpsDetourItem[] = [];
 
-let items: readonly GpsDetourItem[] = EMPTY;
+let sections: readonly GpsDetourSectionItem[] = EMPTY_SECTIONS;
+let items: readonly GpsDetourItem[] = EMPTY_ITEMS;
 let loadedAt = 0;
 let inFlight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -33,22 +76,83 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** Lo que llega, validado: lo que no calza se deja fuera. */
-export function parseGpsDetours(raw: unknown): GpsDetourItem[] | null {
-  if (typeof raw !== 'object' || raw === null || !Array.isArray((raw as { detours?: unknown }).detours)) return null;
-  const out: GpsDetourItem[] = [];
-  for (const d of (raw as { detours: unknown[] }).detours) {
-    if (typeof d !== 'object' || d === null) continue;
-    const r = d as Record<string, unknown>;
-    if (typeof r.route !== 'string' || (r.directionId !== 0 && r.directionId !== 1)) continue;
-    if (!Array.isArray(r.stops) || typeof r.micros !== 'number') continue;
-    if (typeof r.since !== 'string' || !Number.isFinite(Date.parse(r.since))) continue;
-    if (typeof r.lastJump !== 'string' || !Number.isFinite(Date.parse(r.lastJump))) continue;
-    const stops = r.stops.filter((s): s is string => typeof s === 'string');
-    if (stops.length === 0) continue;
-    out.push({ route: r.route, directionId: r.directionId, stops, micros: r.micros, since: r.since, lastJump: r.lastJump });
-  }
-  return out;
+const isTime = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const stopList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : []);
+const stopOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+function parseLine(raw: unknown): GpsDetourLineItem | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.route !== 'string' || (r.directionId !== 0 && r.directionId !== 1)) return null;
+  if (typeof r.micros !== 'number' || !isTime(r.since)) return null;
+  const stops = stopList(r.stops);
+  if (stops.length === 0) return null;
+  return { route: r.route, directionId: r.directionId, stops, from: stopOrNull(r.from), to: stopOrNull(r.to), micros: r.micros, since: r.since };
+}
+
+const POLYLINE = /^[?-~]{4,}$/;
+
+function parsePath(raw: unknown): GpsDetourPathItem | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.points !== 'string' || !POLYLINE.test(r.points) || !Array.isArray(r.lines)) return null;
+  const lines = r.lines.flatMap((l): GpsDetourPathItem['lines'] => {
+    const x = l as Record<string, unknown> | null;
+    return x && typeof x.route === 'string' && (x.directionId === 0 || x.directionId === 1) ? [{ route: x.route, directionId: x.directionId }] : [];
+  });
+  return lines.length > 0 ? { lines, points: r.points } : null;
+}
+
+function parseSection(raw: unknown): GpsDetourSectionItem | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || (r.kind !== 'calle' && r.kind !== 'linea')) return null;
+  if (typeof r.micros !== 'number' || !isTime(r.since)) return null;
+  if (r.endedAt != null && !isTime(r.endedAt)) return null;
+  const lines = Array.isArray(r.lines) ? r.lines.flatMap((l) => parseLine(l) ?? []) : [];
+  const stops = stopList(r.stops);
+  if (lines.length === 0 || stops.length === 0) return null;
+  return {
+    id: r.id,
+    kind: r.kind,
+    stops,
+    from: stopOrNull(r.from),
+    to: stopOrNull(r.to),
+    lines,
+    micros: r.micros,
+    since: r.since,
+    endedAt: r.endedAt == null ? null : (r.endedAt as string),
+    paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
+    repeats: Array.isArray(r.repeats) ? r.repeats.filter(isTime) : [],
+  };
+}
+
+/**
+ * Lo que llega, validado: lo que no calza se deja fuera. Sin tramos (una
+ * respuesta guardada de antes de que el recolector juntara las líneas), cada
+ * línea y sentido de la lista vieja es un tramo de esa línea, sin dónde deja
+ * ni retoma el recorrido.
+ */
+export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as { sections?: unknown; detours?: unknown };
+  if (Array.isArray(r.sections)) return r.sections.flatMap((s) => parseSection(s) ?? []);
+  if (!Array.isArray(r.detours)) return null;
+  return r.detours.flatMap((d) => {
+    const line = parseLine({ ...(d as object), from: null, to: null });
+    if (!line) return [];
+    const id = `${line.route}#${line.directionId}@${line.since}`;
+    return [
+      { id, kind: 'linea' as const, stops: line.stops, from: null, to: null, lines: [line], micros: line.micros, since: line.since, endedAt: null, paths: [], repeats: [] },
+    ];
+  });
+}
+
+/** Los sentidos de los tramos que siguen, para el planificador. */
+export function activeGpsDetourItems(list: readonly GpsDetourSectionItem[]): GpsDetourItem[] {
+  return list
+    .filter((s) => s.endedAt == null)
+    .flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since }) => ({ route, directionId, stops, micros, since })));
 }
 
 function load(): Promise<void> {
@@ -57,7 +161,9 @@ function load(): Promise<void> {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const parsed = parseGpsDetours(await res.json());
       if (!parsed) throw new Error('respuesta ilegible');
-      items = parsed.length > 0 ? parsed : EMPTY;
+      sections = parsed.length > 0 ? parsed : EMPTY_SECTIONS;
+      const active = activeGpsDetourItems(parsed);
+      items = active.length > 0 ? active : EMPTY_ITEMS;
       emit();
     })
     .catch(() => {})
@@ -98,10 +204,25 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+const getSections = () => sections;
 const getItems = () => items;
 
-/** Los desvíos que ve el GPS; vacío mientras no llegan o si la consulta falla. */
+/** Los tramos que ve el GPS, los que siguen y los que terminaron hace poco; vacío mientras no llegan o si falla. */
+export function useGpsDetourSections(): readonly GpsDetourSectionItem[] {
+  useEffect(startRefreshing, []);
+  return useSyncExternalStore(subscribe, getSections, getSections);
+}
+
+/** Los sentidos que hoy se saltan paraderos según el GPS (solo los desvíos que siguen). */
 export function useGpsDetourItems(): readonly GpsDetourItem[] {
   useEffect(startRefreshing, []);
   return useSyncExternalStore(subscribe, getItems, getItems);
+}
+
+/** Solo para pruebas: olvida lo guardado. */
+export function resetGpsDetours(): void {
+  sections = EMPTY_SECTIONS;
+  items = EMPTY_ITEMS;
+  loadedAt = 0;
+  inFlight = null;
 }

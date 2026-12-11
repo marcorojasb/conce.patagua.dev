@@ -40,7 +40,7 @@ function findRoute(ref: string): { id: string; directionId?: 0 | 1 } | null {
 function resolveCtx(routesReady = true): ResolveContext {
   return {
     findRoute,
-    stopExists: (id) => id === 'gtfs-stop-37477' || id === 'bt-l1-s1',
+    stopExists: (id) => id === 'gtfs-stop-37477' || id === 'osm-4455930417',
     terminalExists: (id) => id === 'osm-way-135488014',
     poiExists: (id) => id === 'osm-node-1',
     corridorExists: (id) => id === 'concepcion-florida',
@@ -113,9 +113,22 @@ describe('parseView y serializeView', () => {
     expect(read(search).state).toEqual(state);
   });
 
+  it('el paradero va en el enlace con su código: «?stop=37477»; el id completo de los enlaces viejos sigue sirviendo', () => {
+    expect(serializeView(view({ selection: stop }), serializeCtx)).toBe('?stop=37477');
+    expect(read('?stop=37477').state.selection).toEqual(stop);
+    expect(read('?stop=gtfs-stop-37477').state.selection).toEqual(stop);
+    expect(read('?paradero=37477').state.selection).toEqual(stop);
+    expect(read('?focus=stop:37477').state.selection).toEqual(stop);
+    // Una estación del Biotrén no tiene otro código: va con su id.
+    const station: Selection = { kind: 'stop', id: 'osm-4455930417' };
+    expect(serializeView(view({ selection: station }), serializeCtx)).toBe('?stop=osm-4455930417');
+    expect(read('?stop=osm-4455930417').state.selection).toEqual(station);
+  });
+
   it('ida y vuelta de cada selección y de cada panel', () => {
     const selections: Selection[] = [
       { kind: 'stop', id: 'gtfs-stop-37477' },
+      { kind: 'stop', id: 'osm-4455930417' },
       { kind: 'terminal', id: 'osm-way-135488014' },
       { kind: 'poi', id: 'osm-node-1' },
       { kind: 'corridor', id: 'concepcion-florida' },

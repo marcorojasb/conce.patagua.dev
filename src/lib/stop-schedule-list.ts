@@ -3,12 +3,16 @@
 // «cada ~5 min», y debajo «Recorridos que pasan», con las mismas líneas otra
 // vez. Ahora, una fila por línea y sentido del paradero:
 // - arriba, lo que pasa en los próximos SOON_MINUTES, con su hora;
-// - después, las que un aviso vigente o el GPS dicen que hoy no pasan por
-//   aquí (antes el Horario las prometía cada 5 min bajo el aviso que lo negaba);
+// - después, las que un aviso vigente o el GPS dicen que no pasan por aquí:
+//   hoy por un desvío, o desde hace días porque sus micros van por otra calle
+//   (antes el Horario las prometía cada 5 min bajo el aviso que lo negaba);
 // - plegado, el resto: más tarde, mañana, sin horario publicado o que
 //   terminan aquí.
 
 import { directionsServing, endsAt, type NextStopService } from '@/lib/stop-services';
+
+/** Por qué una línea no pasa por el paradero (el mismo de service-notice.tsx). */
+export type StopDetourKind = 'notice' | 'gps' | 'bypass';
 import type { Route } from '@/types/transport';
 
 /** Lo que pasa dentro de estos minutos va arriba, a la vista. */
@@ -25,8 +29,8 @@ export interface StopLineEntry {
   ends: boolean;
   /** La próxima pasada según el horario, o null si no hay en lo que se mira. */
   service: NextStopService | null;
-  /** Hoy no pasa por aquí: por un aviso vigente o porque lo ve el GPS. */
-  detour: 'notice' | 'gps' | null;
+  /** No pasa por aquí: por un aviso vigente, por un desvío que ve hoy el GPS o porque sus micros van por otra calle desde hace días. */
+  detour: StopDetourKind | null;
 }
 
 export interface StopScheduleList {
@@ -44,7 +48,7 @@ export function stopScheduleList(
   stopId: string,
   routes: readonly Route[],
   services: readonly NextStopService[],
-  detoured: ReadonlyMap<string, 'notice' | 'gps'>,
+  detoured: ReadonlyMap<string, StopDetourKind>,
 ): StopScheduleList {
   const used = new Set<NextStopService>();
   const entries: StopLineEntry[] = [];

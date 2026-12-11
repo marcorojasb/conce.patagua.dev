@@ -219,8 +219,12 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             <strong>Llegadas en vivo.</strong> Al abrir un paradero en modo GPS en vivo
             (o en su pestaña «GPS en vivo»), la ficha lista las micros que vienen, con
-            minutos y distancia. En modo Horario muestra las próximas pasadas del
-            programa. La fuente es la app de
+            minutos y distancia. Los minutos de una micro que el GPS de su línea ve
+            venir los estima el visor con ese GPS y la velocidad medida en la última
+            hora: los de la app son optimistas cerca del paradero. Si la app deja fuera
+            una micro que su GPS ve venir (pasa en todas las líneas, 6 % de las veces),
+            la ficha la suma marcada «no la anuncia la app». En modo Horario
+            muestra las próximas pasadas del programa. La fuente es la app de
             Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso.
             Si no está activada en el servidor, el visor lo dice.
           </li>

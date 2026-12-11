@@ -217,6 +217,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/openstreetmap-fuente-visor')),
   },
   {
+    slug: 'como-calcula-el-planificador',
+    title: 'Cómo calcula el planificador',
+    summary:
+      'De dónde salen las opciones, los minutos, la caminata y el pasaje del planificador de viajes, qué mira en vivo con «Ahora» y lo que todavía no sabe.',
+    section: 'fuentes',
+    updated: '2026-12-10',
+    keywords: ['planificador', 'cómo llegar', 'viaje', 'combinación', 'transbordo', 'tiempo de viaje', 'gps', 'raptor'],
+    Component: lazy(() => import('./articles/como-calcula-el-planificador')),
+  },
+  {
     slug: 'sistema-grafico',
     title: 'Sistema gráfico del visor',
     summary:
@@ -231,7 +241,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'marca',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
@@ -258,7 +268,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
     section: 'metodologia',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     Component: lazy(() => import('./articles/privacidad')),
   },
   {

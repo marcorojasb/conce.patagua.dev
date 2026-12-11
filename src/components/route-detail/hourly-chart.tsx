@@ -24,10 +24,9 @@ export function HourlyChart({
   const plural = (n: number) => `${n} ${n === 1 ? 'salida' : 'salidas'}`;
   const showPeak = !evenlySpaced && total > 2;
 
+  // A intervalo parejo no hay una hora con más salidas: no se dice nada.
   let peakText: ReactNode = null;
-  if (evenlySpaced && total > 2) {
-    peakText = 'Salidas a intervalo parejo: no hay una hora con más salidas.';
-  } else if (showPeak && peaks.length <= MAX_PEAK_HOURS_LISTED) {
+  if (showPeak && peaks.length <= MAX_PEAK_HOURS_LISTED) {
     const hours = peaks.map(hh);
     const list = hours.length > 1 ? `${hours.slice(0, -1).join(', ')} y ${hours[hours.length - 1]}` : hours[0];
     peakText = (

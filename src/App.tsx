@@ -17,17 +17,16 @@ import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
 import { ServiceNoticeChip } from '@/components/service-notice';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
-import { POIS } from '@/data/pois.generated';
-import { TERMINALS } from '@/data/terminals.generated';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
-import { useIsDesktop } from '@/hooks/use-media-query';
+import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
+import { LG_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
+import type { DetourView } from '@/lib/detour-map';
 import {
   LINES_CATALOG,
   findStop,
@@ -57,7 +56,6 @@ import type {
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
-const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -113,6 +111,18 @@ export default function App() {
     return null;
   }, [shownSelection, networkIds, routesVersion]);
   const surfaceOpen = !!panel || !!shownSelection;
+  // Los desvíos se dibujan en el mapa mientras se mira su ficha: con la de
+  // avisos, todos; con la de una línea o un paradero, los suyos.
+  const detourRouteId = shownSelection?.kind === 'route' ? shownSelection.id : null;
+  const detourDir = shownSelection?.kind === 'route' ? shownSelection.dir : null;
+  const detourStopId = shownSelection?.kind === 'stop' ? shownSelection.id : null;
+  const detourView = useMemo<DetourView | null>(() => {
+    if (panel === 'notices') return { kind: 'all' };
+    if (panel) return null;
+    if (detourRouteId) return { kind: 'route', routeId: detourRouteId, directionId: detourDir };
+    if (detourStopId) return { kind: 'stop', stopId: detourStopId };
+    return null;
+  }, [panel, detourRouteId, detourDir, detourStopId]);
 
   // ── Cerca de ti en el mapa ────────────────────────────────────────────────
   // Sus paraderos marcados y las micros que vienen a ellos destacadas. Con una
@@ -207,6 +217,7 @@ export default function App() {
   const planner = usePlannerState({
     a: prefs.planner.a,
     b: prefs.planner.b,
+    open: panel === 'planner',
     overlay,
     networkIds,
     noLines: visibleIds.length === 0,
@@ -216,8 +227,14 @@ export default function App() {
     onNotice: pushNotice,
   });
   const plannerOnMap = useMemo(
-    () => ({ a: prefs.planner.a, b: prefs.planner.b, midpoint: planner.midpoint }),
-    [prefs.planner.a, prefs.planner.b, planner.midpoint],
+    () => ({
+      a: prefs.planner.a,
+      b: prefs.planner.b,
+      midpoint: planner.midpoint,
+      journey: planner.openJourney,
+      walkPaths: planner.openWalkPaths,
+    }),
+    [prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney, planner.openWalkPaths],
   );
 
   const onToggleVisible = useCallback(
@@ -315,20 +332,35 @@ export default function App() {
 
   // Barra lateral: acoplada en escritorio (estado local); en móvil es una
   // capa transitoria del historial, así Atrás y Escape la cierran.
-  const sidebarOpen = isDesktop ? dockedOpen : overlay === 'sidebar';
+  // En tableta (768 a 1023 px) la barra (320) y la ficha (380) juntas dejaban
+  // una tira de mapa: con una ficha abierta la barra se pliega, como en el
+  // teléfono, y vuelve sola al cerrarla. Abierta a mano sobre una ficha, se
+  // queda hasta que se abre otra.
+  const isLarge = useMediaQuery(LG_QUERY, true);
+  const surfaceKey = panel ? `panel:${panel}` : shownSelection ? `${shownSelection.kind}:${shownSelection.id}` : null;
+  const [sidebarOverSurface, setSidebarOverSurface] = useState<string | null>(null);
+  // Al cerrar la ficha se olvida: la misma ficha abierta otra vez vuelve a plegarla.
+  if (surfaceKey == null && sidebarOverSurface != null) setSidebarOverSurface(null);
+  const foldedForSurface = isDesktop && !isLarge && surfaceKey != null && sidebarOverSurface !== surfaceKey;
+  const sidebarOpen = isDesktop ? dockedOpen && !foldedForSurface : overlay === 'sidebar';
   const onToggleSidebar = useCallback(() => {
-    if (isDesktop) setDockedOpen((open) => !open);
+    if (isDesktop && foldedForSurface) {
+      setDockedOpen(true);
+      setSidebarOverSurface(surfaceKey);
+    } else if (isDesktop) setDockedOpen((open) => !open);
     else if (getNavState().overlay === 'sidebar') closeOverlay();
     else openOverlay('sidebar');
-  }, [isDesktop, openOverlay, closeOverlay]);
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay, closeOverlay]);
   const onCloseSidebar = useCallback(() => {
     if (isDesktop) setDockedOpen(false);
     else closeOverlay();
   }, [isDesktop, closeOverlay]);
   const onOpenLines = useCallback(() => {
-    if (isDesktop) setDockedOpen(true);
-    else openOverlay('sidebar');
-  }, [isDesktop, openOverlay]);
+    if (isDesktop) {
+      setDockedOpen(true);
+      if (foldedForSurface) setSidebarOverSurface(surfaceKey);
+    } else openOverlay('sidebar');
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay]);
 
   // La ficha no cargó (sin red, o un despliegue nuevo que main.tsx no pudo
   // recargar): se cierra, pero diciéndolo, no como si se cerrara sola.
@@ -345,15 +377,6 @@ export default function App() {
     }),
     [closeSurface, backSurface, backLabel, overlay],
   );
-
-  const routeCounts = useMemo(() => {
-    void routesVersion;
-    return {
-      micro: ROUTES.filter((r) => r.type === 'micro').length,
-      biotren: ROUTES.filter((r) => r.type === 'biotren').length,
-      microsLoaded: microRoutesReady,
-    };
-  }, [routesVersion]);
 
   const pickHint = useMemo(
     () => (planner.pick ? { target: planner.pick, onCancel: planner.panel.onCancelPick } : null),
@@ -451,6 +474,7 @@ export default function App() {
             surfaceOpen={surfaceOpen}
             nearby={nearbyOnMap}
             approach={approach}
+            detourView={detourView}
             onSelect={onMapSelect}
           />
 
@@ -464,6 +488,7 @@ export default function App() {
                 plannerPoints={hasPlannerPoints}
                 nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
+                detourView={detourView}
               />
             }
           >
@@ -488,7 +513,6 @@ export default function App() {
                 stopLive={liveSource ? live : null}
                 onOpenLines={onOpenLines}
                 compact={surfaceOpen && !isDesktop}
-                nearby={!!approach && approach.onlyNearby.size > 0}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
               />
@@ -523,8 +547,6 @@ export default function App() {
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
-                  routeCounts={routeCounts}
-                  stopsCount={GTFS_STOPS.length}
                   onSearch={onSearch}
                   onShowStops={onShowStops}
                   onDismiss={hideWelcome}
@@ -534,7 +556,6 @@ export default function App() {
           </MapOverlayColumn>
 
           <MapLayerControl
-            counts={LAYER_COUNTS}
             layers={prefs.layers}
             onLayersChange={onLayersChange}
             status={layers.status}

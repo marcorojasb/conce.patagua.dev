@@ -12,6 +12,7 @@ import {
   shareCardAlt,
   shareCardFileName,
   wrapLines,
+  wrapPlaces,
   type LineShareCard,
   type NoticeShareCard,
   type ShareCard,
@@ -299,6 +300,33 @@ describe('wrapLines', () => {
 
   it('una palabra más larga que el renglón se corta', () => {
     expect(wrapLines(measure, 'Hualpencillo', 6, 1)).toEqual(['Hualp…']);
+  });
+});
+
+describe('wrapPlaces', () => {
+  const measure = (s: string) => s.length;
+
+  it('no parte un lugar: la flecha cierra el renglón y el otro lugar va entero', () => {
+    expect(wrapPlaces(measure, 'Concepción ↔ Santa Juana', 20, 3)).toEqual(['Concepción ↔', 'Santa Juana']);
+    expect(wrapPlaces(measure, 'Prat con Freire ↔ 4 Esquinas', 22, 3)).toEqual(['Prat con Freire ↔', '4 Esquinas']);
+    // wrapLines lo partía: «Concepción ↔ Santa / Juana».
+    expect(wrapLines(measure, 'Concepción ↔ Santa Juana', 20, 3)).toEqual(['Concepción ↔ Santa', 'Juana']);
+  });
+
+  it('«Hacia X» tampoco parte el lugar', () => {
+    expect(wrapPlaces(measure, 'Hacia Mirador del Pacífico', 22, 3)).toEqual(['Hacia', 'Mirador del Pacífico']);
+  });
+
+  it('si cabe en un renglón, igual que antes', () => {
+    expect(wrapPlaces(measure, 'Lota ↔ Coronel', 20, 2)).toEqual(['Lota ↔ Coronel']);
+  });
+
+  it('un lugar más largo que el renglón se corta por palabras', () => {
+    expect(wrapPlaces(measure, 'Lota ↔ Universidad de Concepción', 14, 4)).toEqual(['Lota ↔', 'Universidad de', 'Concepción']);
+  });
+
+  it('si así no cabe en los renglones, corta como wrapLines', () => {
+    expect(wrapPlaces(measure, 'A ↔ B C D E', 5, 1)).toEqual(wrapLines(measure, 'A ↔ B C D E', 5, 1));
   });
 });
 

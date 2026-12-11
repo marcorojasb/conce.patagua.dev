@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BusSpeeds } from '@/lib/bus-speeds';
-import { AHEAD, DirectionTrack, advanceAlong, estimateAhead, usableSpeeds } from '@/realtime/gps-ahead';
+import { AHEAD, DirectionTrack, advanceAlong, estimateAhead, secondsAlong, usableSpeeds } from '@/realtime/gps-ahead';
 import type { LatLngTuple, RouteDirection, Stop } from '@/types/transport';
 
 // Un recorrido sintético recto hacia el norte desde Plaza Independencia: un
@@ -37,6 +37,7 @@ describe('DirectionTrack', () => {
     expect(track.length).toBeCloseTo(1500, 0);
     expect(track.stopAlong.map((m) => Math.round(m))).toEqual([0, 300, 600, 900, 1200, 1500]);
     expect(track.keys).toEqual(['A>B', 'B>C', 'C>D', 'D>E', 'E>F']);
+    expect(track.stopIds).toEqual(STOPS.map((s) => s.id));
     expect(track.end).toBeCloseTo(1500, 0);
   });
 
@@ -81,6 +82,19 @@ describe('DirectionTrack', () => {
     expect(loop.project(latAt(200), LNG0, 0)!.along).toBeCloseTo(200, 0);
     expect(loop.project(latAt(200), LNG0, 180)!.along).toBeCloseTo(1000, 0);
   });
+
+  it('passesTwice: sin rumbo, dónde no se sabe en cuál de dos pasadas va una micro', () => {
+    // Ida al norte 600 m y vuelta 30 m al este, hasta los 300 m.
+    const east = (m: number) => LNG0 + m / (M_PER_DEG_LAT * Math.cos(LAT0 * (Math.PI / 180)));
+    const there: LatLngTuple[] = Array.from({ length: 13 }, (_, i) => [latAt(i * 50), LNG0]);
+    const back: LatLngTuple[] = Array.from({ length: 7 }, (_, i) => [latAt(600 - i * 50), east(30)]);
+    const loop = new DirectionTrack([...there, ...back], [STOPS[0], STOPS[1]]);
+    expect(loop.passesTwice(latAt(450), east(15), AHEAD.maxOffsetM)).toBe(true);
+    // Junto a una sola pasada, o en la vuelta de arriba (una sola pasada que dobla), no.
+    expect(loop.passesTwice(latAt(150), LNG0, AHEAD.maxOffsetM)).toBe(false);
+    expect(loop.passesTwice(latAt(600), east(15), AHEAD.maxOffsetM)).toBe(false);
+    expect(track.passesTwice(latAt(700), LNG0, AHEAD.maxOffsetM)).toBe(false);
+  });
 });
 
 describe('advanceAlong', () => {
@@ -99,6 +113,29 @@ describe('advanceAlong', () => {
   it('sin velocidad para un tramo, se queda donde llegó', () => {
     const speedOf = (i: number) => (i === 0 ? 10 : null);
     expect(advanceAlong(track, 200, 60, speedOf)).toBeCloseTo(300, 6);
+  });
+});
+
+describe('secondsAlong', () => {
+  const track = new DirectionTrack(PATH, STOPS);
+
+  it('lo contrario de advanceAlong: suma cada pedazo a la velocidad de su tramo', () => {
+    // De 200 a 350 m: 100 m a 10 m/s y 50 m a 5 m/s.
+    const measured = (i: number) => (i === 0 ? 10 : 5);
+    expect(secondsAlong(track, 200, 350, measured, null)).toEqual({ seconds: expect.closeTo(20, 6), measuredM: expect.closeTo(150, 6) });
+    expect(advanceAlong(track, 200, 20, measured)).toBeCloseTo(350, 6);
+  });
+
+  it('un tramo sin medir va con la de respaldo y no cuenta como medido', () => {
+    const measured = (i: number) => (i === 0 ? 10 : null);
+    const out = secondsAlong(track, 200, 400, measured, 4);
+    expect(out!.seconds).toBeCloseTo(10 + 25, 6);
+    expect(out!.measuredM).toBeCloseTo(100, 6);
+  });
+
+  it('sin ninguna velocidad para un pedazo no hay tiempo; de un punto a sí mismo, cero', () => {
+    expect(secondsAlong(track, 200, 400, (i) => (i === 0 ? 10 : null), null)).toBeNull();
+    expect(secondsAlong(track, 600, 600, () => null, null)).toEqual({ seconds: 0, measuredM: 0 });
   });
 });
 

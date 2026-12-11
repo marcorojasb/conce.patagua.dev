@@ -218,19 +218,13 @@ export const MAP_PROBE_SCRIPT = `(() => {
   }
   function pointFor(lat, lng) { return toClient([lat, lng]); }
 
-  /** Hay un parque dibujado en ese punto (su canvas no recibe eventos: se mira el píxel). */
+  /** Hay un área verde en ese punto: se le pregunta a su capa (se dibuja dentro del mapa base y no recibe eventos). */
   function parkAt(x, y) {
-    const c = document.querySelector('canvas.greenspace-canvas');
-    if (!c) return false;
-    const r = c.getBoundingClientRect();
-    if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return false;
-    const px = Math.floor(((x - r.left) * c.width) / r.width);
-    const py = Math.floor(((y - r.top) * c.height) / r.height);
-    try {
-      return c.getContext('2d').getImageData(px, py, 1, 1).data[3] > 0;
-    } catch {
-      return false;
-    }
+    let areas = null;
+    map.eachLayer((l) => { if (typeof l.areaAt === 'function') areas = l; });
+    if (!areas) return false;
+    const r = rect();
+    return areas.areaAt(map.containerPointToLatLng([x - r.left, y - r.top])) >= 0;
   }
 
   /** Un punto del mapa sin nada tocable cerca (ni marcador, ni capa del canvas, ni micro, ni parque), en la mitad de arriba. */

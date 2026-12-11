@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
 import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
+import { OnMapMark } from '@/components/on-map-mark';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -12,6 +13,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useOnline } from '@/hooks/use-online';
+import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
@@ -19,6 +21,8 @@ import {
   STALE_AFTER_MS,
   departureLabel,
   formatAge,
+  formatDistance,
+  gpsMetersNow,
   groupArrivals,
   indexLiveServices,
   isUnannounced,
@@ -40,6 +44,7 @@ import { useSheet } from '@/components/sheet-context';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { chileClock } from '@/lib/chile-time';
 import { formatServiceClock } from '@/lib/stop-services';
+import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { routeLiveryName } from '@/lib/route-labels';
@@ -53,11 +58,16 @@ interface Props {
   /** Fuera del modo GPS el mapa no dibuja estas micros: se ofrece cambiarlo. */
   micros: MicrosMode;
   onShowGpsOnMap: () => void;
+  /** Líneas y sentidos («routeId#directionId») que no pasan por este paradero (useStopDetouredDirections): la fuente puede anunciarlas igual y su fila lo dice. */
+  detoured?: ReadonlyMap<string, StopDetourKind>;
 }
 
 const NEUTRAL_COLOR = '#71717a';
 /** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
 const LATER_SHOWN = 2;
+/** La fila de una línea que no pasa por el paradero lo dice; el porqué va en el aviso de arriba. En Cerca de ti, más corto. */
+const DETOUR_CHIP: Record<StopDetourKind, string> = { notice: 'desviada hoy', gps: 'desviada hoy', bypass: 'va por otra calle' };
+const DETOUR_MARK: Record<StopDetourKind, string> = { notice: 'desviada', gps: 'desviada', bypass: 'otra calle' };
 /** Lo que tarda la hoja del teléfono en bajar (duration-300 de FloatingInfoPanel): el mapa se mide al final. */
 const SHEET_SETTLE_MS = 320;
 /** Aire bajo la fila tocada al dejarla a la vista: el degradado del borde de la ficha (scroll-fade-y). */
@@ -83,10 +93,6 @@ function keepRowInView(row: HTMLElement): void {
   viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth' });
 }
 
-function formatDistance(meters: number): string {
-  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
-}
-
 /** Sin un sentido que calce con el visor (y su destino): "Sentido ida"/"regreso". */
 function directionFallback(direction: LiveDirection | null): string {
   return direction ? `Sentido ${DIRECTION_LABEL[direction]}` : 'Sentido no informado';
@@ -103,37 +109,44 @@ export function groupByLineAndDirection(
   });
 }
 
-export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap }: Props) {
+export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap, detoured }: Props) {
   // Paradero solo con líneas que la fuente no sigue (Coronel–Lota): App no
   // la consulta y aquí solo se avisa.
   if (onlyUntrackedLines(routes)) {
     return (
       <section aria-label="Llegadas en vivo" data-live-state="untracked">
-        <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />}>Llegadas en vivo · GPS</SectionLabel>
-        <Notice>
-          La fuente en vivo no sigue las líneas de este paradero (
-          {routes.filter((r) => (r.directions ?? []).length > 0).map((r) => r.code).join(', ')});
-          guíate por el horario.
-        </Notice>
+        <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />}>Llegadas en vivo</SectionLabel>
+        <Notice>Sin llegadas en vivo para las líneas de este paradero.</Notice>
       </section>
     );
   }
-  return <TrackedLiveArrivals live={live} micros={micros} onShowGpsOnMap={onShowGpsOnMap} />;
+  return <TrackedLiveArrivals live={live} micros={micros} onShowGpsOnMap={onShowGpsOnMap} detoured={detoured} />;
 }
 
 function TrackedLiveArrivals({
   live,
   micros,
   onShowGpsOnMap,
+  detoured,
 }: {
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
   onShowGpsOnMap: () => void;
+  detoured: ReadonlyMap<string, StopDetourKind> | undefined;
 }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
+  // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
+  // este paradero: el calce se busca en toda la red, no solo en `routes`.
+  const routesVersion = useRoutesVersion();
+  const services = useMemo(() => {
+    void routesVersion;
+    return indexLiveServices(ROUTES);
+  }, [routesVersion]);
+  // Los minutos de la app que quedan van corregidos con lo medido.
+  const correct = useAppMinutesCorrection(live.stopId, services);
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
   // muestra como cargando, nunca como "sin micros".
-  const view = liveView(live.state, now, live.loading || live.stopCode == null);
+  const view = liveView(live.state, now, live.loading || live.stopCode == null, correct);
   // Sin red (el navegador lo sabe) el último dato se queda en pantalla: se
   // dice por qué y sus horas dejan de verse en vivo aunque tenga menos de 2 min.
   const online = useOnline();
@@ -142,13 +155,6 @@ function TrackedLiveArrivals({
   const dataClock = view.fetchedAt != null ? formatServiceClock(chileClock(new Date(view.fetchedAt)).minutes) : null;
   const showsArrivals = view.kind === 'live' || view.kind === 'stale';
   const updateFailed = dataClock != null && view.lastFailure != null && view.lastFailure !== 'unconfigured' && !offline;
-  // La fuente puede anunciar líneas que el GTFS de 2025 no hace pasar por
-  // este paradero: el calce se busca en toda la red, no solo en `routes`.
-  const routesVersion = useRoutesVersion();
-  const services = useMemo(() => {
-    void routesVersion;
-    return indexLiveServices(ROUTES);
-  }, [routesVersion]);
   // Una fila por línea y sentido: en un paradero grande la fuente anuncia
   // hasta ~30 micros (27 en Rotonda Aeropuerto, la 60M seis veces). La 201 y
   // la 201 AU de un sentido calzan con el mismo sentido del visor: van juntas.
@@ -210,7 +216,7 @@ function TrackedLiveArrivals({
           )
         }
       >
-        Llegadas en vivo · GPS
+        Llegadas en vivo
       </SectionLabel>
 
       <div className="space-y-2">
@@ -224,30 +230,27 @@ function TrackedLiveArrivals({
 
         {(view.kind === 'live' || view.kind === 'stale') && (
           <List lines className="-mt-1">
-            {groups.map((group) => (
-              <ArrivalRow
-                key={`${group.next.route}-${group.next.direction ?? ''}`}
-                group={group}
-                match={services.get(group.next.route)}
-                onShowOnMap={showOnMap(group.next, services.get(group.next.route))}
-                now={now}
-                fetchedAt={view.fetchedAt}
-                stale={view.kind === 'stale' || offline || view.lastFailure != null}
-              />
-            ))}
+            {groups.map((group) => {
+              const match = services.get(group.next.route);
+              return (
+                <ArrivalRow
+                  key={`${group.next.route}-${group.next.direction ?? ''}`}
+                  group={group}
+                  match={match}
+                  detour={stopDetourOf(detoured, match)}
+                  onShowOnMap={showOnMap(group.next, match)}
+                  now={now}
+                  fetchedAt={view.fetchedAt}
+                  stale={view.kind === 'stale' || offline || view.lastFailure != null}
+                />
+              );
+            })}
           </List>
         )}
 
         {offline && (
           <Notice tone="warning" icon={<WifiOff />} data-live-offline>
-            {showsArrivals && dataClock ? (
-              <>
-                Sin conexión: datos de las {dataClock}, y sus minutos se descuentan desde entonces. Se
-                actualiza solo cuando vuelva la señal.
-              </>
-            ) : (
-              <>Sin conexión. Se actualiza solo cuando vuelva la señal; mientras tanto, guíate por el horario.</>
-            )}
+            {showsArrivals && dataClock ? <>Sin conexión: datos de las {dataClock}.</> : <>Sin conexión.</>}
           </Notice>
         )}
 
@@ -255,56 +258,33 @@ function TrackedLiveArrivals({
             ficha seguía igual, sin aviso, hasta que el dato se ponía viejo. */}
         {updateFailed && (
           <Notice tone="warning" icon={<WifiOff />} data-live-update-failed>
-            No se pudo actualizar: datos de las {dataClock}
-            {showsArrivals ? ', y sus minutos se descuentan desde entonces' : ''}. Se reintenta solo.
+            No se pudo actualizar: datos de las {dataClock}.
           </Notice>
         )}
 
         {view.kind === 'stale' && !offline && !view.lastFailure && (
-          <Notice tone="warning">
-            Dato viejo: la fuente no entrega nada nuevo desde {formatAge(view.ageMs ?? 0)}. Los
-            minutos se descuentan desde entonces.
-          </Notice>
+          <Notice tone="warning">Sin datos nuevos desde {formatAge(view.ageMs ?? 0)}.</Notice>
         )}
 
-        {withPosition > 0 &&
-          (micros === 'gps' ? (
-            <p className="flex items-start gap-1.5 text-nota leading-snug text-muted-foreground" data-gps-on-map>
-              <MapPinned className="mt-px size-3.5 shrink-0 text-live" aria-hidden />
-              El mapa dibuja {withPosition === 1 ? 'esta micro' : `estas ${withPosition} micros`} con su
-              posición GPS (cuadradas,{' '}
-              {onMap?.stale ? 'anillo ámbar: dato de hace más de 2 min' : 'anillo verde'}).{' '}
-              {withPosition === 1 ? 'Tócala para verla en el mapa.' : 'Toca una para verla en el mapa.'}
-            </p>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full justify-center"
-              onClick={onShowGpsOnMap}
-            >
-              <MapPinned className="size-3.5 text-live" />
-              Ver en el mapa con GPS en vivo
-            </Button>
-          ))}
+        {/* Con el mapa en GPS, cada fila que el mapa dibuja ya es un botón que lleva a su micro. */}
+        {withPosition > 0 && micros !== 'gps' && (
+          <Button type="button" size="sm" variant="outline" className="w-full justify-center" onClick={onShowGpsOnMap}>
+            <MapPinned className="size-3.5 text-live" />
+            Ver en el mapa con GPS en vivo
+          </Button>
+        )}
 
         {view.kind === 'no-live-data' && (
           <Notice>Ninguna micro con GPS en camino ahora.</Notice>
         )}
 
         {view.kind === 'empty' && (
-          <Notice>
-            Sin micros en camino según el GPS. La fuente solo informa las que llegan en los
-            próximos ~30 min.
-          </Notice>
+          <Notice>Sin micros en camino en los próximos 30 min.</Notice>
         )}
 
         {view.kind === 'down' && !offline && (
           <Notice tone="danger" icon={<WifiOff />}>
-            Fuente en vivo caída o sin respuesta. Se reintenta sola
-            {live.state.failures >= 3 ? ' cada 5 min' : ' en 1 min'}; mientras tanto, guíate por
-            el horario.
+            Las llegadas en vivo no responden.
             {/* Sin esperar el próximo intento: quien acaba de recuperar la señal no sabe cuánto falta. */}
             <Button
               type="button"
@@ -320,7 +300,7 @@ function TrackedLiveArrivals({
         )}
 
         {view.kind === 'unconfigured' && (
-          <Notice>Las llegadas en vivo no están activadas en este despliegue.</Notice>
+          <Notice>Llegadas en vivo no disponibles.</Notice>
         )}
 
         {view.notes.length > 0 && (
@@ -363,17 +343,46 @@ function TrackedLiveArrivals({
   );
 }
 
+/** Por qué la línea y sentido de esta fila no pasa por el paradero, si no pasa. */
+export function stopDetourOf(
+  detoured: ReadonlyMap<string, StopDetourKind> | undefined,
+  match: LiveServiceMatch | undefined,
+): StopDetourKind | undefined {
+  return match ? detoured?.get(`${match.route.id}#${match.direction.directionId}`) : undefined;
+}
+
+/**
+ * Lo que le falta ahora por el recorrido a una micro con los minutos del
+ * visor (gpsMetersNow): es una estimación, con «unos» y de a 10 m.
+ */
+function gpsDistanceNow(meters: number): string {
+  if (meters < 50) return 'a menos de 50 m';
+  return `a unos ${formatDistance(meters < 1000 ? Math.round(meters / 10) * 10 : meters)}`;
+}
+
+/** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
+const UNLISTED_TITLE =
+  'La app no trae esta micro en la lista del paradero, pero su GPS la muestra viniendo. Los minutos los estima el visor con la velocidad medida en la última hora.';
+
 /**
  * La próxima micro de una línea y sentido: arriba la insignia, el destino y
  * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
  * que la siguen (fila con hora, line-row.tsx). `compact` (Cerca de ti): un
  * renglón, con la insignia chica y «sin GPS» junto a la hora si es estimada;
  * sin distancia, patente ni las que siguen. «sale 19:20» ya dice que espera
- * en la cabecera.
+ * en la cabecera. Una que el GPS de su línea ve venir va con su distancia por
+ * el recorrido y, si la mayor parte del camino tiene velocidad medida, los
+ * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts) y la
+ * distancia que le falta ahora según esos minutos («a unos 250 m»,
+ * gpsMetersNow); una que la fuente no anuncia, además con «no la anuncia la
+ * app» (sin velocidad medida, la distancia en lugar de los minutos). Una
+ * línea que no pasa por el paradero (un desvío de hoy, o sus micros van por
+ * otra calle) lo dice primero: la fuente la anuncia igual.
  */
 export function ArrivalRow({
   group,
   match,
+  detour,
   onShowOnMap,
   now,
   fetchedAt,
@@ -382,6 +391,8 @@ export function ArrivalRow({
 }: {
   group: ArrivalGroup;
   match: LiveServiceMatch | undefined;
+  /** No pasa por este paradero, y por qué (stopDetourOf). */
+  detour?: StopDetourKind;
   /** Solo las que el mapa dibuja en modo GPS: tocarla lleva el mapa a ella. */
   onShowOnMap: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   now: number;
@@ -395,16 +406,33 @@ export function ArrivalRow({
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
   const departure = departureLabel(arrival, now);
-  // La fuente dejó de anunciarla sin que pasara (carryUnannounced): su
-  // distancia es de la última vez que la anunció y se dice de cuándo.
-  const distanceAge = fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
+  const { gps } = arrival;
+  const positionAge = gps ? Math.max(0, now - gps.positionAt) : 0;
+  // Minutos que estima el visor con su GPS («Minutos con el GPS», live-arrivals.ts).
+  const byVisor = gps?.timed === true;
+  // Una que la fuente no anuncia, sin velocidad medida: la distancia va en lugar de la hora.
+  const untimed = gps != null && arrival.unlisted === true && !byVisor;
+  // La fuente dejó de anunciarla sin que pasara (carryUnannounced) y el GPS
+  // no la ve: su distancia es de la última vez que la anunció y se dice de cuándo.
+  const distanceAge = !gps && fetchedAt != null && isUnannounced(arrival, fetchedAt) ? ` ${formatAge(now - arrival.seenAt)}` : '';
   // Cada dato entero en su renglón: «a 155 m hace 40 s» y «patente FXVS87»
   // bajan juntos si no caben, nunca la cifra lejos de su unidad.
-  const details = [
-    arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}${distanceAge}` : null,
-    arrival.plate ? `patente ${arrival.plate}` : null,
-  ].filter((text): text is string => text != null);
+  const details = (
+    gps
+      ? [
+          // Sin minutos, la distancia ya va en el lugar de la hora.
+          untimed ? null : byVisor ? gpsDistanceNow(gpsMetersNow(arrival, now) ?? gps.alongM) : `a ${formatDistance(gps.alongM)}`,
+          positionAge >= 60_000 ? `GPS de ${formatAge(positionAge)}` : null,
+          arrival.plate ? `patente ${arrival.plate}` : null,
+        ]
+      : [
+          arrival.distanceM != null ? `a ${formatDistance(arrival.distanceM)}${distanceAge}` : null,
+          arrival.plate ? `patente ${arrival.plate}` : null,
+        ]
+  ).filter((text): text is string => text != null);
   const destination = match?.direction.destination;
+  // Sin chips, marca del mapa, distancia ni patente, la fila queda en un renglón (una que no pasa por aquí lo dice).
+  const bare = !detour && arrival.realtime && !arrival.unlisted && !departure && !onShowOnMap && details.length === 0;
   return (
     <LineRow
       onClick={onShowOnMap}
@@ -415,8 +443,9 @@ export function ArrivalRow({
       livery={match ? routeLiveryName(match.route) : undefined}
       badgeSize={compact ? 'sm' : undefined}
       marks={
-        arrival.universalAccess || arrival.electric || (compact && !arrival.realtime) ? (
+        arrival.universalAccess || arrival.electric || (compact && (!arrival.realtime || detour)) ? (
           <>
+            {compact && detour && <span className="text-detalle font-normal text-stale">{DETOUR_MARK[detour]}</span>}
             {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
             {arrival.universalAccess && <AccessSymbol />}
             {arrival.electric && <ElectricSymbol />}
@@ -424,10 +453,20 @@ export function ArrivalRow({
         ) : undefined
       }
       detail={
-        compact ? undefined : (
-        // Sin GPS va primero: es lo que distingue la fila.
+        compact || bare ? undefined : (
+        // Que no pasa por aquí va primero, y después sin GPS: es lo que distingue la fila.
         <>
+          {detour && (
+            <StatusChip tone="stale" icon={<AlertTriangle />}>
+              {DETOUR_CHIP[detour]}
+            </StatusChip>
+          )}
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
+          {arrival.unlisted && (
+            <StatusChip tone="muted" title={UNLISTED_TITLE}>
+              no la anuncia la app
+            </StatusChip>
+          )}
           {departure && (
             <StatusChip
               tone="muted"
@@ -436,22 +475,39 @@ export function ArrivalRow({
               en cabecera
             </StatusChip>
           )}
-          {details.length > 0 ? (
-            details.map((text, i) => (
-              <span key={text} className="whitespace-nowrap">
-                {text}
-                {i < details.length - 1 && ' ·'}
-              </span>
-            ))
-          ) : (
-            <span>sin distancia informada</span>
+          {/* La micro que el mapa dibuja lleva su marca dentro del primer dato. */}
+          {onShowOnMap && details.length === 0 && (
+            <span>
+              <OnMapMark />
+            </span>
           )}
+          {details.map((text, i) => (
+            <span key={text} className="whitespace-nowrap">
+              {i === 0 && onShowOnMap && <OnMapMark />}
+              {text}
+              {i < details.length - 1 && ' ·'}
+            </span>
+          ))}
         </>
         )
       }
-      arrival={{ minutes, live: arrival.realtime, stale, label: departure ?? undefined }}
+      arrival={
+        gps && (byVisor || untimed)
+          ? {
+              minutes,
+              live: true,
+              stale: stale || positionAge > STALE_AFTER_MS,
+              byVisor: true,
+              label: untimed ? formatDistance(gps.alongM) : undefined,
+            }
+          : { minutes, live: arrival.realtime, stale, label: departure ?? undefined, corrected: arrival.corrected }
+      }
       timeNote={!compact && group.later.length > 0 ? <LaterPasses later={group.later} now={now} /> : undefined}
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
+      data-by-gps={byVisor ? 'timed' : untimed ? 'distance' : undefined}
+      data-corrected={arrival.corrected || undefined}
+      data-detoured={detour}
+      data-unlisted={arrival.unlisted || undefined}
       data-universal-access={arrival.universalAccess || undefined}
       data-electric={arrival.electric || undefined}
     />
@@ -460,15 +516,18 @@ export function ArrivalRow({
 
 /**
  * «luego 11 y ~18 min»: las micros que siguen a la próxima en la misma línea
- * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS y una que
+ * y sentido, hasta LATER_SHOWN. Como en ArrivalTime, «~» es sin GPS, una que
  * espera en la cabecera va con su hora de salida («luego sale 13:40»), no con
- * los minutos que le da la fuente. El símbolo marca las de acceso universal.
+ * los minutos que le da la fuente, y una que la fuente no anuncia y el GPS ve
+ * venir sin velocidad medida, con su distancia («luego otra a 9,8 km»). El
+ * símbolo marca las de acceso universal.
  */
 function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: number }) {
   const passes = later.slice(0, LATER_SHOWN).map((arrival) => {
     const departure = departureLabel(arrival, now);
     const minutes = minutesUntil(arrival, now);
-    return { arrival, departure, minutes: departure == null && minutes > 0 ? minutes : null };
+    const untimed = arrival.unlisted === true && arrival.gps != null && !arrival.gps.timed;
+    return { arrival, departure, minutes: departure == null && !untimed && minutes > 0 ? minutes : null };
   });
   return (
     <span className="whitespace-nowrap" data-later-passes>
@@ -484,9 +543,12 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
           } else if (departure != null) {
             // «sale 13:40 y 14:00»: «sale» una vez.
             text = previous?.departure?.startsWith('sale ') && departure.startsWith('sale ') ? departure.slice(5) : departure;
+          } else if (arrival.unlisted && arrival.gps && !arrival.gps.timed) {
+            text = `otra a ${formatDistance(arrival.gps.alongM)}`;
           } else {
             text = 'llegando';
           }
+          const byVisor = arrival.gps?.timed === true;
           const estimate = minutes != null && !arrival.realtime;
           return (
             <span key={`${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}>
@@ -494,6 +556,8 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
               {estimate && <span aria-hidden>~</span>}
               {text}
               {estimate && <span className="sr-only"> sin GPS</span>}
+              {minutes != null && byVisor && <span className="sr-only"> según su GPS</span>}
+              {arrival.unlisted && arrival.gps && !arrival.gps.timed && <span className="sr-only"> por el recorrido, según su GPS</span>}
               {arrival.universalAccess && (
                 <>
                   {' '}

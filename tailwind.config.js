@@ -1,7 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // Los datos generados no traen clases, y sus listas largas de números
+  // (las esquinas, por ejemplo) dejan colgado el buscador de clases.
+  content: ['./index.html', './src/**/*.{ts,tsx}', '!./src/data/**/*.generated.ts'],
   // hover: solo con un puntero que de verdad pasa por encima: en pantallas
   // táctiles el :hover queda pegado tras tocar (dos opciones parecen elegidas).
   future: {

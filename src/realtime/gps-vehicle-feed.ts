@@ -5,7 +5,8 @@
 // Se arma con dos orígenes de la misma fuente de Transapp:
 // - /api/route-vehicles: las micros de las líneas en el mapa (use-route-vehicles);
 // - las llegadas del paradero abierto que traen GPS y posición, que pueden ser
-//   de líneas que no están en el mapa.
+//   de líneas que no están en el mapa, con las que la lista no trae y el GPS
+//   de su línea ve venir (stop-gps.ts).
 // La misma patente en los dos queda una vez, con la posición más reciente.
 //
 // useGpsMode publica aquí y el canvas de micros se suscribe sin pasar por React.
@@ -97,6 +98,8 @@ function toMapVehicle(
     universalAccess: boolean;
     /** Bus eléctrico según la fuente. */
     electric: boolean;
+    /** La lista del paradero no la trae: la ve solo el GPS de su línea (stop-gps.ts). */
+    unlisted?: boolean;
   },
   speeds: BusSpeeds | null = null,
 ): MapVehicle {
@@ -125,6 +128,7 @@ function toMapVehicle(
       plate: v.plate,
       departure: v.departure,
       aheadM: ahead?.aheadM,
+      unlisted: v.unlisted,
     }),
   };
 }
@@ -198,22 +202,29 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   }
 
   for (const { match, arrival, id, departure } of fromStop) {
-    // Una que la fuente ya no anuncia en el paradero trae la posición de la
-    // última vez que lo hizo: si su línea la reporta, vale ese reporte.
-    const unannounced = stop != null && arrival.seenAt < stop.fetchedAt;
+    const { gps } = arrival;
+    // Una que la fuente ya no anuncia en el paradero y el GPS no ve trae la
+    // posición de la última vez que la anunció: si su línea la reporta, vale ese reporte.
+    const unannounced = !gps && stop != null && arrival.seenAt < stop.fetchedAt;
     if (unannounced && arrival.plate && indexByPlate.has(arrival.plate)) continue;
-    const ageMs = stop ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt) : 0;
+    // Una que el GPS de su línea ve venir trae la hora y el rumbo de su reporte.
+    const ageMs = gps
+      ? Math.max(0, now - gps.positionAt)
+      : stop
+        ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt)
+        : 0;
     if (ageMs > GPS_MAX_AGE_MS) continue;
     const vehicle = toMapVehicle(match.route, match.direction.directionId, {
       id,
       lat: arrival.position.lat,
       lng: arrival.position.lng,
-      bearing: null,
+      bearing: gps?.bearing ?? null,
       plate: arrival.plate,
       ageMs,
       departure,
       universalAccess: arrival.universalAccess,
       electric: arrival.electric,
+      unlisted: arrival.unlisted === true,
     }, speeds);
     add(vehicle, arrival.plate, ageMs);
   }

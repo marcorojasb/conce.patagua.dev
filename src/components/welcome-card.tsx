@@ -3,8 +3,6 @@ import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
-import { routeCountsText } from '@/lib/route-labels';
-import { StatTile } from '@/components/ui/stat-tile';
 import type { WelcomeCardProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 
@@ -56,14 +54,11 @@ export function useWelcomeCard(): { visible: boolean; requested: boolean; hide: 
 }
 
 /**
- * Tarjeta de inicio: dice qué se puede hacer en vez de describir el proyecto.
- * Las llegadas en vivo solo aparecen en paraderos GTFS y el visor abre sin
- * líneas, así que hay un atajo directo a los paraderos.
- * En el teléfono queda lo justo (cómo abrir una ficha, las dos acciones y qué
- * son las micros de Horario) para no tapar más de un tercio del mapa; el resto
- * y las cifras (en mono, como en el diseño original) desde `sm`.
+ * Tarjeta de inicio: qué es el visor en un renglón y las dos formas de
+ * empezar (buscar, o ver los paraderos con sus llegadas en vivo). No explica
+ * la interfaz ni da cifras: los controles se nombran solos.
  */
-export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
+export function WelcomeCard({ onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
   const dismiss = () => {
     // La tarjeta se desmonta con el botón pulsado: el foco pasa al mapa.
     document.querySelector<HTMLElement>('.leaflet-container')?.focus();
@@ -73,16 +68,7 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
   return (
     <section aria-label="Cómo empezar" className="surface-control w-[min(20rem,calc(100vw-4.5rem))] p-2 sm:p-3 md:w-80">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          {/* En el teléfono el rótulo queda para lectores de pantalla y arriba va qué hacer. */}
-          <h2 className="text-detalle font-semibold text-foreground max-sm:sr-only">
-            Concepción · Biobío
-          </h2>
-          <p className="text-cuerpo leading-snug sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</p>
-          <p className="mt-1 hidden text-cuerpo leading-snug sm:block">
-            Micros, Biotrén y paraderos del Gran Concepción, con llegadas en vivo.
-          </p>
-        </div>
+        <p className="min-w-0 text-cuerpo leading-snug">Micros, Biotrén y paraderos del Gran Concepción, con llegadas en vivo.</p>
         <Button
           type="button"
           variant="ghost"
@@ -108,28 +94,6 @@ export function WelcomeCard({ routeCounts, stopsCount, onSearch, onShowStops, on
           <Pictogram kind="en-vivo" className="size-3.5 shrink-0 text-live" />
           Ver paraderos y llegadas en vivo
         </Button>
-      </div>
-
-      {/* En el teléfono solo la de Horario y GPS: sin ella, las ~140 micros estimadas
-          del mapa de entrada se leían como micros con GPS (estudio de usuarios, 7-dic-2026). */}
-      <ul className="mt-2 space-y-1 text-detalle leading-snug text-muted-foreground sm:mt-2.5">
-        <li className="max-sm:hidden">Toca una línea, un paradero o una micro para ver su ficha.</li>
-        <li data-welcome-micros>
-          Arriba eliges las micros: <span className="text-foreground">Horario</span> las estima;{' '}
-          <span className="text-foreground">GPS en vivo</span> muestra solo las que transmiten.
-        </li>
-        <li className="max-sm:hidden">Atrás deshace el último paso.</li>
-      </ul>
-
-      <div className="mt-2.5 hidden grid-cols-2 gap-1.5 sm:grid">
-        <StatTile
-          compact
-          label="Recorridos"
-          value={(routeCounts.micro + routeCounts.biotren).toLocaleString('es-CL')}
-          // Sin las micros todavía, el desglose diría «0 de micro».
-          detail={routeCounts.microsLoaded ? routeCountsText(routeCounts) : undefined}
-        />
-        <StatTile compact label="Paraderos" value={stopsCount.toLocaleString('es-CL')} />
       </div>
     </section>
   );

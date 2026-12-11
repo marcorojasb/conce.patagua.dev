@@ -192,7 +192,9 @@ function LinkPreview({ card }: { card: LineShareCard }) {
 function StoryPreview({ card }: { card: ShareCard }) {
   const { height, top, bottom } = SHARE_FORMATS.historia;
   return (
-    <div className="relative w-full max-w-[15rem]">
+    // En el PDF, las tres en una fila (a 15rem pasaban a dos filas y dejaban
+    // «Texto alternativo» solo en la última página).
+    <div className="relative w-full max-w-[15rem] print:max-w-[12rem]">
       <SharePreview card={card} format="historia" />
       <div
         aria-hidden

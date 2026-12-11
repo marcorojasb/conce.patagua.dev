@@ -135,9 +135,9 @@ const TOOLS: Tool[] = [
   },
   {
     panel: 'notices',
-    name: 'avisos desvio desvios corte cortes calle cortada no pasa',
+    name: 'avisos desvio desvios corte cortes calle cortada no pasa taco tacos',
     title: PANEL_LABELS.notices,
-    detail: 'Desvíos que rigen hoy',
+    detail: 'Desvíos, tacos y líneas que no pasan',
     Icon: AlertTriangle,
   },
 ];
@@ -257,7 +257,7 @@ export default function CommandPalette({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="Buscar recorridos, paraderos, lugares…"
+        placeholder="Recorrido, paradero o lugar"
         className="max-sm:pr-10"
       />
       {/* A pantalla completa no queda fondo que tocar para salir. El Enter
@@ -281,10 +281,7 @@ export default function CommandPalette({
           placeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
-            <CommandEmpty>
-              Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-detalle">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
-            </CommandEmpty>
+            <CommandEmpty>Sin resultados para «{query.trim()}».</CommandEmpty>
           )}
         {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (
           <CommandGroup heading="Favoritos" className={ROUTE_GROUP} data-palette-favorites>
@@ -303,6 +300,7 @@ export default function CommandPalette({
                   color={r.color}
                   {...routeRowText(r)}
                   livery={routeLiveryName(r)}
+                  wrap
                   className="contents"
                 />
                 <RouteKind route={r} />
@@ -338,7 +336,7 @@ export default function CommandPalette({
                 <t.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">{t.title}</span>
-                  <span className="truncate text-nota text-muted-foreground">{t.detail}</span>
+                  <span className="text-balance text-nota text-muted-foreground">{t.detail}</span>
                 </span>
               </CommandItem>
             ))}
@@ -365,6 +363,7 @@ export default function CommandPalette({
                     color={r.color}
                     {...(hit ? { destination: hit.destination ?? hit.headsign } : routeRowText(r))}
                     livery={routeLiveryName(r)}
+                    wrap
                     className={cn('contents', hit && 'font-medium')}
                   />
                   <RouteKind route={r} />
@@ -413,7 +412,7 @@ export default function CommandPalette({
             ))}
             {moreStops > 0 && (
               <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
-                {moreStops === 1 ? 'Hay 1 paradero más' : `Hay ${moreStops} paraderos más`}: escribe otra palabra para acotar.
+                {moreStops === 1 ? '1 paradero más' : `${moreStops} paraderos más`}
               </p>
             )}
           </CommandGroup>

@@ -25,7 +25,8 @@ export function SectionLabel({ children, icon, aside, className }: Props) {
     >
       <span className="flex min-w-0 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
         {icon}
-        <span className="truncate">{children}</span>
+        {/* Pasa de renglón en vez de cortarse: «Recorridos que paran cerca» no cabe junto a su conteo en 320 px. */}
+        <span className="min-w-0 text-balance">{children}</span>
       </span>
       {aside != null && <span className="shrink-0 text-detalle font-normal tabular-nums text-muted-foreground">{aside}</span>}
     </div>

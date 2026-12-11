@@ -34,12 +34,25 @@ function inSpans(spans: readonly ServiceSpan[] | undefined, minute: number): boo
 }
 
 export function isRouteOperatingAt(route: Pick<Route, 'serviceSpans' | 'holidaySpans'>, date: Date): boolean {
+  const { day, minutes } = chileClock(date);
+  return isRouteOperatingAtClock(route, day, minutes, (offset) => isChileHoliday(date, offset));
+}
+
+/**
+ * Lo mismo con la hora de Chile ya leída (día 0 = lunes, minutos del día) y
+ * qué días son feriado (`holiday(-1)` ayer, `holiday(0)` hoy): el
+ * planificador lo pregunta cientos de veces por búsqueda sin volver a Intl.
+ */
+export function isRouteOperatingAtClock(
+  route: Pick<Route, 'serviceSpans' | 'holidaySpans'>,
+  day: number,
+  minutes: number,
+  holiday: (offset: 0 | -1) => boolean,
+): boolean {
   const spans = route.serviceSpans;
   if (!spans) return false;
-  const { day, minutes } = chileClock(date);
   // En feriado, los recorridos con lista del operador van con la de los festivos (o el programa).
-  const spansOf = (offset: 0 | -1) =>
-    (route.holidaySpans && isChileHoliday(date, offset) ? route.holidaySpans : spans)[(day + offset + 7) % 7];
+  const spansOf = (offset: 0 | -1) => (route.holidaySpans && holiday(offset) ? route.holidaySpans : spans)[(day + offset + 7) % 7];
   // Los viajes de anoche que siguen de madrugada viven en el día anterior
   // con horas sobre 24:00.
   return inSpans(spansOf(0), minutes) || inSpans(spansOf(-1), minutes + 1440);

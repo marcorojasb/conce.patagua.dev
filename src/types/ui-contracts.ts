@@ -7,15 +7,21 @@
 import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
-import type { TripPlan } from '@/lib/planner';
+import type { FareKind } from '@/lib/fares';
+import type { JourneyOrder } from '@/lib/journey-order';
+import type { JourneyClock, PlannerWhen } from '@/lib/journey-when';
+import type { Journey, JourneyPlan } from '@/lib/journeys';
 import type { RoutingResult } from '@/lib/routing';
+import type { TravelTimes } from '@/realtime/travel-times';
 import type { LiveFailure } from '@/realtime/live-arrivals';
 import type { RouteGpsStatus } from '@/realtime/route-vehicles';
 import type { Approach } from '@/lib/nearby-approach';
+import type { DetourView } from '@/lib/detour-map';
 import type { NearbyState } from '@/lib/nearby';
 import type {
   AirQualityStation,
   FlyToToken,
+  LatLngTuple,
   Route,
   StopWithRoutes,
   Terminal,
@@ -211,7 +217,7 @@ export interface VehicleFeed {
  * desteñido con flecha hueca y anillo ámbar cortado.
  */
 export const VEHICLE_STYLE = {
-  estimate: { shape: 'circle', label: 'Micro estimada según el programa' },
+  estimate: { shape: 'circle', label: 'Micro estimada' },
   gps: { shape: 'square', label: 'Micro con GPS en vivo' },
   gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
   /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
@@ -273,7 +279,15 @@ export interface ConceMapProps {
   vehicleFeed: VehicleFeed | null;
   /** Estimadas de toda la red (miles): de lejos como puntos hasta zoom 13. */
   vehiclesDense?: boolean;
-  planner: { a: LatLng | null; b: LatLng | null; midpoint: RoutingResult | null };
+  /** `journey`: la opción abierta del planificador, que se dibuja con sus micros y caminatas. */
+  planner: {
+    a: LatLng | null;
+    b: LatLng | null;
+    midpoint: RoutingResult | null;
+    journey: Journey | null;
+    /** Los trechos a pie de `journey` por calles, en el orden de journeyGeometry; null: en recta. */
+    walkPaths: LatLngTuple[][] | null;
+  };
   /** Eligiendo un punto del planificador: todo clic en el mapa es ese punto. */
   pick: 'a' | 'b' | null;
   onPick: (point: LatLng) => void;
@@ -283,6 +297,8 @@ export interface ConceMapProps {
   /** "Cerca de ti" en el mapa: sus paraderos marcados y las micros que vienen destacadas. */
   nearby: NearbyState | null;
   approach: Approach | null;
+  /** Qué desvíos se dibujan: los de la ficha que se mira (avisos, línea o paradero); null, ninguno. */
+  detourView: DetourView | null;
   onSelect: (target: MapTarget) => void;
 }
 
@@ -301,8 +317,8 @@ export interface GpsLineStatus {
   routeId: string;
   code: string;
   color: string;
-  /** 'untracked': la fuente no la sigue (Biotrén, 302/304); 'omitted': quedó fuera del tope de 16 sentidos. */
-  status: RouteGpsStatus | 'untracked' | 'omitted';
+  /** 'untracked': la fuente no la sigue (Biotrén, 302/304). */
+  status: RouteGpsStatus | 'untracked';
   vehicles: number;
   /** 'no-gps' con micros listadas cuyo GPS pasó de 5 min: edad de la señal más reciente. */
   lastSignalAgeMs?: number;
@@ -341,12 +357,6 @@ export interface MicrosControlProps {
   /** Líneas en el mapa (red + foco): sin ninguna, Horario lo dice en vez de culpar al horario. */
   linesOnMap?: number;
   /**
-   * "Cerca de ti" en el mapa con recorridos que no son de mis líneas: de ellos
-   * se dibujan, destacadas, las micros que vienen a sus paraderos. No entran
-   * en la cifra de "Mis líneas".
-   */
-  nearby?: boolean;
-  /**
    * Detalle por línea plegado (se puede abrir a mano): con una ficha abierta
    * en escritorio o con avisos debajo, la lista larga taparía el mapa.
    */
@@ -364,6 +374,8 @@ export interface MapLegendProps {
   nearby?: boolean;
   /** Ids de los recorridos en el mapa, en orden de pintado. Sin ella la leyenda no lista líneas. */
   lines?: readonly string[];
+  /** Los desvíos que dibuja el mapa (ConceMapProps.detourView): sus claves entran si hay alguno dibujado. */
+  detourView?: DetourView | null;
 }
 
 export interface MapNotice {
@@ -385,7 +397,6 @@ export interface MapHintsProps {
 }
 
 export interface MapLayerControlProps {
-  counts: { terminals: number; paraderos: number; pois: number };
   layers: MapLayersState;
   onLayersChange: (patch: Partial<MapLayersState>) => void;
   status: Record<LoadableLayer, LayerLoadStatus> & {
@@ -400,12 +411,6 @@ export interface MapLayerControlProps {
 }
 
 export interface WelcomeCardProps {
-  /**
-   * Recorridos cargados por tipo. Las micros llegan en un chunk aparte: hasta
-   * entonces (o si falla) `microsLoaded` es false y solo están las del Biotrén.
-   */
-  routeCounts: { micro: number; biotren: number; microsLoaded: boolean };
-  stopsCount: number;
   onSearch: () => void;
   onShowStops: () => void;
   onDismiss: () => void;
@@ -536,33 +541,74 @@ export interface DataSourcesSheetProps {
   chrome: SurfaceChrome;
 }
 
+/** De qué medición del GPS salen los minutos del planificador, para «Sobre estos datos». */
+export type PlannerMeasurement = Pick<TravelTimes, 'generatedAt' | 'dayType' | 'days' | 'serviceDays'>;
+
 export interface PlannerPanelProps {
   a: LatLng | null;
   b: LatLng | null;
   pick: 'a' | 'b' | null;
-  /** Recorridos que llevan de A a B en el sentido que sirve, y los que solo pasan al revés. */
-  plan: TripPlan;
+  /** Las formas de ir de A a B (src/lib/journeys.ts), de la más rápida a la más lenta. */
+  plan: JourneyPlan;
+  /** La medición del GPS que usó la búsqueda; null sin ella (sin minutos). */
+  measurement: PlannerMeasurement | null;
+  /** «Ahora», «Salir a las…» o «Llegar a las…» (src/lib/journey-when.ts), solo en memoria. */
+  when: PlannerWhen;
+  onWhenChange: (when: PlannerWhen) => void;
+  /** A qué hora salir y llegar con cada opción, por `journey.key` (sin minutos, ninguna). */
+  clocks: ReadonlyMap<string, JourneyClock>;
   /** Buscar en todas las líneas y no solo en las del mapa. */
   searchAll: boolean;
   onSearchAllChange: (value: boolean) => void;
+  /** Cómo se ordenan las opciones (src/lib/journey-order.ts). */
+  order: JourneyOrder;
+  onOrderChange: (order: JourneyOrder) => void;
+  /** Para qué pasajero son los pasajes de las filas y del pase. */
+  fareKind: FareKind;
+  onFareKindChange: (kind: FareKind) => void;
   linesOnMap: number;
   onPick: (target: 'a' | 'b') => void;
   /** Pone A o B en la ubicación del usuario (la pide si está apagada). */
   onUseMyLocation: (target: 'a' | 'b') => void;
   onCancelPick: () => void;
   onClear: () => void;
+  /**
+   * Un punto escrito (paradero, lugar o esquina) con el nombre que se eligió:
+   * el nombre vive solo en memoria y se muestra mientras el punto no cambie.
+   */
+  onChoosePoint: (target: 'a' | 'b', point: LatLng, label: string) => void;
+  /** Lo que se eligió escribiendo, mientras A o B siguen ahí; null si no. */
+  pointLabels: { a: string | null; b: string | null };
+  /** Invierte A y B (con sus nombres). */
+  onSwap: () => void;
   /** Abre la ficha del recorrido en el sentido del viaje. */
   onSelectRoute: (id: string, dir?: DirectionId) => void;
   /** «Llegadas en vivo en …»: abre la ficha del paradero donde se sube (push). */
   onSelectStop: (id: string) => void;
-  /** Recorrido con el pase abierto: sigue abierto al volver de una ficha. */
+  /** Opción con el pase abierto (`Journey.key`): sigue abierta al volver de una ficha. */
   openTrip: string | null;
-  onOpenTripChange: (routeId: string | null) => void;
+  onOpenTripChange: (key: string | null) => void;
+  /** Cómo va dibujada la caminata de la opción abierta. */
+  walkTrace: PlannerWalkTrace;
+  /** Pide el trazado por calles (solo al apretar) o vuelve a la recta; ya pedido, no se pide otra vez. */
+  onWalkTraceToggle: () => void;
+  /** Lleva el mapa al trecho a pie N de la opción abierta (en el orden del pase), por calles si está trazado. */
+  onShowWalk: (index: number) => void;
   midpoint: RoutingResult | null;
   midpointLoading: boolean;
   midpointError: string | null;
   onComputeMidpoint: () => void;
   onClearMidpoint: () => void;
+}
+
+/**
+ * La caminata de la opción abierta en el mapa: en recta (sin pedir nada),
+ * pidiéndola, por calles (trazada por routing.openstreetmap.de) o sin poder
+ * trazarla (sigue en recta).
+ */
+export interface PlannerWalkTrace {
+  state: 'straight' | 'loading' | 'streets' | 'error';
+  error: string | null;
 }
 
 export interface FloatingToolsPanelProps {

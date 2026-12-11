@@ -1,23 +1,29 @@
 // Parques, jardines, plazas, bosques y reservas (OSM): ~2.100 polígonos
-// rellenos, en un canvas propio debajo de los trazados (panel greenspacePane).
+// rellenos dentro del mapa base (la fuente `greenspace` de su estilo,
+// src/lib/basemap-style.ts), sobre la tierra y bajo el agua, las calles y los
+// rótulos: un parque se ve como en un plano, con sus calles y su nombre
+// encima. Dos tonos y sin borde: parques, plazas y jardines más marcados;
+// bosques y reservas, que son grandes, más suaves.
 //
-// Antes eran L.polygon en el canvas compartido del mapa: ~16 MB de heap y
-// cada zoom reproyectaba sus ~48.000 vértices y volvía a pintarlos junto con
-// todas las líneas. Ahora los vértices viven empaquetados en Mercator
-// normalizada (packed-polygons.ts) y este canvas los pasa a píxeles con una
-// multiplicación al terminar cada movimiento o zoom.
+// Sin WebGL2, o con uno dibujado por software, no entran en el mapa base (ver
+// useBasemap) y las áreas van en un canvas propio encima (panel
+// greenspacePane), con los vértices empaquetados en Mercator normalizada
+// (packed-polygons.ts): pasarlos a píxeles es una multiplicación al terminar
+// cada movimiento o zoom.
 //
-// El canvas no recibe eventos (pointer-events: none), así que nunca tapa los
-// clics de líneas y paraderos. El nombre del área se muestra con el tooltip
-// compartido al pasar el puntero, solo si no hay otra capa interactiva debajo
-// (un trazado o una ciclovía mandan). El dataset se descarga recién la
-// primera vez que se enciende la capa.
+// Nada de esto recibe eventos, así que nunca tapa los clics de líneas y
+// paraderos. El nombre del área se muestra con el tooltip compartido al pasar
+// el puntero, solo si no hay otra capa interactiva debajo (un trazado o una
+// ciclovía mandan). El dataset se descarga recién la primera vez que se
+// enciende la capa.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
+import type { FeatureCollection } from 'geojson';
 import type { GreenKind, GreenSpace } from '@/data/greenspace.generated';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
+import { useBasemap } from '@/components/map/basemap-layer';
 import { leaveMapTooltip, mapTouchActive, showMapTooltip } from '@/components/map/map-tooltip';
 import {
   mercatorU,
@@ -28,29 +34,19 @@ import {
   type PackedPolygons,
   type PolygonGrid,
 } from '@/components/map/packed-polygons';
+import { useCurrentTheme } from '@/hooks/use-theme';
+import { MAP_THEME } from '@/lib/map-theme';
+import type { Theme } from '@/types/transport';
 
 const GREENSPACE_PANE = 'greenspacePane';
 // Sobre la cobertura (350) y debajo de trazados y ciclovías (overlayPane, 400).
 const GREENSPACE_PANE_Z = '360';
-const STROKE_WIDTH = 0.8;
+/** Encima del mapa base el relleno deja ver sus calles. */
+const CANVAS_OPACITY = 0.8;
 /** Vértices a menos de esto (px) del anterior no se dibujan: lejos, un parque son pocos píxeles. */
 const MIN_STEP_PX = 0.75;
 
-export const GREEN_KIND_STYLE: Record<GreenKind, { fill: string; stroke: string }> = {
-  // Parque "típico", verde frondoso.
-  park: { fill: 'rgba(34, 197, 94, 0.45)', stroke: 'rgba(21, 128, 61, 0.85)' },
-  // Jardines / centros botánicos, verde más oscuro.
-  garden: { fill: 'rgba(22, 163, 74, 0.4)', stroke: 'rgba(20, 83, 45, 0.8)' },
-  // Plazas, más amarillento, indica pavimento.
-  plaza: { fill: 'rgba(132, 204, 22, 0.4)', stroke: 'rgba(77, 124, 15, 0.8)' },
-  // Bosques urbanos.
-  forest: { fill: 'rgba(5, 150, 105, 0.5)', stroke: 'rgba(6, 95, 70, 0.85)' },
-  // Reservas naturales (grandes, valoradas).
-  nature_reserve: {
-    fill: 'rgba(16, 185, 129, 0.45)',
-    stroke: 'rgba(6, 78, 59, 0.85)',
-  },
-};
+const WOODLAND_KINDS: ReadonlySet<GreenKind> = new Set(['forest', 'nature_reserve']);
 
 const KIND_LABEL: Record<GreenKind, string> = {
   park: 'Parque',
@@ -64,24 +60,33 @@ interface GreenData {
   items: readonly GreenSpace[];
   packed: PackedPolygons;
   grid: PolygonGrid;
-  /** Índices de polígono por tipo: se pintan juntos con el mismo estilo. */
-  byKind: Array<[GreenKind, number[]]>;
+  /** Bosques y reservas primero: un parque dentro de un bosque se pinta encima. */
+  order: number[];
+}
+
+/** Las áreas como las pide el estilo del mapa base; se arman la primera vez que entran en él. */
+let geojsonCache: FeatureCollection | null = null;
+function greenspaceGeojson(data: GreenData): FeatureCollection {
+  geojsonCache ??= {
+    type: 'FeatureCollection',
+    features: data.order.map((i) => ({
+      type: 'Feature',
+      properties: { woodland: WOODLAND_KINDS.has(data.items[i].kind) },
+      geometry: { type: 'Polygon', coordinates: [data.items[i].ring.map(([lat, lng]) => [lng, lat])] },
+    })),
+  };
+  return geojsonCache;
 }
 
 let dataPromise: Promise<GreenData> | null = null;
-let dataReady = false;
+let dataCache: GreenData | null = null;
 function loadGreenspace(): Promise<GreenData> {
   dataPromise ??= import('@/data/greenspace.generated').then((mod) => {
-    dataReady = true;
     const items = mod.GREEN_SPACES;
     const packed = packPolygons(items.map((g) => g.ring));
-    const byKind = new Map<GreenKind, number[]>();
-    items.forEach((g, i) => {
-      const list = byKind.get(g.kind) ?? [];
-      list.push(i);
-      byKind.set(g.kind, list);
-    });
-    return { items, packed, grid: polygonGrid(packed), byKind: [...byKind] };
+    const order = items.map((_, i) => i).sort((a, b) => Number(WOODLAND_KINDS.has(items[b].kind)) - Number(WOODLAND_KINDS.has(items[a].kind)));
+    dataCache = { items, packed, grid: polygonGrid(packed), order };
+    return dataCache;
   });
   return dataPromise;
 }
@@ -94,12 +99,12 @@ interface CanvasInternals {
   _bounds?: L.Bounds;
 }
 
-class GreenspaceCanvasLayer extends L.Canvas {
-  private hoverFrame = 0;
-  private lastMove: L.LeafletMouseEvent | null = null;
-  private showing = false;
-
-  constructor(private readonly data: GreenData) {
+/** Las áreas encima del mapa base, donde no entran en él. */
+class GreenspaceCanvas extends L.Canvas {
+  constructor(
+    private readonly data: GreenData,
+    private readonly theme: Theme,
+  ) {
     super({ pane: GREENSPACE_PANE, padding: 0.1 });
   }
 
@@ -114,22 +119,9 @@ class GreenspaceCanvasLayer extends L.Canvas {
     super.onAdd(map);
     const canvas = this.internals._container;
     if (canvas) {
-      canvas.classList.add('greenspace-canvas');
       canvas.style.pointerEvents = 'none';
+      canvas.style.opacity = String(CANVAS_OPACITY);
     }
-    map.on('mousemove', this.onMove);
-    map.on('mouseout', this.onOut);
-    map.on('click', this.onClick);
-    return this;
-  }
-
-  onRemove(map: L.Map): this {
-    map.off('mousemove', this.onMove);
-    map.off('mouseout', this.onOut);
-    map.off('click', this.onClick);
-    if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame);
-    this.onOut();
-    super.onRemove(map);
     return this;
   }
 
@@ -150,32 +142,64 @@ class GreenspaceCanvasLayer extends L.Canvas {
     const maxU = (bounds.max!.x + origin.x) / scale;
     const maxV = (bounds.max!.y + origin.y) / scale;
     const { coords, starts, boxes } = this.data.packed;
+    const colors = MAP_THEME[this.theme];
 
-    ctx.lineWidth = STROKE_WIDTH;
-    ctx.lineJoin = 'round';
-    for (const [kind, indices] of this.data.byKind) {
-      const style = GREEN_KIND_STYLE[kind];
-      ctx.fillStyle = style.fill;
-      ctx.strokeStyle = style.stroke;
-      for (const i of indices) {
-        if (boxes[i * 4] > maxU || boxes[i * 4 + 2] < minU || boxes[i * 4 + 1] > maxV || boxes[i * 4 + 3] < minV) continue;
-        ctx.beginPath();
-        let lastX = NaN;
-        let lastY = NaN;
-        for (let k = starts[i]; k < starts[i + 1]; k++) {
-          const x = coords[k * 2] * scale - origin.x;
-          const y = coords[k * 2 + 1] * scale - origin.y;
-          if (k === starts[i]) ctx.moveTo(x, y);
-          else if (Math.abs(x - lastX) >= MIN_STEP_PX || Math.abs(y - lastY) >= MIN_STEP_PX) ctx.lineTo(x, y);
-          else continue;
-          lastX = x;
-          lastY = y;
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+    for (const i of this.data.order) {
+      if (boxes[i * 4] > maxU || boxes[i * 4 + 2] < minU || boxes[i * 4 + 1] > maxV || boxes[i * 4 + 3] < minV) continue;
+      ctx.fillStyle = WOODLAND_KINDS.has(this.data.items[i].kind) ? colors.woodland : colors.park;
+      ctx.beginPath();
+      let lastX = NaN;
+      let lastY = NaN;
+      for (let k = starts[i]; k < starts[i + 1]; k++) {
+        const x = coords[k * 2] * scale - origin.x;
+        const y = coords[k * 2 + 1] * scale - origin.y;
+        if (k === starts[i]) ctx.moveTo(x, y);
+        else if (Math.abs(x - lastX) >= MIN_STEP_PX || Math.abs(y - lastY) >= MIN_STEP_PX) ctx.lineTo(x, y);
+        else continue;
+        lastX = x;
+        lastY = y;
       }
+      ctx.closePath();
+      ctx.fill();
     }
+  }
+}
+
+/**
+ * El globo con el nombre del área bajo el puntero. No dibuja nada: es una
+ * capa del mapa para que lo que esté mirando el mapa (las pruebas de toques)
+ * pueda preguntarle con `areaAt` si en un punto hay un área verde.
+ */
+class GreenspaceHover extends L.Layer {
+  private hoverFrame = 0;
+  private lastMove: L.LeafletMouseEvent | null = null;
+  private showing = false;
+
+  constructor(private readonly data: GreenData) {
+    super();
+  }
+
+  onAdd(map: L.Map): this {
+    map.on('mousemove', this.onMove);
+    map.on('mouseout', this.onOut);
+    map.on('click', this.onClick);
+    return this;
+  }
+
+  onRemove(map: L.Map): this {
+    map.off('mousemove', this.onMove);
+    map.off('mouseout', this.onOut);
+    map.off('click', this.onClick);
+    if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame);
+    this.lastMove = null;
+    if (this.showing) leaveMapTooltip(map, 'feature');
+    this.showing = false;
+    return this;
+  }
+
+  /** El área verde que hay en ese punto, o −1. */
+  areaAt(latlng: L.LatLng): number {
+    return polygonAt(this.data.packed, this.data.grid, mercatorU(latlng.lng), mercatorV(latlng.lat));
   }
 
   private readonly onMove = (e: L.LeafletMouseEvent) => {
@@ -186,23 +210,21 @@ class GreenspaceCanvasLayer extends L.Canvas {
   // Con el dedo, el clic del toque vuelve a buscar el área: el globo de otra
   // cosa (una micro) tapaba el del mouseover emulado y el clic lo cerró.
   private readonly onClick = (e: L.LeafletMouseEvent) => {
-    const map = this.internals._map;
-    if (!map || !mapTouchActive(map)) return;
+    if (!mapTouchActive(this._map)) return;
     this.lastMove = e;
     this.hover();
   };
 
   private readonly onOut = () => {
     this.lastMove = null;
-    const map = this.internals._map;
-    if (this.showing && map) leaveMapTooltip(map, 'feature');
+    if (this.showing) leaveMapTooltip(this._map, 'feature');
     this.showing = false;
   };
 
   private readonly hover = () => {
     this.hoverFrame = 0;
     const e = this.lastMove;
-    const map = this.internals._map;
+    const map = this._map;
     if (!e || !map) return;
     const target = e.originalEvent.target;
     // Un trazado, paradero o ciclovía bajo el puntero (el canvas compartido lo
@@ -214,7 +236,7 @@ class GreenspaceCanvasLayer extends L.Canvas {
       this.showing = false;
       return;
     }
-    const i = polygonAt(this.data.packed, this.data.grid, mercatorU(e.latlng.lng), mercatorV(e.latlng.lat));
+    const i = this.areaAt(e.latlng);
     if (i < 0) {
       if (this.showing) leaveMapTooltip(map, 'feature');
       this.showing = false;
@@ -237,30 +259,57 @@ interface Props {
 
 export function GreenspaceLayer({ enabled, retryKey, loadStatus }: Props) {
   const map = useMap();
+  const theme = useCurrentTheme();
+  const basemap = useBasemap();
+  const [data, setData] = useState<GreenData | null>(dataCache);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
+    if (data) {
+      loadStatus.succeed();
+      return undefined;
+    }
     let cancelled = false;
-    let layer: GreenspaceCanvasLayer | null = null;
-    if (!dataReady) loadStatus.start();
-    void loadGreenspace()
-      .then((data) => {
-        if (cancelled) return;
-        layer = new GreenspaceCanvasLayer(data);
-        layer.addTo(map);
-        loadStatus.succeed();
-      })
-      .catch((err) => {
+    loadStatus.start();
+    loadGreenspace().then(
+      (loaded) => {
+        if (!cancelled) setData(loaded);
+      },
+      (err: unknown) => {
         dataPromise = null;
-        dataReady = false;
         if (!cancelled) loadStatus.fail(err, 'No se pudo cargar áreas verdes');
-      });
-
+      },
+    );
     return () => {
       cancelled = true;
-      layer?.remove();
     };
-  }, [enabled, map, loadStatus, retryKey]);
+  }, [enabled, data, loadStatus, retryKey]);
+
+  useEffect(() => {
+    if (!enabled || !data) return undefined;
+    const hover = new GreenspaceHover(data).addTo(map);
+    return () => {
+      hover.remove();
+    };
+  }, [enabled, data, map]);
+
+  // Dentro del mapa base: su estilo lleva las áreas mientras la capa esté encendida.
+  useEffect(() => {
+    basemap?.setGreenspace(enabled && data ? greenspaceGeojson(data) : null);
+  }, [basemap, enabled, data]);
+  useEffect(() => {
+    if (!basemap) return undefined;
+    return () => basemap.setGreenspace(null);
+  }, [basemap]);
+
+  // Donde no entran en el mapa base: un canvas encima.
+  useEffect(() => {
+    if (basemap !== null || !enabled || !data) return undefined;
+    const canvas = new GreenspaceCanvas(data, theme).addTo(map);
+    return () => {
+      canvas.remove();
+    };
+  }, [basemap, enabled, data, map, theme]);
 
   return null;
 }

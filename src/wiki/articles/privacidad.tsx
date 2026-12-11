@@ -91,7 +91,7 @@ export default function Privacidad() {
           <li>Que ya cerraste la guía de inicio.</li>
           <li>
             El número de tu tarjeta BusApp y tu tarifa, solo si marcas que la recuerde. Sin esa marca, se olvida al cerrar la
-            pestaña.
+            pestaña. Nunca va a la dirección de la página ni al historial.
           </li>
           <li>
             Tus líneas y paraderos favoritos, los que marcas con la estrella de su ficha. Un paradero guardado puede decir dónde
@@ -105,6 +105,15 @@ export default function Privacidad() {
           envía al servidor del visor. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
           página (por ejemplo <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien
           reciba ese enlace lo verá.
+        </p>
+        <p>
+          Lo que escribes para buscar el origen o el destino (un paradero, un lugar o una esquina) se busca en tu teléfono, con
+          listas que el visor ya trae: no se manda a ningún servicio ni queda guardado. En la dirección de la página queda solo
+          el punto elegido, no lo que escribiste ni su nombre.
+        </p>
+        <p>
+          Con «Ahora», el planificador pide por el servidor del visor las llegadas en vivo de hasta tres paraderos donde se
+          sube, como cuando abres la ficha de un paradero: va solo el código del paradero, no A ni B.
         </p>
       </Section>
 
@@ -123,8 +132,8 @@ export default function Privacidad() {
             ],
             [
               'routing.openstreetmap.de (FOSSGIS)',
-              'El trazado a pie del punto medio del planificador, solo si lo pides.',
-              'Desde tu navegador: los puntos A y B.',
+              'El trazado a pie del punto medio del planificador y la caminata por calles de un viaje en el mapa, solo si lo pides.',
+              'Desde tu navegador: los puntos A y B y, para la caminata, los paraderos donde subes, cambias y bajas.',
             ],
             [
               'Transapp (DTPR)',
@@ -134,8 +143,8 @@ export default function Privacidad() {
             ['TomTom', 'La capa Tráfico.', 'Desde el servidor del visor: qué parte del mapa. No te ve a ti.'],
             [
               'BusApp (mibusapp.cl)',
-              'El saldo de la tarjeta, si esa consulta está encendida.',
-              'Desde el servidor del visor: el número de tarjeta, sin guardarlo. No te ve a ti.',
+              'El saldo de la tarjeta, si esa consulta está encendida, y la recarga, que se hace en su sitio.',
+              'Al consultar el saldo, desde el servidor del visor: el número de tarjeta, sin guardarlo ni registrarlo. No te ve a ti. Al abrir el botón de recarga, tu navegador va a mibusapp.cl con el número en el enlace, como su propio botón «Recargar esta tarjeta».',
             ],
             [
               'Cloudflare',

@@ -1,8 +1,46 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type WorkerContext } from './index';
-import { readDetours, readFleet, readSegments, readSpeeds, readStatus, sourceIdFingerprint, speedRoutes, type ServiceBinding } from './velocidad';
+import {
+  readAnomalies,
+  readAppError,
+  readBypassedStops,
+  readDetours,
+  readFleet,
+  readGpsAlerts,
+  readSegments,
+  readSpeeds,
+  readStatus,
+  readTravelTimes,
+  sourceIdFingerprint,
+  speedRoutes,
+  type ServiceBinding,
+} from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
+
+/** Polilínea codificada de 5 decimales (como la del recolector). */
+function encodePolyline(points: readonly [number, number][]): string {
+  let out = '';
+  let lat = 0;
+  let lng = 0;
+  const put = (delta: number) => {
+    let v = delta < 0 ? ~(delta << 1) : delta << 1;
+    while (v >= 0x20) {
+      out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>= 5;
+    }
+    out += String.fromCharCode(v + 63);
+  };
+  for (const [a, b] of points) {
+    const la = Math.round(a * 1e5);
+    const ln = Math.round(b * 1e5);
+    put(la - lat);
+    put(ln - lng);
+    lat = la;
+    lng = ln;
+  }
+  return out;
+}
 
 function collector(routes: Record<string, unknown>, status = 200): ServiceBinding & { paths: string[] } {
   const paths: string[] = [];
@@ -33,6 +71,8 @@ describe('worker/velocidad', () => {
         windowMinutes: 60,
         cycles: 4,
         segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+        stops: { '37506': [46, 180], '20118': [7, 12] },
+        dwell: [11, 9500],
       },
     });
     const res = await speedRoutes(binding)['/api/speeds'].GET!(new Request('https://x.test/api/speeds'));
@@ -44,6 +84,8 @@ describe('worker/velocidad', () => {
       windowMinutes: 60,
       cycles: 4,
       segments: { '10217>20118': [18.4, 6], '20118>20120': [9.1, 2] },
+      stops: { '37506': [46, 180], '20118': [7, 12] },
+      dwell: [11, 9500],
     });
     expect(binding.paths).toEqual(['/speeds']);
   });
@@ -92,8 +134,151 @@ describe('worker/velocidad', () => {
     expect(await res.json()).toEqual({
       network: NETWORK,
       generatedAt: iso(10),
+      sections: [],
       detours: [{ route: '14ZU', directionId: 1, stops: ['39600', '37496', '45064'], micros: 4, since: iso(150), lastJump: iso(40) }],
     });
+  });
+
+  it('pasa los tramos del recolector (v2): paraderos, dónde dejan y retoman el recorrido, líneas y hora de término', () => {
+    const now = Date.parse('2026-12-08T13:30:00Z');
+    const line = {
+      route: '14ZU',
+      directionId: 1,
+      headsign: 'Chiguayante Sur 14U - Los Altos',
+      stops: ['39600', '37496', '45064'],
+      from: '39599',
+      to: '37506',
+      micros: 4,
+      since: '2026-12-07T23:04:00.000Z',
+      lastJump: '2026-12-08T13:10:00.000Z',
+    };
+    const section = {
+      id: '39600@2026-12-07T23:04:00.000Z',
+      kind: 'calle',
+      stops: ['39600', '37496', '45064'],
+      from: '39599',
+      to: '37506',
+      lines: [line, { ...line, route: '24MF', micros: 5 }, { ...line, route: '<b>' }, { ...line, stops: ['<script>'] }],
+      micros: 9,
+      since: '2026-12-07T23:10:00.000Z',
+      detectedAt: '2026-12-07T23:15:00.000Z',
+      lastJump: '2026-12-08T13:10:00.000Z',
+      endedAt: null,
+    };
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-08T13:28:00.000Z',
+      dataAt: '2026-12-08T13:15:00.000Z',
+      usual: { day: '2026-12-08', days: 7, cycles: 400, today: false },
+      sections: [
+        section,
+        { ...section, id: '45092@2026-12-08T11:00:00.000Z', kind: 'linea', from: 'Penco <b>', endedAt: '2026-12-08T12:50:00.000Z' },
+        { ...section, id: 'no es un id' },
+        { ...section, kind: 'otra' },
+        { ...section, endedAt: 'ayer' },
+        { ...section, lines: [{ ...line, micros: 0 }] },
+      ],
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    const visible = { route: '14ZU', directionId: 1, stops: line.stops, from: '39599', to: '37506', micros: 4, since: line.since, lastJump: line.lastJump };
+    expect(body.sections).toEqual([
+      {
+        id: section.id,
+        kind: 'calle',
+        stops: section.stops,
+        from: '39599',
+        to: '37506',
+        lines: [visible, { ...visible, route: '24MF', micros: 5 }],
+        micros: 9,
+        since: section.since,
+        detectedAt: section.detectedAt,
+        endedAt: null,
+      },
+      expect.objectContaining({ id: '45092@2026-12-08T11:00:00.000Z', kind: 'linea', from: null, endedAt: '2026-12-08T12:50:00.000Z' }),
+    ]);
+    expect(JSON.stringify(body)).not.toContain('headsign');
+    // Una lista vieja sale sin tramos ni desvíos.
+    expect(readDetours(raw, now + 4 * 3_600_000)).toEqual({ network: NETWORK, generatedAt: raw.generatedAt, sections: [], detours: [] });
+  });
+
+  it('los caminos por las calles de un tramo pasan solo con líneas del tramo y puntos del Biobío', () => {
+    const now = Date.parse('2026-12-08T13:30:00Z');
+    const line = { route: '14ZU', directionId: 1, stops: ['39600'], from: '39599', to: '37506', micros: 4, since: '2026-12-08T10:00:00.000Z', lastJump: '2026-12-08T13:10:00.000Z' };
+    // Lientur esq. Freire → Freire → Paicaví (tres puntos de Concepción) y uno en Santiago.
+    const street = encodePolyline([
+      [-36.8231, -73.0442],
+      [-36.8236, -73.0459],
+      [-36.8262, -73.0471],
+    ]);
+    const santiago = encodePolyline([
+      [-33.45, -70.66],
+      [-33.46, -70.67],
+    ]);
+    const section = {
+      id: '39600@2026-12-08T10:00:00.000Z',
+      kind: 'calle',
+      stops: ['39600'],
+      from: '39599',
+      to: '37506',
+      lines: [line, { ...line, route: '24MF' }],
+      micros: 8,
+      since: '2026-12-08T10:00:00.000Z',
+      detectedAt: '2026-12-08T10:15:00.000Z',
+      endedAt: null,
+      paths: [
+        { lines: [{ route: '14ZU', directionId: 1 }, { route: '99ZZ', directionId: 0 }, { route: '24MF', directionId: 1 }, { route: '14ZU', directionId: 1 }], points: street },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: santiago },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: '<script>' },
+        { lines: [{ route: '99ZZ', directionId: 0 }], points: street },
+        { lines: [{ route: '14ZU', directionId: 1 }], points: street, gps: [[-36.82, -73.04]] },
+      ],
+    };
+    const raw = { v: 2, network: NETWORK, generatedAt: '2026-12-08T13:28:00.000Z', sections: [section, { ...section, id: '45092@2026-12-08T11:00:00.000Z', paths: 'no' }], detours: [] };
+    const body = readDetours(raw, now)!;
+    expect(body.sections[0].paths).toEqual([
+      {
+        lines: [
+          { route: '14ZU', directionId: 1 },
+          { route: '24MF', directionId: 1 },
+        ],
+        points: street,
+      },
+      { lines: [{ route: '14ZU', directionId: 1 }], points: street },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('gps');
+    expect(body.sections[1]).not.toHaveProperty('paths');
+  });
+
+  it('los días en que se repite pasan si son horas de antes del tramo, sin repetir y la más reciente primero', () => {
+    const now = Date.parse('2026-12-10T10:30:00Z');
+    const line = { route: '24MF', directionId: 1, stops: ['39547'], from: '35223', to: '35225', micros: 8, since: '2026-12-10T10:06:00.000Z', lastJump: '2026-12-10T10:25:00.000Z' };
+    const section = {
+      id: '39547@2026-12-10T10:06:00.000Z',
+      kind: 'calle',
+      stops: ['39547', '35224'],
+      from: '35223',
+      to: '35225',
+      lines: [line],
+      micros: 8,
+      since: '2026-12-10T10:06:00.000Z',
+      detectedAt: '2026-12-10T10:30:00.000Z',
+      endedAt: null,
+      // La misma hora con otro huso (07:30 de Chile) cuenta una vez: salen en UTC.
+      repeats: ['2026-12-08T10:45:00.000Z', '2026-12-09T10:30:00.000Z', 'ayer', '2026-12-10T11:00:00.000Z', '2026-12-09T07:30:00-03:00', 7],
+    };
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-10T10:30:00.000Z',
+      sections: [section, { ...section, id: '35224@2026-12-10T10:06:00.000Z', repeats: 'no' }, { ...section, id: '35225@2026-12-10T10:06:00.000Z', repeats: [] }],
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    expect(body.sections[0].repeats).toEqual(['2026-12-09T10:30:00.000Z', '2026-12-08T10:45:00.000Z']);
+    expect(body.sections[1]).not.toHaveProperty('repeats');
+    expect(body.sections[2]).not.toHaveProperty('repeats');
   });
 
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
@@ -105,7 +290,12 @@ describe('worker/velocidad', () => {
     };
     expect(readDetours(raw, now)?.detours).toEqual([]);
     expect(readDetours({ ...raw, generatedAt: '2026-12-08T14:00:00Z' }, now)?.detours).toHaveLength(1);
-    expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({ network: NETWORK, generatedAt: null, detours: [] });
+    expect(readDetours({ network: NETWORK, generatedAt: null, detours: [] }, now)).toEqual({
+      network: NETWORK,
+      generatedAt: null,
+      sections: [],
+      detours: [],
+    });
     expect(readDetours({ network: NETWORK })).toBeNull();
   });
 
@@ -152,6 +342,337 @@ describe('worker/velocidad', () => {
     expect(binding.paths).toEqual(['/fleet']);
   });
 
+  it('sirve los sentidos sin GPS según la app: líneas, sentidos y cuántos paraderos y micros, con 60 s de caché', async () => {
+    const at = new Date(Date.now() - 4 * 60_000).toISOString();
+    const binding = collector({
+      '/gps-alerts': {
+        at,
+        network: NETWORK,
+        asked: 2110,
+        failed: 10,
+        skipped: 0,
+        services: [
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 114, of: 114, gps: 0, extra: 'x' },
+          // Los buses con acceso universal de la 201 van aparte en la fuente; la app avisa también donde la red no los hace pasar.
+          { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], stops: 45, of: 41, gps: 1 },
+          { service: '201R:R', lines: [{ route: '201', directionId: 1 }], stops: 42, of: 41, gps: 2 },
+          // Antes del 10-12-2026 no traía las micros de la ronda.
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], stops: 61, of: 61 },
+          // Sin líneas del GTFS, con un nombre que no es de la fuente o sin paraderos: fuera; un sentido repetido, una vez.
+          { service: '99Z:I', lines: [], stops: 3, of: 3, gps: 0 },
+          { service: 'nada', lines: [{ route: '10BO', directionId: 1 }], stops: 3, of: 3, gps: 0 },
+          { service: '22K:I', lines: [{ route: '22KR', directionId: 0 }], stops: 0, of: 59, gps: 0 },
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 1, of: 114, gps: 0 },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/gps-alerts'].GET!(new Request('https://x.test/api/gps-alerts'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      answered: 2100,
+      lines: [
+        { route: '10BO', directionId: 0, universal: false, stops: 114, of: 114, gps: 0 },
+        { route: '201', directionId: 1, universal: true, stops: 45, of: 41, gps: 1 },
+        { route: '201', directionId: 1, universal: false, stops: 42, of: 41, gps: 2 },
+        { route: '24MF', directionId: 1, universal: false, stops: 61, of: 61, gps: null },
+      ],
+    });
+    expect(binding.paths).toEqual(['/gps-alerts']);
+  });
+
+  it('una lista sin GPS de una ronda de hace más de 15 min (o sin ronda) sale vacía', () => {
+    const now = Date.parse('2026-12-10T01:30:00Z');
+    const raw = {
+      at: '2026-12-10T01:10:00Z',
+      network: NETWORK,
+      asked: 10,
+      failed: 0,
+      skipped: 0,
+      services: [{ service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], stops: 10, of: 10, gps: 0 }],
+    };
+    expect(readGpsAlerts(raw, now)).toEqual({ network: NETWORK, at: null, answered: 0, lines: [] });
+    expect(readGpsAlerts({ ...raw, at: '2026-12-10T01:20:00Z' }, now)?.lines).toHaveLength(1);
+    expect(readGpsAlerts({ ...raw, at: null }, now)?.lines).toEqual([]);
+    expect(readGpsAlerts({ network: NETWORK }, now)).toBeNull();
+  });
+
+  it('sirve lo que no anda como lo común: trechos con taco y líneas por código y sentido, sin el nombre del servicio, con 60 s de caché', async () => {
+    const at = new Date(Date.now() - 3 * 60_000).toISOString();
+    const since = new Date(Date.now() - 20 * 60_000).toISOString();
+    const binding = collector({
+      '/anomalies': {
+        v: 1,
+        at,
+        network: NETWORK,
+        date: '2026-12-15',
+        dayType: 0,
+        slot: 72,
+        outage: false,
+        tacos: [
+          // Entre el primero y el segundo tramo falta uno de menos de 5 m: el trecho igual va de punta a punta.
+          {
+            segments: ['39615>39616', '39617>39618'],
+            from: '39615',
+            to: '39618',
+            meters: 815.4,
+            kmh: 6.84,
+            typicalKmh: 18.63,
+            ratio: 0.37,
+            z: -4.2,
+            micros: 5,
+            of: 6,
+            since,
+            routes: ['10AN', '40GN', '40GN', 'no vale'],
+          },
+          // Más rápido que lo común, puntas que no calzan o un tramo roto: fuera.
+          { segments: ['1>2'], from: '1', to: '2', meters: 300, kmh: 20, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+          { segments: ['1>2'], from: '1', to: '3', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+          { segments: ['1>2', 'roto'], from: '1', to: '2', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
+        ],
+        lines: [
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 4.237, share: 96, gpsNow: 0, app: { stops: 61, of: 61 } },
+          {
+            service: '62M:R',
+            lines: [{ route: '62HM', directionId: 1 }],
+            kind: 'no-pasa',
+            since,
+            expectedMicros: 6.4,
+            share: 100,
+            gpsNow: 3,
+            minutes: 38,
+            typicalMinutes: 9.2,
+          },
+          // Los buses con acceso universal de la 201 van aparte en la fuente.
+          { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], kind: 'no-pasa', since, expectedMicros: 1, share: 92, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+          // Sin minutos, con un nombre que no es de la fuente o de otro tipo: fuera; un sentido repetido, una vez.
+          { service: '40G:I', lines: [{ route: '40GN', directionId: 0 }], kind: 'no-pasa', since, expectedMicros: 5, share: 100, gpsNow: 4 },
+          { service: 'nada', lines: [{ route: '10BO', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 3, share: 100, gpsNow: 0 },
+          { service: '10B:I', lines: [{ route: '10BO', directionId: 0 }], kind: 'lento', since, expectedMicros: 3, share: 100, gpsNow: 0 },
+          { service: '24F:R', lines: [{ route: '24MF', directionId: 1 }], kind: 'sin-gps', since, expectedMicros: 4, share: 96, gpsNow: 0 },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/anomalies'].GET!(new Request('https://x.test/api/anomalies'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      outage: false,
+      tacos: [
+        {
+          segments: ['39615>39616', '39617>39618'],
+          from: '39615',
+          to: '39618',
+          meters: 815,
+          kmh: 6.8,
+          typicalKmh: 18.6,
+          micros: 5,
+          of: 6,
+          since,
+          routes: ['10AN', '40GN'],
+        },
+      ],
+      lines: [
+        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
+        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
+        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+      ],
+    });
+    expect(binding.paths).toEqual(['/anomalies']);
+  });
+
+  it('una evaluación de hace más de 15 min (o sin evaluación) sale vacía; la fuente sin GPS se dice', () => {
+    const now = Date.parse('2026-12-15T21:30:00Z');
+    const raw = {
+      v: 1,
+      at: '2026-12-15T21:10:00Z',
+      network: NETWORK,
+      outage: true,
+      tacos: [],
+      lines: [],
+    };
+    expect(readAnomalies(raw, now)).toEqual({ network: NETWORK, at: null, outage: false, tacos: [], lines: [] });
+    expect(readAnomalies({ ...raw, at: '2026-12-15T21:20:00Z' }, now)).toEqual({
+      network: NETWORK,
+      at: '2026-12-15T21:20:00Z',
+      outage: true,
+      tacos: [],
+      lines: [],
+    });
+    expect(readAnomalies({ ...raw, at: null }, now)?.at).toBeNull();
+    expect(readAnomalies({ ...raw, v: 2 }, now)).toBeNull();
+    expect(readAnomalies({ v: 1, network: NETWORK }, now)).toBeNull();
+  });
+
+  it('sirve los paraderos por donde las micros van por otra calle: línea, sentido, paradero y cuántos días y micros, con una hora de caché', async () => {
+    const at = new Date().toISOString();
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const before = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const binding = collector({
+      '/bypass': {
+        network: NETWORK,
+        at,
+        date: '2026-12-12',
+        days: [before, yesterday],
+        pending: 0,
+        lines: [
+          {
+            route: '401',
+            directionId: 1,
+            service: '401R:R',
+            stops: ['1566281', '42315', '35223'],
+            evidence: [
+              [2, 2, 37, 0, yesterday],
+              [2, 2, 37, 0, yesterday],
+              [2, 3, 30, 2, yesterday],
+            ],
+            extra: 'x',
+          },
+          // La 201 AU va aparte en la fuente: el mismo sentido del visor, junto con la 201 (sin repetir el paradero: el de más micros).
+          { route: '201', directionId: 0, service: '201I:I', stops: ['20306', '20307'], evidence: [[2, 2, 5, 0, yesterday], [2, 2, 4, 0, yesterday]] },
+          { route: '201', directionId: 0, service: '201AUI:I', stops: ['20307', '20308'], evidence: [[2, 2, 6, 1, yesterday], [3, 3, 3, 0, yesterday]] },
+          // Mal formados: fuera el paradero (evidencia que no calza, más días de los mirados, sin micros, día raro) o la línea entera.
+          {
+            route: '72ZK',
+            directionId: 1,
+            service: '72K:R',
+            stops: ['90003', '90004', '90005', '90006', 'x y'],
+            evidence: [[3, 2, 5, 0, yesterday], [2, 2, 0, 0, yesterday], [2, 2, 5, 0, 'ayer'], [2, 2, 5], [2, 2, 5, 0, yesterday]],
+          },
+          { route: '14zu', directionId: 0, service: '14Z:I', stops: ['49281'], evidence: [[2, 2, 13, 0, yesterday]] },
+          { route: '14ZU', directionId: 2, service: '14Z:I', stops: ['49281'], evidence: [[2, 2, 13, 0, yesterday]] },
+          { route: '14ZU', directionId: 0, service: '14Z:I', stops: ['49281'], evidence: [] },
+        ],
+      },
+    });
+    const res = await speedRoutes(binding)['/api/bypassed-stops'].GET!(new Request('https://x.test/api/bypassed-stops'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({
+      network: NETWORK,
+      at,
+      days: [before, yesterday],
+      lines: [
+        {
+          route: '401',
+          directionId: 1,
+          stops: [
+            { stop: '1566281', days: 2, of: 2, micros: 37, passed: 0, last: yesterday },
+            { stop: '42315', days: 2, of: 2, micros: 37, passed: 0, last: yesterday },
+            { stop: '35223', days: 2, of: 3, micros: 30, passed: 2, last: yesterday },
+          ],
+        },
+        {
+          route: '201',
+          directionId: 0,
+          stops: [
+            { stop: '20306', days: 2, of: 2, micros: 5, passed: 0, last: yesterday },
+            { stop: '20307', days: 2, of: 2, micros: 6, passed: 1, last: yesterday },
+            { stop: '20308', days: 3, of: 3, micros: 3, passed: 0, last: yesterday },
+          ],
+        },
+      ],
+    });
+    expect(binding.paths).toEqual(['/bypass']);
+  });
+
+  it('una lista de paraderos por donde no pasan sin días recientes (o sin lista) sale vacía', () => {
+    const now = Date.parse('2026-12-20T15:00:00Z');
+    const raw = {
+      network: NETWORK,
+      at: '2026-12-20T05:30:00Z',
+      date: '2026-12-20',
+      days: ['2026-12-18', '2026-12-19'],
+      pending: 0,
+      lines: [{ route: '401', directionId: 1, service: '401R:R', stops: ['42315'], evidence: [[2, 2, 9, 0, '2026-12-19']] }],
+    };
+    expect(readBypassedStops(raw, now)?.lines).toHaveLength(1);
+    // El recolector falla y guarda la lista de antes con la hora nueva: manda el último día mirado.
+    const old = { ...raw, days: ['2026-12-14', '2026-12-15'] };
+    expect(readBypassedStops(old, now)).toEqual({ network: NETWORK, at: null, days: [], lines: [] });
+    expect(readBypassedStops({ ...raw, at: new Date(0).toISOString() }, now)?.lines).toEqual([]);
+    expect(readBypassedStops({ ...raw, days: [] }, now)?.lines).toEqual([]);
+    expect(readBypassedStops({ network: NETWORK, at: raw.at }, now)).toBeNull();
+    expect(readBypassedStops({ ...raw, network: 'red' }, now)).toBeNull();
+  });
+
+  /** Por tipo de día, bloque de horas y plazo, como lo manda el recolector (3 × 7 × 5). */
+  const appGrid = (value: (t: number, h: number, b: number) => unknown) =>
+    Array.from({ length: 3 }, (_, t) => Array.from({ length: 7 }, (_, h) => Array.from({ length: 5 }, (_, b) => value(t, h, b))));
+
+  const appErrorRaw = (days: string[]) => ({
+    network: NETWORK,
+    at: '2026-12-11T05:00:00.000Z',
+    days,
+    bands: [2, 5, 10, 20],
+    hours: [6, 9, 12, 15, 17, 20],
+    bias: appGrid((_t, h, b) => (h === 5 ? 0.4 * b : -0.1 * b)),
+    typical: appGrid((_t, _h, b) => 0.8 + 0.7 * b),
+    p90: appGrid((_t, _h, b) => 2.9 + 1.8 * b),
+    n: appGrid((t, h) => (t === 1 ? 0 : 400 * h)),
+    services: [
+      { service: '201AUI:I', route: '201', directionId: 0, bias: [-0.2, -0.6, -0.3, -4.3, -5.9] },
+      { service: '201I:I', route: '201', directionId: 0, bias: [-0.2, -0.5, -1.3, -4.5, -6.5] },
+      { service: '30Q:I', route: '30QE', directionId: 0, bias: [0.44, 0.6, -0.4, -1.8, -2.4], vehicles: ['ABCD12'] },
+      // Mal formados: fuera la línea entera.
+      { service: '30Q:R', route: '30QE', directionId: 1, bias: [0.1, 0.2] },
+      { service: '62H:I', route: '62HM', directionId: 0, bias: [0, 0, 0, 0, 31] },
+      { service: '62H:I', route: '62HM', directionId: 2, bias: [0, 0, 0, 0, 1] },
+      { service: '62H', route: '62HM', directionId: 0, bias: [0, 0, 0, 0, 1] },
+      { service: '11Q:I', route: '<b>', directionId: 0, bias: [0, 0, 0, 0, 1] },
+      { service: '90X:I', route: '90X', directionId: 0, bias: [0, 0, 0, 0, 0] },
+    ],
+    stops: { '39615': [0.3, 0.4, 0.2, 0, -0.1], '42315': [0, 0, 0, 0, 0], 'x y': [1, 1, 1, 1, 1], '49281': [1, 'a', 1, 1, 1] },
+  });
+
+  it('sirve el error de los minutos de la app por línea y sentido, sin el nombre del servicio, con una hora de caché', async () => {
+    const binding = collector({ '/app-error': appErrorRaw(['2026-12-09', '2026-12-10']) });
+    const res = await speedRoutes(binding)['/api/app-error'].GET!(new Request('https://x.test/api/app-error'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ network: NETWORK, at: '2026-12-11T05:00:00.000Z', days: ['2026-12-09', '2026-12-10'], bands: [2, 5, 10, 20], hours: [6, 9, 12, 15, 17, 20] });
+    expect((body.bias as number[][][])[0][5]).toEqual([0, 0.4, 0.8, 1.2, 1.6]);
+    expect((body.typical as number[][][])[2][0]).toEqual([0.8, 1.5, 2.2, 2.9, 3.6]);
+    expect((body.n as number[][][])[1][3]).toEqual([0, 0, 0, 0, 0]);
+    // La 201 AU va aparte de la 201 en el mismo sentido; de la fuente solo queda si es la de acceso universal.
+    expect(body.lines).toEqual([
+      { route: '201', directionId: 0, universal: true, bias: [-0.2, -0.6, -0.3, -4.3, -5.9] },
+      { route: '201', directionId: 0, universal: false, bias: [-0.2, -0.5, -1.3, -4.5, -6.5] },
+      { route: '30QE', directionId: 0, universal: false, bias: [0.4, 0.6, -0.4, -1.8, -2.4] },
+    ]);
+    expect(body.stops).toEqual({ '39615': [0.3, 0.4, 0.2, 0, -0.1] });
+    expect(JSON.stringify(body)).not.toMatch(/30Q:I|201AUI|ABCD12|vehicles|services/);
+    expect(binding.paths).toEqual(['/app-error']);
+  });
+
+  it('el error de la app con una cifra fuera de rango deja esa celda sin dato; con otra forma o sin días recientes sale vacío', () => {
+    const now = Date.parse('2026-12-11T15:00:00Z');
+    const raw = appErrorRaw(['2026-12-09', '2026-12-10']);
+    const empty = { network: NETWORK, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+    const broken = readAppError({ ...raw, typical: appGrid((t, h, b) => (t === 0 && h === 2 && b === 4 ? 61 : 1)), n: appGrid(() => 5) }, now)!;
+    expect(broken.n[0][2]).toEqual([5, 5, 5, 5, 0]);
+    expect(broken.bias[0][2][4]).toBe(0);
+    expect(broken.typical[0][2][3]).toBe(1);
+    expect(readAppError({ ...raw, n: appGrid(() => -1) }, now)!.n.flat(2).every((n) => n === 0)).toBe(true);
+    // El recolector dejó de procesar días: lo de hace más de una semana no corrige nada.
+    expect(readAppError({ ...raw, days: ['2026-12-01', '2026-12-03'] }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, days: [] }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, at: null }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, at: new Date(0).toISOString() }, now)).toEqual(empty);
+    // Plazos o bloques que no calzan con las tablas.
+    expect(readAppError({ ...raw, bands: [2, 5, 10] }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, bands: [5, 2, 10, 20] }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, hours: [6, 9, 12, 15, 17, 24] }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, p90: appGrid(() => 1).slice(0, 2) }, now)).toEqual(empty);
+    expect(readAppError({ ...raw, services: null }, now)).toBeNull();
+    expect(readAppError({ ...raw, network: 'red' }, now)).toBeNull();
+  });
+
   it('una cuenta de la flota vieja (el recolector dejó de rehacerla) sale sin líneas', () => {
     const now = Date.parse('2026-12-08T15:00:00Z');
     const raw = {
@@ -168,6 +689,56 @@ describe('worker/velocidad', () => {
     expect(readFleet({ ...raw, generatedAt: '2026-12-07T15:00:00Z' }, now)?.routes).toEqual({ '22XE': [10, 2] });
     expect(readFleet({ network: NETWORK, generatedAt: null, days: 14, lines: [] }, now)?.lines).toEqual([]);
     expect(readFleet({ network: NETWORK })).toBeNull();
+  });
+
+  it('sirve los tiempos de viaje del tipo de día pedido, solo tramos y esperas por sentido, con una hora de caché', async () => {
+    const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const bands = [
+      [0, 12],
+      [12, 24],
+    ];
+    const good = { s: ['51075', '51074', '51073'], t: [[60, 75], [70, 0]], src: ['11', '20'], r: [120, 135], w: [240, 0], h: [420, 0] };
+    const binding = collector({
+      '/travel-times': {
+        v: 1,
+        network: NETWORK,
+        generatedAt,
+        dayType: 1,
+        days: 21,
+        serviceDays: 2,
+        bands,
+        directions: {
+          '401#0': { ...good, vehicles: ['ABCD12'], services: ['401:I'] },
+          '401#2': good,
+          'no vale': good,
+          '10AN#0': { ...good, s: ['51075', '<script>', '51073'] },
+          '10AN#1': { ...good, t: [[60], [70]] },
+          '11EQ#0': { ...good, t: [[60, 99_999], [70, 0]] },
+          '11EQ#1': { ...good, src: ['19', '20'] },
+          '30ZH#0': { ...good, r: [50, 135] },
+        },
+      },
+    });
+    const res = await speedRoutes(binding)['/api/travel-times'].GET!(new Request('https://x.test/api/travel-times?day=1'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({ network: NETWORK, generatedAt, dayType: 1, days: 21, serviceDays: 2, bands, directions: { '401#0': good } });
+    expect(binding.paths).toEqual(['/travel-times']);
+    const bad = await speedRoutes(binding)['/api/travel-times'].GET!(new Request('https://x.test/api/travel-times?day=3'));
+    expect(bad.status).toBe(400);
+    expect(binding.paths).toHaveLength(1);
+  });
+
+  it('unos tiempos de viaje viejos o sin rehacer salen sin sentidos; mal formados, nada', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z');
+    const good = { s: ['1', '2'], t: [[60]], src: ['1'], r: [120], w: [240], h: [420] };
+    const raw = { network: NETWORK, generatedAt: '2026-12-05T12:00:00Z', dayType: 0, days: 21, serviceDays: 5, bands: [[0, 24]], directions: { '401#0': good } };
+    expect(readTravelTimes(raw, now)?.directions).toEqual({});
+    expect(readTravelTimes({ ...raw, generatedAt: '2026-12-09T05:00:00Z' }, now)?.directions).toEqual({ '401#0': good });
+    expect(readTravelTimes({ ...raw, generatedAt: null }, now)?.directions).toEqual({});
+    expect(readTravelTimes({ ...raw, dayType: 3 }, now)).toBeNull();
+    expect(readTravelTimes({ ...raw, bands: [[12, 6]] }, now)).toBeNull();
+    expect(readTravelTimes({ ...raw, network: 'x' }, now)).toBeNull();
   });
 
   it('solo deja pasar tramos y cifras bien formados, nunca otros campos', () => {
@@ -187,8 +758,30 @@ describe('worker/velocidad', () => {
         'k>l': ['10', 2],
         'm>n': [10, 2, 'ABCD12'],
       },
+      stops: {
+        '37506': [46, 180],
+        'a>b': [10, 5],
+        'P 1': [10, 5],
+        '1': [-1, 5],
+        '2': [901, 5],
+        '3': [10, 0],
+        '4': [10, 2.5],
+        '5': ['10', 5],
+        '6': [10, 5, 'ABCD12'],
+      },
+      dwell: [11],
     });
-    expect(speeds).toEqual({ network: NETWORK, generatedAt: null, windowMinutes: 0, cycles: 0, segments: { 'a>b': [12, 3] } });
+    expect(speeds).toEqual({
+      network: NETWORK,
+      generatedAt: null,
+      windowMinutes: 0,
+      cycles: 0,
+      segments: { 'a>b': [12, 3] },
+      stops: { '37506': [46, 180] },
+      dwell: null,
+    });
+    // Una foto de un recolector de antes del 10-12-2026, sin paradas.
+    expect(readSpeeds({ network: NETWORK, segments: {} })).toMatchObject({ stops: {}, dwell: null });
     expect(readSpeeds({ network: 'no-es-version', segments: {} })).toBeNull();
     expect(readSpeeds([])).toBeNull();
     expect(readSegments({ version: NETWORK, segments: { 'a>b': 'xyz', 'c>d': 5, 'e>f': '' } })).toEqual({

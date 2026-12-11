@@ -33,6 +33,10 @@ interface Props {
  * para todas las insignias: la grande (código a 22 px, 30 px de alto), sin
  * nombre o con él, y la chica de las filas densas (13 px).
  *
+ * En un teléfono chico (bajo 360 px) va solo el código: con el nombre, la
+ * insignia se llevaba la mitad de la fila y el destino se partía letra a
+ * letra («a Hualqu / i»).
+ *
  * Con nombre mide lo que su código y su nombre, con el contenido a la
  * izquierda como la placa de la micro. En una lista de filas de línea (`<List lines>`, el grupo
  * de recorridos del buscador, la barra) las filas comparten columnas
@@ -67,7 +71,9 @@ export function RouteBadge({ code, color, livery, className, size = 'md', neutra
       data-livery
       className={cn(
         'h-[30px] shrink-0 gap-1.5 rounded-md py-0',
-        named ? 'justify-start pl-1.5 pr-2' : 'min-w-[3.75rem] justify-center px-1.5',
+        named
+          ? 'justify-start pl-1.5 pr-2 max-[359px]:min-w-[3.75rem] max-[359px]:justify-center max-[359px]:px-1.5'
+          : 'min-w-[3.75rem] justify-center px-1.5',
         colors,
         className,
       )}
@@ -77,7 +83,7 @@ export function RouteBadge({ code, color, livery, className, size = 'md', neutra
       {named && (
         <>
           {' '}
-          <span data-line-name className="flex flex-col whitespace-nowrap font-condensed text-nota font-medium leading-3 tracking-normal">
+          <span data-line-name className="flex flex-col whitespace-nowrap font-condensed text-nota font-medium leading-3 tracking-normal max-[359px]:hidden">
             {livery.map((line, i) => (
               <span key={i}>
                 {i > 0 && ' '}

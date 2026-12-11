@@ -8,7 +8,7 @@
 export const UI = {
   // Cabecera y barra
   search: 'Buscar recorrido o paradero',
-  searchPlaceholder: 'Buscar recorridos, paraderos, lugares…',
+  searchPlaceholder: 'Recorrido, paradero o lugar',
   searchClose: 'Cerrar buscador',
   sidebar: 'Recorridos',
   sidebarToggle: 'Mostrar u ocultar barra lateral',
@@ -54,7 +54,6 @@ export const UI = {
   direction: 'Sentido',
   directionBoth: 'Ambos',
   weekday: 'Día de la semana',
-  whySchedule: '¿Por qué «según el programa»?',
   retryLive: 'Reintentar ahora',
 
   // Planificador y lugares
@@ -89,13 +88,46 @@ export const DATA = {
   searchButton: '[data-search-button]',
   microsControl: '[data-micros-control]',
   gpsStatus: '[data-gps-status]',
+  /** El mapa base vectorial (basemap-gl.ts); en el valor, las capas de área que lleva dentro: «coverage», «greenspace». */
+  basemapAreas: '.leaflet-gl-layer[data-area-layers]',
   gpsLine: '[data-gps-line]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',
   plannerTrip: '[data-planner-match]',
   plannerPass: '[data-planner-pass]',
   plannerNext: '[data-planner-next]',
+  plannerTotal: '[data-planner-total]',
+  plannerTransfer: '[data-planner-transfer]',
+  plannerTimesNote: '[data-planner-times-note]',
+  /** «Sobre estos datos» al pie del planificador (planner-about.tsx) y su enlace al artículo del wiki. */
+  plannerAbout: '[data-about-data]',
+  plannerArticle: '[data-planner-article]',
   plannerOpposite: '[data-planner-opposite]',
+  /** Barra de tiempo, pasaje de la fila, etiquetas («Recomendada», «Llega antes»…), por qué la recomendada y pasaje del pase. */
+  plannerBar: '[data-planner-bar]',
+  plannerFare: '[data-planner-fare]',
+  plannerLabel: '[data-planner-label]',
+  plannerWhy: '[data-planner-why]',
+  plannerPassFare: '[data-planner-pass-fare]',
+  /** Un paso del pase (data-step: start, walk, board, wait, ride, change, alight, end). */
+  plannerStep: '[data-planner-steps] [data-step]',
+  /** El viaje abierto dibujado en el mapa (journey-layer.tsx); su caminata en data-planner-journey-walk (recta o calles). */
+  plannerJourneyMap: '[data-planner-journey-map]',
+  /** «Trazar la caminata por calles» del pase; el estado en el valor (straight, loading, streets, error). */
+  plannerWalkTrace: '[data-planner-walk-trace]',
+  /** El nombre de A o B: abre la búsqueda de ese punto. */
+  plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
+  pointSearchInput: '[data-point-search-input]',
+  pointHit: (kind: 'stop' | 'place' | 'corner') => `[data-point-hit="${kind}"]`,
+  /** «Cuándo» del planificador (planner-when.tsx): el modo va en el valor; día y hora con «Salir a las» o «Llegar a las». */
+  plannerWhen: '[data-planner-when]',
+  plannerWhenDay: '[data-planner-when-day]',
+  plannerWhenTime: '[data-planner-when-time]',
+  /** Las líneas que van de A a B pero a esa hora no corren (con opciones). */
+  plannerNotRunning: '[data-planner-not-running]',
+  plannerLive: '[data-planner-live]',
+  plannerPassLive: '[data-planner-pass-live]',
+  plannerSkipping: '[data-planner-skipping]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',
   placeRoutes: '[data-place-routes]',
@@ -105,4 +137,21 @@ export const DATA = {
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',
+  /** Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor; calles y paraderos saltados en data-detour-streets y data-detour-stops. */
+  detourMap: '[data-detour-map]',
+  /** «Ver en el mapa» de un desvío o de un taco fuera de lo común, en la ficha de avisos y en las de línea y paradero. */
+  detourShow: '[data-detour-show]',
+  /** Los tacos fuera de lo común dibujados en el mapa (anomaly-layer.tsx): cuántos en el valor. */
+  tacoMap: '[data-taco-map]',
+  /** Notas de tacos fuera de lo común y sentidos que no pasan de la ficha de una línea y de un paradero (anomaly-notice.tsx). */
+  routeAnomaly: '[data-route-anomaly]',
+  stopAnomaly: '[data-stop-anomaly]',
+  /** De dónde salen esas notas, en «Sobre estos datos» de la ficha de la línea. */
+  routeAnomalyAbout: '[data-route-anomaly-about]',
+  /** Nota de la ficha de avisos mientras la fuente no manda el GPS de la mayoría de las líneas. */
+  gpsOutage: '[data-gps-outage]',
+  /** Nota «Ninguna micro con GPS ahora» de la ficha de una línea (gps-alert-note.tsx): sus sentidos en el valor («0 1»). */
+  routeNoGps: '[data-route-no-gps]',
+  /** De dónde sale esa nota, en «Sobre estos datos» de la ficha. */
+  routeNoGpsAbout: '[data-route-no-gps-about]',
 } as const;

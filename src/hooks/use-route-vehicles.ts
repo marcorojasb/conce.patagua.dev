@@ -4,9 +4,11 @@
 // pestaña está visible; al volver a la pestaña consulta en el acto.
 //
 // Ritmo: cada 30 s; tras una falla, 60 s; tras tres seguidas, 5 min
-// (nextPollDelay). Un cambio de líneas espera medio segundo antes de consultar
-// para no gastar consultas mientras se prenden varias seguidas. Las reglas
-// sobre qué se conserva y qué se dibuja viven en src/realtime/route-vehicles.ts.
+// (nextPollDelay). Se piden todas las líneas, en una llamada por tanda de
+// sentidos (fetchRouteVehicles). Un cambio de líneas espera medio segundo
+// antes de consultar para no gastar consultas mientras se prenden varias
+// seguidas. Las reglas sobre qué se conserva y qué se dibuja viven en
+// src/realtime/route-vehicles.ts.
 //
 // Un solo componente debe usar el hook a la vez: el store es uno para la app.
 
@@ -16,10 +18,9 @@ import {
   INITIAL_ROUTE_VEHICLES_STATE,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
+  fetchRouteVehicles,
   normalizeGpsPairs,
-  readRouteVehiclesResult,
   retainGpsPairs,
-  routeVehiclesUrl,
   type RouteVehiclesState,
 } from '@/realtime/route-vehicles';
 
@@ -65,25 +66,12 @@ export function getRouteVehiclesSnapshot(): RouteVehiclesStoreSnapshot {
 }
 
 async function loadOnce(pairs: string[], signal: AbortSignal): Promise<RouteVehiclesState> {
-  const current = snapshot.view.state;
-  let res: Response;
-  try {
-    res = await fetch(routeVehiclesUrl(pairs), { signal });
-  } catch (err) {
-    if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
-    return applyRouteVehiclesFailure(current, 'unavailable', Date.now());
-  }
-  let body: unknown = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
+  const result = await fetchRouteVehicles(pairs, signal);
   const receivedAt = Date.now();
-  const result = readRouteVehiclesResult(res.status, body, receivedAt);
+  const current = snapshot.view.state;
   return result.ok
     ? applyRouteVehicles(current, result.response, pairs, receivedAt)
-    : applyRouteVehiclesFailure(current, result.failure, Date.now());
+    : applyRouteVehiclesFailure(current, result.failure, receivedAt);
 }
 
 function clearTimer(): void {

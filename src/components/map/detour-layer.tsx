@@ -1,0 +1,97 @@
+// Los desvíos dibujados en el mapa (src/lib/detour-map.ts): el tramo del
+// recorrido por donde las micros no están pasando, gris y cortado sobre un
+// borde que tapa el color de la línea; por dónde van, en ámbar (el color de
+// los avisos), si el recolector lo pudo ajustar a las calles; los paraderos
+// por donde no pasan, grises y rellenos (los de la capa Paraderos y los de las
+// líneas son anillos), y las dos puntas, ámbar. Qué desvíos depende de
+// lo que se mira (la ficha de avisos, la de una línea o la de un paradero:
+// App.tsx). Va en su propio panel, sobre los recorridos y paraderos (400) y
+// bajo el viaje del planificador (420), las micros (450) y los pines (600).
+// Como el del viaje, queda montado aunque no haya nada que dibujar (Leaflet
+// guarda un canvas por panel) y no recibe toques: los recorridos y paraderos
+// de debajo se siguen tocando.
+
+import { useEffect, useState } from 'react';
+import { CircleMarker, Pane, Polyline } from 'react-leaflet';
+import type L from 'leaflet';
+import { useDetourDrawings } from '@/components/service-notice';
+import type { DetourDrawing, DetourView } from '@/lib/detour-map';
+import { DETOUR_STYLE, MAP_THEME } from '@/lib/map-theme';
+import type { Theme } from '@/types/transport';
+
+export const DETOUR_PANE = 'detourPane';
+/** Sobre los recorridos y paraderos (overlayPane, 400), bajo el viaje del planificador (420). */
+const DETOUR_PANE_Z = 410;
+
+const FIXED: L.PathOptions = { interactive: false, lineCap: 'round', lineJoin: 'round' };
+
+export function DetourLayer({ view, theme }: { view: DetourView | null; theme: Theme }) {
+  const drawings = useDetourDrawings(view);
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  // Para las pruebas: cuántos desvíos, calles y paraderos saltados hay dibujados (en el canvas no se distinguen).
+  useEffect(() => {
+    if (!pane) return;
+    if (drawings.length > 0) {
+      pane.dataset.detourMap = String(drawings.length);
+      pane.dataset.detourStreets = String(drawings.reduce((sum, d) => sum + d.streets.length, 0));
+      pane.dataset.detourStops = String(drawings.reduce((sum, d) => sum + d.stops.length, 0));
+    } else {
+      delete pane.dataset.detourMap;
+      delete pane.dataset.detourStreets;
+      delete pane.dataset.detourStops;
+    }
+  }, [pane, drawings]);
+  // Leaflet pinta en el orden en que se agregan: si cambia lo dibujado se rehace entero, así los bordes quedan bajo los trazos.
+  const version = drawings.map((d) => `${d.id}:${d.bounds.length}`).join('|');
+  return (
+    <Pane name={DETOUR_PANE} ref={setPane} style={{ zIndex: String(DETOUR_PANE_Z), pointerEvents: 'none' }}>
+      {drawings.length > 0 && <DetourShapes key={version} drawings={drawings} colors={MAP_THEME[theme]} />}
+    </Pane>
+  );
+}
+
+function DetourShapes({ drawings, colors }: { drawings: readonly DetourDrawing[]; colors: (typeof MAP_THEME)[Theme] }) {
+  const { skipped, street, stop, end } = DETOUR_STYLE;
+  const skippedPaths = drawings.flatMap((d) => d.skipped.map((path, i) => ({ key: `${d.id}-${i}`, path })));
+  const streets = drawings.flatMap((d) => d.streets.map((path, i) => ({ key: `${d.id}-${i}`, path })));
+  return (
+    <>
+      {skippedPaths.map(({ key, path }) => (
+        <Polyline key={`skipped-casing-${key}`} positions={path} pathOptions={{ ...FIXED, color: colors.casing, opacity: 0.9, weight: skipped.casing }} />
+      ))}
+      {skippedPaths.map(({ key, path }) => (
+        <Polyline
+          key={`skipped-${key}`}
+          positions={path}
+          pathOptions={{ ...FIXED, lineCap: 'butt', color: colors.muted, opacity: 1, weight: skipped.weight, dashArray: skipped.dash }}
+        />
+      ))}
+      {streets.map(({ key, path }) => (
+        <Polyline key={`street-casing-${key}`} positions={path} pathOptions={{ ...FIXED, color: colors.casing, opacity: 0.9, weight: street.casing }} />
+      ))}
+      {streets.map(({ key, path }) => (
+        <Polyline key={`street-${key}`} positions={path} pathOptions={{ ...FIXED, color: colors.stale, opacity: 1, weight: street.weight }} />
+      ))}
+      {drawings.flatMap((d) =>
+        d.stops.map((at, i) => (
+          <CircleMarker
+            key={`stop-${d.id}-${i}`}
+            center={at}
+            radius={stop.radius}
+            pathOptions={{ ...FIXED, color: colors.casing, weight: stop.weight, fillColor: colors.muted, fillOpacity: 1 }}
+          />
+        )),
+      )}
+      {drawings.flatMap((d) =>
+        d.ends.map((at, i) => (
+          <CircleMarker
+            key={`end-${d.id}-${i}`}
+            center={at}
+            radius={end.radius}
+            pathOptions={{ ...FIXED, color: colors.casing, weight: end.weight, fillColor: colors.stale, fillOpacity: 1 }}
+          />
+        )),
+      )}
+    </>
+  );
+}

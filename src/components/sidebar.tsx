@@ -9,7 +9,7 @@
 // casilla por fila para dejarla o sacarla del mapa. Tocar una fila abre su
 // ficha.
 
-import { memo, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Clock, LayoutGrid, Map as MapIcon, Search, X } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -124,8 +124,11 @@ export function Sidebar({
   const [onlyOnMap, setOnlyOnMap] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   // Sacar una línea con «solo las del mapa» desmonta su fila; el foco vuelve
-  // al renglón «N en el mapa» para no caer en <body>.
+  // al renglón «N en el mapa» para no caer en <body>. Sin líneas ese renglón
+  // no está: el foco pasa a la lista (no al buscador, que en el teléfono abre
+  // el teclado).
   const onMapRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   // Líneas abiertas a mano. Al buscar, la línea que calza por número o
   // empresa ya viene abierta, y lo que se abre o cierra vale solo para esa
   // búsqueda: la clave lleva lo buscado ("via lactea\u000010").
@@ -219,9 +222,9 @@ export function Sidebar({
   const removeDrawn = useCallback(
     (id: string) => {
       onToggleVisible(id);
-      onMapRef.current?.focus();
+      (onMap.length > 1 ? onMapRef.current : listRef.current)?.focus({ preventScroll: true });
     },
-    [onToggleVisible],
+    [onToggleVisible, onMap.length],
   );
 
   const routeItem = (route: Route, detail?: string, inLine?: boolean) => (
@@ -349,7 +352,7 @@ export function Sidebar({
           </div>
 
           <ScrollArea className="min-w-0 flex-1 scroll-fade-y">
-            <div className="min-w-0 space-y-5 px-3 pb-4 pt-3">
+            <div ref={listRef} tabIndex={-1} className="min-w-0 space-y-5 px-3 pb-4 pt-3 outline-none">
               {!searching && favoritesCount > 0 && (
                 <section aria-label="Favoritos" data-favorites>
                   <SectionLabel
@@ -385,8 +388,16 @@ export function Sidebar({
               )}
 
               {!searching && (
-                <section aria-label="En el mapa" ref={onMapRef} tabIndex={-1} className="outline-none" data-on-map={onMap.length}>
-                  {onMap.length > 0 ? (
+                // Sin líneas en el mapa no hay renglón ni una nota que explique la casilla.
+                <section
+                  aria-label="En el mapa"
+                  ref={onMapRef}
+                  tabIndex={-1}
+                  hidden={onMap.length === 0}
+                  className="outline-none"
+                  data-on-map={onMap.length}
+                >
+                  {onMap.length > 0 && (
                     <div className="flex items-center justify-between gap-2">
                       {/* Un filtro, como «Ahora»: apretado, el catálogo muestra solo lo dibujado. */}
                       <button
@@ -409,21 +420,18 @@ export function Sidebar({
                         onClick={() => {
                           onClearAll();
                           setOnlyOnMap(false);
-                          onMapRef.current?.focus();
+                          // El renglón se va con la última línea: el foco pasa a la lista.
+                          listRef.current?.focus({ preventScroll: true });
                         }}
                         className={TEXT_BUTTON}
                       >
                         Quitar todo
                       </button>
                     </div>
-                  ) : (
-                    <p className="text-cuerpo leading-snug text-muted-foreground">
-                      Ninguna línea en el mapa. Marca la casilla de un recorrido para dibujarlo.
-                    </p>
                   )}
                   {offScheduleCount > 0 && (
                     <p className="mt-1.5 text-detalle leading-snug text-muted-foreground">
-                      {offScheduleCount} fuera de horario: no se dibujan ahora.
+                      {offScheduleCount} fuera de horario
                     </p>
                   )}
                 </section>
@@ -459,7 +467,7 @@ export function Sidebar({
                     Interurbanos
                   </SectionLabel>
                   {/* El corredor ya va en la insignia («401 · Tomé»): una fila por recorrido y, debajo, su operador si
-                      dice algo más que la insignia («Operador sin confirmar», no «Transportes Tomé» bajo «401 Tomé»). */}
+                      dice algo más que la insignia («Transportes Tomé» bajo la 411 «Tomé – Dichato», no bajo «401 Tomé»). */}
                   <ul className={cn(ROW_COLUMNS, 'divide-y')}>
                     {sections.interurban.flatMap((group) => group.routes.map((route) => routeItem(route, routeOperatorNote(route) ?? undefined)))}
                   </ul>
@@ -477,8 +485,9 @@ export function Sidebar({
             </div>
           </ScrollArea>
 
-          <div className="flex items-center justify-between gap-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground md:py-2.5 md:text-detalle">
-            <div className="flex items-center gap-3">
+          {/* Pasa a dos renglones si no cabe (barra de 282 px en un teléfono de 320). */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground md:py-2.5 md:text-detalle">
+            <div className="flex flex-wrap items-center gap-x-3">
               <button type="button" onClick={onOpenPlanner} className={FOOTER_LINK}>
                 Planificador
               </button>
@@ -527,8 +536,8 @@ function EmptyCatalog({
   let text: ReactNode;
   if (byFilter) {
     text = query
-      ? <>Ningún recorrido que coincida con «{query}» opera ahora ({matchingCount} fuera de horario).</>
-      : <>Ningún recorrido{kind ? ` de ${kind}` : ''} opera ahora ({matchingCount} fuera de horario).</>;
+      ? <>Ningún recorrido que coincida con «{query}» opera ahora.</>
+      : <>Ningún recorrido{kind ? ` de ${kind}` : ''} opera ahora.</>;
   } else if (query) {
     text = <>Ningún recorrido{kind ? ` de ${kind}` : ''} coincide con «{query}».</>;
   } else {
@@ -596,10 +605,9 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           // Un solo sentido: «a Concepción», como junto a cualquier insignia; dos: sus puntas.
           destination={routeOneWayDestination(route) ?? undefined}
           name={routeOneWayDestination(route) ? undefined : shortName(route)}
-          wrapName
           livery={inLine ? [] : routeLiveryName(route)}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
-          detail={detail && <span className={cn('truncate', selected && 'text-foreground/70')}>{detail}</span>}
+          detail={detail && <span className={cn('min-w-0 text-balance', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
         />
       </button>
@@ -634,7 +642,6 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const detail = groupDetail(group);
-  const detailId = useId();
   return (
     <li className={ROW_ITEM}>
       <div className={ROW_ITEM}>
@@ -642,20 +649,24 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
           type="button"
           onClick={() => onToggleExpanded(group.key)}
           aria-expanded={expanded}
-          // Como lo escribe la prensa: "línea 14 Chiguayante Sur".
-          aria-label={`Línea ${group.number} ${group.name}, ${recorridos(total)}${visibleCount > 0 ? `, ${visibleCount} en el mapa` : ''}`}
-          // El aria-label tapa el contenido: las comunas que se ven van como descripción.
-          aria-describedby={detailId}
           // Al pasar el puntero, lo que no cabe: todas las comunas.
           title={group.communes.join(', ') || undefined}
           className={ROW_BUTTON}
         >
+          {/* El nombre es lo que se ve («Línea 14 Chiguayante Sur, Chiguayante ↔ Concepción, 3 recorridos»), así
+              quien maneja por voz lo nombra como lo lee (WCAG 2.5.3). «Línea» y lo dibujado, solo para el lector. */}
+          <span className="sr-only">Línea </span>
           <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
           <span className="min-w-0">
-            <span id={detailId} className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
+            <span className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
+              <span className="sr-only">, </span>
               {detail}
             </span>
-            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">{recorridos(total)}</span>
+            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">
+              <span className="sr-only">, </span>
+              {recorridos(total)}
+              {visibleCount > 0 && <span className="sr-only">, {visibleCount} en el mapa</span>}
+            </span>
           </span>
           {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos. */}
           <ChevronRight

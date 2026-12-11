@@ -183,7 +183,7 @@ export function CorridorDetailSheet({ chrome, corridorId, onFocus, traceError, o
           </ul>
         </section>
 
-        <AboutDataFold source={['Sin GTFS ni GPS', `cotejado el ${formatIsoDate(corridor.checked)}`]}>
+        <AboutDataFold source={['Sin horario publicado ni GPS', `cotejado el ${formatIsoDate(corridor.checked)}`]}>
           <p>
             Son buses privados, sin contrato con el Ministerio: no publican horario ni paraderos y no hay GPS. El trazado
             es aproximado: une la salida y la llegada por los caminos de OpenStreetMap (© sus colaboradores, ODbL).

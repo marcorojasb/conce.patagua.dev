@@ -31,15 +31,42 @@ export interface LineArrival {
   live: boolean;
   /** Con GPS, pero de un dato viejo: sin el verde (y sin «~», que es «sin GPS»). */
   stale?: boolean;
-  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32»). */
+  /** En vez de los minutos, la hora de salida de la cabecera («sale 14:32») o, con `byVisor`, la distancia. */
   label?: string;
+  /**
+   * Los minutos no son de la fuente: los estima el visor con el GPS de la
+   * micro y la velocidad medida («Minutos con el GPS», live-arrivals.ts). Son
+   * minutos en vivo, en verde como los de la fuente; sin minutos, `label` es
+   * su distancia por el recorrido.
+   */
+  byVisor?: boolean;
+  /**
+   * Los minutos de la fuente corregidos con lo que mide el recolector
+   * («Minutos de la app corregidos», live-arrivals.ts): se ven como los de la
+   * fuente; solo cambian el título y lo que se lee.
+   */
+  corrected?: boolean;
 }
 
-/** Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre. */
-function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>): ReactNode {
-  if (ends) return <span className="min-w-0 truncate font-normal text-muted-foreground">termina aquí</span>;
-  if (destination != null) return <ToDestination destination={destination} />;
-  if (name != null) return <span className="min-w-0 truncate">{name}</span>;
+/**
+ * Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre.
+ * `wrap`: pasa de renglón en vez de cortarse con «…» (el buscador, que en un
+ * teléfono de 320 px dejaba «Hualqui ↔ Merca…»).
+ */
+function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>, wrap = false): ReactNode {
+  const fit = wrap ? 'min-w-0 text-balance break-words' : 'min-w-0 truncate';
+  if (ends) return <span className={cn(fit, 'font-normal text-muted-foreground')}>termina aquí</span>;
+  if (destination != null)
+    return wrap ? (
+      <span className={fit}>
+        <span className="to-word">a</span>
+        {'\u00a0'}
+        {destination}
+      </span>
+    ) : (
+      <ToDestination destination={destination} />
+    );
+  if (name != null) return <span className={fit}>{name}</span>;
   return null;
 }
 
@@ -58,30 +85,62 @@ export function LineLabel({
   livery,
   size = 'md',
   className,
-}: LineIdentity & { size?: 'sm' | 'md'; className?: string }) {
+  wrap = false,
+}: LineIdentity & { size?: 'sm' | 'md'; className?: string; wrap?: boolean }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends })}
+      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends }, wrap)}
     </span>
   );
 }
 
+const BY_VISOR_TITLE = 'En vivo: la estima el visor con el GPS de la micro y la velocidad medida en la última hora';
+const CORRECTED_TITLE = 'En vivo: la hora de la app, corregida con lo que suele errar a esta hora, en esta línea y en este paradero';
+
 /**
- * Minutos de una llegada, alineados a la derecha. En vivo van en verde; sin
- * GPS, con «~» delante: la diferencia no queda solo en el color.
+ * Minutos de una llegada, alineados a la derecha. En vivo (con el GPS de la
+ * micro, los estime la fuente o el visor) van en verde; sin GPS, con «~»
+ * delante: la diferencia no queda solo en el color.
  */
-export function ArrivalTime({ minutes, live, stale, label, className }: LineArrival & { className?: string }) {
+export function ArrivalTime({ minutes, live, stale, label, byVisor, corrected, className }: LineArrival & { className?: string }) {
   const green = live && !stale && label == null;
   const estimate = !live && label == null;
+  const title =
+    label != null
+      ? byVisor
+        ? 'Distancia por el recorrido según su GPS: sin velocidad medida para estimar los minutos'
+        : 'Espera en la cabecera'
+      : live
+        ? stale
+          ? 'Con GPS, dato viejo'
+          : byVisor
+            ? BY_VISOR_TITLE
+            : corrected
+              ? CORRECTED_TITLE
+              : 'En vivo, con GPS'
+        : 'Estimada por la app, sin GPS';
   return (
     <span
       className={cn('shrink-0 text-right font-semibold tabular-nums', green ? 'text-live' : 'text-foreground', className)}
-      title={label != null ? 'Espera en la cabecera' : live ? (stale ? 'Con GPS, dato viejo' : 'En vivo, con GPS') : 'Estimada por la fuente, sin GPS'}
+      title={title}
     >
       {estimate && <span aria-hidden>~</span>}
       {/* Con un dato viejo no se sabe si llega o ya pasó: «debía llegar», no «llegando». */}
       {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
-      {label == null && <span className="sr-only">{live ? (stale ? ', dato viejo' : ', en vivo') : ', estimada sin GPS'}</span>}
+      {label == null && (
+        <span className="sr-only">
+          {live
+            ? stale
+              ? ', dato viejo'
+              : byVisor
+                ? ', en vivo, según su GPS'
+                : corrected
+                  ? ', en vivo, la de la app corregida'
+                  : ', en vivo'
+            : ', estimada sin GPS'}
+        </span>
+      )}
+      {label != null && byVisor && <span className="sr-only"> por el recorrido, según su GPS</span>}
     </span>
   );
 }
@@ -107,11 +166,6 @@ interface LineRowContentProps extends LineIdentity {
   timeNote?: ReactNode;
   /** A la derecha, si no es una hora: un estado o el chevron. */
   trailing?: ReactNode;
-  /**
-   * El nombre corto (o «a destino») en hasta dos renglones parejos en vez de
-   * cortado: en la barra de recorridos, donde el final es lo que distingue la fila.
-   */
-  wrapName?: boolean;
 }
 
 /**
@@ -120,19 +174,12 @@ interface LineRowContentProps extends LineIdentity {
  */
 export function LineRowContent(props: LineRowContentProps) {
   if (props.arrival != null || props.time != null) return <TimedLineRowContent {...props} />;
-  const { code, color, destination, name, ends, livery, detail, marks, trailing, wrapName } = props;
-  // wrapName: hasta dos renglones en vez de cortar con «…» (la barra, con insignias con nombre).
-  const wraps = wrapName && !ends && (name != null || destination != null);
-  const title = !wraps ? (
-    lineTitle({ destination, name, ends })
-  ) : destination != null ? (
-    <>
-      <span className="to-word">a</span>{'\u00a0'}
-      {destination}
-    </>
-  ) : (
-    name
-  );
+  const { code, color, destination, name, ends, livery, detail, marks, trailing } = props;
+  // El nombre o «a destino» pasa de renglón (hasta tres, parejos) en vez de
+  // cortarse con «…»: lo que distingue dos filas suele ser el final («Terminal
+  // Collao ↔ Michaihue» y «Terminal Collao ↔ Av. Michaihue»).
+  const wraps = !ends && (name != null || destination != null);
+  const title = lineTitle({ destination, name, ends }, wraps);
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
@@ -231,7 +278,7 @@ const TIMED_ROW = 'grid grid-cols-[max-content_minmax(0,1fr)_auto] gap-x-2';
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, wrapName, badgeSize, ...data } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, badgeSize, ...data } = props;
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
@@ -249,7 +296,6 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
         time={time}
         timeNote={timeNote}
         trailing={trailing}
-        wrapName={wrapName}
         badgeSize={badgeSize}
       />
     </ListRow>

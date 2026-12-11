@@ -406,8 +406,8 @@ export default function GtfsGranConcepcion() {
         <p>
           El GTFS dice qué debería pasar, no dónde va cada micro. Para eso, solo en el paradero abierto, el visor usa la
           fuente que consume la app de Transapp. <strong>No es oficial ni está documentada</strong>: puede cambiar, caerse
-          o responder vacía. Pasa por una intermediaria del visor que guarda cada paradero 25 s y no hace más de 30
-          consultas por minuto.
+          o responder vacía. Pasa por una intermediaria del visor que guarda cada paradero 25 s y que deja de consultarla
+          un rato solo si la fuente rechaza consultas.
         </p>
         <KeyValueList
           items={[
@@ -415,7 +415,10 @@ export default function GtfsGranConcepcion() {
             ['Líneas', 'La fuente nombra cada sentido por separado. 183 de los 188 sentidos de este GTFS tienen par. La 302 y la 304 no se siguen en vivo.'],
             ['Servicios de 2026 sin par en este GTFS', <>02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. La red de 2026 los corre y el programa del 28-feb-2025 no los trae con ese nombre (la 02L solo como la variante 02L-Y). Desde el 8-dic-2026 están en el visor, desde el GTFS de Transapp.</>],
             ['Ubicación de paraderos', 'Las coordenadas de la fuente coinciden con las oficiales: mediana de 3 m y 97% a menos de 20 m.'],
-            ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026).'],
+            ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026). Si su GPS la ve venir, sigue con los minutos del GPS hasta que pasa (9-dic-2026).'],
+            ['Micros que la fuente no trae', 'La lista de un paradero a veces deja fuera una micro que viene, aunque su GPS siga transmitiendo, en cualquier línea: en un día de toda la red, el 6 % de las veces que el GPS veía venir una micro, la fuente no la traía (9-dic-2026). El visor pide en cada consulta el GPS de todas las líneas del paradero y suma esas micros marcadas «no la anuncia la app».'],
+            ['Minutos de la fuente', 'Son optimistas cerca del paradero: en hora punta, en 8 paraderos, cuando la fuente decía «Llegando» la micro estaba a más de 2 min en el 53 % de los casos (9-dic-2026). Por eso los minutos de toda micro que el GPS de su línea ve venir los estima el visor, con ese GPS y la velocidad medida en la última hora en cada tramo, esté o no en la lista: con micros a 5–10 min, su error típico fue de 1,6 min, contra 3,0 de la fuente. Una micro que el GPS ya ve pasada sale de la lista. Los minutos de la fuente que quedan, de una micro con GPS sin la velocidad medida de su camino, van corregidos con lo que la fuente suele errar a esa hora, en esa línea y en ese paradero, medido cada día contra el paso real de cada micro (10-dic-2026); no los de una micro sin GPS ni la hora de salida de una que espera en la cabecera.'],
+            ['GPS que falta', 'La consulta del GPS de una línea también deja fuera, cada vez, a cerca del 17 % de las micros que siguen transmitiendo, y vuelven en la siguiente (9-dic-2026). El visor conserva la última posición de esa micro hasta 5 min, en el mapa y en el paradero.'],
             ['Comprobado', 'Respuestas reales del 24-nov-2026 en Concepción, Tomé, San Pedro de la Paz, Talcahuano y Coronel.'],
           ]}
         />

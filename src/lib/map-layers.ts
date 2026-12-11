@@ -1,6 +1,6 @@
 // Registro de las capas del mapa: una entrada por capa con su nombre, qué
-// muestra, de dónde sale el dato, su parámetro en la URL y su grupo en el
-// panel Capas. Lo leen la URL (view-state.ts), el panel Capas, la leyenda
+// muestra, su parámetro en la URL y su grupo en el panel Capas. De dónde sale
+// cada dato lo dice Fuentes de datos (data-sources-sheet.tsx), no cada fila. Lo leen la URL (view-state.ts), el panel Capas, la leyenda
 // (orden y títulos), el estado de carga (use-map-layer-statuses.ts) y las
 // herramientas que nombran capas (Exportar, Fondo de pantalla). El dibujo de
 // cada capa sigue en su componente (conce-map.tsx). Sin Leaflet ni datos
@@ -10,11 +10,10 @@
 // aquí y en un grupo, y su componente en conce-map.tsx.
 
 // Rutas relativas con extensión: view-state.ts lo importa y los smokes lo corren con Node.
-import type { LoadableLayer, MapLayerControlProps, MapLayersState } from '@/types/ui-contracts';
+import type { LoadableLayer, MapLayersState } from '@/types/ui-contracts';
 
 export type MapLayerKey = Exclude<keyof MapLayersState, 'coverageThreshold'>;
 export type MapLayerGroupId = 'transport' | 'street' | 'access' | 'places';
-export type LayerCounts = MapLayerControlProps['counts'];
 
 export interface MapLayerDef {
   key: MapLayerKey;
@@ -24,10 +23,8 @@ export interface MapLayerDef {
   onByDefault?: true;
   /** Nombre en el panel Capas (y nombre accesible de su interruptor). */
   label: string;
-  /** Qué muestra, en una línea. */
-  detail: string | ((counts: LayerCounts) => string);
-  /** De dónde sale el dato y cada cuánto se renueva, si no es fijo. */
-  source: string;
+  /** Qué muestra, en un renglón corto: sin la fuente ni cómo se calcula. */
+  detail: string;
   /** Título de su bloque en la leyenda, si no es el nombre. */
   legendTitle?: string;
   /** Baja su dato al prenderla: el panel muestra carga, error y Reintentar. */
@@ -42,44 +39,37 @@ export interface MapLayerGroup {
   layers: readonly MapLayerKey[];
 }
 
-const count = (n: number) => n.toLocaleString('es-CL');
-
 const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
   paraderos: {
     param: 'paraderos',
     label: 'Paraderos',
-    // Aparecen desde zoom 14 (paraderos-layer.tsx); el número no le dice nada a quien usa el mapa.
-    detail: (c) => `${count(c.paraderos)} con llegadas en vivo; se ven al acercar el mapa`,
-    source: 'GTFS de Transapp',
+    // Aparecen desde zoom 14 (paraderos-layer.tsx): es lo que hay que saber si no se ven.
+    detail: 'Se ven al acercar el mapa',
     onByDefault: true,
   },
   terminals: {
     param: 'terminales',
     label: 'Terminales',
-    detail: (c) => `${count(c.terminals)} terminales de buses y el aeropuerto`,
-    source: 'OpenStreetMap',
+    detail: 'Terminales de buses y aeropuerto',
   },
   corridors: {
     param: 'corredores',
     label: 'Corredores interurbanos',
-    detail: 'Buses privados a Florida y Yumbel, trazado aproximado',
-    source: 'wiki del visor y OpenStreetMap',
+    detail: 'Buses privados a Florida y Yumbel',
     load: 'corridors',
     loadingText: 'Cargando trazados…',
   },
   rural: {
     param: 'rurales',
     label: 'Buses rurales subsidiados',
-    detail: '7 servicios licitados, trazado aproximado',
-    source: 'licitaciones de la DTPR',
+    detail: 'Servicios licitados de la provincia',
     load: 'rural',
     loadingText: 'Cargando trazados…',
   },
   future: {
     param: 'futuros',
     label: 'Tramos futuros',
-    detail: 'Proyectos con respaldo oficial, aún sin construir',
-    source: 'fuentes en cada ficha',
+    detail: 'Proyectos aún sin construir',
     load: 'future',
     loadingText: 'Cargando trazados…',
   },
@@ -87,32 +77,27 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     param: 'velocidad',
     label: 'Velocidad de las micros',
     detail: 'Km/h por tramo en la última hora',
-    source: 'GPS, medición propia',
     load: 'speeds',
     loadingText: 'Cargando velocidades…',
   },
   traffic: {
     param: 'trafico',
     label: 'Tráfico',
-    // Desde el zoom TRAFFIC_MIN_MAP_ZOOM (traffic-tiles.ts), dicho sin el número.
-    detail: 'Calles más lentas que lo normal; se ven al acercar el mapa',
-    source: 'TomTom, cada 5 min',
-    legendTitle: 'Tráfico (TomTom)',
+    // El aviso de TomTom va en la atribución del mapa mientras la capa se ve (basemap-layer.tsx).
+    detail: 'Calles más lentas que lo normal',
   },
   airQuality: {
     param: 'aire',
     label: 'Calidad del aire',
     detail: 'PM2,5 por estación',
-    source: 'SINCA, cada hora',
-    legendTitle: 'Calidad del aire (PM2,5, µg/m³)',
+    legendTitle: 'Calidad del aire · PM2,5 en µg/m³',
     load: 'airQuality',
     loadingText: 'Cargando estaciones…',
   },
   coverage: {
     param: 'cobertura',
     label: 'Distancia al paradero',
-    detail: 'Caminando por calles y veredas, no en línea recta',
-    source: 'OpenStreetMap y GTFS',
+    detail: 'Caminando por calles y veredas',
     load: 'coverage',
     loadingText: 'Cargando grilla…',
   },
@@ -120,7 +105,6 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     param: 'recarga',
     label: 'Recarga BusApp',
     detail: 'Dónde comprar y cargar la tarjeta',
-    source: 'mibusapp.cl, cada noche',
     load: 'recharge',
     loadingText: 'Cargando puntos de recarga…',
   },
@@ -128,29 +112,25 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     param: 'ciclovias',
     label: 'Ciclovías',
     detail: 'Segregadas, ciclobandas y compartidas',
-    source: 'OpenStreetMap',
     load: 'cycleways',
     loadingText: 'Cargando trazados…',
   },
   health: {
     param: 'salud',
     label: 'Salud',
-    detail: 'Hospitales, urgencias (SAPU y SAR) y CESFAM',
-    source: 'Minsal',
+    detail: 'Hospitales, urgencias y CESFAM',
     load: 'health',
     loadingText: 'Cargando establecimientos…',
   },
   pois: {
     param: 'pois',
     label: 'Centros de atracción',
-    detail: (c) => `${count(c.pois)} hospitales, universidades y malls`,
-    source: 'OpenStreetMap',
+    detail: 'Hospitales, universidades y malls',
   },
   schools: {
     param: 'educacion',
     label: 'Educación',
-    detail: 'Colegios con su matrícula, jardines y universidades',
-    source: 'Mineduc y OpenStreetMap',
+    detail: 'Colegios, jardines y universidades',
     load: 'schools',
     loadingText: 'Cargando establecimientos…',
   },
@@ -158,7 +138,6 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     param: 'verdes',
     label: 'Áreas verdes',
     detail: 'Parques, plazas y reservas',
-    source: 'OpenStreetMap',
     load: 'greenspace',
     loadingText: 'Cargando polígonos…',
   },
@@ -185,10 +164,6 @@ export const MAP_LAYER_BY_KEY: Readonly<Record<MapLayerKey, MapLayerDef>> = Obje
 export const LOADABLE_LAYERS: readonly LoadableLayer[] = MAP_LAYERS.flatMap((layer) =>
   layer.load && layer.load !== 'airQuality' ? [layer.load] : [],
 );
-
-export function layerDetail(layer: MapLayerDef, counts: LayerCounts): string {
-  return typeof layer.detail === 'function' ? layer.detail(counts) : layer.detail;
-}
 
 /** Cuántas capas hay prendidas (el número del botón Capas). */
 export function enabledLayerCount(layers: MapLayersState): number {

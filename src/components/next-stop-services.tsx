@@ -15,7 +15,7 @@ import {
 } from '@/lib/stop-services';
 import { chileClock } from '@/lib/chile-time';
 import { routeLiveryName, routeRowText } from '@/lib/route-labels';
-import { SOON_MINUTES, stopScheduleList, type StopLineEntry } from '@/lib/stop-schedule-list';
+import { SOON_MINUTES, stopScheduleList, type StopDetourKind, type StopLineEntry } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
@@ -50,7 +50,8 @@ function formatWait(minutesUntil: number): string {
  * Próximas pasadas y últimas de hoy según el horario; las llegadas en vivo
  * van en su propia pestaña. Una sola lista con todas las líneas del paradero
  * (stop-schedule-list.ts): arriba lo de los próximos 30 min, después las que
- * hoy no pasan por un desvío y, plegado, el resto. Cada fila abre su línea.
+ * no pasan por aquí (un desvío de hoy o sus micros van por otra calle) y,
+ * plegado, el resto. Cada fila abre su línea.
  */
 export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRoute }: Props) {
   const ready = !windows.loading && !windows.error;
@@ -95,15 +96,12 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
     content = (
       <>
         {services.length === 0 && (
-          <Notice className="mb-2">
-            Sin próximas pasadas en el horario publicado para estos recorridos. Si una línea no
-            publica horario, el visor no inventa una hora.
-          </Notice>
+          <Notice className="mb-2">Sin próximas pasadas en el horario.</Notice>
         )}
         {/* Con desviadas arriba no se dice «nada»: el horario sí trae pasadas, pero esas líneas hoy no paran aquí. */}
         {services.length > 0 && list.soon.length === 0 && list.detoured.length === 0 && (
           <p className="mb-1 text-detalle leading-snug text-muted-foreground">
-            Nada en los próximos {SOON_MINUTES} min según el horario.
+            Sin pasadas en los próximos {SOON_MINUTES} min.
           </p>
         )}
         {list.soon.length > 0 && (
@@ -148,7 +146,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
         <SectionLabel
           aside={clock ? <span title="Hora de Chile">{clock}</span> : undefined}
         >
-          Próximas pasadas · horario
+          Próximas pasadas
         </SectionLabel>
 
         {content}
@@ -162,16 +160,28 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
 
 /**
  * Encabezado de las desviadas, dicho una vez para todas: «28 líneas desviadas
- * hoy: no pasan por aquí (aviso de desvío)». Si hay de las dos fuentes, cada
- * fila dice la suya.
+ * hoy por un aviso de desvío: no pasan por aquí». Si hay de más de un motivo,
+ * cada fila dice el suyo. Ir por otra calle no es de hoy: viene de días.
  */
-function detouredHeading(detoured: readonly StopLineEntry[]): string {
+export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
   const n = detoured.length;
-  const lines = n === 1 ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
   const kinds = new Set(detoured.map((entry) => entry.detour));
-  if (kinds.size > 1) return `${lines} por aquí.`;
-  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
+  if (kinds.has('bypass')) {
+    if (kinds.size > 1) return `${n} líneas no pasan por aquí.`;
+    return n === 1 ? '1 línea no pasa por aquí: va por otra calle.' : `${n} líneas no pasan por aquí: van por otra calle.`;
+  }
+  const lines = n === 1 ? '1 línea desviada hoy' : `${n} líneas desviadas hoy`;
+  const here = n === 1 ? 'no pasa por aquí.' : 'no pasan por aquí.';
+  if (kinds.size > 1) return `${lines}: ${here}`;
+  return `${lines} ${kinds.has('gps') ? 'según el GPS' : 'por un aviso de desvío'}: ${here}`;
 }
+
+/** Lo que dice una fila que no pasa si en el grupo hay de más de un motivo. */
+const DETOUR_DETAIL: Record<StopDetourKind, string> = {
+  notice: 'Por un aviso de desvío',
+  gps: 'Lo ve el GPS',
+  bypass: 'Va por otra calle',
+};
 
 /** «Más tarde: 12 líneas», o «Más tarde y sin horario: 14 líneas» si alguna no tiene pasada. */
 function laterLabel(later: readonly StopLineEntry[]): string {
@@ -189,7 +199,7 @@ function ScheduleLineRow({
 }: {
   entry: StopLineEntry;
   route: Route | undefined;
-  /** Hay desviadas por aviso y por GPS: cada fila dice la suya. */
+  /** Hay de más de un motivo (aviso, desvío del GPS, otra calle): cada fila dice el suyo. */
   mixedDetour: boolean;
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
 }) {
@@ -205,15 +215,16 @@ function ScheduleLineRow({
     onClick: () => onSelectRoute(entry.routeId, entry.directionId),
   };
   if (entry.detour) {
-    // El porqué va una vez en el encabezado del grupo; la fila, solo si hay de las dos fuentes.
+    // El porqué va una vez en el encabezado del grupo; la fila, solo si hay de más de un motivo.
     return (
       <LineRow
         {...identity}
-        detail={mixedDetour ? (entry.detour === 'notice' ? 'Por un aviso de desvío' : 'Lo ve el GPS') : undefined}
+        detail={mixedDetour ? DETOUR_DETAIL[entry.detour] : undefined}
         time={
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-detalle text-muted-foreground">
             <AlertTriangle aria-hidden className="size-3.5 text-stale" />
-            no pasa hoy
+            {/* Ir por otra calle no es de hoy: viene de días. */}
+            {entry.detour === 'bypass' ? 'no pasa' : 'no pasa hoy'}
           </span>
         }
         data-detoured={entry.detour}

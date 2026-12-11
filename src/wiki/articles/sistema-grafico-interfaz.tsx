@@ -7,6 +7,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { JourneyBar } from '@/components/journey-bar';
+import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { SheetActions } from '@/components/sheet-actions';
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
+import { ScaleRamp } from '@/components/ui/scale-ramp';
 import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -24,6 +27,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
+import { barScale, type JourneyBar as Bar } from '@/lib/journey-bar';
 import { POI_LABEL } from '@/components/map/pin-html';
 import { tooltipRows, type MapTooltipContent } from '@/components/map/tooltip-content';
 import { FUTURE_MODE_LABEL, type FutureProjectMode } from '@/data/future-projects';
@@ -44,7 +48,7 @@ import {
   type SeverityLevel,
 } from '@/lib/map-theme';
 import { blendOver, COLOR_VISION_LABEL, COLOR_VISIONS, colorDistance, minStepDistance, simulateColorVision } from '@/lib/color-vision';
-import { SPEED_LEVEL_LABEL } from '@/lib/bus-speeds';
+import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
@@ -74,6 +78,88 @@ function MapGlobe({ content }: { content: MapTooltipContent }) {
     ref.current?.replaceChildren(...tooltipRows(JSON.parse(key) as MapTooltipContent));
   }, [key]);
   return <div ref={ref} className="map-tooltip map-tooltip-sample" />;
+}
+
+/** Tres opciones de Talcahuano a la UdeC, como en el planificador (minutos de ejemplo). */
+const BAR_SAMPLES: { label: string; badges: [string, string][]; bar: Bar }[] = [
+  {
+    label: '54–64 min',
+    badges: [['80Z', '#0d7215']],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 4 },
+        { kind: 'wait', minutes: 1, leg: 0 },
+        { kind: 'ride', minutes: 39, leg: 0, color: '#0d7215' },
+        { kind: 'walk', minutes: 10 },
+      ],
+      minutes: 54,
+      slowExtra: 10,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '57–68 min',
+    badges: [
+      ['12B', '#0071ca'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 3 },
+        { kind: 'wait', minutes: 4, leg: 0 },
+        { kind: 'ride', minutes: 25, leg: 0, color: '#0071ca' },
+        { kind: 'walk', minutes: 1 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 15, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 57,
+      slowExtra: 11,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '66–70 min',
+    badges: [
+      ['L1', '#0284c7'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 12 },
+        { kind: 'wait', minutes: 9, leg: 0 },
+        { kind: 'ride', minutes: 27, leg: 0, color: '#0284c7' },
+        { kind: 'walk', minutes: 2 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 7, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 66,
+      slowExtra: 4,
+      unknownWait: false,
+    },
+  },
+];
+
+function JourneyBarSample() {
+  const scale = barScale(BAR_SAMPLES.map((sample) => sample.bar));
+  return (
+    <ul className="w-[22rem] max-w-full divide-y">
+      {BAR_SAMPLES.map((sample) => (
+        <li key={sample.label} className="space-y-1.5 py-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1">
+              {sample.badges.map(([code, color]) => (
+                <RouteBadge key={code} code={code} color={color} size="sm" />
+              ))}
+            </span>
+            <span className="text-cuerpo font-semibold tabular-nums">{sample.label}</span>
+          </span>
+          <JourneyBar bar={sample.bar} scale={scale} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Swatch({ hex, label, note }: { hex: string; label: string; note?: string }) {
@@ -334,6 +420,20 @@ function CheckboxSample() {
         </div>
       ))}
     </div>
+  );
+}
+
+function ScaleRampSample({ theme }: { theme: Theme }) {
+  // La misma regla de la leyenda de Velocidad: de la más lenta a la más rápida, con los km/h de cada corte.
+  const steps = [...SPEED_LEVELS]
+    .reverse()
+    .map((level) => ({ color: SEVERITY_COLOR[theme][level], name: SPEED_LEVEL_LABEL[level] }));
+  return (
+    <ScaleRamp
+      className="w-full max-w-[220px] text-[11px]"
+      steps={steps}
+      cuts={[null, ...[...SPEED_BREAKS].reverse().map(String), null]}
+    />
   );
 }
 
@@ -625,7 +725,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Punto de estado"
-            rule="Sí o no de un vistazo (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title."
+            rule="Sí o no de un vistazo en una fila de lista (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
           >
             <span className="flex items-center gap-1.5 text-[13px]">
               <StatusDot on label="Operando ahora" /> Operando ahora
@@ -658,7 +758,7 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />} aside="recién">
-              Llegadas en vivo · GPS
+              Llegadas en vivo
             </SectionLabel>
           </Specimen>
 
@@ -671,6 +771,14 @@ export default function SistemaGraficoInterfaz() {
               <LineRow code="62H" color="#1d4ed8" destination="Lirquén" detail="a 211 m · patente PRUE20" arrival={{ minutes: 1, live: true }} onClick={() => {}} />
               <LineRow code="30Q" color="#0d7215" destination="Higueras" detail={<StatusChip tone="estimate">estimado, sin GPS</StatusChip>} arrival={{ minutes: 6, live: false }} />
             </List>
+          </Specimen>
+
+          <Specimen
+            name="Barra de tiempo"
+            rule="Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos. Cada trecho es una pieza de 8 px de alto con las puntas redondas, separada de la siguiente por 2 px: a pie son puntos, la espera va en gris y cada micro o tren en el color de su insignia. Al final, una línea delgada con tope llega hasta donde termina el viaje un día lento (desde 2 min, como el rango del total). Todas las barras de una lista van en la misma escala: la más larga, con su día lento, ocupa el ancho. Una espera que no se sabe no se dibuja, y una opción sin minutos del GPS no lleva barra. Es solo para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee. El paso a paso de la opción abierta repite los mismos trazos de arriba abajo, con lo que dura cada trecho en una columna a la derecha y el total debajo, y el mapa dibuja el viaje con ellos."
+            className="block"
+          >
+            <JourneyBarSample />
           </Specimen>
 
           <Specimen
@@ -741,6 +849,28 @@ export default function SistemaGraficoInterfaz() {
               <Kbd>K</Kbd>
               <span className="ml-1 text-muted-foreground">Buscar recorrido o paradero</span>
             </span>
+          </Specimen>
+
+          <Specimen
+            name="Regla de escala"
+            rule="Una escala de datos en la leyenda del mapa (velocidad, tráfico, distancia al paradero): un paso de color por nivel, en el orden del eje, y debajo los cortes entre un paso y el siguiente. Reemplaza a una fila por nivel. Los colores salen de la escala de severidad, nunca de otra."
+          >
+            <ScaleRampSample theme={theme} />
+          </Specimen>
+
+          <Specimen
+            name="Tira del día"
+            rule="La jornada de un sentido en los Horarios de una línea, de las 04:00 a las 02:00 y a la misma escala en todos los sentidos: una barra de la primera a la última salida si pasa a intervalo fijo, una marca por salida si las salidas están publicadas una a una, y una raya en la hora de ahora. En el color de la línea. No lleva números: los dice la fila."
+          >
+            <div className="w-full max-w-xs">
+              <ServiceDayStrip color="#0f766e" spans={[[6 * 60, 22 * 60]]} nowMinutes={8 * 60 + 30} />
+              <ServiceDayStrip
+                color="#0f766e"
+                departures={[380, 416, 450, 480, 510, 555, 600, 700, 820, 905, 960, 1000, 1040, 1075, 1110, 1150, 1200, 1260, 1312]}
+                nowMinutes={8 * 60 + 30}
+              />
+              <ServiceDayAxis />
+            </div>
           </Specimen>
         </div>
 
@@ -832,11 +962,26 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
         <p>
           A la derecha del mapa, dos bloques de botones de 40 px. Arriba, lo del mapa: pantalla completa, Capas y
-          «Cómo usar el mapa». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
+          «Cómo empezar». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
           tarjeta BusApp; las de nicho (Operadores, Calidad de datos, Descargar datos y Fondo de pantalla) van en el
           menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
           «Más herramientas») encendido.
         </p>
+        <h3 className="pt-2 text-[14px] font-semibold">Anchos de pantalla</h3>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Teléfono chico (bajo 360 px; se prueba en 320): las insignias van solo con el código, la cabecera deja
+            menos aire para que el nombre del sitio quepa entero y todo título largo pasa de renglón. Nada se corta
+            con «…».
+          </li>
+          <li>Teléfono (bajo 768 px): la barra se abre encima del mapa y las fichas son una hoja que sube desde abajo.</li>
+          <li>
+            Tableta (768 a 1023 px): la barra va acoplada, pero al abrir una ficha se pliega y vuelve sola al
+            cerrarla. Juntas dejaban una tira de mapa. Abierta a mano sobre una ficha, se queda hasta que se abre
+            otra.
+          </li>
+          <li>Computador (desde 1024 px): barra y ficha a la vez; la leyenda parte abierta.</li>
+        </ul>
       </Section>
 
       <RowsSection />
@@ -891,6 +1036,18 @@ export default function SistemaGraficoInterfaz() {
             items={(Object.keys(future) as FutureProjectMode[]).map((k) => [FUTURE_MODE_LABEL[k], future[k]])}
           />
         </div>
+        <h3 className="pt-2 text-[14px] font-semibold">El viaje abierto del planificador</h3>
+        <p>
+          Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre
+          los recorridos y bajo las micros y los pines. Cada micro o tren va en su color y con borde, solo entre donde
+          se sube y donde se baja. Lo que se camina va punteado en el color del texto y en línea recta entre sus
+          puntas: los metros por calles los dice el paso a paso, y A y B no salen a ningún servicio para trazarlo. Si
+          se aprieta «Trazar la caminata por calles» en el pase, el mismo punteado sigue las calles y el mapa se acerca
+          al trecho más largo; tocar un «Camina …» del pase lleva el mapa a ese trecho.
+          Donde se sube y se baja hay un punto en el color de la línea, y donde se cambia, un anillo en el color del
+          texto. El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la
+          opción.
+        </p>
       </Section>
 
       <Section title="Escalas de datos">
@@ -998,9 +1155,11 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">TRAFFIC_SEVERITY</code>; no escribe colores propios.
           </li>
           <li>
-            La cobertura sale de <code className="font-mono">coverageBin(distancia)</code> y se pinta a{' '}
-            <code className="font-mono">COVERAGE_OPACITY</code>; la muestra de su leyenda es{' '}
-            <code className="font-mono">blendOver</code> sobre la tierra del tema.
+            La cobertura usa los cortes de <code className="font-mono">COVERAGE_BINS</code> y se pinta a{' '}
+            <code className="font-mono">COVERAGE_OPACITY</code>. La distancia se interpola entre los centros de celda y
+            de ahí salen las curvas de cada corte (<code className="font-mono">coverage-bands.ts</code>): zonas de
+            borde nítido, no cuadros, pintadas dentro del mapa base, bajo el agua, las calles y los rótulos. Su color
+            en el mapa y en la leyenda es <code className="font-mono">blendOver</code> sobre la tierra del tema.
           </li>
           <li>
             Las pruebas están en <code className="font-mono">map-theme.test.ts</code>, con la simulación de{' '}
