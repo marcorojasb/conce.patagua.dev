@@ -40,6 +40,12 @@ export interface LineArrival {
    * su distancia por el recorrido.
    */
   byVisor?: boolean;
+  /**
+   * Los minutos de la fuente corregidos con lo que mide el recolector
+   * («Minutos de la app corregidos», live-arrivals.ts): se ven como los de la
+   * fuente; solo cambian el título y lo que se lee.
+   */
+  corrected?: boolean;
 }
 
 /**
@@ -89,13 +95,14 @@ export function LineLabel({
 }
 
 const BY_VISOR_TITLE = 'En vivo: la estima el visor con el GPS de la micro y la velocidad medida en la última hora';
+const CORRECTED_TITLE = 'En vivo: la hora de la app, corregida con lo que suele errar a esta hora, en esta línea y en este paradero';
 
 /**
  * Minutos de una llegada, alineados a la derecha. En vivo (con el GPS de la
  * micro, los estime la fuente o el visor) van en verde; sin GPS, con «~»
  * delante: la diferencia no queda solo en el color.
  */
-export function ArrivalTime({ minutes, live, stale, label, byVisor, className }: LineArrival & { className?: string }) {
+export function ArrivalTime({ minutes, live, stale, label, byVisor, corrected, className }: LineArrival & { className?: string }) {
   const green = live && !stale && label == null;
   const estimate = !live && label == null;
   const title =
@@ -108,7 +115,9 @@ export function ArrivalTime({ minutes, live, stale, label, byVisor, className }:
           ? 'Con GPS, dato viejo'
           : byVisor
             ? BY_VISOR_TITLE
-            : 'En vivo, con GPS'
+            : corrected
+              ? CORRECTED_TITLE
+              : 'En vivo, con GPS'
         : 'Estimada por la app, sin GPS';
   return (
     <span
@@ -120,7 +129,15 @@ export function ArrivalTime({ minutes, live, stale, label, byVisor, className }:
       {label ?? (minutes <= 0 ? (stale ? 'debía llegar' : 'llegando') : `${minutes} min`)}
       {label == null && (
         <span className="sr-only">
-          {live ? (stale ? ', dato viejo' : byVisor ? ', en vivo, según su GPS' : ', en vivo') : ', estimada sin GPS'}
+          {live
+            ? stale
+              ? ', dato viejo'
+              : byVisor
+                ? ', en vivo, según su GPS'
+                : corrected
+                  ? ', en vivo, la de la app corregida'
+                  : ', en vivo'
+            : ', estimada sin GPS'}
         </span>
       )}
       {label != null && byVisor && <span className="sr-only"> por el recorrido, según su GPS</span>}
