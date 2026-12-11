@@ -27,6 +27,7 @@ const SEE_ALSO: Array<[string, string[]]> = [
   ['sistema-grafico-piezas', ['editor-de-avisos']],
   ['sobre-este-wiki', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor']],
   ['privacidad', ['sobre-este-wiki', 'openstreetmap-fuente-visor', 'buspay']],
+  ['contacto', ['privacidad', 'sobre-este-wiki', 'openstreetmap-fuente-visor', 'sistema-grafico']],
   ['como-calcula-el-planificador', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor', 'biotren', 'buspay', 'privacidad']],
 ];
 

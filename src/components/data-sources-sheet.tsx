@@ -11,6 +11,7 @@ import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directo
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { NETWORK_COPY_DATE, NETWORK_SINCE } from '@/data/bus-feeds';
 import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
@@ -242,7 +243,11 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       <section aria-label="Reportar un error" data-report-errors>
         <SectionLabel>Reportar un error</SectionLabel>
         <p className="text-cuerpo leading-snug text-muted-foreground">
-          Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
+          Un error del visor o del wiki, a{' '}
+          <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
+            {CONTACT_EMAIL}
+          </a>
+          . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
           Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
           <a
             className="underline underline-offset-2 hover:text-foreground"
@@ -258,6 +263,7 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       </section>
 
       <div className="text-nota text-muted-foreground">
+        Código MIT y textos CC BY 4.0 ·{' '}
         <a
           className="underline underline-offset-2 hover:text-foreground"
           href="https://github.com/marcorojasb/conce.patagua.dev"

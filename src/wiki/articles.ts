@@ -259,7 +259,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué es este wiki, qué no es y cómo contribuir. Incluye el glosario de siglas que se repiten en los artículos.',
     section: 'metodologia',
-    updated: '2026-12-04',
+    updated: '2026-12-11',
     Component: lazy(() => import('./articles/sobre-este-wiki')),
   },
   {
@@ -268,8 +268,18 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
     section: 'metodologia',
-    updated: '2026-12-09',
+    updated: '2026-12-11',
     Component: lazy(() => import('./articles/privacidad')),
+  },
+  {
+    slug: 'contacto',
+    title: 'Contacto y licencia',
+    summary:
+      'A quién escribir por un error o una pregunta, qué se corrige dónde (el visor, la DTPR u OpenStreetMap) y bajo qué licencia se pueden reusar el código, los textos y los datos.',
+    section: 'metodologia',
+    updated: '2026-12-11',
+    keywords: ['correo', 'email', 'reportar', 'error', 'mit', 'cc by', 'código abierto', 'reusar'],
+    Component: lazy(() => import('./articles/contacto')),
   },
   {
     slug: 'editor-de-avisos',

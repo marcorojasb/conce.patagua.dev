@@ -1,6 +1,7 @@
 {
   "name": "conce-transporte",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "description": "Visor de transporte público de Concepción, Chile",
