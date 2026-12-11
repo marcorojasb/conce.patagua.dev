@@ -8,8 +8,10 @@
 // enlace, como cualquier punto A/B.
 //
 // Se pide con watchPosition (alta precisión) y se deja de pedir con la pestaña
-// oculta, para no gastar batería; al volver se pide de nuevo. Un timeout con
-// una posición ya conocida no es error: se sigue mostrando la última.
+// oculta, para no gastar batería; al volver se pide de nuevo. Un timeout o una
+// falta de señal pasajera con una posición ya conocida no es error (un túnel,
+// un edificio): se sigue mostrando la última y se siguen pidiendo, porque el
+// navegador sigue mandando posiciones después de esos errores.
 
 export type MyLocationStatus = 'off' | 'locating' | 'on' | 'error';
 export type MyLocationError = 'denied' | 'unavailable' | 'timeout' | 'unsupported';
@@ -84,7 +86,7 @@ function onPosition(position: GeolocationPosition): void {
 
 function onPositionError(error: GeolocationPositionError): void {
   if (state.status === 'off') return;
-  if (error.code === error.TIMEOUT && state.fix) return;
+  if ((error.code === error.TIMEOUT || error.code === error.POSITION_UNAVAILABLE) && state.fix) return;
   const code: MyLocationError =
     error.code === error.PERMISSION_DENIED ? 'denied' : error.code === error.TIMEOUT ? 'timeout' : 'unavailable';
   clearWatch();

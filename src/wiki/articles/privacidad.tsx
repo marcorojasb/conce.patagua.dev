@@ -102,8 +102,9 @@ export default function Privacidad() {
           </li>
         </ul>
         <p>
-          Tu ubicación se usa en el navegador para Cerca de ti y para elegir un punto en el planificador. No se guarda ni se
-          envía al servidor del visor. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
+          Tu ubicación se usa en el navegador para Cerca de ti, para elegir un punto en el planificador y para avisarte antes de
+          bajar de la micro. No se guarda ni se envía al servidor del visor. El aviso antes de bajar (la micro, dónde te bajas
+          y tu ubicación) vive solo en la memoria de la pestaña y se pierde al recargarla. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
           página (por ejemplo <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien
           reciba ese enlace lo verá.
         </p>

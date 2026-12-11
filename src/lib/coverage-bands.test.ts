@@ -171,7 +171,8 @@ describe('coverageBands', () => {
     expect(result.value).toEqual(coverageBands(cells, STEP, CUTS));
   });
 
-  it('con la grilla del visor: cada celda en su paso y un trazado liviano', () => {
+  // Traza la grilla entera: ~5 s en una máquina lenta, justo el tope por omisión.
+  it('con la grilla del visor: cada celda en su paso y un trazado liviano', { timeout: 30_000 }, () => {
     const bands = coverageBands(COVERAGE_CELLS, STEP, CUTS);
     let wrong = 0;
     for (let i = 0; i < COVERAGE_CELLS.length; i += 7) {

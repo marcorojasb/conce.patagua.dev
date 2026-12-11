@@ -165,9 +165,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'plano-red-gran-concepcion',
     title: 'Plano esquemático de la red',
     summary:
-      'La red del Gran Concepción en una hoja: Biotrén, los corredores con más micros urbanas e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS. Para ver en línea o descargar en PDF, PNG y SVG.',
+      'La red del Gran Concepción en una hoja: Biotrén, los corredores con más micros urbanas e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS, y otro sobre la ciudad, por las calles que recorren. Para ver en línea o descargar en PDF, PNG y SVG.',
     section: 'urbanos',
-    updated: '2026-12-07',
+    updated: '2026-12-11',
     Component: lazy(() => import('./articles/plano-red-gran-concepcion')),
     wide: true,
   },
@@ -222,7 +222,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'De dónde salen las opciones, los minutos, la caminata y el pasaje del planificador de viajes, qué mira en vivo con «Ahora» y lo que todavía no sabe.',
     section: 'fuentes',
-    updated: '2026-12-10',
+    updated: '2026-12-11',
     keywords: ['planificador', 'cómo llegar', 'viaje', 'combinación', 'transbordo', 'tiempo de viaje', 'gps', 'raptor'],
     Component: lazy(() => import('./articles/como-calcula-el-planificador')),
   },

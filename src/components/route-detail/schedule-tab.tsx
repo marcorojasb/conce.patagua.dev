@@ -87,6 +87,7 @@ export function ScheduleTab({
           route={route}
           directions={windowDirections}
           today={programDayOf(route, clock.day, schedule.holidayToday)}
+          nowMinutes={clock.minutes}
           holidayToday={schedule.holidayToday}
         />
         <AboutData route={route} schedule={schedule} now={now} />
@@ -316,25 +317,29 @@ function ServiceWindowsByDay({
   route,
   directions,
   today,
+  nowMinutes,
   holidayToday,
 }: {
   route: Route;
   directions: DirectionView[];
   /** Día del programa de hoy: en festivo, el domingo (`programDayOf`). */
   today: number;
+  nowMinutes: number;
   holidayToday: boolean;
 }) {
   const todayGroup = groupOfDay(today);
   return (
     <section aria-label="Horario de servicio">
       <SectionLabel>Horario de servicio</SectionLabel>
-      <ul className="-mt-1 divide-y">
+      {/* Una sola grilla para todos los sentidos: el día, sus horas y la tira, a la misma escala en cada fila. */}
+      <ul className="-mt-1 grid grid-cols-[auto_auto_1fr] gap-x-3 divide-y">
         {directions.map((direction) => (
-          <li key={direction.key} className="py-2">
-            <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-detalle tabular-nums">
+          <li key={direction.key} className="col-span-3 grid grid-cols-subgrid py-2">
+            <DirectionSign route={route} direction={direction} className="col-span-3 text-cuerpo font-medium leading-tight" />
+            <dl className="col-span-3 mt-1 grid grid-cols-subgrid items-center gap-y-0.5 text-detalle tabular-nums">
               {DAY_GROUPS.map((group) => {
-                const windows = formatWindows(direction.serviceWindows![representativeDay(group.id, today)]);
+                const spans = mergeWindows(direction.serviceWindows![representativeDay(group.id, today)]);
+                const windows = formatWindows(spans);
                 return (
                   <Fragment key={group.id}>
                     <dt className={group.id === todayGroup ? 'font-medium text-foreground' : 'text-muted-foreground'}>
@@ -344,12 +349,23 @@ function ServiceWindowsByDay({
                       )}
                     </dt>
                     <dd className={windows ? 'text-foreground' : 'text-muted-foreground'}>{windows ?? 'sin servicio'}</dd>
+                    <dd>
+                      <ServiceDayStrip
+                        color={route.color}
+                        spans={spans}
+                        nowMinutes={group.id === todayGroup ? nowMinutes : null}
+                        className="mt-0"
+                      />
+                    </dd>
                   </Fragment>
                 );
               })}
             </dl>
           </li>
         ))}
+        <li aria-hidden className="col-start-3 border-t-0">
+          <ServiceDayAxis />
+        </li>
       </ul>
     </section>
   );

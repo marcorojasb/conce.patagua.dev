@@ -106,11 +106,12 @@ export class DirectionTrack {
     return (lat - this.lat0) * M_PER_DEG_LAT;
   }
 
-  /** El punto más cercano de cada tramo del trazado que termina después de `from`, en orden. */
-  private candidates(x: number, y: number, from: number): Array<{ along: number; d: number; i: number }> {
+  /** El punto más cercano de cada tramo del trazado entre `from` y `to` metros, en orden. */
+  private candidates(x: number, y: number, from: number, to = Number.POSITIVE_INFINITY): Array<{ along: number; d: number; i: number }> {
     const out: Array<{ along: number; d: number; i: number }> = [];
     for (let i = 0; i + 1 < this.xs.length; i++) {
       if (this.cum[i + 1] < from) continue;
+      if (this.cum[i] > to) break;
       const ax = this.xs[i];
       const ay = this.ys[i];
       const dx = this.xs[i + 1] - ax;
@@ -119,7 +120,7 @@ export class DirectionTrack {
       let t = len2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0;
       t = Math.max(0, Math.min(1, t));
       const along = this.cum[i] + t * (this.cum[i + 1] - this.cum[i]);
-      if (along < from) continue;
+      if (along < from || along > to) continue;
       out.push({ along, d: Math.hypot(x - (ax + t * dx), y - (ay + t * dy)), i });
     }
     return out;
@@ -129,11 +130,17 @@ export class DirectionTrack {
    * Dónde queda un punto sobre el trazado: metros desde el inicio y distancia
    * al trazado. Con rumbo, se prefiere el pedazo que va en ese sentido (un
    * recorrido que pasa dos veces por la misma calle). `aligned` es false si
-   * ningún pedazo cercano va en ese sentido.
+   * ningún pedazo cercano va en ese sentido. Con `within`, solo entre esos
+   * metros del trazado.
    */
-  project(lat: number, lng: number, bearing: number | null = null): { along: number; offset: number; aligned: boolean } | null {
+  project(
+    lat: number,
+    lng: number,
+    bearing: number | null = null,
+    within: { from: number; to: number } | null = null,
+  ): { along: number; offset: number; aligned: boolean } | null {
     let best: { along: number; offset: number; aligned: boolean; score: number } | null = null;
-    for (const c of this.candidates(this.toX(lng), this.toY(lat), 0)) {
+    for (const c of this.candidates(this.toX(lng), this.toY(lat), within?.from ?? 0, within?.to)) {
       let aligned = true;
       if (bearing != null) {
         const heading = Math.atan2(this.xs[c.i + 1] - this.xs[c.i], this.ys[c.i + 1] - this.ys[c.i]) / DEG;

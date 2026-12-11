@@ -14,6 +14,8 @@ import { ACCESS_MAX_M, MAX_JOURNEYS, MAX_RIDES, TRANSFER_MAX_M } from '@/lib/jou
 import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
 import { DEFAULT_WALK_FACTOR } from '@/lib/street-walk';
+import { RIDE_ALERT } from '@/lib/ride-alert';
+import { RIDE } from '@/lib/ride-progress';
 import { TODAY_FACTOR_MAX, TODAY_FACTOR_MIN, TODAY_MAX_AGE_MS, TODAY_MIN_BUSES } from '@/lib/today-traffic';
 import { MAX_SCHEDULE_WAIT_MIN, MIN_MEASURED_SHARE, UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
 import { APP_ERROR_MIN_ANNOUNCEMENTS } from '@/realtime/app-error';
@@ -81,5 +83,13 @@ describe('artículo «Cómo calcula el planificador»', () => {
   it('dice el pasaje urbano de fares.ts', () => {
     const { adult, student, senior } = URBAN_FARES;
     expect(text).toContain(`$${adult.amount} adulto, $${student.amount} estudiante con TNE, $${senior.amount} persona mayor`);
+  });
+
+  it('dice cuándo avisa antes de bajar como el aviso', () => {
+    expect(text).toContain(`queda a ${RIDE.warnM} m o menos por el recorrido`);
+    expect(text).toContain(`A ${RIDE.arrivedM} m de la parada dice que llegaste`);
+    expect(text).toContain(`menos precisa que ${RIDE.maxAccuracyM} m`);
+    expect(text).toContain(`a más de ${RIDE.maxOffsetM} m del recorrido`);
+    expect(text).toContain(`Se apaga solo a las ${RIDE_ALERT.maxMs / 3_600_000} horas`);
   });
 });
