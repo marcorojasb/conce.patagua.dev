@@ -186,6 +186,8 @@ export interface SimulatedVehicle {
   startMin: number;
   sourceKind: SimulationSourceKind;
   confidence: SimulationConfidence;
+  /** Sale al intervalo que midió el GPS (src/lib/measured-departures.ts), no al del programa. */
+  measured?: boolean;
   sourceLabel?: string;
   sourceUrl?: string;
   note?: string;

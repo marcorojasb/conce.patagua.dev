@@ -67,10 +67,10 @@ function buildSources(): Source[] {
       license: 'Fuente no oficial · sin licencia de datos publicada',
     },
     {
-      title: 'Micros estimadas · según el programa',
+      title: 'Micros estimadas · según la frecuencia medida o el programa',
       detail:
-        `Con las micros del mapa en «Horario», el visor estima dónde iría cada micro o tren según el programa: en las micros, el horario de servicio de Transapp con la frecuencia de la DTPR (las líneas sin frecuencia no aparecen), y en el Biotrén, el itinerario de EFE. Atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas. Donde se conoce la flota oficial (201, Tomé, 11, 63 y 80) no se dibujan más micros que buses, y la 201 va con la lista de venta del operador. Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde, y nunca se dibujan juntas.`,
-      license: 'A partir de Transapp, la DTPR, EFE y la lista de la 201',
+        `Con las micros del mapa en «Horario», el visor estima dónde iría cada micro o tren. En las micros, donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo en cada hora, con la duración del viaje del programa, y su globo dice «Estimada con la frecuencia medida»; donde no hay medición, salen con la frecuencia del programa de la DTPR dentro del horario de servicio de Transapp (las líneas sin programa no aparecen). En el Biotrén, el itinerario de EFE, y la 201 va con la lista de venta del operador. Atrasos, cancelaciones y desvíos no se ven. Con el programa puede haber otra cantidad de micros en la calle, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} inscritas. Donde se conoce la flota oficial (201, Tomé, 11, 63 y 80) no se dibujan más micros que buses. Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde, y nunca se dibujan juntas.`,
+      license: 'A partir de Transapp, la DTPR, EFE, la lista de la 201 y la medición propia',
     },
     {
       title: 'EFE · itinerarios del Biotrén',

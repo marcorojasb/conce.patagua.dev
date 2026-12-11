@@ -35,7 +35,7 @@ function scheduleMeta(
 ): ScheduleMeta {
   let cache = metaByLabels.get(labels);
   if (!cache) metaByLabels.set(labels, (cache = new Map()));
-  const key = `${vehicle.scheduleId}|${vehicle.routeId}`;
+  const key = `${vehicle.scheduleId}|${vehicle.routeId}|${vehicle.measured ? 1 : 0}`;
   let meta = cache.get(key);
   if (!meta) {
     const route = routesById.get(vehicle.routeId);
@@ -45,7 +45,7 @@ function scheduleMeta(
       code,
       color: route?.color ?? FALLBACK_COLOR,
       directionId: scheduleDirectionId(vehicle.scheduleId),
-      tooltip: estimateTooltip(label?.destination ?? null),
+      tooltip: estimateTooltip(label?.destination ?? null, vehicle.measured === true),
     };
     cache.set(key, meta);
   }
