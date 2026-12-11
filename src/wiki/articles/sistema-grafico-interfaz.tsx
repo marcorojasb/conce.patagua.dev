@@ -860,7 +860,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Tira del día"
-            rule="La jornada de un sentido en los Horarios de una línea, de las 04:00 a las 02:00 y a la misma escala en todos los sentidos: una barra de la primera a la última salida si pasa a intervalo fijo, una marca por salida si las salidas están publicadas una a una, y una raya en la hora de ahora. En el color de la línea. No lleva números: los dice la fila."
+            rule="La jornada de un sentido en los Horarios de una línea, de las 04:00 a las 02:00 y a la misma escala en todos los sentidos: una barra de la primera a la última salida si pasa a intervalo fijo, una marca por salida si las salidas están publicadas una a una, y una raya en la hora de ahora. En una línea sin frecuencia, una tira por tipo de día junto a sus horas. En el color de la línea. No lleva números: los dice la fila."
           >
             <div className="w-full max-w-xs">
               <ServiceDayStrip color="#0f766e" spans={[[6 * 60, 22 * 60]]} nowMinutes={8 * 60 + 30} />
