@@ -1,9 +1,10 @@
 // Buscador ⌘K: recorridos (también por la variante de un sentido, "30E"),
-// lugares (centros de atracción y terminales), paraderos y artículos del wiki. Se carga recién la primera vez que se abre
+// lugares (centros de atracción y terminales), paraderos y artículos del wiki;
+// sin escribir nada, los favoritos y los recientes. Se carga recién la primera vez que se abre
 // (cmdk y el diálogo de Radix no van en el chunk inicial del visor); después
 // queda montado y conserva lo escrito.
 
-import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type RefObject } from 'react';
 import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -22,6 +23,7 @@ import {
 import { findRoute, ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
 import { useFavorites } from '@/components/favorite-button';
 import { findStop } from '@/lib/stop-index';
+import { getRecents, subscribeRecents } from '@/lib/recent-items';
 import {
   directionCode,
   fold,
@@ -96,6 +98,8 @@ const ROUTE_ITEM = 'col-span-full grid grid-cols-subgrid';
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;
 const MAX_PLACES = 5;
+
+type RecentRow = { kind: 'route'; route: Route } | { kind: 'stop'; stop: StopWithRoutes };
 
 interface Place {
   kind: 'poi' | 'terminal';
@@ -223,6 +227,22 @@ export default function CommandPalette({
     const stops = favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
     return { routes, stops };
   }, [q, favorites, routesVersion]);
+  // Después, lo abierto hace poco en esta pestaña (solo en memoria), sin repetir un favorito.
+  const recents = useSyncExternalStore(subscribeRecents, getRecents, getRecents);
+  const recentItems = useMemo((): RecentRow[] => {
+    void routesVersion;
+    if (q) return [];
+    const favoriteRoutes = new Set(favoriteItems.routes.map((r) => r.id));
+    const favoriteStops = new Set(favoriteItems.stops.map((s) => s.id));
+    return recents.flatMap((item): RecentRow[] => {
+      if (item.kind === 'route') {
+        const route = ROUTES_BY_ID.get(item.id);
+        return route && !favoriteRoutes.has(route.id) ? [{ kind: 'route', route }] : [];
+      }
+      const stop = findStop(item.id);
+      return stop && !favoriteStops.has(stop.id) ? [{ kind: 'stop', stop }] : [];
+    });
+  }, [q, recents, favoriteItems, routesVersion]);
   const toolMatches = useMemo(() => (q.length >= MAX_TOOL_QUERY ? searchStops(TOOLS, query) : []), [q, query]);
   const wikiMatches = useMemo(
     () =>
@@ -319,6 +339,45 @@ export default function CommandPalette({
                 <StopRowContent name={s.name} code={stopCode(s.id)} kind={stopKind(s)} lines={stopLines(s)} />
               </CommandItem>
             ))}
+          </CommandGroup>
+        )}
+        {recentItems.length > 0 && (
+          <CommandGroup heading="Recientes" className={ROUTE_GROUP} data-palette-recents>
+            {recentItems.map((item) =>
+              item.kind === 'route' ? (
+                <CommandItem
+                  key={`recent-${item.route.id}`}
+                  value={`recent-route-${item.route.id}`}
+                  className={ROUTE_ITEM}
+                  onSelect={() => {
+                    pick();
+                    onSelectRoute(item.route.id);
+                  }}
+                >
+                  <LineLabel
+                    code={routePillCode(item.route)}
+                    color={item.route.color}
+                    {...routeRowText(item.route)}
+                    livery={routeLiveryName(item.route)}
+                    wrap
+                    className="contents"
+                  />
+                  <RouteKind route={item.route} />
+                </CommandItem>
+              ) : (
+                <CommandItem
+                  key={`recent-${item.stop.id}`}
+                  value={`recent-stop-${item.stop.id}`}
+                  onSelect={() => {
+                    pick();
+                    onSelectStop(item.stop.id);
+                  }}
+                  className="col-span-full items-start"
+                >
+                  <StopRowContent name={item.stop.name} code={stopCode(item.stop.id)} kind={stopKind(item.stop)} lines={stopLines(item.stop)} />
+                </CommandItem>
+              ),
+            )}
           </CommandGroup>
         )}
         {toolMatches.length > 0 && (

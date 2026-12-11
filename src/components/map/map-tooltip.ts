@@ -76,6 +76,8 @@ interface TooltipState {
   pressed: boolean;
   /** Lo que llegó para mostrar mientras el dedo estaba apoyado. */
   pending: MapTooltipContent | null;
+  /** El zoom se está animando: lo dibujado no está donde Leaflet lo busca. */
+  zooming: boolean;
 }
 
 const states = new WeakMap<L.Map, TooltipState>();
@@ -106,6 +108,7 @@ function stateFor(map: L.Map): TooltipState {
     onClose: null,
     pressed: false,
     pending: null,
+    zooming: false,
   };
   map.getContainer().addEventListener(
     'pointerdown',
@@ -125,8 +128,18 @@ function stateFor(map: L.Map): TooltipState {
     },
     true,
   );
+  // Mientras el zoom se anima (250 ms tras un doble toque o una rueda), lo
+  // dibujado se ve escalado pero Leaflet lo busca donde estaba antes: un toque
+  // sobre la micro del globo no la encuentra y caía en el mapa, que lo cerraba
+  // (un tercer toque rápido). Lo que hay bajo el dedo no se sabe: se deja.
+  map.on('zoomanim', () => {
+    created.zooming = true;
+  });
+  map.on('zoomend', () => {
+    created.zooming = false;
+  });
   map.on('preclick', () => {
-    if (created.touching && !created.openedByTouch) hideMapTooltip(map);
+    if (created.touching && !created.openedByTouch && !created.zooming) hideMapTooltip(map);
   });
   // Toques sobre el globo: se manejan desde el contenedor, en captura, y no
   // llegan al mapa (ni preclick ni el hover de micros o parques de debajo). Sin
