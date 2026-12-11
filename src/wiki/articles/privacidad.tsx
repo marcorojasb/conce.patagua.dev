@@ -109,6 +109,10 @@ export default function Privacidad() {
           reciba ese enlace lo verá.
         </p>
         <p>
+          Los recorridos y paraderos que abriste hace poco salen en el buscador como «Recientes», antes de escribir. Viven solo en
+          la memoria de la pestaña y se pierden al recargarla: no se guardan en tu equipo ni van a la dirección de la página.
+        </p>
+        <p>
           Lo que escribes para buscar el origen o el destino (un paradero, un lugar o una esquina) se busca en tu teléfono, con
           listas que el visor ya trae: no se manda a ningún servicio ni queda guardado. En la dirección de la página queda solo
           el punto elegido, no lo que escribiste ni su nombre.

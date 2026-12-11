@@ -39,7 +39,12 @@
 //
 // Solo el horario: la ficha del paradero lo muestra en la pestaña «Horario»,
 // aparte de las llegadas en vivo (pestaña «GPS en vivo»), así que aquí no se
-// mira la fuente en vivo.
+// mira la fuente en vivo. Sí la primera y la última pasada que midió el GPS
+// por este paradero (`measuredEdges`, del /service del recolector: la mediana
+// de los días del mismo tipo): en los días de ese tipo reemplazan las puntas
+// de la ventana del programa, que salen de las horas redondas de Transapp, y
+// van marcadas `measured`. La lista del operador y el itinerario EFE no se
+// tocan.
 
 import { programDayOf } from '@/data/bus-feeds';
 import { operatorListRuns, operatorTimetablesOfRoute } from '@/data/operator-timetables';
@@ -77,6 +82,8 @@ export interface NextStopService {
   windowEdge?: 'first' | 'last';
   /** Patrones estáticos: cabecera y salida desde ella si este no es el punto de partida. */
   origin?: { name: string; departureMin: number };
+  /** Solo con `windowEdge`: la hora es la primera o la última que midió el GPS por este paradero, no la del programa. */
+  measured?: boolean;
 }
 
 export interface StopServiceSnapshot {
@@ -84,11 +91,31 @@ export interface StopServiceSnapshot {
   generatedAt: Date;
 }
 
+/** Primera y última pasada típicas de un sentido por el paradero, en minutos desde las 00:00 del día de servicio. */
+export interface MeasuredStopEdges {
+  first: number | null;
+  last: number | null;
+}
+
+/** Lo que midió el GPS por el paradero, para los días de un tipo (0 hábil, 1 sábado, 2 domingo o festivo). */
+export interface MeasuredEdges {
+  dayType: 0 | 1 | 2;
+  at: (routeId: string, directionId: 0 | 1) => MeasuredStopEdges | null;
+}
+
 /** El paradero, sus recorridos (con sus sentidos, si los tienen) y sus ventanas del programa. */
 export interface StopServicesInput {
   stopId: string;
   routes: readonly Route[];
   windows: readonly StopServiceWindow[] | undefined;
+  /** La primera y la última pasada que midió el GPS por este paradero; sin ella, las del programa. */
+  measuredEdges?: MeasuredEdges | null;
+}
+
+/** Tipo de día del recolector: los festivos van como domingo. */
+function dayTypeOf(day: number, holiday: boolean): 0 | 1 | 2 {
+  if (holiday || day === 6) return 2;
+  return day === 5 ? 1 : 0;
 }
 
 type ServiceFields = Omit<NextStopService, 'scheduledMin' | 'minutesUntil'>;
@@ -236,7 +263,7 @@ function patternLegs(route: Route, stopId: string) {
  * hasta el paradero y, fuera de la cabecera, llevan la salida desde ella.
  */
 function eachStopPass(
-  { stopId, routes, windows }: StopServicesInput,
+  { stopId, routes, windows, measuredEdges }: StopServicesInput,
   day: number,
   offsets: readonly number[],
   holidays: ReadonlySet<number>,
@@ -255,7 +282,22 @@ function eachStopPass(
       if (programDayOf(route, dayAt(offset), holidays.has(offset)) !== windowDay) continue;
       if (windowSkipped(routeId, direction, stopId, windowDay, holidays.has(offset))) continue;
       const base = offset * DAY_MIN;
-      for (const pass of windowPasses(first + base, last + base, headway)) {
+      // Las puntas que midió el GPS por aquí, si la medición es de este tipo de día.
+      const edges =
+        measuredEdges && direction?.directionId != null && dayTypeOf(dayAt(offset), holidays.has(offset)) === measuredEdges.dayType
+          ? measuredEdges.at(routeId, direction.directionId)
+          : null;
+      const from = edges?.first ?? first;
+      const to = edges?.last ?? last;
+      // Unas puntas que se cruzan (primera después de la última) no se usan.
+      const measuredWindow = edges != null && from <= to;
+      const start = measuredWindow ? from : first;
+      const end = measuredWindow ? to : last;
+      for (const pass of windowPasses(start + base, end + base, headway)) {
+        const windowEdge = pass === start + base ? 'first' : pass === end + base ? 'last' : undefined;
+        const measured =
+          (measuredWindow && ((windowEdge === 'first' && edges.first != null) || (windowEdge === 'last' && edges.last != null))) ||
+          undefined;
         offer(`${routeId}|${headsign}`, pass, {
           routeId,
           variant: direction?.variant,
@@ -263,7 +305,8 @@ function eachStopPass(
           source: 'gtfs-window',
           headwayMin: headway > 0 ? headway : undefined,
           passesInDay: count,
-          windowEdge: pass === first + base ? 'first' : pass === last + base ? 'last' : undefined,
+          windowEdge,
+          measured,
         });
       }
     }
@@ -331,6 +374,8 @@ export interface LastStopServices {
   passed: number;
   /** Desde las 20:00 del día de servicio, o antes si queda alguna en `pending`. */
   show: boolean;
+  /** Alguna última de hoy es la que midió el GPS, no la del programa. */
+  measured: boolean;
 }
 
 /**
@@ -369,7 +414,12 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
     .sort((a, b) => a.scheduledMin - b.scheduledMin || a.routeId.localeCompare(b.routeId));
   const evening = nowMin >= LAST_SERVICES_FROM_MIN;
   const listed = evening ? pending : pending.filter((s) => s.minutesUntil <= LAST_SERVICES_SOON_MIN);
-  return { pending: listed, passed: all.length - pending.length, show: evening || listed.length > 0 };
+  return {
+    pending: listed,
+    passed: all.length - pending.length,
+    show: evening || listed.length > 0,
+    measured: all.some((s) => s.measured === true),
+  };
 }
 
 /** La próxima pasada de cada recorrido y sentido, por la clave de `eachStopPass`. */
