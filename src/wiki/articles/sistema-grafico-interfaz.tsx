@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { JourneyBar } from '@/components/journey-bar';
+import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { SheetActions } from '@/components/sheet-actions';
@@ -856,6 +857,21 @@ export default function SistemaGraficoInterfaz() {
           >
             <ScaleRampSample theme={theme} />
           </Specimen>
+
+          <Specimen
+            name="Tira del día"
+            rule="La jornada de un sentido en los Horarios de una línea, de las 04:00 a las 02:00 y a la misma escala en todos los sentidos: una barra de la primera a la última salida si pasa a intervalo fijo, una marca por salida si las salidas están publicadas una a una, y una raya en la hora de ahora. En el color de la línea. No lleva números: los dice la fila."
+          >
+            <div className="w-full max-w-xs">
+              <ServiceDayStrip color="#0f766e" spans={[[6 * 60, 22 * 60]]} nowMinutes={8 * 60 + 30} />
+              <ServiceDayStrip
+                color="#0f766e"
+                departures={[380, 416, 450, 480, 510, 555, 600, 700, 820, 905, 960, 1000, 1040, 1075, 1110, 1150, 1200, 1260, 1312]}
+                nowMinutes={8 * 60 + 30}
+              />
+              <ServiceDayAxis />
+            </div>
+          </Specimen>
         </div>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de una ficha</h3>
@@ -1140,10 +1156,10 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>
             La cobertura usa los cortes de <code className="font-mono">COVERAGE_BINS</code> y se pinta a{' '}
-            <code className="font-mono">COVERAGE_OPACITY</code>. En el mapa la distancia se interpola entre los centros
-            de celda antes de pasar a un paso de la escala (<code className="font-mono">coverage-raster.ts</code>): las
-            zonas salen con borde suave, no como cuadros. La muestra de su leyenda es{' '}
-            <code className="font-mono">blendOver</code> sobre la tierra del tema.
+            <code className="font-mono">COVERAGE_OPACITY</code>. La distancia se interpola entre los centros de celda y
+            de ahí salen las curvas de cada corte (<code className="font-mono">coverage-bands.ts</code>): zonas de
+            borde nítido, no cuadros, pintadas dentro del mapa base, bajo el agua, las calles y los rótulos. Su color
+            en el mapa y en la leyenda es <code className="font-mono">blendOver</code> sobre la tierra del tema.
           </li>
           <li>
             Las pruebas están en <code className="font-mono">map-theme.test.ts</code>, con la simulación de{' '}

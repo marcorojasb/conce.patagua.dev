@@ -119,6 +119,8 @@ function OperatorsTool({
     return { all: micros.length, urban: micros.length - interurban, interurban };
   }, [routesVersion]);
   const visible = useMemo(() => new Set(visibleRouteIds), [visibleRouteIds]);
+  // La barra de cada operador, contra el que suma más kilómetros.
+  const longest = Math.max(1, ...operatorStats.map((s) => s.totalKm));
 
   return (
     <div className="space-y-3">
@@ -127,16 +129,18 @@ function OperatorsTool({
           const missing = s.routeIds.filter((id) => !visible.has(id)).length;
           return (
             <li key={s.operator} className="flex items-center gap-3 px-3 py-2">
-              <span
-                aria-hidden
-                className="inline-block size-2.5 shrink-0 rounded-full bg-[var(--route)] dark:bg-[var(--route-dark)]"
-                style={routeColorVars(s.color)}
-              />
               <div className="min-w-0 flex-1">
                 <div className="text-balance text-cuerpo leading-5 font-medium">{s.operator}</div>
                 <div className="text-nota tabular-nums text-muted-foreground">
                   {s.routesCount} {s.routesCount === 1 ? 'recorrido' : 'recorridos'} · {s.totalKm.toFixed(0)} km
                 </div>
+                {/* Los kilómetros de la fila, en el color del operador y a la misma escala en toda la lista. */}
+                <span
+                  aria-hidden
+                  className="mt-1.5 block h-1.5 min-w-1.5 rounded-full bg-[var(--route)] dark:bg-[var(--route-dark)]"
+                  style={{ ...routeColorVars(s.color), width: `${(s.totalKm / longest) * 100}%` }}
+                  data-operator-bar
+                />
               </div>
               {missing > 0 ? (
                 <Button

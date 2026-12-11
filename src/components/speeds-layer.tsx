@@ -36,12 +36,18 @@ import { SPEED_COLOR } from '@/lib/map-theme';
 import { offsetPath } from '@/lib/path-offset';
 import { loadBusSpeeds, SPEEDS_REFRESH_MS as REFRESH_MS } from '@/realtime/segment-speeds';
 
-/** Ancho de la línea de cada sentido por zoom. */
+/**
+ * Ancho de la línea de cada sentido por zoom. Con la ciudad entera a la vista
+ * va fina: ahí se lee la mancha de calles lentas, no cada tramo, y una línea
+ * gruesa tapa el mapa y se monta sobre la de la calle del lado.
+ */
 export function speedLineWeight(zoom: number): number {
-  if (zoom >= 15) return 6;
-  if (zoom >= 14) return 5;
-  if (zoom >= 13) return 4;
-  return 3;
+  if (zoom >= 16) return 6;
+  if (zoom >= 15) return 5;
+  if (zoom >= 14) return 4;
+  if (zoom >= 13) return 3;
+  if (zoom >= 12) return 2;
+  return 1.5;
 }
 
 /**
@@ -50,7 +56,7 @@ export function speedLineWeight(zoom: number): number {
  * encima (borde de 7 px) tapa solo el borde interior de cada uno.
  */
 export function speedLineOffset(zoom: number): number {
-  return speedLineWeight(zoom) / 2 + 1.5;
+  return speedLineWeight(zoom) / 2 + (zoom >= 14 ? 1.5 : 1);
 }
 
 /**

@@ -12,6 +12,9 @@
 // salen más altos que en un equipo con GPU. Sirve para comparar ramas en la
 // misma máquina y para el tope de `--assert` (ver THRESHOLDS), no como medida
 // de lo que ve un usuario.
+// Por lo mismo, las capas de área (cobertura, áreas verdes) se miden aquí en
+// su respaldo de imagen y canvas: con WebGL por software el visor no las
+// dibuja dentro del mapa base (src/components/map/basemap-layer.tsx).
 //
 // Nunca consulta la fuente en vivo: preview arranca sin TRANSAPP_PHONE_ID en el
 // entorno, /api/** se responde con datos de ejemplo (micros GPS sintéticas sobre

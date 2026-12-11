@@ -93,6 +93,14 @@ export async function launchBrowser(): Promise<Browser> {
 
 export type VehiclesMode = 'fixtures' | 'empty' | 'unconfigured';
 
+// RENDERER (0x1F01) y UNMASKED_RENDERER_WEBGL (0x9246): el nombre de quien dibuja el WebGL.
+const GRAPHICS_CARD_SCRIPT = `(() => {
+  const get = WebGL2RenderingContext.prototype.getParameter;
+  WebGL2RenderingContext.prototype.getParameter = function (name) {
+    return name === 0x1f01 || name === 0x9246 ? 'Tarjeta de prueba' : get.call(this, name);
+  };
+})();`;
+
 export interface OpenOptions {
   url?: string;
   mobile?: boolean;
@@ -102,6 +110,12 @@ export interface OpenOptions {
   clock?: string;
   /** El reloj no avanza (capturas comparables entre corridas). */
   frozenClock?: boolean;
+  /**
+   * El WebGL del Chromium de pruebas es por software y ahí las capas de área
+   * van en su respaldo; con esto se anuncia como una tarjeta gráfica y se
+   * dibujan dentro del mapa base, como en un equipo corriente.
+   */
+  graphicsCard?: boolean;
   /** Tema del sistema; sin elección guardada, el visor lo sigue. */
   colorScheme?: 'light' | 'dark';
   reducedMotion?: boolean;
@@ -331,6 +345,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
   const init = [
     options.playwrightClock ? '' : clockScript(clock, options.frozenClock),
     options.welcome ? '' : "try { localStorage.setItem('conce.welcome', 'hidden'); } catch {}",
+    options.graphicsCard ? GRAPHICS_CARD_SCRIPT : '',
   ].join('\n');
   if (init.trim()) await page.addInitScript({ content: init });
   if (options.playwrightClock) await page.clock.install({ time: nowMs });

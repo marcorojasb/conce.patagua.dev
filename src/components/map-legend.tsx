@@ -22,7 +22,6 @@ import { ElectricSymbol } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { ScaleRamp, type ScaleStep } from '@/components/ui/scale-ramp';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
-import { GREEN_KIND_STYLE } from '@/components/greenspace-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
@@ -147,6 +146,11 @@ function Row({
       <span className="min-w-0 text-balance leading-tight">{children}</span>
     </li>
   );
+}
+
+/** Muestra de una capa de áreas: un rectángulo del color con que se pinta en el mapa. */
+function AreaSwatch({ color }: { color: string }) {
+  return <span aria-hidden className="h-3 w-5 shrink-0 rounded-sm" style={{ background: color }} />;
 }
 
 /** Título de un grupo, con una línea fina que lo separa del anterior; `aside`, la unidad de su escala («km/h»). */
@@ -475,19 +479,16 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
       </li>
     </>
   ),
-  // Una sola clave: sin título, como un símbolo más.
-  greenspace: () => (
-    <Row
-      swatch={
-        <span
-          aria-hidden
-          className="h-3 w-5 shrink-0 rounded-sm border"
-          style={{ background: GREEN_KIND_STYLE.park.fill, borderColor: GREEN_KIND_STYLE.park.stroke }}
-        />
-      }
-    >
-      Área verde
-    </Row>
+  greenspace: ({ theme, title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      <Row swatch={<AreaSwatch color={MAP_THEME[theme].park} />} data-legend-symbol="greenspace-park">
+        Parque, plaza o jardín
+      </Row>
+      <Row swatch={<AreaSwatch color={MAP_THEME[theme].woodland} />} data-legend-symbol="greenspace-woodland">
+        Bosque o reserva
+      </Row>
+    </>
   ),
 };
 

@@ -88,6 +88,8 @@ export const DATA = {
   searchButton: '[data-search-button]',
   microsControl: '[data-micros-control]',
   gpsStatus: '[data-gps-status]',
+  /** El mapa base vectorial (basemap-gl.ts); en el valor, las capas de área que lleva dentro: «coverage», «greenspace». */
+  basemapAreas: '.leaflet-gl-layer[data-area-layers]',
   gpsLine: '[data-gps-line]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',

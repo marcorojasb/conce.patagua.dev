@@ -37,6 +37,10 @@ export interface MapThemeColors {
   sample: string;
   /** Ciclovías: 6,63:1 y 6,22:1 contra la tierra. */
   cycleway: string;
+  /** Áreas verdes: parques, plazas y jardines. */
+  park: string;
+  /** Áreas verdes: bosques y reservas, más suave (son grandes y no son un destino del día a día). */
+  woodland: string;
 }
 
 export const MAP_THEME: Record<Theme, MapThemeColors> = {
@@ -55,6 +59,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#09090b',
     sample: '#52525b',
     cycleway: '#57534e',
+    park: '#a9d4a3',
+    woodland: '#c9dfc3',
   },
   dark: {
     land: '#474749',
@@ -71,6 +77,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#fafafa',
     sample: '#a1a1aa',
     cycleway: '#d6d3d1',
+    park: '#4f7f5b',
+    woodland: '#465c4c',
   },
 };
 

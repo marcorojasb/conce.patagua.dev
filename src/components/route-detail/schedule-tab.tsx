@@ -9,6 +9,7 @@ import { AboutData, ScheduleError } from '@/components/route-detail/data-notes';
 import { DeparturesBoard, type BoardBlock } from '@/components/route-detail/departures-board';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { HourlyChart } from '@/components/route-detail/hourly-chart';
+import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import {
   DAY_GROUPS,
   DAY_NAMES,
@@ -17,6 +18,7 @@ import {
   formatProgramHeadway,
   formatRange,
   formatWindows,
+  mergeWindows,
   groupOfDay,
   representativeDay,
   type DayGroup,
@@ -221,10 +223,20 @@ export function ScheduleTab({
                               .join(' · ')
                           : 'sin servicio este día'}
                       </div>
+                      {s.first !== null && s.last !== null && (
+                        <ServiceDayStrip
+                          color={route.color}
+                          // A intervalo fijo, una barra de la primera a la última; con salidas publicadas, una marca por salida.
+                          spans={directionHeadway ? [[s.first, s.last]] : undefined}
+                          departures={directionHeadway ? undefined : schedules.flatMap((one) => one[day].map(([start]) => start))}
+                          nowMinutes={isToday ? clock.minutes : null}
+                        />
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              {summary.first !== null && <ServiceDayAxis />}
             </section>
           )}
 
@@ -279,10 +291,18 @@ export function ScheduleTab({
                   <div className="mt-1 text-nota text-muted-foreground tabular-nums">
                     {windows ? `sale ${windows}` : 'sin servicio este día'}
                   </div>
+                  {windows && (
+                    <ServiceDayStrip
+                      color={route.color}
+                      spans={mergeWindows(direction.serviceWindows![day])}
+                      nowMinutes={isToday ? clock.minutes : null}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
+          {windowDirections.some((direction) => direction.serviceWindows![day].length > 0) && <ServiceDayAxis />}
         </section>
       )}
 

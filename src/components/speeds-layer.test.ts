@@ -36,7 +36,7 @@ describe('speeds-layer: un sentido por lado', () => {
   });
 
   it('las líneas se ensanchan con el zoom y no se tocan entre sentidos', () => {
-    expect([12, 13, 14, 15, 17].map(speedLineWeight)).toEqual([3, 4, 5, 6, 6]);
+    expect([11, 12, 13, 14, 15, 16, 18].map(speedLineWeight)).toEqual([1.5, 2, 3, 4, 5, 6, 6]);
     for (const zoom of [11, 13, 16]) expect(speedLineOffset(zoom) - speedLineWeight(zoom) / 2).toBeGreaterThanOrEqual(1);
   });
 
