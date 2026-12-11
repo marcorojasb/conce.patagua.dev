@@ -1,7 +1,8 @@
 // Cómo calcula el planificador: de dónde salen las opciones, los minutos, la
 // caminata y el pasaje, qué mira en vivo y qué no sabe. Las cifras son las del
 // código (src/lib/journeys.ts, trip-times.ts, street-walk.ts, journey-live.ts,
-// today-traffic.ts, trip-fares.ts, journey-when.ts y journey-order.ts):
+// today-traffic.ts, trip-fares.ts, journey-when.ts, journey-order.ts y, del
+// aviso antes de bajar, ride-progress.ts y ride-alert.ts):
 // como-calcula-el-planificador.test.ts falla si una cambia y el artículo no.
 // Lo que dice el panel en «Sobre estos datos» (src/components/planner-about.tsx)
 // enlaza aquí.
@@ -285,6 +286,22 @@ export default function ComoCalculaElPlanificador() {
         </p>
       </Section>
 
+      <Section title="Avisarme antes de bajar">
+        <p>
+          Con una opción abierta, «Avisarme antes de bajar» sigue tu ubicación sobre el recorrido de la micro o el tren (y de
+          las líneas que hacen el mismo tramo, así da igual en cuál subes) y, sobre el mapa, dice dónde te bajas y cuántas
+          paradas quedan. Avisa una sola vez por bajada, cuando la próxima parada es la tuya o queda a 300 m o menos por el
+          recorrido: con una vibración en los teléfonos Android (el iPhone no deja vibrar a una página web) y un aviso en
+          pantalla que también lee el lector de pantalla. A 40 m de la parada dice que llegaste y, si el viaje tiene un cambio,
+          pasa a la micro siguiente.
+        </p>
+        <p>
+          No usa el GPS de las micros: solo el de tu teléfono. No cuenta paradas con una ubicación menos precisa que 100 m ni
+          si quedas a más de 150 m del recorrido. El navegador deja de dar la ubicación con la pantalla apagada o en otra
+          aplicación, así que mientras avisa el visor pide dejar la pantalla encendida. Se apaga solo a las 2 horas.
+        </p>
+      </Section>
+
       <Section title="Lo que no sabe">
         <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
           <li>
@@ -311,7 +328,8 @@ export default function ComoCalculaElPlanificador() {
           micros van por otra calle y, con «Ahora», cuánto se equivoca la app (lo mismo para todos) y las llegadas
           de hasta tres paraderos de subida, con solo su código. A y B no salen a ningún servicio para eso; quedan en el enlace
           de la página, para que puedas compartirlo. Lo que escribes para buscarlos, la hora elegida, el orden y el tipo de
-          pasaje viven solo en la memoria de la pestaña. El trazado del punto medio caminando y el de la caminata por calles en el mapa sí mandan A y B (y
+          pasaje viven solo en la memoria de la pestaña, igual que el aviso antes de bajar (la micro, dónde te bajas y tu
+          ubicación). El trazado del punto medio caminando y el de la caminata por calles en el mapa sí mandan A y B (y
           los paraderos de la caminata) a routing.openstreetmap.de, solo si lo pides. Más en <WikiLink slug="privacidad">Privacidad y medición de visitas</WikiLink>.
         </p>
       </Section>
@@ -328,6 +346,7 @@ export default function ComoCalculaElPlanificador() {
             ['Taco de hoy', <SourceLink href={`${REPO}/src/lib/today-traffic.ts`}>src/lib/today-traffic.ts</SourceLink>],
             ['Pasaje', <SourceLink href={`${REPO}/src/lib/trip-fares.ts`}>src/lib/trip-fares.ts</SourceLink>],
             ['Etiquetas y orden', <SourceLink href={`${REPO}/src/lib/journey-order.ts`}>src/lib/journey-order.ts</SourceLink>],
+            ['Aviso antes de bajar', <SourceLink href={`${REPO}/src/lib/ride-alert.ts`}>src/lib/ride-alert.ts</SourceLink>],
           ]}
         />
         <p>

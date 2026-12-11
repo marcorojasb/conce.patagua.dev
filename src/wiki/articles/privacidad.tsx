@@ -3,6 +3,7 @@
 // Si cambia algo de esto (un servicio nuevo, otra clave de localStorage, otro
 // dato en recordUse de worker/index.ts), este artículo cambia en el mismo PR.
 
+import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { ArticleSummary, DataTable, FactStrip, Section, SourceLink, Sources } from './_components';
 
 const REPO = 'https://github.com/marcorojasb/conce.patagua.dev';
@@ -101,8 +102,9 @@ export default function Privacidad() {
           </li>
         </ul>
         <p>
-          Tu ubicación se usa en el navegador para Cerca de ti y para elegir un punto en el planificador. No se guarda ni se
-          envía al servidor del visor. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
+          Tu ubicación se usa en el navegador para Cerca de ti, para elegir un punto en el planificador y para avisarte antes de
+          bajar de la micro. No se guarda ni se envía al servidor del visor. El aviso antes de bajar (la micro, dónde te bajas
+          y tu ubicación) vive solo en la memoria de la pestaña y se pierde al recargarla. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
           página (por ejemplo <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien
           reciba ese enlace lo verá.
         </p>
@@ -167,9 +169,12 @@ export default function Privacidad() {
 
       <Section title="Preguntas o correcciones">
         <p>
-          Si algo de esto no calza con lo que ves, o quieres preguntar por tus datos, escribe un reporte en{' '}
-          <SourceLink href={`${REPO}/issues`}>GitHub</SourceLink>. El código del sitio es público: cualquiera puede revisar qué
-          hace.
+          Si algo de esto no calza con lo que ves, o quieres preguntar por tus datos, escribe a{' '}
+          <a className="underline underline-offset-2" href={contactMailto({ subject: 'Privacidad en conce.patagua.dev' })}>
+            {CONTACT_EMAIL}
+          </a>{' '}
+          (o abre un reporte en <SourceLink href={`${REPO}/issues`}>GitHub</SourceLink>). El código del sitio es público, bajo
+          la licencia MIT: cualquiera puede revisar qué hace.
         </p>
       </Section>
 

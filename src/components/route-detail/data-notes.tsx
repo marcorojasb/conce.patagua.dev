@@ -20,7 +20,10 @@ import {
 import type { OperatorTimetable } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { EFE_VALID_FROM, type StaticServicePattern } from '@/data/static-service-patterns';
+import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { directionKey, measuredDaysLabel } from '@/lib/measured-frequency';
 import { routePillCode } from '@/lib/route-labels';
+import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import type { Route } from '@/types/transport';
 
 /** Letrero de un recorrido por su id ("30Q/E"), para nombrar los que comparten flota. */
@@ -65,10 +68,15 @@ export function AboutData({
   // Y las de tacos fuera de lo común y sentidos que no pasan.
   const anomalies = useRouteAnomalies(route);
   const anomaly = anomalies.tacos.length > 0 || anomalies.noPass.length > 0;
+  // La frecuencia que muestran las pestañas, si la midió el GPS.
+  const gtfs = route.id.startsWith('gtfs-route-');
+  const frequency = useMeasuredFrequency(gtfs ? serviceMoment(now).dayType : null);
+  const measured =
+    frequency && route.directions?.some((d) => frequency.directions.has(directionKey(route.code, d.directionId))) ? frequency : null;
   const note = patterns
     ? patternNote(route, patterns)
-    : route.id.startsWith('gtfs-route-')
-      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now)
+    : gtfs
+      ? gtfsNote(route, data !== null, data?.operatorTimetables ?? [], now, measured)
       : {
           source: ['OpenStreetMap', 'descripción oficial del servicio'],
           body: (
@@ -98,17 +106,24 @@ function gtfsNote(
   hasSchedule: boolean,
   operatorTimetables: OperatorTimetable[],
   now: Date,
+  measured: MeasuredFrequency | null,
 ) {
   const dtpr = routeFeed(route) === 'dtpr';
   const program = routeHasProgram(route);
   const expired = Date.parse(`${PROGRAM_END}T23:59:59-03:00`) < now.getTime();
   const fleet = knownFleetOfRoute(route.id);
   const programSource = PROGRAM_DATE ? `programa DTPR del ${PROGRAM_DATE}` : 'programa DTPR';
+  const measuredAt = measured ? formatIsoDate(chileDate(new Date(measured.generatedAt))) : null;
   const source = [
     ...(operatorTimetables.length > 0 ? [`kupos.cl (${operatorDays(operatorTimetables).short})`] : []),
+    ...(measured ? [`frecuencia: GPS de ${measuredDaysLabel(measured)}, al ${measuredAt}`] : []),
     ...(dtpr
       ? [PROGRAM_DATE ? `GTFS DTPR, programa del ${PROGRAM_DATE}` : 'GTFS DTPR', ...(expired ? ['calendario vencido'] : [])]
-      : [`GTFS de Transapp del ${NETWORK_COPY_DATE}`, program ? `frecuencia: ${programSource}` : 'sin frecuencia']),
+      : [
+          `GTFS de Transapp del ${NETWORK_COPY_DATE}`,
+          // Con la frecuencia del GPS, el programa queda de respaldo: se nombra sin repetir «frecuencia».
+          program ? (measured ? programSource : `frecuencia: ${programSource}`) : measured ? null : 'sin frecuencia',
+        ].filter((part): part is string => part != null)),
   ];
   const programLink = (
     <SourceLink href={PROGRAM_URL}>DTPR · granconcepcion.zip</SourceLink>
@@ -145,9 +160,19 @@ function gtfsNote(
                     {PROGRAM_DATE ? ` del ${PROGRAM_DATE}` : ''} ({programLink}), el último publicado: es un
                     programa a intervalo fijo de 2025, no un itinerario ni son llegadas en vivo. Las salidas
                     reales pueden ser otras, casi siempre menos, y variar según la hora.</>
-                : 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué horas sale de su cabecera.'}
+                : measured
+                  ? 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: cada cuánto pasa sale solo del GPS, y a qué horas sale de su cabecera, del horario de Transapp.'
+                  : 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué horas sale de su cabecera.'}
             </p>
           </>
+        )}
+        {measured && (
+          <p data-about-measured-frequency>
+            Cada cuánto pasa y cuánto se espera lo midió el GPS de las micros en los últimos {measured.window} días
+            ({measuredDaysLabel(measured)} con datos, al {measuredAt}): por sentido y hora, el intervalo mediano entre una
+            micro y la siguiente y la espera media de quien llega al paradero sin mirar la hora, que crece cuando pasan
+            disparejas. Donde no hay medición queda la frecuencia del programa, rotulada «programada».
+          </p>
         )}
         {fleet && (
           <p>

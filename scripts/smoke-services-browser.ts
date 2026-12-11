@@ -18,6 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
+import { routeReportMailto } from '../src/lib/contact.ts';
 import { stopIdFromLink, stopLinkRef } from '../src/lib/stop-link.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
@@ -1683,12 +1684,13 @@ step('S17 ficha de recorrido: «Ambos» en Recorrido muestra paraderos; la 401 m
 
     await goto(page, '/?route=401');
     await surfaceWith(page, /Flota\s+65 buses\s+compartida con 401Y, 411 y 421/, '401 fleet tile with the DTPR figure');
-    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open.
-    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre en otra pestaña)' });
+    // «Reportar» es un enlace de verdad (se ve el destino, se abre con el menú), no un window.open:
+    // un correo a la dirección de contacto con la línea ya escrita, sin cuenta de GitHub.
+    const report = surface(page).getByRole('link', { name: 'Reportar un problema con este recorrido (abre el correo)' });
     await visible(report, '"Reportar" link');
-    const [href, target, rel] = await Promise.all(['href', 'target', 'rel'].map((name) => report.getAttribute(name)));
-    if (!href?.startsWith('https://github.com/') || target !== '_blank' || !/\bnoopener\b/.test(rel ?? '')) {
-      fail(`"Reportar" link is ${JSON.stringify({ href, target, rel })}.`);
+    const [href, target] = await Promise.all(['href', 'target'].map((name) => report.getAttribute(name)));
+    if (href !== routeReportMailto('401') || target !== null) {
+      fail(`"Reportar" link is ${JSON.stringify({ href, target })}.`);
     }
   }),
 );
@@ -1773,6 +1775,55 @@ step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin sali
     if (!/Lun–Vie hoy 06:00/.test(text) || !/Sáb sin servicio/.test(text)) fail(`20NF service hours by day: ${text}`);
   }),
 );
+
+// Con la frecuencia medida (/api/frequency de src/realtime/frequency.fixtures.ts):
+// la ficha da cada cuánto pasan de verdad y la espera; el programa solo queda
+// donde no hay medición, rotulado «programada». «Ahora» cuenta solo los sentidos que
+// salen a esa hora (la 20N no sale a las 18:00, la 20F sí).
+const MEASURED_CLOCK = '2026-12-09T18:00:00-03:00';
+step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios con barras por hora y la fuente dicha una vez', async () => {
+  await withSession({ url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 13–14 min\s+espera ~9–10 min/, '30QE measured frequency now');
+    await surfaceWith(page, /a Higueras[\s\S]*ahora cada 14 min/, '30QE direction with its measured frequency now');
+    const info = await sheet.innerText();
+    if (/programada|cada 5 min/.test(info)) fail(`30QE Info shows the program with a measurement: ${info}`);
+    const about = sheet.locator('[data-about-data]');
+    await visible(about.locator('> summary').filter({ hasText: /frecuencia: GPS de 3 días hábiles, al \d{1,2} [a-z]{3} \d{4}/ }), 'the measurement as a source');
+    if ((await about.locator('> summary').innerText()).match(/frecuencia:/g)?.length !== 1) fail('«frecuencia:» named twice in the sources.');
+    await about.locator('> summary').click();
+    await visible(sheet.locator('[data-about-measured-frequency]'), 'how the frequency is measured, inside «Sobre estos datos»');
+
+    await page.getByRole('tab', { name: UI.tabSchedule }).click();
+    await surfaceWith(page, /05:00–21:00 · cada 10–26 min/, '30Q measured range by direction');
+    await surfaceWith(page, /Alto de cada barra: micros por hora, con GPS/, 'what the bars count');
+    if ((await sheet.locator('[data-frequency-strip]').count()) !== 2) fail('30QE Horarios: expected one strip per direction.');
+  });
+  await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    await surfaceWith(page, /Frecuencia por sentido\s+cada 31 min\s+espera ~17 min/, '20NF counts only the direction departing now');
+    await surfaceWith(page, /a Lomas Coloradas[\s\S]*ahora cada 31 min/, '20F measured frequency now');
+    const north = (await surface(page).first().innerText()).match(/Pta\. Los Leones\s+\d+ paraderos[^\n]*/)?.[0];
+    if (!north) fail('20N direction row not found.');
+    if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
+  });
+  await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    const rows = surface(page).first().locator('[data-measured-headway="gps"]');
+    await visible(rows.first(), 'stop rows with the measured frequency');
+    for (const text of await rows.allInnerTexts()) {
+      if (!/cada ~\d+ min[\s\S]*con GPS · espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+    }
+  });
+  await withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    await surfaceWith(page, /cada 13–14 min\s+espera ~9–10 min/, '30QE measured tile on a phone');
+    const wrapped = await surface(page).first().locator('[data-stat-detail]').evaluateAll((els) =>
+      els.flatMap((el) => {
+        const lines = Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+        return lines > 1 ? [`"${(el as HTMLElement).innerText}" (${lines} lines)`] : [];
+      }),
+    );
+    if (wrapped.length > 0) fail(`30QE measured tile details wrap at 360 px: ${wrapped.join(', ')}`);
+  });
+});
 
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
@@ -1924,7 +1975,7 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
     for (const [role, name] of [
       ['button', UI.addToMap],
       ['button', 'Centrar en el mapa'],
-      ['link', 'Reportar un problema con este recorrido (abre en otra pestaña)'],
+      ['link', 'Reportar un problema con este recorrido (abre el correo)'],
       ['button', UI.close],
     ] as const) {
       const button = sheet.getByRole(role, { name, exact: true });
@@ -2810,6 +2861,56 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     );
     // Con horario no va «Próxima» desde ahora: puede irse antes de llegar al paradero.
     if ((await planner.locator(DATA.plannerNext).count()) > 0) fail('The 201 pass repeats «Próxima» next to its scheduled departure.');
+  });
+});
+
+// Un viaje corto de la 30QE (de su cuarto paradero al decimotercero) y la ubicación simulada que va por él.
+step('N15c avisarme antes de bajar: la isla dice dónde subir, cuenta las paradas con tu ubicación, avisa una vez cerca de la bajada y se va al llegar, sin poner nada en la URL', () => {
+  const trip = plannerTrip(ROUTE_30QE, 0, 3, 12);
+  const ids = ROUTE_30QE.directions?.find((d) => d.directionId === 0)?.stopIds ?? [];
+  const stopAt = (index: number) => GTFS_STOPS.find((s) => s.id === ids.at(index))!;
+  const between = (a: number, b: number, t: number) => ({
+    latitude: stopAt(a).lat + (stopAt(b).lat - stopAt(a).lat) * t,
+    longitude: stopAt(a).lng + (stopAt(b).lng - stopAt(a).lng) * t,
+    accuracy: 12,
+  });
+  // Lejos del recorrido: todavía no se sube.
+  return withSession({ geolocation: { latitude: trip.board.lat + 0.004, longitude: trip.board.lng + 0.004 } }, async ({ page }) => {
+    await goto(page, trip.url);
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
+    await visible(planner.getByRole('button', { name: 'Avisando antes de bajar', pressed: true }), 'the pass says it is alerting');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    const island = page.locator(DATA.rideIsland);
+    await visible(island.and(page.locator('[data-ride-island="waiting"]')).filter({ hasText: `Bajas en ${trip.alight.name}` }), 'ride island: where you get off');
+    await visible(island.filter({ hasText: `Sube en ${trip.board.name}` }), 'ride island: where you get on');
+    // Sin «Cerca de ti»: la ubicación la encendió el aviso.
+    if ((await page.locator(DATA.nearbyCard).count()) > 0) fail('«Cerca de ti» opened with the ride alert.');
+
+    await page.context().setGeolocation(between(5, 6, 0.5));
+    await visible(page.locator('[data-ride-island="riding"]').filter({ hasText: /faltan \d+ paradas · \d/ }), 'ride island counting the stops');
+    const urlRiding = page.url();
+    await page.context().setGeolocation(between(11, 12, 0.3));
+    await visible(page.locator('[data-ride-island="near"]').filter({ hasText: 'Bájate en la próxima' }), 'ride island: next stop is yours');
+    if ((await island.getByRole('alert').innerText()) !== `Bajas pronto en ${trip.alight.name}`) fail('The ride alert did not announce itself once.');
+    await page.context().setGeolocation({ latitude: trip.alight.lat, longitude: trip.alight.lng, accuracy: 12 });
+    await visible(page.locator('[data-ride-island="arrived"]').filter({ hasText: `Llegaste a ${trip.alight.name}` }), 'ride island: arrived');
+    await gone(island, 'ride island after arriving', 15_000);
+    // Nada del aviso ni de tu posición en la URL ni en el almacenamiento.
+    if (page.url() !== urlRiding) fail(`The ride alert changed the URL: ${urlRiding} → ${page.url()}`);
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    if (/bajar|ride|aviso|-36\.|-73\./i.test(stored)) fail(`The ride alert or the position was stored: ${stored}`);
+
+    // Otra vez, y la × lo apaga.
+    await goto(page, trip.url);
+    const again = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await again.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await again.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
+    await visible(island, 'ride island again');
+    await island.getByRole('button', { name: 'Dejar de avisar' }).click();
+    await gone(island, 'ride island after ×');
+    await visible(again.getByRole('button', { name: 'Avisarme antes de bajar', pressed: false }), 'the pass is no longer alerting');
   });
 });
 
@@ -5580,7 +5681,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D10, polish U1–U10, services S1–S24 (S14d festivo, S24 línea sin frecuencia), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D10, polish U1–U10, services S1–S25 (S14d festivo, S24 línea sin frecuencia, S25 frecuencia medida), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

@@ -20,6 +20,13 @@
 //                            seguidos y espera media por sentido y franja
 //                            horaria, del GPS de los últimos 21 días (0 hábil,
 //                            1 sábado, 2 domingo o festivo; rehecho una vez al día)
+//   GET /api/frequency?day=0|1|2
+//                            cada cuánto pasan de verdad: por sentido y hora
+//                            de Chile, el intervalo mediano entre micros y la
+//                            espera media del GPS (/service del recolector o,
+//                            mientras no tenga días, las franjas de
+//                            /travel-times) y, con /service, la primera y la
+//                            última pasada por cada paradero
 //   GET /api/gps-alerts      líneas y sentidos en que la app no tiene micros
 //                            con GPS: sus «Alerta GPS» de todos los paraderos,
 //                            juntadas en cada ronda de 5 min del recolector
@@ -124,6 +131,18 @@ const MAX_TRAVEL_STOPS = 400;
 /** Un tramo entre paraderos seguidos de más de una hora no es un tramo. */
 const MAX_LEG_SECONDS = 3_600;
 const MAX_WAIT_SECONDS = 4 * 3_600;
+/** El recolector rehace la frecuencia una vez al día, con los tiempos de viaje. */
+const FREQUENCY_SECONDS = 3_600;
+/** Una frecuencia sin rehacer en tres días se da por vencida: sale sin sentidos. */
+const FREQUENCY_STALE_MS = 3 * 86_400_000;
+/** Micros distintas de un sentido en una hora, como mucho (la línea más grande tiene ~100). */
+const MAX_FREQUENCY_MICROS = 300;
+/** Minutos del día de servicio (04:00 a 04:00 del día siguiente): una pasada de las 03:59 es 1679. */
+const MAX_SERVICE_MINUTE = 1_440 + 4 * 60;
+/** Días con dato de un paradero, como mucho (el recolector mira 28). */
+const MAX_FREQUENCY_DAYS = 60;
+/** Intervalos medidos de un sentido en una hora, sumando los días (28 días de una línea cada 2 min ≈ 840). */
+const MAX_FREQUENCY_INTERVALS = 100_000;
 // Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
 const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
@@ -676,6 +695,165 @@ export function readTravelTimes(raw: unknown, now = Date.now()): TravelTimesBody
   return body;
 }
 
+/**
+ * Cada cuánto pasa un sentido, por hora de Chile (0 a 23, del día de servicio
+ * que empieza a las 04:00) y, con /service, a qué hora pasa la primera y la
+ * última micro por cada paradero. Sale del GPS, nunca del programa.
+ */
+export interface FrequencyDirectionBody {
+  /** Por hora: intervalo mediano entre micros distintas, en segundos; 0 = sin dato. */
+  h: number[];
+  /** Por hora: espera media de quien llega al azar, en segundos; 0 = sin dato. */
+  w: number[];
+  /** Por hora: micros distintas en servicio, con una décima (solo de /service). */
+  m?: number[];
+  /** Por hora: intervalos medidos (solo de /service). */
+  n?: number[];
+  /** Paraderos del sentido, en orden (solo junto a f, l y d). */
+  s?: string[];
+  /**
+   * Por paradero: primera y última pasada del día de servicio, en minutos
+   * desde las 00:00 (de madrugada pasa de 1440); null = sin dato.
+   */
+  f?: (number | null)[];
+  l?: (number | null)[];
+  /** Por paradero: días con dato de esas dos horas. */
+  d?: number[];
+}
+
+export interface FrequencyBody {
+  network: string;
+  generatedAt: string | null;
+  dayType: 0 | 1 | 2;
+  /** Días hacia atrás que mira la medición (28 en /service, 21 en /travel-times). */
+  window: number;
+  /** Días de ese tipo que entraron. */
+  days: number;
+  /** «service»: por hora, con primera y última; «travel-times»: sus franjas, repetidas en cada hora. */
+  source: 'service' | 'travel-times';
+  /** Por sentido del visor, «02AD#0». */
+  directions: Record<string, FrequencyDirectionBody>;
+}
+
+const HOURS = 24;
+
+function hourly(value: unknown, max: number): number[] | null {
+  return Array.isArray(value) && value.length === HOURS && value.every((v) => wholeIn(v, max)) ? (value as number[]) : null;
+}
+
+/** Micros por hora, con una décima (un promedio de los días medidos). */
+function hourlyMicros(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length !== HOURS) return null;
+  const ok = value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_FREQUENCY_MICROS);
+  return ok ? value.map((v: number) => Math.round(v * 10) / 10) : null;
+}
+
+/** Primera y última pasada por paradero; si algo no calza, el sentido queda solo con su frecuencia. */
+function readStopTimes(raw: Record<string, unknown>): Pick<FrequencyDirectionBody, 's' | 'f' | 'l' | 'd'> {
+  const { s, f, l, d } = raw;
+  if (!Array.isArray(s) || s.length < 2 || s.length > MAX_TRAVEL_STOPS || !s.every((id) => typeof id === 'string' && STOP_ID.test(id))) return {};
+  const minutes = (value: unknown): (number | null)[] | null => {
+    if (!Array.isArray(value) || value.length !== s.length) return null;
+    const out: (number | null)[] = [];
+    for (const v of value) {
+      // 0 es «sin dato»: el día de servicio empieza a las 04:00, así que ninguna pasada cae a las 00:00 de ese día.
+      if (v === null || v === 0 || (typeof v === 'number' && v < 0)) out.push(null);
+      else if (wholeIn(v, MAX_SERVICE_MINUTE)) out.push(v);
+      else return null;
+    }
+    return out;
+  };
+  const first = minutes(f);
+  const last = minutes(l);
+  if (!first || !last || !Array.isArray(d) || d.length !== s.length || !d.every((v) => wholeIn(v, MAX_FREQUENCY_DAYS))) return {};
+  return { s: s as string[], f: first, l: last, d: d as number[] };
+}
+
+/**
+ * /service del recolector: por sentido, la frecuencia por hora y la primera y
+ * última pasada por paradero. Solo esos campos; vencida (más de 3 días sin
+ * rehacer), sin sentidos.
+ */
+export function readService(raw: unknown, now = Date.now()): FrequencyBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  if (raw.dayType !== 0 && raw.dayType !== 1 && raw.dayType !== 2) return null;
+  const generatedAt = isoOrNull(raw.generatedAt);
+  const body: FrequencyBody = {
+    network: raw.network,
+    generatedAt,
+    dayType: raw.dayType,
+    window: count(raw.window),
+    days: count(raw.days),
+    source: 'service',
+    directions: {},
+  };
+  if (!generatedAt || now - Date.parse(generatedAt) > FREQUENCY_STALE_MS || !isRecord(raw.directions)) return body;
+  for (const [key, value] of Object.entries(raw.directions)) {
+    if (!TRAVEL_KEY.test(key) || !isRecord(value)) continue;
+    const h = hourly(value.h, MAX_WAIT_SECONDS);
+    const w = hourly(value.w, MAX_WAIT_SECONDS);
+    if (!h || !w) continue;
+    const m = hourlyMicros(value.m);
+    const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
+    const stops = readStopTimes(value);
+    if (h.every((v) => v === 0) && !stops.f) continue;
+    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...stops };
+  }
+  return body;
+}
+
+/** Mientras /service no tenga días: las franjas de /travel-times, repetidas en cada una de sus horas. */
+export function frequencyFromTravelTimes(travel: TravelTimesBody): FrequencyBody {
+  const bandOf = Array.from({ length: HOURS }, (_, hour) => travel.bands.findIndex(([from, to]) => hour >= from && hour < to));
+  const directions: Record<string, FrequencyDirectionBody> = {};
+  for (const [key, { h, w }] of Object.entries(travel.directions)) {
+    if (h.every((v) => v === 0)) continue;
+    directions[key] = { h: bandOf.map((b) => (b < 0 ? 0 : h[b])), w: bandOf.map((b) => (b < 0 ? 0 : w[b])) };
+  }
+  return {
+    network: travel.network,
+    generatedAt: travel.generatedAt,
+    dayType: travel.dayType,
+    window: travel.days,
+    days: travel.serviceDays,
+    source: 'travel-times',
+    directions,
+  };
+}
+
+async function collectorJson(binding: ServiceBinding, path: string): Promise<unknown> {
+  try {
+    const res = await binding.fetch(new Request(`https://velocidad${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
+    return res.ok ? await res.json() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * /service si ya midió la frecuencia por hora de algún sentido; si no (o si
+ * falla), las franjas de /travel-times, con la primera y la última pasada por
+ * paradero de /service donde las tenga (con un solo día de un tipo, /service
+ * deja las horas en 0 pero ya trae esas horas).
+ */
+async function frequencyResponse(binding: ServiceBinding | undefined, day: string): Promise<Response> {
+  if (!binding) return fail('unconfigured', 503);
+  const service = readService(await collectorJson(binding, `/service?day=${day}`));
+  const hourlyMeasured = service && Object.values(service.directions).some((d) => d.h.some((v) => v > 0));
+  if (service && hourlyMeasured) return json(service, 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
+  const travel = readTravelTimes(await collectorJson(binding, `/travel-times?day=${day}`));
+  if (!travel) return fail('upstream', 502);
+  const body = frequencyFromTravelTimes(travel);
+  if (service?.network === body.network) {
+    for (const [key, direction] of Object.entries(service.directions)) {
+      if (!direction.f) continue;
+      const stops = { s: direction.s, f: direction.f, l: direction.l, d: direction.d };
+      body.directions[key] = { ...(body.directions[key] ?? { h: Array(HOURS).fill(0), w: Array(HOURS).fill(0) }), ...stops };
+    }
+  }
+  return json(body, 200, `public, max-age=0, s-maxage=${FREQUENCY_SECONDS}`);
+}
+
 /** Una línea en un sentido que la app da sin GPS. */
 export interface GpsAlertLineBody {
   /** Código de la línea en el GTFS ("10BO", "201"), el `code` del recorrido en el visor. */
@@ -1103,6 +1281,13 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
         const day = new URL(request.url).searchParams.get('day');
         if (day !== '0' && day !== '1' && day !== '2') return json({ error: 'bad_day' }, 400, 'no-store');
         return fromCollector(binding, `/travel-times?day=${day}`, (raw) => readTravelTimes(raw), TRAVEL_SECONDS);
+      },
+    },
+    '/api/frequency': {
+      GET: async (request) => {
+        const day = new URL(request.url).searchParams.get('day');
+        if (day !== '0' && day !== '1' && day !== '2') return json({ error: 'bad_day' }, 400, 'no-store');
+        return frequencyResponse(binding, day);
       },
     },
   };

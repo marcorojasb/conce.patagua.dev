@@ -19,6 +19,7 @@ import { SOON_MINUTES, stopScheduleList, type StopDetourKind, type StopLineEntry
 import { cn } from '@/lib/utils';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
+import { measuredHeadwayAt, serviceMoment, useMeasuredFrequency, type MeasuredHeadway } from '@/realtime/frequency';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
@@ -63,6 +64,9 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
     return { snapshot: getNextStopServices({ ...input, limit: Infinity }), lasts: getLastStopServices(input) };
   }, [ready, stopId, routes, stopWindows, now]);
   const detouredDirections = useStopDetouredDirections(stopId, routes, now);
+  // Cada cuánto pasan según el GPS a esta hora; el programa queda solo donde no hay medición.
+  const moment = serviceMoment(new Date(now));
+  const frequency = useMeasuredFrequency(routes.some((route) => route.id.startsWith('gtfs-route-')) ? moment.dayType : null);
 
   const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));
@@ -71,11 +75,16 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
   // Si nada pasa pronto, lo de más tarde se ve sin tocar: si no, la sección quedaría vacía.
   const showLater = laterOpen ?? (list ? list.soon.length === 0 && list.detoured.length === 0 : false);
   const mixedDetour = list ? new Set(list.detoured.map((entry) => entry.detour)).size > 1 : false;
+  const measuredOf = (entry: StopLineEntry): MeasuredHeadway | null => {
+    const route = routeById.get(entry.routeId);
+    return route && entry.directionId != null ? measuredHeadwayAt(frequency, route.code, entry.directionId, moment.hour) : null;
+  };
   const row = (entry: StopLineEntry) => (
     <ScheduleLineRow
       key={entry.key}
       entry={entry}
       route={routeById.get(entry.routeId)}
+      measured={measuredOf(entry)}
       mixedDetour={mixedDetour}
       onSelectRoute={onSelectRoute}
     />
@@ -194,11 +203,14 @@ function laterLabel(later: readonly StopLineEntry[]): string {
 function ScheduleLineRow({
   entry,
   route,
+  measured,
   mixedDetour,
   onSelectRoute,
 }: {
   entry: StopLineEntry;
   route: Route | undefined;
+  /** Cada cuánto pasa ese sentido a esta hora según el GPS; null sin medición. */
+  measured: MeasuredHeadway | null;
   /** Hay de más de un motivo (aviso, desvío del GPS, otra calle): cada fila dice el suyo. */
   mixedDetour: boolean;
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
@@ -237,14 +249,25 @@ function ScheduleLineRow({
   }
   // Dentro de una ventana la hora exacta sería una proyección
   // (primera + k × intervalo): se muestra el intervalo, no una hora inventada.
+  // El del GPS si lo midió a esta hora, con la espera media; si no, el del
+  // programa, rotulado «programada».
   const projected = service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
+  const headway = projected ? (measured?.headwayMin ?? service.headwayMin) : null;
+  const detail = !projected
+    ? nextServiceDetail(service)
+    : measured
+      ? measured.waitMin != null
+        ? `con GPS · espera ~${measured.waitMin} min`
+        : 'con GPS'
+      : 'programada';
   return (
     <LineRow
       {...identity}
-      detail={nextServiceDetail(service) || undefined}
+      detail={detail || undefined}
       // Dentro de una ventana, cada cuánto pasa y no cuánto falta: «cada ~5 min» no se lee como una espera.
-      time={projected ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{service.headwayMin} min</span> : <PassClock service={service} />}
+      time={headway != null ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{headway} min</span> : <PassClock service={service} />}
       timeNote={projected ? undefined : passWait(service)}
+      data-measured-headway={projected ? (measured ? 'gps' : 'program') : undefined}
     />
   );
 }

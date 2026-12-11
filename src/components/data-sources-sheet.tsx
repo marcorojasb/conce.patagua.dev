@@ -8,9 +8,11 @@ import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
 import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directory.generated';
+import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergartens.generated';
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { NETWORK_COPY_DATE, NETWORK_SINCE } from '@/data/bus-feeds';
 import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
@@ -50,7 +52,7 @@ function buildSources(): Source[] {
       detail:
         `Programa oficial de buses que publica la División de Transporte Público Regional del Ministerio de Transportes, versión «${gtfs.program.feedVersion}», con calendario del ${formatIsoDate(gtfs.program.feedStartDate ?? '')} al ${formatIsoDate(gtfs.program.feedEndDate ?? '')}` +
         (programExpired ? ', ya vencido: es la última publicación oficial. ' : '. ') +
-        'Es la red de 2025: el visor toma de ahí cada cuánto sale cada sentido y cuánto dura el viaje a cada hora, dentro del horario de servicio de Transapp. Es un programa a intervalo fijo, no un itinerario: el visor muestra su frecuencia y su horario y no cuenta salidas. Las líneas que no estaban en 2025 quedan sin frecuencia. La 302 y la 304 de Lota, que Transapp no trae, salen enteras de aquí. Se revisa cada día por si la DTPR publica otro.',
+        'Es la red de 2025: el visor toma de ahí cada cuánto sale cada sentido y cuánto dura el viaje a cada hora, dentro del horario de servicio de Transapp. Es un programa a intervalo fijo, no un itinerario: el visor no cuenta sus salidas, y en las fichas su frecuencia queda solo donde el GPS no midió cada cuánto pasan, rotulada «programada». Las líneas que no estaban en 2025 no tienen programa. La 302 y la 304 de Lota, que Transapp no trae, salen enteras de aquí. Se revisa cada día por si la DTPR publica otro.',
       link: { href: gtfs.program.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
       license: 'La DTPR no declara licencia de datos · información pública del Estado',
     },
@@ -103,9 +105,17 @@ function buildSources(): Source[] {
     {
       title: 'Mineduc · directorio oficial de establecimientos',
       detail:
-        `Colegios de la capa «Educación»: los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los jardines infantiles, institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
+        `Colegios de la capa «Educación»: los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
       count: `${OFFICIAL_SCHOOLS.length} colegios · ${OFFICIAL_SCHOOLS.reduce((sum, s) => sum + s.enrollment, 0).toLocaleString('es-CL')} estudiantes`,
       link: { href: SCHOOL_DIRECTORY_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
+      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+    },
+    {
+      title: 'Mineduc · jardines de la JUNJI y de Integra',
+      detail:
+        `Jardines infantiles y salas cuna de la capa «Educación» que llevan la JUNJI (directos, con sus fondos o programas alternativos) e Integra, con los párvulos del resumen de matrícula de educación parvularia ${KINDERGARTEN_SOURCE.year} del Mineduc. El resumen no trae la posición: sale de las capas de puntos del Mineduc que publica la IDE de la SMA (JUNJI de abril de 2024 y educación parvularia de 2021). Quedan fuera los que ninguna capa ubica o que la capa pone en una oficina (${KINDERGARTEN_SOURCE.unlocated}). Se revisa cada noche. Los demás jardines (particulares y los oficiales sin ubicar) salen de OpenStreetMap; si uno de esos repite un jardín de esta lista, se muestra solo el oficial.`,
+      count: `${OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'junji').length} de la JUNJI · ${OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'integra').length} de Integra · ${OFFICIAL_KINDERGARTENS.reduce((sum, k) => sum + k.enrollment, 0).toLocaleString('es-CL')} párvulos`,
+      link: { href: KINDERGARTEN_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
       license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
     },
     {
@@ -126,7 +136,7 @@ function buildSources(): Source[] {
     {
       title: 'OpenStreetMap',
       detail:
-        'Estaciones y vía del Biotrén, terminales, lugares, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por calles, pasajes, veredas y escaleras, sin autopistas ni accesos privados, hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, sin datos publicados, se dibujan por los caminos entre su salida en Concepción y su llegada, con trazado aproximado. Los trazados de referencia de los tramos futuros también salen de aquí: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
+        'Estaciones y vía del Biotrén, terminales, lugares, ciclovías, áreas verdes, y los demás jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por calles, pasajes, veredas y escaleras, sin autopistas ni accesos privados, hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, sin datos publicados, se dibujan por los caminos entre su salida en Concepción y su llegada, con trazado aproximado. Los trazados de referencia de los tramos futuros también salen de aquí: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
       license: 'Open Database License (ODbL)',
@@ -149,6 +159,11 @@ function buildSources(): Source[] {
       title: 'Velocidad de las micros · medición propia',
       detail:
         'La capa Velocidad de las micros, apagada de entrada: un servicio propio del visor sigue sin pausa el GPS de todas las líneas, el mismo de las micros en vivo, y mide cuánto tardan entre paraderos y cuánto se quedan en cada uno. Cada 5 minutos rehace la velocidad de cada tramo con la última hora, y lo de los últimos 15 a 30 minutos pesa más donde pasaron varias micros, para seguir rápido los cambios del taco. El mapa la muestra por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte y dan los minutos de las que vienen a un paradero. Solo se publican km/h, cuántas micros midieron cada tramo y cuánto duran las paradas en cada paradero: nunca patentes ni posiciones.',
+    },
+    {
+      title: 'Frecuencia de las micros · medición propia',
+      detail:
+        'Cada cuánto pasan las micros y cuánto se espera, en las fichas de línea y de paradero: el mismo servicio propio mide los minutos entre una micro y la siguiente de cada sentido en los días del mismo tipo (hábil, sábado, o domingo y festivo) de las últimas cuatro semanas, y da por hora la mediana y la espera media de quien llega al paradero sin mirar la hora, que crece cuando las micros pasan disparejas. Se rehace una vez al día. Una hora medida en pocos días queda sin dato: ahí, y en los sentidos sin medición, la ficha muestra la frecuencia del programa de la DTPR, rotulada «programada». Se publican solo minutos y micros por línea, sentido y hora: nunca patentes ni posiciones.',
     },
     {
       title: 'Desvíos que ve el GPS · medición propia',
@@ -242,7 +257,11 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       <section aria-label="Reportar un error" data-report-errors>
         <SectionLabel>Reportar un error</SectionLabel>
         <p className="text-cuerpo leading-snug text-muted-foreground">
-          Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
+          Un error del visor o del wiki, a{' '}
+          <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
+            {CONTACT_EMAIL}
+          </a>
+          . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
           Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
           <a
             className="underline underline-offset-2 hover:text-foreground"
@@ -258,6 +277,7 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       </section>
 
       <div className="text-nota text-muted-foreground">
+        Código MIT y textos CC BY 4.0 ·{' '}
         <a
           className="underline underline-offset-2 hover:text-foreground"
           href="https://github.com/marcorojasb/conce.patagua.dev"
@@ -285,10 +305,11 @@ function TermsOfUse() {
           caerse o cambiar sin aviso.
         </li>
         <li>
-          Los horarios de las micros son el horario de servicio de Transapp con la frecuencia del programa de 2025 de la
-          DTPR; las líneas nuevas de 2026 no tienen frecuencia. La 201 va con la lista de venta del operador y el Biotrén,
-          con el itinerario de EFE. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas micros pasan ni
-          a qué hora exacta. Las pasadas marcadas «aprox.» se calculan desde la salida de la cabecera.
+          Cada cuánto pasan las micros y cuánto se espera lo mide el GPS en las últimas semanas del mismo tipo de día;
+          donde no hay medición queda la frecuencia del programa de 2025 de la DTPR, rotulada «programada»: un intervalo
+          fijo que suele ser más corto que el real, no cuántas micros pasan. Las horas de servicio son las de Transapp. La
+          201 va con la lista de venta del operador y el Biotrén, con el itinerario de EFE. Ninguno dice a qué hora exacta
+          pasa una micro por el paradero: las pasadas marcadas «aprox.» se calculan desde la salida de la cabecera.
         </li>
         <li>
           En festivo, las micros y la 201 corren con el horario del domingo, la L2 del Biotrén no corre y la L1 solo con el
