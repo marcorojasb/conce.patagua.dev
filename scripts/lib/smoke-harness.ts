@@ -17,6 +17,7 @@ import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fix
 import { bypassedStopsFixture, emptyBypassedStops } from '../../src/realtime/bypassed-stops.fixtures.ts';
 import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
 import { emptyTravelTimes, travelTimesFixture } from '../../src/realtime/travel-times.fixtures.ts';
+import { emptyFrequency, frequencyFixture } from '../../src/realtime/frequency.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
 
 export const MORNING = '2026-05-18T08:30:00-04:00';
@@ -157,6 +158,11 @@ export interface OpenOptions {
   appError?: 'empty' | 'fixtures';
   /** /api/travel-times: sin medición (por omisión) o los de src/realtime/travel-times.fixtures.ts. */
   travelTimes?: 'empty' | 'fixtures';
+  /**
+   * /api/frequency: sin medición (por omisión; las fichas muestran el programa)
+   * o la de src/realtime/frequency.fixtures.ts.
+   */
+  frequency?: 'empty' | 'fixtures';
 }
 
 export interface Session {
@@ -337,6 +343,16 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       }
       const dayType = Number(day) as 0 | 1 | 2;
       const body = options.travelTimes === 'fixtures' ? travelTimesFixture(nowMs, dayType) : emptyTravelTimes(dayType);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/frequency') {
+      const day = url.searchParams.get('day');
+      if (day !== '0' && day !== '1' && day !== '2') {
+        session.unexpected.push(url.pathname + url.search);
+        return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"bad_day"}' });
+      }
+      const dayType = Number(day) as 0 | 1 | 2;
+      const body = options.frequency === 'fixtures' ? frequencyFixture(nowMs, dayType) : emptyFrequency(dayType);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     session.unexpected.push(url.pathname + url.search);
