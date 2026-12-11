@@ -43,6 +43,7 @@ import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
 import { clearFavorites, restoreFavorites } from '@/lib/favorites';
+import { rememberRecent } from '@/lib/recent-items';
 import type {
   DirectionId,
   LatLng,
@@ -112,6 +113,14 @@ export default function App() {
     }
     return null;
   }, [shownSelection, networkIds, routesVersion]);
+  // La ficha abierta de un recorrido o un paradero pasa a «Recientes» del
+  // buscador (solo en memoria: src/lib/recent-items.ts).
+  const recent = shownSelection?.kind === 'route' || shownSelection?.kind === 'stop' ? shownSelection : null;
+  const recentKind = recent?.kind ?? null;
+  const recentId = recent?.id ?? null;
+  useEffect(() => {
+    if (recentKind && recentId) rememberRecent({ kind: recentKind, id: recentId });
+  }, [recentKind, recentId]);
   const surfaceOpen = !!panel || !!shownSelection;
   // Los desvíos se dibujan en el mapa mientras se mira su ficha: con la de
   // avisos, todos; con la de una línea o un paradero, los suyos.

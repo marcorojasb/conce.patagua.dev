@@ -2743,6 +2743,28 @@ step('FV1 favoritos: estrella en la ficha de línea y de paradero, «Favoritos»
   }),
 );
 
+step('FV2 recientes: el buscador sin escribir muestra lo abierto, el último primero, y nada queda al recargar ni en el equipo', () =>
+  withSession({ url: '/?route=30QE' }, async ({ page }) => {
+    await surfaceWith(page, /30Q\/E/, 'route sheet');
+    await pickFromPalette(page, '37477', /37477/);
+    await surfaceWith(page, /37477/, 'stop sheet from the palette');
+    await openPalette(page);
+    const recents = page.locator('[data-palette-recents] [cmdk-item]');
+    await visible(recents.first(), '«Recientes» in the palette');
+    const rows = await recents.allInnerTexts();
+    if (rows.length !== 2 || !/37477/.test(rows[0]) || !/30Q\/E/.test(rows[1])) fail(`«Recientes» should be the stop, then the line: ${JSON.stringify(rows)}`);
+    await page.keyboard.press('Escape');
+    const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => `${k}=${localStorage.getItem(k)}`).join(' '));
+    if (/37477|30QE/.test(stored)) fail(`Recents leaked into localStorage: ${stored}`);
+    await page.reload({ waitUntil: 'load' });
+    await surfaceWith(page, /37477/, 'stop sheet after a reload');
+    await openPalette(page);
+    // Recargar los borra; la ficha abierta (de la URL) vuelve a ser la única.
+    const after = await page.locator('[data-palette-recents] [cmdk-item]').allInnerTexts();
+    if (after.length !== 1 || !/37477/.test(after[0])) fail(`After a reload «Recientes» should only have the open stop: ${JSON.stringify(after)}`);
+  }),
+);
+
 /**
  * A y B sobre dos paraderos de un sentido del GTFS (índices; negativos desde
  * el final), y la URL del planificador con solo esa línea en el mapa.
