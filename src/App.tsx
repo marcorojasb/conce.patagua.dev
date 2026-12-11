@@ -13,6 +13,7 @@ import { MapOverlayColumn, OverlayItem } from '@/components/map-overlay-column';
 import { MicrosSlot } from '@/components/micros-slot';
 import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
+import { RideIsland } from '@/components/ride-island';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
@@ -36,6 +37,7 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedStop } from '@/lib/followed-stop';
+import { getRideAlert, startRideAlert, subscribeRideAlert, subscribeRideAlertExpired } from '@/lib/ride-alert';
 import { getMapViewport } from '@/lib/map-viewport';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
@@ -144,6 +146,20 @@ export default function App() {
         pushNotice(`Se dejó de seguir ${findStop(stop.stopId)?.name ?? 'el paradero'} tras 30 min`, {
           label: 'Seguir otra vez',
           run: () => followStop(stop.stopId),
+        });
+      }),
+    [pushNotice],
+  );
+
+  // ── Aviso antes de bajar ──────────────────────────────────────────────────
+  // En memoria (src/lib/ride-alert.ts), como el paradero seguido. Se apaga solo a las 2 h.
+  const rideAlert = useSyncExternalStore(subscribeRideAlert, getRideAlert, getRideAlert);
+  useEffect(
+    () =>
+      subscribeRideAlertExpired((ended) => {
+        pushNotice('Se dejó de avisar antes de bajar tras 2 h', {
+          label: 'Avisar otra vez',
+          run: () => startRideAlert(ended.journeyKey, ended.legs.slice(ended.leg)),
         });
       }),
     [pushNotice],
@@ -492,6 +508,11 @@ export default function App() {
               />
             }
           >
+            {rideAlert && (
+              <OverlayItem>
+                <RideIsland alert={rideAlert} />
+              </OverlayItem>
+            )}
             {followedStop && openStopId !== followedStop.id && (
               <OverlayItem>
                 <StopIsland

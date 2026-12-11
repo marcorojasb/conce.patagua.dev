@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, ArrowUpDown, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, BellRing, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -34,7 +34,8 @@ import {
 import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
-import { oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
+import { legsOf, oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
+import { getRideAlert, startRideAlert, stopRideAlert, subscribeRideAlert, type RideAlertLeg } from '@/lib/ride-alert';
 import { routeColorVars } from '@/lib/route-colors';
 import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -782,6 +783,8 @@ function JourneyPass({
   const live = liveStopCode(board.id) != null && !onlyUntrackedLines([first.trip.route, ...first.also]);
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === board.id;
+  const rideAlert = useSyncExternalStore(subscribeRideAlert, getRideAlert, getRideAlert);
+  const alerting = rideAlert?.journeyKey === journey.key;
   const firstTime = first.measured ? first.time : null;
   // Con horario, la espera ya dice qué salida se alcanza (la próxima desde ahora puede irse antes de llegar
   // al paradero); con la espera medida, el intervalo del programa (o la próxima de una sola de las juntas) diría otra cosa.
@@ -843,6 +846,18 @@ function JourneyPass({
             {following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
           </Button>
         )}
+        {/* Con tu ubicación, en memoria: la isla sobre el mapa cuenta las paradas y avisa una vez antes de cada bajada. */}
+        <Button
+          type="button"
+          size="sm"
+          variant={alerting ? 'secondary' : 'outline'}
+          aria-pressed={alerting}
+          onClick={() => (alerting ? stopRideAlert() : startRideAlert(journey.key, rideAlertLegs(journey)))}
+          data-planner-ride-alert
+        >
+          <BellRing className="size-3.5 shrink-0" />
+          {alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
+        </Button>
         {single ? (
           <Button
             type="button"
@@ -870,6 +885,32 @@ function JourneyPass({
       </div>
     </div>
   );
+}
+
+/** ¿El sentido pasa por la subida y, después, por la bajada? */
+function servesInOrder(stops: readonly { id: string }[], boardId: string, alightId: string): boolean {
+  const board = stops.findIndex((stop) => stop.id === boardId);
+  return board >= 0 && stops.findIndex((stop, i) => i > board && stop.id === alightId) >= 0;
+}
+
+/**
+ * Los tramos del viaje para «Avisarme antes de bajar»: el sentido de su línea
+ * y los de las que hacen el mismo tramo (da igual en cuál se sube).
+ */
+function rideAlertLegs(journey: Journey): RideAlertLeg[] {
+  return journey.legs.map(({ trip, also }) => {
+    const own = legsOf(trip.route).filter((leg) => leg.key === trip.directionKey);
+    const others = also.flatMap((route) => legsOf(route).filter((leg) => servesInOrder(leg.stops, trip.board.id, trip.alight.id)));
+    return {
+      lines: [...own, ...others].map(({ path, stops }) => ({ path, stops })),
+      code: directionCode(trip.route, trip.directionId),
+      color: trip.route.color,
+      boardStopId: trip.board.id,
+      boardName: trip.board.name,
+      alightStopId: trip.alight.id,
+      alightName: trip.alight.name,
+    };
+  });
 }
 
 /**

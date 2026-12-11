@@ -2813,6 +2813,56 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
   });
 });
 
+// Un viaje corto de la 30QE (de su cuarto paradero al decimotercero) y la ubicación simulada que va por él.
+step('N15c avisarme antes de bajar: la isla dice dónde subir, cuenta las paradas con tu ubicación, avisa una vez cerca de la bajada y se va al llegar, sin poner nada en la URL', () => {
+  const trip = plannerTrip(ROUTE_30QE, 0, 3, 12);
+  const ids = ROUTE_30QE.directions?.find((d) => d.directionId === 0)?.stopIds ?? [];
+  const stopAt = (index: number) => GTFS_STOPS.find((s) => s.id === ids.at(index))!;
+  const between = (a: number, b: number, t: number) => ({
+    latitude: stopAt(a).lat + (stopAt(b).lat - stopAt(a).lat) * t,
+    longitude: stopAt(a).lng + (stopAt(b).lng - stopAt(a).lng) * t,
+    accuracy: 12,
+  });
+  // Lejos del recorrido: todavía no se sube.
+  return withSession({ geolocation: { latitude: trip.board.lat + 0.004, longitude: trip.board.lng + 0.004 } }, async ({ page }) => {
+    await goto(page, trip.url);
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
+    await visible(planner.getByRole('button', { name: 'Avisando antes de bajar', pressed: true }), 'the pass says it is alerting');
+    await page.getByRole('button', { name: UI.close }).first().click();
+    const island = page.locator(DATA.rideIsland);
+    await visible(island.and(page.locator('[data-ride-island="waiting"]')).filter({ hasText: `Bajas en ${trip.alight.name}` }), 'ride island: where you get off');
+    await visible(island.filter({ hasText: `Sube en ${trip.board.name}` }), 'ride island: where you get on');
+    // Sin «Cerca de ti»: la ubicación la encendió el aviso.
+    if ((await page.locator(DATA.nearbyCard).count()) > 0) fail('«Cerca de ti» opened with the ride alert.');
+
+    await page.context().setGeolocation(between(5, 6, 0.5));
+    await visible(page.locator('[data-ride-island="riding"]').filter({ hasText: /faltan \d+ paradas · \d/ }), 'ride island counting the stops');
+    const urlRiding = page.url();
+    await page.context().setGeolocation(between(11, 12, 0.3));
+    await visible(page.locator('[data-ride-island="near"]').filter({ hasText: 'Bájate en la próxima' }), 'ride island: next stop is yours');
+    if ((await island.getByRole('alert').innerText()) !== `Bajas pronto en ${trip.alight.name}`) fail('The ride alert did not announce itself once.');
+    await page.context().setGeolocation({ latitude: trip.alight.lat, longitude: trip.alight.lng, accuracy: 12 });
+    await visible(page.locator('[data-ride-island="arrived"]').filter({ hasText: `Llegaste a ${trip.alight.name}` }), 'ride island: arrived');
+    await gone(island, 'ride island after arriving', 15_000);
+    // Nada del aviso ni de tu posición en la URL ni en el almacenamiento.
+    if (page.url() !== urlRiding) fail(`The ride alert changed the URL: ${urlRiding} → ${page.url()}`);
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    if (/bajar|ride|aviso|-36\.|-73\./i.test(stored)) fail(`The ride alert or the position was stored: ${stored}`);
+
+    // Otra vez, y la × lo apaga.
+    await goto(page, trip.url);
+    const again = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    await again.locator(DATA.plannerTrip).first().getByRole('button').first().click();
+    await again.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
+    await visible(island, 'ride island again');
+    await island.getByRole('button', { name: 'Dejar de avisar' }).click();
+    await gone(island, 'ride island after ×');
+    await visible(again.getByRole('button', { name: 'Avisarme antes de bajar', pressed: false }), 'the pass is no longer alerting');
+  });
+});
+
 step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y en el pase, por «Tiempo» de la más rápida a la más lenta, sin el intervalo del programa, y «Sobre estos datos» con su artículo', () =>
   // La fuente en vivo sin micros: queda la espera media del GPS (con micros anunciadas, N21).
   withSession({ url: plannerTrip(ROUTE_30QE, 0, 3, -4).url.replace(/&lineas=[^&]+/, ''), travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
