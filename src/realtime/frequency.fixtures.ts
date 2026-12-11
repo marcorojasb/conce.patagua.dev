@@ -6,6 +6,11 @@
 // días. El resto de los sentidos de micro lleva un intervalo de 8 a 26 min
 // según la línea (determinista) de 06:00 a 23:00 y nada de madrugada. El
 // sábado las micros van 1,3 veces más espaciadas y el domingo 1,6.
+// En día hábil, los sentidos que pasan por el paradero 37520 traen además la
+// primera y la última pasada de ese paradero y de dos vecinos a cada lado,
+// como las dio el /service de producción del 11-12-2026 (2 días hábiles):
+// unos calzan, otros no (22XE#1 salta entre vecinos; 10TK#1, 20NF#1 y 63IG#0
+// tienen un solo día).
 // Sin imports del visor: lo leen también los scripts de Playwright.
 
 import { GTFS_BUS_ROUTES } from '../data/gtfs-bus-routes.generated.ts';
@@ -54,9 +59,30 @@ const MEASURED: Row[] = [
   ['63IG#0', [0, 1221, 1371, 1185, 1212, 1221, 1520, 2490, 2978], [0, 607, 797, 689, 775, 704, 900, 1268, 1505]],
 ];
 
+/** [sentido, paraderos, primera, última, días] alrededor del 37520, en minutos desde las 00:00. */
+type EdgeRow = [key: string, s: string[], f: (number | null)[], l: (number | null)[], d: number[]];
+
+const STOP_EDGES: EdgeRow[] = [
+  ['10TK#1', ['45068', '45069', '37520', '37480', '20154'], [553, 531, 532, 556, 534], [1305, null, null, 1309, null], [2, 1, 1, 2, 1]],
+  ['20VA#1', ['38281', '37506', '37520', '37470', '37477'], [456, 458, 459, 460, 461], [1329, 1330, 1332, 1334, 1335], [2, 2, 2, 2, 2]],
+  ['20NF#1', ['38281', '37506', '37520', '37470', '37477'], [484, 486, 488, 491, 491], [null, null, null, null, null], [1, 1, 1, 1, 1]],
+  ['20TM#1', ['38281', '37506', '37520', '37470', '37477'], [487, 488, 490, 492, 492], [1328, 1330, 1333, 1335, 1335], [2, 2, 2, 2, 2]],
+  ['21QB#1', ['45064', '37506', '37520', '37470', '37477'], [429, 421, 424, 427, 428], [1333, 1335, 1338, 1342, 1342], [2, 2, 2, 2, 2]],
+  ['22RC#1', ['45064', '37506', '37520', '37470', '37477'], [440, 442, 444, 445, 446], [1365, 1367, 1369, 1372, 1373], [2, 2, 2, 2, 2]],
+  ['22KD#1', ['45064', '37506', '37520', '37470', '37477'], [413, 414, 416, 418, 418], [1357, 1359, 1361, 1366, 1366], [2, 2, 2, 2, 2]],
+  ['22XE#1', ['45064', '37506', '37520', '37470', '37477'], [574, 522, 523, 471, 472], [1146, 1223, 1253, 1292, 1293], [2, 2, 2, 2, 2]],
+  ['24MF#1', ['45064', '37506', '37520', '37470', '37477'], [388, 389, 391, 393, 393], [1276, 1277, 1281, 1284, 1284], [2, 2, 2, 2, 2]],
+  ['40GN#0', ['38281', '37506', '37520', '37470', '37477'], [384, 385, 386, 389, 389], [1302, 1303, 1308, 1310, 1311], [2, 2, 2, 2, 2]],
+  ['63IG#0', ['38281', '37506', '37520', '37470', '37477'], [401, 401, 404, 426, 427], [null, null, null, 1307, 1307], [1, 1, 1, 2, 2]],
+];
+
 export interface FrequencyFixtureDirection {
   h: number[];
   w: number[];
+  s?: string[];
+  f?: (number | null)[];
+  l?: (number | null)[];
+  d?: number[];
 }
 
 export interface FrequencyFixture {
@@ -93,6 +119,11 @@ function fixtureDirections(dayType: 0 | 1 | 2): Record<string, FrequencyFixtureD
   for (const [key, h, w] of MEASURED) {
     const hourly = (bands: number[]) => Array.from({ length: 24 }, (_, hour) => Math.round(bands[bandOf(hour)] * scale));
     directions[key] = { h: hourly(h), w: hourly(w) };
+  }
+  if (dayType === 0) {
+    for (const [key, ids, f, l, d] of STOP_EDGES) {
+      if (directions[key]) directions[key] = { ...directions[key], s: ids, f, l, d };
+    }
   }
   return directions;
 }

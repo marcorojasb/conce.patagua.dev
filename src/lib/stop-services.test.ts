@@ -8,6 +8,7 @@ import {
   operatorListRoutesAt,
   serviceHoursOfDay,
   stopPositionAlong,
+  type MeasuredEdges,
 } from './stop-services';
 import * as routesModule from '@/data/routes';
 import { STOP_SERVICE_WINDOWS, type StopServiceWindow } from '@/data/gtfs-stop-services.generated';
@@ -495,7 +496,7 @@ describe('últimas de hoy', () => {
         now: new Date('2026-05-18T10:00:00-04:00'),
       });
     expect(at10(690)).toMatchObject({ pending: [{ scheduledMin: 690 }], show: true }); // 11:30
-    expect(at10(691)).toEqual({ pending: [], passed: 0, show: false });
+    expect(at10(691)).toEqual({ pending: [], passed: 0, show: false, measured: false });
   });
 
   it('antes de las 20:00 lista solo las que pasan dentro de 90 min, no las de la noche', () => {
@@ -526,9 +527,9 @@ describe('últimas de hoy', () => {
       show: true,
     });
     // Martes 03:00: ya pasó; sigue la sección para decirlo.
-    expect(at('2026-05-19T03:00:00-04:00')).toEqual({ pending: [], passed: 1, show: true });
+    expect(at('2026-05-19T03:00:00-04:00')).toEqual({ pending: [], passed: 1, show: true, measured: false });
     // Martes 05:00: ya es el martes, cuya última (22:00) queda lejos.
-    expect(at('2026-05-19T05:00:00-04:00')).toEqual({ pending: [], passed: 0, show: false });
+    expect(at('2026-05-19T05:00:00-04:00')).toEqual({ pending: [], passed: 0, show: false, measured: false });
     // Martes 20:10: desde las 20:00 se lista aunque falte más de 90 min.
     expect(at('2026-05-19T20:10:00-04:00')).toMatchObject({ pending: [{ scheduledMin: 1320, minutesUntil: 110 }], show: true });
   });
@@ -550,7 +551,7 @@ describe('últimas de hoy', () => {
       windows: [['gtfs-route-835', HEADSIGN_10A, 5, 2033, 2033, 0, 1]],
       now: new Date('2026-05-23T21:00:00-04:00'),
     });
-    expect(lasts).toEqual({ pending: [], passed: 0, show: true });
+    expect(lasts).toEqual({ pending: [], passed: 0, show: true, measured: false });
   });
 
   it('el día de servicio calza con los datos: nada empieza antes de las 04:00 ni cruza las 04:00 del día siguiente', () => {
@@ -638,6 +639,66 @@ describe('últimas de hoy', () => {
         origin: { name: 'Santa Juana', departureMin: 1245 },
       });
     });
+  });
+});
+
+describe('primera y última pasada medidas por el GPS', () => {
+  // Lunes a domingo, 06:00–22:00 cada 15 min en el sentido 10A.
+  const windows: StopServiceWindow[] = [0, 1, 2, 3, 4, 5, 6].map((day) => ['gtfs-route-835', HEADSIGN_10A, day, 360, 1320, 15, 65]);
+  const edges = (first: number | null, last: number | null, dayType: 0 | 1 | 2 = 0): MeasuredEdges => ({
+    dayType,
+    at: (routeId, directionId) => (routeId === 'gtfs-route-835' && directionId === 0 ? { first, last } : null),
+  });
+  const next = (iso: string, measuredEdges: MeasuredEdges | null) =>
+    getNextStopServices({ stopId: 'gtfs-stop-1', routes: [ROUTE], windows, measuredEdges, now: new Date(iso) }).services[0];
+  const lasts = (iso: string, measuredEdges: MeasuredEdges | null) =>
+    getLastStopServices({ stopId: 'gtfs-stop-1', routes: [ROUTE], windows, measuredEdges, now: new Date(iso) });
+
+  it('en los días de su tipo reemplazan las puntas de la ventana y van marcadas', () => {
+    // Lunes 05:00: la primera medida es 06:35, no la de las 06:00 del programa.
+    expect(next('2026-05-18T05:00:00-04:00', edges(395, 1290))).toMatchObject({ scheduledMin: 395, windowEdge: 'first', measured: true });
+    expect(next('2026-05-18T05:00:00-04:00', null)).toMatchObject({ scheduledMin: 360, windowEdge: 'first' });
+    expect(next('2026-05-18T05:00:00-04:00', null).measured).toBeUndefined();
+    // Lunes 21:40: la última medida (21:30) ya pasó; la próxima es la primera medida del martes.
+    expect(next('2026-05-18T21:40:00-04:00', edges(395, 1290))).toMatchObject({ scheduledMin: 1440 + 395, windowEdge: 'first', measured: true });
+    // En servicio, la proyección parte de la primera medida.
+    expect(next('2026-05-18T08:00:00-04:00', edges(395, 1290))).toMatchObject({ scheduledMin: 485, windowEdge: undefined });
+    expect(next('2026-05-18T08:00:00-04:00', edges(395, 1290)).measured).toBeUndefined();
+  });
+
+  it('no valen en otro tipo de día: el sábado y el festivo siguen con el programa', () => {
+    expect(next('2026-05-23T05:00:00-04:00', edges(395, 1290))).toMatchObject({ scheduledMin: 360 });
+    expect(next('2026-05-23T05:00:00-04:00', edges(395, 1290, 1))).toMatchObject({ scheduledMin: 395, measured: true });
+    // Martes 8 de diciembre de 2026, festivo: va como domingo.
+    expect(next('2026-12-08T05:00:00-03:00', edges(395, 1290))).toMatchObject({ scheduledMin: 360 });
+    expect(next('2026-12-08T05:00:00-03:00', edges(395, 1290, 2))).toMatchObject({ scheduledMin: 395, measured: true });
+  });
+
+  it('una punta sin medir queda del programa, y unas puntas que se cruzan no se usan', () => {
+    expect(next('2026-05-18T05:00:00-04:00', edges(null, 1290))).toMatchObject({ scheduledMin: 360, windowEdge: 'first' });
+    expect(next('2026-05-18T05:00:00-04:00', edges(null, 1290)).measured).toBeUndefined();
+    expect(next('2026-05-18T05:00:00-04:00', edges(1300, 1200))).toMatchObject({ scheduledMin: 360 });
+    expect(next('2026-05-18T05:00:00-04:00', edges(1300, 1200)).measured).toBeUndefined();
+  });
+
+  it('«Últimas de hoy» con la última medida', () => {
+    expect(lasts('2026-05-18T21:00:00-04:00', edges(395, 1290))).toMatchObject({
+      pending: [{ scheduledMin: 1290, windowEdge: 'last', measured: true }],
+      passed: 0,
+      measured: true,
+    });
+    // 21:40: según el GPS ya pasó, aunque el programa diga 22:00.
+    expect(lasts('2026-05-18T21:40:00-04:00', edges(395, 1290))).toEqual({ pending: [], passed: 1, show: true, measured: true });
+    expect(lasts('2026-05-18T21:40:00-04:00', null)).toMatchObject({ pending: [{ scheduledMin: 1320 }], measured: false });
+    // Solo la primera medida: la última sigue siendo la del programa.
+    expect(lasts('2026-05-18T21:00:00-04:00', edges(395, null))).toMatchObject({ pending: [{ scheduledMin: 1320 }], measured: false });
+  });
+
+  it('una última medida pasada la medianoche cuenta como de hoy', () => {
+    expect(lasts('2026-05-18T23:50:00-04:00', edges(395, 1455))).toMatchObject({
+      pending: [{ scheduledMin: 1455, minutesUntil: 25, measured: true }],
+    });
+    expect(lasts('2026-05-19T00:10:00-04:00', edges(395, 1455))).toMatchObject({ pending: [{ scheduledMin: 15, minutesUntil: 5 }] });
   });
 });
 
