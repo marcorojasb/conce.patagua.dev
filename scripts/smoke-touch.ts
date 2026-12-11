@@ -511,6 +511,26 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       if (expected && !expected.check(selDbl, sheetDbl)) fail('doble toque', `globo «${dbl.primary}» con ${selectionOf(selDbl)}`);
     }
 
+    // 8b. Tres toques seguidos: el tercero cae mientras se anima el zoom del
+    // doble toque, cuando lo dibujado no está donde Leaflet lo busca. No
+    // encontraba la micro bajo el dedo y el mapa cerraba el globo.
+    if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);
+    p = await here();
+    await doTap(p.x, p.y);
+    await wait(DOUBLE_TAP_MS * 2);
+    p = await here();
+    await doTap(p.x, p.y);
+    await wait(90);
+    p = await here({ settle: false });
+    await doTap(p.x, p.y);
+    await wait(90);
+    p = await here({ settle: false });
+    await doTap(p.x, p.y);
+    await wait(500);
+    const triple = await probe(page, 'globe');
+    result.steps.push(`tres toques: ${triple.visible ? `«${triple.primary}»` : 'sin globo'}`);
+    if (!triple.visible) fail('tres toques', 'un toque durante el zoom del doble toque cerró el globo');
+
     // 9. Mantener el dedo 700 ms: no es un toque.
     if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);
     before = await probe(page, 'selection');

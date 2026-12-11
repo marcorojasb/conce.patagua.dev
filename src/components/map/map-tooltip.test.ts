@@ -66,6 +66,20 @@ describe('globo compartido con el dedo', () => {
     expect(globe()).toBeNull();
   });
 
+  it('un toque mientras el zoom se anima no lo cierra; ya quieto, sí', () => {
+    const { map, pointer, tap, globe } = setup();
+    tap(false);
+    const elsewhere = { latlng: L.latLng(-36.83, -73.06) };
+    map.fire('zoomanim', { center: map.getCenter(), zoom: 14, noUpdate: false });
+    pointer('pointerdown', 'touch');
+    map.fire('preclick', elsewhere);
+    expect(globe()).toContain('Paradero Plaza');
+    map.fire('zoomend');
+    pointer('pointerdown', 'touch');
+    map.fire('preclick', elsewhere);
+    expect(globe()).toBeNull();
+  });
+
   it('se puede tocar, y repite el clic de lo señalado', () => {
     const { map, layer, tap } = setup();
     const clicks = vi.fn();
