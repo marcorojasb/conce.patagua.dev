@@ -811,8 +811,8 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         <p className="text-[13px]">
           ¿Tienes las resoluciones de cierre, las bases del diseño o la ficha
           BIP de las RS? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/corredores-transporte-publico-mop-biobio.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/corredores-transporte-publico-mop-biobio.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>

@@ -140,7 +140,7 @@ El wiki es la segunda mini-app del proyecto: un conjunto de artículos sobre el 
 1. Crear `src/wiki/articles/mi-slug.tsx` exportando un componente default (ver cualquier artículo existente como plantilla, o `src/wiki/articles/sobre-este-wiki.tsx` para el manual de estilo editorial completo: voz, formato de montos, banners de verificación, cross-links, largo objetivo de 400-700 líneas).
 2. Agregar una entrada en el array `ARTICLES` de `src/wiki/articles.ts` con `slug`, `title`, `summary`, `section` (una de `estructural | interurbanos | urbanos | fuentes | metodologia`) y `updated`, apuntando el `Component` a `lazy(() => import('./articles/mi-slug'))`.
 3. No hace falta tocar `wiki-app.tsx`: la navegación lateral y la home del wiki (`WikiHome`) se generan automáticamente a partir de `ARTICLES`.
-4. Cada artículo publicado incluye automáticamente un link "Editar en GitHub" (`ArticleHeader` en `wiki-app.tsx`) hacia `github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/<slug>.tsx`, pensado para que alguien proponga una corrección vía PR sin clonar el repo.
+4. Cada artículo publicado incluye automáticamente un link "Editar en GitHub" (`ArticleHeader` en `wiki-app.tsx`) hacia `github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/<slug>.tsx`, pensado para que alguien proponga una corrección vía PR sin clonar el repo.
 
 ### Wiki ↔ visor
 

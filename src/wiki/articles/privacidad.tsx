@@ -6,7 +6,7 @@
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { ArticleSummary, DataTable, FactStrip, Section, SourceLink, Sources } from './_components';
 
-const REPO = 'https://github.com/marcorojasb/conce.patagua.dev';
+const REPO = 'https://github.com/pataguadev/conce.patagua.dev';
 
 function Rows({ rows }: { rows: [string, string, string][] }) {
   return rows.map(([what, keeps, not]) => (

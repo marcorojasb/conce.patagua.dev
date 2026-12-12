@@ -716,7 +716,7 @@ export default function ConcepcionTome() {
         <p className="mt-2 text-[12px]">
           ¿Tienes una foto del cartel de horarios o un conteo de pasajeros?
           Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-tome.tsx">
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-tome.tsx">
             concepcion-tome.tsx
           </SourceLink>
           . Toda contribución se cita en el commit con autoría.

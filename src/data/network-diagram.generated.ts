@@ -9,7 +9,7 @@ import type { NetworkDiagramData } from '@/brand/network-diagram';
 export const NETWORK_DIAGRAM: NetworkDiagramData = {
   "source": {
     "label": "GTFS de la app Transapp",
-    "url": "https://github.com/marcorojasb/conce.patagua.dev/blob/main/data/transapp/gtfs.json",
+    "url": "https://github.com/pataguadev/conce.patagua.dev/blob/main/data/transapp/gtfs.json",
     "date": "2026-12-08"
   },
   "urbanRoutes": 100,
