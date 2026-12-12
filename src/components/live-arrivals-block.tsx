@@ -131,10 +131,12 @@ export function useLiveDirections(stopId: string, live: LiveArrivalsSnapshot, no
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  // Con las mismas horas que muestra la lista (corregidas con lo medido).
+  const correct = useAppMinutesCorrection(live.stopId, services);
   return useMemo(() => {
     // Con el reloj de la ficha (cada 30 s) la lista ya puede ser más nueva: nunca se mira antes de su consulta.
     const at = Math.max(now, live.state.snapshot?.fetchedAt ?? 0);
-    const view = liveView(live.state, at, live.loading || live.stopCode == null);
+    const view = liveView(live.state, at, live.loading || live.stopCode == null, correct);
     const keys = new Map<string, number>();
     // La lista de otro paradero (recién se cambió de ficha) no cuenta.
     if (live.stopId !== stopId || (view.kind !== 'live' && view.kind !== 'stale')) return keys;
@@ -143,7 +145,7 @@ export function useLiveDirections(stopId: string, live: LiveArrivalsSnapshot, no
       if (key) keys.set(key, Math.max(keys.get(key) ?? 0, arrival.arrivalAt));
     }
     return keys;
-  }, [stopId, live.state, live.loading, live.stopId, live.stopCode, now, services]);
+  }, [stopId, live.state, live.loading, live.stopId, live.stopCode, now, services, correct]);
 }
 
 export function LiveArrivalsBlock({ live, routes, micros, onShowMicros, detoured }: Props) {
@@ -179,7 +181,7 @@ function TrackedLiveArrivals({
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
-  // Los minutos de la app que quedan van corregidos con lo medido.
+  // Los minutos de la app que quedan y los del visor con el GPS van corregidos con lo medido.
   const correct = useAppMinutesCorrection(live.stopId, services);
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
   // muestra como cargando, nunca como "sin micros".
@@ -546,6 +548,7 @@ export function ArrivalRow({
               stale: stale || positionAge > STALE_AFTER_MS,
               byVisor: true,
               label: untimed ? formatDistance(gps.alongM) : undefined,
+              corrected: (gps.shiftMs ?? 0) !== 0,
             }
           : { minutes, live: arrival.realtime, stale, label: departure ?? undefined, corrected: arrival.corrected }
       }
@@ -553,6 +556,7 @@ export function ArrivalRow({
       data-realtime={arrival.realtime ? 'gps' : 'estimate'}
       data-by-gps={byVisor ? 'timed' : untimed ? 'distance' : undefined}
       data-corrected={arrival.corrected || undefined}
+      data-visor-shift={byVisor && gps?.shiftMs ? Math.round(gps.shiftMs / 1000) : undefined}
       data-detoured={detour}
       data-unlisted={arrival.unlisted || undefined}
       data-universal-access={arrival.universalAccess || undefined}

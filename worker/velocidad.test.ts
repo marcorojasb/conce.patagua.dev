@@ -671,6 +671,19 @@ describe('worker/velocidad', () => {
       { service: '90X:I', route: '90X', directionId: 0, bias: [0, 0, 0, 0, 0] },
     ],
     stops: { '39615': [0.3, 0.4, 0.2, 0, -0.1], '42315': [0, 0, 0, 0, 0], 'x y': [1, 1, 1, 1, 1], '49281': [1, 'a', 1, 1, 1] },
+    // Los minutos del visor en las mismas micros (desde el 11-12-2026); las cifras de la app ahí son para los informes.
+    visor: {
+      n: appGrid((t, h) => (t === 0 && h >= 5 ? 20_000 : 0)),
+      bias: appGrid((_t, _h, b) => [-0.02, -0.07, -0.17, -0.43, -0.82][b]),
+      typical: appGrid((_t, _h, b) => [0.42, 0.72, 1.12, 1.73, 2.45][b]),
+      p90: appGrid((_t, _h, b) => [1.6, 2.55, 3.5, 5.05, 6.68][b]),
+      appBias: appGrid(() => 1),
+      appTypical: appGrid(() => 1),
+      appP90: appGrid(() => 1),
+      fixedBias: appGrid(() => 1),
+      fixedTypical: appGrid(() => 1),
+      fixedP90: appGrid(() => 1),
+    },
   });
 
   it('sirve el error de los minutos de la app por línea y sentido, sin el nombre del servicio, con una hora de caché', async () => {
@@ -690,19 +703,34 @@ describe('worker/velocidad', () => {
       { route: '30QE', directionId: 0, universal: false, bias: [0.4, 0.6, -0.4, -1.8, -2.4] },
     ]);
     expect(body.stops).toEqual({ '39615': [0.3, 0.4, 0.2, 0, -0.1] });
-    expect(JSON.stringify(body)).not.toMatch(/30Q:I|201AUI|ABCD12|vehicles|services/);
+    // Del visor pasan sus tablas, con un decimal; nada de la app en esas micros.
+    const visor = body.visor as Record<string, number[][][]>;
+    expect(Object.keys(visor).sort()).toEqual(['bias', 'n', 'p90', 'typical']);
+    expect(visor.bias[0][5]).toEqual([0, -0.1, -0.2, -0.4, -0.8]);
+    expect(visor.typical[0][6]).toEqual([0.4, 0.7, 1.1, 1.7, 2.5]);
+    expect(visor.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 20_000]);
+    expect(visor.n[1][5]).toEqual([0, 0, 0, 0, 0]);
+    expect(JSON.stringify(body)).not.toMatch(/30Q:I|201AUI|ABCD12|vehicles|services|appBias|fixed/);
     expect(binding.paths).toEqual(['/app-error']);
   });
 
   it('el error de la app con una cifra fuera de rango deja esa celda sin dato; con otra forma o sin días recientes sale vacío', () => {
     const now = Date.parse('2026-12-11T15:00:00Z');
     const raw = appErrorRaw(['2026-12-09', '2026-12-10']);
-    const empty = { network: NETWORK, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+    const empty = { network: NETWORK, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {}, visor: null };
     const broken = readAppError({ ...raw, typical: appGrid((t, h, b) => (t === 0 && h === 2 && b === 4 ? 61 : 1)), n: appGrid(() => 5) }, now)!;
     expect(broken.n[0][2]).toEqual([5, 5, 5, 5, 0]);
     expect(broken.bias[0][2][4]).toBe(0);
     expect(broken.typical[0][2][3]).toBe(1);
     expect(readAppError({ ...raw, n: appGrid(() => -1) }, now)!.n.flat(2).every((n) => n === 0)).toBe(true);
+    // Los minutos del visor: igual celda por celda; sin ellos o con otra forma, null (lo de la app sigue).
+    const visorBroken = readAppError({ ...raw, visor: { ...raw.visor, bias: appGrid((t, h, b) => (t === 0 && h === 5 && b === 4 ? -31 : -0.1)) } }, now)!;
+    expect(visorBroken.visor!.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 0]);
+    expect(readAppError({ ...raw, visor: undefined }, now)!.visor).toBeNull();
+    expect(readAppError({ ...raw, visor: null }, now)!.visor).toBeNull();
+    const visorShapeless = readAppError({ ...raw, visor: { ...raw.visor, p90: appGrid(() => 1).slice(0, 2) } }, now)!;
+    expect(visorShapeless.visor).toBeNull();
+    expect(visorShapeless.n[0][5]).toEqual([2000, 2000, 2000, 2000, 2000]);
     // El recolector dejó de procesar días: lo de hace más de una semana no corrige nada.
     expect(readAppError({ ...raw, days: ['2026-12-01', '2026-12-03'] }, now)).toEqual(empty);
     expect(readAppError({ ...raw, days: [] }, now)).toEqual(empty);

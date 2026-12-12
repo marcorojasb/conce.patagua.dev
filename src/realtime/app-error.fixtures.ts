@@ -23,6 +23,7 @@ export interface AppErrorFixture {
   n: number[][][];
   lines: { route: string; directionId: 0 | 1; universal: boolean; bias: number[] }[];
   stops: Record<string, number[]>;
+  visor: { bias: number[][][]; typical: number[][][]; p90: number[][][]; n: number[][][] } | null;
 }
 
 // Por tipo de día (0 hábil, 1 sábado, 2 domingo o festivo), bloque de horas (antes de las 6, desde las 6, 9, 12, 15, 17 y 20) y plazo.
@@ -66,6 +67,31 @@ const STOPS: Record<string, number[]> = {
   '39778': [0, -0.2, -0.2, -0.2, -0.2], // Las Heras Poniente esq. Arturo Prat
 };
 
+// Los minutos del visor (lib/visor-eta.ts del recolector) en las mismas
+// micros: lo medido la tarde-noche del viernes 11-12-2026 desde las 17:40, el
+// primer día con ellos. El atraso es el de cada bloque (17 y 20 h); el error
+// típico, el del 90 % y las micros medidas, los de toda la tarde-noche en los
+// dos. Los otros bloques, sin dato; el sábado y el domingo, sin días propios,
+// llevan lo de todos (como lo publica el recolector).
+const VISOR_EVENING = {
+  bias: [
+    [0, -0.1, -0.2, -0.4, -0.9],
+    [0, -0.1, -0.1, -0.4, -0.8],
+  ],
+  typical: [0.4, 0.7, 1.1, 1.7, 2.5],
+  p90: [1.6, 2.6, 3.5, 5.1, 6.7],
+  n: [23181, 32681, 48386, 77376, 55275],
+};
+const NO_DATA = [0, 0, 0, 0, 0];
+const visorGrid = (evening: (block: 0 | 1) => number[]) =>
+  Array.from({ length: 3 }, () => Array.from({ length: 7 }, (_, h) => (h >= 5 ? evening(h === 5 ? 0 : 1) : NO_DATA)));
+const VISOR: NonNullable<AppErrorFixture['visor']> = {
+  bias: visorGrid((block) => VISOR_EVENING.bias[block]),
+  typical: visorGrid(() => VISOR_EVENING.typical),
+  p90: visorGrid(() => VISOR_EVENING.p90),
+  n: visorGrid(() => VISOR_EVENING.n),
+};
+
 const chileDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export function appErrorFixture(nowMs: number): AppErrorFixture {
@@ -81,10 +107,11 @@ export function appErrorFixture(nowMs: number): AppErrorFixture {
     n: N,
     lines: LINES,
     stops: STOPS,
+    visor: VISOR,
   };
 }
 
 /** Sin medición: el planificador vuelve al error fijo por plazo. */
 export function emptyAppError(): AppErrorFixture {
-  return { network: 'fixture', at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+  return { network: 'fixture', at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {}, visor: null };
 }

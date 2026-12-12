@@ -43,7 +43,9 @@ export interface LineArrival {
   /**
    * Los minutos de la fuente corregidos con lo que mide el recolector
    * («Minutos de la app corregidos», live-arrivals.ts): se ven como los de la
-   * fuente; solo cambian el título y lo que se lee.
+   * fuente; solo cambian el título y lo que se lee. Con `byVisor`, los del
+   * visor corridos con lo medido («Minutos del visor corridos con lo
+   * medido»): solo cambia el título.
    */
   corrected?: boolean;
 }
@@ -95,6 +97,7 @@ export function LineLabel({
 }
 
 const BY_VISOR_TITLE = 'En vivo: la estima el visor con el GPS de la micro y la velocidad medida en la última hora';
+const BY_VISOR_CORRECTED_TITLE = `${BY_VISOR_TITLE}, ajustada con lo que suele errar a esta hora`;
 const CORRECTED_TITLE = 'En vivo: la hora de la app, corregida con lo que suele errar a esta hora, en esta línea y en este paradero';
 
 /**
@@ -114,7 +117,9 @@ export function ArrivalTime({ minutes, live, stale, label, byVisor, corrected, c
         ? stale
           ? 'Con GPS, dato viejo'
           : byVisor
-            ? BY_VISOR_TITLE
+            ? corrected
+              ? BY_VISOR_CORRECTED_TITLE
+              : BY_VISOR_TITLE
             : corrected
               ? CORRECTED_TITLE
               : 'En vivo, con GPS'

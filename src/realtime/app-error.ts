@@ -10,6 +10,14 @@
 // paraderos donde la app es muy optimista. Corregido, el error típico a 10–20
 // min de plazo bajó de 3,0 a 2,4 min y a 20 o más, de 4,3 a 3,1.
 //
+// Desde el 11-12-2026 mide igual, en esas mismas micros, los minutos del visor
+// (los de la ficha del paradero con el GPS, que el recolector calcula con la
+// misma regla en lib/visor-eta.ts): la tarde-noche del 11 se equivocaron la
+// mitad que la app (error típico a 20–30 min: 2,45 contra 4,97) y algo
+// pesimistas, más mientras más lejos (la micro llegó 0,8 min antes a 20–30
+// min de plazo; nada bajo 2 min). La ficha les corre la hora con eso
+// (visorMinutesShift).
+//
 // Lo usa el planificador con «Ahora» para la micro anunciada que se alcanza
 // (src/lib/journey-live.ts). El Worker lo guarda una hora: se pide al
 // planificar con llegadas en vivo y de nuevo pasada APP_ERROR_REFRESH_MS con
@@ -50,6 +58,12 @@ export interface AppErrorTable {
   lines: Map<string, number[]>;
   /** Lo que se aparta cada paradero (stop_id del GTFS) por plazo, después de su línea. */
   stops: Map<string, number[]>;
+  /**
+   * Los minutos del visor medidos en las mismas micros, por tipo de día,
+   * bloque y plazo (anunciado por la app): su atraso mediano y su error sin
+   * corregir. null si la medición no los trae.
+   */
+  visor: AppErrorCell[][][] | null;
 }
 
 /** Clave de un sentido: el `code` del recorrido y su sentido; «#AU» los buses con acceso universal de la 201, que la fuente sigue aparte. */
@@ -80,7 +94,24 @@ function grid(value: unknown, blocks: number, width: number): unknown[][][] | nu
   return ok ? (value as unknown[][][]) : null;
 }
 
-const EMPTY: Omit<AppErrorTable, 'lines' | 'stops'> = { at: 0, days: [], bands: [], hours: [], cells: [] };
+const EMPTY: Omit<AppErrorTable, 'lines' | 'stops'> = { at: 0, days: [], bands: [], hours: [], cells: [], visor: null };
+
+const NO_CELL: AppErrorCell = { biasMin: 0, typicalMin: 0, p90Min: 0, n: 0 };
+
+/** Las celdas de las tablas `bias`, `typical`, `p90` y `n` de `r`; una con una cifra que no sirve, sin dato. null si alguna tabla tiene otra forma. */
+function cellsOf(r: Record<string, unknown>, blocks: number, width: number): AppErrorCell[][][] | null {
+  const [bias, typical, p90, n] = [grid(r.bias, blocks, width), grid(r.typical, blocks, width), grid(r.p90, blocks, width), grid(r.n, blocks, width)];
+  if (!bias || !typical || !p90 || !n) return null;
+  return bias.map((rows, t) =>
+    rows.map((row, h) =>
+      row.map((b, k): AppErrorCell => {
+        const [ty, p, count] = [typical[t][h][k], p90[t][h][k], n[t][h][k]];
+        const ok = finite(b) && Math.abs(b) <= 30 && finite(ty) && ty >= 0 && finite(p) && p >= 0 && finite(count) && count >= 0;
+        return ok ? { biasMin: b, typicalMin: ty, p90Min: p, n: count } : NO_CELL;
+      }),
+    ),
+  );
+}
 
 /** Lo que llega, validado; null si no se entiende. Sin una medición reciente, `at` 0 y sin celdas. */
 export function parseAppError(raw: unknown): AppErrorTable | null {
@@ -94,17 +125,9 @@ export function parseAppError(raw: unknown): AppErrorTable | null {
   if (!Number.isFinite(at) || at <= 0 || !bands || !hours) return empty();
   const width = bands.length + 1;
   const blocks = hours.length + 1;
-  const [bias, typical, p90, n] = [grid(r.bias, blocks, width), grid(r.typical, blocks, width), grid(r.p90, blocks, width), grid(r.n, blocks, width)];
-  if (!bias || !typical || !p90 || !n) return empty();
-  const cells = bias.map((rows, t) =>
-    rows.map((row, h) =>
-      row.map((b, k): AppErrorCell => {
-        const [ty, p, count] = [typical[t][h][k], p90[t][h][k], n[t][h][k]];
-        const ok = finite(b) && Math.abs(b) <= 30 && finite(ty) && ty >= 0 && finite(p) && p >= 0 && finite(count) && count >= 0;
-        return ok ? { biasMin: b, typicalMin: ty, p90Min: p, n: count } : { biasMin: 0, typicalMin: 0, p90Min: 0, n: 0 };
-      }),
-    ),
-  );
+  const cells = cellsOf(r, blocks, width);
+  if (!cells) return empty();
+  const visor = typeof r.visor === 'object' && r.visor !== null ? cellsOf(r.visor as Record<string, unknown>, blocks, width) : null;
   const lines = new Map<string, number[]>();
   for (const line of r.lines) {
     if (typeof line !== 'object' || line === null) continue;
@@ -120,7 +143,7 @@ export function parseAppError(raw: unknown): AppErrorTable | null {
     if (row) stops.set(stop, row);
   }
   const days = Array.isArray(r.days) ? r.days.filter((d): d is string => typeof d === 'string' && DAY.test(d)) : [];
-  return { at, days, bands, hours, cells, lines, stops };
+  return { at, days, bands, hours, cells, lines, stops, visor };
 }
 
 /** Un anuncio de la app con GPS: cuándo y a cuántos minutos, de qué sentido y en qué paradero. */
@@ -143,6 +166,13 @@ export interface AppErrorEstimate {
   p90Min: number;
 }
 
+/** El tipo de día (`travelDayType`) y el bloque de horas de Chile de `at` en la tabla. */
+function dayAndBlock(table: AppErrorTable, at: number): [number, number] {
+  const date = new Date(at);
+  const hour = Math.floor(chileClock(date).minutes / 60);
+  return [travelDayType(date), table.hours.filter((from) => hour >= from).length];
+}
+
 /**
  * Lo medido para un anuncio, en la celda de su tipo de día, bloque de horas
  * y plazo; null sin medición o con menos de APP_ERROR_MIN_ANNOUNCEMENTS
@@ -150,16 +180,53 @@ export interface AppErrorEstimate {
  */
 export function measuredAppError(table: AppErrorTable | null, query: AppErrorQuery): AppErrorEstimate | null {
   if (!table || table.at <= 0) return null;
-  const date = new Date(query.at);
-  const hour = Math.floor(chileClock(date).minutes / 60);
-  const block = table.hours.filter((from) => hour >= from).length;
+  const [type, block] = dayAndBlock(table, query.at);
   const found = table.bands.findIndex((upTo) => query.announcedMin < upTo);
   const band = found < 0 ? table.bands.length : found;
-  const cell = table.cells[travelDayType(date)]?.[block]?.[band];
+  const cell = table.cells[type]?.[block]?.[band];
   if (!cell || cell.n < APP_ERROR_MIN_ANNOUNCEMENTS) return null;
   const line = table.lines.get(query.line)?.[band] ?? 0;
   const stop = table.stops.get(query.stop)?.[band] ?? 0;
   return { biasMin: cell.biasMin + line + stop, typicalMin: cell.typicalMin, p90Min: cell.p90Min };
+}
+
+/**
+ * Cuánto correr unos minutos del visor a `leadMin` minutos, estimados a la
+ * hora `at` (ms Unix), con lo medido de los minutos del visor a esa hora, en
+ * minutos (negativo: la micro suele llegar antes); null sin medición.
+ *
+ * Lo medido es por plazo (menos de 2 min, 2 a 5…): se toma en el medio de
+ * cada plazo (el último, abierto, tan ancho como el anterior: 20 a 30 min) y
+ * entre medio se interpola, empezando de 0 en el paradero; más allá del último
+ * plazo medido queda lo de ese plazo. Por escalones, dos micros a 19,9 y 20,1
+ * min quedarían al revés. Por lo mismo, los minutos corridos nunca bajan
+ * cuando suben los estimados: una micro más lejos nunca queda antes que una
+ * más cerca. Un plazo con menos de APP_ERROR_MIN_ANNOUNCEMENTS micros medidas
+ * no cuenta.
+ */
+export function visorMinutesShift(table: AppErrorTable | null, at: number, leadMin: number): number | null {
+  if (!table || table.at <= 0 || !table.visor || !(leadMin >= 0)) return null;
+  const [type, block] = dayAndBlock(table, at);
+  const row = table.visor[type]?.[block];
+  if (!row) return null;
+  const { bands } = table;
+  // Puntos (minutos estimados, minutos corridos), desde el paradero.
+  const points: Array<[number, number]> = [[0, 0]];
+  row.forEach((cell, k) => {
+    if (cell.n < APP_ERROR_MIN_ANNOUNCEMENTS) return;
+    const from = k === 0 ? 0 : bands[k - 1];
+    const to = k < bands.length ? bands[k] : bands[k - 1] + (bands[k - 1] - (k > 1 ? bands[k - 2] : 0));
+    const mid = (from + to) / 2;
+    const prev = points[points.length - 1][1];
+    points.push([mid, Math.max(prev, mid + cell.biasMin)]);
+  });
+  if (points.length === 1) return null;
+  const last = points[points.length - 1];
+  if (leadMin >= last[0]) return last[1] - last[0];
+  const i = points.findIndex(([x]) => x > leadMin);
+  const [x0, y0] = points[i - 1];
+  const [x1, y1] = points[i];
+  return y0 + ((y1 - y0) * (leadMin - x0)) / (x1 - x0) - leadMin;
 }
 
 let table: AppErrorTable | null = null;

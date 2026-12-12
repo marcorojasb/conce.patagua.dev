@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_ERROR_MIN_ANNOUNCEMENTS, appErrorLineKey, measuredAppError, parseAppError } from '@/realtime/app-error';
+import { APP_ERROR_MIN_ANNOUNCEMENTS, appErrorLineKey, measuredAppError, parseAppError, visorMinutesShift } from '@/realtime/app-error';
 import { appErrorFixture, emptyAppError } from '@/realtime/app-error.fixtures';
 
 // Miércoles 9-12-2026, 08:30 de Chile: día hábil, bloque de las 6.
@@ -56,5 +56,57 @@ describe('error de los minutos de la app', () => {
     // Domingo 13-12-2026 a las 2 de la madrugada, a 1 min: 3 anuncios.
     expect(table.cells[2][0][0].n).toBeLessThan(APP_ERROR_MIN_ANNOUNCEMENTS);
     expect(measuredAppError(table, { at: Date.parse('2026-12-13T05:00:00Z'), announcedMin: 1, line: 'x', stop: 'y' })).toBeNull();
+  });
+});
+
+describe('minutos del visor corridos con lo medido', () => {
+  // Viernes 11-12-2026, 18:30 de Chile: día hábil, bloque de las 17 (el visor llegó 0 / 0,1 / 0,2 / 0,4 / 0,9 min antes por plazo).
+  const EVENING = Date.parse('2026-12-11T21:30:00Z');
+  const table = parseAppError(appErrorFixture(EVENING))!;
+
+  it('lee los minutos del visor; sin ellos, null (lo de la app sigue)', () => {
+    expect(table.visor![0][5][4]).toEqual({ biasMin: -0.9, typicalMin: 2.5, p90Min: 6.7, n: 55275 });
+    expect(table.visor![0][1][4].n).toBe(0);
+    expect(parseAppError({ ...appErrorFixture(EVENING), visor: null })!.visor).toBeNull();
+    const shapeless = parseAppError({ ...appErrorFixture(EVENING), visor: { ...appErrorFixture(EVENING).visor!, n: [] } })!;
+    expect(shapeless.visor).toBeNull();
+    expect(shapeless.cells[0][5][4].n).toBeGreaterThan(0);
+  });
+
+  it('en el medio de cada plazo, lo medido; entre medio, interpolado desde 0 en el paradero; más allá del último, lo del último', () => {
+    // Medios de los plazos: 1, 3,5, 7,5, 15 y 25 min (el último, 20 a 30).
+    expect(visorMinutesShift(table, EVENING, 0)).toBeCloseTo(0, 9);
+    expect(visorMinutesShift(table, EVENING, 1)).toBeCloseTo(0, 9);
+    expect(visorMinutesShift(table, EVENING, 3.5)).toBeCloseTo(-0.1, 9);
+    expect(visorMinutesShift(table, EVENING, 7.5)).toBeCloseTo(-0.2, 9);
+    expect(visorMinutesShift(table, EVENING, 15)).toBeCloseTo(-0.4, 9);
+    expect(visorMinutesShift(table, EVENING, 20)).toBeCloseTo(-0.65, 9);
+    expect(visorMinutesShift(table, EVENING, 25)).toBeCloseTo(-0.9, 9);
+    expect(visorMinutesShift(table, EVENING, 40)).toBeCloseTo(-0.9, 9);
+    // Desde las 20, lo de ese bloque.
+    expect(visorMinutesShift(table, Date.parse('2026-12-12T00:30:00Z'), 25)).toBeCloseTo(-0.8, 9);
+  });
+
+  it('dos micros seguidas nunca quedan al revés, aunque lo medido salte entre plazos', () => {
+    // Un plazo largo que dice que llegan mucho antes que el anterior: sin cuidado, una a 15 min quedaría después de una a 25.
+    const odd = parseAppError({ ...appErrorFixture(EVENING), visor: { ...appErrorFixture(EVENING).visor!, bias: appErrorFixture(EVENING).visor!.bias.map((t) => t.map((row) => row.map((b, k) => (k === 4 ? -12 : b)))) } })!;
+    let before = -Infinity;
+    for (let lead = 0; lead <= 45; lead += 0.25) {
+      const shown = lead + visorMinutesShift(odd, EVENING, lead)!;
+      expect(shown).toBeGreaterThanOrEqual(before);
+      expect(shown).toBeGreaterThanOrEqual(0);
+      before = shown;
+    }
+  });
+
+  it('sin medición de esa hora del día, o con pocas micros medidas, no se corre', () => {
+    // Miércoles 9-12-2026, 08:30: el bloque de las 6 no tiene minutos del visor medidos.
+    expect(visorMinutesShift(table, NOW, 10)).toBeNull();
+    expect(visorMinutesShift(null, EVENING, 10)).toBeNull();
+    expect(visorMinutesShift(parseAppError(emptyAppError()), EVENING, 10)).toBeNull();
+    // Un plazo con pocas micros no cuenta: se interpola entre los vecinos.
+    const fixture = appErrorFixture(EVENING);
+    const few = parseAppError({ ...fixture, visor: { ...fixture.visor!, n: fixture.visor!.n.map((t) => t.map((row) => row.map((c, k) => (k === 3 ? APP_ERROR_MIN_ANNOUNCEMENTS - 1 : c)))) } })!;
+    expect(visorMinutesShift(few, EVENING, 15)).toBeCloseTo(-0.2 + ((-0.9 + 0.2) * 7.5) / 17.5, 9);
   });
 });
