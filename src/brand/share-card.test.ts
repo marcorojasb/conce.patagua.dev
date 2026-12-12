@@ -541,10 +541,12 @@ describe('pieza de un desvío', () => {
     const legend = (card: DetourShareCard) => {
       const { ctx, texts } = fakeCtx();
       paintShareCard(ctx, card, 'feed');
-      return texts.map((t) => t.text).filter((t) => ['Recorrido', 'Sin micros', 'Por dónde van'].includes(t));
+      return texts.map((t) => t.text).filter((t) => ['Recorrido', 'Sin micros', 'Menos micros', 'Por dónde van'].includes(t));
     };
     expect(legend(DETOUR)).toEqual(['Recorrido', 'Sin micros', 'Por dónde van']);
     expect(legend({ ...DETOUR, drawing: { ...DETOUR.drawing, route: [], streets: [] } })).toEqual(['Sin micros']);
+    // Si algunas micros siguen pasando, el tramo no es «sin micros».
+    expect(legend({ ...DETOUR, partial: true })).toEqual(['Recorrido', 'Menos micros', 'Por dónde van']);
   });
 
   it('los colores del desvío son los del mapa del visor en tema claro', () => {
@@ -562,6 +564,7 @@ describe('pieza de un desvío', () => {
     const bare = shareCardAlt({ ...DETOUR, lines: [DETOUR.lines[0]], body: undefined, drawing: { ...DETOUR.drawing, route: [], streets: [] } });
     expect(bare).toContain('Línea 63B.');
     expect(bare).toContain('Mapa de calles con el tramo sin micros en gris discontinuo con sus paraderos.');
+    expect(shareCardAlt({ ...DETOUR, partial: true })).toContain('el tramo con menos micros en gris discontinuo con sus paraderos');
   });
 
   it('nombre de archivo', () => {

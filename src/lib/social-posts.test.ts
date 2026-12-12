@@ -23,11 +23,12 @@ import {
   xLength,
   type DetourStreets,
 } from '@/lib/social-posts';
+import { clockLabel } from '@/lib/service-notices';
 import { pathMeters, type NamedStreet } from '@/lib/streets-along';
 import { parseAnomalies } from '@/realtime/anomalies';
 import { anomaliesFixture } from '@/realtime/anomalies.fixtures';
 import { parseGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
+import { gpsDetoursFixture, gpsPartialDetoursFixture } from '@/realtime/gps-detours.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -162,6 +163,57 @@ describe('borrador de un aviso de desvío', () => {
     expect(ended.ended).toBe('Ya pasan de nuevo por 2 paraderos: el GPS vio volver las micros a las 10:40.');
     expect(links(ended.ended!)).toEqual([]);
     expect(detourPost(section('39600'), routes.ROUTES, MAY).ended).toBeNull();
+  });
+
+  it('si algunas micros siguen pasando, dice «pasan menos micros» y cuántas de cada 10 se desvían, no que no pasan', () => {
+    // Juan Antonio Ríos (11-12-2026): de las últimas micros de sus líneas, 32 pasaron y 118 se lo saltaron.
+    const [partial] = resolveGpsDetours(parseGpsDetours(gpsPartialDetoursFixture(MAY))!, routes.ROUTES, MAY).filter((s) => s.endedAt == null);
+    expect(partial.recent).toEqual({ passed: 32, skipped: 118 });
+    const codes = [...new Set(partial.lines.map((l) => l.code))];
+    const post = detourPost(partial, routes.ROUTES, MAY, { stops: partial.stopIds.map(() => 'Juan Antonio Ríos'), used: [] });
+    const where = `${partial.stopIds.length} paraderos de Juan Antonio Ríos`;
+    expect(post.card.title).toBe(`Pasan menos micros por ${where}`);
+    expect(post.card.partial).toBe(true);
+    const change = `Dejan el recorrido después de ${stopName(partial.fromStopId!)} y lo retoman en ${stopName(partial.toStopId!)}.`;
+    expect(post.card.body).toEqual(['8 de cada 10 se desvían.', change]);
+    const since = `desde las ${clockLabel(partial.since)}`;
+    // En X, con los códigos de sus 7 líneas aparte, no cabe dónde dejan y retoman el recorrido.
+    expect(post.x.split('\n')[0]).toBe(`Desvío: 8 de cada 10 micros de ${codes.length} líneas no pasan por ${where} ${since}.`);
+    expect(xLength(post.x)).toBeLessThanOrEqual(X_MAX);
+    expect(post.instagram).toContain(`8 de cada 10 micros de ${codes.length} líneas no pasan por ${where} ${since}. ${change} Las demás siguen pasando.`);
+    expect(post.instagram).toContain('Paraderos con menos micros:');
+    expect(post.alt).toContain('Pasan menos micros por');
+    expect(post.alt).toContain('8 de cada 10 se desvían.');
+
+    // Una de cada 10, en singular; con las líneas nombradas en la frase.
+    const few = { ...partial, lines: partial.lines.slice(0, 1), recent: { passed: 9, skipped: 1 } };
+    const one = detourPost(few, routes.ROUTES, MAY, { stops: partial.stopIds.map(() => null), used: [{ name: 'Freire', meters: 400 }] });
+    expect(one.card.body).toEqual(['1 de cada 10 se desvía.', 'Va por Freire.', change.replace('Dejan', 'Deja').replace('retoman', 'retoma')]);
+    expect(one.x.split('\n')[0]).toBe(`Desvío: 1 de cada 10 micros de la ${few.lines[0].code} no pasa por ${partial.stopIds.length} paraderos ${since}. Va por Freire.`);
+
+    // Si no pasó ninguna, o no se sabe, no pasan.
+    for (const recent of [{ passed: 0, skipped: 30 }, null]) {
+      const none = detourPost({ ...partial, recent }, routes.ROUTES, MAY);
+      expect(none.card.title).toBe(`No pasan por ${partial.stopIds.length} paraderos`);
+      expect(none.card.partial).toBeUndefined();
+      expect(none.instagram).toContain('Paraderos sin micros:');
+      expect(none.instagram).not.toContain('Las demás siguen pasando.');
+    }
+  });
+
+  it('la respuesta del fin dice desde cuándo volvieron a pasar (la primera micro que volvió), de otro día con su día', () => {
+    // La Reconquista (11-12-2026): se supo hace 5 min que volvieron; la primera micro volvió hace 29.
+    const [ended] = resolveGpsDetours(parseGpsDetours(gpsPartialDetoursFixture(MAY))!, routes.ROUTES, MAY).filter((s) => s.endedAt != null);
+    expect(ended.backAt).toBe(MAY - 29 * 60_000);
+    const post = detourPost(ended, routes.ROUTES, MAY);
+    expect(post.ended).toBe(`Ya pasan de nuevo por ${stopName(ended.stopIds[0])}: el GPS vio volver las micros a las ${clockLabel(ended.backAt!)}.`);
+    // Se supo a la mañana siguiente: la primera micro volvió ayer.
+    const night = Date.parse('2026-05-11T23:40:00-04:00');
+    expect(detourPost({ ...ended, backAt: night }, routes.ROUTES, MAY).ended).toBe(
+      `Ya pasan de nuevo por ${stopName(ended.stopIds[0])}: el GPS vio volver las micros ayer a las 23:40.`,
+    );
+    // Sin la primera micro, cuándo se supo.
+    expect(detourPost({ ...ended, backAt: null }, routes.ROUTES, MAY).ended).toContain(`a las ${clockLabel(ended.endedAt!)}.`);
   });
 
   it('la pieza lleva la fecha de Chile y el dibujo del visor, con el recorrido de siempre antes y después del tramo', () => {

@@ -13,11 +13,16 @@
 //   sin faltar desde hace DETOUR_CONFIRM_MS: dos vueltas del recolector
 //   después de la primera. No basta la hora de su aviso: un tramo puede
 //   asomarse a la lista una sola vez, horas después de su aviso (en el
-//   simulacro del 10 al 12 dic, 5 de 22 estuvieron en una sola lista). Uno
-//   de una sola línea queda en el visor y fuera de redes: en ese simulacro,
-//   de los 7 que habrían salido, las pasadas confirmaron 1, en 3 siguieron
-//   pasando como otros días y en 3 pasan tan pocas que no hay con qué
-//   comparar; en los 5 de calle pasaron menos que otros días;
+//   simulacro del 10 al 12 dic, 5 de 22 estuvieron en una sola lista; con
+//   el detector del 12 dic ya ninguno, pero uno duró 15 min). Uno
+//   de una sola línea queda en el visor y fuera de redes: repetido con el
+//   detector del 12 dic (fin junto con la calle, paraderos de las puntas y
+//   desde cuándo vuelven a pasar), de los 6 que habrían salido las pasadas
+//   desde el borrador confirman 1; en los otros 5 pasan tan pocas micros que
+//   no hay con qué comparar, y en 3 de ellos ya habían vuelto a pasar al
+//   salir el borrador o volvieron a los pocos minutos. De los 6 de calle, en
+//   2 dejaron de pasar, en 3 pasaron menos y 1 sin con qué comparar (con el
+//   detector anterior, de 7 de una línea se confirmaba 1);
 // - un taco, apenas lo dice el detector (ya pide dos evaluaciones seguidas),
 //   una vez por día de Chile por trecho, y nada de tacos mientras la fuente
 //   no manda el GPS (no se sabe si uno sigue);

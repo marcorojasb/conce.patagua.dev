@@ -476,18 +476,18 @@ export default function SistemaGraficoPiezas() {
               fila van como «+N».
             </li>
             <li>
-              El título: por qué paraderos no pasan, con el nombre del paradero o de su calle. Va siempre entero, hasta
-              cuatro renglones.
+              El título: por qué paraderos no pasan, con el nombre del paradero o de su calle; si algunas micros siguen
+              pasando, «Pasan menos micros por…». Va siempre entero, hasta cuatro renglones.
             </li>
             <li>Desde cuándo, con el pictograma «horario».</li>
             <li>
-              Frases cortas, de la que más sirve a la que menos: por dónde van y dónde dejan y retoman el recorrido.
-              Van enteras o no van: antes que bajar el mapa de su alto mínimo, se quitan desde la última (en la
-              publicación 4:5 suelen no caber).
+              Frases cortas, de la que más sirve a la que menos: cuántas de cada 10 micros se desvían, si es una parte
+              de ellas, por dónde van y dónde dejan y retoman el recorrido. Van enteras o no van: antes que bajar el
+              mapa de su alto mínimo, se quitan desde la última (en la publicación 4:5 suelen no caber).
             </li>
             <li>
-              El mapa de calles: el recorrido de siempre en gris oscuro, el tramo sin micros en gris discontinuo con
-              sus paraderos, por dónde van en ámbar y los nombres de las calles que dice el aviso.
+              El mapa de calles: el recorrido de siempre en gris oscuro, el tramo sin micros (o con menos micros) en
+              gris discontinuo con sus paraderos, por dónde van en ámbar y los nombres de las calles que dice el aviso.
             </li>
             <li>Al pie, el enlace al visor y la fuente: «GPS de las micros» y el mapa.</li>
           </ol>
@@ -527,8 +527,8 @@ export default function SistemaGraficoPiezas() {
         <p>
           Cada pieza sale con su texto para X (hasta 280 caracteres, con el enlace a los avisos del visor), el de
           Instagram (sin enlace: va en el perfil) y su texto alternativo. Cuando las micros vuelven a pasar, o el taco
-          ya no se ve, sale una respuesta corta con la hora. Las arma un programa aparte que deja borradores: nada se
-          publica sin que una persona lo apruebe.
+          ya no se ve, sale una respuesta corta con la hora (en un desvío, la de la primera micro que volvió). Las arma
+          un programa aparte que deja borradores: nada se publica sin que una persona lo apruebe.
         </p>
       </Section>
 

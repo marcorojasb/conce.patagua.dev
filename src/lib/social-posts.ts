@@ -29,7 +29,7 @@ import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { cutBetween, detourDrawings, withoutOverlap } from '@/lib/detour-map';
 import { distanceMeters } from '@/lib/geo';
 import { clockLabel } from '@/lib/service-notices';
-import { gpsSinceLabel, routeChange, stopName, type GpsDetourSection } from '@/lib/gps-detours';
+import { gpsAtLabel, gpsBackAt, gpsPassingTenths, gpsSinceLabel, routeChange, stopName, type GpsDetourSection } from '@/lib/gps-detours';
 import { pillRouteColor } from '@/lib/route-colors';
 import { directionName } from '@/lib/route-labels';
 import { stopCorner } from '@/lib/stop-name';
@@ -299,11 +299,21 @@ function directionCodes(section: GpsDetourSection): string[] {
   return [...new Set(section.lines.map((l) => l.code))];
 }
 
-/** El borrador de un aviso de desvío del GPS: la pieza y sus textos, dichos desde `now`. */
+/**
+ * El borrador de un aviso de desvío del GPS: la pieza y sus textos, dichos
+ * desde `now`. Si de las últimas micros algunas siguen pasando (recent del
+ * recolector), el desvío es de una parte de ellas y lo dice como las fichas
+ * del visor, sin umbral: «Pasan menos micros por…» y cuántas de cada 10 se
+ * desvían, en vez de que no pasan.
+ */
 export function detourPost(section: GpsDetourSection, routes: readonly Route[], now: number, streets?: DetourStreets): SocialPost<DetourShareCard> {
   const drawing = detourShareDrawing(section, routes);
   const codes = directionCodes(section);
-  const plural = codes.length > 1;
+  const passing = section.endedAt == null ? gpsPassingTenths(section.recent) : null;
+  /** De cada 10 micros, cuántas se desvían si es una parte (1 a 9); null si no pasa ninguna o no se sabe. */
+  const leaving = passing != null && passing > 0 ? 10 - passing : null;
+  // Lo que hacen las que se desvían: en plural si son varias líneas o, en uno de una parte, varias de cada 10.
+  const plural = leaving != null ? leaving > 1 : codes.length > 1;
   const verb = (one: string, many: string) => (plural ? many : one);
   const usedM = drawing.streets.reduce((sum, p) => sum + pathMeters(p.map(([lat, lng]) => [lat, lng])), 0);
   const along = streets ? stopStreets(streets.stops) : [];
@@ -312,10 +322,12 @@ export function detourPost(section: GpsDetourSection, routes: readonly Route[], 
   const where = n === 1 ? stopName(section.stopIds[0]) : along.length > 0 ? `${n} paraderos de ${listJoin(along)}` : `${n} paraderos`;
   const since = gpsSinceLabel(section.since, now);
   const change = routeChange(section.fromStopId, section.toStopId, plural, false);
-  // Las frases bajo la hora, de la que más sirve a la que menos: por dónde van y dónde dejan y retoman el recorrido.
+  // Lo que sigue a la frase de qué y dónde, de lo que más sirve a lo que menos: por dónde van y dónde dejan y retoman el recorrido.
   const usedText = used.length > 0 ? `${verb('Va', 'Van')} por ${listJoin(used)}.` : '';
   const changeText = change ? `${capitalize(change)}.` : '';
-  const body = [usedText, changeText].filter(Boolean);
+  const details = [usedText, changeText].filter(Boolean);
+  // En la pieza, bajo la hora; si es una parte de las micros, primero cuántas se desvían (el título no lo dice).
+  const body = leaving != null ? [`${leaving} de cada 10 ${verb('se desvía', 'se desvían')}.`, ...details] : details;
   const date = formatIsoDate(chileDate(new Date(now)));
 
   const byId = new Map(routes.map((r) => [r.id, r] as const));
@@ -334,16 +346,20 @@ export function detourPost(section: GpsDetourSection, routes: readonly Route[], 
     kind: 'desvio',
     date,
     lines,
-    title: `No ${verb('pasa', 'pasan')} por ${where}`,
+    title: leaving != null ? `Pasan menos micros por ${where}` : `No ${verb('pasa', 'pasan')} por ${where}`,
     when: capitalize(since),
     body: body.length > 0 ? body : undefined,
     drawing,
+    ...(leaving != null ? { partial: true } : {}),
     link: VISOR_SITE,
     source: GPS_SOURCE,
   };
 
-  // «La 14U», «la 14U y la 62H» o, con más de NAMED_LINES, «las micros de 6 líneas» y sus códigos aparte.
-  const subject = codes.length <= NAMED_LINES ? listJoin(codes.map((c) => `la ${c}`)) : `las micros de ${codes.length} líneas`;
+  // «La 14U», «la 14U y la 62H» o, con más de NAMED_LINES, «las micros de 6 líneas» y sus códigos aparte; si es una
+  // parte de las micros, «8 de cada 10 micros de la 14U» o «de 6 líneas».
+  const lineNames = codes.length <= NAMED_LINES ? listJoin(codes.map((c) => `la ${c}`)) : null;
+  const subject =
+    leaving != null ? `${leaving} de cada 10 micros de ${lineNames ?? `${codes.length} líneas`}` : (lineNames ?? `las micros de ${codes.length} líneas`);
   const leadAt = (place: string) => `${subject} no ${verb('pasa', 'pasan')} por ${place} ${since}.`;
   const lead = leadAt(where);
   // En X, si ni lo mínimo cabe con el nombre del paradero o las calles, va cuántos paraderos: la imagen y el enlace dicen cuáles.
@@ -352,16 +368,17 @@ export function detourPost(section: GpsDetourSection, routes: readonly Route[], 
   const stopList = section.stopIds.map((id) => `· ${stopName(id)}`).join('\n');
   const instagram = [
     `Desvío que ve el GPS · ${date}`,
-    [capitalize(lead), ...body].join(' '),
-    `${n === 1 ? 'Paradero' : 'Paraderos'} sin micros:\n${stopList}`,
+    [capitalize(lead), ...details, ...(leaving != null ? ['Las demás siguen pasando.'] : [])].join(' '),
+    `${n === 1 ? 'Paradero' : 'Paraderos'} ${leaving != null ? 'con menos micros' : 'sin micros'}:\n${stopList}`,
     `${named.length === 1 ? 'Línea' : 'Líneas'}: ${named.join('; ')}.`,
     `${MAYBE_NO_NOTICE} Mapa y llegadas en vivo: enlace en el perfil.`,
   ].join('\n\n');
 
   const fullAlt = shareCardAlt(card);
   const alt = fullAlt.length <= ALT_MAX ? fullAlt : `${fullAlt.slice(0, ALT_MAX - 1).trimEnd()}…`;
-  const ended =
-    section.endedAt == null ? null : `Ya ${verb('pasa', 'pasan')} de nuevo por ${where}: el GPS vio volver las micros a las ${clockLabel(section.endedAt)}.`;
+  // Cuando terminó: desde cuándo volvieron a pasar (la primera micro que volvió, antes de que se supiera).
+  const back = section.endedAt == null ? null : gpsBackAt(section);
+  const ended = back == null ? null : `Ya ${verb('pasa', 'pasan')} de nuevo por ${where}: el GPS vio volver las micros ${gpsAtLabel(back, now)}.`;
   // En el mapa, el nombre de la calle de los paraderos (también la de uno solo, que el título nombra por el paradero) y las de por dónde van.
   const stopStreetNames = n === 1 ? (streets?.stops[0] ? [streets.stops[0]] : []) : along;
   const labels = streets?.runs
