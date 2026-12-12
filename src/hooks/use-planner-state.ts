@@ -225,7 +225,7 @@ export function usePlannerState({
     // `tick` decide cuándo se recalcula con «Ahora»; la hora es la de ese momento.
     void tick;
     if (!a || !b || !ready) {
-      const empty = { journeys: [], oppositeOnly: [], notRunning: [], skipping: [], bypassing: [], streets: walk.streets, timed: false };
+      const empty = { journeys: [], oppositeOnly: [], notRunning: [], skipping: [], bypassing: [], onFoot: null, streets: walk.streets, timed: false };
       return { plan: empty, start: new Date(), clocks: new Map() };
     }
     return planWhen({ origin: [a.lat, a.lng], destination: [b.lat, b.lng], routes: pool, walk, travel, live: today, bypassed }, when, Date.now());

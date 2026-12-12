@@ -11,7 +11,7 @@ import { EFE_VALID_FROM } from '@/data/static-service-patterns';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { LIVE_OPTIONS } from '@/lib/journey-live';
 import type { WhenMode } from '@/lib/journey-when';
-import { ACCESS_MAX_M, MAX_RIDES, TRANSFER_MAX_M } from '@/lib/journeys';
+import { MAX_RIDES, TRANSFER_REACH_M, WALK_REACH_M } from '@/lib/journeys';
 import { ridesWord, walkLimitLabel } from '@/lib/planner';
 import type { PlannerMeasurement } from '@/types/ui-contracts';
 import type { TravelDayType } from '@/realtime/travel-times';
@@ -61,8 +61,9 @@ export function PlannerAboutData({
   return (
     <AboutDataFold source={plannerSourceParts(measurement, streets)}>
       <p data-planner-limits-note>
-        Viajes con hasta {ridesWord(MAX_RIDES)} micros o trenes, caminando hasta {walkLimitLabel(ACCESS_MAX_M)} a los paraderos y{' '}
-        {walkLimitLabel(TRANSFER_MAX_M)} en cada cambio. No entran los buses rurales ni los colectivos.
+        Viajes con hasta {ridesWord(MAX_RIDES)} micros o trenes, con paraderos hasta {walkLimitLabel(WALK_REACH_M)} a pie de A y
+        de B y cambios a pie de hasta {walkLimitLabel(TRANSFER_REACH_M)}; cuánto conviene caminar se decide con el costo de cada
+        opción, como lo demás, y ninguna que pierda contra ir todo a pie. No entran los buses rurales ni los colectivos.
       </p>
       <p data-planner-times-note>
         Los minutos son {mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: la caminata{' '}

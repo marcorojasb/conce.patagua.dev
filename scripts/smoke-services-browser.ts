@@ -3137,13 +3137,15 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
 
 step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde cambiar, cada pasaje y la caminata por calles', () =>
   withSession({}, async ({ page }) => {
-    // De la plaza de Lota al Arco de la UdeC no hay directo (la 302 deja a más de 1 km): la 302 o la 304 y
-    // luego otra en Concepción. Sin la espera medida de la 302, el Biotrén después no se promete: un mal día
-    // se llegaría tarde a ese tren (src/lib/journeys.ts), así que puede quedar una sola opción.
-    await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.82970,-73.03670');
+    // De la plaza de Lota al Mall Plaza Trébol no hay directo: la 302 y la 304 pasan a unos 2 km a pie y
+    // cambiar a otra en Concepción cuesta menos que esa caminata (cuánto se camina lo decide el costo; al Arco
+    // de la UdeC, en cambio, la 302 va directo con 1,4 km a pie al final). Sin la espera medida de la 302, el
+    // Biotrén después no se promete: un mal día se llegaría tarde a ese tren (src/lib/journeys.ts), así que
+    // puede quedar una sola opción.
+    await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.79390,-73.06670');
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.getByText(/Ninguna micro va directo de A a B: (esta va|estas van) con .*cambios?\./), 'no-direct notice that points to the options');
-    if ((await planner.locator(DATA.plannerTrip).count()) > 0) fail('Direct trips listed from Lota to the UdeC.');
+    if ((await planner.locator(DATA.plannerTrip).count()) > 0) fail('Direct trips listed from Lota to the Trébol.');
     const transfers = planner.locator(DATA.plannerTransfer);
     await visible(transfers.first(), 'combinations with changes');
     const first = transfers.first();
@@ -3422,6 +3424,32 @@ step('N21b planificador en vivo: con la medición del error de la app, los minut
       if (!/suele errar ±1 min/.test(await wait.innerText())) fail(`The pass should give the corrected minutes' error: ${await wait.innerText()}`);
     },
   ),
+);
+
+step('N22 planificador: cada opción se compara con ir todo a pie, y a pie se dice si conviene tanto o más', () =>
+  withSession({ url: '/?panel=planificador&a=-36.82700,-73.05030&b=-36.82350,-73.04470', travelTimes: 'fixtures' }, async ({ page }) => {
+    // De la Plaza de la Independencia a Freire con Orompello (~800 m a pie): ninguna micro le gana a caminar con
+    // ningún peso del costo (src/lib/journey-cost.ts), así que no se ofrece ninguna y se dice cuánto es a pie.
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    const none = planner.locator('[data-planner-none]');
+    await visible(none.locator(DATA.plannerOnFoot), '«Mejor todo a pie» from the Plaza to Freire and Orompello');
+    const best = (await none.locator(DATA.plannerOnFoot).innerText()).trim();
+    if (!/^Mejor todo a pie: \d+ min \(~\d+ m\)\.$/.test(best)) fail(`Unexpected on-foot notice: ${best}`);
+    if ((await planner.locator('[data-planner-journey]').count()) > 0) fail('Options listed where walking beats them all.');
+    // A la estación Concepción del Biotrén (~1,3 km a pie) hay micros que le ganan con algún peso, y con otro gana
+    // caminar: van las dos cosas.
+    await goto(page, '/?panel=planificador&a=-36.82700,-73.05030&b=-36.83250,-73.06050');
+    const rows = planner.locator('[data-planner-journey]');
+    await visible(rows.first(), 'options from the Plaza to the station');
+    const foot = planner.locator(DATA.plannerOnFoot);
+    await visible(foot, '«Todo a pie» next to the options');
+    const text = (await foot.innerText()).trim();
+    if (!/^Todo a pie: \d+ min \(~(\d+ m|\d+,\d km)\)\.$/.test(text)) fail(`Unexpected on-foot note: ${text}`);
+    // Lejos (de Talcahuano a la UdeC) no se compara: no hay medición de las calles más allá de 2 km.
+    await goto(page, '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670');
+    await visible(rows.first(), 'options from Talcahuano to the UdeC');
+    if ((await foot.count()) > 0) fail('«Todo a pie» offered from Talcahuano to the UdeC.');
+  }),
 );
 
 step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>

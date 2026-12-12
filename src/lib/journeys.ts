@@ -19,8 +19,11 @@
 // - El Biotrén y la 201 van con su horario (src/lib/trip-times.ts): la espera
 //   es lo que falta para la próxima salida desde ese paradero a la hora en que
 //   se llega, y L2 con L1 en Concepción es un solo pasaje (src/lib/trip-fares.ts).
-// - Lo que se camina: hasta 1 km de A al paradero y del paradero a B, y hasta
-//   400 m en un cambio, por calles (src/lib/street-walk.ts).
+// - Lo que se camina, por calles (src/lib/street-walk.ts), lo decide el costo
+//   de cada opción, como el resto: un minuto a pie pesa como 1,5 a 2 arriba
+//   (src/lib/journey-cost.ts). La búsqueda mira paraderos hasta WALK_REACH_M
+//   de A y de B y cambios hasta TRANSFER_REACH_M: es hasta dónde mirar, no un
+//   tope de lo que se camina.
 // - Una línea sin GPS (la 302 y la 304) o sin datos del recolector se ordena
 //   con una velocidad de respaldo y la opción sale «sin medición»: ese número
 //   nunca se muestra.
@@ -44,7 +47,6 @@ import { WALK_M_PER_MIN, walkingMinutes } from '@/lib/nearby';
 import {
   PLANNER_RADIUS_M,
   PLANNER_WIDE_RADIUS_M,
-  TRANSFER_RADIUS_M,
   kmAlong,
   legsOf,
   planTrips,
@@ -52,7 +54,8 @@ import {
 } from '@/lib/planner';
 import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { isRouteOperatingAt, isRouteOperatingAtClock } from '@/lib/operating-hours';
-import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
+import { DEFAULT_WALK_FACTOR, ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
+import { WALK_LINK_MAX_M, WALK_RINGS_M } from '@/lib/walk-codec';
 import { freshSpeeds, todayPatternTimes } from '@/lib/today-traffic';
 import {
   FARE_INTEGRATIONS,
@@ -90,10 +93,19 @@ import type { DirectionId } from '@/types/ui-contracts';
 
 /** Hasta tres micros o trenes: dos cambios. */
 export const MAX_RIDES = 3;
-/** Lo que se camina de A al paradero y del paradero a B, como mucho. */
-export const ACCESS_MAX_M = PLANNER_WIDE_RADIUS_M;
-/** Lo que se camina en un cambio, como mucho. */
-export const TRANSFER_MAX_M = TRANSFER_RADIUS_M;
+/**
+ * Hasta dónde se buscan paraderos a pie de A y de B: hasta donde se midió el
+ * rodeo de las calles (el último anillo de WALK_RINGS_M). No es un tope de lo
+ * que se camina (eso lo decide el costo de cada opción), sino hasta dónde
+ * mirar: en el banco de 448 búsquedas (11-12-2026), mirar hasta 3 km no cambió
+ * ninguna recomendada, y con 1 km (y cambios de 400 m) la recomendada era otra
+ * en 51.
+ */
+export const WALK_REACH_M: number = WALK_RINGS_M[WALK_RINGS_M.length - 1];
+/** Cambios a pie: hasta donde llegan los metros exactos por calles entre paraderos (WALK_LINK_MAX_M). */
+export const TRANSFER_REACH_M = WALK_LINK_MAX_M;
+/** Para comparar con ir todo a pie, el rodeo de A a B lo dan los paraderos a esto o menos de A y de B. */
+const ON_FOOT_STOP_M = 400;
 /** Cuántas opciones se muestran como mucho. */
 export const MAX_JOURNEYS = 8;
 
@@ -123,9 +135,13 @@ const BAG_EPS_M = 25;
 export const SHOW_EPS_MIN = 2;
 /** Sin medición se muestran pocas: no dicen cuánto demoran. */
 const MAX_ESTIMATED = 3;
-/** Otra forma de partir, hasta esto más lenta que la más rápida. */
-const ALTERNATIVE_SHARE = 1.25;
-const ALTERNATIVE_MIN = 5;
+/**
+ * Otra forma de partir puede costar, con los pesos del medio, hasta esto más
+ * que la de menor costo: un cuarto de lo que tarda la más rápida y 5 min. Se
+ * mide con el costo para que caminar o esperar pesen lo mismo que en todo lo demás.
+ */
+export const ALTERNATIVE_SHARE = 0.25;
+export const ALTERNATIVE_MIN = 5;
 
 /** Menos que esto a pie es «junto al paradero»: no suma minutos. */
 const AT_STOP_M = 15;
@@ -174,6 +190,14 @@ export interface JourneyPlan {
   skipping: Route[];
   /** Las que van de A a B sin cambiar pero no pasan por ese paradero porque sus micros van por otra calle (y no salen en ninguna opción). */
   bypassing: Route[];
+  /**
+   * Ir todo a pie de A a B (`onFootMeters`: la línea recta por el rodeo de las
+   * calles que miden los paraderos más cercanos a A y a B), si con alguno de
+   * los pesos de COST_WEIGHTS es lo mejor o casi (por SHOW_EPS_MIN) contra las
+   * opciones, o si les ganó a todas; null si no o si no hubo con qué
+   * compararlo. No es una fila: se dice aparte.
+   */
+  onFoot: { meters: number; minutes: number } | null;
   /** true si los metros a pie son por calles. */
   streets: boolean;
   /** Alguna opción tiene minutos. */
@@ -527,7 +551,7 @@ interface Neighbors {
 
 let cachedNeighbors: Neighbors | null = null;
 
-/** Cambios a pie de cada paradero: los que quedan a TRANSFER_MAX_M o menos por calles. */
+/** Cambios a pie de cada paradero: los que quedan a TRANSFER_REACH_M o menos por calles. */
 function neighborsOf(net: Network, walk: StreetWalk): Neighbors {
   if (cachedNeighbors?.net === net && cachedNeighbors.walk === walk) return cachedNeighbors;
   const start = new Int32Array(net.stops.length + 1);
@@ -535,10 +559,10 @@ function neighborsOf(net: Network, walk: StreetWalk): Neighbors {
   const meters: number[] = [];
   net.stops.forEach((stop, s) => {
     start[s] = to.length;
-    stopsNear(net, stop.lat, stop.lng, TRANSFER_MAX_M, (k) => {
+    stopsNear(net, stop.lat, stop.lng, TRANSFER_REACH_M, (k) => {
       if (k === s) return;
       const m = walk.between(stop, net.stops[k]);
-      if (m <= TRANSFER_MAX_M) {
+      if (m <= TRANSFER_REACH_M) {
         to.push(k);
         meters.push(m);
       }
@@ -1148,9 +1172,9 @@ class Search {
     });
     this.bags = net.stops.map(() => []);
     this.egress = new Float64Array(net.stops.length).fill(-1);
-    stopsNear(net, destination[0], destination[1], ACCESS_MAX_M, (k) => {
+    stopsNear(net, destination[0], destination[1], WALK_REACH_M, (k) => {
       const meters = walk.toStop(destination, net.stops[k]);
-      if (meters <= ACCESS_MAX_M) this.egress[k] = meters;
+      if (meters <= WALK_REACH_M) this.egress[k] = meters;
     });
     this.remaining = Float64Array.from(net.stops, (stop) => distanceMeters([stop.lat, stop.lng], destination) / MAX_M_PER_MIN);
     this.egressPos = net.patterns.map((pattern) => {
@@ -1509,9 +1533,9 @@ class Search {
   run(origin: LatLng): Target[] {
     const { net, walk } = this;
     let fresh: Label[] = [];
-    stopsNear(net, origin[0], origin[1], ACCESS_MAX_M, (k) => {
+    stopsNear(net, origin[0], origin[1], WALK_REACH_M, (k) => {
       const meters = walk.toStop(origin, net.stops[k]);
-      if (meters > ACCESS_MAX_M) return;
+      if (meters > WALK_REACH_M) return;
       const label: Label = {
         stop: k,
         t: meters / WALK_M_PER_MIN,
@@ -1781,6 +1805,17 @@ const costParts = (target: Target): CostParts => ({
   fareUnknown: target.fareUnknown,
 });
 
+/** Los costos de `costParts` sin las esperas sin medir (que cuentan UNKNOWN_WAIT_MIN para ordenar). */
+function optimisticCosts(target: Target, costs: number[]): number[] {
+  let unknown = 0;
+  for (let l: Label | null = target.label; l; l = l.parent) {
+    if (l.step.kind === 'ride' && l.step.waitS === null) unknown += UNKNOWN_WAIT_MIN;
+  }
+  if (unknown === 0) return costs;
+  const parts = costParts(target);
+  return journeyCosts({ ...parts, totalMin: parts.totalMin - unknown, slowTotalMin: parts.slowTotalMin - unknown, waitMin: parts.waitMin - unknown });
+}
+
 /**
  * a deja fuera a b al elegir qué mostrar: con cualquiera de los pesos de
  * COST_WEIGHTS, b no le gana por SHOW_EPS_MIN (y una sin medición no deja
@@ -1805,10 +1840,19 @@ function rideSignature(label: Label): string {
  * Elige qué mostrar. Una opción medida va si sería la mejor (o casi, por
  * SHOW_EPS_MIN) para alguien con alguno de los pesos de COST_WEIGHTS, y no
  * repite a otra que ya va; las sin medición, pocas. Después, hasta
- * MAX_JOURNEYS, alguna parecida que parte con otra línea.
+ * MAX_JOURNEYS, alguna parecida que parte con otra línea. Ninguna que con
+ * todos los pesos pierda contra ir todo a pie (`onFootMin`, minutos).
  */
-function pick(search: Search, targets: Target[]): Journey[] {
-  const costs = new Map(targets.map((target) => [target, journeyCosts(costParts(target))]));
+function pick(search: Search, found: Target[], onFootMin: number): { journeys: Journey[]; onFoot: boolean } {
+  const costs = new Map(found.map((target) => [target, journeyCosts(costParts(target))]));
+  // Ir todo a pie, con los mismos pesos: sin espera, sin micros y sin pasaje.
+  const footCosts = COST_WEIGHTS.map((weights) => weights.outside * onFootMin);
+  // Contra ir a pie, una espera sin medir no cuenta (UNKNOWN_WAIT_MIN es para
+  // ordenar): se compara con lo mejor que podría ser.
+  const sure = new Map(found.map((target) => [target, optimisticCosts(target, costs.get(target)!)]));
+  // Una que con ningún peso le gana por más de SHOW_EPS_MIN a ir a pie no va
+  // (como `overshadows`): subir para volver caminando, o caminar casi todo.
+  const targets = found.filter((target) => sure.get(target)!.some((cost, i) => cost + SHOW_EPS_MIN < footCosts[i]));
   const score = (t: Target) => journeyCost(costParts(t), CENTRAL_WEIGHTS) + (t.estimated ? 1000 : 0);
   const sorted = [...targets].sort((a, b) => score(a) - score(b) || a.walk - b.walk);
   const seen = new Set<string>();
@@ -1846,22 +1890,30 @@ function pick(search: Search, targets: Target[]): Journey[] {
   const chosen = front.slice(0, MAX_JOURNEYS);
   const journeys = chosen.map((target) => search.journey(target));
   // Otra forma de partir, con las mismas pocas micros que la que menos tiene: si
-  // esa no pasa, esta sirve. Nunca la misma más una micro.
+  // esa no pasa, esta sirve. Nunca la misma más una micro. Se mide con el costo
+  // de los pesos del medio: una que camina mucho más tiene que ganarlo en tiempo.
   const firstLine = (journey: Journey) => journey.legs[0].trip.route.id;
   const starts = new Set(journeys.map(firstLine));
   const measured = chosen.filter((t) => !t.estimated);
   const fastest = Math.min(...measured.map((t) => t.t));
   const fewest = Math.min(...measured.map((t) => t.rides));
+  const limit = Math.min(...measured.map(score)) + fastest * ALTERNATIVE_SHARE + ALTERNATIVE_MIN;
   for (const target of unique) {
     if (journeys.length >= MAX_JOURNEYS) break;
     if (chosen.includes(target) || target.estimated || target.rides > fewest) continue;
-    if (target.t > fastest * ALTERNATIVE_SHARE + ALTERNATIVE_MIN) continue;
+    if (score(target) > limit) continue;
     const journey = search.journey(target);
     if (starts.has(firstLine(journey))) continue;
     starts.add(firstLine(journey));
     journeys.push(journey);
   }
-  return journeys.sort((a, b) => {
+  // A pie se dice si sería lo mejor, o casi, con algún peso (contra las medidas,
+  // o las sin medición si no hay), o si les ganó a todas.
+  const against = targets.some((t) => !t.estimated) ? targets.filter((t) => !t.estimated) : targets;
+  const onFoot =
+    found.length > 0 &&
+    (against.length === 0 || footCosts.some((cost, i) => against.every((t) => cost <= sure.get(t)![i] + SHOW_EPS_MIN)));
+  journeys.sort((a, b) => {
     if (a.time && b.time)
       return (
         a.time.rankMin - b.time.rankMin ||
@@ -1873,13 +1925,57 @@ function pick(search: Search, targets: Target[]): Journey[] {
     if (b.time) return 1;
     return a.estimateMin - b.estimateMin;
   });
+  return { journeys, onFoot };
+}
+
+/**
+ * Metros a pie de A a B, para comparar con las opciones: la línea recta por el
+ * rodeo que miden, hacia el otro punto, el paradero más cercano a A y el más
+ * cercano a B (a ON_FOOT_STOP_M o menos; el mayor de los dos, así un río o una
+ * vía sin paso de por medio cuenta). Más allá de WALK_REACH_M no hay medición:
+ * Infinity, no se compara; tampoco sin paraderos cerca, salvo a menos de un
+ * primer anillo (WALK_RINGS_M[0]), con el factor típico.
+ */
+function onFootMeters(net: Network, walk: StreetWalk, origin: LatLng, destination: LatLng): number {
+  const straight = distanceMeters(origin, destination);
+  if (straight > WALK_REACH_M) return Infinity;
+  let factor = 0;
+  for (const [from, to] of [
+    [origin, destination],
+    [destination, origin],
+  ] as const) {
+    const stop = nearestStop(net, from, ON_FOOT_STOP_M);
+    if (!stop) continue;
+    const away = distanceMeters([stop.lat, stop.lng], to);
+    if (away >= AT_STOP_M) factor = Math.max(factor, walk.toStop(to, stop) / away);
+  }
+  if (factor > 0) return straight * Math.max(1, factor);
+  return straight <= WALK_RINGS_M[0] ? straight * DEFAULT_WALK_FACTOR : Infinity;
+}
+
+/** El paradero de la red más cercano al punto, a `radius` metros o menos en línea recta. */
+function nearestStop(net: Network, point: LatLng, radius: number): Stop | null {
+  const dLat = radius / 111_000;
+  const dLng = dLat / Math.cos((point[0] * Math.PI) / 180);
+  let best: Stop | null = null;
+  let bestMeters = radius;
+  for (const stop of net.stops) {
+    if (Math.abs(stop.lat - point[0]) > dLat || Math.abs(stop.lng - point[1]) > dLng) continue;
+    const meters = distanceMeters(point, [stop.lat, stop.lng]);
+    if (meters <= bestMeters) {
+      best = stop;
+      bestMeters = meters;
+    }
+  }
+  return best;
 }
 
 /** Todas las formas de ir de A a B que valen la pena, de la más rápida a la más lenta. */
 export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WALK, travel, now, live = null, bypassed = [] }: JourneyQuery): JourneyPlan {
   const net = networkOf(routes);
   const search = new Search(net, walk, travel, now, destination, live, bypassed);
-  const journeys = pick(search, search.run(origin));
+  const footMeters = onFootMeters(net, walk, origin, destination);
+  const { journeys, onFoot } = pick(search, search.run(origin), footMeters / WALK_M_PER_MIN);
   const direct = journeys.some((journey) => journey.legs.length === 1);
   const used = new Set(journeys.flatMap((journey) => journey.legs.flatMap((leg) => [leg.trip.route.id, ...leg.also.map((route) => route.id)])));
   const sleeping = notRunning(origin, destination, routes, walk, now).filter((route) => !used.has(route.id));
@@ -1895,17 +1991,18 @@ export function planJourneys({ origin, destination, routes, walk = ESTIMATED_WAL
         )
       : [],
     bypassing,
+    onFoot: onFoot ? { meters: footMeters, minutes: walkingMinutes(footMeters) } : null,
     streets: walk.streets,
     timed: journeys.some((journey) => journey.time != null),
   };
 }
 
-/** Las que van de A a B sin cambiar, pero subiendo o bajando en un paradero de la lista (que hoy se saltan, o por donde no pasan). */
+/** Las que van de A a B sin cambiar (como en `notRunning`), pero subiendo o bajando en un paradero de la lista (que hoy se saltan, o por donde no pasan). */
 function skippingRoutes(origin: LatLng, destination: LatLng, routes: readonly Route[], walk: StreetWalk, detours: readonly SkippedStops[]): Route[] {
   if (detours.length === 0) return [];
   const byKey = skippedByKey(detours);
   const found: Route[] = [];
-  for (const trip of planTrips(origin, destination, routes, ACCESS_MAX_M, walk).trips) {
+  for (const trip of planTrips(origin, destination, routes, PLANNER_WIDE_RADIUS_M, walk).trips) {
     if (found.includes(trip.route) || trip.directionId == null) continue;
     const skipped = byKey.get(`${trip.route.code}#${trip.directionId}`);
     if (skipped && (skipped.has(stopCode(trip.board.id)) || skipped.has(stopCode(trip.alight.id)))) found.push(trip.route);
@@ -1917,16 +2014,16 @@ function skippingRoutes(origin: LatLng, destination: LatLng, routes: readonly Ro
 const NOT_RUNNING_AHEAD_MIN = 10;
 
 /**
- * Las líneas que van de A a B sin cambiar (caminando hasta 1 km) pero que a
- * esa hora no corren: las con horario, si no salen en MAX_SCHEDULE_WAIT_MIN;
- * las demás, si sus horas de servicio no la cubren.
+ * Las líneas que van de A a B sin cambiar (a PLANNER_WIDE_RADIUS_M o menos a
+ * pie de cada uno) pero que a esa hora no corren: las con horario, si no salen
+ * en MAX_SCHEDULE_WAIT_MIN; las demás, si sus horas de servicio no la cubren.
  */
 function notRunning(origin: LatLng, destination: LatLng, routes: readonly Route[], walk: StreetWalk, now: Date): Route[] {
   const day = serviceDayOf(now);
   const minute = chileClock(now).minutes;
   const soon = new Date(now.getTime() + NOT_RUNNING_AHEAD_MIN * 60_000);
   const found: Route[] = [];
-  for (const trip of planTrips(origin, destination, routes, ACCESS_MAX_M, walk).trips) {
+  for (const trip of planTrips(origin, destination, routes, PLANNER_WIDE_RADIUS_M, walk).trips) {
     if (found.includes(trip.route)) continue;
     if (trip.route.type === 'biotren' || fareSystem(trip.route) === 'santa-juana') {
       const scheduled = scheduledRuns(trip.route, trip.directionId, trip.directionKey, day);
