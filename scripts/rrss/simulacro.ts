@@ -136,6 +136,12 @@ try {
   const usedDirs = new Set<string>();
   let log: SocialLog = select.emptySocialLog();
   const afterOf = (t: Tracked) => afterOnly(input.after?.[t.section.id], t.postedKeys, t.postedAt ?? 0);
+  /** Lo que hacían sus últimas micros al salir (recent del recolector): cuántas de cada 10 se desviaban. */
+  const shareLabel = (s: GpsDetourSection) => {
+    const passing = gpsDetours.gpsPassingTenths(s.recent);
+    if (passing == null) return 'sin dato';
+    return passing === 0 ? 'no pasaba ninguna' : `se desviaban ${10 - passing} de cada 10`;
+  };
 
   for (const list of lists) {
     const now = Date.parse(list.at);
@@ -185,7 +191,8 @@ try {
         console.log(`${clock(now)} ${dayOf(now)} borrador: ${draft.post.card.title}`);
       } else if (pick.kind === 'desvio-fin') {
         const t = tracked.get(pick.section.id)!;
-        const draft = await factory.detourDraft({ ...(t.posted ?? pick.section), endedAt: pick.endedAt }, now);
+        // El mismo lugar que el aviso, con desde cuándo volvieron a pasar.
+        const draft = await factory.detourDraft({ ...(t.posted ?? pick.section), endedAt: pick.endedAt, backAt: pick.section.backAt }, now);
         t.finAt = now;
         t.fin = draft.post.ended;
         if (t.dir) {
@@ -259,7 +266,14 @@ try {
       `en ${tally(posted, 'siguieron pasando')} siguieron pasando y en ${tally(posted, 'sin con qué comparar')} pasan tan pocas que no hay con qué comparar.`,
     '',
   );
-  md.push('## Borradores', '', '| Salió | Aviso | Tipo | Líneas | Después | Respuesta |', '|---|---|---|---|---|---|');
+  md.push(
+    '## Borradores',
+    '',
+    'Al salir: de las últimas micros de sus líneas en esos paraderos, cuántas se desviaban (lo que dice el aviso).',
+    '',
+    '| Salió | Aviso | Tipo | Líneas | Al salir | Después | Respuesta |',
+    '|---|---|---|---|---|---|---|',
+  );
   const at = (ms: number, from: number) => `${dayOf(ms) === dayOf(from) ? '' : `${formatIsoDate(dayOf(ms))} `}${clock(ms)}`;
   for (const t of posted) {
     const fin =
@@ -270,7 +284,7 @@ try {
           : 'ninguna: seguía al terminar las listas';
     const piece = t.error ? `${t.title} (no se pudo dibujar: ${t.error})` : `[${t.title}](${t.dir}/feed.png)`;
     md.push(
-      `| ${formatIsoDate(dayOf(t.postedAt!))} ${clock(t.postedAt!)} | ${piece} | ${t.posted!.kind} | ${t.posted!.lines.map((l) => l.code).join(' ')} | ${afterLabel(afterOf(t))} | ${fin} |`,
+      `| ${formatIsoDate(dayOf(t.postedAt!))} ${clock(t.postedAt!)} | ${piece} | ${t.posted!.kind} | ${t.posted!.lines.map((l) => l.code).join(' ')} | ${shareLabel(t.posted!)} | ${afterLabel(afterOf(t))} | ${fin} |`,
     );
   }
   md.push('', '## Quedaron fuera', '', 'Después: con todas las líneas que tuvo el tramo, desde que empezó.', '', '| Aviso del recolector | Desvío | Tipo | Por qué | Después |', '|---|---|---|---|---|');
@@ -286,6 +300,7 @@ try {
     title: t.title,
     detectedAt: new Date(t.section.detectedAt).toISOString(),
     postedAt: t.postedAt == null ? null : new Date(t.postedAt).toISOString(),
+    passingTenths: t.posted ? gpsDetours.gpsPassingTenths(t.posted.recent) : null,
     dir: t.dir,
     why: t.postedAt == null ? why(t) : null,
     after: afterOf(t) ? { seen: afterOf(t)!.seen, expected: afterOf(t)!.expected, outcome: outcomeOf(afterOf(t)) } : null,
@@ -310,7 +325,7 @@ try {
               ? ` <b>Para revisar (${clock(t.lostAt)}):</b> salió de la lista sin fin.`
               : '';
           const error = t.error ? ` <b>No se pudo dibujar:</b> ${escapeHtml(t.error)}.` : '';
-          return `${card}<p><b>Después:</b> ${escapeHtml(afterLabel(afterOf(t)))}.${reply}${error}</p>`;
+          return `${card}<p><b>Al salir:</b> ${escapeHtml(shareLabel(t.posted!))}. <b>Después:</b> ${escapeHtml(afterLabel(afterOf(t)))}.${reply}${error}</p>`;
         })
         .join('\n');
       return `<h2>${escapeHtml(dayLabel(day))}: ${ofDay.length} ${ofDay.length === 1 ? 'borrador' : 'borradores'}</h2>\n${cards}`;

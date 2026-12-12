@@ -152,6 +152,8 @@ export interface DetourShareCard {
    */
   body?: readonly string[];
   drawing: DetourShareDrawing;
+  /** Si algunas micros siguen pasando por el tramo: la leyenda y el texto alternativo dicen «menos micros», no «sin micros». */
+  partial?: boolean;
   /** Sin él, el mapa va sobre la tierra lisa, con la cámara que lo encuadra (ShareCardLayout.streetMap). */
   basemap?: ShareBasemap;
   link?: string;
@@ -1016,7 +1018,7 @@ function mapLegend(card: MapNoticeCard): LegendItem[] {
     return out;
   }
   if (card.drawing.route.length > 0) out.push({ kind: 'route', label: 'Recorrido' });
-  out.push({ kind: 'skipped', label: 'Sin micros' });
+  out.push({ kind: 'skipped', label: card.partial ? 'Menos micros' : 'Sin micros' });
   if (card.drawing.streets.length > 0) out.push({ kind: 'street', label: 'Por dónde van' });
   return out;
 }
@@ -1759,7 +1761,7 @@ export function shareCardAlt(card: ShareCard): string {
     // Lo que dibuja el mapa, con las palabras de su leyenda.
     const drawn = [
       card.drawing.route.length > 0 ? 'el recorrido de siempre en gris oscuro' : '',
-      'el tramo sin micros en gris discontinuo con sus paraderos',
+      `el tramo ${card.partial ? 'con menos micros' : 'sin micros'} en gris discontinuo con sus paraderos`,
       card.drawing.streets.length > 0 ? 'por dónde van en ámbar' : '',
     ].filter(Boolean);
     parts.push(`Mapa de calles con ${drawn.length > 1 ? `${drawn.slice(0, -1).join(', ')} y ${drawn[drawn.length - 1]}` : drawn[0]}.`);
