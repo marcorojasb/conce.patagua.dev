@@ -17,6 +17,7 @@
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
 // desvío del GPS, y un tramo con todas sus líneas en avisos curados no sale.
 
+import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { decodePolyline } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
@@ -65,6 +66,8 @@ export interface GpsDetourSection {
   lines: GpsDetour[];
   micros: number;
   since: number;
+  /** Cuándo dio el aviso el recolector (ms). */
+  detectedAt: number;
   endedAt: number | null;
   /** Por dónde van, solo con los sentidos que quedan en el tramo; vacío si el recolector no lo pudo ajustar. */
   paths: GpsDetourPath[];
@@ -164,6 +167,7 @@ export function resolveGpsDetours(
       lines,
       micros: whole ? item.micros : Math.min(item.micros, lines.reduce((sum, l) => sum + l.micros, 0)),
       since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
+      detectedAt: Date.parse(item.detectedAt),
       endedAt,
       paths,
       repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
@@ -242,4 +246,22 @@ export function gpsSinceLabel(since: number, now: number): string {
 export function gpsAtLabel(at: number, now: number): string {
   const day = dayLabel(at, now);
   return day === 'hoy' ? `a las ${clockLabel(at)}` : `${day} a las ${clockLabel(at)}`;
+}
+
+/** El nombre de un paradero del visor (`gtfs-stop-…`) como lo dicen las fichas; sin él, su código. */
+export const stopName = (id: string) => GTFS_STOPS.find((s) => s.id === id)?.name ?? /^gtfs-stop-(.+)$/.exec(id)?.[1] ?? id;
+
+/**
+ * Por dónde se van: «dejan el recorrido después de Lientur esq. Freire y lo
+ * retoman en O'Higgins esq. Orompello», con lo que se sepa de las dos puntas.
+ * Vacío si no se sabe ninguna.
+ */
+export function routeChange(from: string | null, to: string | null, plural: boolean, ended: boolean): string {
+  const verb = (one: string, many: string) => (plural ? many : one);
+  const leave = ended ? verb('dejaba', 'dejaban') : verb('deja', 'dejan');
+  const retake = ended ? verb('retomaba', 'retomaban') : verb('retoma', 'retoman');
+  if (from && to) return `${leave} el recorrido después de ${stopName(from)} y lo ${retake} en ${stopName(to)}`;
+  if (from) return `${leave} el recorrido después de ${stopName(from)}`;
+  if (to) return `lo ${retake} en ${stopName(to)}`;
+  return '';
 }

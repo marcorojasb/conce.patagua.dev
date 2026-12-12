@@ -248,9 +248,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'sistema-grafico-piezas',
     title: 'Sistema gráfico · piezas para compartir',
     summary:
-      'Tercera parte del manual: la pieza de una línea y el aviso para redes, cómo se arman, qué llevan siempre para no parecer oficiales, sus formatos y su texto alternativo.',
+      'Tercera parte del manual: la pieza de una línea, el aviso y las del GPS (desvío y taco) para redes, cómo se arman, qué llevan siempre para no parecer oficiales, sus formatos y su texto alternativo.',
     section: 'marca',
-    updated: '2026-12-05',
+    updated: '2026-12-12',
     Component: lazy(() => import('./articles/sistema-grafico-piezas')),
   },
   {

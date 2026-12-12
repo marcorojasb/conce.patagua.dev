@@ -47,6 +47,8 @@ export interface GpsDetourSectionItem {
   lines: GpsDetourLineItem[];
   micros: number;
   since: string;
+  /** Cuándo dio el aviso el recolector; en una respuesta que no lo trae, `since`. */
+  detectedAt: string;
   /** Cuándo volvieron a pasar las micros; null mientras sigue. */
   endedAt: string | null;
   /** Por dónde van, un camino por grupo de líneas; vacío si el recolector no lo pudo ajustar a las calles. */
@@ -143,6 +145,7 @@ function parseSection(raw: unknown): GpsDetourSectionItem | null {
     lines,
     micros: r.micros,
     since: r.since,
+    detectedAt: isTime(r.detectedAt) ? r.detectedAt : r.since,
     endedAt: r.endedAt == null ? null : (r.endedAt as string),
     paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
     repeats: Array.isArray(r.repeats) ? r.repeats.filter(isTime) : [],
@@ -175,6 +178,7 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
         lines: [line],
         micros: line.micros,
         since: line.since,
+        detectedAt: line.since,
         endedAt: null,
         paths: [],
         repeats: [],

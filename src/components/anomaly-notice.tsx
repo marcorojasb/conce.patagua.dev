@@ -37,6 +37,7 @@ import {
   noPassTitle,
   OUTAGE_TITLE,
   tacoDrawings,
+  tacoMicrosLabel,
   tacosFor,
   tacosTitle,
   tacoSpeedLabel,
@@ -66,13 +67,6 @@ const tacoWhere = (taco: Taco) => `entre ${stopName(taco.fromStopId)} y ${stopNa
 
 const badges = (lines: readonly TacoLine[]): DetourLine[] =>
   lines.map((l) => ({ service: `${l.routeId}#${l.directionId}`, code: l.code, color: l.color, routeId: l.routeId, directionId: l.directionId }));
-
-/** «Lo muestran 5 de las 6 micros que pasaron.» */
-function microsLabel(taco: Taco): string | null {
-  if (taco.micros <= 0 || taco.of <= 0) return null;
-  if (taco.micros >= taco.of) return `Lo muestran las ${taco.of} micros que pasaron.`;
-  return `Lo muestran ${taco.micros} de las ${taco.of} micros que pasaron.`;
-}
 
 /** «62M a San Vicente: no pasa hace 38 min · suele pasar cada 9.» */
 function noPassText(line: LineAnomaly): string {
@@ -136,7 +130,7 @@ export function AnomalyRows({
                 <p className="mb-1.5">
                   {formatDistance(taco.meters)} a {kmhLabel(taco.kmh)}; lo común a esta hora, {kmhLabel(taco.typicalKmh)}.
                 </p>
-                {microsLabel(taco) && <p className="mb-1.5 text-muted-foreground">{microsLabel(taco)}</p>}
+                {tacoMicrosLabel(taco) && <p className="mb-1.5 text-muted-foreground">{tacoMicrosLabel(taco)}</p>}
                 <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
                 <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
               </section>

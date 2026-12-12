@@ -78,8 +78,10 @@ import {
   gpsSinceLabel,
   isNewGpsDetour,
   resolveGpsDetours,
+  routeChange,
   stopGpsDetours,
   stopGpsSections,
+  stopName,
   type GpsDetour,
   type GpsDetourSection,
 } from '@/lib/gps-detours';
@@ -508,22 +510,7 @@ export function NoticeSummary({ title, lead, detail }: { title: string; lead: st
   );
 }
 
-export const stopName = (id: string) => GTFS_STOPS.find((s) => s.id === id)?.name ?? stopCode(id) ?? id;
-
-/**
- * Por dónde se van: «dejan el recorrido después de Lientur esq. Freire y lo
- * retoman en O'Higgins esq. Orompello», con lo que se sepa de las dos puntas.
- * Vacío si no se sabe ninguna.
- */
-function routeChange(from: string | null, to: string | null, plural: boolean, ended: boolean): string {
-  const verb = (one: string, many: string) => (plural ? many : one);
-  const leave = ended ? verb('dejaba', 'dejaban') : verb('deja', 'dejan');
-  const retake = ended ? verb('retomaba', 'retomaban') : verb('retoma', 'retoman');
-  if (from && to) return `${leave} el recorrido después de ${stopName(from)} y lo ${retake} en ${stopName(to)}`;
-  if (from) return `${leave} el recorrido después de ${stopName(from)}`;
-  if (to) return `lo ${retake} en ${stopName(to)}`;
-  return '';
-}
+export { stopName };
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
