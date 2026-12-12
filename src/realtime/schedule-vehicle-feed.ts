@@ -1,7 +1,8 @@
-// Fuente "Horario" del mapa: las micros estimadas de la simulación por
-// horario (use-simulated-vehicles.ts) con la forma común MapVehicle. Nunca son
-// GPS: kind 'estimate' y stale siempre false. Se convierte una vez por tic,
-// aunque haya más de un suscriptor.
+// Micros estimadas del mapa: las de la simulación (use-simulated-vehicles.ts),
+// que calcula solo los sentidos sin GPS, con la forma común MapVehicle. Nunca
+// son GPS: kind 'estimate' y stale siempre false. Se convierte una vez por
+// tic, aunque haya más de un suscriptor. Las junta con las del GPS
+// map-vehicle-feed.ts.
 
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import { estimateTooltip, simulationVehicleLabels, type VehicleLabel } from '@/lib/vehicle-labels';
@@ -97,7 +98,6 @@ function mapped(vehicles: readonly SimulatedVehicle[]): MapVehicle[] {
 }
 
 export const scheduleVehicleFeed: VehicleFeed = {
-  kind: 'estimate',
   subscribe(listener) {
     return subscribeSimulatedVehicles((vehicles) => listener(mapped(vehicles)));
   },

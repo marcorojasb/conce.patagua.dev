@@ -79,7 +79,7 @@ export function StopDetailSheet({
   stop,
   live,
   micros,
-  onMicrosChange,
+  onShowMicros,
   onSelectRoute,
   onSelectStop,
   onPlanFrom,
@@ -115,9 +115,10 @@ export function StopDetailSheet({
   // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
   const liveTracked = !!liveStopCode(stop.id) && !onlyUntrackedLines(routes);
   const followable = liveTracked && routes.length > 0;
-  // La ficha muestra lo mismo que el mapa: con «Horario», el programa; con
-  // «GPS en vivo», las llegadas de la fuente en vivo. Sin mezclar las dos.
-  const view: 'schedule' | 'gps' = micros === 'gps' ? 'gps' : 'schedule';
+  // Abre en las llegadas en vivo; «Horario» queda en su pestaña. Ya no cambia
+  // las micros del mapa: el mapa siempre dibuja las con GPS y, donde no hay,
+  // estimadas.
+  const [view, setView] = useState<'schedule' | 'gps'>('gps');
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === stop.id;
   const hasRoutes = stop.routes.length > 0;
@@ -197,9 +198,7 @@ export function StopDetailSheet({
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
 
       {liveTracked ? (
-        // Las pestañas son el mismo interruptor que «Micros en el mapa»: cambiar
-        // de pestaña cambia también qué micros dibuja el mapa.
-        <Tabs value={view} onValueChange={(next) => onMicrosChange(next === 'gps' ? 'gps' : 'schedule')}>
+        <Tabs value={view} onValueChange={(next) => setView(next === 'schedule' ? 'schedule' : 'gps')}>
           <TabsList aria-label="Próximas micros según" className="grid w-full grid-cols-2" data-stop-view>
             <TabsTrigger value="schedule" className="gap-1.5">
               <VehicleSwatch kind="estimate" size={14} />
@@ -214,14 +213,14 @@ export function StopDetailSheet({
             <ScheduleView {...scheduleProps} />
           </TabsContent>
           <TabsContent value="gps">
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowMicros={onShowMicros} detoured={detoured} />
           </TabsContent>
         </Tabs>
       ) : (
         <>
-          {/* Paradero con solo líneas que la fuente no sigue (302/304): en GPS, el aviso y luego el horario. */}
-          {liveStopCode(stop.id) && view === 'gps' && (
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} detoured={detoured} />
+          {/* Paradero con solo líneas que la fuente no sigue (302/304): el aviso y luego el horario. */}
+          {liveStopCode(stop.id) && (
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowMicros={onShowMicros} detoured={detoured} />
           )}
           <ScheduleView {...scheduleProps} />
         </>

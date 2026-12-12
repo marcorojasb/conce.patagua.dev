@@ -120,7 +120,6 @@ describe('toMapVehicles', () => {
 
 describe('scheduleVehicleFeed', () => {
   it('es la fuente de estimadas y entrega lo último al suscribirse', () => {
-    expect(scheduleVehicleFeed.kind).toBe('estimate');
     const received: number[] = [];
     const unsubscribe = scheduleVehicleFeed.subscribe((vehicles) => received.push(vehicles.length));
     unsubscribe();

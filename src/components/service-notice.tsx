@@ -389,10 +389,12 @@ export function chipLabel(shown: readonly string[], notices: readonly ServiceNot
 }
 
 /**
- * Chip sobre el mapa mientras rige algún aviso: una línea que abre la ficha de
- * avisos. Con uno solo dice su título; con más, cuántos son.
+ * Fila de avisos de la barra «Ahora en el mapa» mientras rige alguno: abre la
+ * ficha de avisos. Con uno solo dice su título; con más, cuántos son. Antes
+ * era un chip suelto bajo el control de micros; ahora es parte de la misma
+ * tarjeta (unificación del 11-12-2026).
  */
-export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
+export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
   const { notices, anomalies, ids } = useActiveNotices(now);
@@ -404,10 +406,10 @@ export function ServiceNoticeChip({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       data-service-notice-chip={new Set(shown.map(noticeGroup)).size}
-      className="surface-control flex min-h-11 max-w-[min(20rem,calc(100vw-4.5rem))] items-center gap-1.5 border-stale/40 py-1 pl-3 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
+      className="flex min-h-11 w-full items-center gap-1.5 rounded-b-lg border-t py-1 pl-2.5 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
       <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
-      <span className="min-w-0">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   );

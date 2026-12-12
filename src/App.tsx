@@ -17,7 +17,6 @@ import { RideIsland } from '@/components/ride-island';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
-import { ServiceNoticeChip } from '@/components/service-notice';
 import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
@@ -325,6 +324,7 @@ export default function App() {
   const onToggleOnlyOperating = useCallback(() => setPrefs((p) => ({ onlyOperating: !p.onlyOperating })), [setPrefs]);
   const onClearOperatingFilter = useCallback(() => setPrefs({ onlyOperating: false }), [setPrefs]);
   const onModeChange = useCallback((micros: MicrosMode) => setPrefs({ micros }), [setPrefs]);
+  const onShowMicros = useCallback(() => setPrefs({ micros: 'on' }), [setPrefs]);
   const onScopeChange = useCallback((scope: SimulationScope) => setPrefs({ scope }), [setPrefs]);
   const onToggleTool = useCallback((tool: ToolId) => togglePanel(tool), [togglePanel]);
   const onOpenPlanner = useCallback(() => openPanel('planner'), [openPanel]);
@@ -499,7 +499,7 @@ export default function App() {
             layerRetryKeys={layers.retryKeys}
             airQuality={layers.airStations}
             vehicleFeed={vehicleFeed}
-            vehiclesDense={prefs.micros === 'schedule' && prefs.scope === 'all'}
+            vehiclesDense={prefs.scope === 'all'}
             planner={plannerOnMap}
             pick={planner.pick}
             onPick={planner.onMapPick}
@@ -553,6 +553,8 @@ export default function App() {
                 compact={surfaceOpen && !isDesktop}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
+                // Los avisos van en la misma barra; en el teléfono con una ficha abierta, en la ficha.
+                onOpenNotices={!(surfaceOpen && !isDesktop) && panel !== 'notices' ? onOpenNotices : undefined}
               />
             </OverlayItem>
             <OverlayItem>
@@ -565,12 +567,6 @@ export default function App() {
                 onDismissNotice={notices.dismiss}
               />
             </OverlayItem>
-            {/* Desvíos vigentes: un chip que abre su ficha (antes, tarjetas que tapaban el mapa). En el teléfono con una ficha abierta, en la ficha. */}
-            {!(surfaceOpen && !isDesktop) && panel !== 'notices' && (
-              <OverlayItem>
-                <ServiceNoticeChip onOpen={onOpenNotices} />
-              </OverlayItem>
-            )}
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
             {!(surfaceOpen && !isDesktop) && (
               <OverlayItem>
@@ -620,7 +616,7 @@ export default function App() {
         onRefineRoute={refineRoute}
         onSetLineVisible={onSetLineVisible}
         onShowOperatorRoutes={onShowOperatorRoutes}
-        onMicrosChange={onModeChange}
+        onShowMicros={onShowMicros}
         onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}

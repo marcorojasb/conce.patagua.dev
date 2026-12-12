@@ -20,14 +20,12 @@ import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulat
 import { loadSimulationSchedules } from '@/realtime/use-simulated-vehicles';
 import { buildWallpaper, buildWallpaperLegend, CURATED_VIEWS, downloadBlob, padBbox, selectWallpaperRoutes, wallpaperRenderTheme, WALLPAPER_SIZES, WALLPAPER_STYLES, type WallpaperRouteMode, type WallpaperSizePreset, type WallpaperStyle } from '@/lib/wallpaper';
 import type { CoverageCell, Theme } from '@/types/transport';
-import type { LatLng, MapLayersState, MicrosMode, SimulationScope } from '@/types/ui-contracts';
+import type { LatLng, MapLayersState, SimulationScope } from '@/types/ui-contracts';
 import type { RoutingResult } from '@/lib/routing';
 
 interface WallpaperTabProps {
   visibleRouteIds: readonly string[];
   theme: Theme;
-  /** Con Horario en el mapa, las micros estimadas parten incluidas. */
-  micros: MicrosMode;
   scope: SimulationScope;
   layers: MapLayersState;
   // El punto medio a pie del planificador: se puede incluir el trazado A/M/B
@@ -67,7 +65,6 @@ interface LayerToggleState {
 export default function WallpaperTool({
   visibleRouteIds,
   theme,
-  micros,
   scope,
   layers: mapLayers,
   plannerMidpoint,
@@ -101,7 +98,8 @@ export default function WallpaperTool({
 
   const [layers, setLayers] = useStickyState<LayerToggleState>('wallpaper.layers', () => ({
     recorridos: true,
-    servicios: micros === 'schedule',
+    // Las micros del fondo son estimadas según el programa: parten apagadas.
+    servicios: false,
     punto_medio: false,
     paraderos: mapLayers.paraderos,
     terminales: mapLayers.terminals,

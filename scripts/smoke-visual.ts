@@ -115,13 +115,17 @@ const STATES: State[] = [
   { id: '201-horarios', url: '/?route=201&tab=horarios', ready: surfaceReady(/kupos\.cl/) },
   { id: 'l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceReady(/EFE/) },
   {
+    // La ficha abre en «GPS en vivo»: el programa va en su pestaña «Horario».
     id: 'paradero-horario',
     url: '/?stop=gtfs-stop-37477',
-    ready: (page) => page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 }),
+    async ready(page) {
+      await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeSchedule, exact: true }).click({ timeout: 15_000 });
+      await page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 });
+    },
   },
   {
     id: 'paradero-en-vivo',
-    url: '/?stop=gtfs-stop-37477&micros=gps',
+    url: '/?stop=gtfs-stop-37477',
     ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }),
   },
   {
@@ -143,7 +147,7 @@ const STATES: State[] = [
       await page.getByRole('dialog', { name: UI.layers }).waitFor();
     },
   },
-  { id: 'gps', url: '/?micros=gps&lineas=24MF,30QE,201', ready: (page) => page.locator(DATA.gpsStatus).first().waitFor({ timeout: 15_000 }).catch(() => page.locator(DATA.microsControl).first().waitFor()) },
+  { id: 'gps', url: '/?lineas=24MF,30QE,201', ready: (page) => page.locator(DATA.gpsStatus).first().waitFor({ timeout: 15_000 }).catch(() => page.locator(DATA.microsControl).first().waitFor()) },
   { id: 'planificador', url: '/?panel=planificador', ready: surfaceReady(/Planificador/) },
   {
     // Talcahuano a la UdeC: opciones con y sin cambios, barra de tiempo, etiquetas y los selectores.

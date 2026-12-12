@@ -570,10 +570,8 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
       {open && (
         <BareSwatches>
         <ul className="thin-scroll max-h-[40vh] overflow-y-auto rounded-b-lg border-t px-3 py-1.5">
-          {micros === 'schedule' && (
-            <VehicleRow kind="estimate">{VEHICLE_STYLE.estimate.label}</VehicleRow>
-          )}
-          {micros === 'gps' && (
+          {/* Las tres juntas: el mapa dibuja las con GPS y, donde no hay, estimadas. */}
+          {micros === 'on' && (
             <>
               <VehicleRow kind="gps">
                 {VEHICLE_STYLE.gps.label}
@@ -595,6 +593,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
                   {VEHICLE_STYLE.gpsAhead.label}
                 </span>
               </VehicleRow>
+              <VehicleRow kind="estimate">{VEHICLE_STYLE.estimate.label}</VehicleRow>
             </>
           )}
           {detours.length > 0 && <DetourRows drawings={detours} theme={theme} />}

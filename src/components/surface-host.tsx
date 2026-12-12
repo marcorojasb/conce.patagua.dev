@@ -72,8 +72,8 @@ interface SurfaceHostProps {
   onRefineRoute: (patch: { tab?: RouteTab; dir?: DirectionId | null }) => void;
   onSetLineVisible: (id: string, visible: boolean) => void;
   onShowOperatorRoutes: (operator: string) => void;
-  /** Horario o GPS en vivo desde la ficha del paradero (el mismo modo que «Micros en el mapa»). */
-  onMicrosChange: (mode: 'schedule' | 'gps') => void;
+  /** Muestra las micros en el mapa (si estaban ocultas) desde la ficha del paradero. */
+  onShowMicros: () => void;
   /** "Dónde recargar": enciende la capa Recarga BusApp. */
   onShowRecharge: () => void;
   onPlanFrom: (point: LatLng) => void;
@@ -132,7 +132,7 @@ function renderSurface({
   onRefineRoute,
   onSetLineVisible,
   onShowOperatorRoutes,
-  onMicrosChange,
+  onShowMicros,
   onShowRecharge,
   onPlanFrom,
   onPlanTo,
@@ -159,7 +159,6 @@ function renderSurface({
         onSelectRoute={selectRoute(onSelect)}
         visibleRouteIds={visibleRouteIds}
         theme={theme}
-        micros={prefs.micros}
         scope={prefs.scope}
         layers={prefs.layers}
         onShowRecharge={onShowRecharge}
@@ -204,7 +203,7 @@ function renderSurface({
           stop={stop}
           live={live}
           micros={prefs.micros}
-          onMicrosChange={onMicrosChange}
+          onShowMicros={onShowMicros}
           onSelectRoute={selectRoute(onSelect)}
           onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
           onPlanFrom={onPlanFrom}

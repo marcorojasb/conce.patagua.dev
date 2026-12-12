@@ -1,5 +1,6 @@
-// Ficha de avisos de servicio (`?panel=avisos`): la abre el chip del mapa
-// (ServiceNoticeChip). Una fila por aviso vigente, con su detalle al tocarla;
+// Ficha de avisos de servicio (`?panel=avisos`): la abre la fila de avisos de
+// la barra «Ahora en el mapa» (ServiceNoticeRow). Una fila por aviso vigente,
+// con su detalle al tocarla;
 // los desvíos que ve el GPS van en una sola fila, también los que se repiten
 // otros días a la misma hora (el chip no los cuenta) y los que terminaron
 // hace poco. Después, lo que no anda como lo común a esta hora

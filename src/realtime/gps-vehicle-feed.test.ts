@@ -357,7 +357,6 @@ describe('buildGpsMapVehicles', () => {
 
 describe('gpsVehicleFeed', () => {
   it('es la fuente "gps": entrega lo último al suscribirse y cada publicación; [] al apagar', () => {
-    expect(gpsVehicleFeed.kind).toBe('gps');
     const lines = [byCode('24MF')];
     const { state } = polled(lines, NOW);
     const vehicles = buildGpsMapVehicles(input(lines, state, NOW));

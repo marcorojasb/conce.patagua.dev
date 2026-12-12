@@ -1,41 +1,43 @@
-// "Micros en el mapa": elige de dónde salen las micros que dibuja el mapa, una
-// sola fuente a la vez y siempre a la vista:
-// - Horario: estimadas desde los horarios GTFS/EFE; la cuenta las llama «estimadas».
-// - GPS en vivo: solo micros que transmiten su posición. Una línea sin GPS
-//   queda sin micros y se nombra en el detalle; nunca se rellena con estimadas.
-// - Ocultar micros: ninguna.
-// Las formas del selector y del estado son las mismas del mapa y la leyenda.
+// «Ahora en el mapa»: la barra de arriba a la izquierda. Dice qué micros
+// dibuja el mapa y deja ocultarlas; ya no hay que elegir entre Horario y GPS
+// (unificación del 11-12-2026). El mapa dibuja las micros con GPS y, solo en
+// los sentidos donde el GPS de verdad no está, estimadas
+// (src/realtime/gps-coverage.ts). La barra lo cuenta por separado, cada cifra
+// con la forma que tiene en el mapa:
+// - «706 con GPS · hace 12 s» y «162 estimadas»;
+// - el alcance (Mis líneas / Toda la red), el aviso si el GPS no está y el
+//   detalle por línea (con GPS, sin GPS ahora y estimadas, sin micros a esta
+//   hora, sin GPS en la fuente);
+// - abajo, en la misma tarjeta, la fila de avisos de servicio (antes un chip
+//   suelto debajo).
 //
-// En el teléfono queda en una fila (≤ 52 px): Horario / GPS, la cuenta de la
-// elegida ("171 estimadas", "5 con GPS") siempre a la vista, ocultar y un
-// chevron que abre el estado completo y el alcance. En escritorio el estado
-// está siempre abierto.
+// En el teléfono queda en una fila (≤ 52 px): las dos cifras, ocultar y un
+// chevron que abre el resto. En escritorio el resto está siempre abierto. Sin
+// título a la vista (la región se llama «Ahora en el mapa»): con el alcance
+// para todas las micros, el título sumaba un renglón de mapa tapado.
 
 import { useId, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, EyeOff, Loader2 } from 'lucide-react';
 import { GpsStatusList } from '@/components/gps-status-list';
 import { VehicleSwatch } from '@/components/map/map-swatches';
-import { SectionLabel } from '@/components/ui/section-label';
+import { ServiceNoticeRow } from '@/components/service-notice';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
-import { gpsMeta, plural, scheduleMeta } from '@/lib/micros-meta';
-import { routePillCode } from '@/lib/route-labels';
-import { formatAge } from '@/realtime/live-arrivals';
-import { compactGpsNotice, gpsHeadline, selectedLineNotice } from '@/realtime/gps-mode-summary';
-import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
-import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
+import { useIsDesktop } from '@/hooks/use-media-query';
 import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
+import { plural } from '@/lib/micros-meta';
+import { routePillCode } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
-import type { GpsLineStatus, GpsModeView, MicrosControlProps, MicrosMode, SimulationScope } from '@/types/ui-contracts';
+import { compactGpsNotice, gpsHeadline, selectedLineNotice, type GpsHeadline } from '@/realtime/gps-mode-summary';
+import { formatAge } from '@/realtime/live-arrivals';
+import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
+import type { GpsLineStatus, GpsModeView, MicrosControlProps, SimulationScope } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
 
-/** Bajo 380 px la elegida va sin su muestra: así la cuenta ("15 GPS · hace 10 min") no se corta a 360 px. */
-const NARROW_QUERY = '(max-width: 379px)';
-
 // El detalle por línea arranca abierto en escritorio y plegado en móvil; en
-// el teléfono el estado completo también arranca plegado. Lo que elija la
+// el teléfono el resto de la barra también arranca plegado. Lo que elija la
 // persona se recuerda mientras dure la visita.
 let detailOpenChoice: boolean | null = null;
 let statusOpenChoice = false;
@@ -50,15 +52,6 @@ const SCOPE_OPTIONS: readonly SegmentedOption<SimulationScope>[] = [
   { value: 'all', name: 'Toda la red', label: 'Toda la red' },
 ];
 
-function StatusLine({ state, icon, children }: { state: string; icon?: ReactNode; children: ReactNode }) {
-  return (
-    <p data-micros-status data-state={state} className="flex min-w-0 items-start gap-1.5 leading-snug">
-      {icon}
-      <span className="min-w-0">{children}</span>
-    </p>
-  );
-}
-
 function ActionLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -71,96 +64,119 @@ function ActionLink({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
-/**
- * Horario: primero el alcance y, debajo, una línea de estado con la cuenta.
- * De dónde sale la estimación se explica en Fuentes de datos, no aquí.
- */
-function ScheduleStatus({
-  scope,
-  onScopeChange,
-  onRetry,
-  linesOnMap,
-  onOpenLines,
-}: {
-  scope: SimulationScope;
-  onScopeChange: (s: SimulationScope) => void;
-  onRetry?: () => void;
-  linesOnMap: number | undefined;
-  onOpenLines: () => void;
-}) {
-  const simulation = useSimulationStatus();
-  const { count } = simulation;
-  let line: ReactNode;
-  if (scope === 'visible' && linesOnMap === 0) {
-    // Sin líneas no hay qué estimar: se dice eso, no que el horario esté vacío.
-    line = (
-      <StatusLine state="schedule-no-lines">
-        Sin líneas en el mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>
-      </StatusLine>
-    );
-  } else if (simulation.error) {
-    line = (
-      <StatusLine state="schedule-error" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
-        No se pudo cargar el horario
-        {onRetry && (
-          <>
-            {' · '}
-            <ActionLink onClick={onRetry}>Reintentar</ActionLink>
-          </>
-        )}
-      </StatusLine>
-    );
-  } else if (simulation.loading) {
-    line = (
-      <StatusLine state="schedule-loading" icon={<Loader2 className="mt-px size-3.5 shrink-0 animate-spin" />}>
-        Cargando horario…
-      </StatusLine>
-    );
-  } else {
-    line = (
-      <StatusLine state="schedule">
-        {count > 0 ? (
-          <span className="font-medium text-foreground">{plural(count, 'estimada', 'estimadas')}</span>
-        ) : (
-          'Ninguna micro programada ahora'
-        )}
-      </StatusLine>
-    );
-  }
-  return (
-    <>
-      <SegmentedControl
-        variant="radio"
-        size="sm"
-        label="Qué micros estimar"
-        value={scope}
-        options={SCOPE_OPTIONS}
-        onChange={onScopeChange}
-      />
-      {line}
-    </>
-  );
-}
-
 /** Píldora de la línea tal como la muestran la lista y el detalle ("30Q/E"). */
 function lineLabel(line: GpsLineStatus): string {
   const route = ROUTES_BY_ID.get(line.routeId);
   return route ? routePillCode(route) : line.code;
 }
 
-function GpsStatus({
+type BarState = GpsHeadline['state'] | 'off';
+
+/**
+ * Lo que dibuja el mapa, en dos renglones: las micros con GPS y la hora del
+ * dato; las estimadas. Sin micros, por qué.
+ */
+function Counts({
+  state,
   gps,
-  onModeChange,
+  now,
   onOpenLines,
+}: {
+  state: BarState;
+  gps: GpsModeView;
+  now: number;
+  onOpenLines: () => void;
+}) {
+  const icon = (node: ReactNode) => <span className="grid size-4 shrink-0 place-items-center">{node}</span>;
+  const lines: ReactNode[] = [];
+  const warn = icon(<AlertTriangle className="size-3.5 text-stale" aria-hidden />);
+  switch (state) {
+    case 'off':
+      lines.push(<span className="text-muted-foreground">Micros ocultas</span>);
+      break;
+    case 'no-lines':
+      lines.push('Sin líneas en el mapa');
+      lines.push(<ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>);
+      break;
+    case 'loading':
+      lines.push(
+        <>
+          {icon(<Loader2 className="size-3.5 animate-spin" aria-hidden />)}
+          Buscando micros con GPS…
+        </>,
+      );
+      break;
+    case 'empty':
+      lines.push(gps.lines.some((l) => l.status === 'no-gps') ? 'Ninguna micro con GPS ahora' : 'Sin micros a esta hora');
+      break;
+    case 'down':
+    case 'live': {
+      if (state === 'down') {
+        lines.push(
+          <>
+            {warn}
+            Sin GPS ahora
+          </>,
+        );
+      }
+      if (gps.vehicles > 0) {
+        const age = gps.fetchedAt != null ? formatAge(Math.max(0, now - gps.fetchedAt)) : null;
+        lines.push(
+          <>
+            {icon(<VehicleSwatch kind="gps" size={16} />)}
+            <span>
+              {gps.vehicles.toLocaleString('es-CL')} con GPS
+              {age && <span className="font-normal text-muted-foreground"> · {age}</span>}
+            </span>
+            {(gps.stale > 0 || gps.failure) && <AlertTriangle className="size-3 shrink-0 text-stale" aria-label="Con dato viejo" />}
+          </>,
+        );
+      }
+      if (gps.estimated > 0) {
+        lines.push(
+          <>
+            {icon(<VehicleSwatch kind="estimate" size={16} />)}
+            {plural(gps.estimated, 'estimada', 'estimadas')}
+          </>,
+        );
+      }
+      if (lines.length === 0) lines.push('Sin micros a esta hora');
+      break;
+    }
+  }
+  return (
+    <div data-micros-status data-state={state} className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-1.5 py-1 leading-tight">
+      {lines.map((line, i) => (
+        <span key={i} className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+          {line}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * El resto de la barra: el alcance, lo que no está simplemente funcionando
+ * (dato viejo, consulta que falló, horario sin cargar) y el detalle por línea.
+ */
+function StatusDetail({
+  id,
+  gps,
+  scope,
+  onScopeChange,
+  onRetrySchedule,
   detailCollapsed,
   selectedRouteId,
 }: {
+  id: string;
   gps: GpsModeView;
-  onModeChange: (mode: MicrosMode) => void;
-  onOpenLines: () => void;
+  scope: SimulationScope;
+  onScopeChange: (scope: SimulationScope) => void;
+  onRetrySchedule?: () => void;
   detailCollapsed: boolean;
   selectedRouteId: string | null;
 }) {
+  const simulation = useSimulationStatus();
   const [detailOpen, setDetailOpen] = useState(initialDetailOpen);
   // Plegado por fuera (ficha abierta, avisos): se puede abrir un momento y al
   // dejar de estarlo vuelve a lo que eligió la persona.
@@ -171,89 +187,6 @@ function GpsStatus({
     setPeek(false);
   }
   const detailId = useId();
-  const now = useClock(AGE_TICK_MS, gps.fetchedAt != null);
-  const headline = gpsHeadline(gps);
-  const { queried } = headline;
-  const toHorario = <ActionLink onClick={() => onModeChange('schedule')}>Cambiar a Horario</ActionLink>;
-
-  let line: ReactNode;
-  switch (headline.state) {
-    case 'unconfigured':
-      line = (
-        <StatusLine state="gps-unconfigured" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
-          GPS en vivo no disponible · {toHorario}
-        </StatusLine>
-      );
-      break;
-    case 'no-lines':
-      line = (
-        <StatusLine state="gps-no-lines">
-          Sin líneas en el mapa · <ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>
-        </StatusLine>
-      );
-      break;
-    case 'untracked-only':
-      line = (
-        <StatusLine state="gps-untracked-only">
-          Tus líneas no tienen GPS · <ActionLink onClick={onOpenLines}>Elegir otras</ActionLink>
-        </StatusLine>
-      );
-      break;
-    case 'live': {
-      const age = gps.fetchedAt != null ? ` · ${formatAge(Math.max(0, now - gps.fetchedAt))}` : '';
-      // Sin líneas con GPS propias, las micros son del paradero abierto: no se cuentan líneas.
-      const { liveLines } = headline;
-      // Si faltan líneas, cuántas no transmiten («1 línea sin GPS»), no una
-      // fracción que no dice de qué. Sin «ahora»: con la hora del dato al lado,
-      // la línea no cabía en una fila y el control tapaba más mapa (G15).
-      const linesText =
-        liveLines === 0
-          ? ''
-          : liveLines === queried
-            ? ` · ${plural(liveLines, 'línea', 'líneas')}`
-            : ` · ${plural(queried - liveLines, 'línea', 'líneas')} sin GPS`;
-      line = (
-        <StatusLine
-          state="gps-live"
-          icon={
-            // Con movimiento reducido no gira: lo dice su nombre.
-            gps.loading ? <Loader2 role="img" aria-label="Actualizando" className="mt-px size-3.5 shrink-0 animate-spin" /> : null
-          }
-        >
-          <span className="font-medium text-foreground">{gps.vehicles.toLocaleString('es-CL')} con GPS</span>
-          {linesText}
-          {age}
-          {gps.stale > 0 && <> · {gps.stale.toLocaleString('es-CL')} con dato viejo</>}
-          {gps.failure && (
-            <span className="block text-stale">No se pudo actualizar · reintentando</span>
-          )}
-        </StatusLine>
-      );
-      break;
-    }
-    case 'failed':
-      line = (
-        <StatusLine state="gps-failed" icon={<AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" />}>
-          No se pudo consultar el GPS · reintentando
-        </StatusLine>
-      );
-      break;
-    case 'empty':
-      line = (
-        <StatusLine state="gps-empty">
-          Ninguna de tus líneas transmite GPS ahora · {toHorario}
-        </StatusLine>
-      );
-      break;
-    case 'loading':
-      line = (
-        <StatusLine state="gps-loading" icon={<Loader2 className="mt-px size-3.5 shrink-0 animate-spin" />}>
-          Buscando micros con GPS…
-        </StatusLine>
-      );
-      break;
-  }
-
   const open = detailCollapsed ? peek : detailOpen;
   const toggleDetail = () => {
     if (detailCollapsed) {
@@ -263,19 +196,41 @@ function GpsStatus({
     detailOpenChoice = !detailOpen;
     setDetailOpen(!detailOpen);
   };
-
   // Con el detalle plegado, la línea elegida sin GPS igual se nombra.
   const selectedNotice = open ? null : selectedLineNotice(gps.lines, selectedRouteId, lineLabel);
+  const notes: ReactNode[] = [];
+  if (gps.stale > 0) notes.push(`${gps.stale.toLocaleString('es-CL')} con dato viejo`);
+  if (gps.failure && gps.failure !== 'unconfigured') notes.push('No se pudo actualizar el GPS · reintentando');
 
   return (
-    <>
-      {line}
+    <div id={id} className="thin-scroll flex max-h-[45vh] flex-col gap-1.5 overflow-y-auto border-t px-2.5 py-2 text-nota text-muted-foreground">
+      <SegmentedControl variant="radio" size="sm" label="Qué micros mostrar" value={scope} options={SCOPE_OPTIONS} onChange={onScopeChange} />
+      {notes.length > 0 && (
+        <p data-micros-notes className="flex items-start gap-1.5 leading-snug text-stale">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0">{notes.map((note, i) => (i === 0 ? note : <span key={i}> · {note}</span>))}</span>
+        </p>
+      )}
+      {simulation.error && (
+        <div data-micros-schedule-error className="flex items-start gap-1.5 leading-snug">
+          <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
+          <span className="min-w-0">
+            No se pudieron cargar las estimadas
+            {onRetrySchedule && (
+              <>
+                {' · '}
+                <ActionLink onClick={onRetrySchedule}>Reintentar</ActionLink>
+              </>
+            )}
+          </span>
+        </div>
+      )}
       {selectedNotice && (
-        <p data-gps-selected-line className="font-medium text-stale">
+        <p data-gps-selected-line className="font-medium text-foreground">
           {selectedNotice}
         </p>
       )}
-      {gps.lines.length > 0 && gps.failure !== 'unconfigured' && (
+      {gps.lines.length > 0 && (
         <>
           <button
             type="button"
@@ -287,57 +242,29 @@ function GpsStatus({
             <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} />
             Detalle por línea
           </button>
-          {open && (
-            <>
-              <GpsStatusList id={detailId} lines={gps.lines} />
-            </>
-          )}
+          {open && <GpsStatusList id={detailId} lines={gps.lines} />}
         </>
       )}
-    </>
+    </div>
   );
 }
 
 /**
- * Con una ficha abierta en un teléfono el control queda en el selector, pero
- * si el GPS no está simplemente funcionando lo dice en una línea: un mapa
- * sin micros nunca queda sin explicación.
+ * Con una ficha abierta en un teléfono la barra queda en su fila, pero si el
+ * GPS no está simplemente funcionando lo dice en una línea: un mapa sin
+ * micros, o solo con estimadas, nunca queda sin explicación.
  */
-function CompactGpsNotice({ gps, selectedRouteId }: { gps: GpsModeView; selectedRouteId: string | null }) {
+function CompactNotice({ gps, selectedRouteId }: { gps: GpsModeView; selectedRouteId: string | null }) {
   const text = compactGpsNotice(gps, selectedRouteId, lineLabel);
   if (!text) return null;
   return (
     <p
       data-micros-status
-      data-state="gps-compact"
+      data-state="compact"
       className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-nota leading-snug text-muted-foreground"
     >
       <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
       <span className="min-w-0">{text}</span>
-    </p>
-  );
-}
-
-/** Compacto en Horario: solo si el horario no cargó (el mapa queda sin micros). */
-function CompactScheduleNotice({ onRetry }: { onRetry?: () => void }) {
-  const simulation = useSimulationStatus();
-  if (!simulation.error) return null;
-  return (
-    <p
-      data-micros-status
-      data-state="schedule-compact"
-      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-nota leading-snug text-muted-foreground"
-    >
-      <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
-      <span className="min-w-0">
-        No se pudo cargar el horario
-        {onRetry && (
-          <>
-            {' · '}
-            <ActionLink onClick={onRetry}>Reintentar</ActionLink>
-          </>
-        )}
-      </span>
     </p>
   );
 }
@@ -352,105 +279,35 @@ export function MicrosControl({
   compact = false,
   onRetrySchedule,
   selectedRouteId = null,
-  linesOnMap,
   detailCollapsed = false,
+  onOpenNotices,
 }: MicrosControlProps) {
   const desktop = useIsDesktop();
-  const narrow = useMediaQuery(NARROW_QUERY, false);
-  const simulation = useSimulationStatus();
   const statusId = useId();
-  // La edad del GPS en la cuenta plegada del teléfono.
-  const now = useClock(AGE_TICK_MS, !desktop && mode === 'gps' && gps.fetchedAt != null);
-  // Lo que vuelve al quitar "Ocultar micros".
-  const [shownMode, setShownMode] = useState<'schedule' | 'gps'>(mode === 'gps' ? 'gps' : 'schedule');
+  const now = useClock(AGE_TICK_MS, mode === 'on' && gps.fetchedAt != null);
   const [statusOpen, setStatusOpen] = useState(statusOpenChoice);
-  const selectMode = (next: 'schedule' | 'gps') => {
-    setShownMode(next);
-    onModeChange(next);
-  };
-  const toggleHidden = () => {
-    if (mode === 'off') onModeChange(shownMode);
-    else {
-      setShownMode(mode);
-      onModeChange('off');
-    }
-  };
   const toggleStatus = () => {
     statusOpenChoice = !statusOpen;
     setStatusOpen(!statusOpen);
   };
-
-  // Teléfono: la cuenta de la elegida va en su segunda línea y solo la elegida
-  // lleva su muestra; así la fila cabe en 360 px sin cortar "Horario" ni "GPS".
-  const meta = (value: 'schedule' | 'gps') => {
-    if (desktop || mode !== value) return undefined;
-    if (value === 'schedule') {
-      return (
-        <span data-micros-meta className="block truncate">
-          {scheduleMeta(simulation, scope === 'visible' && linesOnMap === 0)}
-        </span>
-      );
-    }
-    const { text, note, stale } = gpsMeta(gps, now);
-    return (
-      <span data-micros-meta data-stale={stale || undefined} className="flex min-w-0 items-center gap-1">
-        {stale && <AlertTriangle aria-hidden className="!size-3 shrink-0" />}
-        <span className="truncate">{text}</span>
-        {note && <span className="sr-only"> · {note}</span>}
-      </span>
-    );
-  };
-  const swatch = (value: 'schedule' | 'gps') =>
-    desktop || (mode === value && !narrow) ? (
-      <VehicleSwatch kind={value === 'schedule' ? 'estimate' : 'gps'} size={desktop ? 16 : 14} />
-    ) : undefined;
-  const modeOptions: SegmentedOption<'schedule' | 'gps'>[] = [
-    { value: 'schedule', name: 'Horario', label: 'Horario', icon: swatch('schedule'), meta: meta('schedule') },
-    {
-      value: 'gps',
-      name: 'GPS en vivo',
-      // El texto visible ("GPS") está dentro del nombre accesible ("GPS en vivo").
-      label: (
-        <>
-          <span className="md:hidden">GPS</span>
-          <span className="hidden md:inline">GPS en vivo</span>
-        </>
-      ),
-      icon: swatch('gps'),
-      meta: meta('gps'),
-    },
-  ];
-
-  const showStatus = !compact && (desktop || statusOpen);
+  const state: BarState = mode === 'off' ? 'off' : gpsHeadline(gps).state;
+  const showStatus = mode === 'on' && !compact && (desktop || statusOpen);
 
   return (
     <section
-      aria-label="Micros en el mapa"
+      aria-label="Ahora en el mapa"
       data-micros-control
       data-mode={mode}
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-detalle md:w-80"
+      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-detalle md:w-80 md:text-cuerpo"
     >
-      {/* En el teléfono 2 px de margen: con segmentos de 40 px la fila mide 50 px (G13 pide ≤ 52). */}
+      {/* Sin título a la vista: las cifras dicen qué es («con GPS», «estimadas») y la región lleva el nombre.
+          En el teléfono 2 px de margen: con botones de 40 px la fila mide 44–50 px (G13 pide ≤ 52). */}
       <div className="p-0.5 md:p-1">
-        {desktop && (
-          <SectionLabel className="mb-1 px-1.5 pt-1">
-            <span aria-hidden>Micros en el mapa</span>
-          </SectionLabel>
-        )}
-        <div className="flex items-center gap-0.5">
-          <SegmentedControl
-            variant="radio"
-            size="md"
-            fit={desktop ? 'equal' : 'content'}
-            label="Micros en el mapa"
-            value={mode === 'off' ? null : mode}
-            options={modeOptions}
-            onChange={selectMode}
-            className="min-w-0 flex-1"
-          />
+        <div className="flex min-h-10 items-center gap-0.5">
+          <Counts state={state} gps={gps} now={now} onOpenLines={onOpenLines} />
           <button
             type="button"
-            onClick={toggleHidden}
+            onClick={() => onModeChange(mode === 'off' ? 'on' : 'off')}
             aria-pressed={mode === 'off'}
             aria-label="Ocultar micros"
             title={mode === 'off' ? 'Mostrar micros' : 'Ocultar micros'}
@@ -461,7 +318,7 @@ export function MicrosControl({
           >
             <EyeOff className="size-4" />
           </button>
-          {!desktop && !compact && (
+          {!desktop && !compact && mode === 'on' && (
             <button
               type="button"
               onClick={toggleStatus}
@@ -475,42 +332,19 @@ export function MicrosControl({
           )}
         </div>
       </div>
-      {showStatus && mode !== 'off' && (
-        <div
+      {showStatus && (
+        <StatusDetail
           id={statusId}
-          className="thin-scroll flex max-h-[45vh] flex-col gap-1.5 overflow-y-auto border-t px-2.5 py-2 text-nota text-muted-foreground"
-        >
-          {mode === 'schedule' ? (
-            <ScheduleStatus
-              scope={scope}
-              onScopeChange={onScopeChange}
-              onRetry={onRetrySchedule}
-              linesOnMap={linesOnMap}
-              onOpenLines={onOpenLines}
-            />
-          ) : (
-            <GpsStatus
-              gps={gps}
-              onModeChange={onModeChange}
-              onOpenLines={onOpenLines}
-              detailCollapsed={detailCollapsed}
-              selectedRouteId={selectedRouteId}
-            />
-          )}
-        </div>
+          gps={gps}
+          scope={scope}
+          onScopeChange={onScopeChange}
+          onRetrySchedule={onRetrySchedule}
+          detailCollapsed={detailCollapsed}
+          selectedRouteId={selectedRouteId}
+        />
       )}
-      {showStatus && mode === 'off' && (
-        <p
-          id={statusId}
-          data-micros-status
-          data-state="off"
-          className="border-t px-2.5 py-1.5 text-nota text-muted-foreground"
-        >
-          Micros ocultas
-        </p>
-      )}
-      {mode === 'gps' && compact && <CompactGpsNotice gps={gps} selectedRouteId={selectedRouteId} />}
-      {mode === 'schedule' && compact && <CompactScheduleNotice onRetry={onRetrySchedule} />}
+      {mode === 'on' && compact && <CompactNotice gps={gps} selectedRouteId={selectedRouteId} />}
+      {onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />}
     </section>
   );
 }

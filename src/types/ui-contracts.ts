@@ -48,9 +48,13 @@ export type ToolId = 'planner' | 'card' | 'operators' | 'quality' | 'export' | '
 /** `notices`: la ficha de avisos de servicio (desvíos), que abre el chip del mapa. */
 export type PanelId = ToolId | 'sources' | 'notices';
 
-/** Micros en el mapa: según el programa, solo GPS en vivo, o ninguna. Nunca se mezclan. */
-export type MicrosMode = 'schedule' | 'gps' | 'off';
-/** Solo para Horario: micros de las líneas en el mapa o de toda la red. */
+/**
+ * Micros en el mapa: a la vista ('on') u ocultas. A la vista van las con GPS
+ * y, solo en los sentidos donde el GPS de verdad no está, estimadas
+ * (src/realtime/gps-coverage.ts).
+ */
+export type MicrosMode = 'on' | 'off';
+/** Micros de las líneas en el mapa o de toda la red. */
 export type SimulationScope = 'visible' | 'all';
 export type CoverageThreshold = 'all' | 'underserved';
 
@@ -202,9 +206,11 @@ export interface VehicleTooltip {
   detail?: string;
 }
 
-/** Fuente de micros del mapa. Una sola a la vez; cambiar de fuente borra lo dibujado. */
+/**
+ * Fuente de micros del mapa: las con GPS y, en los sentidos sin GPS,
+ * estimadas (cada una con su `kind`). Quitarla borra lo dibujado.
+ */
 export interface VehicleFeed {
-  readonly kind: VehicleKind;
   /** Llama al listener en el acto con lo último y luego en cada actualización. */
   subscribe(listener: (vehicles: readonly MapVehicle[]) => void): () => void;
 }
@@ -317,9 +323,18 @@ export interface GpsLineStatus {
   routeId: string;
   code: string;
   color: string;
-  /** 'untracked': la fuente no la sigue (Biotrén, 302/304). */
-  status: RouteGpsStatus | 'untracked';
+  /**
+   * 'live': alguna micro con GPS; 'estimated': sin GPS de verdad en algún
+   * sentido (se dibujan estimadas); 'no-gps': sin micros con GPS, pero a esta
+   * hora es lo normal entre viajes (nada se inventa); 'off': fuera de su
+   * servicio medido; 'untracked': la fuente no la sigue (Biotrén, 302/304:
+   * estimadas); 'unavailable': la consulta falló (estimadas).
+   */
+  status: RouteGpsStatus | 'untracked' | 'estimated' | 'off';
+  /** Micros con GPS que el mapa dibuja de la línea. */
   vehicles: number;
+  /** Estimadas que el mapa dibuja de la línea (sentidos sin GPS). */
+  estimated?: number;
   /** 'no-gps' con micros listadas cuyo GPS pasó de 5 min: edad de la señal más reciente. */
   lastSignalAgeMs?: number;
 }
@@ -331,8 +346,13 @@ export interface GpsModeView {
   failure: LiveFailure | null;
   fetchedAt: number | null;
   lines: readonly GpsLineStatus[];
+  /** Micros con GPS que dibuja el mapa. */
   vehicles: number;
+  /** Estimadas que dibuja el mapa (sentidos sin GPS y líneas que la fuente no sigue). */
+  estimated: number;
   stale: number;
+  /** El GPS no está para nadie (la fuente no responde o el recolector no lo recibe): todo va estimado. */
+  sourceDown: boolean;
 }
 
 // ── Controles sobre el mapa (dueño: C; los usa A) ───────────────────────────
@@ -346,21 +366,21 @@ export interface MicrosControlProps {
   /** "Elegir líneas": abre la lista de recorridos. */
   onOpenLines: () => void;
   /**
-   * Solo el selector, sin la línea de estado ni el detalle: en un teléfono con
-   * una ficha abierta queda poco mapa a la vista.
+   * Solo la fila de las cifras, sin el resto ni los avisos: en un teléfono
+   * con una ficha abierta queda poco mapa a la vista.
    */
   compact?: boolean;
-  /** "Reintentar" cuando no cargó el horario de las micros estimadas. */
+  /** "Reintentar" cuando no cargaron los horarios de las micros estimadas. */
   onRetrySchedule?: () => void;
   /** Recorrido elegido: en modo compacto se dice si él no tiene GPS. */
   selectedRouteId?: string | null;
-  /** Líneas en el mapa (red + foco): sin ninguna, Horario lo dice en vez de culpar al horario. */
-  linesOnMap?: number;
   /**
    * Detalle por línea plegado (se puede abrir a mano): con una ficha abierta
    * en escritorio o con avisos debajo, la lista larga taparía el mapa.
    */
   detailCollapsed?: boolean;
+  /** Abre la ficha de avisos desde la fila de avisos de la barra; sin ella no va la fila. */
+  onOpenNotices?: () => void;
 }
 
 export interface MapLegendProps {
@@ -474,8 +494,8 @@ export interface StopDetailSheetProps {
   stop: StopWithRoutes;
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
-  /** Pestañas «Horario» / «GPS en vivo» de la ficha: cambian el modo de las micros en el mapa. */
-  onMicrosChange: (mode: 'schedule' | 'gps') => void;
+  /** Con las micros ocultas, tocar una llegada en vivo las muestra en el mapa. */
+  onShowMicros: () => void;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   /** "Al frente": abre el paradero del sentido contrario. */
   onSelectStop: (id: string) => void;
@@ -620,7 +640,6 @@ export interface FloatingToolsPanelProps {
   onSelectRoute: (id: string) => void;
   visibleRouteIds: readonly string[];
   theme: Theme;
-  micros: MicrosMode;
   scope: SimulationScope;
   layers: MapLayersState;
   /** "Tarjeta BusApp": enciende la capa Recarga BusApp. */
