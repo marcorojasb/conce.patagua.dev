@@ -25,6 +25,8 @@ export interface GpsDetoursFixtureLine {
   micros: number;
   since: string;
   lastJump: string;
+  /** Lo que hicieron sus últimas micros en sus paraderos; no va si el recolector no lo manda. */
+  recent?: { passed: number; skipped: number };
 }
 
 export interface GpsDetoursFixturePath {
@@ -44,6 +46,10 @@ export interface GpsDetoursFixtureSection {
   since: string;
   detectedAt: string;
   endedAt: string | null;
+  /** Desde cuándo volvieron a pasar (la primera micro); solo con `endedAt`, y no va si el recolector no lo manda. */
+  backAt?: string;
+  /** Lo que hicieron las últimas micros de sus líneas en sus paraderos; no va si el recolector no lo manda. */
+  recent?: { passed: number; skipped: number };
   paths: GpsDetoursFixturePath[];
   /** Los días anteriores en que se repite a la misma hora (ISO, el más reciente primero); no va si no se repite. */
   repeats?: string[];
@@ -200,4 +206,82 @@ export function gpsDetoursFixture(nowMs: number): GpsDetoursFixture {
  */
 export function withHabit(fixture: GpsDetoursFixture, hours: [number, number] | null = [7, 9]): GpsDetoursFixture {
   return { ...fixture, sections: fixture.sections.map((s) => (s.repeats?.length ? { ...s, habit: { dayType: 0, hours } } : s)) };
+}
+
+/**
+ * Dos desvíos reales que no son de todas las micros, como los armó el
+ * detector del recolector repitiendo con la copia de Neon el 11-12-2026, con
+ * cuántas de sus últimas micros pasaron por esos paraderos (`recent`) y sus
+ * horas llevadas a `nowMs`:
+ * - Juan Antonio Ríos en Hualpén, entre Gran Bretaña y La Marina, que sigue:
+ *   en la lista de las 18:30, de las últimas micros de sus 7 líneas pasaron
+ *   32 veces por esos paraderos y 118 se los saltaron (unas 2 de cada 10).
+ * - La Reconquista en Hualpén, que terminó: en la lista de las 17:15, sus
+ *   micros habían vuelto a pasar desde 24 minutos antes de que se supiera
+ *   (`backAt` antes de `endedAt`).
+ * Sin la calle por donde van: el recolector no la pudo ajustar.
+ */
+export function gpsPartialDetoursFixture(nowMs: number): GpsDetoursFixture {
+  const at = (minutesAgo: number) => new Date(nowMs - minutesAgo * MIN).toISOString();
+  const line = (
+    route: string,
+    directionId: 0 | 1,
+    stops: string[],
+    from: string,
+    to: string,
+    micros: number,
+    since: number,
+    lastJump: number,
+    passed: number,
+    skipped: number,
+  ): GpsDetoursFixtureLine => ({ route, directionId, stops, from, to, micros, since: at(since), lastJump: at(lastJump), recent: { passed, skipped } });
+  const sections: GpsDetoursFixtureSection[] = [
+    {
+      id: `42365@${at(145)}`,
+      kind: 'calle',
+      stops: ['42365', '49349', '49350', '49351', '49352', '49353'],
+      from: '38630',
+      to: '38566',
+      lines: [
+        line('11FR', 0, ['42365', '49349', '49350', '49352', '49353'], '38630', '49355', 8, 132, 7, 6, 21),
+        line('62HM', 1, ['42365', '49349', '49352', '49353'], '38630', '38566', 8, 147, 5, 3, 21),
+        line('62ON', 1, ['42365', '49349', '49350', '49351', '49352', '49353'], '38630', '38566', 7, 145, 33, 2, 28),
+        line('12QA', 0, ['49349', '49350', '49351', '49352', '49353'], '49348', '49356', 5, 145, 23, 3, 14),
+        line('32JK', 0, ['42365', '49349', '49350', '49353'], '38630', '49352', 4, 116, 2, 1, 7),
+        line('12RB', 0, ['49349', '49350', '49351', '49352', '49353'], '49348', '49355', 3, 114, 48, 1, 9),
+        line('50YP', 1, ['49349', '49350', '49351', '49352'], '38630', '38566', 3, 74, 7, 2, 12),
+      ],
+      micros: 38,
+      since: at(145),
+      detectedAt: at(135),
+      endedAt: null,
+      recent: { passed: 32, skipped: 118 },
+      paths: [],
+    },
+    {
+      id: `37840@${at(638)}`,
+      kind: 'calle',
+      stops: ['37840'],
+      from: '40714',
+      to: '49142',
+      lines: [
+        line('40GN', 0, ['37840'], '37589', '49142', 28, 633, 52, 0, 6),
+        line('41QV', 0, ['8606049', '37840'], '40714', '49142', 25, 637, 41, 3, 9),
+        line('02AD', 0, ['37840'], '37589', '49142', 20, 641, 36, 0, 6),
+        line('44AB', 1, ['37840', '39653'], '40714', '39654', 18, 621, 40, 1, 11),
+        line('44EU', 1, ['37840', '39653'], '8606049', '49334', 18, 607, 51, 2, 10),
+      ],
+      micros: 98,
+      since: at(638),
+      detectedAt: at(630),
+      endedAt: at(5),
+      backAt: at(29),
+      recent: { passed: 2, skipped: 28 },
+      paths: [],
+    },
+  ];
+  const detours = sections
+    .filter((s) => s.endedAt == null)
+    .flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
+  return { network: '3e1a4837d13c', generatedAt: at(3), sections, detours };
 }

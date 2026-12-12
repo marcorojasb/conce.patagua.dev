@@ -325,6 +325,53 @@ describe('worker/velocidad', () => {
     ]);
   });
 
+  it('cuántas de las últimas micros pasaron y desde cuándo volvieron a pasar, si calzan', () => {
+    const now = Date.parse('2026-12-11T21:30:00Z');
+    const line = { route: '62ON', directionId: 1, stops: ['49349'], from: '38630', to: '38566', micros: 7, since: '2026-12-11T19:05:00.000Z', lastJump: '2026-12-11T20:56:00.000Z' };
+    const base = {
+      kind: 'calle',
+      stops: ['49349', '49350'],
+      from: '38630',
+      to: '38566',
+      lines: [
+        { ...line, recent: { passed: 2, skipped: 28 } },
+        { ...line, route: '11FR', recent: { passed: -1, skipped: 3 } },
+        { ...line, route: '12QA', recent: { passed: 0, skipped: 0 } },
+      ],
+      micros: 7,
+      since: '2026-12-11T19:05:00.000Z',
+      detectedAt: '2026-12-11T19:15:00.000Z',
+      endedAt: null,
+    };
+    const ended = { ...base, endedAt: '2026-12-11T20:10:00.000Z' };
+    const raw = {
+      v: 2,
+      network: NETWORK,
+      generatedAt: '2026-12-11T21:28:00.000Z',
+      sections: [
+        { ...base, id: '49349@2026-12-11T19:05:00.000Z', recent: { passed: 32, skipped: 118 } },
+        { ...base, id: '49350@2026-12-11T19:05:00.000Z', recent: { passed: 1.5, skipped: 3 }, backAt: '2026-12-11T19:45:00.000Z' },
+        { ...ended, id: '49351@2026-12-11T19:05:00.000Z', backAt: '2026-12-11T19:45:00.000Z' },
+        { ...ended, id: '49352@2026-12-11T19:05:00.000Z', backAt: '2026-12-11T20:30:00.000Z' },
+        { ...ended, id: '49353@2026-12-11T19:05:00.000Z', backAt: '2026-12-11T18:00:00.000Z' },
+        { ...ended, id: '49354@2026-12-11T19:05:00.000Z', backAt: 'antes' },
+      ],
+      detours: [],
+    };
+    const body = readDetours(raw, now)!;
+    expect(body.sections.map((s) => [s.recent ?? null, s.backAt ?? null])).toEqual([
+      [{ passed: 32, skipped: 118 }, null],
+      // Sin terminar no hay desde cuándo volvieron a pasar.
+      [null, null],
+      [null, '2026-12-11T19:45:00.000Z'],
+      // Después de que se supo, o antes de que empezara: no calza.
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+    expect(body.sections[0].lines.map((l) => l.recent ?? null)).toEqual([{ passed: 2, skipped: 28 }, null, null]);
+  });
+
   it('una lista de desvíos vieja (el recolector dejó de guardar) sale vacía', () => {
     const now = Date.parse('2026-12-08T15:00:00Z');
     const raw = {
