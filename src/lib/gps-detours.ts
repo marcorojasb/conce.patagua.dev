@@ -6,7 +6,10 @@
 // donde pasan antes de dejar el recorrido y el primero al volver, sus líneas
 // y, si el recolector lo pudo ajustar a las calles, por dónde van. Lo arma el
 // recolector juntando las líneas de cada paradero; uno que terminó (las micros
-// volvieron a pasar) se muestra una hora más. Si a esta hora es lo de
+// volvieron a pasar) se muestra una hora más, con desde cuándo volvieron a
+// pasar. Si de las últimas micros algunas pasan por esos paraderos, el desvío
+// es de una parte de ellas: las fichas dicen cuántas de cada 10 pasan
+// (gpsPassingTenths) en vez de que no pasan. Si a esta hora es lo de
 // siempre según lo normal por hora y tipo de día del recolector («lo de
 // siempre los días hábiles de 07:00 a 09:00»), no es novedad: el chip del mapa
 // no lo cuenta, aunque se sigue dibujando y las fichas lo siguen mostrando.
@@ -22,7 +25,7 @@ import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { decodePolyline } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
-import type { GpsDetourHabitItem, GpsDetourSectionItem } from '@/realtime/gps-detours';
+import type { GpsDetourHabitItem, GpsDetourRecent, GpsDetourSectionItem } from '@/realtime/gps-detours';
 import type { LatLngTuple, Route } from '@/types/transport';
 
 /** Cuánto se muestra un desvío que terminó (el recolector lo deja en la lista lo mismo). */
@@ -44,8 +47,12 @@ export interface GpsDetour {
   micros: number;
   /** Desde cuándo lo ve el GPS (ms). */
   since: number;
-  /** Cuándo volvió a pasar (ms); null mientras sigue. */
+  /** Cuándo se supo que volvió a pasar (ms); null mientras sigue. */
   endedAt: number | null;
+  /** Desde cuándo volvió a pasar (ms): la primera micro, antes de que se supiera; sin él, `endedAt`. */
+  backAt: number | null;
+  /** Lo que hicieron sus últimas micros en sus paraderos; null si no se sabe. */
+  recent: GpsDetourRecent | null;
 }
 
 /** Por dónde van las micros de unos sentidos del tramo, por las calles. */
@@ -68,7 +75,16 @@ export interface GpsDetourSection {
   since: number;
   /** Cuándo dio el aviso el recolector (ms). */
   detectedAt: number;
+  /** Cuándo se supo que volvieron a pasar (ms); null mientras sigue. */
   endedAt: number | null;
+  /** Desde cuándo volvieron a pasar (ms): la primera micro, antes de que se supiera; sin él, `endedAt`. */
+  backAt: number | null;
+  /**
+   * Lo que hicieron las últimas micros de sus líneas en sus paraderos (hasta
+   * 6 por línea y paradero): si algunas pasan, el desvío es de una parte de
+   * las micros. Null si no se sabe (con todas sus líneas fuera, no se sabe).
+   */
+  recent: GpsDetourRecent | null;
   /** Por dónde van, solo con los sentidos que quedan en el tramo; vacío si el recolector no lo pudo ajustar. */
   paths: GpsDetourPath[];
   /**
@@ -106,6 +122,7 @@ export function resolveGpsDetours(
   for (const item of items) {
     const endedAt = item.endedAt == null ? null : Date.parse(item.endedAt);
     if (endedAt != null && now - endedAt > GPS_ENDED_KEEP_MS) continue;
+    const backAt = endedAt != null && item.backAt != null ? Date.parse(item.backAt) : null;
     const lines: GpsDetour[] = [];
     // Los paraderos de los sentidos que quedan: los del tramo y sus puntas se muestran solo si alguno pasa por ahí.
     const served = new Set<string>();
@@ -125,6 +142,7 @@ export function resolveGpsDetours(
         previous.stopIds.push(...stopIds.filter((id) => !previous.stopIds.includes(id)));
         previous.micros = Math.max(previous.micros, line.micros);
         previous.since = Math.min(previous.since, Date.parse(line.since));
+        previous.recent = addRecent(previous.recent, line.recent);
         continue;
       }
       lines.push({
@@ -139,6 +157,8 @@ export function resolveGpsDetours(
         micros: line.micros,
         since: Date.parse(line.since),
         endedAt,
+        backAt,
+        recent: line.recent,
       });
     }
     if (lines.length === 0) continue;
@@ -169,6 +189,9 @@ export function resolveGpsDetours(
       since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
       detectedAt: Date.parse(item.detectedAt),
       endedAt,
+      backAt,
+      // Sin todas sus líneas, lo del tramo junta también las que no quedan: el de las que quedan.
+      recent: whole ? item.recent : sumRecent(lines),
       paths,
       repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
       habit: item.habit,
@@ -183,6 +206,34 @@ export function resolveGpsDetours(
       a.since - b.since,
   );
 }
+
+/** La suma de dos conteos de las últimas micros; null si no se sabe ninguno. */
+function addRecent(a: GpsDetourRecent | null, b: GpsDetourRecent | null): GpsDetourRecent | null {
+  if (!a || !b) return a ?? b;
+  return { passed: a.passed + b.passed, skipped: a.skipped + b.skipped };
+}
+
+/** Lo que hicieron las últimas micros de unos sentidos, sumado; null si no se sabe de ninguno. */
+export const sumRecent = (lines: readonly Pick<GpsDetour, 'recent'>[]): GpsDetourRecent | null =>
+  lines.reduce<GpsDetourRecent | null>((sum, l) => addRecent(sum, l.recent), null);
+
+/**
+ * De las últimas micros que vio el GPS en esos paraderos, cuántas de cada 10
+ * pasaron: 0 si no pasó ninguna y, si pasaron algunas, redondeado entre 1 y 9
+ * (nunca «ninguna» ni «todas» si las hubo que pasaron y que no). Null si no se
+ * sabe. El recolector solo deja en el tramo los paraderos donde se las saltan
+ * más de las que pasan: con lo suyo no pasa de 5.
+ */
+export function gpsPassingTenths(recent: GpsDetourRecent | null): number | null {
+  if (!recent) return null;
+  const total = recent.passed + recent.skipped;
+  if (total <= 0) return null;
+  if (recent.passed === 0) return 0;
+  return Math.min(9, Math.max(1, Math.round((10 * recent.passed) / total)));
+}
+
+/** Desde cuándo volvieron a pasar: la primera micro si se sabe; si no, cuándo se supo. */
+export const gpsBackAt = (d: { endedAt: number | null; backAt: number | null }): number | null => d.backAt ?? d.endedAt;
 
 /**
  * Por qué un tramo no es novedad: «habitual» si a esta hora es lo de siempre

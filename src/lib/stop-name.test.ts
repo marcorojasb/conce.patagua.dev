@@ -42,6 +42,14 @@ describe('tidyStopName', () => {
     expect(tidyStopName('las canchas (PF)')).toBe('Las Canchas (PF)');
   });
 
+  it('«esq» pegado a los números de una dirección va suelto, como en los demás', () => {
+    expect(tidyStopName('Corral 958esq976')).toBe('Corral 958 esq. 976');
+    expect(tidyStopName('O Higgins 3406esq3460')).toBe('O’Higgins 3406 esq. 3460');
+    expect(tidyStopName('O esq 52')).toBe('O esq. 52');
+    // Ningún nombre de la fuente arreglado deja «esq» pegado a un número.
+    expect(GTFS_STOPS.filter((stop) => stop.name && /\p{N}esq|esq(?:uina)?\.?\p{N}/iu.test(stop.name)).map((stop) => stop.name)).toEqual([]);
+  });
+
   it('«esq», «Esq» y «esquina» en medio del nombre son «esq.»', () => {
     expect(tidyStopName('Collao esq Maipu')).toBe('Collao esq. Maipú');
     expect(tidyStopName('Lautaro esquina Alonso de Ercilla')).toBe('Lautaro esq. Alonso de Ercilla');
@@ -111,6 +119,13 @@ describe('stopCorner', () => {
   it('un nombre que no es de esquina, null', () => {
     expect(stopCorner('Tucapel - O’Higgins')).toBeNull();
     expect(stopCorner('Benjamin Subercaseaux 472')).toBeNull();
+  });
+
+  it('una dirección con dos números no es una esquina; una calle con número por nombre, sí', () => {
+    expect(stopCorner('Corral 958 esq. 976')).toBeNull();
+    expect(stopCorner('O’Higgins 3406 esq. 3460')).toBeNull();
+    expect(stopCorner('O esq. 52')).toEqual({ street: 'O', cross: '52' });
+    expect(stopCorner('Grecia esq. 12 de Octubre')).toEqual({ street: 'Grecia', cross: '12 de Octubre' });
   });
 
   it('los nombres arreglados de la fuente dicen la esquina con «esq.»', () => {

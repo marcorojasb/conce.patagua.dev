@@ -68,8 +68,8 @@ const NO_LIVE_DATA = /sin datos en vivo/;
 /** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
 const LATER_SHOWN = 2;
 /** La fila de una línea que no pasa por el paradero lo dice; el porqué va en el aviso de arriba. En Cerca de ti, más corto. */
-const DETOUR_CHIP: Record<StopDetourKind, string> = { notice: 'desviada hoy', gps: 'desviada hoy', bypass: 'va por otra calle' };
-const DETOUR_MARK: Record<StopDetourKind, string> = { notice: 'desviada', gps: 'desviada', bypass: 'otra calle' };
+const DETOUR_CHIP: Record<StopDetourKind, string> = { notice: 'desviada hoy', gps: 'desviada hoy', fewer: 'desviada hoy', bypass: 'va por otra calle' };
+const DETOUR_MARK: Record<StopDetourKind, string> = { notice: 'desviada', gps: 'desviada', fewer: 'desviada', bypass: 'otra calle' };
 /** Lo que tarda la hoja del teléfono en bajar (duration-300 de FloatingInfoPanel): el mapa se mide al final. */
 const SHEET_SETTLE_MS = 320;
 /** Aire bajo la fila tocada al dejarla a la vista: el degradado del borde de la ficha (scroll-fade-y). */

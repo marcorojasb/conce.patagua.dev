@@ -9,9 +9,10 @@
 //   GET /api/speed-segments  trazado de cada tramo (cambia con la red)
 //   GET /api/speed-status    cifras del último ciclo (cuántas micros y tramos)
 //   GET /api/detours         desvíos que ve el GPS: por tramo (paraderos por
-//                            donde no pasan, dónde dejan y retoman el
-//                            recorrido, sus líneas y si ya terminó) y, como
-//                            antes, por línea y sentido
+//                            donde no pasan, cuántas de las últimas micros
+//                            pasaron, dónde dejan y retoman el recorrido, sus
+//                            líneas y si ya terminó y desde cuándo volvieron
+//                            a pasar) y, como antes, por línea y sentido
 //   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal (lib/fleet.ts del
 //                            recolector, rehecha una vez al día)
@@ -379,6 +380,16 @@ export interface DetourItem {
   lastJump: string;
 }
 
+/**
+ * Lo que hicieron las últimas micros que vio el GPS en los paraderos de un
+ * tramo (hasta 6 por línea y paradero): cuántas veces pasaron y cuántas se lo
+ * saltaron. Si algunas pasan, el desvío es de una parte de las micros.
+ */
+export interface DetourRecent {
+  passed: number;
+  skipped: number;
+}
+
 /** Una línea de un tramo: los paraderos de su sentido por donde no pasa y dónde deja y retoma su recorrido. */
 export interface DetourSectionLine {
   route: string;
@@ -391,6 +402,8 @@ export interface DetourSectionLine {
   micros: number;
   since: string;
   lastJump: string;
+  /** En sus paraderos; no va si el recolector no lo manda (antes del 12-12-2026). */
+  recent?: DetourRecent;
 }
 
 /** Un desvío: un tramo por donde las micros no están pasando, o por donde volvieron a pasar hace menos de una hora. */
@@ -401,6 +414,8 @@ export interface DetourSection {
   kind: 'calle' | 'linea';
   /** Paraderos por donde no pasan, en orden. */
   stops: string[];
+  /** En esos paraderos, juntando sus líneas; no va si el recolector no lo manda. */
+  recent?: DetourRecent;
   from: string | null;
   to: string | null;
   lines: DetourSectionLine[];
@@ -409,8 +424,10 @@ export interface DetourSection {
   since: string;
   /** Cuándo se dio el aviso. */
   detectedAt: string;
-  /** Cuándo volvieron a pasar las micros; null mientras sigue. */
+  /** Cuándo se supo que volvieron a pasar las micros; null mientras sigue. */
   endedAt: string | null;
+  /** Desde cuándo volvieron a pasar (la primera micro), entre `since` y `endedAt`; no va si no se sabe. */
+  backAt?: string;
   /** Por dónde van, por las calles: un camino por grupo de líneas que dejan y retoman el recorrido en los mismos paraderos. */
   paths?: DetourPathBody[];
   /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso), el más reciente primero. */
@@ -446,6 +463,15 @@ const stopIds = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string' && STOP_ID.test(s)) : [];
 const stopOrNull = (value: unknown): string | null => (typeof value === 'string' && STOP_ID.test(value) ? value : null);
 
+/** Pasadas y saltos de las últimas micros: dos enteros, al menos uno de ellos mayor que cero. */
+function readRecent(raw: unknown): DetourRecent | null {
+  if (!isRecord(raw)) return null;
+  const passed = countOrNull(raw.passed);
+  const skipped = countOrNull(raw.skipped);
+  if (passed == null || skipped == null || passed + skipped === 0 || passed + skipped > 100_000) return null;
+  return { passed, skipped };
+}
+
 function readSectionLine(raw: unknown): DetourSectionLine | null {
   if (!isRecord(raw) || typeof raw.route !== 'string' || !ROUTE_CODE.test(raw.route)) return null;
   if (raw.directionId !== 0 && raw.directionId !== 1) return null;
@@ -453,6 +479,7 @@ function readSectionLine(raw: unknown): DetourSectionLine | null {
   const lastJump = isoOrNull(raw.lastJump);
   const stops = stopIds(raw.stops);
   if (!since || !lastJump || stops.length === 0 || count(raw.micros) < 1) return null;
+  const recent = readRecent(raw.recent);
   return {
     route: raw.route,
     directionId: raw.directionId,
@@ -462,6 +489,7 @@ function readSectionLine(raw: unknown): DetourSectionLine | null {
     micros: count(raw.micros),
     since,
     lastJump,
+    ...(recent ? { recent } : {}),
   };
 }
 
@@ -532,10 +560,15 @@ function readSection(raw: unknown): DetourSection | null {
   const paths = Array.isArray(raw.paths) ? raw.paths.slice(0, MAX_PATHS).flatMap((p) => readPath(p, lines) ?? []) : [];
   const repeats = readRepeats(raw.repeats, since);
   const habit = readHabit(raw.habit);
+  const recent = readRecent(raw.recent);
+  // Desde cuándo volvieron a pasar: solo en uno terminado, entre su inicio y cuándo se supo.
+  const back = endedAt && raw.backAt != null ? isoOrNull(raw.backAt) : null;
+  const backAt = back && Date.parse(back) >= Date.parse(since) && Date.parse(back) <= Date.parse(endedAt!) ? back : null;
   return {
     id: raw.id,
     kind: raw.kind,
     stops,
+    ...(recent ? { recent } : {}),
     from: stopOrNull(raw.from),
     to: stopOrNull(raw.to),
     lines,
@@ -543,6 +576,7 @@ function readSection(raw: unknown): DetourSection | null {
     since,
     detectedAt,
     endedAt,
+    ...(backAt ? { backAt } : {}),
     ...(paths.length > 0 ? { paths } : {}),
     ...(repeats.length > 0 ? { repeats } : {}),
     ...(habit ? { habit } : {}),
@@ -550,13 +584,13 @@ function readSection(raw: unknown): DetourSection | null {
 }
 
 /**
- * Solo líneas, sentidos, paraderos, horas, cuántas micros, por qué calles van,
- * en qué días anteriores se repite y si a esta hora es lo de siempre: ni
- * servicios internos, ni letreros, ni metros del trazado, ni posiciones del
- * GPS. Los tramos (`sections`) son
- * los del recolector desde que junta las líneas por paradero; `detours`, por
- * línea y sentido, es lo que leía el visor antes y sigue para las pestañas
- * abiertas con la versión anterior.
+ * Solo líneas, sentidos, paraderos, horas, cuántas micros (y cuántas de las
+ * últimas pasaron), por qué calles van, en qué días anteriores se repite y si
+ * a esta hora es lo de siempre: ni servicios internos, ni letreros, ni metros
+ * del trazado, ni posiciones del GPS. Los tramos (`sections`) son los del
+ * recolector desde que junta las líneas por paradero; `detours`, por línea y
+ * sentido, es lo que leía el visor antes y sigue para las pestañas abiertas
+ * con la versión anterior.
  */
 export function readDetours(raw: unknown, now = Date.now()): DetoursBody | null {
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.detours)) return null;

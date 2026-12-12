@@ -79,6 +79,11 @@ describe('ArrivalRow de una línea que no pasa por el paradero', () => {
     expect(gps.getAttribute('data-detoured')).toBe('gps');
     expect(gps.textContent).toContain('desviada hoy');
     cleanup();
+    // Si de sus últimas micros algunas siguen pasando (pasan menos), igual va desviada: la mayoría no pasa.
+    const fewer = row({ next: arrival(), later: [] }, false, 'fewer').querySelector('[data-realtime]')!;
+    expect(fewer.getAttribute('data-detoured')).toBe('fewer');
+    expect(fewer.textContent).toContain('desviada hoy');
+    cleanup();
     const plain = row({ next: arrival(), later: [] }).querySelector('[data-realtime]')!;
     expect(plain.hasAttribute('data-detoured')).toBe(false);
     expect(plain.textContent).not.toMatch(/desviada|otra calle/);

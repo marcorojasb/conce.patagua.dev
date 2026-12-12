@@ -2150,7 +2150,7 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   });
 });
 
-step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, a qué hora', () =>
+step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, desde qué hora', () =>
   withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
     const gps = page.locator('[data-service-notice="gps"]');
     await visible(gps.locator('[data-gps-detour="active"]').first(), 'GPS detour sections');
@@ -2175,7 +2175,7 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
       /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+Dejan el recorrido después de Lientur esq\. Freire y lo retoman en O.Higgins esq\. Orompello\./,
       'Lientur section with where the micros leave and rejoin their route',
     );
-    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+terminó a las \d\d:\d\d/, 'section that ended');
+    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+a las \d\d:\d\d/, 'section that ended');
     // En el mapa van los que siguen (el que terminó, no), y el de Lientur con la calle por donde van.
     await waitForDetourMap(page, (map) => map.drawings >= 3 && map.streets === 1, 'GPS detours on the map with the notices sheet');
     // «Ver en el mapa» acerca el mapa al tramo y lo deja a la vista, fuera de la ficha.
@@ -2414,6 +2414,35 @@ step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen des
     await goto(page, '/?panel=avisos');
     await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
     await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre: los días hábiles de 07:00 a 09:00\./, 'summary of a usual GPS detour');
+  }),
+);
+
+step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan menos y cuántas de cada 10 se van; el que terminó, desde cuándo volvieron', () =>
+  withSession({ url: '/?panel=avisos', detours: 'partial' }, async ({ page }) => {
+    // Los dos reales del 11-12-2026: Juan Antonio Ríos sigue (pasan 2 de cada 10), La Reconquista terminó.
+    const gps = page.locator('[data-service-notice="gps"]');
+    await visible(gps.locator('[data-gps-detour="active"][data-gps-passing="2"]'), 'partial GPS detour in the notices sheet');
+    await surfaceWith(page, /Micros de 7 líneas dejan su recorrido\./, 'summary that does not say the lines leave their route');
+    await surfaceWith(
+      page,
+      /Pasan menos micros por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+8 de cada 10 dejan el recorrido después de Alto Horno esq\. Gran Bretaña Oriente y lo retoman en España esq\. Malaquías Concha; las demás siguen pasando\./,
+      'partial section with how many of every 10 leave',
+    );
+    if (/No pasan por estos 6 paraderos/.test(await gps.innerText())) fail('The notices sheet still says no micro goes by a partial detour.');
+    await surfaceWith(page, /Volvieron a pasar por este paradero\s+a las \d\d:\d\d/, 'section that ended, with when they came back');
+    // Se dibuja como cualquier otro: la mayoría igual no pasa.
+    await waitForDetourMap(page, (map) => map.drawings >= 1, 'the partial detour is drawn with the notices sheet');
+    await goto(page, '/?stop=gtfs-stop-49349');
+    await surfaceWith(page, /El GPS ve que pasan menos micros por aquí desde [^\n]*\d\d:\d\d\. 8 de cada 10 dejan el recorrido/, 'stop with a partial GPS detour');
+    // La lista del paradero dice lo mismo que el aviso: pasan menos, no que no pasan.
+    await surfaceWith(page, /7 líneas desviadas hoy según el GPS: pasan menos por aquí\./, 'stop list heading for a partial detour');
+    await visible(page.locator('[data-detoured="fewer"]').filter({ hasText: 'pasa menos hoy' }).first(), 'stop list row of a line that passes less');
+    if ((await page.locator('[data-detoured="gps"]').count()) > 0) fail('The stop list says a line of a partial detour does not pass.');
+    await goto(page, '/?route=62ON');
+    await surfaceWith(page, /62N a [^:]+: el GPS ve que 9 de cada 10 micros dejan el recorrido después de Alto Horno/, '62ON with its partial GPS detour');
+    // El que terminó: la hora de la primera micro que volvió a pasar, no la de cuándo se supo; los nombres, sin «958esq976».
+    await goto(page, '/?route=41QV');
+    await surfaceWith(page, /41Q a [^:]+: volvió a su recorrido a las \d\d:\d\d\.[^\n]*Corral 958 esq\. 976/, '41QV after its detour, with the stop name tidied');
   }),
 );
 
@@ -5919,7 +5948,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D12, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D13, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

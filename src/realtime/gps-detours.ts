@@ -1,18 +1,30 @@
 // Desvíos que ve el GPS (/api/detours), del recolector propio: tramos por
-// donde las micros no están pasando, con dónde dejan y retoman su recorrido,
-// sus líneas, por qué calles van (si el recolector lo pudo ajustar), en qué
-// días anteriores pasó lo mismo a esa hora, si a esta hora es lo de siempre
-// (lo normal por hora y tipo de día del recolector) y, por una hora, los que
-// ya terminaron. El recolector los rehace al cerrar cada ciclo
-// de 15 min y el Worker los guarda 5 min: se piden al abrir el visor y de
-// nuevo pasados GPS_DETOURS_REFRESH_MS con la pestaña a la vista. Todos los
-// que los leen (chip y ficha de avisos, fichas de línea y de paradero, mapa y
-// planificador) comparten una sola copia y una sola consulta. Si falla, no
-// hay desvíos del GPS: quedan los avisos curados.
+// donde las micros no están pasando, con cuántas de las últimas pasaron (si
+// pasan algunas, el desvío es de una parte de las micros), dónde dejan y
+// retoman su recorrido, sus líneas, por qué calles van (si el recolector lo
+// pudo ajustar), en qué días anteriores pasó lo mismo a esa hora, si a esta
+// hora es lo de siempre (lo normal por hora y tipo de día del recolector) y,
+// por una hora, los que ya terminaron, con desde cuándo volvieron a pasar. El
+// recolector los rehace al cerrar cada ciclo de 15 min y el Worker los guarda
+// 5 min: se piden al abrir el visor y de nuevo pasados GPS_DETOURS_REFRESH_MS
+// con la pestaña a la vista. Todos los que los leen (chip y ficha de avisos,
+// fichas de línea y de paradero, mapa y planificador) comparten una sola
+// copia y una sola consulta. Si falla, no hay desvíos del GPS: quedan los
+// avisos curados.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 export const GPS_DETOURS_REFRESH_MS = 15 * 60_000;
+
+/**
+ * Lo que hicieron las últimas micros que vio el GPS en los paraderos del
+ * tramo (hasta 6 por línea y paradero): cuántas veces pasaron y cuántas se lo
+ * saltaron.
+ */
+export interface GpsDetourRecent {
+  passed: number;
+  skipped: number;
+}
 
 /** Una línea de un tramo, como la manda /api/detours. */
 export interface GpsDetourLineItem {
@@ -26,6 +38,8 @@ export interface GpsDetourLineItem {
   to: string | null;
   micros: number;
   since: string;
+  /** En sus paraderos; null si el recolector no lo manda. */
+  recent: GpsDetourRecent | null;
 }
 
 /** Por dónde van las micros de unas líneas del tramo, por las calles. */
@@ -42,6 +56,8 @@ export interface GpsDetourSectionItem {
   kind: 'calle' | 'linea';
   /** Paraderos por donde no pasan (stop_id), en orden. */
   stops: string[];
+  /** En esos paraderos, juntando sus líneas; null si el recolector no lo manda. */
+  recent: GpsDetourRecent | null;
   from: string | null;
   to: string | null;
   lines: GpsDetourLineItem[];
@@ -49,8 +65,10 @@ export interface GpsDetourSectionItem {
   since: string;
   /** Cuándo dio el aviso el recolector; en una respuesta que no lo trae, `since`. */
   detectedAt: string;
-  /** Cuándo volvieron a pasar las micros; null mientras sigue. */
+  /** Cuándo se supo que volvieron a pasar las micros; null mientras sigue. */
   endedAt: string | null;
+  /** Desde cuándo volvieron a pasar (la primera micro, antes de que se supiera); null si no se sabe. */
+  backAt: string | null;
   /** Por dónde van, un camino por grupo de líneas; vacío si el recolector no lo pudo ajustar a las calles. */
   paths: GpsDetourPathItem[];
   /** Los días anteriores en que estos paraderos también tuvieron aviso a la misma hora (la hora de ese aviso); vacío si no se repite. */
@@ -92,6 +110,13 @@ function emit(): void {
 const isTime = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const stopList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : []);
 const stopOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+function parseRecent(raw: unknown): GpsDetourRecent | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  return isCount(r.passed) && isCount(r.skipped) && r.passed + r.skipped > 0 ? { passed: r.passed, skipped: r.skipped } : null;
+}
 
 function parseLine(raw: unknown): GpsDetourLineItem | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -100,7 +125,16 @@ function parseLine(raw: unknown): GpsDetourLineItem | null {
   if (typeof r.micros !== 'number' || !isTime(r.since)) return null;
   const stops = stopList(r.stops);
   if (stops.length === 0) return null;
-  return { route: r.route, directionId: r.directionId, stops, from: stopOrNull(r.from), to: stopOrNull(r.to), micros: r.micros, since: r.since };
+  return {
+    route: r.route,
+    directionId: r.directionId,
+    stops,
+    from: stopOrNull(r.from),
+    to: stopOrNull(r.to),
+    micros: r.micros,
+    since: r.since,
+    recent: parseRecent(r.recent),
+  };
 }
 
 const POLYLINE = /^[?-~]{4,}$/;
@@ -136,17 +170,20 @@ function parseSection(raw: unknown): GpsDetourSectionItem | null {
   const lines = Array.isArray(r.lines) ? r.lines.flatMap((l) => parseLine(l) ?? []) : [];
   const stops = stopList(r.stops);
   if (lines.length === 0 || stops.length === 0) return null;
+  const endedAt = r.endedAt == null ? null : (r.endedAt as string);
   return {
     id: r.id,
     kind: r.kind,
     stops,
+    recent: parseRecent(r.recent),
     from: stopOrNull(r.from),
     to: stopOrNull(r.to),
     lines,
     micros: r.micros,
     since: r.since,
     detectedAt: isTime(r.detectedAt) ? r.detectedAt : r.since,
-    endedAt: r.endedAt == null ? null : (r.endedAt as string),
+    endedAt,
+    backAt: endedAt != null && isTime(r.backAt) && Date.parse(r.backAt) <= Date.parse(endedAt) ? r.backAt : null,
     paths: Array.isArray(r.paths) ? r.paths.flatMap((p) => parsePath(p) ?? []) : [],
     repeats: Array.isArray(r.repeats) ? r.repeats.filter(isTime) : [],
     habit: parseHabit(r.habit),
@@ -173,6 +210,7 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
         id,
         kind: 'linea' as const,
         stops: line.stops,
+        recent: null,
         from: null,
         to: null,
         lines: [line],
@@ -180,6 +218,7 @@ export function parseGpsDetours(raw: unknown): GpsDetourSectionItem[] | null {
         since: line.since,
         detectedAt: line.since,
         endedAt: null,
+        backAt: null,
         paths: [],
         repeats: [],
         habit: null,

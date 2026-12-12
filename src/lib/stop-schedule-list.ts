@@ -13,8 +13,13 @@
 
 import { directionsServing, endsAt, type NextStopService } from '@/lib/stop-services';
 
-/** Por qué una línea no pasa por el paradero (el mismo de service-notice.tsx). */
-export type StopDetourKind = 'notice' | 'gps' | 'bypass';
+/**
+ * Por qué una línea no pasa por el paradero (el mismo de service-notice.tsx):
+ * un aviso vigente, un desvío que ve hoy el GPS (`fewer` si de sus últimas
+ * micros algunas siguen pasando: pasan menos) o que sus micros van por otra
+ * calle desde hace días.
+ */
+export type StopDetourKind = 'notice' | 'gps' | 'fewer' | 'bypass';
 import type { Route } from '@/types/transport';
 
 /** Sentidos («routeId#directionId») que ya van en las llegadas en vivo, con la llegada de la última de sus micros (ms Unix). */
@@ -36,7 +41,7 @@ export interface StopLineEntry {
   ends: boolean;
   /** La próxima pasada según el horario, o null si no hay en lo que se mira. */
   service: NextStopService | null;
-  /** No pasa por aquí: por un aviso vigente, por un desvío que ve hoy el GPS o porque sus micros van por otra calle desde hace días. */
+  /** No pasa por aquí (o pasan menos): por un aviso vigente, por un desvío que ve hoy el GPS o porque sus micros van por otra calle desde hace días. */
   detour: StopDetourKind | null;
   /** Ya va en las llegadas en vivo: sin hora del horario (la suya es la del GPS, arriba). */
   live?: boolean;
