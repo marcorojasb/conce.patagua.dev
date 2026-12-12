@@ -382,17 +382,17 @@ function SpacingScale() {
 }
 
 function SegmentedSample() {
-  const [mode, setMode] = useState<'schedule' | 'gps'>('schedule');
+  const [scope, setScope] = useState<'visible' | 'all'>('visible');
   return (
     <SegmentedControl
-      label="Micros en el mapa (muestra)"
+      label="Qué micros mostrar (muestra)"
       variant="radio"
-      value={mode}
-      onChange={setMode}
+      value={scope}
+      onChange={setScope}
       className="w-full max-w-xs"
       options={[
-        { value: 'schedule', label: 'Horario' },
-        { value: 'gps', label: 'GPS en vivo' },
+        { value: 'visible', label: 'Mis líneas' },
+        { value: 'all', label: 'Toda la red' },
       ]}
     />
   );

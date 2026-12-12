@@ -793,20 +793,21 @@ export default function SistemaGrafico() {
             <br />
             El último GPS tiene más de 2 min: la señal se cortó. Anillo punteado.
           </SampleRow>
-          <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Según horario">
-            <StateChip kind="horario" label="Según horario" tone="text-muted-foreground" />
+          <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Estimada">
+            <StateChip kind="horario" label="Estimada con la frecuencia medida" tone="text-muted-foreground" />
             <br />
-            Estimación según el programa o el itinerario, nunca GPS. La micro es redonda y plana.
+            Solo donde no hay GPS: según la frecuencia que midió el GPS, el programa o el itinerario. La micro
+            es redonda y plana.
           </SampleRow>
         </ul>
         <p>
-          Un modo no rellena al otro: con «GPS en vivo» el mapa no dibuja estimaciones, y una estimación nunca
-          lleva atributos que solo sabe el GPS, como el acceso universal.
+          El mapa es uno solo: micros con GPS y, en los sentidos donde el GPS no está, estimadas. Un mismo
+          sentido nunca lleva las dos, y una estimación nunca lleva atributos que solo sabe el GPS, como el
+          acceso universal.
         </p>
         <p>
-          La ficha del paradero sigue el mismo modo: con «Horario», las próximas pasadas y el programa por hora;
-          con «GPS en vivo», las llegadas en vivo. Las dos van en pestañas con los mismos nombres y la misma
-          micro de muestra, y cambiar de pestaña cambia también el mapa.
+          La ficha del paradero tampoco tiene modos: arriba, las llegadas en vivo; debajo, «Más tarde», las
+          líneas que no vienen en ellas, con cada cuánto pasan según el GPS. Una micro se dice una sola vez.
         </p>
       </Section>
 

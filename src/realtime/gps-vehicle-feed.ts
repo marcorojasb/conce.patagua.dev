@@ -46,7 +46,7 @@ export interface StopGpsArrivals {
 }
 
 /**
- * Las micros del paradero abierto que dibuja el modo GPS: las con GPS y
+ * Las micros del paradero abierto que dibuja el mapa: las con GPS y
  * posición de una consulta de hasta GPS_MAX_AGE_MS (la ficha las sigue
  * listando hasta 10 min, pero el mapa ya no). Una sola regla para el mapa y
  * para lo que la ficha dice del mapa.

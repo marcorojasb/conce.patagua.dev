@@ -1,6 +1,6 @@
 // Micros con GPS de las líneas en el mapa, vía /api/route-vehicles
 // (intermediaria de la fuente de Transapp; ver api/route-vehicles.ts). Solo
-// consulta mientras el modo "GPS en vivo" está prendido (pares no vacíos) y la
+// consulta mientras hay micros a la vista (pares no vacíos) y la
 // pestaña está visible; al volver a la pestaña consulta en el acto.
 //
 // Ritmo: cada 30 s; tras una falla, 60 s; tras tres seguidas, 5 min

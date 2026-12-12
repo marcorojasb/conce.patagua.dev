@@ -1,4 +1,4 @@
-// Micros con GPS por recorrido, para el modo "GPS en vivo" del mapa. Vienen de
+// Micros con GPS por recorrido, para el mapa. Vienen de
 // /api/route-vehicles (ver api/route-vehicles.ts), que consulta por servicio y
 // sentido la misma fuente de Transapp que las llegadas a paraderos
 // (…/synoptic/machines?route=<servicio>&direction=<I|R>): la fuente no tiene

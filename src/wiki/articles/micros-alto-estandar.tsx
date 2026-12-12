@@ -571,8 +571,8 @@ export default function MicrosAltoEstandar() {
             a la calle.
           </li>
           <li>
-            <strong>La lista de micros.</strong> Sale de mirar la fuente en vivo (las micros de cada
-            recorrido, como el modo GPS del mapa) y de buscar cada patente nueva en la consulta del
+            <strong>La lista de micros.</strong> Sale de mirar la fuente en vivo (las micros con GPS de
+            cada recorrido, las mismas del mapa) y de buscar cada patente nueva en la consulta del
             registro. Del registro se guardan año, marca, modelo, fecha de entrada y folio con su flota;
             nunca el nombre del responsable del servicio. Una micro que no se ve en 120 días sale de la
             lista. Va al día del {readableDate(REGISTRY_DATE)}.

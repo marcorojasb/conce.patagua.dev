@@ -16,8 +16,9 @@ import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { getMapViewport, type MapBounds } from '@/lib/map-viewport';
 import { coverageBin, SCHOOL_COLOR } from '@/lib/map-theme';
 import { loadEducationPlaces } from '@/lib/places';
+import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulated-vehicles';
-import { loadSimulationSchedules } from '@/realtime/use-simulated-vehicles';
+import { loadSimulationSchedules, withMeasuredSchedules } from '@/realtime/use-simulated-vehicles';
 import { buildWallpaper, buildWallpaperLegend, CURATED_VIEWS, downloadBlob, padBbox, selectWallpaperRoutes, wallpaperRenderTheme, WALLPAPER_SIZES, WALLPAPER_STYLES, type WallpaperRouteMode, type WallpaperSizePreset, type WallpaperStyle } from '@/lib/wallpaper';
 import type { CoverageCell, Theme } from '@/types/transport';
 import type { LatLng, MapLayersState, SimulationScope } from '@/types/ui-contracts';
@@ -98,7 +99,7 @@ export default function WallpaperTool({
 
   const [layers, setLayers] = useStickyState<LayerToggleState>('wallpaper.layers', () => ({
     recorridos: true,
-    // Las micros del fondo son estimadas según el programa: parten apagadas.
+    // Las micros del fondo son estimadas (el PNG no lleva GPS): parten apagadas.
     servicios: false,
     punto_medio: false,
     paraderos: mapLayers.paraderos,
@@ -111,6 +112,11 @@ export default function WallpaperTool({
   }));
   const setLayer = (key: keyof LayerToggleState) => () =>
     setLayers((cur) => ({ ...cur, [key]: !cur[key] }));
+  // Como en el mapa: las estimadas salen al intervalo que midió el GPS en los
+  // días de este tipo y, donde no hay medición, según el programa.
+  // El mapa ya la pidió para el mismo tipo de día: casi nunca es otra consulta.
+  const frequency = useMeasuredFrequency(serviceMoment(new Date()).dayType);
+  const estimatedFrom = frequency ? 'con la frecuencia medida' : 'según el programa';
 
   useEffect(() => {
     return () => {
@@ -154,7 +160,7 @@ export default function WallpaperTool({
     }));
 
     const routeIds = new Set(selectedRouteSources.map((r) => r.id));
-    const vehicles = layers.servicios ? await loadWallpaperVehicles(servicesScope, visibleRouteIds) : [];
+    const vehicles = layers.servicios ? await loadWallpaperVehicles(servicesScope, visibleRouteIds, frequency) : [];
     const scopedVehicles = servicesScope === 'visible'
       ? vehicles.filter((v) => routeIds.size === 0 || routeIds.has(v.routeId))
       : vehicles;
@@ -240,7 +246,7 @@ export default function WallpaperTool({
       showScale: styleId === 'technical',
       midpoint: midpointLayer,
       title: titleText.trim() || undefined,
-      subtitle: subtitleText.trim() || `${routesForRender.length} recorridos · ${vehiclesForRender.length} micros estimadas según el programa`,
+      subtitle: subtitleText.trim() || `${routesForRender.length} recorridos · ${vehiclesForRender.length} micros estimadas ${estimatedFrom}`,
     });
   };
 
@@ -401,7 +407,7 @@ export default function WallpaperTool({
           )}
           <LayerToggle
             label="Micros estimadas"
-            detail="Según el programa"
+            detail={frequency ? 'Con la frecuencia medida' : 'Según el programa'}
             checked={layers.servicios}
             onChange={setLayer('servicios')}
           />
@@ -670,9 +676,16 @@ async function loadSchools(bbox: [[number, number], [number, number]]) {
   );
 }
 
-/** Micros estimadas ahora según el programa (siempre estimadas: el PNG no lleva GPS). */
-async function loadWallpaperVehicles(scope: SimulationScope, visibleRouteIds: readonly string[]) {
-  const { schedules, holidaySchedules } = await loadSimulationSchedules();
+/**
+ * Micros estimadas ahora (siempre estimadas: el PNG no lleva GPS), al
+ * intervalo medido donde lo hay y si no según el programa.
+ */
+async function loadWallpaperVehicles(
+  scope: SimulationScope,
+  visibleRouteIds: readonly string[],
+  frequency: MeasuredFrequency | null,
+) {
+  const { schedules, holidaySchedules } = withMeasuredSchedules(await loadSimulationSchedules(), frequency);
   const visible = new Set(visibleRouteIds);
   const routes = scope === 'visible' ? ROUTES.filter((r) => visible.has(r.id)) : ROUTES;
   return computeActiveVehicles(new Date(), buildSimulationRoutes(routes), schedules, holidaySchedules);

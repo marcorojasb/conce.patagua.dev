@@ -172,7 +172,7 @@ function loadSegments(): Promise<SpeedSegments> {
   return segmentsPromise;
 }
 
-// Las mismas que usa el modo GPS: si las pidió hace menos de un minuto, no se piden de nuevo.
+// Las mismas con que avanzan las micros con GPS: si las pidió hace menos de un minuto, no se piden de nuevo.
 const loadSpeeds = (): Promise<BusSpeeds> => loadBusSpeeds(60_000);
 
 let stopNames: Map<string, string> | null = null;

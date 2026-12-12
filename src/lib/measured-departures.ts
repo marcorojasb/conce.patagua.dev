@@ -1,4 +1,4 @@
-// Salidas de las micros estimadas (modo Horario del mapa) al intervalo que
+// Salidas de las micros estimadas del mapa (los sentidos sin GPS) al intervalo que
 // midió el GPS (/api/frequency). El programa de la DTPR pide en día hábil
 // micros unas 2,5 veces más seguidas que las que pasan; donde el GPS midió
 // cada cuánto pasan, las salidas de ese sentido se rehacen con ese intervalo,

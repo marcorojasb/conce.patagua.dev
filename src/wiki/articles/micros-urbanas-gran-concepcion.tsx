@@ -87,7 +87,7 @@ export default function MicrosUrbanasGranConcepcion() {
           </>,
           <>
             El feed vence el 31-dic-2025 y no trae 11 servicios de 2026. El mapa muestra
-            «Horario» (estimación) o «GPS en vivo», nunca las dos a la vez.
+            las micros con GPS y estima solo los sentidos donde el GPS no está.
           </>,
         ]}
       />
@@ -203,28 +203,29 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             <strong>Líneas y sentido.</strong> Se elige una línea (por ejemplo{' '}
             <MapLink route="30QE">30QE</MapLink>) y un sentido; el mapa dibuja el trazado
-            y sus paraderos. La ficha muestra la frecuencia y la ventana del programa
-            oficial (no es un itinerario).
+            y sus paraderos. La ficha muestra cada cuánto pasan según el GPS y, donde
+            no hay medición, la frecuencia del programa oficial (no es un itinerario).
           </li>
           <li>
-            <strong>Modo Horario.</strong> Micros estimadas según el programa
-            oficial, nunca GPS; la interfaz las rotula como estimación. Donde se
-            conoce la flota, no se dibujan más micros que buses tiene la línea.
+            <strong>Micros en el mapa.</strong> Un solo mapa: las micros con GPS real
+            y, solo en los sentidos donde el GPS no está, micros estimadas con la
+            frecuencia que midió el GPS o, sin ella, con el programa. Un mismo sentido
+            nunca lleva las dos. Un sentido que suele tener GPS y ahora no muestra
+            micros no se rellena: es una pausa entre micros o ya no opera. La barra
+            «Ahora en el mapa» cuenta cuántas van con GPS y cuántas son estimadas, y
+            el globo de cada estimada lo dice. Donde se conoce la flota, no se
+            estiman más micros que buses tiene la línea.
           </li>
           <li>
-            <strong>Modo GPS en vivo.</strong> Solo posiciones GPS reales. El mapa
-            dibuja una fuente a la vez y no rellena el modo GPS con estimaciones; una
-            línea sin micros dice «sin GPS ahora».
-          </li>
-          <li>
-            <strong>Llegadas en vivo.</strong> Al abrir un paradero en modo GPS en vivo
-            (o en su pestaña «GPS en vivo»), la ficha lista las micros que vienen, con
-            minutos y distancia. Los minutos de una micro que el GPS de su línea ve
+            <strong>Ficha del paradero.</strong> Arriba, las llegadas en vivo: las
+            micros que vienen, con minutos y distancia. Los minutos de una micro que el GPS de su línea ve
             venir los estima el visor con ese GPS y la velocidad medida en la última
             hora: los de la app son optimistas cerca del paradero. Si la app deja fuera
             una micro que su GPS ve venir (pasa en todas las líneas, 6 % de las veces),
-            la ficha la suma marcada «no la anuncia la app». En modo Horario
-            muestra las próximas pasadas del programa. La fuente es la app de
+            la ficha la suma marcada «no la anuncia la app». Debajo, «Más tarde»:
+            las demás líneas del paradero, con cada cuánto pasan según el GPS, las
+            salidas de hora fija y la primera y la última; sin nada en vivo, la lista
+            se llama «Próximas pasadas». La fuente es la app de
             Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso.
             Si no está activada en el servidor, el visor lo dice.
           </li>

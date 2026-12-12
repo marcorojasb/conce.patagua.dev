@@ -1,5 +1,5 @@
-// Textos de las micros en el mapa, con el mismo orden en los dos modos de
-// "Micros en el mapa". El globo va por filas, de lo más a lo menos importante
+// Textos de las micros en el mapa, con el mismo orden para las con GPS y las
+// estimadas. El globo va por filas, de lo más a lo menos importante
 // (VehicleTooltip, armado en src/components/map/map-interaction.ts):
 //   [24F] a Hualpén ♿ (los atributos del bus, como símbolos con su nombre)
 //   (en vivo) GPS hace 20 s · estimada ~210 m adelante

@@ -116,7 +116,7 @@ export function StopDetailSheet({
   const followable = liveTracked && routes.length > 0;
   // Una sola vista: arriba las llegadas en vivo y debajo, sin repetirlas, lo
   // que se sabe de las demás líneas (cada cuánto pasan según el GPS, salidas
-  // de hora fija, primera y última). Sin pestañas «Horario» / «GPS en vivo».
+  // de hora fija, primera y última). Sin pestañas.
   const liveLines = useLiveDirections(stop.id, live, now);
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === stop.id;

@@ -148,9 +148,9 @@ export default function Biotren() {
           EFE publica los itinerarios como imágenes, por línea, sentido y
           día, vigentes desde el <strong>15-jul-2026</strong>. El visor los
           transcribe salida por salida y arma con ellos la ficha de cada
-          línea y el modo <strong>Micros en el mapa · Horario</strong>. La
-          posición no viene de GPS: cada tren se proyecta sobre el trazado
-          OSM entre su salida y su llegada publicadas.
+          línea y los trenes del mapa, que van siempre como estimados: la
+          posición no viene de GPS, sino que cada tren se proyecta sobre el
+          trazado OSM entre su salida y su llegada publicadas.
         </p>
         <DataTable columns={['Línea', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>

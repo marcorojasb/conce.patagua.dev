@@ -1,6 +1,6 @@
 // Velocidades de la última hora por tramo (/api/speeds), compartidas por la
-// capa "Velocidad de las micros" y el modo GPS (que con ellas hace avanzar
-// cada micro entre reportes, src/realtime/gps-ahead.ts). El recolector rehace
+// capa "Velocidad de las micros" y las micros con GPS del mapa (que con ellas
+// avanzan entre reportes, src/realtime/gps-ahead.ts). El recolector rehace
 // la foto cada 5 min y el Worker guarda la respuesta 60 s: se pide de nuevo
 // recién pasados REFRESH_MS, y dos pedidos a la vez quedan en uno.
 
