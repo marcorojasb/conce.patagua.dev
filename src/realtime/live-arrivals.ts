@@ -37,7 +37,7 @@
 //   «Minutos de la app corregidos», más abajo).
 
 import { chileClock } from '@/lib/chile-time';
-import { appErrorLineKey, measuredAppError, type AppErrorTable } from './app-error';
+import { appErrorLineKey, measuredAppError, visorMinutesShift, type AppErrorTable } from './app-error';
 import type { Route, RouteDirection } from '@/types/transport';
 import { SUFFIXED_SERVICE, SUFFIXED_WITH_DIRECTION, visorServiceName, visorServiceNames } from './source-names';
 
@@ -117,6 +117,12 @@ export interface GpsApproach {
    * PASSED_TOLERANCE_MS.
    */
   holdMs?: number;
+  /**
+   * Con `timed`: cuánto se corrió la hora que estima el visor con lo que mide
+   * el recolector de esos minutos (visorMinutesCorrection), en ms (negativo:
+   * antes). Sin él, la hora es la que estima el visor tal cual.
+   */
+  shiftMs?: number;
 }
 
 /** Lo que el GPS de las líneas del paradero dice de sus micros, de una consulta. */
@@ -774,8 +780,9 @@ function retimed(arrival: LiveArrival, bus: LiveArrival, snapshotFetchedAt: numb
  * el visor) con lo que dice el GPS de cada micro, sin las que el GPS ve
  * pasadas, más las que el GPS ve venir y la lista no trae (`listedIn`) y
  * llegarían en UNLISTED_HORIZON_MS, sin las que ya pasaron, en orden de
- * llegada. Con `correct`, las que quedan con la hora de la fuente van con
- * esa hora corregida.
+ * llegada. Con `correct` (minutesCorrection), las que quedan con la hora de
+ * la fuente van con esa hora corregida y las que cronometra el GPS, con la
+ * suya corrida con lo medido.
  */
 function withGpsArrivals(
   snapshot: StopInfoSnapshot,
@@ -790,13 +797,14 @@ function withGpsArrivals(
     if (arrival.plate && passed.has(arrival.plate)) return [];
     const bus = arrival.plate ? byPlate.get(arrival.plate) : undefined;
     const withGps = bus ? retimed(arrival, bus, snapshot.fetchedAt) : arrival;
-    const shown = correct && !withGps.gps?.timed ? correct(withGps) : withGps;
+    const shown = correct ? correct(withGps) : withGps;
     return isGone(shown, now) ? [] : [shown];
   });
   const isListed = listedIn(fromSource);
   const unlisted = buses
-    .filter((bus) => !isGone(bus, now) && !isListed(bus) && bus.arrivalAt - now <= UNLISTED_HORIZON_MS)
-    .map((bus) => ({ ...bus, unlisted: true }));
+    .filter((bus) => !isListed(bus))
+    .map((bus): LiveArrival => (correct ? correct({ ...bus, unlisted: true }) : { ...bus, unlisted: true }))
+    .filter((bus) => !isGone(bus, now) && bus.arrivalAt - now <= UNLISTED_HORIZON_MS);
   return [...fromSource, ...unlisted].sort((a, b) => arrivalOrder(a) - arrivalOrder(b));
 }
 
@@ -863,6 +871,56 @@ export function appMinutesCorrection(
   };
 }
 
+// ── Minutos del visor corridos con lo medido ────────────────────────────────
+// Desde el 11-12-2026 el recolector calcula, con la misma regla de la ficha
+// (lib/visor-eta.ts), los minutos del visor de las micros que anuncia la app
+// y los junta cada día con su paso real (/api/app-error, `visor`). La tarde-
+// noche de ese día, por plazo (menos de 2 min, 2–5, 5–10, 10–20, 20–30): la
+// micro llegó 0,0 / 0,1 / 0,2 / 0,4 / 0,8 min antes de lo que decía el visor,
+// con un error típico de 0,4 / 0,7 / 1,1 / 1,7 / 2,5 min (la app: 0,8 / 1,4 /
+// 2,2 / 3,6 / 5,0). Una micro que el GPS cronometra va con su hora
+// corrida con lo medido a esa hora del día y con ese plazo (visorMinutesShift
+// en app-error.ts): no hay constantes que mantener, se ajusta solo con lo que
+// mide cada día.
+// - El plazo es el que estimó el visor desde el GPS de la micro (de su hora a
+//   la estimada), no el que queda ahora: entre un GPS y el siguiente la hora no
+//   se mueve, como sin corrección.
+// - Sin medición de esa hora del día, la hora del visor tal cual.
+// - El recolector sigue midiendo los minutos sin corregir: si midiera los
+//   corridos, lo medido se iría a cero y la corrección con ello.
+
+/**
+ * Corre la hora de las micros que cronometra el GPS (`gps.timed`) con lo
+ * medido de los minutos del visor; null sin medición. Las demás, igual.
+ */
+export function visorMinutesCorrection(table: AppErrorTable | null): AppMinutesCorrection | null {
+  if (!table || table.at <= 0 || !table.visor) return null;
+  return (arrival) => {
+    const { gps } = arrival;
+    if (!gps?.timed || gps.shiftMs != null) return arrival;
+    const shift = visorMinutesShift(table, gps.positionAt, Math.max(0, (arrival.arrivalAt - gps.positionAt) / 60_000));
+    if (shift == null) return arrival;
+    const shiftMs = Math.round(shift * 60_000) || 0;
+    return { ...arrival, arrivalAt: arrival.arrivalAt + shiftMs, gps: { ...gps, shiftMs } };
+  };
+}
+
+/**
+ * Lo que corrige `liveView` en un paradero: la hora de la fuente que queda
+ * (appMinutesCorrection) y la que estima el visor con el GPS
+ * (visorMinutesCorrection); null sin medición.
+ */
+export function minutesCorrection(
+  table: AppErrorTable | null,
+  stopId: string,
+  services: ReadonlyMap<string, LiveServiceMatch>,
+): AppMinutesCorrection | null {
+  const app = appMinutesCorrection(table, stopId, services);
+  const visor = visorMinutesCorrection(table);
+  if (!app || !visor) return app ?? visor;
+  return (arrival) => (arrival.gps?.timed ? visor(arrival) : app(arrival));
+}
+
 export type LiveViewKind =
   | 'loading'
   | 'live'
@@ -884,7 +942,7 @@ export interface LiveView {
   lastFailure: LiveFailure | null;
 }
 
-/** Lo que se muestra; con `correct`, las llegadas que quedan con la hora de la fuente van con ella corregida (appMinutesCorrection). */
+/** Lo que se muestra; con `correct` (minutesCorrection), con las horas corregidas con lo medido. */
 export function liveView(state: LiveArrivalsState, now: number, loading: boolean, correct: AppMinutesCorrection | null = null): LiveView {
   const snapshot = state.snapshot;
   const usable = snapshot != null && snapshotAge(snapshot, now) <= SNAPSHOT_MAX_AGE_MS;

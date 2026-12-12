@@ -16,11 +16,13 @@ import {
   isGone,
   isUnannounced,
   liveView,
+  minutesCorrection,
   minutesFromLabel,
   minutesUntil,
   nextPollDelay,
   notDepartedYet,
   parseStopInfo,
+  visorMinutesCorrection,
   indexLiveServices,
   isUniversalAccessService,
   isUniversalAccessVehicle,
@@ -651,6 +653,7 @@ describe('minutos de la app corregidos con lo medido', () => {
       cells: Array.from({ length: 3 }, () => Array.from({ length: 7 }, () => Array.from({ length: 5 }, () => cell))),
       lines: new Map(lines),
       stops: new Map(stops),
+      visor: null,
     };
   }
   const STOP = 'gtfs-stop-20318';
@@ -732,6 +735,71 @@ describe('minutos de la app corregidos con lo medido', () => {
     expect(correct(bus('201AUI')).arrivalAt).toBe(NOW + 21 * 60_000);
     // Una línea que el visor no conoce queda como la anunció la fuente.
     expect(correct(bus('99Z')).arrivalAt).toBe(NOW + 19 * 60_000);
+  });
+
+  describe('minutos del visor corridos con lo medido', () => {
+    /** `table` con los minutos del visor medidos: `bias` min por plazo a toda hora, con `n` micros. */
+    const withVisor = (table: AppErrorTable, bias: number[], n = 100): AppErrorTable => ({
+      ...table,
+      visor: Array.from({ length: 3 }, () => Array.from({ length: 7 }, () => bias.map((b) => ({ biasMin: b, typicalMin: 1, p90Min: 3, n })))),
+    });
+    // Como la tarde del 11-12-2026: 0 / 0,1 / 0,2 / 0,4 / 0,8 min antes por plazo (medios: 1, 3,5, 7,5, 15 y 25 min).
+    const EVENING = [0, -0.1, -0.2, -0.4, -0.8];
+    /** Una micro que el GPS ve venir: llega `arrivalMs` después de NOW según el visor, con su GPS de `positionAgoMs` antes. */
+    const gpsBus = (p: string, arrivalMs: number, positionAgoMs: number, timed = true): LiveArrival => ({
+      ...plate(listed.snapshot!.arrivals, 'PRUE10')!,
+      plate: p,
+      arrivalAt: NOW + arrivalMs,
+      seenAt: NOW + 2_000,
+      gps: { alongM: 1500, positionAt: NOW - positionAgoMs, bearing: null, timed },
+    });
+    const withGps = (...buses: LiveArrival[]) => applyGpsCompletion(listed, { fetchedAt: NOW + 2_000, arrivals: buses, passed: [] });
+
+    it('la hora que estima el visor con el GPS va corrida con lo medido a ese plazo; lo que decía la fuente queda igual', () => {
+      // PRUE10 a 7 min, con su GPS de hace 30 s: lo estimó a 7,5 min, donde llegan 0,2 min antes.
+      const correct = minutesCorrection(withVisor(measured(3), EVENING), STOP, services);
+      const row = plate(shown(correct, NOW + 5_000, withGps(gpsBus('PRUE10', 7 * 60_000, 30_000))), 'PRUE10');
+      expect(row).toMatchObject({ arrivalAt: NOW + 7 * 60_000 - 12_000, announcedAt: NOW + 250_000, gps: { timed: true, shiftMs: -12_000 } });
+      expect(row?.corrected).toBeUndefined();
+      // Las demás de la fuente, con la corrección de la app, como antes.
+      expect(plate(shown(correct, NOW + 5_000, withGps(gpsBus('PRUE10', 7 * 60_000, 30_000))), 'PRUE30')).toMatchObject({ arrivalAt: NOW + 22 * 60_000, corrected: true });
+      // Sin velocidad medida (no la cronometra el GPS): la de la fuente corregida, sin correr.
+      const untimed = plate(shown(correct, NOW + 5_000, withGps(gpsBus('PRUE10', 7 * 60_000, 30_000, false))), 'PRUE10');
+      expect(untimed).toMatchObject({ arrivalAt: NOW + 250_000 + 3 * 60_000, corrected: true });
+      expect(untimed?.gps?.shiftMs).toBeUndefined();
+    });
+
+    it('una que la lista no trae entra con su hora corrida: el horizonte se mira después', () => {
+      // A 30 min 20 s según el visor, con su GPS de hace 10 s (30,5 min: más allá del último plazo, 0,8 min antes).
+      const far = { ...gpsBus('GPS99', 30 * 60_000 + 20_000, 10_000), route: '30Q' };
+      const state = withGps(far);
+      expect(plate(shown(null, NOW + 5_000, state), 'GPS99')).toBeUndefined();
+      const row = plate(shown(visorMinutesCorrection(withVisor(measured(0), EVENING)), NOW + 5_000, state), 'GPS99');
+      expect(row).toMatchObject({ unlisted: true, arrivalAt: NOW + 30 * 60_000 + 20_000 - 48_000, gps: { shiftMs: -48_000 } });
+    });
+
+    it('cerca del paradero casi no se corre, y nunca dos veces', () => {
+      const correct = visorMinutesCorrection(withVisor(measured(0), EVENING))!;
+      // A 40 s del paradero (con su GPS de hace 20 s): bajo 2 min llegan cuando dice el visor.
+      const near = correct(gpsBus('PRUE20', 40_000, 20_000));
+      expect(near.arrivalAt).toBe(NOW + 40_000);
+      expect(near.gps?.shiftMs).toBe(0);
+      const once = correct(gpsBus('PRUE10', 7 * 60_000, 30_000));
+      expect(correct(once)).toBe(once);
+    });
+
+    it('sin minutos del visor medidos, o con pocas micros a esa hora, la hora del visor tal cual', () => {
+      expect(visorMinutesCorrection(null)).toBeNull();
+      expect(visorMinutesCorrection(measured(3))).toBeNull();
+      // Sin los del visor, la de la app sola, que no toca las que cronometra el GPS.
+      const appOnly = minutesCorrection(measured(3), STOP, services)!;
+      expect(appOnly(gpsBus('PRUE10', 7 * 60_000, 30_000)).arrivalAt).toBe(NOW + 7 * 60_000);
+      const few = visorMinutesCorrection(withVisor(measured(0), EVENING, 29))!;
+      const bus = gpsBus('PRUE10', 7 * 60_000, 30_000);
+      expect(few(bus)).toBe(bus);
+      // Con la de la app sin anuncios medidos a esa hora, la del visor igual.
+      expect(minutesCorrection({ ...withVisor(measured(3, { n: 0 }), EVENING) }, STOP, services)!(bus).arrivalAt).toBe(NOW + 7 * 60_000 - 12_000);
+    });
   });
 });
 

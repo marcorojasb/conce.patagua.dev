@@ -1180,6 +1180,22 @@ export interface AppErrorBody {
   lines: AppErrorLineBody[];
   /** Lo que se aparta cada paradero (stop_id del GTFS) por plazo, después del de su línea. */
   stops: Record<string, number[]>;
+  /**
+   * Los minutos del visor (los de la ficha del paradero con el GPS, que el
+   * recolector calcula igual en lib/visor-eta.ts), medidos en las mismas
+   * micros: por tipo de día, bloque y plazo, su atraso mediano, error típico y
+   * del 90 % sin corregir, y micros medidas (0: sin dato). null si el
+   * recolector no los trae (antes del 11-12-2026) o vienen con otra forma.
+   */
+  visor: AppErrorCells | null;
+}
+
+/** Por tipo de día, bloque y plazo, en minutos con un decimal: atraso mediano, error típico y del 90 %, y cuántos se midieron. */
+export interface AppErrorCells {
+  bias: number[][][];
+  typical: number[][][];
+  p90: number[][][];
+  n: number[][][];
 }
 
 const tenths = (value: number) => Math.round(value * 10) / 10 || 0;
@@ -1203,35 +1219,20 @@ function readSteps(value: unknown, most: number, min: number, max: number, integ
 }
 
 /**
- * Cuánto se equivocan los minutos que anuncia la app (lib/app-error.ts del
- * recolector): por tipo de día, bloque de horas y plazo, y lo que se aparta
- * cada sentido y cada paradero. El nombre del servicio en la fuente se queda
- * aquí (sirve para saber si son los buses con acceso universal): salen la
- * línea y el sentido. Una celda con una cifra fuera de rango sale sin dato
- * (n = 0); con otra forma que la de `bands` y `hours`, o con el último día de
- * hace más de APP_ERROR_STALE_MS, sale vacía.
+ * Las tablas `bias`, `typical`, `p90` y `n` de `raw` (tipos de día × `blocks`
+ * × `width`): una celda con una cifra fuera de rango sale sin dato (todo 0);
+ * null si alguna tabla tiene otra forma.
  */
-export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | null {
-  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
-  if (!Array.isArray(raw.services) || !isRecord(raw.stops)) return null;
-  const empty: AppErrorBody = { network: raw.network, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
-  const at = isoOrNull(raw.at);
-  const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isChileDay))].sort().slice(-31) : [];
-  if (!at || Date.parse(at) <= 0 || days.length === 0 || now - Date.parse(days[days.length - 1]) > APP_ERROR_STALE_MS) return empty;
-  const bands = readSteps(raw.bands, MAX_APP_ERROR_BANDS, 0.5, 120, false);
-  const hours = readSteps(raw.hours, MAX_APP_ERROR_HOURS, 1, 23, true);
-  if (!bands || !hours) return empty;
-  const width = bands.length + 1;
-  const blocks = hours.length + 1;
-  const grid = (name: 'bias' | 'typical' | 'p90' | 'n') => {
+function readAppErrorCells(raw: Record<string, unknown>, width: number, blocks: number): AppErrorCells | null {
+  const grid = (name: keyof AppErrorCells) => {
     const g = raw[name];
     return Array.isArray(g) && g.length === APP_ERROR_DAY_TYPES && g.every((t) => Array.isArray(t) && t.length === blocks && t.every((r) => Array.isArray(r) && r.length === width))
       ? (g as unknown[][][])
       : null;
   };
   const [bias, typical, p90, n] = [grid('bias'), grid('typical'), grid('p90'), grid('n')];
-  if (!bias || !typical || !p90 || !n) return empty;
-  const body: AppErrorBody = { network: raw.network, at, days, bands, hours, bias: [], typical: [], p90: [], n: [], lines: [], stops: {} };
+  if (!bias || !typical || !p90 || !n) return null;
+  const out: AppErrorCells = { bias: [], typical: [], p90: [], n: [] };
   const error = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_APP_ERROR_MIN;
   for (let t = 0; t < APP_ERROR_DAY_TYPES; t++) {
     const rows = { bias: [] as number[][], typical: [] as number[][], p90: [] as number[][], n: [] as number[][] };
@@ -1246,11 +1247,40 @@ export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | nul
       rows.p90.push(cells.map((c) => c[2]));
       rows.n.push(cells.map((c) => c[3]));
     }
-    body.bias.push(rows.bias);
-    body.typical.push(rows.typical);
-    body.p90.push(rows.p90);
-    body.n.push(rows.n);
+    out.bias.push(rows.bias);
+    out.typical.push(rows.typical);
+    out.p90.push(rows.p90);
+    out.n.push(rows.n);
   }
+  return out;
+}
+
+/**
+ * Cuánto se equivocan los minutos que anuncia la app (lib/app-error.ts del
+ * recolector): por tipo de día, bloque de horas y plazo, y lo que se aparta
+ * cada sentido y cada paradero. El nombre del servicio en la fuente se queda
+ * aquí (sirve para saber si son los buses con acceso universal): salen la
+ * línea y el sentido. Una celda con una cifra fuera de rango sale sin dato
+ * (n = 0); con otra forma que la de `bands` y `hours`, o con el último día de
+ * hace más de APP_ERROR_STALE_MS, sale vacía. De los minutos del visor
+ * (`visor`) pasan solo sus tablas: las cifras de la app en esas mismas micros
+ * (appBias, fixedBias…) son para los informes del recolector.
+ */
+export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | null {
+  if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
+  if (!Array.isArray(raw.services) || !isRecord(raw.stops)) return null;
+  const empty: AppErrorBody = { network: raw.network, at: null, days: [], bands: [], hours: [], bias: [], typical: [], p90: [], n: [], lines: [], stops: {}, visor: null };
+  const at = isoOrNull(raw.at);
+  const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isChileDay))].sort().slice(-31) : [];
+  if (!at || Date.parse(at) <= 0 || days.length === 0 || now - Date.parse(days[days.length - 1]) > APP_ERROR_STALE_MS) return empty;
+  const bands = readSteps(raw.bands, MAX_APP_ERROR_BANDS, 0.5, 120, false);
+  const hours = readSteps(raw.hours, MAX_APP_ERROR_HOURS, 1, 23, true);
+  if (!bands || !hours) return empty;
+  const cells = readAppErrorCells(raw, bands.length + 1, hours.length + 1);
+  if (!cells) return empty;
+  const visor = isRecord(raw.visor) ? readAppErrorCells(raw.visor, bands.length + 1, hours.length + 1) : null;
+  const body: AppErrorBody = { network: raw.network, at, days, bands, hours, ...cells, lines: [], stops: {}, visor };
+  const width = bands.length + 1;
   const seen = new Set<string>();
   for (const s of raw.services) {
     if (body.lines.length >= MAX_APP_ERROR_LINES) break;

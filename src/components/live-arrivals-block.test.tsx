@@ -132,6 +132,26 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     expect(container.querySelector('[title^="En vivo: la estima el visor"]')!.textContent).toBe('6 min, en vivo, según su GPS');
   });
 
+  it('con los minutos del visor corridos con lo medido, se ve igual: solo lo dice el título', () => {
+    // 4 min 30 s del visor, 0,5 min antes con lo medido (live-arrivals.ts, visorMinutesCorrection).
+    const shifted = seen({ arrivalAt: NOW + 4 * 60_000 }, { shiftMs: -30_000 });
+    const container = row({ next: shifted, later: [] });
+    const el = container.querySelector('[data-by-gps]')!;
+    expect(el.getAttribute('data-visor-shift')).toBe('-30');
+    const time = container.querySelector('[title^="En vivo: la estima el visor"]')!;
+    expect(time.getAttribute('title')).toMatch(/, ajustada con lo que suele errar a esta hora$/);
+    expect(time.textContent).toBe('4 min, en vivo, según su GPS');
+    expect(time.className).toContain('text-live');
+    cleanup();
+    // Sin correr (sin medición, o con lo medido en 0), el título de siempre.
+    for (const gps of [{}, { shiftMs: 0 }]) {
+      const plain = row({ next: seen({}, gps), later: [] });
+      expect(plain.querySelector('[data-by-gps]')!.hasAttribute('data-visor-shift')).toBe(false);
+      expect(plain.querySelector('[title^="En vivo: la estima el visor"]')!.getAttribute('title')).not.toContain('ajustada');
+      cleanup();
+    }
+  });
+
   it('una que la lista trae y el GPS ve sin velocidad medida: los minutos de la fuente y la distancia del GPS', () => {
     const container = row({ next: arrival({ gps: { alongM: 900, positionAt: NOW - 30_000, bearing: 90, timed: false } }), later: [] });
     const el = container.querySelector('[data-realtime]')!;
