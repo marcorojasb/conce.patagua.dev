@@ -54,7 +54,7 @@ const SPEEDS = lower([...SPEED_COLOR.light, ...SPEED_COLOR.dark]);
 const CYCLEWAYS = lower([MAP_THEME.light.cycleway, MAP_THEME.dark.cycleway]);
 const SCHOOLS = lower(Object.values(SCHOOL_COLOR));
 const RURALS = lower(Object.values(RURAL_COLOR));
-/** Líneas con micros en los fixtures (Horario y GPS), la 201 incluida. */
+/** Líneas con micros en los fixtures (con GPS y estimadas), la 201 incluida. */
 const LINES = 'lineas=30QE,24MF,401,421,L1,302,gtfs-route-949';
 
 type Expect = 'globe' | 'sheet';
@@ -71,9 +71,11 @@ interface ElementCase {
 }
 
 const ELEMENTS: ElementCase[] = [
-  { name: 'micro de la 201 (GPS)', layer: 'lineas=gtfs-route-949&micros=gps', spec: { pick: 'vehicle', zoom: 15, routeId: 'gtfs-route-949' }, expect: 'sheet', globe: /^201 /, ci: true },
-  { name: 'micro (GPS)', layer: 'lineas=24MF,401,421,L1,302&micros=gps', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /GPS/, ci: true },
-  { name: 'micro (Horario)', layer: 'lineas=30QE&micros=horario', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /Estimada según el programa/, ci: true },
+  { name: 'micro de la 201 (GPS)', layer: 'lineas=gtfs-route-949', spec: { pick: 'vehicle', zoom: 15, routeId: 'gtfs-route-949' }, expect: 'sheet', globe: /^201 /, ci: true },
+  // Un solo mapa: GPS donde lo hay y estimadas donde no. La 24MF trae GPS en
+  // los datos de ejemplo; la 302 no lo trae nunca y va estimada.
+  { name: 'micro (GPS)', layer: 'lineas=24MF', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /GPS/, ci: true },
+  { name: 'micro (estimada)', layer: 'lineas=302', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /Estimada según el programa/, ci: true },
   { name: 'tramo de velocidad', layer: 'lineas=&micros=off&velocidad=1', spec: { pick: 'line', zoom: 15, colors: SPEEDS }, expect: 'globe', globe: /km\/h/, ci: true },
   { name: 'tramo de velocidad (zoom 13)', layer: 'lineas=&micros=off&velocidad=1', spec: { pick: 'line', zoom: 13, colors: SPEEDS }, expect: 'globe', globe: /km\/h/, ci: false },
   { name: 'trazado de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'line', zoom: 13, notColors: [...SPEEDS, ...CYCLEWAYS], dashed: false }, expect: 'sheet', globe: /Recorrido · ver la ficha/, ci: true },
@@ -98,8 +100,8 @@ const ELEMENTS: ElementCase[] = [
 /** Capas encima: "solo" el elemento, la situación del reporte (líneas, micros GPS y velocidad) o todo prendido. */
 const CONTEXTS = [
   { id: 'solo', extra: '' },
-  { id: 'velocidad', extra: `${LINES}&micros=gps&velocidad=1` },
-  { id: 'todo', extra: `${LINES}&micros=gps&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&rurales=1&futuros=1` },
+  { id: 'velocidad', extra: `${LINES}&velocidad=1` },
+  { id: 'todo', extra: `${LINES}&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&rurales=1&futuros=1` },
 ] as const;
 
 function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {

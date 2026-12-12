@@ -55,9 +55,9 @@ interface Props {
   live: LiveArrivalsSnapshot;
   /** Recorridos del visor que pasan por el paradero. */
   routes: Route[];
-  /** Fuera del modo GPS el mapa no dibuja estas micros: se ofrece cambiarlo. */
+  /** Con las micros ocultas el mapa no dibuja estas micros: se ofrece mostrarlas. */
   micros: MicrosMode;
-  onShowGpsOnMap: () => void;
+  onShowMicros: () => void;
   /** Líneas y sentidos («routeId#directionId») que no pasan por este paradero (useStopDetouredDirections): la fuente puede anunciarlas igual y su fila lo dice. */
   detoured?: ReadonlyMap<string, StopDetourKind>;
 }
@@ -109,7 +109,7 @@ export function groupByLineAndDirection(
   });
 }
 
-export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap, detoured }: Props) {
+export function LiveArrivalsBlock({ live, routes, micros, onShowMicros, detoured }: Props) {
   // Paradero solo con líneas que la fuente no sigue (Coronel–Lota): App no
   // la consulta y aquí solo se avisa.
   if (onlyUntrackedLines(routes)) {
@@ -120,18 +120,18 @@ export function LiveArrivalsBlock({ live, routes, micros, onShowGpsOnMap, detour
       </section>
     );
   }
-  return <TrackedLiveArrivals live={live} micros={micros} onShowGpsOnMap={onShowGpsOnMap} detoured={detoured} />;
+  return <TrackedLiveArrivals live={live} micros={micros} onShowMicros={onShowMicros} detoured={detoured} />;
 }
 
 function TrackedLiveArrivals({
   live,
   micros,
-  onShowGpsOnMap,
+  onShowMicros,
   detoured,
 }: {
   live: LiveArrivalsSnapshot;
   micros: MicrosMode;
-  onShowGpsOnMap: () => void;
+  onShowMicros: () => void;
   detoured: ReadonlyMap<string, StopDetourKind> | undefined;
 }) {
   const now = useClock(LIVE_CLOCK_TICK_MS);
@@ -163,13 +163,13 @@ function TrackedLiveArrivals({
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
   const otherAlerts = view.alerts.filter((alert) => servicesWithoutGps([alert]).size === 0);
-  // Micros de esta lista que el mapa dibuja en modo GPS (estimadas y GPS nunca
-  // se mezclan): con GPS y posición, de un dato de hasta 5 min. Es la misma
-  // regla del mapa; pasado eso la lista las sigue mostrando, el mapa no.
+  // Micros de esta lista que el mapa dibuja con su GPS: con GPS y posición, de
+  // un dato de hasta 5 min. Es la misma regla del mapa; pasado eso la lista las
+  // sigue mostrando, el mapa no.
   const onMap = stopGpsOnMap(view);
   const withPosition = onMap?.arrivals.length ?? 0;
-  // Tocar una de esas micros lleva el mapa a ella y abre su globo (en modo
-  // GPS: si no, lo prende). En el teléfono la hoja baja a la mitad si tapaba
+  // Tocar una de esas micros lleva el mapa a ella y abre su globo (con las
+  // micros ocultas, las muestra). En el teléfono la hoja baja a la mitad si tapaba
   // el mapa; el mapa la encuadra en lo que queda a la vista.
   const sheet = useSheet();
   const showOnMap = (arrival: LiveArrival, match: LiveServiceMatch | undefined) => {
@@ -177,7 +177,7 @@ function TrackedLiveArrivals({
     const { position } = arrival;
     return (event: MouseEvent<HTMLButtonElement>) => {
       const row = event.currentTarget;
-      if (micros !== 'gps') onShowGpsOnMap();
+      if (micros === 'off') onShowMicros();
       const request = {
         id: stopArrivalVehicleId(arrival, match),
         plate: arrival.plate,
@@ -266,11 +266,11 @@ function TrackedLiveArrivals({
           <Notice tone="warning">Sin datos nuevos desde {formatAge(view.ageMs ?? 0)}.</Notice>
         )}
 
-        {/* Con el mapa en GPS, cada fila que el mapa dibuja ya es un botón que lleva a su micro. */}
-        {withPosition > 0 && micros !== 'gps' && (
-          <Button type="button" size="sm" variant="outline" className="w-full justify-center" onClick={onShowGpsOnMap}>
+        {/* Con las micros a la vista, cada fila que el mapa dibuja ya es un botón que lleva a su micro. */}
+        {withPosition > 0 && micros === 'off' && (
+          <Button type="button" size="sm" variant="outline" className="w-full justify-center" onClick={onShowMicros}>
             <MapPinned className="size-3.5 text-live" />
-            Ver en el mapa con GPS en vivo
+            Mostrar las micros en el mapa
           </Button>
         )}
 
@@ -393,7 +393,7 @@ export function ArrivalRow({
   match: LiveServiceMatch | undefined;
   /** No pasa por este paradero, y por qué (stopDetourOf). */
   detour?: StopDetourKind;
-  /** Solo las que el mapa dibuja en modo GPS: tocarla lleva el mapa a ella. */
+  /** Solo las que el mapa dibuja con su GPS: tocarla lleva el mapa a ella. */
   onShowOnMap: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
   now: number;
   /** Consulta del dato: una micro que la fuente ya no anuncia es de antes. */

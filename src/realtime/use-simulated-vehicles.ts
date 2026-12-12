@@ -1,31 +1,34 @@
-// Store de las micros estimadas desde horarios (modo "Horario" del mapa).
+// Store de las micros estimadas: las de los sentidos sin GPS en el mapa.
 //
 // Antes era un useState dentro de App: cada tick (1 s) re-renderizaba toda la
 // app —barra lateral con 175 recorridos incluida—. Ahora el tick vive fuera
 // de React:
-// - el mapa se suscribe a través de `scheduleVehicleFeed`
-//   (schedule-vehicle-feed.ts), que las pasa a MapVehicle, y las dibuja en su
-//   canvas de micros sin pasar por React;
+// - el mapa se suscribe a través de `mapVehicleFeed` (map-vehicle-feed.ts),
+//   que las junta con las del GPS, y las dibuja en su canvas de micros sin
+//   pasar por React;
+// - en cada tic se calculan solo los sentidos que `simulates` deja: los que
+//   el GPS de verdad no tiene ahora y los que la fuente no sigue (Biotrén,
+//   302/304);
 // - quien solo necesita el conteo usa `useSimulationStatus`, que cambia
 //   únicamente cuando entra o sale un viaje. La cuenta es de lo que el mapa
 //   dibuja (`SimulationCounting`): las de "Cerca de ti" se simulan, pero el
 //   mapa dibuja solo las que vienen.
 //
 // El chunk de horarios GTFS (~cientos de KB, por sentido) se carga recién la
-// primera vez que la capa se enciende; los de Biotrén (EFE) son chicos y ya
-// vienen con el bundle principal. El GTFS es un programa a intervalo fijo que
-// pide más micros que buses: en las líneas con flota conocida
+// primera vez que se muestran las micros; los de Biotrén (EFE) son chicos y
+// ya vienen con el bundle principal. El GTFS es un programa a intervalo fijo
+// que pide más micros que buses: en las líneas con flota conocida
 // (src/data/fleets.ts) sus salidas se ralean hasta caber, y la 201 usa todos
 // los días la lista del operador, en feriado la de los festivos (ver
 // src/realtime/schedule-index.ts). Donde el GPS midió cada cuánto pasan
-// (/api/frequency, pedido solo con el modo Horario encendido), las salidas de
-// los días de ese tipo van a ese intervalo (src/lib/measured-departures.ts).
+// (/api/frequency), las salidas de los días de ese tipo van a ese intervalo
+// (src/lib/measured-departures.ts).
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { WEEKDAYS_OF_DAY_TYPE, withMeasuredFrequency } from '@/lib/measured-departures';
-import { simulationCount, type SimulationCounting } from '@/lib/micros-meta';
+import { simulationCounts, type SimulationCounting } from '@/lib/micros-meta';
 import type { MeasuredFrequency } from '@/realtime/frequency';
 import { capToKnownFleets, loadHolidaySchedules, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
@@ -38,9 +41,17 @@ export interface SimulationStatus {
   error: string | null;
   /** Las del alcance elegido que el mapa dibuja (ver `SimulationCounting`). */
   count: number;
+  /** Las mismas, por recorrido. */
+  byRoute: ReadonlyMap<string, number>;
 }
 
-const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0 };
+const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, byRoute: new Map() };
+
+function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) if (b.get(key) !== value) return false;
+  return true;
+}
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
@@ -110,7 +121,14 @@ export function withMeasuredSchedules(loaded: SimulationSchedules, frequency: Me
 }
 
 function setStatus(next: SimulationStatus): void {
-  if (next.loading === status.loading && next.error === status.error && next.count === status.count) return;
+  if (
+    next.loading === status.loading &&
+    next.error === status.error &&
+    next.count === status.count &&
+    sameCounts(next.byRoute, status.byRoute)
+  ) {
+    return;
+  }
   status = next;
   for (const listener of statusListeners) listener();
 }
@@ -118,7 +136,7 @@ function setStatus(next: SimulationStatus): void {
 function publish(next: SimulatedVehicle[], counting: SimulationCounting): void {
   vehicles = next;
   for (const listener of vehicleListeners) listener(next);
-  setStatus({ loading: false, error: null, count: simulationCount(next, counting) });
+  setStatus({ loading: false, error: null, ...simulationCounts(next, counting) });
 }
 
 /** La capa del mapa recibe cada tick sin pasar por React. */
@@ -153,6 +171,8 @@ interface Options {
   retryKey?: number;
   /** Cada cuánto pasan según el GPS, del tipo de día de hoy (useMeasuredFrequency); null sin medición. */
   frequency?: MeasuredFrequency | null;
+  /** Qué sentidos calcular en cada tic (map-vehicle-feed.ts: los sin GPS); sin ella, todos. */
+  filter?: (route: SimulationRouteInput) => boolean;
 }
 
 /**
@@ -160,7 +180,7 @@ interface Options {
  * vez. Con la pestaña oculta no calcula: al volver a la vista calcula en el
  * acto y retoma el tic.
  */
-export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null }: Options): void {
+export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null, filter }: Options): void {
   useEffect(() => {
     if (!enabled) {
       publish([], counting);
@@ -171,7 +191,7 @@ export function useSimulationControl({ enabled, routes, counting, retryKey = 0, 
     const tick = () => {
       if (schedules) {
         const current = withMeasuredSchedules(schedules, frequency);
-        const active = computeActiveVehicles(new Date(), routes, current.schedules, current.holidaySchedules);
+        const active = computeActiveVehicles(new Date(), filter ? routes.filter(filter) : routes, current.schedules, current.holidaySchedules);
         // La medición es del tipo de día de servicio de ahora: de madrugada, el de ayer, que es el que corre.
         if (current.measured?.size) for (const vehicle of active) if (current.measured.has(vehicle.scheduleId)) vehicle.measured = true;
         publish(active, counting);
@@ -214,5 +234,5 @@ export function useSimulationControl({ enabled, routes, counting, retryKey = 0, 
       stopTicking();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, routes, counting, retryKey, frequency]);
+  }, [enabled, routes, counting, retryKey, frequency, filter]);
 }

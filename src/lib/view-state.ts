@@ -34,7 +34,7 @@ export { DEFAULT_LAYERS };
 export const DEFAULT_PREFS: ViewPrefs = {
   lines: null,
   onlyOperating: false,
-  micros: 'schedule',
+  micros: 'on',
   scope: 'visible',
   layers: DEFAULT_LAYERS,
   planner: { a: null, b: null },
@@ -146,8 +146,9 @@ function parseDir(raw: string | null): DirectionId | null {
   return raw === '0' ? 0 : raw === '1' ? 1 : null;
 }
 
+/** Solo `micros=off` las oculta; los enlaces viejos (`micros=gps`, `micros=horario`) abren el mapa de siempre. */
 function parseMicros(raw: string | null): MicrosMode {
-  return raw === 'gps' ? 'gps' : raw === 'off' ? 'off' : 'schedule';
+  return raw === 'off' ? 'off' : 'on';
 }
 
 function readEntryState(historyState: unknown): HistoryEntryState | null {
@@ -373,7 +374,7 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   // Sin líneas no va el parámetro: un `?lineas=` vacío abre igual que sin él.
   if (prefs.lines && prefs.lines.length > 0) parts.push(['lineas', prefs.lines.join(',')]);
   if (prefs.onlyOperating) parts.push(['activos', '1']);
-  if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
+  if (prefs.micros === 'off') parts.push(['micros', 'off']);
   if (prefs.scope === 'all') parts.push(['red', '1']);
   // Solo lo que difiere de como abre el visor: un enlace sin capas abre con Paraderos.
   for (const { key, param } of MAP_LAYERS) {

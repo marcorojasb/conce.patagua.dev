@@ -32,13 +32,13 @@ export const UI = {
   layerTraffic: 'Tráfico',
   layerSpeeds: 'Velocidad de las micros',
 
-  // Micros en el mapa
-  microsMode: 'Micros en el mapa',
-  microsScope: 'Qué micros estimar',
+  // «Ahora en el mapa» (la barra de las micros, una región con este nombre)
+  microsMode: 'Ahora en el mapa',
+  microsScope: 'Qué micros mostrar',
   microsStatus: 'Estado de las micros',
+  /** Pestañas de la ficha del paradero (role=tab, con los nombres de modeSchedule y modeGps). */
   modeSchedule: 'Horario',
   modeGps: 'GPS en vivo',
-  /** Pestañas de la ficha del paradero (role=tab, con los nombres de modeSchedule y modeGps). */
   stopView: 'Próximas micros según',
   scopeMine: 'Mis líneas',
   scopeNetwork: 'Toda la red',

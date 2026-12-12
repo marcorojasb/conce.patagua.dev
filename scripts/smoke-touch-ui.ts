@@ -237,7 +237,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: 'buscador con el teclado abierto: sigue abierto y abre la ficha',
-    url: '/?lineas=gtfs-route-949&micros=gps',
+    url: '/?lineas=gtfs-route-949',
     run: async (run) => {
       const { page } = run.c;
       await tapOn(run, page.locator(DATA.searchButton).first());
@@ -407,7 +407,7 @@ const SCENARIOS: Scenario[] = [
     // derecha con el panel): el mapa se corre para que ella y su globo queden
     // en lo que la ficha deja libre, también al minimizarla y volver a abrirla.
     name: 'micro elegida: ella y su globo quedan a la vista junto a la ficha',
-    url: '/?lineas=gtfs-route-949&micros=gps',
+    url: '/?lineas=gtfs-route-949',
     run: async (run) => {
       const { page } = run.c;
       const initError = await probe(page, 'init');
@@ -572,7 +572,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: 'segundo plano: la ficha sigue al volver',
-    url: '/?route=201&lineas=gtfs-route-949&micros=gps',
+    url: '/?route=201&lineas=gtfs-route-949',
     run: async (run) => {
       const { page } = run.c;
       if (!(await stays(run, sheet(run), 'la ficha'))) return;
@@ -595,7 +595,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: 'sin conexión 35 s con la ficha y las micros en vivo',
-    url: '/?route=201&lineas=gtfs-route-949&micros=gps',
+    url: '/?route=201&lineas=gtfs-route-949',
     full: true,
     run: async (run) => {
       const { page } = run.c;

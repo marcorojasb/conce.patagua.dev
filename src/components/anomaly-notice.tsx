@@ -91,7 +91,7 @@ export function OutageNotice({ anomalies, className }: { anomalies: ResolvedAnom
   return (
     <Notice tone="warning" icon={<AlertTriangle />} className={className} data-gps-outage>
       <p>
-        <strong className="font-semibold">{OUTAGE_TITLE}.</strong> En el mapa faltan micros y las llegadas van estimadas.
+        <strong className="font-semibold">{OUTAGE_TITLE}.</strong> El mapa estima las micros y las llegadas van estimadas.
       </p>
     </Notice>
   );

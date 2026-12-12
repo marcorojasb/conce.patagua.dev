@@ -561,19 +561,21 @@ step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea re
   }),
 );
 
-step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS en vivo) y el mapa también', () =>
-  // Con líneas en el mapa: en Horario se estiman las de «mis líneas» (sin ninguna, el mapa no estima micros).
+step('S5+G6 paradero con llegadas en vivo: la ficha abre en GPS en vivo, el Horario es una pestaña de la ficha y el mapa junta GPS y estimadas', () =>
+  // Con líneas en el mapa: el Biotrén, la 302 y la 304 no traen GPS y se
+  // estiman siempre; la 421 no se pudo consultar (fixture) y también se estima.
   withSession({ url: `/?stop=gtfs-stop-37477&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
-    // Horario (el modo de entrada): próximas pasadas y programa, sin llegadas en vivo.
     const tabs = page.locator(DATA.stopView);
     await visible(tabs, 'Horario / GPS en vivo tabs in the stop sheet');
     if ((await tabs.getAttribute('aria-label')) !== UI.stopView) fail(`Stop view tabs are not named «${UI.stopView}».`);
     const scheduleTab = tabs.getByRole('tab', { name: UI.modeSchedule, exact: true });
     const gpsTab = tabs.getByRole('tab', { name: UI.modeGps, exact: true });
-    if ((await scheduleTab.getAttribute('aria-selected')) !== 'true') fail('Horario mode does not open the «Horario» tab.');
-    await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'stop next services');
-    await visible(page.locator('section[aria-label="Programa por hora"]'), '«Programa por hora» in the Horario view');
-    if ((await surface(page).locator('[data-live-state], [data-realtime]').count()) > 0) fail('The Horario view mixes in live arrivals.');
+    // GPS en vivo es la vista de entrada: llegadas en vivo, sin el programa.
+    if ((await gpsTab.getAttribute('aria-selected')) !== 'true') fail('The stop sheet does not open on «GPS en vivo».');
+    await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
+    if ((await page.locator('section[aria-label="Próximas pasadas según el horario"], section[aria-label="Programa por hora"]').count()) > 0) {
+      fail('The GPS en vivo view mixes in the schedule.');
+    }
     // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
     // «según el programa» en minúscula sí va: es el rótulo del dato en cada fila de Próximas pasadas.
     const noDisclaimer = async (view: string) => {
@@ -582,53 +584,6 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
         fail(`Stop sheet (${view}) repeats a source disclaimer; it belongs in «Condiciones de uso».`);
       }
     };
-    await noDisclaimer('Horario');
-    // En Horario, una sola lista: las pasadas traen todas las líneas del paradero y cada fila abre la suya,
-    // así que «Recorridos que pasan» no se repite debajo (stop-schedule-list.ts). Filas <li> de una lista
-    // dividida por líneas, sin una tarjeta con borde por fila.
-    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
-    if ((await routeRows.count()) > 0) fail('The Horario view repeats «Recorridos que pasan» below the schedule list.');
-    const nextRows = page.locator('section[aria-label="Próximas pasadas según el horario"]');
-    await visible(nextRows.getByRole('button').first(), 'schedule list rows that open their line');
-    const rowProblems = await nextRows.evaluate((section) => {
-      const list = section.querySelector('ul');
-      if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
-      if (list.children.length === 0) return ['empty list'];
-      return [...list.children].flatMap((li, i) => {
-        if (li.tagName !== 'LI') return [`child ${i} is a ${li.tagName}`];
-        // El <li> solo lleva la línea de arriba (divide-y); el botón de la fila, ningún borde.
-        return [li, ...li.children].flatMap((el) => {
-          const s = getComputedStyle(el);
-          const sides = [el === li ? '0px' : s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
-          return sides.some((w) => w !== '0px') ? [`row ${i} ${el.tagName.toLowerCase()} border ${sides.join(' ')}`] : [];
-        });
-      });
-    });
-    if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
-    // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
-    if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
-      fail('Expected the open stop to be drawn as exactly one active stop marker.');
-    }
-    if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) > 0) {
-      fail('Expected detail panels to be non-modal.');
-    }
-    // G6: en Horario el mapa nunca dibuja GPS, aunque el paradero tenga micros con GPS.
-    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'schedule mode with estimates');
-    await wait(1_000);
-    const schedule = await canvasData(page);
-    if (schedule.gps !== '0') fail(`Horario mode drew GPS vehicles: ${JSON.stringify(schedule)}`);
-
-    // La pestaña «GPS en vivo» es el mismo interruptor que el del mapa.
-    await gpsTab.click();
-    await waitForUrl(page, (u) => param(u, 'micros') === 'gps', 'Expected micros=gps after the «GPS en vivo» tab');
-    await visible(
-      page.locator(DATA.microsControl).getByRole('radio', { name: UI.modeGps, exact: true, checked: true }),
-      '«Micros en el mapa» switched to GPS en vivo by the tab',
-    );
-    await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
-    if ((await page.locator('section[aria-label="Próximas pasadas según el horario"], section[aria-label="Programa por hora"]').count()) > 0) {
-      fail('The GPS en vivo view mixes in the schedule.');
-    }
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
     // «a» y el destino con mayúscula: no «a 211 m» (en una fila con hora la
     // «a» va pegada al destino con un espacio duro, por eso `\s`). La hora va
@@ -647,23 +602,65 @@ step('S5+G6 paradero con llegadas en vivo: la ficha sigue el modo (Horario o GPS
       liveRows.filter({ hasText: '30Q' }).locator('[data-later-passes]').filter({ hasText: /^luego sale \d{2}:\d{2} y \d+ min$/ }),
       'bus waiting at its terminal shows its departure among the later passes',
     );
-    // Las 3 micros del paradero con GPS y posición (ni la estimada PRUE21 ni la sin señal).
-    const gps = await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
-    if (gps.estimated !== '0') fail(`GPS mode drew estimated vehicles: ${JSON.stringify(gps)}`);
+    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
     await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" in the GPS en vivo view');
+    // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
+    if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
+      fail('Expected the open stop to be drawn as exactly one active stop marker.');
+    }
+    if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) > 0) {
+      fail('Expected detail panels to be non-modal.');
+    }
+    // G6: un solo mapa. Las 3 micros del paradero con GPS y posición (ni la
+    // estimada PRUE21 ni la sin señal) y, junto a ellas, las estimadas de lo que
+    // no trae GPS. Ningún sentido con GPS se estima (lo comprueba G10).
+    const map = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) >= 3 && Number(d.estimated) > 0, 'one map with GPS and estimates');
+    if (!/^\d+$/.test(map.vehicles) || Number(map.vehicles) !== Number(map.gps) + Number(map.estimated)) {
+      fail(`Canvas counts do not add up: ${JSON.stringify(map)}`);
+    }
 
-    // Y de vuelta: el control del mapa también cambia la ficha.
-    await page.locator(DATA.microsControl).getByRole('radio', { name: UI.modeSchedule, exact: true }).click();
-    await waitForUrl(page, (u) => param(u, 'micros') == null, 'Expected no micros= back in Horario');
-    if ((await scheduleTab.getAttribute('aria-selected')) !== 'true') fail('Switching the map to Horario did not switch the stop sheet.');
-    await gone(page.locator('[data-live-state]'), 'live block once the map is back in Horario');
-    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"]'), 'next services back in Horario');
+    // La pestaña «Horario» es de la ficha: próximas pasadas y programa, sin tocar el mapa ni la URL.
+    await scheduleTab.click();
+    await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'stop next services');
+    await visible(page.locator('section[aria-label="Programa por hora"]'), '«Programa por hora» in the Horario view');
+    if ((await surface(page).locator('[data-live-state], [data-realtime]').count()) > 0) fail('The Horario view mixes in live arrivals.');
+    if (param(new URL(page.url()), 'micros') != null) fail(`The «Horario» tab changed the map: ${page.url()}`);
+    await noDisclaimer('Horario');
+    // En Horario, una sola lista: las pasadas traen todas las líneas del paradero y cada fila abre la suya,
+    // así que «Recorridos que pasan» no se repite debajo (stop-schedule-list.ts). Filas <li> de una lista
+    // dividida por líneas, sin una tarjeta con borde por fila.
+    if ((await routeRows.count()) > 0) fail('The Horario view repeats «Recorridos que pasan» below the schedule list.');
+    const nextRows = page.locator('section[aria-label="Próximas pasadas según el horario"]');
+    await visible(nextRows.getByRole('button').first(), 'schedule list rows that open their line');
+    const rowProblems = await nextRows.evaluate((section) => {
+      const list = section.querySelector('ul');
+      if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
+      if (list.children.length === 0) return ['empty list'];
+      return [...list.children].flatMap((li, i) => {
+        if (li.tagName !== 'LI') return [`child ${i} is a ${li.tagName}`];
+        // El <li> solo lleva la línea de arriba (divide-y); el botón de la fila, ningún borde.
+        return [li, ...li.children].flatMap((el) => {
+          const s = getComputedStyle(el);
+          const sides = [el === li ? '0px' : s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth];
+          return sides.some((w) => w !== '0px') ? [`row ${i} ${el.tagName.toLowerCase()} border ${sides.join(' ')}`] : [];
+        });
+      });
+    });
+    if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
+    await wait(1_000);
+    const still = await canvasData(page);
+    if (still.mode !== 'on' || Number(still.gps) < 3) fail(`The «Horario» tab changed the map: ${JSON.stringify(still)}`);
+
+    // Y de vuelta a GPS en vivo.
+    await gpsTab.click();
+    await visible(page.locator('[data-live-state="live"]'), 'live block back in GPS en vivo');
+    await gone(page.locator('section[aria-label="Programa por hora"]'), 'schedule once back in GPS en vivo');
   }),
 );
 
 step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en el computador y en el teléfono', async () => {
   for (const mobile of [false, true]) {
-    await withSession({ url: '/?stop=gtfs-stop-37477&micros=gps', mobile }, async ({ page }) => {
+    await withSession({ url: '/?stop=gtfs-stop-37477', mobile }, async ({ page }) => {
       const where = mobile ? 'phone' : 'desktop';
       const rows = page.locator('[data-live-state="live"] [data-realtime]');
       await visible(rows.first(), `live arrivals (${where})`);
@@ -674,7 +671,7 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
       await visible(row.locator('[data-on-map-mark]'), `the 62H row is marked as drawn on the map (${where})`);
       const liveText = await page.locator('[data-live-state="live"]').innerText();
       if (/El mapa dibuja|para verla en el mapa|los calcula el visor/.test(liveText)) fail(`The live block explains itself (${where}): ${liveText}`);
-      await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
+      await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) >= 3, 'GPS mode with the stop vehicles');
       if (mobile) await row.tap();
       else await row.click();
       const tip = page.locator('.leaflet-tooltip.map-tooltip-wrap');
@@ -696,7 +693,7 @@ step('S5c llegada con GPS: tocarla lleva el mapa a esa micro y abre su globo, en
 });
 
 step('S5e ficha del paradero: con la medición del error de la app, los minutos de la app que quedan van corregidos; «sale HH:MM» y los sin GPS, no', () =>
-  withSession({ url: '/?stop=gtfs-stop-49311&micros=gps', appError: 'fixtures' }, async ({ page }) => {
+  withSession({ url: '/?stop=gtfs-stop-49311', appError: 'fixtures' }, async ({ page }) => {
     const rows = page.locator('[data-live-state="live"] [data-realtime]');
     await visible(rows.first(), 'live arrivals');
     // Fixture: la 30Q (PRUE10) anunciada a 4 min, con GPS y sin la velocidad
@@ -725,6 +722,20 @@ step('S5e ficha del paradero: con la medición del error de la app, los minutos 
   }),
 );
 
+/**
+ * La ficha del paradero abre en «GPS en vivo»; el programa va en su pestaña
+ * «Horario». Un paradero sin fuente en vivo (Biotrén, solo 302/304) no tiene
+ * pestañas y lo muestra de entrada.
+ */
+async function showStopSchedule(page: Page): Promise<void> {
+  const tabs = page.locator(DATA.stopView);
+  await visible(tabs.or(page.locator('section[aria-label="Programa por hora"]')).first(), 'stop sheet');
+  if ((await tabs.count()) === 0) return;
+  const tab = tabs.getByRole('tab', { name: UI.modeSchedule, exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await visible(page.locator('section[aria-label="Programa por hora"]'), '«Horario» tab of the stop sheet');
+}
+
 /** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
 async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; text: string }>> {
   return page.locator('section[aria-label="Últimas de hoy"] li').evaluateAll((items) =>
@@ -738,6 +749,7 @@ async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; tex
 
 step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 21:00');
     // En la vista Horario, debajo de «Próximas pasadas» y antes del programa por hora; sin llegadas en vivo.
@@ -774,11 +786,13 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     if (sourced.length > 0) fail(`Rows repeat the source: ${sourced.map((r) => r.text).join(' | ')}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
     if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
   });
   // 07:10: antes de las 20:00 solo las que pasan dentro de 90 min (la 11M a las 08:35), no las de la noche.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T07:10:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 07:10');
     const rows = await lastServiceRows(page);
     const far = rows.filter((row) => row.minutes > 7 * 60 + 10 + 90);
@@ -786,6 +800,7 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
   });
   // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 01:00');
     const text = await section.innerText();
@@ -799,6 +814,7 @@ step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al re
   // A las 21:05 la primera de «Últimas de hoy» pasa antes de las 21:15 (con la
   // red de Transapp, la 70H a las 21:14).
   withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:05:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await showStopSchedule(page);
     await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:05');
     const [first] = await lastServiceRows(page);
     if (!first || first.minutes > 21 * 60 + 15) fail(`Expected a last service by 21:15 at 37477: ${first?.text}`);
@@ -913,6 +929,7 @@ step('P6 seguir un paradero: isla con la próxima micro, reabre la ficha, en pau
 
 step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin contar pasadas', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section, '"Programa por hora" at 37477');
     await gone(section.locator('[role="status"]'), '"Programa por hora" loaded at 37477');
@@ -936,6 +953,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
   });
   // A las 02:30 del martes sigue el lunes, con la hora actual entre las de después de medianoche.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T02:30:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
@@ -943,6 +961,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
   // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas».
   // De dónde sale se dice una vez, en Condiciones de uso: la tira no lleva pie de fuente.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section.locator('ol li').first(), '"Programa por hora" strip at 20101 on Monday');
     const text = (await section.innerText()).replace(/\s+/g, ' ');
@@ -969,6 +988,7 @@ async function row201(page: Page, section: string): Promise<string> {
 step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj; la lista y el GPS, cada uno en su pestaña', async () => {
   // 20150: de lunes a viernes la 201 (con sus buses con acceso universal) va por la lista del operador (sale de Santa Juana 06:30–22:01).
   await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
+    await showStopSchedule(page);
     const strip = page.locator('section[aria-label="Programa por hora"]');
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
@@ -988,6 +1008,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
   });
   // 20116, donde sale la 201 hacia Concepción: la misma pasada se rotula igual en las dos listas.
   await withSession({ url: '/?stop=gtfs-stop-20116', clock: '2026-05-18T21:30:00-04:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const next = await row201(page, 'Próximas pasadas según el horario');
     const last = await row201(page, 'Últimas de hoy');
     if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
@@ -1027,6 +1048,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
       }),
     );
     await goto(page, '/?stop=gtfs-stop-20101');
+    await showStopSchedule(page);
     const next = await row201(page, 'Próximas pasadas según el horario');
     if (!next.includes('sale de Santa Juana 10:40')) fail(`The Horario tab should say the list's 10:40 departure: ${next}`);
     if (await page.getByText('sale 10:45').count()) fail('The Horario tab shows the live 201 leaving 10:45.');
@@ -1039,6 +1061,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
 step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el porqué dicho una vez, y abren su línea', () =>
   // Lientur esq. Barros Arana el 8-12-2026 a mediodía: el aviso del cerro La Virgen saca de ahí 28 líneas.
   withSession({ url: '/?stop=gtfs-stop-39600', clock: '2026-12-08T12:00:00-03:00' }, async ({ page }) => {
+    await showStopSchedule(page);
     const section = page.locator('section[aria-label="Próximas pasadas según el horario"]');
     const group = section.locator('[data-detoured-lines]');
     await visible(group, 'detoured lines at 39600');
@@ -1055,7 +1078,7 @@ step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el por
 );
 
 step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
-  withSession({ url: `/?stop=${lotaOnlyStop}&micros=gps` }, async ({ page, liveStops }) => {
+  withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
     // En GPS lo dice, y sin pestañas: no hay vista en vivo a la que cambiar; debajo, el horario.
     await visible(page.locator('[data-live-state="untracked"]'), `${lotaOnlyStop} (302/304 only) says the source does not follow its lines`);
     if (await page.locator(DATA.stopView).count()) fail('Horario / GPS en vivo tabs on a 302/304-only stop.');
@@ -1112,24 +1135,35 @@ step('S8b con tarjeta gráfica, cobertura y áreas verdes se dibujan dentro del 
   }),
 );
 
-step('S9 micros en Horario: estimadas de mis líneas y de toda la red', () =>
+step('S9 un solo mapa: GPS donde lo hay, estimadas solo donde no; «Toda la red» pide el GPS de todas las líneas', () =>
+  // Fixtures: la 201 trae una micro con GPS; el Biotrén, la 302 y la 304 no
+  // traen GPS en la fuente; la 421 no se pudo consultar (a las 08:30 no tiene
+  // salidas que estimar); la 401 y la 411 responden sin micros (sin medición,
+  // es una pausa: no se inventan).
   withSession({ url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page, vehicleQueries }) => {
-    const group = page.getByRole('radiogroup', { name: UI.microsMode });
-    await visible(group.getByRole('radio', { name: UI.modeSchedule, checked: true }), 'Horario checked by default');
-    const mine = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, 'estimates of my lines');
-    if (mine.gps !== '0') fail(`Horario drew GPS vehicles: ${JSON.stringify(mine)}`);
-    // La línea de estado es la cuenta y nada más: de dónde sale la estimación lo dice Fuentes de datos.
-    const status = page.locator('[data-micros-status][data-state="schedule"]');
-    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'MicrosControl estimate count, alone');
-    await page.getByRole('radio', { name: UI.scopeNetwork }).click();
+    const control = page.getByRole('region', { name: UI.microsMode });
+    await visible(control, '«Ahora en el mapa»');
+    if ((await control.getByRole('radio', { name: new RegExp(`^(${UI.modeSchedule}|${UI.modeGps})$`) }).count()) > 0) {
+      fail('«Ahora en el mapa» still offers Horario / GPS en vivo.');
+    }
+    const mine = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0 && Number(d.estimated) > 0, 'GPS and estimates on one map');
+    const status = control.locator('[data-micros-status][data-state="live"]');
+    await visible(status.filter({ hasText: /\d+ con GPS/ }), 'the GPS count');
+    await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'the estimate count');
+    const asked = new Set(vehicleQueries.flat());
+    for (const pair of ['201AUI:I', '401I:I', '421I:I']) if (!asked.has(pair)) fail(`The map did not ask the GPS of ${pair}: ${[...asked].join(',')}`);
+    // El detalle por línea (abierto en escritorio) dice qué es cada cosa.
+    const row = (code: string) => control.locator(`[data-gps-line="${code}"]`);
+    const rowText = (code: string) => row(code).locator('.truncate');
+    await visible(rowText('L1').filter({ hasText: /^sin GPS · \d+ estimadas?$/ }), 'L1 estimated: no GPS in the source');
+    await visible(rowText('421').filter({ hasText: /^no se pudo consultar/ }), '421: the source failed');
+    if ((await row('401').getAttribute('data-status')) !== 'no-gps') fail(`401 without buses should be «sin GPS ahora», not ${await row('401').getAttribute('data-status')}`);
+    if (/estimad/.test(await row('401').innerText())) fail('401, a usual pause, was filled with estimates.');
+    await control.getByRole('radio', { name: UI.scopeNetwork }).click();
     await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
-    await waitForCanvas(
-      page,
-      (d) => Number(d.estimated) > Number(mine.estimated),
-      `all-network scope adds vehicles (mine ${mine.estimated})`,
-    );
-    await visible(status.filter({ hasText: /^\s*[\d.]+ estimadas?\s*$/ }), 'all-network estimate count, alone');
-    if (vehicleQueries.length > 0) fail('Horario mode queried GPS vehicles.');
+    await waitForCanvas(page, (d) => Number(d.gps) > Number(mine.gps), `all-network scope adds GPS vehicles (mine ${mine.gps})`);
+    const all = new Set(vehicleQueries.flat());
+    if (!all.has('24M:I') || !all.has('24F:R')) fail(`«Toda la red» did not ask the GPS of the 24MF: ${[...all].length} pairs`);
   }),
 );
 
@@ -1182,7 +1216,7 @@ async function railClearOfSheet(page: Page, what: string): Promise<void> {
 
 step('S11 móvil: ficha de paradero, capas y menú de herramientas', () =>
   withSession({ mobile: true, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
-    await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'mobile stop panel');
+    await waitForBody(page, /Llegadas en vivo/, 'mobile stop panel');
     await visible(page.getByRole('button', { name: UI.close }), 'mobile sheet close button');
     await railClearOfSheet(page, 'stop sheet');
     await page.getByRole('button', { name: UI.expandPanel }).click();
@@ -1224,14 +1258,14 @@ step('S12 wiki y enlaces desde el wiki (?focus=)', () =>
   }),
 );
 
-step('S13 GPS en vivo vence con el reloj (modo GPS)', () =>
+step('S13 GPS en vivo vence con el reloj', () =>
   withSession({ playwrightClock: true }, async (session) => {
     const { page } = session;
     // Sin líneas en el mapa: solo las micros del paradero (las de /api/route-vehicles
     // traen la hora del servidor de ejemplo, que no avanza con este reloj).
-    await goto(page, '/?stop=gtfs-stop-37477&micros=gps&lineas=');
+    await goto(page, '/?stop=gtfs-stop-37477&lineas=');
     await visible(page.locator('[data-live-state="live"]'), 'live block before the clock moves', 15_000);
-    await waitForCanvas(page, (d) => d.mode === 'gps' && Number(d.gps) >= 3, 'GPS vehicles before expiry');
+    await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) >= 3, 'GPS vehicles before expiry');
     // Con la fuente caída, pasados 10 min las posiciones vencen: el bloque dice
     // "caída" (nunca "sin micros") y el mapa no dibuja ninguna.
     session.setLiveUp(false);
@@ -1251,7 +1285,7 @@ step('S13b fuente en vivo caída: «Reintentar ahora» consulta sin esperar el m
   withSession({}, async (session) => {
     const { page } = session;
     session.setLiveUp(false);
-    await goto(page, '/?stop=gtfs-stop-37477&micros=gps');
+    await goto(page, '/?stop=gtfs-stop-37477');
     const down = page.locator('[data-live-state="down"]');
     await visible(down, 'live block "down" while the source fails', 15_000);
     const queries = session.liveStops.length;
@@ -1266,7 +1300,7 @@ step('S13b fuente en vivo caída: «Reintentar ahora» consulta sin esperar el m
 step('S13d la consulta falla con el equipo «en línea»: la ficha dice que no se pudo actualizar y de qué hora son los datos', () =>
   withSession({ playwrightClock: true }, async (session) => {
     const { page } = session;
-    await goto(page, '/?stop=gtfs-stop-37477&micros=gps');
+    await goto(page, '/?stop=gtfs-stop-37477');
     const block = page.locator('section[aria-label="Llegadas en vivo"]');
     await visible(page.locator('[data-live-state="live"]'), 'live block before the failure', 15_000);
     if (await block.locator('[data-live-update-failed]').count()) fail('«No se pudo actualizar» shown before any failure.');
@@ -1291,7 +1325,7 @@ step('S13d la consulta falla con el equipo «en línea»: la ficha dice que no s
 step('S13c sin conexión: lo dice, deja de verse en vivo y al volver la señal consulta ya', () =>
   withSession({ playwrightClock: true }, async (session) => {
     const { page } = session;
-    await goto(page, '/?stop=gtfs-stop-37477&micros=gps');
+    await goto(page, '/?stop=gtfs-stop-37477');
     const block = page.locator('section[aria-label="Llegadas en vivo"]');
     await visible(page.locator('[data-live-state="live"]'), 'live block before going offline', 15_000);
     // El equipo pierde la red: la consulta siguiente falla y el navegador avisa «offline».
@@ -1604,23 +1638,25 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la l
     await visible(departuresBoard(page), '201 departures board on a holiday, towards Concepción');
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next holiday departure from Santa Juana');
   });
-  // La del domingo parte a las 06:30 desde Santa Juana: a las 06:20 del festivo no hay ninguna.
-  await withSession({ url: '/?lineas=201', clock: HOLIDAY_0620, playwrightClock: true }, async ({ page }) => {
-    await waitForCanvas(page, (d) => d.mode === 'schedule', '201 schedule mode on a holiday');
+  // Sin GPS (la fuente sin configurar: todo se estima) el mapa estima la 201
+  // con la lista del día. La del domingo parte a las 06:30 desde Santa Juana:
+  // a las 06:20 del festivo no hay ninguna.
+  await withSession({ url: '/?lineas=201', clock: HOLIDAY_0620, playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
+    await waitForCanvas(page, (d) => d.mode === 'on', '201 micros on a holiday');
     await wait(2_000);
     const early = await canvasData(page);
     if (early.estimated !== '0') fail(`201 drew ${early.estimated} estimates at 06:20 on a holiday, before the Sunday list.`);
     await page.clock.fastForward('20:00');
-    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:40 on a holiday');
+    await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.estimated) > 0, '201 estimates at 06:40 on a holiday');
   });
   // Un martes cualquiera a las 06:00 no hay ninguna; a las 06:20 ya salió la primera de la lista.
-  await withSession({ url: '/?lineas=201', clock: TUESDAY_0600, playwrightClock: true }, async ({ page }) => {
-    await waitForCanvas(page, (d) => d.mode === 'schedule', '201 schedule mode on a working Tuesday');
+  await withSession({ url: '/?lineas=201', clock: TUESDAY_0600, playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
+    await waitForCanvas(page, (d) => d.mode === 'on', '201 micros on a working Tuesday');
     await wait(2_000);
     const early = await canvasData(page);
     if (early.estimated !== '0') fail(`201 drew ${early.estimated} estimates at 06:00 on a working Tuesday, before the operator list.`);
     await page.clock.fastForward('20:00');
-    await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, '201 estimates at 06:20 on a working Tuesday');
+    await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.estimated) > 0, '201 estimates at 06:20 on a working Tuesday');
   });
 });
 
@@ -1807,6 +1843,7 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
+    await showStopSchedule(page);
     const rows = surface(page).first().locator('[data-measured-headway="gps"]');
     await visible(rows.first(), 'stop rows with the measured frequency');
     for (const text of await rows.allInnerTexts()) {
@@ -1825,19 +1862,20 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
   });
 });
 
-// En Horario, las micros de un sentido medido salen al intervalo del GPS: la
-// 30Q/E a las 18:00 pasa cada 13–14 min y no cada 5 como en el programa, así
-// que el mapa dibuja menos de la mitad de estimadas. Sin medición, el programa.
-step('S26 micros en Horario con la frecuencia medida: menos de la mitad que con el programa en la 30Q/E', async () => {
+// Las estimadas de un sentido medido salen al intervalo del GPS: la 30Q/E a
+// las 18:00 pasa cada 13–14 min y no cada 5 como en el programa, así que el
+// mapa dibuja menos de la mitad. Sin medición, el programa. Con la fuente del
+// GPS sin configurar, todo se estima.
+step('S26 estimadas con la frecuencia medida: menos de la mitad que con el programa en la 30Q/E', async () => {
   const counts: Record<string, number> = {};
   for (const frequency of ['empty', 'fixtures'] as const) {
-    await withSession({ url: '/?lineas=30QE', clock: MEASURED_CLOCK, frequency }, async ({ page, vehicleQueries }) => {
-      const drawn = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates (${frequency})`);
+    await withSession({ url: '/?lineas=30QE', clock: MEASURED_CLOCK, frequency, vehicles: 'unconfigured' }, async ({ page }) => {
+      const drawn = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.estimated) > 0, `30QE estimates (${frequency})`);
       // La medición llega después del horario: se espera a que la cuenta se asiente.
       await wait(1_500);
-      const settled = await waitForCanvas(page, (d) => d.mode === 'schedule' && Number(d.estimated) > 0, `30QE estimates settled (${frequency})`);
+      const settled = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.estimated) > 0, `30QE estimates settled (${frequency})`);
       counts[frequency] = Number(settled.estimated);
-      if (drawn.gps !== '0' || vehicleQueries.length > 0) fail('Horario drew or queried GPS vehicles.');
+      if (drawn.gps !== '0') fail(`Without GPS the map drew GPS vehicles: ${JSON.stringify(drawn)}`);
     });
   }
   if (!(counts.fixtures > 0 && counts.fixtures * 2 < counts.empty)) {
@@ -1850,6 +1888,7 @@ step('S26 micros en Horario con la frecuencia medida: menos de la mitad que con 
 // con sus vecinos (22E en el 37520) o tienen un solo día quedan del programa.
 step('S27 primera y última pasada medidas en la ficha del paradero', async () => {
   const edges = async (page: Page, region: string) => {
+    await showStopSchedule(page);
     const section = surface(page).first().getByRole('region', { name: region });
     await visible(section, region);
     await wait(1_000);
@@ -2231,6 +2270,7 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
       'the stop says how many micros and days',
     );
     // El Horario no promete una pasada de la 401 ni de la 411: van con las que no pasan, con el porqué una vez.
+    await showStopSchedule(page);
     const group = page.locator('section[aria-label="Próximas pasadas según el horario"] [data-detoured-lines]');
     await visible(group, 'lines that do not pass in the Horario');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
@@ -2325,7 +2365,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     const chip = page.locator('[data-service-notice-chip]').filter({ hasText: 'Sin GPS en la mayoría de las líneas' });
     await visible(chip, 'notices chip with the source without GPS');
     await chip.click();
-    await visible(page.locator(DATA.gpsOutage).filter({ hasText: /Sin GPS en la mayoría de las líneas\. En el mapa faltan micros y las llegadas van estimadas\./ }), 'outage note');
+    await visible(page.locator(DATA.gpsOutage).filter({ hasText: /Sin GPS en la mayoría de las líneas\. El mapa estima las micros y las llegadas van estimadas\./ }), 'outage note');
   });
   // Sin evaluación reciente, nada.
   await withSession({ url: '/?route=11EQ' }, async ({ page }) => {
@@ -2637,7 +2677,7 @@ step('S23 insignia «como en la micro»: cada nombre en sus renglones y del mism
   if (LIVERIES.length < 30) fail(`Expected every line name, got ${LIVERIES.length}.`);
   for (const mobile of [false, true]) {
     // «Recorridos que pasan» va con las llegadas en vivo (en Horario, las líneas están en la lista de pasadas).
-    await withSession({ mobile, url: '/?stop=gtfs-stop-37477&micros=gps' }, async ({ page }) => {
+    await withSession({ mobile, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
       const where = `"Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`;
       const badges = page.locator('section[aria-label="Recorridos que pasan"] [data-livery]');
       const named = badges.filter({ has: page.locator('[data-line-name]') }).first();
@@ -3909,16 +3949,16 @@ for (const [label, options] of [
   ['1280x720', { viewport: { width: 1280, height: 720 } }],
   ['iPhone 13', { mobile: true }],
 ] as const) {
-  step(`G1 "Micros en el mapa" visible (${label})`, () =>
+  step(`G1 «Ahora en el mapa» visible (${label})`, () =>
     withSession({ ...options, url: '/' }, async ({ page }) => {
-      const group = page.getByRole('radiogroup', { name: UI.microsMode });
-      await visible(group, 'Micros en el mapa radiogroup');
-      const inCapas = await page.locator('[role="dialog"][aria-label="Capas del mapa"] [role="radiogroup"]').count();
-      if (inCapas > 0) fail('The micros switch is inside Capas.');
-      const box = await group.boundingBox();
+      const bar = page.getByRole('region', { name: UI.microsMode });
+      await visible(bar, '«Ahora en el mapa»');
+      const inCapas = await page.locator(`[role="dialog"][aria-label="Capas del mapa"] ${DATA.microsControl}`).count();
+      if (inCapas > 0) fail('The micros bar is inside Capas.');
+      const box = await bar.boundingBox();
       const viewport = page.viewportSize();
       if (!box || !viewport || box.x < 0 || box.y < 0 || box.x + box.width > viewport.width) {
-        fail(`Micros switch is off screen: ${JSON.stringify(box)}`);
+        fail(`Micros bar is off screen: ${JSON.stringify(box)}`);
       }
     }),
   );
@@ -3941,23 +3981,44 @@ step('G14 leyenda con muchas líneas a 1280×720: la micro estimada se ve sin de
   }),
 );
 
-step('G13 móvil: "Micros en el mapa" plegado en una fila, con la cuenta a la vista', () =>
+/** Alto de «Ahora en el mapa» sin la fila de avisos (que antes era un chip aparte y solo está si rige alguno). */
+async function microsBarHeight(page: Page): Promise<number> {
+  return page.locator(DATA.microsControl).evaluate((el) => {
+    const notice = el.querySelector('[data-service-notice-chip]');
+    return el.getBoundingClientRect().height - (notice?.getBoundingClientRect().height ?? 0);
+  });
+}
+
+/** Algún renglón de las cifras de la barra no cabe entero. */
+async function countsCut(page: Page): Promise<string | null> {
+  return page
+    .locator(DATA.microsControl)
+    .locator('[data-micros-status]')
+    .first()
+    .evaluate((el) => {
+      const cut = [el, ...el.children].find((line) => line.scrollWidth > line.clientWidth + 1);
+      return cut ? (cut.textContent ?? '') : null;
+    });
+}
+
+step('G13 móvil: «Ahora en el mapa» en una fila, con las cifras a la vista', () =>
   withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
-    await visible(control, '"Micros en el mapa"');
-    const box = await control.boundingBox();
-    if (!box || box.height > 52) fail(`Collapsed micros control is ${box?.height} px tall (max 52).`);
-    // La cuenta de la elegida, siempre a la vista y sin cortar a 390 px.
-    const meta = control.locator('[data-micros-meta]');
-    await visible(meta.filter({ hasText: /\d+ estimadas?|cargando|sin horario/ }), 'micros meta of the chosen option');
-    const cut = await meta.evaluate((el) => el.scrollWidth > el.clientWidth);
-    if (cut) fail(`Micros meta is cut: ${await meta.textContent()}`);
-    // El estado completo y el alcance, tras "Estado de las micros".
+    await visible(control, '«Ahora en el mapa»');
+    if ((await control.getAttribute('aria-label')) !== UI.microsMode) fail(`The micros bar is not named «${UI.microsMode}».`);
+    // Las dos cifras, cada una con la forma que tiene en el mapa, sin cortar a 390 px.
+    const status = control.locator('[data-micros-status]');
+    await visible(status.filter({ hasText: /\d+ con GPS/ }).filter({ hasText: /\d+ estimadas?/ }), 'GPS and estimate counts, collapsed');
+    const height = await microsBarHeight(page);
+    if (height > 52) fail(`Collapsed micros bar is ${height} px tall (max 52).`);
+    const cut = await countsCut(page);
+    if (cut) fail(`The counts are cut: ${cut}`);
+    // El alcance y el detalle, tras "Estado de las micros".
     const allNetwork = page.getByRole('radio', { name: UI.scopeNetwork });
-    if (await allNetwork.isVisible()) fail('"Toda la red" is visible with the micros control collapsed.');
-    const status = control.getByRole('button', { name: UI.microsStatus });
-    await status.click();
-    if ((await status.getAttribute('aria-expanded')) !== 'true') fail('"Estado de las micros" did not expand.');
+    if (await allNetwork.isVisible()) fail('"Toda la red" is visible with the micros bar collapsed.');
+    const toggle = control.getByRole('button', { name: UI.microsStatus });
+    await toggle.click();
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') fail('"Estado de las micros" did not expand.');
     await visible(allNetwork, '"Toda la red" after opening "Estado de las micros"');
   }),
 );
@@ -3966,28 +4027,20 @@ for (const [label, viewport] of [
   ['390', undefined],
   ['360×740', { width: 360, height: 740 }],
 ] as const) {
-  step(`G13 móvil (${label}): en GPS la cuenta plegada no se corta y avisa del dato viejo`, () =>
-    withSession({ mobile: true, viewport, url: '/?micros=gps&lineas=24MF,401,421,L1,302' }, async ({ page }) => {
-      await waitForCanvas(page, (d) => d.mode === 'gps' && d.stale === '1', 'one stale GPS vehicle');
+  step(`G13 móvil (${label}): la barra plegada no se corta y avisa del dato viejo`, () =>
+    withSession({ mobile: true, viewport, url: '/?lineas=24MF,401,421,L1,302' }, async ({ page }) => {
+      await waitForCanvas(page, (d) => d.mode === 'on' && d.stale === '1', 'one stale GPS vehicle');
       const control = page.locator(DATA.microsControl);
-      const box = await control.boundingBox();
-      if (!box || box.height > 52) fail(`Collapsed micros control is ${box?.height} px tall (max 52).`);
-      const meta = control.locator('[data-micros-meta]');
-      await visible(meta.filter({ hasText: /\d+ GPS/ }), 'GPS meta of the chosen option');
-      const cut = await meta.evaluate((el) => {
-        const text = el.querySelector('.truncate') ?? el;
-        return text.scrollWidth > text.clientWidth || el.scrollWidth > el.clientWidth;
-      });
-      if (cut) fail(`GPS meta is cut: ${await meta.textContent()}`);
-      // El dato viejo se ve sin el detalle: un ícono, y su texto para lectores de pantalla.
-      if ((await meta.getAttribute('data-stale')) !== 'true' || (await meta.locator('svg').count()) === 0) {
-        fail('The collapsed GPS meta does not flag the stale vehicle.');
-      }
-      const description = await page.getByRole('radio', { name: UI.modeGps }).evaluate((radio) => {
-        const id = radio.getAttribute('aria-describedby');
-        return id ? document.getElementById(id)?.textContent ?? '' : '';
-      });
-      if (!/1 con dato viejo/.test(description)) fail(`GPS radio description lacks the stale count: "${description}"`);
+      const height = await microsBarHeight(page);
+      if (height > 52) fail(`Collapsed micros bar is ${height} px tall (max 52).`);
+      const status = control.locator('[data-micros-status]');
+      await visible(status.filter({ hasText: /5 con GPS/ }), 'GPS count');
+      const cut = await countsCut(page);
+      if (cut) fail(`The counts are cut: ${cut}`);
+      // El dato viejo se ve sin abrir la barra: un ícono con su nombre para lectores de pantalla.
+      await visible(status.getByLabel('Con dato viejo'), 'stale flag next to the GPS count');
+      await control.getByRole('button', { name: UI.microsStatus }).click();
+      await visible(control.locator('[data-micros-notes]').filter({ hasText: '1 con dato viejo' }), 'stale count once the bar is open');
     }),
   );
 }
@@ -3998,7 +4051,7 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
     page.evaluate(() => {
       const map = document.querySelector('.leaflet-container')!.getBoundingClientRect();
       const selector =
-        'section[aria-label="Micros en el mapa"], section[aria-label="Leyenda del mapa"], [data-map-rail] button, .leaflet-control-zoom a, .leaflet-control-attribution';
+        'section[aria-label="Ahora en el mapa"], section[aria-label="Leyenda del mapa"], [data-map-rail] button, .leaflet-control-zoom a, .leaflet-control-attribution';
       let area = 0;
       for (const el of document.querySelectorAll(selector)) {
         const r = el.getBoundingClientRect();
@@ -4010,10 +4063,10 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
     });
   for (const [url, max, label] of [
     ['/', 12, 'inicio'],
-    // En GPS "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %).
+    // Con líneas, "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %).
     // +0,5: la atribución del mapa base vectorial (OpenFreeMap © OpenMapTiles © OSM)
     // es ~30 px más ancha que la de Esri, y es obligatoria.
-    ['/?lineas=24MF,24TR,30QE,201-AU&micros=gps', 15.5, 'GPS'],
+    ['/?lineas=24MF,24TR,30QE,201-AU', 15.5, 'con líneas'],
   ] as const) {
     await withSession({ viewport: { width: 1440, height: 900 }, url }, async ({ page }) => {
       const legend = page.getByRole('region', { name: UI.legendRegion });
@@ -4037,32 +4090,32 @@ for (const [label, options, mobile] of [
   ['1440×900', { viewport: { width: 1440, height: 900 } }, false],
   ['390×664', { mobile: true, viewport: { width: 390, height: 664 } }, true],
 ] as const) {
-  step(`G16 Horario (${label}): «Toda la red» no mueve el selector del alcance`, () =>
+  step(`G16 (${label}): «Toda la red» no mueve el selector del alcance`, () =>
     withSession({ ...options, url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
       const control = page.locator(DATA.microsControl);
-      await visible(control, '"Micros en el mapa"');
+      await visible(control, '«Ahora en el mapa»');
       if (mobile) await control.getByRole('button', { name: UI.microsStatus }).click();
       const scope = page.getByRole('radiogroup', { name: UI.microsScope });
       await visible(scope, 'scope radiogroup');
-      const count = control.locator('[data-micros-status][data-state="schedule"]');
-      await visible(count.filter({ hasText: /\d estimadas?/ }), 'estimate count with Mis líneas');
-      const estimates = async () => Number((await count.innerText()).replace(/\D/g, ''));
-      // La cuenta cambia con el alcance (lunes 08:30: toda la red pone varias veces las de mis líneas).
+      const count = control.locator('[data-micros-status][data-state="live"]');
+      await visible(count.filter({ hasText: /\d con GPS/ }), 'GPS count with Mis líneas');
+      const gps = async () => Number((/([\d.]+) con GPS/.exec(await count.innerText())?.[1] ?? '0').replace(/\./g, ''));
+      // La cuenta cambia con el alcance (fixtures: toda la red suma las 5 de la 24MF).
       const until = async (test: (n: number) => boolean, label: string) => {
         const deadline = Date.now() + 10_000;
-        while (!test(await estimates())) {
+        while (!test(await gps())) {
           if (Date.now() > deadline) fail(`Timed out waiting for ${label}: "${await count.innerText()}".`);
           await wait(100);
         }
       };
-      const mine = await estimates();
+      const mine = await gps();
       const top = () => scope.evaluate((el) => el.getBoundingClientRect().top);
       const before = await top();
       await scope.getByRole('radio', { name: UI.scopeNetwork }).click();
-      await until((n) => n > mine * 2, 'the estimate count of Toda la red');
+      await until((n) => n > mine, 'the GPS count of Toda la red');
       const all = await top();
       await scope.getByRole('radio', { name: UI.scopeMine }).click();
-      await until((n) => n < mine * 2, 'the estimate count back with Mis líneas');
+      await until((n) => n === mine, 'the GPS count back with Mis líneas');
       const back = await top();
       if (all !== before || back !== before) {
         fail(`The scope selector moved: top ${before} → ${all} (Toda la red) → ${back} (Mis líneas).`);
@@ -4071,74 +4124,86 @@ for (const [label, options, mobile] of [
   );
 }
 
-step('G2 modo GPS en la URL, con replace', () =>
-  withSession({ url: '/' }, async ({ page }) => {
+step('G2 ocultar las micros va en la URL, con replace', () =>
+  withSession({ url: '/?lineas=24MF' }, async ({ page }) => {
+    const control = page.locator(DATA.microsControl);
+    const hide = control.getByRole('button', { name: UI.hideMicros });
+    await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0, 'GPS vehicles before hiding');
     const before = await page.evaluate(() => history.length);
-    await page.getByRole('radio', { name: UI.modeGps }).click();
-    await waitForUrl(page, (u) => param(u, 'micros') === 'gps', 'Expected micros=gps');
-    const after = await page.evaluate(() => history.length);
-    if (after !== before) fail(`Switching micros pushed a history entry (${before} → ${after}).`);
-    await page.reload({ waitUntil: 'load' });
-    await visible(page.getByRole('radio', { name: UI.modeGps, checked: true }), '?micros=gps restores GPS mode');
-    await page.getByRole('button', { name: UI.hideMicros }).click();
+    await hide.click();
     await waitForUrl(page, (u) => param(u, 'micros') === 'off', 'Expected micros=off');
+    const after = await page.evaluate(() => history.length);
+    if (after !== before) fail(`Hiding micros pushed a history entry (${before} → ${after}).`);
     await waitForCanvas(page, (d) => d.mode === 'off' || (d.gps === '0' && d.estimated === '0'), 'no vehicles with micros off');
+    await visible(control.locator('[data-micros-status][data-state="off"]'), '«Micros ocultas»');
+    await page.reload({ waitUntil: 'load' });
+    await visible(control.getByRole('button', { name: UI.hideMicros, pressed: true }), '?micros=off keeps them hidden');
+    await control.getByRole('button', { name: UI.hideMicros }).click();
+    await waitForUrl(page, (u) => param(u, 'micros') == null, 'Expected no micros= once shown again');
+    await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0, 'GPS vehicles back');
   }),
 );
 
-step('G3 modo GPS con datos: conteos y estado por línea', () =>
-  withSession({ url: '/?micros=gps&lineas=24MF,401,421,L1,302' }, async ({ page }) => {
+step('G3 un solo mapa con datos: conteos, estimadas solo donde no hay GPS y estado por línea', () =>
+  withSession({ url: '/?lineas=24MF,401,421,L1,302' }, async ({ page }) => {
     // 24F:R: 2 al día + 1 vieja (4 min) + 1 vencida (7 min, fuera); 24M:I: 2 al día.
-    const data = await waitForCanvas(page, (d) => d.mode === 'gps' && d.gps === '5', 'GPS vehicles of 24MF');
-    if (data.estimated !== '0') fail(`GPS mode drew estimates: ${JSON.stringify(data)}`);
+    // El Biotrén y la 302 no traen GPS: van estimadas; la 401 responde sin
+    // micros (una pausa): ninguna inventada.
+    const data = await waitForCanvas(page, (d) => d.mode === 'on' && d.gps === '5' && Number(d.estimated) > 0, 'GPS vehicles of 24MF and estimates');
     if (data.stale !== '1') fail(`Expected 1 stale GPS vehicle, got ${JSON.stringify(data)}`);
     // Con las velocidades de ejemplo avanzan desde su último GPS las que van por su trazado
     // (PRUE52, PRUE53 y PRUE55); PRUE51 y PRUE56 reportan lejos de él y quedan donde reportaron.
     await waitForCanvas(page, (d) => d.ahead === '3', 'three GPS vehicles drawn ahead with a trail');
-    await visible(
-      page.getByRole('region', { name: UI.legendRegion }).locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }),
-      'legend explains the dotted trail',
-    );
+    const legend = page.getByRole('region', { name: UI.legendRegion });
+    await visible(legend.locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }), 'legend explains the dotted trail');
+    for (const symbol of ['gps', 'estimate']) await visible(legend.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
     await openGpsDetail(page);
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [
-      ['401', 'no-gps', /sin GPS ahora/],
+      ['24MF', 'live', /^5 con GPS$/],
+      ['401', 'no-gps', /^sin GPS ahora$/],
       // «sin GPS» a secas: no tiene y no es cosa de ahora.
-      ['L1', 'untracked', /sin GPS\s*$/],
-      ['302', 'untracked', /sin GPS\s*$/],
-      ['421', 'unavailable', /no se pudo consultar/],
+      ['L1', 'untracked', /^sin GPS · \d+ estimadas?$/],
+      ['302', 'untracked', /^sin GPS · \d+ estimadas?$/],
+      // A las 08:30 la 421 no tiene salidas que estimar (con la fuente sin configurar, G4, la 401 y la 411 sí).
+      ['421', 'unavailable', /^no se pudo consultar$/],
     ] as const) {
       await visible(
-        status.locator(`[data-gps-line="${line}"][data-status="${state}"]`).filter({ hasText: text }),
+        status.locator(`[data-gps-line="${line}"][data-status="${state}"] .truncate`).filter({ hasText: text }),
         `GPS row ${line} ${state}`,
       );
     }
   }),
 );
 
-step('G4 modo GPS vacío y sin configurar, y sin velocidades', async () => {
-  // El visor abre sin líneas: el estado vacío del GPS es el de unas líneas elegidas.
-  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'empty' }, async ({ page }) => {
-    await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty GPS state');
-    await visible(page.getByRole('button', { name: 'Cambiar a Horario' }), '"Cambiar a Horario"');
-    const data = await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
-    if (data.gps !== '0' || data.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(data)}`);
+step('G4 sin micros con GPS, sin configurar y sin velocidades', async () => {
+  // Las líneas responden sin micros: sin medición es una pausa y nada se inventa.
+  await withSession({ url: '/?lineas=401,421', vehicles: 'empty' }, async ({ page }) => {
+    await visible(page.locator(DATA.microsControl).locator('[data-micros-status][data-state="empty"]').filter({ hasText: 'Ninguna micro con GPS ahora' }), 'empty GPS state');
+    const data = await waitForCanvas(page, (d) => d.mode === 'on', 'micros canvas');
+    await wait(1_000);
+    const after = await canvasData(page);
+    if (data.gps !== '0' || after.gps !== '0' || after.estimated !== '0') fail(`Expected no vehicles, got ${JSON.stringify(after)}`);
   });
-  await withSession({ url: '/?micros=gps&lineas=401,421,L1,302', vehicles: 'unconfigured' }, async ({ page }) => {
-    await waitForBody(page, /GPS en vivo no disponible/, 'unconfigured GPS state');
+  // Sin la fuente del GPS, todo se estima y la barra lo dice.
+  await withSession({ url: '/?lineas=401,411', vehicles: 'unconfigured' }, async ({ page }) => {
+    const status = page.locator(DATA.microsControl).locator('[data-micros-status][data-state="down"]');
+    await visible(status.filter({ hasText: 'Sin GPS ahora' }).filter({ hasText: /\d+ estimadas?/ }), 'unconfigured GPS state with estimates');
+    const data = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.estimated) > 0, 'estimates without the GPS source');
+    if (data.gps !== '0') fail(`Without the GPS source the map drew GPS vehicles: ${JSON.stringify(data)}`);
   });
   // Sin velocidades medidas, las micros con GPS se dibujan donde reportaron, sin estela.
-  await withSession({ url: '/?micros=gps&lineas=24MF', speeds: 'unconfigured' }, async ({ page }) => {
-    const data = await waitForCanvas(page, (d) => d.mode === 'gps' && d.gps === '5', 'GPS vehicles without speeds');
+  await withSession({ url: '/?lineas=24MF', speeds: 'unconfigured' }, async ({ page }) => {
+    const data = await waitForCanvas(page, (d) => d.mode === 'on' && d.gps === '5', 'GPS vehicles without speeds');
     await wait(1_000);
     const after = await canvasData(page);
     if (data.ahead !== '0' || after.ahead !== '0') fail(`GPS vehicles moved without speeds: ${JSON.stringify(after)}`);
   });
 });
 
-step('G5 treinta líneas en GPS: se consultan todas, en llamadas de a lo más 45 sentidos', () =>
-  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
-    await waitForCanvas(page, (d) => d.mode === 'gps', 'GPS canvas');
+step('G5 treinta líneas: se consultan todas, en llamadas de a lo más 45 sentidos', () =>
+  withSession({ url: `/?lineas=${THIRTY_LINES.join(',')}` }, async ({ page, vehicleQueries }) => {
+    await waitForCanvas(page, (d) => d.mode === 'on', 'micros canvas');
     const deadline = Date.now() + 10_000;
     while (new Set(vehicleQueries.flat()).size < 60 && Date.now() < deadline) await wait(200);
     const asked = new Set(vehicleQueries.flat());
@@ -4152,19 +4217,19 @@ step('G5 treinta líneas en GPS: se consultan todas, en llamadas de a lo más 45
   }),
 );
 
-step('G5b treinta líneas sin micros: el estado dice que ninguna transmite, sin líneas sin consultar', () =>
-  withSession({ url: `/?micros=gps&lineas=${THIRTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
-    await waitForBody(page, /Ninguna de tus líneas transmite GPS ahora/, 'empty state');
+step('G5b treinta líneas sin micros: la barra dice que ninguna trae GPS, sin líneas sin consultar', () =>
+  withSession({ url: `/?lineas=${THIRTY_LINES.join(',')}`, vehicles: 'empty' }, async ({ page }) => {
+    await visible(page.locator(DATA.microsControl).locator('[data-micros-status]').filter({ hasText: 'Ninguna micro con GPS ahora' }), 'empty state');
     if ((await page.getByText(/sin consultar|tope de \d+ sentidos/).count()) > 0) fail('A line is still left out by a cap.');
   }),
 );
 
 step('G4b móvil con una ficha abierta: el GPS que falta se dice igual', async () => {
-  await withSession({ mobile: true, url: '/?micros=gps&route=401' }, async ({ page }) => {
-    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: '401: sin GPS ahora' }), 'compact 401 notice');
+  await withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
+    await visible(page.locator('[data-micros-status][data-state="compact"]').filter({ hasText: '401: sin GPS ahora' }), 'compact 401 notice');
   });
-  await withSession({ mobile: true, url: '/?micros=gps&route=24MF', vehicles: 'unconfigured' }, async ({ page }) => {
-    await visible(page.locator('[data-state="gps-compact"]').filter({ hasText: 'GPS en vivo no disponible' }), 'compact unconfigured notice');
+  await withSession({ mobile: true, url: '/?route=24MF', vehicles: 'unconfigured' }, async ({ page }) => {
+    await visible(page.locator('[data-micros-status][data-state="compact"]').filter({ hasText: 'Sin GPS ahora · micros estimadas' }), 'compact notice without the GPS source');
   });
 });
 
@@ -4257,32 +4322,38 @@ step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
   }),
 );
 
+/** La cifra de estimadas de la barra «Ahora en el mapa» («12 estimadas»). */
+async function estimateCount(page: Page, label: string): Promise<number> {
+  const text = (await page.locator(DATA.microsControl).locator('[data-micros-status]').first().innerText()).replace(/\s+/g, ' ');
+  const match = /([\d.]+) estimadas?/.exec(text);
+  if (!match) fail(`No estimate count in the micros bar (${label}): "${text}"`);
+  return Number(match[1].replace(/\./g, ''));
+}
+
+// G17 y G18 cuentan estimadas: con la fuente del GPS sin configurar, todo se
+// estima (como el Horario de antes).
 step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Toda la red» no esconde ninguna (móvil)', () =>
-  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}`, geolocation: PLAZA, playwrightClock: true }, async ({ page }) => {
+  withSession({ mobile: true, url: `/?${BIOTREN_AND_INTERURBANS}`, geolocation: PLAZA, playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
     const control = page.locator(DATA.microsControl);
-    const meta = control.locator('[data-micros-meta]');
-    await visible(meta.filter({ hasText: /\d+ estimadas?/ }), 'schedule meta');
+    await visible(control.locator('[data-micros-status]').filter({ hasText: /\d+ estimadas?/ }), 'estimate count');
     // Reloj detenido y un tic a mano: las dos cifras son del mismo instante del programa.
     await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
     await page.clock.runFor(1000);
     await wait(500);
-    const before = (await meta.textContent())?.trim() ?? '';
+    const before = await estimateCount(page, 'before «Cerca de ti»');
     await control.getByRole('button', { name: UI.microsStatus }).click();
     await page.getByRole('button', { name: UI.myLocation }).click();
     await visible(page.locator(DATA.nearbyCard), '"Cerca de ti" card');
     await wait(500);
-    const after = (await meta.textContent())?.trim() ?? '';
-    if (after !== before) fail(`"Mis líneas" changed from "${before}" to "${after}" with "Cerca de ti" on.`);
-    const status = (await control.locator('[data-micros-status][data-state="schedule"]').innerText()).replace(/\s+/g, ' ').trim();
-    if (status !== before) fail(`The status line "${status}" is not the count "${before}".`);
+    const after = await estimateCount(page, 'with «Cerca de ti»');
+    if (after !== before) fail(`"Mis líneas" changed from ${before} to ${after} estimates with "Cerca de ti" on.`);
     // Que la prueba no pase en vacío: los recorridos urbanos que pasan por la Plaza también se
     // simulan y, si no vienen, no se dibujan (el canvas publica al dibujar, con el reloj andando).
-    const shown = Number(before.replace(/\D/g, ''));
     await page.clock.resume();
     await waitForCanvas(
       page,
-      (d) => Number(d.vehicles) >= 2 * shown && Number(d.hidden) > 0,
-      `nearby routes simulated beyond the ${shown} of "Mis líneas", the ones not coming hidden`,
+      (d) => Number(d.vehicles) >= 2 * before && Number(d.hidden) > 0,
+      `nearby routes simulated beyond the ${before} of "Mis líneas", the ones not coming hidden`,
     );
     // En «Toda la red» todos los recorridos están en el mapa: ninguna se esconde por no venir.
     await control.getByRole('radio', { name: UI.scopeNetwork }).click();
@@ -4292,17 +4363,14 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
 );
 
 step('G18 con un sentido elegido, la cifra no cuenta las del otro sentido, que el mapa no dibuja', () =>
-  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true }, async ({ page }) => {
-    const status = page.locator('[data-micros-control] [data-micros-status][data-state="schedule"]');
-    await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'schedule status');
+  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
+    const status = page.locator(DATA.microsControl).locator('[data-micros-status]');
+    await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'estimate count');
     await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
     await page.clock.runFor(1000);
     const count = async (label: string) => {
       await wait(500);
-      const text = (await status.innerText()).replace(/\s+/g, ' ');
-      const match = /^(\d+) estimadas?/.exec(text);
-      if (!match) fail(`No count in the status line (${label}): "${text}"`);
-      return Number(match[1]);
+      return estimateCount(page, label);
     };
     const both = await count('Ambos');
     const sentido = page.getByRole('group', { name: UI.direction });
@@ -4717,15 +4785,10 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     }
     if (tab.background !== selected.background) fail(`Dark active tab ${tab.background} differs from the chosen segment ${selected.background}.`);
 
-    // Fuera de la ficha: el alcance del Horario y los filtros de la barra lateral.
+    // Fuera de la ficha: el alcance de «Ahora en el mapa» y los filtros de la barra lateral.
     await goto(page, '/');
-    const meta = page.locator('[data-micros-meta]');
-    await visible(meta, 'micros meta in dark');
-    const chosen = page.getByRole('radio', { name: UI.modeSchedule });
-    const metaContrast = contrast((await computed(meta)).color, (await computed(chosen)).background);
-    if (metaContrast < 4.5) fail(`Micros meta on the chosen option is ${metaContrast.toFixed(2)}:1 in dark (min 4.5).`);
     await page.getByRole('button', { name: UI.microsStatus }).tap();
-    await visible(page.getByRole('radiogroup', { name: UI.microsScope }), '"Qué micros estimar"');
+    await visible(page.getByRole('radiogroup', { name: UI.microsScope }), `"${UI.microsScope}"`);
     short.push(...(await shortControls(page)));
     await page.getByRole('button', { name: UI.sidebarToggle }).tap();
     await visible(page.getByRole('group', { name: 'Filtrar la lista' }), 'sidebar filters');
@@ -4929,7 +4992,7 @@ step('T2 escala de letras: títulos de sección de 15 px, filas de 13, insignia 
     });
     if (asideStyle !== '12px tabular-nums') fail(`Section label aside is "${asideStyle}" (expected 12px tabular-nums).`);
   });
-  await withSession({ url: '/?lineas=24MF,401,421,L1,302&micros=gps&recarga=1' }, async ({ page }) => {
+  await withSession({ url: '/?lineas=24MF,401,421,L1,302&recarga=1' }, async ({ page }) => {
     const badge = page.locator('[data-gps-line]').first().locator(':scope > :first-child');
     await visible(badge, 'small route badge in the GPS detail');
     // La misma letra que la grande (Roboto Condensed 700), más chica: 13 px y al menos 2,5 rem.

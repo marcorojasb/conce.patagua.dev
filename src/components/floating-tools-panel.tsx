@@ -35,7 +35,6 @@ export function FloatingToolsPanel({
   onSelectRoute,
   visibleRouteIds,
   theme,
-  micros,
   scope,
   layers,
   onShowRecharge,
@@ -86,7 +85,6 @@ export function FloatingToolsPanel({
           <WallpaperTool
             visibleRouteIds={visibleRouteIds}
             theme={theme}
-            micros={micros}
             scope={scope}
             layers={layers}
             plannerMidpoint={planner.midpoint}
