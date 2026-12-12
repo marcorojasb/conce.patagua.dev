@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GTFS_STOPS, RETIRED_STOP_IDS, STOP_NAME_BY_ID } from '@/data/gtfs-stops';
 import { GTFS_STOPS as SOURCE_STOPS } from '@/data/gtfs-stops.generated';
-import { tidyStopName } from '@/lib/stop-name';
+import { stopCorner, tidyStopName } from '@/lib/stop-name';
 
 describe('tidyStopName', () => {
   it('pasa a mayúscula inicial los nombres que vienen enteros en mayúsculas', () => {
@@ -98,5 +98,23 @@ describe('paraderos de la interfaz', () => {
     for (const [id, name] of Object.entries(STOP_NAME_BY_ID)) expect(byId.get(id)).toBe(name);
     for (const id of RETIRED_STOP_IDS) expect(byId.has(id)).toBe(false);
     expect(GTFS_STOPS.some((stop) => /ficticia/i.test(stop.name ?? ''))).toBe(false);
+  });
+});
+
+describe('stopCorner', () => {
+  it('las dos calles de un paradero de esquina, sin el lado entre paréntesis', () => {
+    expect(stopCorner('Paicaví esq. Paredes')).toEqual({ street: 'Paicaví', cross: 'Paredes' });
+    expect(stopCorner('Av. Chacabuco esq. Ongolmo (N)')).toEqual({ street: 'Av. Chacabuco', cross: 'Ongolmo' });
+    expect(stopCorner('21 de Mayo esq. Argomedo Oriente')).toEqual({ street: '21 de Mayo', cross: 'Argomedo Oriente' });
+  });
+
+  it('un nombre que no es de esquina, null', () => {
+    expect(stopCorner('Tucapel - O’Higgins')).toBeNull();
+    expect(stopCorner('Benjamin Subercaseaux 472')).toBeNull();
+  });
+
+  it('los nombres arreglados de la fuente dicen la esquina con «esq.»', () => {
+    const corners = GTFS_STOPS.filter((stop) => stop.name && stopCorner(stop.name));
+    expect(corners.length).toBeGreaterThan(1000);
   });
 });

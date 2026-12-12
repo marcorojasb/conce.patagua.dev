@@ -1,8 +1,10 @@
 // Tercera parte del manual de normas gráficas: las piezas para compartir en
-// redes (una por línea, una por paradero y el aviso). Las muestras se dibujan con el mismo
-// código que las arma (src/brand/share-card.ts), con datos de ejemplo: sin
-// datos GTFS. El mapa de la pieza de línea usa la geografía de OpenStreetMap
-// de las piezas reales (src/data/share-geography.generated.ts).
+// redes (una por línea, una por paradero, el aviso y las del GPS: desvío y
+// taco). Las muestras se dibujan con el mismo código que las arma
+// (src/brand/share-card.ts), con datos de ejemplo: sin datos GTFS. El mapa de
+// la pieza de línea usa la geografía de OpenStreetMap de las piezas reales
+// (src/data/share-geography.generated.ts); el de calles del desvío y el taco
+// va sin su mapa base, que dibuja MapLibre fuera del navegador (scripts/rrss).
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
@@ -18,11 +20,13 @@ import {
   SHARE_MIN_TEXT,
   SHARE_WIDTH,
   shareCardAlt,
+  type DetourShareCard,
   type LineShareCard,
   type NoticeShareCard,
   type ShareCard,
   type ShareFormat,
   type StopShareCard,
+  type TacoShareCard,
 } from '@/brand/share-card';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
@@ -87,6 +91,80 @@ const EXAMPLE_STOP: StopShareCard = {
   ],
   link: 'conce.patagua.dev/wiki/sistema-grafico-piezas',
   source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
+};
+
+// Desvío inventado, dibujado sobre la tierra lisa: dejan la avenida, van por otra calle y vuelven.
+const EXAMPLE_DETOUR: DetourShareCard = {
+  kind: 'desvio',
+  date: '12 dic 2026',
+  lines: [
+    { code: 'EJ1', color: '#6d28d9' },
+    { code: 'EJ3', color: '#0f766e' },
+  ],
+  title: 'No pasan por 3 paraderos de Avenida de ejemplo',
+  when: 'Desde las 07:06',
+  body: ['Van por Calle de ejemplo.', 'Dejan el recorrido después de Avenida de ejemplo esq. Calle Uno y lo retoman en Avenida de ejemplo esq. Calle Cuatro.'],
+  drawing: {
+    route: [
+      [
+        [-36.8262, -73.0558],
+        [-36.8275, -73.052],
+      ],
+      [
+        [-36.8305, -73.043],
+        [-36.8316, -73.0398],
+      ],
+    ],
+    skipped: [
+      [
+        [-36.8275, -73.052],
+        [-36.8305, -73.043],
+      ],
+    ],
+    streets: [
+      [
+        [-36.8275, -73.052],
+        [-36.8258, -73.0474],
+        [-36.8288, -73.0425],
+        [-36.8305, -73.043],
+      ],
+    ],
+    stops: [
+      [-36.8282, -73.0499],
+      [-36.829, -73.0475],
+      [-36.8298, -73.0452],
+    ],
+    ends: [
+      [-36.8275, -73.052],
+      [-36.8305, -73.043],
+    ],
+  },
+  link: 'conce.patagua.dev',
+  source: 'datos de ejemplo',
+};
+
+// Taco inventado: un trecho recto con sus cuatro paraderos.
+const EXAMPLE_TACO_STOPS = [
+  [-36.8088, -73.0514],
+  [-36.8111, -73.05],
+  [-36.8133, -73.0486],
+  [-36.8156, -73.0471],
+] as const;
+const EXAMPLE_TACO: TacoShareCard = {
+  kind: 'taco',
+  date: '12 dic 2026',
+  lines: [
+    { code: 'EJ1', color: '#6d28d9' },
+    { code: 'EJ5', color: '#b45309' },
+  ],
+  title: 'Avenida de ejemplo, de Calle Uno a Calle Cuatro',
+  kmh: 7,
+  typicalKmh: 19,
+  since: 'desde las 07:46',
+  body: ['Recorrer sus 815 m toma 7 min en vez de 3.'],
+  drawing: { trecho: EXAMPLE_TACO_STOPS, stops: EXAMPLE_TACO_STOPS },
+  link: 'conce.patagua.dev',
+  source: 'datos de ejemplo',
 };
 
 /** Muestras de los colores y trazos del mapa de la pieza. */
@@ -221,7 +299,7 @@ export default function SistemaGraficoPiezas() {
           { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
           { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
         ]}
-        snapshot="5 dic 2026"
+        snapshot="12 dic 2026"
       />
 
       <ArticleSummary
@@ -235,8 +313,9 @@ export default function SistemaGraficoPiezas() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            ): las piezas para publicar en redes, una por línea, otra por paradero y otra para avisos, y la vista
-            previa que muestran las redes al pegar el enlace de un recorrido.
+            ): las piezas para publicar en redes, una por línea, otra por paradero, otra para avisos y dos para lo
+            que ve el GPS (un desvío y un taco), y la vista previa que muestran las redes al pegar el enlace de un
+            recorrido.
           </>,
           <>
             Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
@@ -265,7 +344,10 @@ export default function SistemaGraficoPiezas() {
             código de un paradero, JetBrains Mono. Nada bajo {SHARE_MIN_TEXT} px en el lienzo de{' '}
             {SHARE_WIDTH}: unos 11 px cuando un teléfono la muestra a 360 px de ancho.
           </li>
-          <li>Corta con «…» el texto que no cabe; nunca lo achica. Un aviso largo se resume y lleva el enlace.</li>
+          <li>
+            Corta con «…» el texto que no cabe; nunca lo achica. Un aviso largo se resume y lleva el enlace. En las del
+            GPS, el título va siempre entero y las frases de abajo, enteras o no van.
+          </li>
           <li>Se publica con su texto alternativo (abajo, cómo se arma).</li>
         </ul>
         <p>Ninguna pieza:</p>
@@ -376,6 +458,80 @@ export default function SistemaGraficoPiezas() {
         </p>
       </Section>
 
+      <Section title="Desvío y taco del GPS">
+        <p>
+          Dos piezas cuentan lo que ve el GPS de las micros, haya o no un aviso oficial: un desvío (paraderos por donde
+          las micros dejaron de pasar) y un taco fuera de lo común (un trecho donde van mucho más lento que lo común a
+          esa hora). Salen de los mismos datos que los avisos del visor y llevan un mapa de calles.
+        </p>
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <SharePreview card={EXAMPLE_DETOUR} format="historia" />
+            <figcaption className={CAPTION}>Desvío en historia 9:16, con datos de ejemplo y sin el mapa base.</figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Logotipo y «{SHARE_TAGLINE}», como en toda pieza.</li>
+            <li>
+              Las insignias de los sentidos desviados y, a la derecha, «Desvío» y la fecha. Las que no caben en la
+              fila van como «+N».
+            </li>
+            <li>
+              El título: por qué paraderos no pasan, con el nombre del paradero o de su calle. Va siempre entero, hasta
+              cuatro renglones.
+            </li>
+            <li>Desde cuándo, con el pictograma «horario».</li>
+            <li>
+              Frases cortas, de la que más sirve a la que menos: por dónde van y dónde dejan y retoman el recorrido.
+              Van enteras o no van: antes que bajar el mapa de su alto mínimo, se quitan desde la última (en la
+              publicación 4:5 suelen no caber).
+            </li>
+            <li>
+              El mapa de calles: el recorrido de siempre en gris oscuro, el tramo sin micros en gris discontinuo con
+              sus paraderos, por dónde van en ámbar y los nombres de las calles que dice el aviso.
+            </li>
+            <li>Al pie, el enlace al visor y la fuente: «GPS de las micros» y el mapa.</li>
+          </ol>
+        </div>
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <SharePreview card={EXAMPLE_TACO} />
+            <figcaption className={CAPTION}>Taco en publicación 4:5, con datos de ejemplo y sin el mapa base.</figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Logotipo y «{SHARE_TAGLINE}».</li>
+            <li>Las insignias de las líneas que pasan por todo el trecho, «Taco» y la fecha.</li>
+            <li>
+              El título: la calle y las que la cruzan en las puntas del trecho («Avenida Paicaví, de Paredes a
+              General Cruz»). Sin calles, entre qué paraderos.
+            </li>
+            <li>
+              Dos cifras: a cuántos km/h van ahora, en rojo oscuro y con desde cuándo debajo, y lo común a esta hora,
+              en tinta.
+            </li>
+            <li>
+              Cuánto toma recorrer el trecho hoy y cuánto lo común. Entera o no va, como las frases del desvío.
+            </li>
+            <li>
+              El mapa de calles: el trecho en rojo oscuro, con flechas en el sentido en que van, sus paraderos y el
+              nombre de la calle.
+            </li>
+            <li>Al pie, el enlace y la fuente.</li>
+          </ol>
+        </div>
+        <p>
+          El mapa de calles es el mapa base claro del visor (OpenFreeMap, con datos de OpenStreetMap), encuadrado en lo
+          que se dibuja. Los nombres de las calles que dice el aviso van en negrita sobre su calle, sin tapar el dibujo
+          ni la leyenda; del mapa base quedan los nombres que caben enteros y lejos del dibujo. Sin la calle por donde
+          van, el desvío se dibuja sin ella: el visor no la adivina.
+        </p>
+        <p>
+          Cada pieza sale con su texto para X (hasta 280 caracteres, con el enlace a los avisos del visor), el de
+          Instagram (sin enlace: va en el perfil) y su texto alternativo. Cuando las micros vuelven a pasar, o el taco
+          ya no se ve, sale una respuesta corta con la hora. Las arma un programa aparte que deja borradores: nada se
+          publica sin que una persona lo apruebe.
+        </p>
+      </Section>
+
       <Section title="Pieza de un paradero">
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <figure className="space-y-1.5">
@@ -466,6 +622,14 @@ export default function SistemaGraficoPiezas() {
             mismas letras, sin navegador, y escribe el índice que lee el Worker para poner título, descripción e imagen
             en el HTML de <code className="font-mono">/?route=…</code>: los rastreadores de las redes no ejecutan
             JavaScript.
+          </li>
+          <li>
+            Las del GPS las arma <code className="font-mono">scripts/rrss/avisos.ts</code> con los textos de{' '}
+            <code className="font-mono">src/lib/social-posts.ts</code>: dibuja la pieza una vez sin mapa para saber su
+            cámara, pide a MapLibre en Chromium sin ventana (<code className="font-mono">scripts/rrss/basemap.ts</code>)
+            el mapa base y sus rótulos aparte, y la vuelve a dibujar con ellos. Qué merece salir y cuándo lo decide{' '}
+            <code className="font-mono">src/lib/social-select.ts</code>, y{' '}
+            <code className="font-mono">scripts/rrss/simulacro.ts</code> lo repite sobre días ya pasados.
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,

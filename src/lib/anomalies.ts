@@ -232,6 +232,13 @@ export function tacoSpeedLabel(taco: Pick<Taco, 'kmh' | 'typicalKmh'>): string {
   return `${kmhLabel(taco.kmh)}, lo común ${Math.max(1, Math.round(taco.typicalKmh))}`;
 }
 
+/** «Lo muestran 5 de las 6 micros que pasaron.»; null si no se sabe cuántas. */
+export function tacoMicrosLabel(taco: Pick<Taco, 'micros' | 'of'>): string | null {
+  if (taco.micros <= 0 || taco.of <= 0) return null;
+  if (taco.micros >= taco.of) return `Lo muestran las ${taco.of} micros que pasaron.`;
+  return `Lo muestran ${taco.micros} de las ${taco.of} micros que pasaron.`;
+}
+
 /** «no pasa hace 35 min · suele pasar cada 8»; sin intervalo común, solo lo primero. */
 export function noPassLabel(line: Pick<LineAnomaly, 'minutes' | 'typicalMinutes'>): string {
   const gap = `no pasa hace ${line.minutes ?? 0} min`;

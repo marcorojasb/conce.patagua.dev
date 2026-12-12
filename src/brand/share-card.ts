@@ -1,5 +1,6 @@
 // Piezas para compartir en redes (manual: /wiki/sistema-grafico-piezas): la
-// pieza de una línea, la de un paradero y el aviso, dibujadas en un lienzo de 1080 px de ancho
+// pieza de una línea, la de un paradero, el aviso y el desvío que ve el GPS,
+// dibujadas en un lienzo de 1080 px de ancho
 // con la marca, la letra y los colores del visor. Lo que toda pieza cumple, y
 // prueba share-card.test.ts: el logotipo y «Visor ciudadano» arriba, la
 // fuente abajo (sin fuente no se dibuja), y ningún texto bajo 34 px, unos
@@ -12,12 +13,21 @@
 // `geography` (src/data/share-geography.generated.ts, de OpenStreetMap), con
 // los colores del mapa base claro; cuando va, la fuente suma
 // «mapa © OpenStreetMap».
+//
+// El desvío va sobre un mapa de calles: el mapa base del visor (teselas de
+// OpenFreeMap con su estilo claro), que la pieza recibe ya dibujado en dos
+// imágenes, el fondo y los rótulos, con la cámara de src/brand/share-map.ts
+// (lo dibuja scripts/rrss/basemap.ts). Lo del desvío va entre las dos, como en
+// el visor: encima de las calles y debajo de sus nombres. Sin esas imágenes
+// (las pruebas, el primer paso del armado) va sobre la tierra lisa, y la pieza
+// dice con qué cámara encuadró el desvío para pedir el fondo justo.
 
 import encodeQR from 'qr';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
 import { PICTOGRAM_GRID, PICTOGRAM_STROKE, PICTOGRAMS, type PictogramId } from './pictograms.ts';
+import { fitShareMap, shareMapProjector, type ShareMapFit, type ShareMapRect, type ShareMapView } from './share-map.ts';
 import { WORDMARK_CONCE } from './wordmark.ts';
 
 export type ShareFormat = 'feed' | 'historia';
@@ -105,7 +115,81 @@ export interface StopShareCard {
   source: string;
 }
 
-export type ShareCard = LineShareCard | NoticeShareCard | StopShareCard;
+/** Lo que se dibuja de un desvío en su mapa, [lat, lng], como en el mapa del visor (src/lib/detour-map.ts). */
+export interface DetourShareDrawing {
+  /** El recorrido de siempre de sus líneas justo antes y después del tramo: de dónde vienen y adónde vuelven. */
+  route: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  /** El recorrido por donde no están pasando. */
+  skipped: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  /** Por dónde van, por las calles; vacío si no se sabe. */
+  streets: ReadonlyArray<ReadonlyArray<SharePoint>>;
+  /** Paraderos por donde no pasan. */
+  stops: ReadonlyArray<SharePoint>;
+  /** Donde dejan y retoman el recorrido. */
+  ends: ReadonlyArray<SharePoint>;
+}
+
+/** El mapa base del visor ya dibujado con una cámara (scripts/rrss/basemap.ts): el fondo y, aparte, los rótulos. */
+export interface ShareBasemap {
+  view: ShareMapView;
+  base: CanvasImageSource;
+  labels: CanvasImageSource;
+}
+
+export interface DetourShareCard {
+  kind: 'desvio';
+  /** Fecha para leer («12 dic 2026»). */
+  date: string;
+  /** Los sentidos desviados, con el código del letrero de la micro. */
+  lines: ShareLine[];
+  title: string;
+  /** Desde cuándo, en palabras («Desde las 07:06»). */
+  when: string;
+  /**
+   * Frases bajo la hora, de la más a la menos importante («Van por
+   * O'Higgins.», dónde dejan y retoman el recorrido). Van enteras o no van:
+   * entran las primeras que caben sin que el mapa baje de su alto mínimo.
+   */
+  body?: readonly string[];
+  drawing: DetourShareDrawing;
+  /** Sin él, el mapa va sobre la tierra lisa, con la cámara que lo encuadra (ShareCardLayout.streetMap). */
+  basemap?: ShareBasemap;
+  link?: string;
+  source: string;
+}
+
+/** Lo que se dibuja de un taco en su mapa, [lat, lng], como en el mapa del visor (src/lib/anomalies.ts, tacoDrawings). */
+export interface TacoShareDrawing {
+  /** El trecho de punta a punta, en el sentido en que van las micros. */
+  trecho: ReadonlyArray<SharePoint>;
+  /** Sus paraderos, con las dos puntas. */
+  stops: ReadonlyArray<SharePoint>;
+}
+
+/** Un taco fuera de lo común (src/lib/anomalies.ts): dónde, a cuánto van las micros contra lo común a esta hora y desde cuándo. */
+export interface TacoShareCard {
+  kind: 'taco';
+  /** Fecha para leer («12 dic 2026»). */
+  date: string;
+  /** Las líneas que pasan por todo el trecho, con el código del letrero de la micro. */
+  lines: ShareLine[];
+  /** Dónde («Avenida Paicaví, de Paredes a General Cruz»). */
+  title: string;
+  /** Km/h de las micros ahora en el trecho y los comunes a esta hora y en este tipo de día. */
+  kmh: number;
+  typicalKmh: number;
+  /** Desde cuándo, en palabras («desde las 07:42»): va bajo la velocidad de ahora. */
+  since: string;
+  /** Frases bajo las cifras, de la más a la menos importante: van enteras o no van, como en el desvío. */
+  body?: readonly string[];
+  drawing: TacoShareDrawing;
+  /** Sin él, el mapa va sobre la tierra lisa, con la cámara que lo encuadra (ShareCardLayout.streetMap). */
+  basemap?: ShareBasemap;
+  link?: string;
+  source: string;
+}
+
+export type ShareCard = LineShareCard | NoticeShareCard | StopShareCard | DetourShareCard | TacoShareCard;
 
 /** [lat, lng] */
 export type SharePoint = readonly [number, number];
@@ -134,6 +218,12 @@ export interface ShareCardLayout {
   qr?: { x: number; y: number; size: number; modules: number };
   /** Cómo cupieron las líneas del paradero: con destino en una o dos columnas, o solo insignias. */
   stopLines?: { mode: 'rows' | 'columns' | 'badges'; shown: number };
+  /**
+   * El mapa de calles del desvío: dónde quedó en el lienzo, su cámara (la que
+   * tiene que tener el mapa base), el radio de sus esquinas y lo que la pieza
+   * dibuja encima (la leyenda), en px del lienzo desde la esquina del mapa.
+   */
+  streetMap?: { x: number; y: number; w: number; h: number; view: ShareMapView; radius: number; covered: ShareMapRect[] };
 }
 
 const W = SHARE_WIDTH;
@@ -167,6 +257,42 @@ export const SHARE_MAP_COLORS = {
   suburb: '#6b6b72',
 } as const;
 const MAP = SHARE_MAP_COLORS;
+
+/**
+ * Colores del desvío en el mapa del visor en tema claro (MAP_THEME.light y
+ * DETOUR_STYLE de src/lib/map-theme.ts, que este módulo no importa; lo prueba
+ * share-card.test.ts): por dónde van en el ámbar de los avisos, el recorrido sin
+ * micros en gris discontinuo y todo sobre un borde blanco. El recorrido de
+ * siempre, antes y después del tramo, va en un gris oscuro que no es de
+ * ninguna línea.
+ */
+export const SHARE_DETOUR_COLORS = {
+  street: '#b45309',
+  skipped: '#71717a',
+  casing: '#ffffff',
+  route: '#52525b',
+} as const;
+const DETOUR = SHARE_DETOUR_COLORS;
+
+/**
+ * Colores del taco en el mapa del visor en tema claro (el paso más oscuro de
+ * SEVERITY_COLOR.light y MAP_THEME.light.casing de src/lib/map-theme.ts, que
+ * este módulo no importa; lo prueba share-card.test.ts): el trecho sobre un
+ * borde blanco. La velocidad de ahora va en ese mismo color.
+ */
+export const SHARE_TACO_COLORS = {
+  taco: '#861118',
+  casing: '#ffffff',
+} as const;
+const TACO = SHARE_TACO_COLORS;
+
+/**
+ * Px del mapa base por px CSS: sus rótulos más chicos miden 10,5 px CSS y así
+ * quedan en 34 px del lienzo, el texto más chico de una pieza.
+ */
+export const SHARE_MAP_PIXEL_RATIO = 3.25;
+/** El encuadre del desvío: lo más cerca que se mira es el zoom 16,5 (unas cuatro cuadras de ancho) y lo más lejos el 12. */
+const STREET_MAP_FIT: Omit<ShareMapFit, 'padding'> = { pixelRatio: SHARE_MAP_PIXEL_RATIO, minZoom: 12, maxZoom: 16.5 };
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -738,46 +864,77 @@ function paintLineBody(ctx: Ctx, card: LineShareCard, top: number, bottom: numbe
   return { map: paintMap(ctx, card, path, { x: PAD, y: areaTop, w: mapW, h: areaBottom - areaTop }) };
 }
 
+/** Ancho de una insignia de las filas (paintBadgeRows), con su letra ya puesta. */
+function rowBadgeWidth(ctx: Ctx, code: string): number {
+  return Math.max(ctx.measureText(code).width + 44, 128);
+}
+
+/** Ancho de las insignias en una sola fila, con su separación. */
+function badgeRowWidth(ctx: Ctx, lines: readonly ShareLine[]): number {
+  setFont(ctx, 52, 700, CONDENSED);
+  return lines.reduce((sum, l, i) => sum + rowBadgeWidth(ctx, l.code) + (i > 0 ? 16 : 0), 0);
+}
+
+const BADGE_ROW_H = 80 + 16;
+
+/** Cuánto ocupan las insignias de paintBadgeRows, con su aire debajo: 0 sin líneas. */
+function badgeRowsHeight(ctx: Ctx, lines: readonly ShareLine[], maxRows: number, right = W - PAD): number {
+  if (lines.length === 0) return 0;
+  const rows = Math.max(...placeBadges(ctx, lines, maxRows, right).map((p) => p.row)) + 1;
+  return rows * BADGE_ROW_H + 24;
+}
+
+/**
+ * Insignias de 80 px en filas desde `y`, `maxRows` como mucho, hasta `right`;
+ * las que no caben van en «+N» al final. Devuelve dónde terminan, con su aire
+ * debajo.
+ */
+function paintBadgeRows(ctx: Ctx, lines: readonly ShareLine[], y: number, maxRows: number, right = W - PAD): number {
+  if (lines.length === 0) return y;
+  const placed = placeBadges(ctx, lines, maxRows, right);
+  for (const p of placed) paintBadge(ctx, p.line, p.x, y + p.row * BADGE_ROW_H, 80, 52);
+  return y + badgeRowsHeight(ctx, lines, maxRows, right);
+}
+
+/** Dónde va cada insignia de paintBadgeRows (x y fila), con «+N» al final si no caben todas. */
+function placeBadges(ctx: Ctx, lines: readonly ShareLine[], maxRows: number, right: number): Array<{ line: ShareLine; x: number; row: number }> {
+  setFont(ctx, 52, 700, CONDENSED);
+  const badgeW = (code: string) => rowBadgeWidth(ctx, code);
+  const placed: Array<{ line: ShareLine; x: number; row: number }> = [];
+  let x = PAD;
+  let row = 0;
+  for (const line of lines) {
+    const w = badgeW(line.code);
+    if (x > PAD && x + w > right) {
+      row += 1;
+      x = PAD;
+    }
+    if (row >= maxRows) break;
+    placed.push({ line, x, row });
+    x += w + 16;
+  }
+  let rest = lines.length - placed.length;
+  if (rest > 0) {
+    const endOf = (p: (typeof placed)[number]) => p.x + badgeW(p.line.code) + 16;
+    let last = placed.at(-1);
+    while (last && last.row === maxRows - 1 && endOf(last) + badgeW(`+${rest + 1}`) > right) {
+      placed.pop();
+      rest += 1;
+      last = placed.at(-1);
+    }
+    const moreX = last && last.row === maxRows - 1 ? endOf(last) : PAD;
+    placed.push({ line: { code: `+${rest}`, color: PANEL }, x: moreX, row: maxRows - 1 });
+  }
+  return placed;
+}
+
 function paintNoticeBody(ctx: Ctx, card: NoticeShareCard, top: number, bottom: number): void {
   const measure = (s: string) => ctx.measureText(s).width;
   setFont(ctx, 36, 600);
   ctx.fillStyle = MUTED;
   ctx.fillText(ellipsize(measure, `Aviso · ${card.date}`, W - PAD * 2), PAD, top);
-  let y = top + 36 + 36;
-
   // Líneas afectadas: dos filas de insignias como mucho; las que no caben van en «+N».
-  if (card.lines.length > 0) {
-    const rowH = 80 + 16;
-    setFont(ctx, 52, 700, CONDENSED);
-    const badgeW = (code: string) => Math.max(measure(code) + 44, 128);
-    const placed: Array<{ line: ShareLine; x: number; row: number }> = [];
-    let x = PAD;
-    let row = 0;
-    for (const line of card.lines) {
-      const w = badgeW(line.code);
-      if (x > PAD && x + w > W - PAD) {
-        row += 1;
-        x = PAD;
-      }
-      if (row >= MAX_BADGE_ROWS) break;
-      placed.push({ line, x, row });
-      x += w + 16;
-    }
-    let rest = card.lines.length - placed.length;
-    if (rest > 0) {
-      const endOf = (p: (typeof placed)[number]) => p.x + badgeW(p.line.code) + 16;
-      let last = placed.at(-1);
-      while (last && last.row === MAX_BADGE_ROWS - 1 && endOf(last) + badgeW(`+${rest + 1}`) > W - PAD) {
-        placed.pop();
-        rest += 1;
-        last = placed.at(-1);
-      }
-      const moreX = last && last.row === MAX_BADGE_ROWS - 1 ? endOf(last) : PAD;
-      placed.push({ line: { code: `+${rest}`, color: PANEL }, x: moreX, row: MAX_BADGE_ROWS - 1 });
-    }
-    for (const p of placed) paintBadge(ctx, p.line, p.x, y + p.row * rowH, 80, 52);
-    y += (Math.max(...placed.map((p) => p.row)) + 1) * rowH + 24;
-  }
+  let y = paintBadgeRows(ctx, card.lines, top + 36 + 36, MAX_BADGE_ROWS);
 
   setFont(ctx, 76, 700);
   ctx.fillStyle = INK;
@@ -811,6 +968,461 @@ function paintNoticeBody(ctx: Ctx, card: NoticeShareCard, top: number, bottom: n
     avail -= lines.length * 58 + 18;
   }
   for (const lines of blocks) y += fillLines(ctx, lines, PAD, y, 58) + 18;
+}
+
+// ── Avisos con mapa de calles: desvío y taco ───────────────────────────────
+// Para avisar en redes lo que ve el GPS (src/lib/social-posts.ts): arriba
+// «Desvío · fecha» o «Taco · fecha» con las insignias de las líneas y el
+// título; después, en el desvío, desde cuándo y, en el taco, la velocidad de
+// ahora contra la común a esta hora. Abajo, el mapa de calles con lo que
+// dibuja el mapa del visor, que se lleva todo el alto que queda. La historia,
+// más alta, suma frases. La leyenda va dentro del mapa, abajo a la izquierda,
+// y el encuadre le deja su lugar. Nada se corta con «…»: el título va entero,
+// las frases van enteras o no van y, si falta lugar, primero se quitan frases
+// y filas de insignias; solo después el mapa queda bajo su alto mínimo.
+
+type MapNoticeCard = DetourShareCard | TacoShareCard;
+
+/**
+ * El alto mínimo del mapa: antes se quitan las frases del cuerpo y las filas
+ * de insignias de más. En la historia, que se mira de pasada, el mapa pide
+ * más: es lo que cuenta el desvío de un vistazo. El del taco pide menos: es un
+ * solo trecho, y lo que cuenta lo dicen sus cifras.
+ */
+const MIN_STREET_MAP_H: Record<MapNoticeCard['kind'], Record<ShareFormat, number>> = {
+  desvio: { feed: 440, historia: 540 },
+  taco: { feed: 400, historia: 480 },
+};
+const STREET_MAP_RADIUS = 24;
+const TITLE_SIZE = 64;
+const TITLE_LH = 74;
+/** Lo más que ocupa el título; quien arma la pieza lo da corto, y uno más largo terminaría en «…». */
+const TITLE_MAX_LINES = 4;
+const BODY_SIZE = 42;
+const BODY_LH = 56;
+/** Renglones del cuerpo en cada formato: en la publicación, una frase corta; en la historia, más. */
+const BODY_MAX_LINES: Record<ShareFormat, number> = { feed: 2, historia: 4 };
+const WHEN_H = 52;
+
+type LegendKind = 'route' | 'skipped' | 'street' | 'taco' | 'stop';
+type LegendItem = { kind: LegendKind; label: string };
+
+/** Las claves de la leyenda que van: lo que el mapa dibuja. */
+function mapLegend(card: MapNoticeCard): LegendItem[] {
+  const out: LegendItem[] = [];
+  if (card.kind === 'taco') {
+    out.push({ kind: 'taco', label: 'Taco fuera de lo común' });
+    if (card.drawing.stops.length > 0) out.push({ kind: 'stop', label: 'Paraderos' });
+    return out;
+  }
+  if (card.drawing.route.length > 0) out.push({ kind: 'route', label: 'Recorrido' });
+  out.push({ kind: 'skipped', label: 'Sin micros' });
+  if (card.drawing.streets.length > 0) out.push({ kind: 'street', label: 'Por dónde van' });
+  return out;
+}
+
+const LEGEND_SWATCH = 56;
+const LEGEND_GAP = 36;
+const LEGEND_PAD_X = 20;
+const LEGEND_PAD_Y = 18;
+const LEGEND_ROW_GAP = 16;
+
+/** Filas de la leyenda en un ancho: cada clave entera en una fila. */
+function legendRows(ctx: Ctx, items: readonly LegendItem[], maxWidth: number): Array<Array<{ item: LegendItem; w: number }>> {
+  setFont(ctx, SHARE_MIN_TEXT, 500);
+  const rows: Array<Array<{ item: LegendItem; w: number }>> = [];
+  let row: Array<{ item: LegendItem; w: number }> = [];
+  let x = 0;
+  for (const item of items) {
+    const w = LEGEND_SWATCH + 14 + ctx.measureText(item.label).width;
+    if (row.length > 0 && x + LEGEND_GAP + w > maxWidth) {
+      rows.push(row);
+      row = [];
+      x = 0;
+    }
+    x += (row.length > 0 ? LEGEND_GAP : 0) + w;
+    row.push({ item, w });
+  }
+  if (row.length > 0) rows.push(row);
+  return rows;
+}
+
+type At = (p: SharePoint) => readonly [number, number];
+
+function strokePaths(ctx: Ctx, paths: DetourShareDrawing['route'], at: At, color: string, width: number, dash: number[] = []): void {
+  ctx.beginPath();
+  for (const path of paths) if (path.length > 1) tracePath(ctx, path, at, false);
+  ctx.setLineDash(dash);
+  ctx.lineCap = dash.length > 0 ? 'butt' : 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function paintDots(ctx: Ctx, points: DetourShareDrawing['stops'], at: At, fill: string, radius: number): void {
+  for (const p of points) {
+    const [x, y] = at(p);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = DETOUR.casing;
+    ctx.stroke();
+  }
+}
+
+/** Los paraderos del trecho: anillos blancos con el borde del color del taco, como los de una línea en el visor. */
+function paintRings(ctx: Ctx, points: TacoShareDrawing['stops'], at: At, radius: number): void {
+  for (const p of points) {
+    const [x, y] = at(p);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = TACO.casing;
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = TACO.taco;
+    ctx.stroke();
+  }
+}
+
+/** Ancho del trecho del taco y de su borde, en px del lienzo: los del visor (TACO_STYLE) a la densidad del mapa. */
+const TACO_LINE = { width: 20, casing: 34 };
+/** Una flecha del sentido cada tanto del trecho, en px del lienzo, y su medio largo y medio ancho. */
+const CHEVRON_STEP = 110;
+const CHEVRON = { length: 6, half: 6.5 };
+const RING_RADIUS = 13;
+
+/**
+ * Flechas blancas sobre el trecho en el sentido en que van las micros (el del
+ * trazado): en cada tramo entre paraderos (`stops`, en px del lienzo, ya
+ * sobre el trecho), una cada CHEVRON_STEP más o menos, sin tocar sus anillos.
+ */
+function paintChevrons(ctx: Ctx, path: ReadonlyArray<SharePoint>, at: At, stops: ReadonlyArray<readonly [number, number]> = []): void {
+  const pts = path.map(at);
+  const lengths = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  const total = lengths.reduce((sum, l) => sum + l, 0);
+  // Dónde cae cada paradero a lo largo del trecho, en px.
+  const alongOf = ([x, y]: readonly [number, number]) => {
+    let best = { d: Infinity, s: 0 };
+    let walked = 0;
+    lengths.forEach((l, i) => {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[i + 1];
+      const t = l > 0 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (l * l))) : 0;
+      const d = Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+      if (d < best.d) best = { d, s: walked + t * l };
+      walked += l;
+    });
+    return best.s;
+  };
+  const marks = [0, ...stops.map(alongOf).sort((a, b) => a - b), total];
+  const clear = RING_RADIUS + CHEVRON.length + 6;
+  const spots: number[] = [];
+  for (let i = 1; i < marks.length; i++) {
+    // En las puntas del trecho no hay anillo si no hay paradero: basta medio largo de flecha.
+    const from = marks[i - 1] + (i === 1 && stops.length === 0 ? CHEVRON.length : clear);
+    const to = marks[i] - (i === marks.length - 1 && stops.length === 0 ? CHEVRON.length : clear);
+    if (to < from) continue;
+    const n = 1 + Math.floor((to - from) / CHEVRON_STEP);
+    for (let k = 0; k < n; k++) spots.push(from + ((to - from) * (k + 0.5)) / n);
+  }
+  ctx.save();
+  ctx.strokeStyle = TACO.casing;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of spots) {
+    let walked = 0;
+    let i = 0;
+    while (i < lengths.length - 1 && walked + lengths[i] < s) walked += lengths[i++];
+    if (!(lengths[i] > 0)) continue;
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    const ux = (bx - ax) / lengths[i];
+    const uy = (by - ay) / lengths[i];
+    const x = ax + ux * (s - walked);
+    const y = ay + uy * (s - walked);
+    const { length: l, half: h } = CHEVRON;
+    ctx.beginPath();
+    ctx.moveTo(x - ux * l - uy * h, y - uy * l + ux * h);
+    ctx.lineTo(x + ux * l, y + uy * l);
+    ctx.lineTo(x - ux * l + uy * h, y - uy * l - ux * h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** El desvío como en el mapa del visor: el recorrido de siempre, el tramo sin micros, por dónde van, los paraderos y las puntas. */
+function paintDetourDrawing(ctx: Ctx, d: DetourShareDrawing, at: At): void {
+  strokePaths(ctx, d.route, at, DETOUR.casing, 20);
+  strokePaths(ctx, d.route, at, DETOUR.route, 10);
+  strokePaths(ctx, d.skipped, at, DETOUR.casing, 32);
+  strokePaths(ctx, d.skipped, at, DETOUR.skipped, 13, [16, 23]);
+  strokePaths(ctx, d.streets, at, DETOUR.casing, 30);
+  strokePaths(ctx, d.streets, at, DETOUR.street, 16);
+  paintDots(ctx, d.stops, at, DETOUR.skipped, 14);
+  paintDots(ctx, d.ends, at, DETOUR.street, 16);
+}
+
+/** El taco como en el mapa del visor, con las flechas del sentido y sus paraderos. */
+function paintTacoDrawing(ctx: Ctx, d: TacoShareDrawing, at: At): void {
+  strokePaths(ctx, [d.trecho], at, TACO.casing, TACO_LINE.casing);
+  strokePaths(ctx, [d.trecho], at, TACO.taco, TACO_LINE.width);
+  paintChevrons(ctx, d.trecho, at, d.stops.map(at));
+  paintRings(ctx, d.stops, at, RING_RADIUS);
+}
+
+/** La muestra de una clave de la leyenda, centrada en `cy`. */
+function paintLegendSwatch(ctx: Ctx, kind: LegendKind, x: number, cy: number): void {
+  const line: SharePoint[] = [
+    [0, 0],
+    [0, LEGEND_SWATCH],
+  ];
+  const at = (p: SharePoint) => [x + p[1], cy] as const;
+  if (kind === 'route') strokePaths(ctx, [line], at, DETOUR.route, 10);
+  if (kind === 'street') strokePaths(ctx, [line], at, DETOUR.street, 16);
+  if (kind === 'skipped') {
+    strokePaths(ctx, [line], at, DETOUR.skipped, 13, [16, 12]);
+    paintDots(ctx, [[0, LEGEND_SWATCH / 2]], at, DETOUR.skipped, 14);
+  }
+  if (kind === 'taco') {
+    strokePaths(ctx, [line], at, TACO.taco, TACO_LINE.width);
+    paintChevrons(ctx, line, at);
+  }
+  if (kind === 'stop') paintRings(ctx, [[0, LEGEND_SWATCH / 2]], at, RING_RADIUS);
+}
+
+/**
+ * El mapa de calles del aviso en `box`: la tierra, el fondo del mapa base, lo
+ * que dibuja el aviso, los rótulos del mapa base y la leyenda. Sin mapa base,
+ * encuadra lo dibujado con el margen de la leyenda; con él, usa su cámara.
+ */
+function paintStreetMap(ctx: Ctx, card: MapNoticeCard, box: Box): { view: ShareMapView; legend: ShareMapRect } {
+  // La leyenda en una fila o con una clave por fila: la que deja mirar más de cerca y, si da lo mismo,
+  // la que deja lo dibujado más al medio (o en una fila). Lo dibujado queda fuera de ella: el encuadre
+  // se corre o se aleja lo justo.
+  const items = mapLegend(card);
+  const points = framedPoints(card);
+  const options = [legendRows(ctx, items, box.w - 48 - LEGEND_PAD_X * 2), legendRows(ctx, items, 0)].map((rows) => {
+    const w = Math.max(...rows.map((row) => row.reduce((sum, r, i) => sum + r.w + (i > 0 ? LEGEND_GAP : 0), 0))) + LEGEND_PAD_X * 2;
+    const h = LEGEND_PAD_Y * 2 + rows.length * SHARE_MIN_TEXT + (rows.length - 1) * LEGEND_ROW_GAP;
+    const rect = { x: 24, y: box.h - 24 - h, w, h };
+    const fit = fitShareMap(points, box.w, box.h, { ...STREET_MAP_FIT, padding: card.kind === 'taco' ? 56 : 72, avoid: rect, avoidMargin: 40 });
+    const xs = points.map((p) => shareMapProjector(fit)(p)[0]);
+    const offset = Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - box.w / 2);
+    return { rows, rect, fit, offset };
+  });
+  const best = options.reduce((a, b) => (b.fit.zoom > a.fit.zoom + 0.05 || (b.fit.zoom > a.fit.zoom - 0.05 && b.offset < a.offset - 24) ? b : a));
+  const rows = best.rows;
+  const legendBox = { x: box.x + best.rect.x, y: box.y + best.rect.y, w: best.rect.w, h: best.rect.h };
+  const view = card.basemap?.view ?? best.fit;
+  const project = shareMapProjector(view);
+  const sx = box.w / (view.width * view.pixelRatio);
+  const sy = box.h / (view.height * view.pixelRatio);
+  const at = (p: SharePoint) => {
+    const [x, y] = project(p);
+    return [box.x + x * sx, box.y + y * sy] as const;
+  };
+
+  ctx.save();
+  roundRect(ctx, box.x, box.y, box.w, box.h, STREET_MAP_RADIUS);
+  ctx.fillStyle = MAP.land;
+  ctx.fill();
+  ctx.clip();
+  if (card.basemap) ctx.drawImage(card.basemap.base, box.x, box.y, box.w, box.h);
+  if (card.kind === 'taco') paintTacoDrawing(ctx, card.drawing, at);
+  else paintDetourDrawing(ctx, card.drawing, at);
+  if (card.basemap) ctx.drawImage(card.basemap.labels, box.x, box.y, box.w, box.h);
+
+  // La leyenda: papel con un borde fino, una clave por muestra.
+  roundRect(ctx, legendBox.x, legendBox.y, legendBox.w, legendBox.h, 16);
+  ctx.fillStyle = PAPER;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = RULE;
+  ctx.stroke();
+  setFont(ctx, SHARE_MIN_TEXT, 500);
+  ctx.textBaseline = 'middle';
+  rows.forEach((row, r) => {
+    const cy = legendBox.y + LEGEND_PAD_Y + r * (SHARE_MIN_TEXT + LEGEND_ROW_GAP) + SHARE_MIN_TEXT / 2;
+    let x = legendBox.x + LEGEND_PAD_X;
+    for (const { item, w } of row) {
+      paintLegendSwatch(ctx, item.kind, x, cy);
+      setFont(ctx, SHARE_MIN_TEXT, 500);
+      ctx.fillStyle = INK;
+      ctx.fillText(item.label, x + LEGEND_SWATCH + 14, cy);
+      x += w + LEGEND_GAP;
+    }
+  });
+  ctx.textBaseline = 'top';
+  ctx.restore();
+  return { view, legend: { x: legendBox.x - box.x, y: legendBox.y - box.y, w: legendBox.w, h: legendBox.h } };
+}
+
+/**
+ * Lo que el encuadre tiene que mostrar: el desvío sin el recorrido de siempre
+ * (si no hay otra cosa, ese) o el trecho del taco, con puntos cada tanto en
+ * cada tramo para que ninguno pase bajo la leyenda.
+ */
+function framedPoints(card: MapNoticeCard): SharePoint[] {
+  if (card.kind === 'taco') return [...densify(card.drawing.trecho), ...card.drawing.stops];
+  const d = card.drawing;
+  const points = [...d.skipped.flatMap(densify), ...d.streets.flatMap(densify), ...d.stops, ...d.ends];
+  return points.length > 0 ? points : d.route.flatMap(densify);
+}
+
+/** Un punto cada FRAME_STEP_DEG grados (unos 20 m) en cada tramo, con sus puntas. */
+const FRAME_STEP_DEG = 0.0002;
+function densify(path: ReadonlyArray<SharePoint>): SharePoint[] {
+  const out: SharePoint[] = [];
+  path.forEach((p, i) => {
+    if (i > 0) {
+      const q = path[i - 1];
+      const steps = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / FRAME_STEP_DEG);
+      for (let k = 1; k < steps; k++) out.push([q[0] + ((p[0] - q[0]) * k) / steps, q[1] + ((p[1] - q[1]) * k) / steps]);
+    }
+    out.push(p);
+  });
+  return out;
+}
+
+/** Alto de la fila de cifras del taco: la velocidad de ahora y la común, cada una con su rótulo debajo. */
+const SPEED_ROW_H = 140;
+const SPEED_SIZE = 112;
+const SPEED_UNIT_SIZE = 44;
+/** Dónde va la línea de base de las cifras y dónde empiezan sus rótulos, desde arriba de la fila. */
+const SPEED_BASELINE = 84;
+const SPEED_CAPTION_Y = 100;
+
+/** «7»: los km/h enteros, al menos 1, como los dice el visor (kmhLabel). */
+const kmhValue = (kmh: number) => String(Math.max(1, Math.round(kmh)));
+
+/**
+ * Las cifras del taco en dos columnas: la velocidad de ahora en el color del
+ * taco, con desde cuándo debajo, y la común a esta hora en tinta, separadas
+ * por una raya.
+ */
+function paintSpeedRow(ctx: Ctx, card: TacoShareCard, y: number): void {
+  const half = (W - PAD * 2) / 2;
+  const columns = [
+    { x: PAD, value: kmhValue(card.kmh), color: TACO.taco, caption: card.since },
+    { x: PAD + half + 36, value: kmhValue(card.typicalKmh), color: INK, caption: 'lo común a esta hora' },
+  ];
+  const measure = (s: string) => ctx.measureText(s).width;
+  for (const column of columns) {
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = column.color;
+    setFont(ctx, SPEED_SIZE, 700);
+    ctx.fillText(column.value, column.x, y + SPEED_BASELINE);
+    const valueW = measure(column.value);
+    setFont(ctx, SPEED_UNIT_SIZE, 600);
+    ctx.fillText('km/h', column.x + valueW + 12, y + SPEED_BASELINE);
+    ctx.textBaseline = 'top';
+    setFont(ctx, SHARE_MIN_TEXT, 500);
+    ctx.fillStyle = MUTED;
+    ctx.fillText(column.caption, column.x, y + SPEED_CAPTION_Y);
+  }
+  ctx.fillStyle = RULE;
+  ctx.fillRect(PAD + half - 1, y + 6, 2, SPEED_ROW_H - 12);
+}
+
+function paintMapNoticeBody(ctx: Ctx, card: MapNoticeCard, top: number, bottom: number, format: ShareFormat): ShareCardLayout {
+  const measure = (s: string) => ctx.measureText(s).width;
+  const width = W - PAD * 2;
+  // «Desvío · fecha» a la derecha de las insignias, en su misma fila: deja más alto al mapa. En la
+  // publicación va siempre así (las que no caben, en «+N»); en la historia, si no caben todas, arriba
+  // y con dos filas de insignias, mientras así el mapa no quede bajo su mínimo.
+  const kicker = `${card.kind === 'taco' ? 'Taco' : 'Desvío'} · ${card.date}`;
+  setFont(ctx, 36, 600);
+  const kickerW = measure(kicker);
+  const inlineRight = W - PAD - kickerW - 48;
+  const badgeRows = format === 'historia' ? MAX_BADGE_ROWS : 1;
+  type Mode = 'inline' | 'above';
+  const modes: Mode[] =
+    card.lines.length === 0 ? ['above'] : format === 'feed' || badgeRowWidth(ctx, card.lines) + 48 + kickerW <= width ? ['inline'] : ['above', 'inline'];
+  const badgesEnd = (mode: Mode) =>
+    mode === 'inline' ? top + badgeRowsHeight(ctx, card.lines, 1, inlineRight) : top + 72 + badgeRowsHeight(ctx, card.lines, badgeRows);
+
+  // El título va entero; quien arma la pieza lo da corto.
+  setFont(ctx, TITLE_SIZE, 700);
+  const titleLines = wrapLines(measure, card.title, width, TITLE_MAX_LINES);
+  const rowH = card.kind === 'taco' ? SPEED_ROW_H : WHEN_H;
+
+  // El cuerpo: las primeras frases que caben enteras en sus renglones, de una en una.
+  setFont(ctx, BODY_SIZE, 400);
+  const sentences = (card.body ?? []).map((t) => t.trim()).filter(Boolean);
+  const bodies: string[][] = [[]];
+  for (let k = 1; k <= sentences.length; k++) {
+    const lines = wrapWhole(measure, sentences.slice(0, k).join(' '), width, BODY_MAX_LINES[format]);
+    if (!lines) break;
+    bodies.push(lines);
+  }
+  // Lo que va arriba del mapa: todas las insignias y las frases que quepan sin bajar el mapa de su
+  // mínimo; si ni sin frases, una sola fila de insignias. Si tampoco, el mapa queda más bajo.
+  const mapBottom = bottom - 40;
+  const mapH = (mode: Mode, bodyN: number) =>
+    mapBottom - (badgesEnd(mode) + titleLines.length * TITLE_LH + 16 + rowH + (bodyN > 0 ? 24 + bodyN * BODY_LH : 0) + 36);
+  const minMapH = MIN_STREET_MAP_H[card.kind][format];
+  let pick: { mode: Mode; body: number } = { mode: modes[modes.length - 1], body: 0 };
+  search: for (const mode of modes) {
+    for (let b = bodies.length - 1; b >= 0; b--) {
+      if (mapH(mode, bodies[b].length) >= minMapH) {
+        pick = { mode, body: b };
+        break search;
+      }
+    }
+  }
+
+  setFont(ctx, 36, 600);
+  ctx.fillStyle = MUTED;
+  let y: number;
+  if (pick.mode === 'inline') {
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(kicker, W - PAD, top + 40);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    y = paintBadgeRows(ctx, card.lines, top, 1, inlineRight);
+  } else {
+    ctx.fillText(ellipsize(measure, kicker, width), PAD, top);
+    y = paintBadgeRows(ctx, card.lines, top + 72, badgeRows);
+  }
+
+  setFont(ctx, TITLE_SIZE, 700);
+  ctx.fillStyle = INK;
+  y += fillLines(ctx, titleLines, PAD, y, TITLE_LH) + 16;
+
+  if (card.kind === 'taco') paintSpeedRow(ctx, card, y);
+  else {
+    // Desde cuándo, con el reloj.
+    setFont(ctx, 40, 600);
+    paintPictogram(ctx, 'horario', PAD, y + 2, 48, INK);
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(measure, card.when, width - 72), PAD + 72, y + 6);
+  }
+  y += rowH;
+
+  if (pick.body > 0) {
+    setFont(ctx, BODY_SIZE, 400);
+    ctx.fillStyle = INK;
+    y += 24 + fillLines(ctx, bodies[pick.body], PAD, y + 24, BODY_LH);
+  }
+
+  const box = { x: PAD, y: y + 36, w: width, h: mapBottom - (y + 36) };
+  const { view, legend } = paintStreetMap(ctx, card, box);
+  return { streetMap: { ...box, view, radius: STREET_MAP_RADIUS, covered: [legend] } };
+}
+
+/** El texto en renglones de `maxWidth`, o null si no cabe entero en `maxLines`: nunca se corta con «…». */
+function wrapWhole(measure: (s: string) => number, text: string, maxWidth: number, maxLines: number): string[] | null {
+  // Una palabra más ancha que el renglón tendría que cortarse.
+  if (text.split(/[^\S ]+/).some((word) => measure(word) > maxWidth)) return null;
+  // Con un renglón de más: si los usa, no cupo.
+  const lines = wrapLines(measure, text, maxWidth, maxLines + 1);
+  return lines.length <= maxLines ? lines : null;
 }
 
 // ── Pieza de un paradero ───────────────────────────────────────────────────
@@ -998,9 +1610,18 @@ export function shareCardSize(format: ShareFormat): { width: number; height: num
   return { width: W, height: SHARE_FORMATS[format].height };
 }
 
-/** La fuente de la pieza, sin punto final; con mapa suma «mapa © OpenStreetMap». */
+/** Lo que se cita del mapa base del visor (el mismo pie del mapa del visor). */
+export const SHARE_BASEMAP_CREDIT = 'mapa OpenFreeMap © OpenMapTiles © OpenStreetMap';
+
+/**
+ * La fuente de la pieza, sin punto final; con mapa suma el del mapa: «mapa ©
+ * OpenStreetMap» la geografía de la pieza de una línea y SHARE_BASEMAP_CREDIT
+ * el mapa de calles del desvío o el taco, que siempre va sobre el mapa base
+ * (también su texto alternativo, que se escribe antes de dibujarla).
+ */
 function cardSource(card: ShareCard): string {
   const source = card.source.trim().replace(/\.$/, '');
+  if (card.kind === 'desvio' || card.kind === 'taco') return `${source}; ${SHARE_BASEMAP_CREDIT}`;
   const hasMap = card.kind === 'linea' && card.geography !== undefined && (card.path?.length ?? 0) > 1;
   return hasMap ? `${source}; mapa © OpenStreetMap` : source;
 }
@@ -1023,6 +1644,7 @@ export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 
   if (card.kind === 'linea') layout = paintLineBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'paradero') layout = paintStopBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'aviso') paintNoticeBody(ctx, card, contentTop, footerTop);
+  if (card.kind === 'desvio' || card.kind === 'taco') layout = paintMapNoticeBody(ctx, card, contentTop, footerTop, format);
   ctx.restore();
   return layout;
 }
@@ -1127,6 +1749,29 @@ export function shareCardAlt(card: ShareCard): string {
         : card.lines.map((l) => l.code).join(', ');
     if (lines) parts.push(`${card.station ? 'Líneas' : 'Recorridos'} que pasan: ${lines}.`);
     parts.push(`Código QR a ${card.link}.`);
+  } else if (card.kind === 'desvio') {
+    const codes = card.lines.map((l) => l.code);
+    const listed = codes.length > 1 ? `${codes.slice(0, -1).join(', ')} y ${codes[codes.length - 1]}` : codes.join('');
+    parts.push(`Desvío que ve el GPS, ${card.date}.`);
+    if (codes.length > 0) parts.push(`${codes.length > 1 ? 'Líneas' : 'Línea'} ${listed}.`);
+    parts.push(`${card.title}.`, `${card.when}.`);
+    for (const sentence of card.body ?? []) if (sentence.trim()) parts.push(sentence.trim());
+    // Lo que dibuja el mapa, con las palabras de su leyenda.
+    const drawn = [
+      card.drawing.route.length > 0 ? 'el recorrido de siempre en gris oscuro' : '',
+      'el tramo sin micros en gris discontinuo con sus paraderos',
+      card.drawing.streets.length > 0 ? 'por dónde van en ámbar' : '',
+    ].filter(Boolean);
+    parts.push(`Mapa de calles con ${drawn.length > 1 ? `${drawn.slice(0, -1).join(', ')} y ${drawn[drawn.length - 1]}` : drawn[0]}.`);
+  } else if (card.kind === 'taco') {
+    const codes = card.lines.map((l) => l.code);
+    const listed = codes.length > 1 ? `${codes.slice(0, -1).join(', ')} y ${codes[codes.length - 1]}` : codes.join('');
+    parts.push(`Taco fuera de lo común, ${card.date}.`);
+    if (codes.length > 0) parts.push(`${codes.length > 1 ? 'Líneas' : 'Línea'} ${listed}.`);
+    parts.push(`${card.title}.`);
+    parts.push(`Las micros van a ${kmhValue(card.kmh)} km/h ${card.since}; lo común a esta hora, ${kmhValue(card.typicalKmh)} km/h.`);
+    for (const sentence of card.body ?? []) if (sentence.trim()) parts.push(sentence.trim());
+    parts.push(`Mapa de calles con el trecho en rojo oscuro, con flechas en el sentido en que van${card.drawing.stops.length > 0 ? ', y sus paraderos' : ''}.`);
   } else {
     const codes = card.lines.map((l) => l.code).join(', ');
     parts.push(`Aviso del ${card.date}${codes ? ` para ${card.lines.length > 1 ? 'las líneas' : 'la línea'} ${codes}` : ''}: ${card.title}.`);
@@ -1166,7 +1811,9 @@ export function shareCardFileName(card: ShareCard, format: ShareFormat): string 
       ? `linea-${card.line.code}`
       : card.kind === 'paradero'
         ? `${card.station ? 'estacion' : 'paradero'}-${card.code ?? card.name}`
-        : `aviso-${card.title}`
+        : card.kind === 'desvio' || card.kind === 'taco'
+          ? `${card.kind}-${card.title}`
+          : `aviso-${card.title}`
   )
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

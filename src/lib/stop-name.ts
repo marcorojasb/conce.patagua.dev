@@ -116,6 +116,20 @@ function polishWord(word: string, startsPhrase: boolean): string {
   return (fixed ?? core) + tail;
 }
 
+/**
+ * Las dos calles de un paradero de esquina como las dice su nombre ya
+ * arreglado: «Paicaví esq. Paredes» → Paicaví y Paredes, sin el lado entre
+ * paréntesis («Av. Chacabuco esq. Ongolmo (N)» → Ongolmo). Null si el nombre
+ * no es de una esquina.
+ */
+export function stopCorner(name: string): { street: string; cross: string } | null {
+  const match = /^(.+?)\s+esq\.\s+(.+)$/.exec(name);
+  if (!match) return null;
+  const street = match[1].trim();
+  const cross = match[2].replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return street && cross ? { street, cross } : null;
+}
+
 /** Abreviaturas, con o sin punto en la fuente: siempre con el suyo. */
 const ABBREVIATIONS: Record<string, string> = {
   Av: 'Av.',
