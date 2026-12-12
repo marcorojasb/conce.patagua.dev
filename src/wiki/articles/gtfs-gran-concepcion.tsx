@@ -423,8 +423,9 @@ export default function GtfsGranConcepcion() {
           ]}
         />
         <p className="text-[12px] text-muted-foreground">
-          Las micros del modo <strong>Horario</strong> son una estimación según el programa, nunca GPS. El visor la rotula así
-          y avisa que en la calle puede haber otra cantidad de micros, casi siempre menos.
+          Donde el GPS no está, el mapa estima micros con la frecuencia que midió el GPS o, sin ella, con este programa:
+          nunca son GPS. El visor las rotula «estimada», y Fuentes de datos explica por qué en la calle puede haber otra
+          cantidad de micros, casi siempre menos.
         </p>
       </Section>
 

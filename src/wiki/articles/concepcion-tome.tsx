@@ -172,11 +172,12 @@ export default function ConcepcionTome() {
           intervalo fijo: reparte las salidas cada 10 min de la primera a la
           última, así que las cifras de la tabla son las que reparte el
           programa, no las reales. La prensa habla de una cada 3 a 4 min en la
-          punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). El
-          visor muestra su frecuencia en la ficha de cada recorrido, dentro de
-          la ventana de servicio que publica Transapp (desde el 8-dic-2026),
-          y la usa en <strong>Micros en el mapa · Horario</strong>, que estima
-          dónde debería ir cada bus: no es GPS.
+          punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). La
+          ficha de cada recorrido dice cada cuánto pasan según el GPS y, sin
+          medición, esta frecuencia del programa, dentro de la ventana de
+          servicio que publica Transapp (desde el 8-dic-2026). Donde el GPS no
+          está, el mapa estima con ellas dónde debería ir cada bus y lo rotula
+          «estimada»: no es GPS.
         </p>
         <DataTable columns={['Servicio', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>

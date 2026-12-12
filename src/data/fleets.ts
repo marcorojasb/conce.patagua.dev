@@ -1,5 +1,5 @@
 // Flotas reales de las líneas donde la DTPR publica la cifra. Sirven para no
-// dibujar en el modo Horario más micros que buses (el programa a intervalo fijo
+// estimar en el mapa más micros que buses (el programa a intervalo fijo
 // del GTFS pide muchas más) y para cotejar el GTFS en la calidad de datos.
 //
 // - Solo entran cifras oficiales de la DTPR, leídas en el documento citado. La

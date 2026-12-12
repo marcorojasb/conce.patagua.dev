@@ -3,7 +3,7 @@
 // - A veces deja fuera una micro que viene: el recolector lo midió en toda la
 //   red (un día, 9-12-2026): de las consultas en que el GPS veía venir una
 //   micro a 2 a 15 min, en el 6 % la lista no la traía, en cualquier línea.
-//   El mapa en modo GPS sí la dibuja: la ficha decía otra cosa que el mapa.
+//   El mapa sí la dibuja: la ficha decía otra cosa que el mapa.
 // - Sus minutos son optimistas cerca del paradero: en hora punta, en 8
 //   paraderos (9-12-2026), cuando decía «Llegando» la micro estaba a más de
 //   2 min en el 53 % de los casos.

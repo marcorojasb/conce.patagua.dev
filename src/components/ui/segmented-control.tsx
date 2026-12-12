@@ -1,4 +1,4 @@
-// Selector de opciones en fila (Horario / GPS en vivo, Mis líneas / Toda la red,
+// Selector de opciones en fila (Mis líneas / Toda la red,
 // filtros, sentido). Un riel gris con la opción elegida en --control-selected
 // (blanco en claro, un gris más claro que el riel en oscuro), con sombra y en
 // negrita: la elección se ve por forma y peso, no solo por color. La pestaña

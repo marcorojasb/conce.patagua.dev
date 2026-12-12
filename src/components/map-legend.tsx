@@ -5,15 +5,15 @@
 // columna pareja. Cada fila nombra su símbolo y nada más, sin paréntesis ni
 // aclaraciones. Una capa que ordena de bien a mal (velocidad, Tráfico,
 // distancia al paradero) no gasta una fila por nivel: va en una sola regla
-// con sus cortes debajo (`ScaleRamp`). Las micros van primero (la del modo
-// activo de "Micros en el mapa", de cerca y de lejos). Después, las claves de
+// con sus cortes debajo (`ScaleRamp`). Las micros van primero (con GPS y
+// estimada, de cerca y de lejos). Después, las claves de
 // cada capa temática mientras está encendida (la última prendida arriba), y
 // al final los símbolos de siempre y las líneas, tras su propio botón,
 // plegado (en escritorio ya están en la barra).
 //
 // Abierta de entrada solo en escritorio ancho (≥ 1024 px) y compacta (~180 px
 // de alto): abierta con todo tapaba el doble de mapa que la del original y,
-// en modo GPS, justo las micros de la vista inicial.
+// justo las micros de la vista inicial.
 
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';

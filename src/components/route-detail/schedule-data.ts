@@ -12,7 +12,7 @@ import { directionCode } from '@/lib/route-labels';
 import type { LatLngTuple, Route, RouteSchedule, ServiceSpan, ServiceSpans, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
-// Los horarios salen del mismo índice que el modo Horario del mapa (GTFS con
+// Los horarios salen del mismo índice que las micros estimadas del mapa (GTFS con
 // las listas del operador y el Biotrén), pero sin ralear: la ficha muestra el
 // programa tal cual, como frecuencia. Las micros se leen por sentido
 // ("gtfs-route-835#0") y Biotrén por patrón EFE (un id por sentido y tipo de día).

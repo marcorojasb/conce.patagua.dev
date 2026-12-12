@@ -1,5 +1,5 @@
 // Contratos entre los cuatro paquetes del refactor del visor: navegación y
-// estado (App), dibujo del mapa, modo GPS y etiquetas, y superficies (fichas,
+// estado (App), dibujo del mapa, micros con GPS y etiquetas, y superficies (fichas,
 // paneles, barra lateral). Solo tipos y constantes, sin lógica: cada paquete
 // implementa o consume estas formas sin importar código de los otros. Se crea
 // tal cual en todos los paquetes y ninguno lo edita por su cuenta.

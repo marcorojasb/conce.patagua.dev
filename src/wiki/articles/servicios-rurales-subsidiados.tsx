@@ -247,7 +247,7 @@ export default function ServiciosRuralesSubsidiados() {
           en el dibujo.
         </p>
         <p>
-          No entran al planificador ni a las micros del modo Horario: con una
+          No entran al planificador ni a las micros estimadas del mapa: con una
           salida al día y sin paradero fijo darían viajes que no se pueden
           tomar. Eso cambia cuando se sepa dónde paran.
         </p>

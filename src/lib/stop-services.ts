@@ -37,9 +37,9 @@
 // recorren las fuentes con eachStopPass: cambia solo con qué pasada se queda
 // cada una.
 //
-// Solo el horario: la ficha del paradero lo muestra en la pestaña «Horario»,
-// aparte de las llegadas en vivo (pestaña «GPS en vivo»), así que aquí no se
-// mira la fuente en vivo. Sí la primera y la última pasada que midió el GPS
+// Solo el horario: la ficha del paradero lo muestra debajo de las llegadas en
+// vivo («Más tarde», sin las líneas que ya vienen en ellas: stop-schedule-list.ts),
+// así que aquí no se mira la fuente en vivo. Sí la primera y la última pasada que midió el GPS
 // por este paradero (`measuredEdges`, del /service del recolector: la mediana
 // de los días del mismo tipo): en los días de ese tipo reemplazan las puntas
 // de la ventana del programa, que salen de las horas redondas de Transapp, y

@@ -135,10 +135,9 @@ export default function Ruta201SantaJuana() {
           paraderos por sentido. Las salidas no:
           el GTFS trae un programa a intervalo fijo, no un itinerario. Todos los
           días, festivos incluidos, la ficha de la 201 usa la lista que vende el
-          operador. El
-          modo <strong>Micros en el mapa · Horario</strong> estima dónde
+          operador. Donde el GPS de la 201 no está, el mapa estima dónde
           debería ir cada bus según esas salidas, sin pasar de los 23 buses de
-          la flota: no es GPS.
+          la flota, y lo rotula «estimada»: no es GPS.
         </p>
         <KeyValueList
           items={[
@@ -146,7 +145,7 @@ export default function Ruta201SantaJuana() {
             ['201, sábado', '33 salidas desde Santa Juana (06:30 a 21:02) y 34 desde Concepción (07:30 a 23:02): casi siempre cada 30 min, con tramos cada 20 min a media mañana, a mediodía y en la tarde. Es la lista de kupos.cl del sábado 5-dic-2026, que se asume igual todos los sábados. La página desde Santa Juana se generó a las 06:12: puede que falten salidas anteriores.'],
             ['201, domingo y festivos', '20 salidas desde Santa Juana (06:30 a 20:45) y 21 desde Concepción (07:45 a 22:30): casi siempre una por hora, con algunas extra a mediodía y en la tarde. Es la lista de kupos.cl del domingo 6-dic-2026, que se asume igual todos los domingos y festivos. La página desde Santa Juana también se generó a las 06:12: puede que falten salidas anteriores.'],
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
-            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
+            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las micros estimadas no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
             ['Festivos', 'El GTFS no los declara. El martes festivo 8-dic-2026 kupos.cl vendió las mismas salidas que el domingo: las 21 desde Concepción y, desde Santa Juana, las del domingo sin la de 06:30 (la página se generó a las 06:19, cuando esa ya pudo haber salido de la venta). En un festivo el visor usa la lista del domingo, caiga el día que caiga.'],
             ['Una sola hora por salida', 'La ficha del paradero muestra arriba las 201 con GPS y, debajo, en «Más tarde», la lista del operador solo para los sentidos sin una 201 en vivo. Si la micro que espera en la cabecera sale 10:45 y la lista decía 10:40, la ficha dice 10:45: la del GPS.'],
           ]}
