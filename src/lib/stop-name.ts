@@ -26,6 +26,9 @@
 // - Erratas comprobadas una por una («Rodriguezz», «TERMINAR RURAL»,
 //   «Treinte De Octubre»). Las dos «Parada ficticia» no llegan aquí: una
 //   lleva un nombre por id y la otra ya no existe (gtfs-stops.ts).
+// - «esq» pegado a los números de una dirección («Corral 958esq976») se
+//   separa como en los demás: «Corral 958 esq. 976». No es una esquina de dos
+//   calles sino una dirección, y stopCorner no la toma por esquina.
 
 /** Siglas que siguen en mayúsculas. */
 const ACRONYMS = new Set(['JJVV', 'CESFAM', 'CECOF', 'UDLA', 'UNAB', 'YMCA']);
@@ -39,6 +42,8 @@ const ARTICLES = new Set(['el', 'la', 'las', 'lo', 'los']);
 const ARTICLE_STAYS_LOWER_AFTER = new Set(['de', 'a', 'hacia', 'en', 'por', 'para', 'desde', 'hasta']);
 
 const LETTERS = /\p{L}/gu;
+/** «esq» o «esquina» pegado entre dos números («958esq976»). */
+const GLUED_ESQ = /(\p{N})(esq(?:uina)?\.?)(?=\p{N})/giu;
 
 function isShouting(name: string): boolean {
   const letters = name.match(LETTERS)?.join('') ?? '';
@@ -56,7 +61,9 @@ function capitalize(word: string): string {
  * Concepción». En un nombre con minúsculas solo cambian las palabras que
  * vienen enteras en minúscula y «Esq»/«Esquina» en medio del nombre.
  */
-export function tidyStopName(name: string): string {
+export function tidyStopName(raw: string): string {
+  // «958esq976»: «esq» entre dos números va suelto, como en los demás nombres.
+  const name = raw.replace(GLUED_ESQ, '$1 $2 ');
   const shouting = isShouting(name);
   const words = name.split(' ');
   let previous = '';
@@ -120,14 +127,18 @@ function polishWord(word: string, startsPhrase: boolean): string {
  * Las dos calles de un paradero de esquina como las dice su nombre ya
  * arreglado: «Paicaví esq. Paredes» → Paicaví y Paredes, sin el lado entre
  * paréntesis («Av. Chacabuco esq. Ongolmo (N)» → Ongolmo). Null si el nombre
- * no es de una esquina.
+ * no es de una esquina, como una dirección con dos números («Corral 958 esq.
+ * 976»: la calle termina en un número y lo que cruza es solo otro). Una calle
+ * con número por nombre sí cruza («O esq. 52»).
  */
 export function stopCorner(name: string): { street: string; cross: string } | null {
   const match = /^(.+?)\s+esq\.\s+(.+)$/.exec(name);
   if (!match) return null;
   const street = match[1].trim();
   const cross = match[2].replace(/\s*\([^)]*\)\s*$/, '').trim();
-  return street && cross ? { street, cross } : null;
+  if (!street || !cross) return null;
+  if (/\p{N}$/u.test(street) && !/\p{L}/u.test(cross)) return null;
+  return { street, cross };
 }
 
 /** Abreviaturas, con o sin punto en la fuente: siempre con el suyo. */

@@ -10,4 +10,13 @@ describe('encabezado de las líneas que no pasan por el paradero (Horario)', () 
     expect(detouredHeading([{ detour: 'gps' }])).toBe('1 línea desviada hoy según el GPS: no pasa por aquí.');
     expect(detouredHeading([{ detour: 'notice' }, { detour: 'notice' }])).toBe('2 líneas desviadas hoy por un aviso de desvío: no pasan por aquí.');
   });
+
+  it('si el GPS ve que de sus últimas micros algunas siguen pasando, dice que pasan menos', () => {
+    expect(detouredHeading([{ detour: 'fewer' }])).toBe('1 línea desviada hoy según el GPS: pasa menos por aquí.');
+    expect(detouredHeading(Array.from({ length: 7 }, () => ({ detour: 'fewer' as const })))).toBe(
+      '7 líneas desviadas hoy según el GPS: pasan menos por aquí.',
+    );
+    expect(detouredHeading([{ detour: 'fewer' }, { detour: 'gps' }])).toBe('2 líneas desviadas hoy: no pasan o pasan menos por aquí.');
+    expect(detouredHeading([{ detour: 'fewer' }, { detour: 'bypass' }])).toBe('2 líneas no pasan o pasan menos por aquí.');
+  });
 });

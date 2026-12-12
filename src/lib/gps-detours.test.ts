@@ -4,7 +4,9 @@ import {
   activeGpsDetours,
   GPS_ENDED_KEEP_MS,
   gpsAtLabel,
+  gpsBackAt,
   gpsDetourRoutine,
+  gpsPassingTenths,
   gpsHabitLabel,
   gpsRepeatsLabel,
   gpsSinceLabel,
@@ -12,9 +14,10 @@ import {
   resolveGpsDetours,
   stopGpsDetours,
   stopGpsSections,
+  sumRecent,
 } from '@/lib/gps-detours';
 import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
-import { gpsDetoursFixture, LIENTUR_STREET, withHabit } from '@/realtime/gps-detours.fixtures';
+import { gpsDetoursFixture, gpsPartialDetoursFixture, LIENTUR_STREET, withHabit } from '@/realtime/gps-detours.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -237,5 +240,68 @@ describe('desvíos que ve el GPS', () => {
     expect(gpsSinceLabel(Date.parse('2026-12-07T22:10:00-03:00'), VIRGEN)).toBe('desde ayer a las 22:10');
     expect(gpsAtLabel(Date.parse('2026-12-08T10:45:00-03:00'), VIRGEN)).toBe('a las 10:45');
     expect(gpsAtLabel(Date.parse('2026-12-07T23:50:00-03:00'), VIRGEN)).toBe('ayer a las 23:50');
+  });
+});
+
+describe('cuántas de las últimas micros pasan y desde cuándo volvieron a pasar', () => {
+  const partial = (now: number) => parseGpsDetours(gpsPartialDetoursFixture(now))!;
+
+  it('trae lo de las últimas micros del tramo y de cada línea, y desde cuándo volvieron a pasar', () => {
+    const [rios, reconquista] = resolveGpsDetours(partial(MAY), routes.ROUTES, MAY);
+    expect(rios).toMatchObject({ endedAt: null, backAt: null, recent: { passed: 32, skipped: 118 } });
+    expect(rios.lines).toHaveLength(7);
+    expect(rios.lines.find((l) => l.code === '62N')).toMatchObject({ recent: { passed: 2, skipped: 28 }, backAt: null });
+    // Volvieron a pasar 24 minutos antes de que se supiera: las fichas dicen esa hora.
+    expect(reconquista).toMatchObject({ endedAt: MAY - 5 * MIN, backAt: MAY - 29 * MIN });
+    expect(gpsBackAt(reconquista)).toBe(MAY - 29 * MIN);
+    expect(reconquista.lines.every((l) => l.backAt === MAY - 29 * MIN)).toBe(true);
+    // Sin la primera micro que volvió, la hora en que se supo.
+    expect(gpsBackAt({ endedAt: MAY - 5 * MIN, backAt: null })).toBe(MAY - 5 * MIN);
+    expect(gpsBackAt({ endedAt: null, backAt: null })).toBeNull();
+  });
+
+  it('cuántas de cada 10 pasan: 0 si ninguna, entre 1 y 9 si algunas, null si no se sabe', () => {
+    expect(gpsPassingTenths(null)).toBeNull();
+    expect(gpsPassingTenths({ passed: 0, skipped: 0 })).toBeNull();
+    expect(gpsPassingTenths({ passed: 0, skipped: 12 })).toBe(0);
+    // Juan Antonio Ríos: 32 de 150; La Reconquista: 2 de 30 redondea a 1, no a 0.
+    expect(gpsPassingTenths({ passed: 32, skipped: 118 })).toBe(2);
+    expect(gpsPassingTenths({ passed: 2, skipped: 28 })).toBe(1);
+    expect(gpsPassingTenths({ passed: 1, skipped: 99 })).toBe(1);
+    // Nunca «todas» si alguna no pasó.
+    expect(gpsPassingTenths({ passed: 19, skipped: 1 })).toBe(9);
+  });
+
+  it('sin todas sus líneas, lo del tramo es lo de las que quedan', () => {
+    const items = partial(MAY);
+    // Una línea que el visor no tiene: sale del tramo, y lo suyo también.
+    items[0].lines.push({ ...items[0].lines[0], route: 'NO-EXISTE', recent: { passed: 40, skipped: 0 } });
+    const [rios] = resolveGpsDetours(items, routes.ROUTES, MAY);
+    expect(rios.lines).toHaveLength(7);
+    expect(rios.recent).toEqual({ passed: 18, skipped: 112 });
+    expect(sumRecent(rios.lines)).toEqual({ passed: 18, skipped: 112 });
+    expect(sumRecent([{ recent: null }, { recent: { passed: 1, skipped: 2 } }])).toEqual({ passed: 1, skipped: 2 });
+    expect(sumRecent([{ recent: null }])).toBeNull();
+  });
+
+  it('deja fuera lo que no calza: conteos que no son enteros y la vuelta sin fin o después de él', () => {
+    const raw = gpsPartialDetoursFixture(MAY);
+    const [rios, reconquista] = raw.sections;
+    const odd = parseGpsDetours({
+      ...raw,
+      sections: [
+        { ...rios, recent: { passed: -1, skipped: 3 }, lines: rios.lines.map((l) => ({ ...l, recent: { passed: 1.5, skipped: 2 } })), backAt: reconquista.backAt },
+        { ...reconquista, backAt: new Date(MAY + MIN).toISOString() },
+      ],
+    })!;
+    expect(odd[0].recent).toBeNull();
+    expect(odd[0].lines.every((l) => l.recent === null)).toBe(true);
+    // Sigue: no tiene desde cuándo volvieron.
+    expect(odd[0].backAt).toBeNull();
+    // Volvieron después de que se supo: no calza.
+    expect(odd[1].backAt).toBeNull();
+    // La lista de antes no trae nada de esto.
+    const { network, generatedAt, detours } = raw;
+    expect(parseGpsDetours({ network, generatedAt, detours })!.every((s) => s.recent === null && s.backAt === null)).toBe(true);
   });
 });

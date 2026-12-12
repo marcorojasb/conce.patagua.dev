@@ -225,18 +225,22 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
 
 /**
  * Encabezado de las desviadas, dicho una vez para todas: «28 líneas desviadas
- * hoy por un aviso de desvío: no pasan por aquí». Si hay de más de un motivo,
- * cada fila dice el suyo. Ir por otra calle no es de hoy: viene de días.
+ * hoy por un aviso de desvío: no pasan por aquí», o «pasan menos por aquí» si
+ * el GPS ve que de sus últimas micros algunas siguen pasando. Si hay de más
+ * de un motivo, cada fila dice el suyo. Ir por otra calle no es de hoy: viene
+ * de días.
  */
 export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
   const n = detoured.length;
   const kinds = new Set(detoured.map((entry) => entry.detour));
+  const fewer = kinds.has('fewer');
   if (kinds.has('bypass')) {
-    if (kinds.size > 1) return `${n} líneas no pasan por aquí.`;
+    if (kinds.size > 1) return `${n} líneas no pasan${fewer ? ' o pasan menos' : ''} por aquí.`;
     return n === 1 ? '1 línea no pasa por aquí: va por otra calle.' : `${n} líneas no pasan por aquí: van por otra calle.`;
   }
   const lines = n === 1 ? '1 línea desviada hoy' : `${n} líneas desviadas hoy`;
-  const here = n === 1 ? 'no pasa por aquí.' : 'no pasan por aquí.';
+  if (kinds.size === 1 && fewer) return `${lines} según el GPS: ${n === 1 ? 'pasa' : 'pasan'} menos por aquí.`;
+  const here = n === 1 ? 'no pasa por aquí.' : `no pasan${fewer ? ' o pasan menos' : ''} por aquí.`;
   if (kinds.size > 1) return `${lines}: ${here}`;
   return `${lines} ${kinds.has('gps') ? 'según el GPS' : 'por un aviso de desvío'}: ${here}`;
 }
@@ -245,7 +249,16 @@ export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>
 const DETOUR_DETAIL: Record<StopDetourKind, string> = {
   notice: 'Por un aviso de desvío',
   gps: 'Lo ve el GPS',
+  fewer: 'Lo ve el GPS',
   bypass: 'Va por otra calle',
+};
+
+/** Lo que dice la fila en lugar de la hora. Ir por otra calle no es de hoy: viene de días. */
+const DETOUR_TIME: Record<StopDetourKind, string> = {
+  notice: 'no pasa hoy',
+  gps: 'no pasa hoy',
+  fewer: 'pasa menos hoy',
+  bypass: 'no pasa',
 };
 
 /**
@@ -296,8 +309,7 @@ function ScheduleLineRow({
         time={
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-detalle text-muted-foreground">
             <AlertTriangle aria-hidden className="size-3.5 text-stale" />
-            {/* Ir por otra calle no es de hoy: viene de días. */}
-            {entry.detour === 'bypass' ? 'no pasa' : 'no pasa hoy'}
+            {DETOUR_TIME[entry.detour]}
           </span>
         }
         data-detoured={entry.detour}

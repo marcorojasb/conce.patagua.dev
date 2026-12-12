@@ -10,8 +10,11 @@
 // (/api/detours, src/lib/gps-detours.ts): se publican solos, con un texto
 // prudente que dice que lo mide el GPS y desde qué hora. Cada uno es un tramo:
 // los paraderos por donde no pasan, dónde dejan y retoman el recorrido las
-// micros y sus líneas. Cuando las micros vuelven a pasar sale el chip del mapa
-// y, por una hora, las fichas dicen a qué hora volvieron. Un sentido con aviso
+// micros y sus líneas. Si de las últimas micros algunas siguen pasando, las
+// fichas no dicen que no pasan: «Pasan menos micros» y cuántas de cada 10
+// dejan el recorrido (gpsPassingTenths). Cuando las micros vuelven a pasar sale
+// el chip del mapa y, por una hora, las fichas dicen desde qué hora volvieron
+// (la primera micro que volvió, no cuándo se supo). Un sentido con aviso
 // curado no los repite. Uno que a esta hora es lo de siempre (según lo normal
 // por hora y tipo de día del recolector, como una calle de las mañanas
 // hábiles) no es novedad: el chip no lo cuenta y las fichas lo dicen, pero se
@@ -70,18 +73,19 @@ import {
   stopDetours,
 } from '@/lib/service-notices';
 import {
-  activeGpsDetours,
   gpsAtLabel,
+  gpsBackAt,
   gpsDetourRoutine,
   gpsHabitLabel,
+  gpsPassingTenths,
   gpsRepeatsLabel,
   gpsSinceLabel,
   isNewGpsDetour,
   resolveGpsDetours,
   routeChange,
-  stopGpsDetours,
   stopGpsSections,
   stopName,
+  sumRecent,
   type GpsDetour,
   type GpsDetourSection,
 } from '@/lib/gps-detours';
@@ -421,7 +425,7 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
 export function gpsSummary(sections: readonly GpsDetourSection[], now: number): { lead: string; detail: string } {
   const active = sections.filter((s) => s.endedAt == null);
   if (active.length === 0) {
-    const last = Math.max(...sections.map((s) => s.endedAt ?? 0));
+    const last = Math.max(...sections.map((s) => gpsBackAt(s) ?? 0));
     return {
       lead: sections.length === 1 ? 'Terminó el desvío.' : `Terminaron ${sections.length} desvíos.`,
       detail: `Las micros volvieron a pasar ${gpsAtLabel(last, now)}.`,
@@ -450,7 +454,43 @@ export function gpsSummary(sections: readonly GpsDetourSection[], now: number): 
       : `${n === 1 ? 'Uno se repite' : `${n} se repiten`} otros días a esta hora`;
     detail = `${which}. ${detail}`;
   }
-  return { lead: `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`, detail };
+  // Si en alguno siguen pasando algunas micros, no se dice que las líneas dejan su recorrido: sus micros.
+  const partial = active.some((s) => (gpsPassingTenths(s.recent) ?? 0) > 0);
+  const lead = partial
+    ? `Micros de ${lines === 1 ? 'una línea' : `${lines} líneas`} dejan su recorrido${where}.`
+    : `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`;
+  return { lead, detail };
+}
+
+/**
+ * Cuántas de cada 10 micros pasan por esos paraderos, si es una parte: entre
+ * 1 y 9. Null si no pasa ninguna, si terminó o si no se sabe (las fichas
+ * dicen entonces que no pasan).
+ */
+function partialTenths(section: Pick<GpsDetourSection, 'endedAt'>, recent: GpsDetourSection['recent']): number | null {
+  if (section.endedAt != null) return null;
+  const tenths = gpsPassingTenths(recent);
+  return tenths != null && tenths > 0 ? tenths : null;
+}
+
+/**
+ * En un paradero, cuántas de cada 10 micros de las líneas que se lo saltan
+ * pasan, si es una parte (partialTenths): lo de las últimas micros de esas
+ * líneas, el del tramo si son todas las suyas.
+ */
+function stopPassingTenths(section: GpsDetourSection, lines: readonly GpsDetour[]): number | null {
+  return partialTenths(section, lines.length === section.lines.length ? section.recent : sumRecent(lines));
+}
+
+/**
+ * Lo que hacen las micros cuando es una parte: «8 de cada 10 dejan el
+ * recorrido después de … y lo retoman en …; las demás siguen pasando», o
+ * «pasan 2 de cada 10» si no se sabe por dónde se van.
+ */
+function partialChange(tenths: number, from: string | null, to: string | null): string {
+  const leaving = 10 - tenths;
+  const change = routeChange(from, to, leaving > 1, false);
+  return change ? `${leaving} de cada 10 ${change}; las demás siguen pasando` : `${tenths === 1 ? 'pasa' : 'pasan'} ${tenths} de cada 10`;
 }
 
 /**
@@ -464,11 +504,14 @@ export function gpsSummary(sections: readonly GpsDetourSection[], now: number): 
 function GpsRoutine({
   section,
   here = false,
+  partial = false,
   now,
   className,
 }: {
   section: Pick<GpsDetourSection, 'repeats' | 'habit'>;
   here?: boolean;
+  /** Si hoy siguen pasando algunas micros: se dice que pasan menos, no que no pasan. */
+  partial?: boolean;
   now: number;
   className?: string;
 }) {
@@ -478,7 +521,7 @@ function GpsRoutine({
       <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-habit={section.habit.hours.join('-')}>
         <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
         <span>
-          Lo de siempre: {gpsHabitLabel(section.habit)}, las micros no pasan por {where}.
+          Lo de siempre: {gpsHabitLabel(section.habit)}, {partial ? 'pasan menos micros' : 'las micros no pasan'} por {where}.
         </span>
       </p>
     );
@@ -488,7 +531,8 @@ function GpsRoutine({
     <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-repeats={section.repeats.length}>
       <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
       <span>
-        Se repite: {gpsRepeatsLabel(section.repeats, now)}, a la misma hora, las micros tampoco pasaban por {where}.
+        Se repite: {gpsRepeatsLabel(section.repeats, now)}, a la misma hora,{' '}
+        {partial ? 'también pasaban menos micros' : 'las micros tampoco pasaban'} por {where}.
       </span>
     </p>
   );
@@ -533,17 +577,21 @@ export function GpsDetourDetails({
         const ended = section.endedAt != null;
         const plural = new Set(section.lines.map((l) => l.code)).size > 1;
         const where = section.stopIds.length === 1 ? 'este paradero' : `estos ${section.stopIds.length} paraderos`;
-        const title = ended ? `${plural ? 'Volvieron' : 'Volvió'} a pasar por ${where}` : `No ${plural ? 'pasan' : 'pasa'} por ${where}`;
-        const change = routeChange(section.fromStopId, section.toStopId, plural, ended);
+        const tenths = partialTenths(section, section.recent);
+        let title = `No ${plural ? 'pasan' : 'pasa'} por ${where}`;
+        if (ended) title = `${plural ? 'Volvieron' : 'Volvió'} a pasar por ${where}`;
+        else if (tenths != null) title = `Pasan menos micros por ${where}`;
+        const change =
+          tenths != null ? partialChange(tenths, section.fromStopId, section.toStopId) : routeChange(section.fromStopId, section.toStopId, plural, ended);
         return (
-          <section key={section.id} data-gps-detour={ended ? 'ended' : 'active'}>
+          <section key={section.id} data-gps-detour={ended ? 'ended' : 'active'} data-gps-passing={tenths ?? undefined}>
             <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
               <span className="flex items-baseline gap-1.5">
                 {ended && <CheckCircle2 className="size-3.5 shrink-0 translate-y-0.5 text-live" aria-hidden />}
                 {title}
               </span>
               <span className="shrink-0 font-normal text-muted-foreground">
-                {ended ? `terminó ${gpsAtLabel(section.endedAt!, now)}` : gpsSinceLabel(section.since, now)}
+                {ended ? gpsAtLabel(gpsBackAt(section)!, now) : gpsSinceLabel(section.since, now)}
               </span>
             </h3>
             {ended ? (
@@ -553,7 +601,7 @@ export function GpsDetourDetails({
             ) : (
               <>
                 {change && <p className="mb-1.5">{capitalize(change)}.</p>}
-                <GpsRoutine className="mb-1.5" section={section} now={now} />
+                <GpsRoutine className="mb-1.5" section={section} partial={tenths != null} now={now} />
               </>
             )}
             <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
@@ -606,7 +654,10 @@ export function RouteDetourNotice({
     <div className={cn('space-y-1.5', className)} data-route-detour>
       {gps.map(({ section, detour: d }) => {
         const stops = d.stopIds.map(stopName);
-        const change = routeChange(d.fromStopId, d.toStopId, false, d.endedAt != null);
+        // Si de sus últimas micros algunas siguen pasando, se dice de cuántas de cada 10 y no de la línea.
+        const tenths = partialTenths(d, d.recent);
+        const leaving = tenths == null ? 1 : 10 - tenths;
+        const change = routeChange(d.fromStopId, d.toStopId, leaving > 1, d.endedAt != null);
         const those = stops.length === 1 ? 'ese paradero' : 'esos paraderos';
         if (d.endedAt != null) {
           return (
@@ -614,7 +665,7 @@ export function RouteDetourNotice({
               <Notice tone="success" icon={<CheckCircle2 />}>
                 <p>
                   <strong className="font-semibold">
-                    {directionName(route, d.directionId)}: volvió a su recorrido {gpsAtLabel(d.endedAt, now)}.
+                    {directionName(route, d.directionId)}: volvió a su recorrido {gpsAtLabel(gpsBackAt(d)!, now)}.
                   </strong>{' '}
                   {capitalize(gpsSinceLabel(d.since, now))} el GPS veía que no pasaba por {listJoin(stops)}.
                 </p>
@@ -623,25 +674,31 @@ export function RouteDetourNotice({
           );
         }
         const others = new Set(section.lines.filter((l) => l.routeId !== route.id).map((l) => l.code)).size;
+        const shown = d.micros === 1 ? 'Lo muestra una micro' : `Lo muestran ${d.micros} micros`;
+        const skippers = d.micros === 1 ? `Lo muestra una micro que se saltó ${those}` : `Lo muestran ${d.micros} micros que se saltaron ${those}`;
+        let what = change || `no pasa por ${listJoin(stops)}`;
+        let detail = change ? `No pasa por ${listJoin(stops)}. ${shown}` : skippers;
+        if (tenths != null) {
+          what = `${leaving} de cada 10 micros ${change || `no ${leaving > 1 ? 'pasan' : 'pasa'} por ${listJoin(stops)}`}`;
+          detail = change
+            ? `${leaving > 1 ? 'Se saltan' : 'Se salta'} ${listJoin(stops)}; las demás siguen pasando. ${shown}`
+            : `Las demás siguen pasando. ${skippers}`;
+        }
         return (
-          <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="active">
+          <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
             <Notice tone="warning" icon={<AlertTriangle />}>
               <p>
                 <strong className="font-semibold">
-                  {directionName(route, d.directionId)}: el GPS ve que {change || `no pasa por ${listJoin(stops)}`}
+                  {directionName(route, d.directionId)}: el GPS ve que {what}
                 </strong>{' '}
                 {gpsSinceLabel(d.since, now)}.
               </p>
               <p className="mt-1 text-muted-foreground">
-                {change
-                  ? `No pasa por ${listJoin(stops)}. ${d.micros === 1 ? 'Lo muestra una micro' : `Lo muestran ${d.micros} micros`}`
-                  : d.micros === 1
-                    ? `Lo muestra una micro que se saltó ${those}`
-                    : `Lo muestran ${d.micros} micros que se saltaron ${those}`}
+                {detail}
                 {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}. Puede no haber aviso
                 oficial.
               </p>
-              <GpsRoutine className="mt-1" section={section} now={now} />
+              <GpsRoutine className="mt-1" section={section} partial={partialTenths(section, section.recent) != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
           </div>
@@ -728,17 +785,25 @@ function detourLinesAtStop(stopId: string, routes: readonly Route[], detour: Ser
 
 /**
  * Los sentidos («routeId#directionId») que no pasan por este paradero: por un
- * aviso vigente, porque el GPS los ve saltárselo hoy o porque sus micros van
- * por otra calle desde hace días. Los lee el Horario del paradero para no
- * prometer una pasada que el aviso de arriba niega. Si hay más de un motivo,
- * manda el aviso curado y después el desvío de hoy.
+ * aviso vigente, porque el GPS los ve saltárselo hoy (`fewer` si de sus
+ * últimas micros algunas siguen pasando, como lo dice el aviso de arriba) o
+ * porque sus micros van por otra calle desde hace días. Los lee el Horario
+ * del paradero para no prometer una pasada que el aviso de arriba niega. Si
+ * hay más de un motivo, manda el aviso curado y después el desvío de hoy.
  */
 export function useStopDetouredDirections(stopId: string, routes: readonly Route[], now: number): ReadonlyMap<string, StopDetourKind> {
-  const gps = stopGpsDetours(stopId, activeGpsDetours(useGpsDetours(now)));
+  const gps = stopGpsSections(stopId, useGpsDetours(now)).filter(({ section }) => section.endedAt == null);
   const bypass = stopBypasses(stopId, useBypassedDirections());
   const out = new Map<string, StopDetourKind>();
   for (const { direction: d } of bypass) out.set(`${d.routeId}#${d.directionId}`, 'bypass');
-  for (const d of gps) out.set(`${d.routeId}#${d.directionId}`, 'gps');
+  for (const { section, lines } of gps) {
+    const kind = stopPassingTenths(section, lines) != null ? 'fewer' : 'gps';
+    for (const d of lines) {
+      const key = `${d.routeId}#${d.directionId}`;
+      // En dos desvíos a la vez, manda el que dice que no pasan.
+      if (out.get(key) !== 'gps') out.set(key, kind);
+    }
+  }
   for (const { detour } of stopDetours(stopId, now)) {
     for (const line of detourLinesAtStop(stopId, routes, detour)) out.set(`${line.routeId}#${line.directionId}`, 'notice');
   }
@@ -777,7 +842,7 @@ export function StopDetourNotice({
               <Notice tone="success" icon={<CheckCircle2 />}>
                 <p className="mb-1.5">
                   <strong className="font-semibold">
-                    {plural ? 'Volvieron' : 'Volvió'} a pasar por aquí {gpsAtLabel(section.endedAt, now)}.
+                    {plural ? 'Volvieron' : 'Volvió'} a pasar por aquí {gpsAtLabel(gpsBackAt(section)!, now)}.
                   </strong>
                 </p>
                 <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
@@ -789,13 +854,16 @@ export function StopDetourNotice({
           );
         }
         const micros = Math.max(0, ...lines.map((d) => d.micros));
-        const change = routeChange(section.fromStopId, section.toStopId, plural, false);
+        const tenths = stopPassingTenths(section, lines);
+        const change =
+          tenths != null ? partialChange(tenths, section.fromStopId, section.toStopId) : routeChange(section.fromStopId, section.toStopId, plural, false);
         return (
-          <div key={section.id} data-gps-detour="active">
+          <div key={section.id} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
             <Notice tone="warning" icon={<AlertTriangle />}>
               <p className="mb-1.5">
                 <strong className="font-semibold">
-                  El GPS ve que {plural ? 'estas líneas no pasan' : 'esta línea no pasa'} por aquí {gpsSinceLabel(since, now)}.
+                  El GPS ve que {tenths != null ? 'pasan menos micros' : plural ? 'estas líneas no pasan' : 'esta línea no pasa'} por aquí{' '}
+                  {gpsSinceLabel(since, now)}.
                 </strong>
                 {change && ` ${capitalize(change)}.`}
               </p>
@@ -803,7 +871,7 @@ export function StopDetourNotice({
               <p className="mt-1.5 text-muted-foreground">
                 {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero. Puede no haber aviso oficial.
               </p>
-              <GpsRoutine className="mt-1" section={section} here now={now} />
+              <GpsRoutine className="mt-1" section={section} here partial={tenths != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
             </Notice>
           </div>

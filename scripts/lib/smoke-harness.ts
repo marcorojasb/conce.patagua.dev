@@ -10,7 +10,7 @@ import { chromium, devices, type Browser, type BrowserContextOptions, type Page 
 import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
-import { gpsDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
+import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
 import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
 import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fixtures.ts';
@@ -141,9 +141,12 @@ export interface OpenOptions {
    * /api/detours: sin desvíos (por omisión), los de ejemplo de
    * src/realtime/gps-detours.fixtures.ts o, de ellos, solo el que se repite
    * otros días a la misma hora: sin lo normal por hora (repeating) o con él,
-   * lo de siempre a esta hora (habitual).
+   * lo de siempre a esta hora (habitual). `partial`: los dos reales del
+   * 11-12-2026 con cuántas de sus últimas micros pasaron, uno que sigue y en
+   * el que pasan unas 2 de cada 10 (Juan Antonio Ríos) y uno que terminó (La
+   * Reconquista).
    */
-  detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual';
+  detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual' | 'partial';
   /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
   fleet?: 'empty' | 'fixtures';
   /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
@@ -301,6 +304,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       const fixture = gpsDetoursFixture(nowMs);
       let body: unknown = { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), sections: [], detours: [] };
       if (options.detours === 'fixtures') body = fixture;
+      if (options.detours === 'partial') body = gpsPartialDetoursFixture(nowMs);
       if (options.detours === 'repeating' || options.detours === 'habitual') {
         const sections = (options.detours === 'habitual' ? withHabit(fixture) : fixture).sections.filter((s) => s.repeats?.length);
         const detours = sections.flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
