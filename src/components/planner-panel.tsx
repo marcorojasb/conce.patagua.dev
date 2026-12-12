@@ -827,7 +827,7 @@ function JourneyPass({
       <div className="flex flex-wrap gap-2">
         {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
         <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
-          {/* La ficha abre en la vista del modo del mapa (Horario o GPS en vivo): el botón no promete una. */}
+          {/* La ficha del paradero: llegadas en vivo arriba y «Más tarde» debajo. */}
           <Pictogram kind={stopKind(first.trip.route)} className="size-3.5 shrink-0" />
           <span className="truncate">
             Ver {first.trip.route.type === 'biotren' ? 'la estación' : 'el paradero'} {board.name}

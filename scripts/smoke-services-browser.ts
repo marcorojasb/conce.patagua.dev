@@ -561,27 +561,17 @@ step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea re
   }),
 );
 
-step('S5+G6 paradero con llegadas en vivo: la ficha abre en GPS en vivo, el Horario es una pestaña de la ficha y el mapa junta GPS y estimadas', () =>
+step('S5+G6 paradero con llegadas en vivo: una sola ficha, sin pestañas; arriba lo en vivo, debajo «Más tarde» sin repetirlo, y el mapa junta GPS y estimadas', () =>
   // Con líneas en el mapa: el Biotrén, la 302 y la 304 no traen GPS y se
   // estiman siempre; la 421 no se pudo consultar (fixture) y también se estima.
   withSession({ url: `/?stop=gtfs-stop-37477&${BIOTREN_AND_INTERURBANS}` }, async ({ page }) => {
-    const tabs = page.locator(DATA.stopView);
-    await visible(tabs, 'Horario / GPS en vivo tabs in the stop sheet');
-    if ((await tabs.getAttribute('aria-label')) !== UI.stopView) fail(`Stop view tabs are not named «${UI.stopView}».`);
-    const scheduleTab = tabs.getByRole('tab', { name: UI.modeSchedule, exact: true });
-    const gpsTab = tabs.getByRole('tab', { name: UI.modeGps, exact: true });
-    // GPS en vivo es la vista de entrada: llegadas en vivo, sin el programa.
-    if ((await gpsTab.getAttribute('aria-selected')) !== 'true') fail('The stop sheet does not open on «GPS en vivo».');
     await visible(page.locator('[data-live-state="live"]'), 'live block in "live" state', 15_000);
-    if ((await page.locator('section[aria-label="Próximas pasadas según el horario"], section[aria-label="Programa por hora"]').count()) > 0) {
-      fail('The GPS en vivo view mixes in the schedule.');
-    }
+    if ((await surface(page).getByRole('tablist').count()) > 0) fail('The stop sheet still has tabs (Horario / GPS en vivo).');
     // La fuente y sus advertencias van una sola vez, en Condiciones de uso (Fuentes de datos), no al pie de cada bloque.
-    // «según el programa» en minúscula sí va: es el rótulo del dato en cada fila de Próximas pasadas.
-    const noDisclaimer = async (view: string) => {
+    const noDisclaimer = async () => {
       const sheetText = await surface(page).first().innerText();
       if (/no oficial|Transapp|en línea recta/i.test(sheetText) || /Según el programa/.test(sheetText)) {
-        fail(`Stop sheet (${view}) repeats a source disclaimer; it belongs in «Condiciones de uso».`);
+        fail('The stop sheet repeats a source disclaimer; it belongs in «Condiciones de uso».');
       }
     };
     // Fixture: la 62H (sentido 0 de 62HM) llega en 40 s, a 211 m, patente de mentira PRUE20.
@@ -590,7 +580,6 @@ step('S5+G6 paradero con llegadas en vivo: la ficha abre en GPS en vivo, el Hora
     // en el renglón del destino y la patente debajo (line-row.tsx). A los
     // 40 s del fixture, según cuánto corrió el reloj, «1 min» o «llegando».
     await waitForBody(page, /Llegadas en vivo[\s\S]*62H[\s\S]*\ba\s\p{Lu}[\s\S]*(?:\b1 min|llegando)\n[\s\S]*patente PRUE20/u, 'live arrivals block');
-    await noDisclaimer('GPS en vivo');
     // Una fila por línea y sentido: la próxima y, debajo de sus minutos, las que siguen.
     // Las que el mapa dibuja son botones (el data-* pasa al botón): no se busca solo el <li>.
     const liveRows = page.locator('[data-live-state="live"] [data-realtime]');
@@ -602,37 +591,39 @@ step('S5+G6 paradero con llegadas en vivo: la ficha abre en GPS en vivo, el Hora
       liveRows.filter({ hasText: '30Q' }).locator('[data-later-passes]').filter({ hasText: /^luego sale \d{2}:\d{2} y \d+ min$/ }),
       'bus waiting at its terminal shows its departure among the later passes',
     );
-    const routeRows = page.locator('section[aria-label="Recorridos que pasan"]');
-    await visible(routeRows.getByRole('button').first(), '"Recorridos que pasan" in the GPS en vivo view');
-    // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
-    if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
-      fail('Expected the open stop to be drawn as exactly one active stop marker.');
-    }
-    if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) > 0) {
-      fail('Expected detail panels to be non-modal.');
-    }
-    // G6: un solo mapa. Las 3 micros del paradero con GPS y posición (ni la
-    // estimada PRUE21 ni la sin señal) y, junto a ellas, las estimadas de lo que
-    // no trae GPS. Ningún sentido con GPS se estima (lo comprueba G10).
-    const map = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) >= 3 && Number(d.estimated) > 0, 'one map with GPS and estimates');
-    if (!/^\d+$/.test(map.vehicles) || Number(map.vehicles) !== Number(map.gps) + Number(map.estimated)) {
-      fail(`Canvas counts do not add up: ${JSON.stringify(map)}`);
-    }
+    // De la nota de la app de la 11R queda nada: su «pasa cada 10 minutos aprox.» es el programa, y cada cuánto
+    // pasa según el GPS lo dice su fila de «Más tarde».
+    if (await surface(page).getByText(/pasa cada/).count()) fail('The stop sheet shows the app\'s «pasa cada…» note.');
 
-    // La pestaña «Horario» es de la ficha: próximas pasadas y programa, sin tocar el mapa ni la URL.
-    await scheduleTab.click();
-    await waitForBody(page, /Próximas pasadas|Cargando próximas pasadas programadas/, 'stop next services');
-    await visible(page.locator('section[aria-label="Programa por hora"]'), '«Programa por hora» in the Horario view');
-    if ((await surface(page).locator('[data-live-state], [data-realtime]').count()) > 0) fail('The Horario view mixes in live arrivals.');
-    if (param(new URL(page.url()), 'micros') != null) fail(`The «Horario» tab changed the map: ${page.url()}`);
-    await noDisclaimer('Horario');
-    // En Horario, una sola lista: las pasadas traen todas las líneas del paradero y cada fila abre la suya,
-    // así que «Recorridos que pasan» no se repite debajo (stop-schedule-list.ts). Filas <li> de una lista
+    // «Más tarde»: debajo de lo en vivo y antes del programa por hora, las demás líneas, cada fila abre la suya.
+    // Ni la 62H ni la 30Q, que ya vienen arriba, se repiten.
+    const later = page.locator('section[aria-label="Más tarde"][data-stop-schedule="later"]');
+    await visible(later.getByRole('button').first(), '«Más tarde» rows that open their line');
+    const order = await page.evaluate(() =>
+      ['section[aria-label="Llegadas en vivo"]', '[data-stop-schedule]', 'section[aria-label="Programa por hora"]'].map((selector) =>
+        [...document.querySelectorAll('[data-surface] *')].findIndex((el) => el.matches(selector)),
+      ),
+    );
+    if (!(order[0] >= 0 && order.every((at, i) => i === 0 || at > order[i - 1]))) fail(`Section order (live, later, hourly): ${order.join(', ')}`);
+    const fold = later.locator('[data-later-lines][aria-expanded="false"]');
+    if (await fold.count()) await fold.click();
+    const rows = await later.locator('li').evaluateAll((items) =>
+      items.map((li) => ({ code: (li as HTMLElement).innerText.trim().split(/\s+/)[0], live: li.querySelector('[data-live-line]') != null, text: (li as HTMLElement).innerText.replace(/\s+/g, ' ') })),
+    );
+    if (rows.length < 20) fail(`Expected every 37477 line in «Más tarde», got ${rows.length}: ${rows.map((r) => r.code).join(' ')}`);
+    // Las que vienen arriba no repiten su hora: quedan al final de lo plegado, «en vivo», para abrir su línea.
+    const repeated = rows.filter((row) => (row.code === '62H' || row.code === '30Q') && !row.live);
+    if (repeated.length > 0) fail(`«Más tarde» repeats a time for lines that come live above: ${repeated.map((r) => r.text).join(' | ')}`);
+    const liveBelow = rows.filter((row) => row.live);
+    // La 62H del fixture no es de las líneas del paradero en el GTFS (la fuente la anuncia igual): solo la 30Q.
+    if (liveBelow.map((row) => row.code).join() !== '30Q') fail(`Expected the live 30Q as an «en vivo» row: ${liveBelow.map((r) => r.text).join(' | ')}`);
+    if (liveBelow.some((row) => !/en vivo$/.test(row.text) || /\d{1,2}:\d{2}|\bmin\b/.test(row.text))) fail(`A live row below says a time: ${liveBelow.map((r) => r.text).join(' | ')}`);
+    if (rows.slice(-liveBelow.length).some((row) => !row.live)) fail('The «en vivo» rows are not at the end of «Más tarde».');
+    await noDisclaimer();
+    // Una sola lista: «Recorridos que pasan» no se repite debajo (stop-schedule-list.ts). Filas <li> de una lista
     // dividida por líneas, sin una tarjeta con borde por fila.
-    if ((await routeRows.count()) > 0) fail('The Horario view repeats «Recorridos que pasan» below the schedule list.');
-    const nextRows = page.locator('section[aria-label="Próximas pasadas según el horario"]');
-    await visible(nextRows.getByRole('button').first(), 'schedule list rows that open their line');
-    const rowProblems = await nextRows.evaluate((section) => {
+    if ((await page.locator('section[aria-label="Recorridos que pasan"]').count()) > 0) fail('The stop sheet repeats «Recorridos que pasan» below «Más tarde».');
+    const rowProblems = await later.evaluate((section) => {
       const list = section.querySelector('ul');
       if (!list?.classList.contains('divide-y')) return ['no ul.divide-y'];
       if (list.children.length === 0) return ['empty list'];
@@ -647,14 +638,21 @@ step('S5+G6 paradero con llegadas en vivo: la ficha abre en GPS en vivo, el Hora
       });
     });
     if (rowProblems.length > 0) fail(`Stop route rows are not a divided list: ${rowProblems.join(', ')}`);
-    await wait(1_000);
-    const still = await canvasData(page);
-    if (still.mode !== 'on' || Number(still.gps) < 3) fail(`The «Horario» tab changed the map: ${JSON.stringify(still)}`);
-
-    // Y de vuelta a GPS en vivo.
-    await gpsTab.click();
-    await visible(page.locator('[data-live-state="live"]'), 'live block back in GPS en vivo');
-    await gone(page.locator('section[aria-label="Programa por hora"]'), 'schedule once back in GPS en vivo');
+    // El paradero abierto se marca aunque ninguno de sus recorridos esté visible.
+    if ((await page.locator('.stop-marker.is-active').count()) !== 1) {
+      fail('Expected the open stop to be drawn as exactly one active stop marker.');
+    }
+    if ((await page.locator('[role="dialog"][aria-modal="true"]').count()) > 0) {
+      fail('Expected detail panels to be non-modal.');
+    }
+    // G6: un solo mapa. Las 3 micros del paradero con GPS y posición (ni la
+    // estimada PRUE21 ni la sin señal) y, junto a ellas, las estimadas de lo que
+    // no trae GPS. Ningún sentido con GPS se estima (lo comprueba G10).
+    const map = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) >= 3 && Number(d.estimated) > 0, 'one map with GPS and estimates');
+    if (!/^\d+$/.test(map.vehicles) || Number(map.vehicles) !== Number(map.gps) + Number(map.estimated)) {
+      fail(`Canvas counts do not add up: ${JSON.stringify(map)}`);
+    }
+    if (param(new URL(page.url()), 'micros') != null) fail(`Opening the stop changed the map: ${page.url()}`);
   }),
 );
 
@@ -723,17 +721,13 @@ step('S5e ficha del paradero: con la medición del error de la app, los minutos 
 );
 
 /**
- * La ficha del paradero abre en «GPS en vivo»; el programa va en su pestaña
- * «Horario». Un paradero sin fuente en vivo (Biotrén, solo 302/304) no tiene
- * pestañas y lo muestra de entrada.
+ * La ficha del paradero no tiene pestañas: debajo de las llegadas en vivo va
+ * la lista de sus líneas, «Más tarde» (sin las que ya vienen en vivo) o, sin
+ * nada en vivo, «Próximas pasadas». Espera a que la ficha la muestre.
  */
-async function showStopSchedule(page: Page): Promise<void> {
-  const tabs = page.locator(DATA.stopView);
-  await visible(tabs.or(page.locator('section[aria-label="Programa por hora"]')).first(), 'stop sheet');
-  if ((await tabs.count()) === 0) return;
-  const tab = tabs.getByRole('tab', { name: UI.modeSchedule, exact: true });
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
-  await visible(page.locator('section[aria-label="Programa por hora"]'), '«Horario» tab of the stop sheet');
+async function stopLines(page: Page): Promise<void> {
+  await visible(page.locator(DATA.stopLines).or(page.locator('section[aria-label="Programa por hora"]')).first(), 'stop sheet lines');
+  if (await page.locator('[data-surface] [role="tablist"]').count()) fail('The stop sheet still has tabs.');
 }
 
 /** Filas de «Últimas de hoy»: la hora (minutos del día de servicio: antes de las 04:00 es después de medianoche) y el texto. */
@@ -749,20 +743,19 @@ async function lastServiceRows(page: Page): Promise<Array<{ minutes: number; tex
 
 step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, todas al expandir, ordenadas y con su fuente; a las 10:00 no, a las 07:10 solo las cercanas, de madrugada la próxima', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:00:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 21:00');
-    // En la vista Horario, debajo de «Próximas pasadas» y antes del programa por hora; sin llegadas en vivo.
+    // Debajo de las llegadas en vivo y de «Más tarde», y antes del programa por hora.
     const order = await page.evaluate(() =>
-      ['Próximas pasadas según el horario', 'Últimas de hoy', 'Programa por hora'].map((name) => {
+      ['section[aria-label="Llegadas en vivo"]', '[data-stop-schedule]', 'section[aria-label="Últimas de hoy"]', 'section[aria-label="Programa por hora"]'].map((selector) => {
         const all = [...document.querySelectorAll('[data-surface] *')];
-        return all.findIndex((el) => el.matches(`section[aria-label="${name}"]`));
+        return all.findIndex((el) => el.matches(selector));
       }),
     );
     if (!(order[0] >= 0 && order.every((at, i) => i === 0 || at > order[i - 1]))) {
-      fail(`Section order (next, last, hourly): ${order.join(', ')}`);
+      fail(`Section order (live, later, last, hourly): ${order.join(', ')}`);
     }
-    if ((await page.locator('[data-surface] [data-live-state], [data-surface] [data-realtime]').count()) > 0) fail('The Horario view mixes in live arrivals.');
     if ((await section.locator('li').getByRole('button').count()) > 0) fail('"Últimas de hoy" rows are not supposed to be buttons.');
     // Se ven las 8 más próximas; el resto con «Mostrar las N».
     const shown = await lastServiceRows(page);
@@ -786,21 +779,22 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
     if (sourced.length > 0) fail(`Rows repeat the source: ${sourced.map((r) => r.text).join(' | ')}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T10:00:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
-    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 10:00');
+    await stopLines(page);
+    await visible(page.locator('[data-stop-schedule] li'), 'next services at 10:00');
     if ((await page.locator('section[aria-label="Últimas de hoy"]').count()) > 0) fail('"Últimas de hoy" shows at 10:00.');
   });
   // 07:10: antes de las 20:00 solo las que pasan dentro de 90 min (la 11M a las 08:35), no las de la noche.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T07:10:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
-    await visible(page.locator('section[aria-label="Próximas pasadas según el horario"] li'), 'next services at 07:10');
+    await stopLines(page);
+    await visible(page.locator('[data-stop-schedule] li'), 'next services at 07:10');
     const rows = await lastServiceRows(page);
     const far = rows.filter((row) => row.minutes > 7 * 60 + 10 + 90);
     if (rows.length > 2 || far.length > 0) fail(`At 07:10 "Últimas de hoy" lists ${rows.length} rows: ${rows.map((r) => r.text).join(' | ')}`);
   });
-  // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó.
-  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
+  // Martes 01:00: «hoy» sigue siendo el lunes, cuya última (la 80Q a las 00:27) ya pasó. Sin micros en vivo:
+  // con alguna en camino arriba, «ya pasó la última de todas» no se dice (lo comprueba la sesión siguiente).
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00', live: 'empty' }, async ({ page }) => {
+    await stopLines(page);
     const section = page.locator('section[aria-label="Últimas de hoy"]');
     await visible(section, '"Últimas de hoy" at 01:00');
     const text = await section.innerText();
@@ -808,13 +802,19 @@ step('P1 «Últimas de hoy» en el paradero: a las 21:00 las 8 más próximas, t
       fail(`Unexpected text after the last service: ${text}`);
     }
   });
+  await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T01:00:00-04:00' }, async ({ page }) => {
+    await visible(page.locator('[data-live-state="live"]'), 'live arrivals at 01:00');
+    await stopLines(page);
+    await wait(1_000);
+    if (await page.locator('section[aria-label="Últimas de hoy"]').count()) fail('«Ya pasó la última» is said with micros coming live above.');
+  });
 });
 
 step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al reloj', () =>
   // A las 21:05 la primera de «Últimas de hoy» pasa antes de las 21:15 (con la
   // red de Transapp, la 70H a las 21:14).
   withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T21:05:00-04:00', playwrightClock: true }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     await visible(page.locator('section[aria-label="Últimas de hoy"] li').first(), '"Últimas de hoy" at 21:05');
     const [first] = await lastServiceRows(page);
     if (!first || first.minutes > 21 * 60 + 15) fail(`Expected a last service by 21:15 at 37477: ${first?.text}`);
@@ -832,7 +832,7 @@ step('P3 con la ficha del paradero abierta, las pasadas programadas siguen al re
 /** Horas de la ficha que salen de otra parte (interpoladas desde la cabecera) sin «aprox.» delante. */
 async function unlabelledInterpolated(page: Page): Promise<string[]> {
   return page
-    .locator('section[aria-label="Próximas pasadas según el horario"] li, section[aria-label="Últimas de hoy"] li')
+    .locator('[data-stop-schedule] li, section[aria-label="Últimas de hoy"] li')
     .evaluateAll((items) =>
       items
         .map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
@@ -929,7 +929,7 @@ step('P6 seguir un paradero: isla con la próxima micro, reabre la ficha, en pau
 
 step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin contar pasadas', async () => {
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section, '"Programa por hora" at 37477');
     await gone(section.locator('[role="status"]'), '"Programa por hora" loaded at 37477');
@@ -953,7 +953,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
   });
   // A las 02:30 del martes sigue el lunes, con la hora actual entre las de después de medianoche.
   await withSession({ url: '/?stop=gtfs-stop-37477', clock: '2026-05-19T02:30:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section.locator('ol li').filter({ hasText: '02 h, ahora: sin servicio' }), 'current hour after midnight at 37477');
     await visible(section.getByText('lunes', { exact: true }), 'service day of 02:30 on Tuesday is Monday');
@@ -961,7 +961,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
   // La 201 de lunes a viernes va por la lista del operador: la tira sale de las mismas fuentes que «Próximas pasadas».
   // De dónde sale se dice una vez, en Condiciones de uso: la tira no lleva pie de fuente.
   await withSession({ url: '/?stop=gtfs-stop-20101', clock: '2026-05-18T08:30:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const section = page.locator('section[aria-label="Programa por hora"]');
     await visible(section.locator('ol li').first(), '"Programa por hora" strip at 20101 on Monday');
     const text = (await section.innerText()).replace(/\s+/g, ' ');
@@ -975,20 +975,22 @@ async function row201(page: Page, section: string): Promise<string> {
   // «201 Santa Juana a Concepción…» (no «a Santa Juana»). En una fila con hora la «a» va pegada al destino
   // con un espacio duro (no queda sola al final del renglón): `\s` lo toma.
   // En «Próximas pasadas» lo que pasa en más de 30 min va plegado: se abre si hace falta.
-  const box = page.locator(`section[aria-label="${section}"]`);
+  // «lines»: la lista de las líneas del paradero, «Más tarde» o «Próximas pasadas».
+  const selector = section === 'lines' ? DATA.stopLines : `section[aria-label="${section}"]`;
+  const box = page.locator(selector);
   await visible(box, `"${section}"`);
   await gone(box.locator('[role="status"]'), `"${section}" loaded`);
   const fold = box.locator('[data-later-lines][aria-expanded="false"]');
   if (await fold.count()) await fold.click();
-  const row = page.locator(`section[aria-label="${section}"] li`).filter({ hasText: /^201 Santa Juana a\sConcepción/ }).first();
+  const row = page.locator(`${selector} li`).filter({ hasText: /^201 Santa Juana a\sConcepción/ }).first();
   await visible(row, `201 row to Concepción in "${section}"`);
   return (await row.innerText()).replace(/\s+/g, ' ').trim();
 }
 
-step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj; la lista y el GPS, cada uno en su pestaña', async () => {
+step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Últimas de hoy» no se contradicen, rotulan igual y siguen al reloj; con la 201 en vivo, una sola hora por salida', async () => {
   // 20150: de lunes a viernes la 201 (con sus buses con acceso universal) va por la lista del operador (sale de Santa Juana 06:30–22:01).
   await withSession({ url: '/?stop=gtfs-stop-20150', clock: '2026-05-18T21:30:00-04:00', playwrightClock: true }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const strip = page.locator('section[aria-label="Programa por hora"]');
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
@@ -1008,8 +1010,8 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
   });
   // 20116, donde sale la 201 hacia Concepción: la misma pasada se rotula igual en las dos listas.
   await withSession({ url: '/?stop=gtfs-stop-20116', clock: '2026-05-18T21:30:00-04:00' }, async ({ page }) => {
-    await showStopSchedule(page);
-    const next = await row201(page, 'Próximas pasadas según el horario');
+    await stopLines(page);
+    const next = await row201(page, 'lines');
     const last = await row201(page, 'Últimas de hoy');
     if (next !== last) fail(`The same 201 pass reads differently: "${next}" vs "${last}"`);
     if (!next.includes('sale de aquí')) fail(`Expected «sale de aquí» at the 201 terminal: ${next}`);
@@ -1017,8 +1019,8 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
   });
   // 20101 (Plaza de Armas de Santa Juana), miércoles 10:30: la lista dice que
   // la próxima sale a las 10:40, y la 201 que espera en la cabecera sale a las
-  // 10:45. Cada hora en su pestaña: «Horario» dice la de la lista y «GPS en
-  // vivo» la de la micro, sin que una tape a la otra.
+  // 10:45. La ficha dice una sola hora para esa salida, la de la micro en vivo:
+  // la de la lista no se repite debajo, en «Más tarde».
   const clock = '2026-11-25T10:30:00-03:00';
   const nowMs = new Date(clock).valueOf();
   await withSession({ clock }, async ({ page }) => {
@@ -1044,25 +1046,35 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ fetchedAt: nowMs, data: { events: [], alerts: [], routeInfo: [], predictions: [waiting] } }),
+        // Los buses con acceso universal de ese sentido sin GPS: con una 201 del mismo sentido en la lista, la nota sobra.
+        body: JSON.stringify({
+          fetchedAt: nowMs,
+          data: { events: [], alerts: ['Servicio 201AU (Ida) no está enviando información en tiempo real'], routeInfo: [], predictions: [waiting] },
+        }),
       }),
     );
     await goto(page, '/?stop=gtfs-stop-20101');
-    await showStopSchedule(page);
-    const next = await row201(page, 'Próximas pasadas según el horario');
-    if (!next.includes('sale de Santa Juana 10:40')) fail(`The Horario tab should say the list's 10:40 departure: ${next}`);
-    if (await page.getByText('sale 10:45').count()) fail('The Horario tab shows the live 201 leaving 10:45.');
-    await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeGps, exact: true }).click();
     await visible(page.locator('section[aria-label="Llegadas en vivo"]').getByText('sale 10:45'), '201 waiting at the terminal, leaving 10:45');
-    if (await page.locator('section[aria-label="Próximas pasadas según el horario"]').count()) fail('The GPS en vivo tab shows the schedule too.');
+    if (await page.locator('section[aria-label="Llegadas en vivo"]').getByText(/sin datos en vivo/).count()) fail('«sin datos en vivo» for the 201 to Concepción, which has a 201 in the live list.');
+    await stopLines(page);
+    const lines = page.locator('[data-stop-schedule="later"]');
+    await visible(lines, '«Más tarde» below the live 201');
+    await gone(lines.locator('[role="status"]'), '«Más tarde» loaded');
+    const fold = lines.locator('[data-later-lines][aria-expanded="false"]');
+    if (await fold.count()) await fold.click();
+    // La 201 a Concepción queda plegada, «en vivo» y sin hora: abre su línea, no repite la salida.
+    const row = lines.locator('li').filter({ hasText: /^201 Santa Juana a\sConcepción/ });
+    await visible(row.locator('[data-live-line]'), 'the live 201 as an «en vivo» row in «Más tarde»');
+    if (/\d{1,2}:\d{2}/.test(await row.innerText())) fail(`The live 201 row in «Más tarde» says a time: ${await row.innerText()}`);
+    if (await surface(page).getByText(/sale de Santa Juana 10:40/).count()) fail('The list\'s 10:40 departure is shown next to the live 201 leaving 10:45.');
   });
 });
 
-step('S5d Horario del paradero: las líneas desviadas hoy van juntas, con el porqué dicho una vez, y abren su línea', () =>
+step('S5d lista del paradero: las líneas desviadas hoy van juntas, con el porqué dicho una vez, y abren su línea', () =>
   // Lientur esq. Barros Arana el 8-12-2026 a mediodía: el aviso del cerro La Virgen saca de ahí 28 líneas.
   withSession({ url: '/?stop=gtfs-stop-39600', clock: '2026-12-08T12:00:00-03:00' }, async ({ page }) => {
-    await showStopSchedule(page);
-    const section = page.locator('section[aria-label="Próximas pasadas según el horario"]');
+    await stopLines(page);
+    const section = page.locator('[data-stop-schedule]');
     const group = section.locator('[data-detoured-lines]');
     await visible(group, 'detoured lines at 39600');
     const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
@@ -1081,7 +1093,7 @@ step('S6 paradero solo de la 302/304: no se consulta la fuente', () =>
   withSession({ url: `/?stop=${lotaOnlyStop}` }, async ({ page, liveStops }) => {
     // En GPS lo dice, y sin pestañas: no hay vista en vivo a la que cambiar; debajo, el horario.
     await visible(page.locator('[data-live-state="untracked"]'), `${lotaOnlyStop} (302/304 only) says the source does not follow its lines`);
-    if (await page.locator(DATA.stopView).count()) fail('Horario / GPS en vivo tabs on a 302/304-only stop.');
+    if (await page.locator('[data-surface] [role="tablist"]').count()) fail('Tabs on a 302/304-only stop.');
     const lotaCode = `P${lotaOnlyStop.replace(/^gtfs-stop-/, '')}`;
     if (liveStops.includes(lotaCode)) fail(`Expected no live query for ${lotaCode}, served only by 302/304.`);
     // Sin fuente en vivo no hay nada que seguir.
@@ -1143,7 +1155,7 @@ step('S9 un solo mapa: GPS donde lo hay, estimadas solo donde no; «Toda la red�
   withSession({ url: `/?${BIOTREN_AND_INTERURBANS}` }, async ({ page, vehicleQueries }) => {
     const control = page.getByRole('region', { name: UI.microsMode });
     await visible(control, '«Ahora en el mapa»');
-    if ((await control.getByRole('radio', { name: new RegExp(`^(${UI.modeSchedule}|${UI.modeGps})$`) }).count()) > 0) {
+    if ((await control.getByRole('radio', { name: /^(Horario|GPS en vivo)$/ }).count()) > 0) {
       fail('«Ahora en el mapa» still offers Horario / GPS en vivo.');
     }
     const mine = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0 && Number(d.estimated) > 0, 'GPS and estimates on one map');
@@ -1843,7 +1855,7 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
-    await showStopSchedule(page);
+    await stopLines(page);
     const rows = surface(page).first().locator('[data-measured-headway="gps"]');
     await visible(rows.first(), 'stop rows with the measured frequency');
     for (const text of await rows.allInnerTexts()) {
@@ -1888,9 +1900,12 @@ step('S26 estimadas con la frecuencia medida: menos de la mitad que con el progr
 // con sus vecinos (22E en el 37520) o tienen un solo día quedan del programa.
 step('S27 primera y última pasada medidas en la ficha del paradero', async () => {
   const edges = async (page: Page, region: string) => {
-    await showStopSchedule(page);
-    const section = surface(page).first().getByRole('region', { name: region });
+    await stopLines(page);
+    const section = region === 'lines' ? page.locator(DATA.stopLines) : surface(page).first().getByRole('region', { name: region });
     await visible(section, region);
+    // Lo de más tarde va plegado: se abre para ver todas.
+    const fold = section.locator('[data-later-lines][aria-expanded="false"]');
+    if (await fold.count()) await fold.click();
     await wait(1_000);
     return {
       gps: await section.locator('[data-measured-edge="gps"]').allInnerTexts(),
@@ -1905,7 +1920,7 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
     for (const text of program) if (/con GPS|aprox\./.test(text)) fail(`Program last pass labelled as measured: ${text}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T05:40:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
-    const { gps } = await edges(page, 'Próximas pasadas según el horario');
+    const { gps } = await edges(page, 'lines');
     if (gps.length < 4) fail(`Only ${gps.length} measured first passes at 37520: ${gps.join(' | ')}`);
     for (const text of gps) if (!/primera pasada del día · con GPS/.test(text)) fail(`Measured first pass without its label: ${text}`);
   });
@@ -2260,32 +2275,36 @@ step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas l
   }),
 );
 
-step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen con su evidencia, el Horario no lo promete, se dibuja y no es un aviso del día', () =>
+step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen con su evidencia, la lista del paradero no lo promete, se dibuja y no es un aviso del día', async () => {
+  // Sin micros en vivo, la lista del paradero no promete una pasada de la 401 ni de la 411: van con las que no pasan, con el porqué una vez.
+  await withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'empty' }, async ({ page }) => {
+    await stopLines(page);
+    const group = page.locator('[data-stop-schedule] [data-detoured-lines]');
+    await visible(group, 'lines that do not pass in the stop lines');
+    const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
+    if (heading !== '2 líneas no pasan por aquí: van por otra calle.') fail(`Unexpected heading of the lines that go by another street: ${heading}`);
+    if ((await group.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the 401 and the 411 as rows that do not pass.');
+  });
   // San Martín esq. Serrano: la 401 y la 411 a Tomé van por otra calle (la medición de la noche del 9-12-2026, como si fueran dos días).
-  withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'bypassed' }, async ({ page }) => {
+  await withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'bypassed' }, async ({ page }) => {
     const notice = page.locator('[data-stop-bypass]');
     await visible(notice.filter({ hasText: 'Estas líneas no pasan por aquí: van por otra calle.' }), 'stop whose lines go by another street');
     await visible(
       notice.filter({ hasText: 'El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.' }),
       'the stop says how many micros and days',
     );
-    // El Horario no promete una pasada de la 401 ni de la 411: van con las que no pasan, con el porqué una vez.
-    await showStopSchedule(page);
-    const group = page.locator('section[aria-label="Próximas pasadas según el horario"] [data-detoured-lines]');
-    await visible(group, 'lines that do not pass in the Horario');
-    const heading = (await group.locator('p').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (heading !== '2 líneas no pasan por aquí: van por otra calle.') fail(`Unexpected heading of the lines that go by another street: ${heading}`);
-    if ((await group.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the 401 and the 411 as rows that do not pass.');
     // Se dibuja el recorrido oficial por donde no pasan, con sus 3 paraderos y sin calle (no se sabe por dónde van).
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3 && map.streets === 0, 'the stop sheet draws where they do not pass');
     // No es un aviso del día: sin chip.
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts the stops where the micros go by another street.');
     // La fuente anuncia igual la 401 y la 411: su fila de las llegadas en vivo lo dice; la de la 11F, que sí pasa, no.
-    await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeGps, exact: true }).click();
     const live = page.locator('section[aria-label="Llegadas en vivo"]');
     await visible(live.locator('[data-detoured="bypass"]').filter({ hasText: 'va por otra calle' }).first(), 'live rows of the lines that go by another street');
     if ((await live.locator('[data-detoured="bypass"]').count()) !== 2) fail('Expected the live 401 and 411 rows to say they go by another street.');
     if ((await live.locator('[data-realtime]:not([data-detoured])').count()) !== 1) fail('Expected the live 11F row without the label.');
+    // Ya dichas arriba, en vivo: la lista de abajo no las repite entre las que no pasan.
+    await stopLines(page);
+    if (await page.locator('[data-stop-schedule] [data-detoured="bypass"]').count()) fail('The live 401 and 411 are repeated below as lines that do not pass.');
     // La ficha de la línea: por sentido, sus paraderos y la evidencia; se dibuja con esa ficha.
     await goto(page, '/?route=401&dir=1');
     await visible(
@@ -2297,8 +2316,8 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
     await goto(page, '/?stop=gtfs-stop-49281');
     await visible(notice.filter({ hasText: 'El GPS vio 68 micros de estas líneas ir por otra calle en 2 días; 3 pasaron por aquí.' }), 'Diego Portales with seven lines');
     if ((await notice.locator(DATA.detourShow).count()) > 0) fail('A single stop offers «Ver en el mapa».');
-  }),
-);
+  });
+});
 
 step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta por tipo, la ficha de avisos, las de línea y paradero los dicen con sus datos y el mapa dibuja los tacos de lo que se mira', async () => {
   await withSession({ url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
@@ -2676,10 +2695,13 @@ function sameColumn(where: string, { widths, textStarts }: { widths: number[]; t
 step('S23 insignia «como en la micro»: cada nombre en sus renglones y del mismo ancho en cada lista', async () => {
   if (LIVERIES.length < 30) fail(`Expected every line name, got ${LIVERIES.length}.`);
   for (const mobile of [false, true]) {
-    // «Recorridos que pasan» va con las llegadas en vivo (en Horario, las líneas están en la lista de pasadas).
+    // Las líneas del paradero van en «Más tarde», debajo de las llegadas en vivo (con lo plegado abierto).
     await withSession({ mobile, url: '/?stop=gtfs-stop-37477' }, async ({ page }) => {
-      const where = `"Recorridos que pasan" (${mobile ? 'phone' : 'desktop'})`;
-      const badges = page.locator('section[aria-label="Recorridos que pasan"] [data-livery]');
+      const where = `«Más tarde» (${mobile ? 'phone' : 'desktop'})`;
+      await stopLines(page);
+      const fold = page.locator('[data-stop-schedule] [data-later-lines][aria-expanded="false"]');
+      if (await fold.count()) await fold.click();
+      const badges = page.locator('[data-stop-schedule] [data-livery]');
       const named = badges.filter({ has: page.locator('[data-line-name]') }).first();
       await visible(named, `named badge in ${where}`);
       const { wrong, widest } = await liveriesThatDoNotFit(named);
@@ -2751,7 +2773,7 @@ step('N5 "Salir desde aquí": planificador con A y destino; Atrás en dos pasos'
     await gone(page.locator('[data-map-hint="pick"]').filter({ hasText: 'Toca el mapa para elegir' }), 'first Back ends the pick');
     await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner stays after the first Back');
     await page.goBack();
-    await visible(page.locator(DATA.stopView), 'second Back returns to the stop sheet');
+    await visible(page.locator(DATA.stopLines), 'second Back returns to the stop sheet');
   }),
 );
 
@@ -2995,7 +3017,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     // «Ver el paradero …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
     await pass.getByRole('button', { name: `Ver el paradero ${trip.board.name}` }).click();
     await waitForUrl(page, (u) => param(u, 'stop') === trip.board.id, `Expected ?stop=${trip.board.id}`);
-    await visible(page.locator(DATA.stopView), 'stop sheet from the pass');
+    await visible(page.locator(DATA.stopLines), 'stop sheet from the pass');
     await page.goBack();
     await visible(planner, 'planner after Back');
     await visible(planner.locator(DATA.plannerPass), 'the pass is still open after Back');
@@ -5730,12 +5752,12 @@ step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin
   });
   await withSession({ ...small, url: '/?stop=gtfs-stop-37477', live: 'withBuses' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.expandPanel }).click().catch(() => {});
-    await page.getByRole('tab', { name: 'GPS en vivo' }).click();
+    // Una sola ficha: llegadas en vivo, «Más tarde» (con lo plegado abierto) y el programa por hora.
     await visible(surface(page).locator('[data-live-state="live"]'), 'live arrivals at 320 px', 15_000);
-    await noClippedText(surface(page), 'Stop sheet (GPS) at 320 px');
-    await page.getByRole('tab', { name: 'Horario' }).click();
     await visible(surface(page).locator('section[aria-label="Programa por hora"] ol li'), 'timetable at 320 px', 15_000);
-    await noClippedText(surface(page), 'Stop sheet (Horario) at 320 px');
+    const fold = surface(page).locator('[data-later-lines][aria-expanded="false"]');
+    if (await fold.count()) await fold.first().click();
+    await noClippedText(surface(page), 'Stop sheet at 320 px');
   });
   for (const url of ['/?route=201', '/?route=30QE', '/?poi=osm-way-113312181']) {
     await withSession({ ...small, url }, async ({ page }) => {

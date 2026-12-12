@@ -148,7 +148,7 @@ export default function Ruta201SantaJuana() {
             ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
             ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las estimaciones de Horario no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
             ['Festivos', 'El GTFS no los declara. El martes festivo 8-dic-2026 kupos.cl vendió las mismas salidas que el domingo: las 21 desde Concepción y, desde Santa Juana, las del domingo sin la de 06:30 (la página se generó a las 06:19, cuando esa ya pudo haber salido de la venta). En un festivo el visor usa la lista del domingo, caiga el día que caiga.'],
-            ['En vivo y lista, por separado', 'La ficha del paradero muestra la lista en la pestaña «Horario» y las 201 con GPS en «GPS en vivo», según el modo de las micros en el mapa. Una salida puede decir una hora en cada una: la lista dice cuándo debía salir y el GPS, cuándo sale la micro que espera en la cabecera.'],
+            ['Una sola hora por salida', 'La ficha del paradero muestra arriba las 201 con GPS y, debajo, en «Más tarde», la lista del operador solo para los sentidos sin una 201 en vivo. Si la micro que espera en la cabecera sale 10:45 y la lista decía 10:40, la ficha dice 10:45: la del GPS.'],
           ]}
         />
         <p className="text-[12px] text-muted-foreground">
