@@ -115,12 +115,13 @@ const STATES: State[] = [
   { id: '201-horarios', url: '/?route=201&tab=horarios', ready: surfaceReady(/kupos\.cl/) },
   { id: 'l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceReady(/EFE/) },
   {
-    // La ficha abre en «GPS en vivo»: el programa va en su pestaña «Horario».
-    id: 'paradero-horario',
+    // Una sola ficha: debajo de las llegadas en vivo, «Más tarde» y el programa por hora.
+    id: 'paradero-mas-tarde',
     url: '/?stop=gtfs-stop-37477',
     async ready(page) {
-      await page.locator(DATA.stopView).getByRole('tab', { name: UI.modeSchedule, exact: true }).click({ timeout: 15_000 });
+      await page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 });
       await page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 });
+      await page.locator(DATA.stopLines).first().scrollIntoViewIfNeeded();
     },
   },
   {

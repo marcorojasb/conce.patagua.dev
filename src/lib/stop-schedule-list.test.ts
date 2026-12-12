@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOON_MINUTES, stopScheduleList } from '@/lib/stop-schedule-list';
+import { lastsNotBeforeLive, SOON_MINUTES, stopScheduleList } from '@/lib/stop-schedule-list';
 import type { NextStopService } from '@/lib/stop-services';
 import type { Route, Stop } from '@/types/transport';
 
@@ -69,6 +69,28 @@ describe('la vista Horario del paradero en una sola lista', () => {
     const list = stopScheduleList('aqui', [r1, r2], services, new Map([['r2#0', 'bypass' as const]]));
     expect(list.soon.map((e) => e.key)).toEqual(['r1#0']);
     expect(list.detoured.map((e) => [e.key, e.detour])).toEqual([['r2#0', 'bypass']]);
+  });
+
+  it('un sentido que ya va en las llegadas en vivo no repite su hora: va plegado, «en vivo», sin pasada ni desvío', () => {
+    const services = [pass('r2', '20A', 'Centro', 4), pass('r1', '10A', 'Centro', 12)];
+    const list = stopScheduleList('aqui', [r1, r2], services, new Map([['r2#0', 'gps' as const]]), new Map([['r2#0', 0], ['r1#0', 0]]));
+    expect(list.soon).toEqual([]);
+    expect(list.detoured).toEqual([]);
+    // Detrás de lo que no tiene pasada (la 10B termina aquí).
+    expect(list.later.map((e) => [e.key, e.live ?? false, e.service, e.detour])).toEqual([
+      ['r1#1', false, null, null],
+      ['r1#0', true, null, null],
+      ['r2#0', true, null, null],
+    ]);
+  });
+
+  it('«Últimas de hoy»: la que una micro en vivo de su sentido desmiente se va; la que llega a la par o después se queda', () => {
+    const now = Date.UTC(2026, 11, 12, 1, 0);
+    const lasts = [pass('r1', '10A', 'Centro', 5), pass('r2', '20A', 'Centro', 20)];
+    // La 10A en vivo llega en 12 min (después de su «última» en 5); la 20A en 19 (antes de la suya en 20).
+    const live = new Map([['r1#0', now + 12 * 60_000], ['r2#0', now + 19 * 60_000]]);
+    expect(lastsNotBeforeLive('aqui', [r1, r2], lasts, live, now).map((s) => s.routeId)).toEqual(['r2']);
+    expect(lastsNotBeforeLive('aqui', [r1, r2], lasts, new Map(), now)).toHaveLength(2);
   });
 
   it('el Biotrén (sin sentidos): una fila por sentido con pasada, y una pasada que no calza no se pierde', () => {

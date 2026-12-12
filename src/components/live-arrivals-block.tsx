@@ -44,7 +44,7 @@ import { useSheet } from '@/components/sheet-context';
 import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { chileClock } from '@/lib/chile-time';
 import { formatServiceClock } from '@/lib/stop-services';
-import type { StopDetourKind } from '@/lib/stop-schedule-list';
+import type { LiveDirections, StopDetourKind } from '@/lib/stop-schedule-list';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { routeLiveryName } from '@/lib/route-labels';
@@ -63,6 +63,8 @@ interface Props {
 }
 
 const NEUTRAL_COLOR = '#71717a';
+/** La parte de una nota de la app que dice que la línea no trae micros con GPS (serviceNotes). */
+const NO_LIVE_DATA = /sin datos en vivo/;
 /** Micros que siguen a la próxima que se nombran en su fila («luego 11 y 18 min»). */
 const LATER_SHOWN = 2;
 /** La fila de una línea que no pasa por el paradero lo dice; el porqué va en el aviso de arriba. En Cerca de ti, más corto. */
@@ -93,6 +95,11 @@ function keepRowInView(row: HTMLElement): void {
   viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: matchesMedia(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth' });
 }
 
+/** La clave «routeId#directionId» del sentido del visor de un servicio de la fuente. */
+function liveKeyOf(match: LiveServiceMatch | undefined): string | null {
+  return match ? `${match.route.id}#${match.direction.directionId}` : null;
+}
+
 /** Sin un sentido que calce con el visor (y su destino): "Sentido ida"/"regreso". */
 function directionFallback(direction: LiveDirection | null): string {
   return direction ? `Sentido ${DIRECTION_LABEL[direction]}` : 'Sentido no informado';
@@ -107,6 +114,36 @@ export function groupByLineAndDirection(
     const match = services.get(arrival.route);
     return match ? `${match.route.id}#${match.direction.directionId}` : `${arrival.route}|${arrival.direction ?? ''}`;
   });
+}
+
+/**
+ * Líneas y sentidos del visor («routeId#directionId») que la lista en vivo del
+ * paradero muestra ahora (en vivo o con el dato viejo destacado), con la
+ * llegada de la última de sus micros. La ficha no los repite debajo, en «Más
+ * tarde» (de una micro se dice una sola hora, la del GPS), y una «última de
+ * hoy» que llega antes que una de ellas ya no es la última. Vacío mientras no
+ * hay lista (consultando, sin respuesta, sin micros): entonces debajo van
+ * todas las líneas.
+ */
+export function useLiveDirections(stopId: string, live: LiveArrivalsSnapshot, now: number): LiveDirections {
+  const routesVersion = useRoutesVersion();
+  const services = useMemo(() => {
+    void routesVersion;
+    return indexLiveServices(ROUTES);
+  }, [routesVersion]);
+  return useMemo(() => {
+    // Con el reloj de la ficha (cada 30 s) la lista ya puede ser más nueva: nunca se mira antes de su consulta.
+    const at = Math.max(now, live.state.snapshot?.fetchedAt ?? 0);
+    const view = liveView(live.state, at, live.loading || live.stopCode == null);
+    const keys = new Map<string, number>();
+    // La lista de otro paradero (recién se cambió de ficha) no cuenta.
+    if (live.stopId !== stopId || (view.kind !== 'live' && view.kind !== 'stale')) return keys;
+    for (const arrival of view.arrivals) {
+      const key = liveKeyOf(services.get(arrival.route));
+      if (key) keys.set(key, Math.max(keys.get(key) ?? 0, arrival.arrivalAt));
+    }
+    return keys;
+  }, [stopId, live.state, live.loading, live.stopId, live.stopCode, now, services]);
 }
 
 export function LiveArrivalsBlock({ live, routes, micros, onShowMicros, detoured }: Props) {
@@ -163,6 +200,16 @@ function TrackedLiveArrivals({
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
   const otherAlerts = view.alerts.filter((alert) => servicesWithoutGps([alert]).size === 0);
+  // De las notas de la app queda lo de ahora, que la línea no trae micros con
+  // GPS. Su «pasa cada 30 minutos aprox.» es el programa: cada cuánto pasan
+  // según el GPS lo dice la fila de la línea, más abajo en la ficha. Tampoco
+  // va si ese sentido ya trae una micro en la lista (la 201 sin GPS y la 201 AU
+  // de un sentido son el mismo sentido del visor).
+  const listed = new Set(groups.flatMap((group) => liveKeyOf(services.get(group.next.route)) ?? []));
+  const notes = view.notes.flatMap((note) => {
+    const key = liveKeyOf(services.get(note.route));
+    return NO_LIVE_DATA.test(note.text) && !(key && listed.has(key)) ? [{ ...note, text: 'sin datos en vivo' }] : [];
+  });
   // Micros de esta lista que el mapa dibuja con su GPS: con GPS y posición, de
   // un dato de hasta 5 min. Es la misma regla del mapa; pasado eso la lista las
   // sigue mostrando, el mapa no.
@@ -303,9 +350,9 @@ function TrackedLiveArrivals({
           <Notice>Llegadas en vivo no disponibles.</Notice>
         )}
 
-        {view.notes.length > 0 && (
+        {notes.length > 0 && (
           <ul className="space-y-1">
-            {view.notes.map((note) => {
+            {notes.map((note) => {
               const match = services.get(note.route);
               return (
                 <li key={note.route} className="flex items-center gap-2 text-detalle leading-snug">
