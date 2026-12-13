@@ -2319,7 +2319,7 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
   });
 });
 
-step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta por tipo, la ficha de avisos, las de línea y paradero los dicen con sus datos y el mapa dibuja los tacos de lo que se mira', async () => {
+step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta por tipo, la ficha de avisos, las de línea y paradero los dicen con sus datos, la fila del paradero y el planificador no dan su espera de siempre y el mapa dibuja los tacos de lo que se mira', async () => {
   await withSession({ url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
     // Un aviso para los tacos y otro para las líneas que no pasan; ni la línea sin GPS ni los buses con acceso universal de la 201.
     const chip = page.locator('[data-service-notice-chip]');
@@ -2337,6 +2337,9 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
       /Entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\s*desde las \d\d:\d\d\s*815 m a 7 km\/h; lo común a esta hora, 19 km\/h\.\s*Lo muestran 5 de las 6 micros que pasaron\./,
       'Paicaví taco with where, how fast, the usual and how many micros',
     );
+    // El de 21 de Mayo se juzgó con un solo día de su tipo: lo dice; el de Paicaví, con 4, no.
+    await visible(surface(page).first().locator('[data-taco="39637>49318"][data-few-days]').filter({ hasText: 'Pocos días medidos.' }), '21 de Mayo taco with few days');
+    if ((await surface(page).first().locator('[data-taco="39615>39618"][data-few-days]').count()) > 0) fail('The Paicaví taco says few days with 4.');
     const zoom = await showDetourOnMap(page, surface(page).first().locator('[data-taco="39615>39618"]').locator(DATA.detourShow));
     if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» of a taco left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
     await surface(page).first().locator('[data-service-notice="no-pasa"] summary').click();
@@ -2345,7 +2348,9 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
 
     // La ficha de la línea: el sentido que no pasa y el taco por donde pasa; de dónde sale, en «Sobre estos datos».
     await goto(page, '/?route=11EQ');
-    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, '11EQ that does not pass');
+    // La 11Q se juzgó con 2 días de su tipo: lo dice.
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8 · pocos días medidos\./, '11EQ that does not pass, with few days');
+    if ((await surface(page).first().locator('[data-route-no-pass][data-few-days]').count()) !== 1) fail('The 11EQ note does not mark its few days.');
     await surfaceWith(page, /11Q a Los Bloques: taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\.\s*7 km\/h, lo común 19 · desde las \d\d:\d\d/, '11EQ taco');
     await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
     const fold = surface(page).first().locator('[data-about-data]').first();
@@ -2360,7 +2365,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     // Un paradero del medio del taco y uno de la 62M.
     await goto(page, '/?stop=39617');
     await surfaceWith(page, /Taco fuera de lo común entre Paicaví esq\. Paredes y Paicaví esq\. Gral\. Cruz\./, 'stop inside the taco');
-    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8\./, 'stop of the 11Q');
+    await surfaceWith(page, /11Q a Los Bloques: no pasa hace 27 min · suele pasar cada 8 · pocos días medidos\./, 'stop of the 11Q');
     await waitForTacoMap(page, (n) => n === 1, 'the stop sheet draws its taco');
     // Casi todas las líneas del paradero pasan por el taco: las primeras y «+N».
     const stopTaco = surface(page).first().locator('[data-stop-taco]');
@@ -2370,6 +2375,13 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     }
     await goto(page, '/?stop=49317');
     await surfaceWith(page, /62M a San Vicente: no pasa hace 38 min · suele pasar cada 9\./, 'stop of a line that does not pass');
+    // Su fila en la lista del paradero dice cuánto lleva sin pasar, no la espera de siempre.
+    const laterFold = page.locator('[data-stop-schedule] [data-later-lines][aria-expanded="false"]');
+    if ((await laterFold.count()) > 0) await laterFold.first().click();
+    const stalledRow = page.locator('[data-stop-schedule] [data-stalled="38"]');
+    await visible(stalledRow.filter({ hasText: 'no pasa hace 38 min' }), 'the 62M row in the stop list says how long it has not passed');
+    if (/espera ~/.test(await stalledRow.innerText())) fail('The 62M row still gives its usual wait.');
+    if ((await page.locator('[data-stop-schedule] [data-stalled]').count()) !== 1) fail('The stop list marks other lines than the 62M as not passing.');
 
     // Con la capa de velocidad, todos los tacos, y la leyenda dice qué son.
     await goto(page, '/?velocidad=1');
@@ -2378,6 +2390,18 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
     if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
     await visible(page.locator('[data-legend-symbol="taco"]').filter({ hasText: 'Fuera de lo común' }), 'legend row for the tacos');
+  });
+  // El planificador con «Ahora»: una línea que no pasa no tiene la espera de siempre y lo dice.
+  const trip = plannerTrip(byRef('62HM'), 1, 3, 30);
+  await withSession({ url: trip.url, anomalies: 'fixtures', travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
+    const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
+    const row = planner.locator('[data-planner-journey]').first();
+    await visible(row.filter({ hasText: /62M no pasa hace 38 min/ }), 'planner option on the 62M says it does not pass');
+    if (!/\d+\+ min/.test(await row.innerText())) fail(`The 62M option should have an open total: ${await row.innerText()}`);
+    await row.locator('button').first().click();
+    await visible(planner.locator('[data-planner-no-pass="38"]').filter({ hasText: 'La 62M no pasa hace 38 min' }), 'the pass says the 62M does not pass');
+    await visible(planner.locator('[data-planner-steps]').filter({ hasText: /Espera\s*no se sabe/ }), 'the pass has no usual wait for the 62M');
+    if (/según el programa/.test(await planner.locator('[data-planner-steps]').innerText())) fail('The pass still gives the program interval of the 62M.');
   });
   // La fuente sin GPS en la mayoría de las líneas: un aviso, con su nota en la ficha.
   await withSession({ url: '/', anomalies: 'outage' }, async ({ page }) => {

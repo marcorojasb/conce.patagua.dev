@@ -7,7 +7,9 @@
 // común; una línea que no pasa, mucho más que su intervalo común). Paicaví
 // hacia el centro, de Paredes a General Cruz (3 tramos, 33 líneas), y 21 de
 // Mayo en Laguna Redonda (2 tramos); la 62M y la 11Q no pasan (ninguna de las
-// dos va sin GPS en gps-alerts.fixtures.ts); la 24F va sin GPS (la app
+// dos va sin GPS en gps-alerts.fixtures.ts); el taco de 21 de Mayo y la 11Q se
+// juzgaron con pocos días de su tipo (1 y 2: «pocos días medidos»), los demás
+// con 4 o 5; la 24F va sin GPS (la app
 // también lo dice), y los buses con
 // acceso universal de la 201, que la fuente sigue aparte, tampoco (el visor
 // no los dice).
@@ -24,6 +26,8 @@ export interface AnomaliesFixtureTaco {
   of: number;
   since: string;
   routes: string[];
+  /** Días de su tipo que respaldan lo normal (desde el 13-12-2026; sin él, una evaluación de antes). */
+  days?: number;
 }
 
 export interface AnomaliesFixtureLine {
@@ -36,6 +40,7 @@ export interface AnomaliesFixtureLine {
   gpsNow: number;
   minutes: number | null;
   typicalMinutes: number | null;
+  days?: number;
 }
 
 export interface AnomaliesFixture {
@@ -79,6 +84,7 @@ export function anomaliesFixture(nowMs: number): AnomaliesFixture {
         of: 6,
         since: ago(24),
         routes: PAICAVI_ROUTES,
+        days: 4,
       },
       {
         segments: ['39637>49317', '49317>49318'],
@@ -91,14 +97,15 @@ export function anomaliesFixture(nowMs: number): AnomaliesFixture {
         of: 4,
         since: ago(11),
         routes: VEINTIUNO_ROUTES,
+        days: 1,
       },
     ],
     lines: [
-      { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since: ago(22), expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
-      { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since: ago(9), expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
-      { route: '11EQ', directionId: 1, universal: false, kind: 'no-pasa', since: ago(4), expectedMicros: 5.1, gpsNow: 4, minutes: 27, typicalMinutes: 7.5 },
+      { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since: ago(22), expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null, days: 4 },
+      { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since: ago(9), expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2, days: 5 },
+      { route: '11EQ', directionId: 1, universal: false, kind: 'no-pasa', since: ago(4), expectedMicros: 5.1, gpsNow: 4, minutes: 27, typicalMinutes: 7.5, days: 2 },
       // 201AUR: los buses con acceso universal de la 201.
-      { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since: ago(30), expectedMicros: 1.1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+      { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since: ago(30), expectedMicros: 1.1, gpsNow: 1, minutes: 74, typicalMinutes: 21, days: 5 },
     ],
   };
 }

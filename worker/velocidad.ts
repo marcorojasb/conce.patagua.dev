@@ -997,6 +997,8 @@ export interface TacoBody {
   since: string;
   /** Líneas que pasan por todo el trecho: el código del GTFS, el `code` del recorrido en el visor. */
   routes: string[];
+  /** Días de su tipo que respaldan lo normal con que se juzgó (el menor de sus tramos); sin él, null. */
+  days: number | null;
 }
 
 /** Una línea en un sentido que no anda como lo común a esta hora. */
@@ -1016,6 +1018,8 @@ export interface LineAnomalyBody {
   /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
   minutes: number | null;
   typicalMinutes: number | null;
+  /** Días de su tipo que respaldan lo normal con que se juzgó; sin él, null. */
+  days: number | null;
 }
 
 export interface AnomaliesBody {
@@ -1033,6 +1037,15 @@ const positive = (value: unknown, max: number): number | null =>
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
+/** Lo normal se suma con lo de las últimas semanas: más días que esto no es un dato del recolector. */
+const MAX_NORMAL_DAYS = 120;
+
+/** Días de lo normal que respaldan una detección (entero); null si no viene o no se entiende. */
+const normalDays = (value: unknown): number | null => {
+  const days = countOrNull(value);
+  return days != null && days <= MAX_NORMAL_DAYS ? days : null;
+};
+
 function readTaco(t: unknown): TacoBody | null {
   if (!isRecord(t) || !Array.isArray(t.segments) || t.segments.length === 0 || t.segments.length > MAX_TACO_SEGMENTS) return null;
   const segments = t.segments.filter((s): s is string => typeof s === 'string' && SEGMENT_KEY.test(s));
@@ -1049,7 +1062,19 @@ function readTaco(t: unknown): TacoBody | null {
   const routes = Array.isArray(t.routes)
     ? [...new Set(t.routes.filter((r): r is string => typeof r === 'string' && ROUTE_CODE.test(r)))].slice(0, MAX_TACO_ROUTES)
     : [];
-  return { segments, from, to, meters: Math.round(meters), kmh: round1(kmh), typicalKmh: round1(typicalKmh), micros: count(t.micros), of: count(t.of), since, routes };
+  return {
+    segments,
+    from,
+    to,
+    meters: Math.round(meters),
+    kmh: round1(kmh),
+    typicalKmh: round1(typicalKmh),
+    micros: count(t.micros),
+    of: count(t.of),
+    since,
+    routes,
+    days: normalDays(t.days),
+  };
 }
 
 /**
@@ -1100,6 +1125,7 @@ export function readAnomalies(raw: unknown, now = Date.now()): AnomaliesBody | n
         gpsNow: count(l.gpsNow),
         minutes: minutes == null ? null : Math.round(minutes),
         typicalMinutes: typicalMinutes == null ? null : round1(typicalMinutes),
+        days: normalDays(l.days),
       });
     }
   }

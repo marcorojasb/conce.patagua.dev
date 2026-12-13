@@ -35,6 +35,12 @@
 //   el GPS ve que esa línea se está saltando hoy (/api/detours) o que un aviso
 //   de desvío vigente dice que no pasa. Las que irían
 //   directo pero se saltan el paradero se dicen.
+//   Una línea que los detectores del recolector dicen que no pasa ahora
+//   (/api/anomalies: ninguna micro cruza la mitad de su recorrido en mucho
+//   más que su intervalo común) no tiene espera conocida en la franja de
+//   ahora: su espera media de siempre ya no vale. Se ordena como una espera
+//   sin medir y el tramo dice cuánto lleva sin pasar; si la llegada en vivo
+//   anuncia una micro suya que se alcanza, la espera es hasta ella.
 // - A cualquier hora (`bypassed`): no se sube ni se baja en un paradero por
 //   donde las micros de esa línea van por otra calle desde hace días
 //   (/api/bypassed-stops): el recorrido oficial ya no calza con la calle. Las
@@ -213,12 +219,22 @@ export interface SkippedStops {
   stops: readonly string[];
 }
 
+/** Un sentido de una línea del visor que no pasa ahora (/api/anomalies, src/lib/anomalies.ts). */
+export interface StalledLine {
+  routeId: string;
+  directionId: 0 | 1;
+  /** Minutos sin cruzar la mitad de su recorrido. */
+  minutes: number;
+}
+
 /** Lo de hoy que solo vale con «Ahora». */
 export interface JourneyLive {
   /** Velocidad de la última hora (/api/speeds): el taco de hoy. */
   speeds: BusSpeeds | null;
   /** Paraderos que una línea se está saltando hoy: los que ve el GPS (/api/detours) y los de un aviso de desvío vigente. */
   detours: readonly SkippedStops[];
+  /** Los sentidos que no pasan ahora, según los detectores: sin espera conocida en la franja de ahora. */
+  stalled?: readonly StalledLine[];
 }
 
 export interface JourneyQuery {
@@ -384,6 +400,14 @@ interface Scratch {
 }
 
 /** Un número al azar de 32 bits a partir de otro (splitmix32). */
+/** Huella de unos sentidos (sus claves, en cualquier orden); 0 sin ninguno. */
+function stalledSaltOf(keys: readonly string[]): number {
+  if (keys.length === 0) return 0;
+  let h = 0x811c9dc5;
+  for (const char of [...keys].sort().join('|')) h = Math.imul(h ^ char.charCodeAt(0), 0x01000193);
+  return mix32(h) | 1;
+}
+
 function mix32(x: number): number {
   let z = (x + 0x9e3779b9) | 0;
   z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
@@ -867,7 +891,9 @@ function detourSkips(patterns: readonly Pattern[], detours: readonly SkippedStop
  * hace una vez por franja y se guarda mientras no cambien los datos del
  * recolector (`groups` de la red); al probar las primeras 2, 3, … de un tramo,
  * la que llega se suma a lo ya contado (FirstOfSteps). Lo elegido queda en los
- * campos, para no crear objetos en cada tramo.
+ * campos, para no crear objetos en cada tramo. Una búsqueda con líneas que no
+ * pasan ahora (sin espera en la franja de ahora) cuenta esa franja con otra
+ * sal (`saltOf`): sus grupos no se mezclan en la tabla con los de siempre.
  */
 class Chooser {
   /** Por franja (desde −1) y sentido: intervalos ajustados, espera medida (NaN sin medir), día lento y si pasa más disparejo que al azar; `known` si ya se miró. */
@@ -906,6 +932,7 @@ class Chooser {
   constructor(
     private readonly net: Network,
     private readonly timesOf: (p: number, band: number) => PatternTimes,
+    private readonly saltOf: (band: number) => number = () => 0,
   ) {
     const n = net.patterns.length;
     this.ride = new Float64Array(n);
@@ -1001,9 +1028,10 @@ class Chooser {
     const b = band + 1;
     if (band !== this.band) {
       this.band = band;
-      this.salt0 = mix32(1_000_003 + 3 * band);
-      this.salt1 = mix32(1_000_004 + 3 * band);
-      this.salt2 = mix32(1_000_005 + 3 * band);
+      const extra = this.saltOf(band);
+      this.salt0 = mix32(1_000_003 + 3 * band) ^ extra;
+      this.salt1 = mix32(1_000_004 + 3 * band) ^ mix32(extra);
+      this.salt2 = mix32(1_000_005 + 3 * band) ^ mix32(extra + 1);
     }
     this.ps = ps;
     this.first = first;
@@ -1096,6 +1124,10 @@ class Search {
   readonly skips: (Uint8Array | null)[];
   /** Con «Ahora»: velocidades de la última hora, para la franja de ahora. */
   readonly speeds: BusSpeeds | null;
+  /** Por sentido: los minutos que lleva sin pasar, si los detectores dicen que no pasa (solo con «Ahora»). */
+  readonly stalled: (number | null)[];
+  /** Huella de los sentidos que no pasan (0 sin ninguno): la sal de la franja de ahora en la tabla de grupos. */
+  readonly stalledSalt: number;
   readonly nowBand: number;
   readonly todayTimes = new Map<number, PatternTimes | null>();
   /** Lo de `times`, por franja (desde −1) y sentido, ya mirado en esta búsqueda. */
@@ -1137,7 +1169,11 @@ class Search {
     this.neighbors = neighborsOf(net, walk);
     net.hopPool.used = 0;
     net.hopPool.candidates = 0;
-    this.chooser = new Chooser(net, (p, band) => this.times(p, band));
+    this.chooser = new Chooser(
+      net,
+      (p, band) => this.times(p, band),
+      (band) => (band === this.nowBand ? this.stalledSalt : 0),
+    );
     this.travel = travel;
     this.clockMin = chileClock(now).minutes;
     this.bandByHour = new Int8Array(24).fill(-1);
@@ -1146,6 +1182,9 @@ class Search {
     }
     this.nowBand = this.bandAt(0);
     this.speeds = live ? freshSpeeds(live.speeds, now.getTime()) : null;
+    const stalled = new Map<string, number>((live?.stalled ?? []).map((line) => [`${line.routeId}#${line.directionId}`, line.minutes]));
+    this.stalled = net.patterns.map((pattern) => stalled.get(`${pattern.route.id}#${pattern.directionId}`) ?? null);
+    this.stalledSalt = stalledSaltOf(net.patterns.flatMap((pattern, p) => (this.stalled[p] != null ? [pattern.key] : [])));
     const skipped = [...(live?.detours ?? []), ...bypassed];
     this.skips = skipped.length > 0 ? detourSkips(net.patterns, skipped) : net.patterns.map(() => null);
     const day = serviceDayOf(now);
@@ -1234,8 +1273,10 @@ class Search {
         today = todayPatternTimes(times, pattern.stops, metersOf(pattern), this.speeds);
         this.todayTimes.set(p, today);
       }
-      if (today) return today;
+      if (today) times = today;
     }
+    // Una línea que no pasa ahora: en la franja de ahora su espera no se sabe.
+    if (band === this.nowBand && this.stalled[p] != null) return { ...times, waitS: null, headwayS: null, headway: null, waitOtherBand: false };
     return times;
   }
 
@@ -1724,6 +1765,8 @@ class Search {
       .map((m) => ({ route: net.patterns[m.p].route, extraMin: Math.round((m.ride - step.rideS) / 60) }));
     const headways = members.filter((m) => m.times.headwayS != null);
     const todayDeltaS = todayDelta(primary.times, primary.i, primary.j, step.rideS);
+    // La que más pasa del tramo no pasa ahora: el tramo lo dice (si todas las juntas tampoco, su espera no se sabe).
+    const stalledMin = step.band === this.nowBand ? this.stalled[primary.p] : null;
     return {
       trip: tripOf(pattern, primary.i, primary.j),
       also,
@@ -1739,6 +1782,7 @@ class Search {
         quality: legQuality(primary.times, primary.i, primary.j),
         waitOtherBand: members.some((m) => m.times.waitS != null && m.times.waitOtherBand),
         ...(todayDeltaS != null && { todayDeltaS }),
+        ...(stalledMin != null && { stalledMin }),
       },
       measured: step.measured,
     };

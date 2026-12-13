@@ -518,6 +518,9 @@ describe('worker/velocidad', () => {
             since,
             routes: ['10AN', '40GN', '40GN', 'no vale'],
           },
+          // Con los días de lo normal (desde el 13-12-2026): pasan si son un entero razonable.
+          { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1 },
+          { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1.5 },
           // Más rápido que lo común, puntas que no calzan o un tramo roto: fuera.
           { segments: ['1>2'], from: '1', to: '2', meters: 300, kmh: 20, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
           { segments: ['1>2'], from: '1', to: '3', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
@@ -535,6 +538,7 @@ describe('worker/velocidad', () => {
             gpsNow: 3,
             minutes: 38,
             typicalMinutes: 9.2,
+            days: 2,
           },
           // Los buses con acceso universal de la 201 van aparte en la fuente.
           { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], kind: 'no-pasa', since, expectedMicros: 1, share: 92, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
@@ -565,12 +569,15 @@ describe('worker/velocidad', () => {
           of: 6,
           since,
           routes: ['10AN', '40GN'],
+          days: null,
         },
+        { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1 },
+        { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: null },
       ],
       lines: [
-        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
-        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
-        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null, days: null },
+        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2, days: 2 },
+        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21, days: null },
       ],
     });
     expect(binding.paths).toEqual(['/anomalies']);

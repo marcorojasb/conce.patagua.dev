@@ -81,7 +81,8 @@ export function PlannerAboutData({
         <p>
           Con «Ahora», la espera de las {LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo, con sus minutos
           corregidos por lo que la app suele errar a esa hora, en esa línea y en ese paradero; un día lento cuenta que llegue
-          más tarde. El viaje lleva la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy.
+          más tarde. El viaje lleva la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy. Una
+          línea que no pasa hace mucho más que su intervalo común no tiene espera conocida hasta que la app anuncie una micro suya.
         </p>
       )}
       {mode === 'arrive' && <p>Con «Llegar a las», la hora de salir alcanza también en un día lento.</p>}
