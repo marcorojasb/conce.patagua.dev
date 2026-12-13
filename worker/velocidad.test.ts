@@ -724,6 +724,7 @@ describe('worker/velocidad', () => {
       bias: appGrid((_t, _h, b) => [-0.02, -0.07, -0.17, -0.43, -0.82][b]),
       typical: appGrid((_t, _h, b) => [0.42, 0.72, 1.12, 1.73, 2.45][b]),
       p90: appGrid((_t, _h, b) => [1.6, 2.55, 3.5, 5.05, 6.68][b]),
+      days: appGrid((t, h) => (t === 0 && h >= 5 ? 2 : 0)),
       appBias: appGrid(() => 1),
       appTypical: appGrid(() => 1),
       appP90: appGrid(() => 1),
@@ -752,7 +753,8 @@ describe('worker/velocidad', () => {
     expect(body.stops).toEqual({ '39615': [0.3, 0.4, 0.2, 0, -0.1] });
     // Del visor pasan sus tablas, con un decimal; nada de la app en esas micros.
     const visor = body.visor as Record<string, number[][][]>;
-    expect(Object.keys(visor).sort()).toEqual(['bias', 'n', 'p90', 'typical']);
+    expect(Object.keys(visor).sort()).toEqual(['bias', 'days', 'n', 'p90', 'typical']);
+    expect(visor.days[0][6]).toEqual([2, 2, 2, 2, 2]);
     expect(visor.bias[0][5]).toEqual([0, -0.1, -0.2, -0.4, -0.8]);
     expect(visor.typical[0][6]).toEqual([0.4, 0.7, 1.1, 1.7, 2.5]);
     expect(visor.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 20_000]);
@@ -774,6 +776,9 @@ describe('worker/velocidad', () => {
     const visorBroken = readAppError({ ...raw, visor: { ...raw.visor, bias: appGrid((t, h, b) => (t === 0 && h === 5 && b === 4 ? -31 : -0.1)) } }, now)!;
     expect(visorBroken.visor!.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 0]);
     expect(readAppError({ ...raw, visor: undefined }, now)!.visor).toBeNull();
+    // Sin `days` (el recolector de antes rellenaba un tipo de día con los otros): no sirve para correr.
+    expect(readAppError({ ...raw, visor: { ...raw.visor, days: undefined } }, now)!.visor).toBeNull();
+    expect(readAppError({ ...raw, visor: { ...raw.visor, days: appGrid((_t, _h, b) => (b === 0 ? 2.5 : 40)) } }, now)!.visor!.days[0][5]).toEqual([0, 0, 0, 0, 0]);
     expect(readAppError({ ...raw, visor: null }, now)!.visor).toBeNull();
     const visorShapeless = readAppError({ ...raw, visor: { ...raw.visor, p90: appGrid(() => 1).slice(0, 2) } }, now)!;
     expect(visorShapeless.visor).toBeNull();

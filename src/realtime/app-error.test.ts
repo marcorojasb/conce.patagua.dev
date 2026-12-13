@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_ERROR_MIN_ANNOUNCEMENTS, appErrorLineKey, measuredAppError, parseAppError, visorMinutesShift } from '@/realtime/app-error';
+import { APP_ERROR_MIN_ANNOUNCEMENTS, VISOR_MIN_DAYS, appErrorLineKey, measuredAppError, parseAppError, visorMinutesShift } from '@/realtime/app-error';
 import { appErrorFixture, emptyAppError } from '@/realtime/app-error.fixtures';
 
 // Miércoles 9-12-2026, 08:30 de Chile: día hábil, bloque de las 6.
@@ -62,15 +62,32 @@ describe('error de los minutos de la app', () => {
 describe('minutos del visor corridos con lo medido', () => {
   // Viernes 11-12-2026, 18:30 de Chile: día hábil, bloque de las 17 (el visor llegó 0 / 0,1 / 0,2 / 0,4 / 0,9 min antes por plazo).
   const EVENING = Date.parse('2026-12-11T21:30:00Z');
-  const table = parseAppError(appErrorFixture(EVENING))!;
+  /** Los de ejemplo como si esa tarde se hubiera medido igual otro día hábil más (`days` 2 donde hay dato). */
+  const twoDays = () => {
+    const fixture = appErrorFixture(EVENING);
+    return { ...fixture, visor: { ...fixture.visor!, days: fixture.visor!.n.map((t) => t.map((row) => row.map((n) => (n > 0 ? 2 : 0)))) } };
+  };
+  const table = parseAppError(twoDays())!;
 
-  it('lee los minutos del visor; sin ellos, null (lo de la app sigue)', () => {
-    expect(table.visor![0][5][4]).toEqual({ biasMin: -0.9, typicalMin: 2.5, p90Min: 6.7, n: 55275 });
-    expect(table.visor![0][1][4].n).toBe(0);
+  it('lee los minutos del visor con sus días; sin ellos, o sin los días, null (lo de la app sigue)', () => {
+    expect(parseAppError(appErrorFixture(EVENING))!.visor![0][5][4]).toEqual({ biasMin: -0.9, typicalMin: 2.5, p90Min: 6.7, n: 55275, days: 1 });
+    expect(table.visor![0][5][4].days).toBe(2);
+    expect(table.visor![0][1][4]).toMatchObject({ n: 0, days: 0 });
     expect(parseAppError({ ...appErrorFixture(EVENING), visor: null })!.visor).toBeNull();
     const shapeless = parseAppError({ ...appErrorFixture(EVENING), visor: { ...appErrorFixture(EVENING).visor!, n: [] } })!;
     expect(shapeless.visor).toBeNull();
     expect(shapeless.cells[0][5][4].n).toBeGreaterThan(0);
+    // Un recolector de antes del 13-12-2026 (sin `days`, rellenaba con otros tipos de día): no se corre.
+    const { days: _days, ...withoutDays } = appErrorFixture(EVENING).visor!;
+    expect(parseAppError({ ...appErrorFixture(EVENING), visor: withoutDays })!.visor).toBeNull();
+  });
+
+  it('con un solo día de su tipo, o sin días propios, no se corre', () => {
+    expect(VISOR_MIN_DAYS).toBe(2);
+    // Lo de ejemplo es un solo viernes.
+    expect(visorMinutesShift(parseAppError(appErrorFixture(EVENING)), EVENING, 25)).toBeNull();
+    // Sábado 12-12-2026, 18:30: lo del viernes no le sirve.
+    expect(visorMinutesShift(table, Date.parse('2026-12-12T21:30:00Z'), 25)).toBeNull();
   });
 
   it('en el medio de cada plazo, lo medido; entre medio, interpolado desde 0 en el paradero; más allá del último, lo del último', () => {
@@ -89,7 +106,8 @@ describe('minutos del visor corridos con lo medido', () => {
 
   it('dos micros seguidas nunca quedan al revés, aunque lo medido salte entre plazos', () => {
     // Un plazo largo que dice que llegan mucho antes que el anterior: sin cuidado, una a 15 min quedaría después de una a 25.
-    const odd = parseAppError({ ...appErrorFixture(EVENING), visor: { ...appErrorFixture(EVENING).visor!, bias: appErrorFixture(EVENING).visor!.bias.map((t) => t.map((row) => row.map((b, k) => (k === 4 ? -12 : b)))) } })!;
+    const fixture = twoDays();
+    const odd = parseAppError({ ...fixture, visor: { ...fixture.visor, bias: fixture.visor.bias.map((t) => t.map((row) => row.map((b, k) => (k === 4 ? -12 : b)))) } })!;
     let before = -Infinity;
     for (let lead = 0; lead <= 45; lead += 0.25) {
       const shown = lead + visorMinutesShift(odd, EVENING, lead)!;
@@ -104,9 +122,11 @@ describe('minutos del visor corridos con lo medido', () => {
     expect(visorMinutesShift(table, NOW, 10)).toBeNull();
     expect(visorMinutesShift(null, EVENING, 10)).toBeNull();
     expect(visorMinutesShift(parseAppError(emptyAppError()), EVENING, 10)).toBeNull();
-    // Un plazo con pocas micros no cuenta: se interpola entre los vecinos.
-    const fixture = appErrorFixture(EVENING);
-    const few = parseAppError({ ...fixture, visor: { ...fixture.visor!, n: fixture.visor!.n.map((t) => t.map((row) => row.map((c, k) => (k === 3 ? APP_ERROR_MIN_ANNOUNCEMENTS - 1 : c)))) } })!;
+    // Un plazo con pocas micros, o medido un solo día, no cuenta: se interpola entre los vecinos.
+    const fixture = twoDays();
+    const few = parseAppError({ ...fixture, visor: { ...fixture.visor, n: fixture.visor.n.map((t) => t.map((row) => row.map((c, k) => (k === 3 ? APP_ERROR_MIN_ANNOUNCEMENTS - 1 : c)))) } })!;
     expect(visorMinutesShift(few, EVENING, 15)).toBeCloseTo(-0.2 + ((-0.9 + 0.2) * 7.5) / 17.5, 9);
+    const oneDay = parseAppError({ ...fixture, visor: { ...fixture.visor, days: fixture.visor.days.map((t) => t.map((row) => row.map((d, k) => (k === 3 ? 1 : d)))) } })!;
+    expect(visorMinutesShift(oneDay, EVENING, 15)).toBeCloseTo(-0.2 + ((-0.9 + 0.2) * 7.5) / 17.5, 9);
   });
 });
