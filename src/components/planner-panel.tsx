@@ -43,6 +43,9 @@ import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
 import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
+import { tacosLead, tacosOnLeg, tacosTitle, tacoWhere, type Taco } from '@/lib/anomalies';
+import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
@@ -409,6 +412,11 @@ function todayText(leg: LegTime): string | null {
   if (delta == null || Math.abs(delta) < 120) return null;
   const minutes = Math.round(Math.abs(delta) / 60);
   return delta > 0 ? `hoy ~${minutes} min más por el taco` : `hoy ~${minutes} min menos que lo usual`;
+}
+
+/** «Taco fuera de lo común en Gran Bretaña, de Edyce a Bb» o «2 tacos fuera de lo común: Gran Bretaña y Camino a Penco». */
+function legTacosText(tacos: readonly Taco[]): string {
+  return tacos.length === 1 ? `${tacosTitle(1)} ${tacoWhere(tacos[0], gtfsStopName)}` : `${tacosTitle(tacos.length)}: ${tacosLead(tacos, gtfsStopName)}`;
 }
 
 /** «34–45 min»: lo que tarda la micro o el tren, de un día normal a uno lento. */
@@ -809,6 +817,16 @@ function JourneyPass({
     (first.time.stalledMin != null && next.programFrequency) ||
     (firstTime?.source === 'gps' && firstTime.waitS != null && (next.programFrequency || first.also.length > 0));
   const steps = useMemo(() => journeySteps(journey), [journey]);
+  // Con «Ahora», los tacos fuera de lo común que cruza cada micro (los detectores del recolector, src/lib/anomalies.ts).
+  const anomalies = useResolvedAnomalies(mode === 'now');
+  const legTacos = useMemo(
+    () =>
+      legs.map((leg) => {
+        const direction = leg.trip.route.directions?.find((d) => d.directionId === leg.trip.directionId);
+        return direction ? tacosOnLeg(anomalies.tacos, leg.trip.route.id, direction, leg.trip.board.id, leg.trip.alight.id) : [];
+      }),
+    [legs, anomalies],
+  );
   const walks = steps.some((step) => step.kind === 'walk');
   // Con otra hora, las puntas del paso a paso dicen cuándo se sale de A y cuándo se llega a B (de un día normal a uno lento).
   const ends =
@@ -827,6 +845,7 @@ function JourneyPass({
             streets={streets}
             next={hideNext ? null : next.label}
             ends={ends}
+            tacos={legTacos}
             onShowWalk={onShowWalk}
           />
         ))}
@@ -1090,6 +1109,7 @@ function JourneyStepItem({
   streets,
   next,
   ends,
+  tacos,
   onShowWalk,
 }: {
   journey: Journey;
@@ -1099,6 +1119,8 @@ function JourneyStepItem({
   next: string | null;
   /** A qué hora se sale de A y se llega a B; null con «Ahora» o sin minutos. */
   ends: { leave: string; arrive: string } | null;
+  /** Los tacos fuera de lo común que cruza la micro de cada tramo (con «Ahora»). */
+  tacos: readonly (readonly Taco[])[];
   /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
   onShowWalk: (index: number) => void;
 }) {
@@ -1222,6 +1244,13 @@ function JourneyStepItem({
           {detail(rideText(trip))}
           {source && detail(source)}
           {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
+          {/* Los tacos fuera de lo común por donde va: dónde, como en la ficha de avisos. */}
+          {tacos[step.leg].length > 0 && (
+            <span className="flex items-start gap-1 text-detalle font-medium text-stale" data-planner-taco={tacos[step.leg].length}>
+              <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span>{legTacosText(tacos[step.leg])}</span>
+            </span>
+          )}
           {others && detail(others)}
           {slower && detail(slower)}
         </>

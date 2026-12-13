@@ -9,12 +9,19 @@ import {
   noPassTitle,
   resolveAnomalies,
   tacoDrawings,
+  tacoHeading,
+  tacoMinutesLabel,
   tacosFor,
+  tacosLead,
+  tacosOnLeg,
   tacosTitle,
   tacoSpeedLabel,
+  tacoWhere,
+  trechoPlace,
 } from '@/lib/anomalies';
+import { stopName } from '@/lib/gps-detours';
 import { ANOMALIES_MAX_AGE_MS, currentAnomalies, parseAnomalies } from '@/realtime/anomalies';
-import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture } from '@/realtime/anomalies.fixtures';
+import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture, replayAnomaliesFixture } from '@/realtime/anomalies.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -64,7 +71,7 @@ describe('lo que no anda como lo común', () => {
     expect(currentAnomalies(null, NOW).lines).toEqual([]);
   });
 
-  it('lleva los tacos a paraderos y sentidos del visor que pasan por sus dos puntas, el más lento respecto de lo común primero', () => {
+  it('lleva los tacos a paraderos y sentidos del visor que pasan por sus dos puntas, el que más minutos suma primero', () => {
     const resolved = resolveAnomalies(parseAnomalies(anomaliesFixture(NOW))!, routes.ROUTES);
     expect(resolved.tacos.map((t) => t.id)).toEqual(['39615>39618', '39637>49318']);
     const [paicavi, veintiuno] = resolved.tacos;
@@ -77,6 +84,82 @@ describe('lo que no anda como lo común', () => {
     expect(lines.get('40GN')).toMatchObject({ directionId: 0, code: '40G' });
     expect(paicavi.lines.length).toBeGreaterThanOrEqual(30);
     expect(veintiuno.lines.some((l) => l.code === '62M')).toBe(true);
+  });
+
+  it('con la punta de la tarde real del 11-12-2026, primero el que más minutos le suma a quien va en sus micros', () => {
+    const resolved = resolveAnomalies(parseAnomalies(replayAnomaliesFixture(NOW))!, routes.ROUTES);
+    // Gran Bretaña (1,4 km a 4 km/h: 21 min en vez de 1) antes que 160 m a 2 km/h (5 en vez de 1), aunque los dos van a 7 y 13 % de lo común.
+    expect(resolved.tacos.map((t) => t.id)).toEqual([
+      '49346>49348',
+      '35783>31013',
+      '35859>35665',
+      '44897>40993',
+      '42249>42250',
+      '42210>42216',
+      '8921285>38533',
+      '35700>35701',
+      '51099>51100',
+      '42247>42248',
+    ]);
+    expect(resolved.tacos.every((t) => t.days === 2)).toBe(true);
+    const [granBretana] = resolved.tacos;
+    expect(tacoMinutesLabel(granBretana)).toBe('21 min en vez de 1');
+    expect(tacoWhere(granBretana, stopName)).toBe('en Gran Bretaña, de Edyce a Bb');
+    // La fuente escribe la Autopista de otra forma en cada punta: entre sus dos paraderos.
+    const autopista = resolved.tacos.find((t) => t.id === '8921285>38533')!;
+    expect(tacoHeading(autopista, stopName)).toBe(
+      'Entre Autopista Concepción esq. Talcahuano 7100 y Autopista Concep Talcahuano esq. Río Colorado Oriente',
+    );
+    expect(tacosLead(resolved.tacos, stopName)).toBe('Gran Bretaña, Instituto Forestal y 8 más');
+    expect(tacosLead(resolved.tacos.slice(0, 3), stopName)).toBe('Gran Bretaña, Instituto Forestal y Av. Diagonal Biobío');
+  });
+
+  it('nombra el trecho por su calle cuando los nombres de sus paraderos lo dicen', () => {
+    expect(trechoPlace(['Gran Bretaña esq. Edyce Oriente', 'Gran Bretaña esq. Inchalam', 'Gran Bretaña esq. Bb Oriente'])).toEqual({
+      street: 'Gran Bretaña',
+      from: 'Edyce',
+      to: 'Bb',
+    });
+    // Un paradero del medio sin esquina no lo impide si dos tercios la nombran.
+    expect(trechoPlace(['21 de Mayo esq. Argomedo Oriente', 'Laguna Redonda 21 de Mayo', '21 de Mayo esq. Magallanes'])).toEqual({
+      street: '21 de Mayo',
+      from: 'Argomedo',
+      to: 'Magallanes',
+    });
+    // El nombre a veces dice primero la calle que cruza.
+    expect(trechoPlace(['Edyce esq. Gran Bretaña', 'Gran Bretaña esq. Bb'])).toEqual({ street: 'Gran Bretaña', from: 'Edyce', to: 'Bb' });
+    // Una calle con número por nombre conserva su lado («1 Sur» no es «1»).
+    expect(trechoPlace(['Colón esq. 1 Sur', 'Colón esq. Las Heras'])).toEqual({ street: 'Colón', from: '1 Sur', to: 'Las Heras' });
+    // El trecho dobla, una punta no es esquina o la calle va escrita de otra forma: no se dice.
+    expect(trechoPlace(['Juan Antonio Ríos esq. Gran Bretaña Poniente', 'Gran Bretaña 1200 Oriente'])).toBeNull();
+    expect(trechoPlace(['Autopista Concepción esq. Talcahuano 7100', 'Autopista Concep Talcahuano esq. Río Colorado Oriente'])).toBeNull();
+    expect(trechoPlace(['Paicaví esq. Paredes'])).toBeNull();
+  });
+
+  it('el planificador sabe qué tacos cruza una micro entre la subida y la bajada', () => {
+    const resolved = resolveAnomalies(parseAnomalies(replayAnomaliesFixture(NOW))!, routes.ROUTES);
+    const taco = resolved.tacos.find((t) => t.id === '49346>49348')!;
+    const line = taco.lines[0];
+    const route = routes.ROUTES_BY_ID.get(line.routeId)!;
+    const direction = route.directions!.find((d) => d.directionId === line.directionId)!;
+    const ids = direction.stops.map((s) => s.id);
+    const from = ids.indexOf(taco.fromStopId);
+    const to = ids.indexOf(taco.toStopId);
+    expect(from).toBeGreaterThan(1);
+    expect(to).toBeLessThan(ids.length - 2);
+    const on = (board: number, alight: number, dir = direction) => tacosOnLeg(resolved.tacos, route.id, dir, ids[board], ids[alight]).map((t) => t.id);
+    expect(on(from - 2, to + 2)).toContain('49346>49348');
+    // Subir en medio del trecho también lo cruza; subir después o bajarse antes, no.
+    expect(on(from + 1, to + 2)).toContain('49346>49348');
+    expect(on(to, to + 2)).not.toContain('49346>49348');
+    expect(on(from - 2, from)).not.toContain('49346>49348');
+    // El otro sentido de la línea no lo cruza.
+    const other = route.directions!.find((d) => d.directionId !== line.directionId);
+    if (other) {
+      const a = other.stops[0].id;
+      const b = other.stops[other.stops.length - 1].id;
+      expect(tacosOnLeg(resolved.tacos, route.id, other, a, b).map((t) => t.id)).not.toContain('49346>49348');
+    }
   });
 
   it('un trecho sin ninguna línea del visor que pase por sus dos puntas no sale', () => {
@@ -141,6 +224,9 @@ describe('lo que no anda como lo común', () => {
     expect(noPassDetail({ minutes: 27, typicalMinutes: 7.5, days: 3 })).toBe('no pasa hace 27 min · suele pasar cada 8');
     expect(noPassDetail({ minutes: 27, typicalMinutes: 7.5, days: null })).toBe('no pasa hace 27 min · suele pasar cada 8');
     expect([0, 1, 2, 3, null].map((days) => fewDays({ days }))).toEqual([true, true, true, false, false]);
+    expect(tacoMinutesLabel({ meters: 1375, kmh: 4, typicalKmh: 55.7 })).toBe('21 min en vez de 1');
+    // En minutos enteros da lo mismo: no se dice.
+    expect(tacoMinutesLabel({ meters: 100, kmh: 20, typicalKmh: 25 })).toBeNull();
     expect(tacosTitle(1)).toBe('Taco fuera de lo común');
     expect(tacosTitle(3)).toBe('3 tacos fuera de lo común');
     expect(noPassTitle([{ routeId: 'a' }, { routeId: 'a' }])).toBe('Una línea no pasa');
