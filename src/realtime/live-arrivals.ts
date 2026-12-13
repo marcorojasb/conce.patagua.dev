@@ -878,14 +878,16 @@ export function appMinutesCorrection(
 // noche de ese día, por plazo (menos de 2 min, 2–5, 5–10, 10–20, 20–30): la
 // micro llegó 0,0 / 0,1 / 0,2 / 0,4 / 0,8 min antes de lo que decía el visor,
 // con un error típico de 0,4 / 0,7 / 1,1 / 1,7 / 2,5 min (la app: 0,8 / 1,4 /
-// 2,2 / 3,6 / 5,0). Una micro que el GPS cronometra va con su hora
-// corrida con lo medido a esa hora del día y con ese plazo (visorMinutesShift
-// en app-error.ts): no hay constantes que mantener, se ajusta solo con lo que
+// 2,2 / 3,6 / 5,0). El sábado 12 casi no tuvo atraso. Una micro que el GPS
+// cronometra va con su hora corrida con lo medido a esa hora y con ese plazo
+// en días del mismo tipo, al menos VISOR_MIN_DAYS (visorMinutesShift en
+// app-error.ts): no hay constantes que mantener, se ajusta solo con lo que
 // mide cada día.
 // - El plazo es el que estimó el visor desde el GPS de la micro (de su hora a
 //   la estimada), no el que queda ahora: entre un GPS y el siguiente la hora no
 //   se mueve, como sin corrección.
-// - Sin medición de esa hora del día, la hora del visor tal cual.
+// - Sin medición de esa hora en días del mismo tipo, la hora del visor tal
+//   cual: lo del viernes puesto el sábado lo empeoró.
 // - El recolector sigue midiendo los minutos sin corregir: si midiera los
 //   corridos, lo medido se iría a cero y la corrección con ello.
 

@@ -15,8 +15,8 @@
 // misma regla en lib/visor-eta.ts): la tarde-noche del 11 se equivocaron la
 // mitad que la app (error típico a 20–30 min: 2,45 contra 4,97) y algo
 // pesimistas, más mientras más lejos (la micro llegó 0,8 min antes a 20–30
-// min de plazo; nada bajo 2 min). La ficha les corre la hora con eso
-// (visorMinutesShift).
+// min de plazo; nada bajo 2 min). El sábado 12, casi sin sesgo. La ficha les
+// corre la hora con lo medido en días del mismo tipo (visorMinutesShift).
 //
 // Lo usa el planificador con «Ahora» para la micro anunciada que se alcanza
 // (src/lib/journey-live.ts). El Worker lo guarda una hora: se pide al
@@ -31,6 +31,14 @@ import { travelDayType } from '@/realtime/travel-times';
 export const APP_ERROR_REFRESH_MS = 60 * 60_000;
 /** Anuncios medidos que necesita una celda (tipo de día, bloque y plazo) para usarla; con menos, el error fijo por plazo. */
 export const APP_ERROR_MIN_ANNOUNCEMENTS = 30;
+/**
+ * Días de su tipo que necesita una celda de los minutos del visor para correr
+ * con ella. Con uno no basta: el atraso del viernes 11-12-2026 por la tarde
+ * (−0,9 min a 20 min o más), puesto el sábado, dejó las micros llegando 0,6 a
+ * 0,75 min después de lo dicho y no mejoró ningún bloque; el sábado casi no
+ * tuvo atraso.
+ */
+export const VISOR_MIN_DAYS = 2;
 
 export interface AppErrorCell {
   /** Atraso mediano de la app: paso real menos lo anunciado, en minutos (positivo: llega después). */
@@ -41,6 +49,8 @@ export interface AppErrorCell {
   p90Min: number;
   /** Anuncios medidos (0: sin dato). */
   n: number;
+  /** Solo en los minutos del visor: en cuántos días de su tipo se midió la celda. */
+  days?: number;
 }
 
 export interface AppErrorTable {
@@ -60,8 +70,9 @@ export interface AppErrorTable {
   stops: Map<string, number[]>;
   /**
    * Los minutos del visor medidos en las mismas micros, por tipo de día,
-   * bloque y plazo (anunciado por la app): su atraso mediano y su error sin
-   * corregir. null si la medición no los trae.
+   * bloque y plazo (el que dio el visor): su atraso mediano, su error sin
+   * corregir y en cuántos días de ese tipo (`days`). null si la medición no
+   * los trae o los trae sin los días.
    */
   visor: AppErrorCell[][][] | null;
 }
@@ -113,6 +124,21 @@ function cellsOf(r: Record<string, unknown>, blocks: number, width: number): App
   );
 }
 
+/** Las celdas de los minutos del visor, con sus días (`days`; una cifra rara, 0). null sin `days` o con otra forma. */
+function visorCellsOf(r: Record<string, unknown>, blocks: number, width: number): AppErrorCell[][][] | null {
+  const cells = cellsOf(r, blocks, width);
+  const days = grid(r.days, blocks, width);
+  if (!cells || !days) return null;
+  return cells.map((rows, t) =>
+    rows.map((row, h) =>
+      row.map((cell, k) => {
+        const d = days[t][h][k];
+        return { ...cell, days: finite(d) && Number.isInteger(d) && d >= 0 ? d : 0 };
+      }),
+    ),
+  );
+}
+
 /** Lo que llega, validado; null si no se entiende. Sin una medición reciente, `at` 0 y sin celdas. */
 export function parseAppError(raw: unknown): AppErrorTable | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -127,7 +153,7 @@ export function parseAppError(raw: unknown): AppErrorTable | null {
   const blocks = hours.length + 1;
   const cells = cellsOf(r, blocks, width);
   if (!cells) return empty();
-  const visor = typeof r.visor === 'object' && r.visor !== null ? cellsOf(r.visor as Record<string, unknown>, blocks, width) : null;
+  const visor = typeof r.visor === 'object' && r.visor !== null ? visorCellsOf(r.visor as Record<string, unknown>, blocks, width) : null;
   const lines = new Map<string, number[]>();
   for (const line of r.lines) {
     if (typeof line !== 'object' || line === null) continue;
@@ -202,7 +228,8 @@ export function measuredAppError(table: AppErrorTable | null, query: AppErrorQue
  * min quedarían al revés. Por lo mismo, los minutos corridos nunca bajan
  * cuando suben los estimados: una micro más lejos nunca queda antes que una
  * más cerca. Un plazo con menos de APP_ERROR_MIN_ANNOUNCEMENTS micros medidas
- * no cuenta.
+ * o de VISOR_MIN_DAYS días de su tipo no cuenta (lo de otro tipo de día no
+ * sirve: ver VISOR_MIN_DAYS).
  */
 export function visorMinutesShift(table: AppErrorTable | null, at: number, leadMin: number): number | null {
   if (!table || table.at <= 0 || !table.visor || !(leadMin >= 0)) return null;
@@ -213,7 +240,7 @@ export function visorMinutesShift(table: AppErrorTable | null, at: number, leadM
   // Puntos (minutos estimados, minutos corridos), desde el paradero.
   const points: Array<[number, number]> = [[0, 0]];
   row.forEach((cell, k) => {
-    if (cell.n < APP_ERROR_MIN_ANNOUNCEMENTS) return;
+    if (cell.n < APP_ERROR_MIN_ANNOUNCEMENTS || (cell.days ?? 0) < VISOR_MIN_DAYS) return;
     const from = k === 0 ? 0 : bands[k - 1];
     const to = k < bands.length ? bands[k] : bands[k - 1] + (bands[k - 1] - (k > 1 ? bands[k - 2] : 0));
     const mid = (from + to) / 2;
