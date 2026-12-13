@@ -31,10 +31,11 @@ import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
 import type { FareKind } from '@/lib/fares';
 import { DEFAULT_JOURNEY_ORDER, sortJourneys, type JourneyOrder } from '@/lib/journey-order';
 import { journeyGeometry } from '@/lib/journey-geometry';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { applyLiveArrivals, liveStopsFor } from '@/lib/journey-live';
 import { defaultWhen, planWhen, whenInstant, type PlannerWhen, type WhenPlan } from '@/lib/journey-when';
 import { bypassedSkippedStops } from '@/lib/bypassed-stops';
-import type { Journey, JourneyLive, SkippedStops } from '@/lib/journeys';
+import type { Journey, JourneyLive, SkippedStops, StalledLine } from '@/lib/journeys';
 import { noticeSkippedStops } from '@/lib/service-notices';
 import { routeBetween, walkPaths, type RoutingResult } from '@/lib/routing';
 import { useStreetWalk } from '@/lib/street-walk';
@@ -210,14 +211,22 @@ export function usePlannerState({
     if (searchAll) return [...ROUTES];
     return networkIds.flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
   }, [searchAll, networkIds, routesVersion]);
-  // Lo de hoy, solo con «Ahora»: el taco de la última hora y los paraderos saltados.
+  // Lo de hoy, solo con «Ahora»: el taco de la última hora, los paraderos saltados y las líneas que no pasan.
   const speeds = useBusSpeeds(ready && live);
   const gpsDetours = useGpsDetourItems();
+  const anomalies = useResolvedAnomalies(ready && live);
+  const stalled = useMemo<StalledLine[]>(
+    () =>
+      anomalies.lines.flatMap((line) =>
+        line.kind === 'no-pasa' && line.minutes != null ? [{ routeId: line.routeId, directionId: line.directionId, minutes: line.minutes }] : [],
+      ),
+    [anomalies],
+  );
   const today = useMemo<JourneyLive | null>(() => {
     if (!live) return null;
     void tick;
-    return { speeds, detours: [...gpsDetours, ...noticeSkippedStops(pool, Date.now())] };
-  }, [live, speeds, gpsDetours, pool, tick]);
+    return { speeds, detours: [...gpsDetours, ...noticeSkippedStops(pool, Date.now())], stalled };
+  }, [live, speeds, gpsDetours, pool, tick, stalled]);
   // A cualquier hora: los paraderos por donde las micros van por otra calle desde hace días.
   const bypassedList = useBypassedStops(ready);
   const bypassed = useMemo<SkippedStops[]>(() => bypassedSkippedStops(bypassedList?.lines ?? []), [bypassedList]);

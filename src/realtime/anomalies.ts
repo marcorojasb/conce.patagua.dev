@@ -51,6 +51,8 @@ export interface TacoItem {
   since: number;
   /** Líneas que pasan por todo el trecho: código del GTFS, el `code` del recorrido en el visor. */
   routes: string[];
+  /** Días de su tipo que respaldan lo normal con que se juzgó (el menor de sus tramos); null si no viene. */
+  days: number | null;
 }
 
 export type LineAnomalyKind = 'sin-gps' | 'no-pasa';
@@ -71,6 +73,8 @@ export interface LineAnomalyItem {
   /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
   minutes: number | null;
   typicalMinutes: number | null;
+  /** Días de su tipo que respaldan lo normal con que se juzgó; null si no viene. */
+  days: number | null;
 }
 
 export interface Anomalies {
@@ -107,6 +111,7 @@ function parseTaco(raw: unknown): TacoItem | null {
     of: whole(r.of) ? r.of : 0,
     since,
     routes: Array.isArray(r.routes) ? r.routes.filter((x): x is string => typeof x === 'string') : [],
+    days: whole(r.days) ? r.days : null,
   };
 }
 
@@ -129,6 +134,7 @@ function parseLine(raw: unknown): LineAnomalyItem | null {
     gpsNow: whole(r.gpsNow) ? r.gpsNow : 0,
     minutes,
     typicalMinutes: positive(r.typicalMinutes) ? r.typicalMinutes : null,
+    days: whole(r.days) ? r.days : null,
   };
 }
 

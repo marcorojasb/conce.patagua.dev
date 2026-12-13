@@ -6,6 +6,9 @@ import { LINE_COLUMNS, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusChip } from '@/components/ui/status-chip';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
+import { noPassByDirection, noPassFor, noPassGapLabel, type LineAnomaly } from '@/lib/anomalies';
 import {
   formatServiceClock,
   getLastStopServices,
@@ -100,6 +103,9 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
     return { snapshot: getNextStopServices({ ...input, limit: Infinity }), lasts: getLastStopServices(input) };
   }, [ready, stopId, routes, stopWindows, measuredEdges, now]);
   const detouredDirections = useStopDetouredDirections(stopId, routes, now);
+  // Las líneas del paradero que los detectores dicen que no pasan: su fila lo dice en lugar de la espera de siempre.
+  const anomalies = useResolvedAnomalies();
+  const noPass = useMemo(() => noPassByDirection(noPassFor(anomalies.lines, { kind: 'stop', stopId }, routes)), [anomalies, stopId, routes]);
 
   const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));
@@ -123,6 +129,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
       entry={entry}
       route={routeById.get(entry.routeId)}
       measured={measuredOf(entry)}
+      noPass={noPass.get(entry.key)}
       mixedDetour={mixedDetour}
       onSelectRoute={onSelectRoute}
     />
@@ -273,11 +280,17 @@ function laterLabel(later: readonly StopLineEntry[], underLive: boolean): string
   return later.some((entry) => !entry.service && !entry.ends && !entry.live) ? `Más tarde y sin horario: ${lines}` : `Más tarde: ${lines}`;
 }
 
-/** Una fila de la lista: con su hora, «desviada hoy», «sin horario» o «termina aquí». Abre la línea en ese sentido. */
+/**
+ * Una fila de la lista: con su hora, «desviada hoy», «sin horario» o «termina
+ * aquí». Abre la línea en ese sentido. Una línea que los detectores dicen que
+ * no pasa (y que no viene en las llegadas en vivo) dice cuánto lleva sin pasar
+ * en lugar de la espera media: con 38 min sin pasar, «espera ~8 min» ya no vale.
+ */
 function ScheduleLineRow({
   entry,
   route,
   measured,
+  noPass,
   mixedDetour,
   onSelectRoute,
 }: {
@@ -285,6 +298,8 @@ function ScheduleLineRow({
   route: Route | undefined;
   /** Cada cuánto pasa ese sentido a esta hora según el GPS; null sin medición. */
   measured: MeasuredHeadway | null;
+  /** Lo que dicen los detectores si ese sentido no pasa (`entry.key` es su sentido). */
+  noPass?: LineAnomaly;
   /** Hay de más de un motivo (aviso, desvío del GPS, otra calle): cada fila dice el suyo. */
   mixedDetour: boolean;
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
@@ -321,8 +336,20 @@ function ScheduleLineRow({
   if (entry.live) {
     return <LineRow {...identity} time={<span className="whitespace-nowrap text-detalle text-muted-foreground">en vivo</span>} data-live-line />;
   }
+  const stalled = noPass ? (
+    <StatusChip tone="stale" icon={<AlertTriangle />}>
+      {noPassGapLabel(noPass)}
+    </StatusChip>
+  ) : undefined;
   if (!service) {
-    return <LineRow {...identity} time={<span className="whitespace-nowrap text-detalle text-muted-foreground">sin horario</span>} />;
+    return (
+      <LineRow
+        {...identity}
+        detail={stalled}
+        time={<span className="whitespace-nowrap text-detalle text-muted-foreground">sin horario</span>}
+        data-stalled={noPass ? noPass.minutes : undefined}
+      />
+    );
   }
   // Dentro de una ventana la hora exacta sería una proyección
   // (primera + k × intervalo): se muestra el intervalo, no una hora inventada.
@@ -340,12 +367,13 @@ function ScheduleLineRow({
   return (
     <LineRow
       {...identity}
-      detail={detail || undefined}
+      detail={stalled ?? (detail || undefined)}
       // Dentro de una ventana, cada cuánto pasa y no cuánto falta: «cada ~5 min» no se lee como una espera.
       time={headway != null ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{headway} min</span> : <PassClock service={service} />}
       timeNote={projected ? undefined : passWait(service)}
       data-measured-headway={projected ? (measured ? 'gps' : 'program') : undefined}
       data-measured-edge={service.windowEdge ? (service.measured ? 'gps' : 'program') : undefined}
+      data-stalled={noPass ? noPass.minutes : undefined}
     />
   );
 }

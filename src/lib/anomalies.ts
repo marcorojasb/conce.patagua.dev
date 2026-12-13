@@ -47,6 +47,8 @@ export interface Taco {
   /** Desde cuándo (ms). */
   since: number;
   lines: TacoLine[];
+  /** Días de su tipo que respaldan lo normal con que se juzgó; null si no se sabe. */
+  days: number | null;
 }
 
 /** Un sentido de una línea del visor que no anda como lo común a esta hora. */
@@ -67,6 +69,8 @@ export interface LineAnomaly {
   /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
   minutes: number | null;
   typicalMinutes: number | null;
+  /** Días de su tipo que respaldan lo normal con que se juzgó; null si no se sabe. */
+  days: number | null;
 }
 
 export interface ResolvedAnomalies {
@@ -135,6 +139,7 @@ export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[])
       of: item.of,
       since: item.since,
       lines,
+      days: item.days,
     });
   }
   tacos.sort((a, b) => a.kmh / a.typicalKmh - b.kmh / b.typicalKmh || b.meters - a.meters || (a.id < b.id ? -1 : 1));
@@ -162,6 +167,7 @@ export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[])
       gpsNow: item.gpsNow,
       minutes: item.minutes,
       typicalMinutes: item.typicalMinutes,
+      days: item.days,
     });
   }
   lines.sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.since - b.since || (a.id < b.id ? -1 : 1));
@@ -239,10 +245,37 @@ export function tacoMicrosLabel(taco: Pick<Taco, 'micros' | 'of'>): string | nul
   return `Lo muestran ${taco.micros} de las ${taco.of} micros que pasaron.`;
 }
 
+/**
+ * Con tan pocos días de su tipo, lo normal con que se juzgó todavía es poca
+ * muestra: se dice, en vez de callar (los detectores hablan desde el primer
+ * día de su tipo). Sin el dato, nada.
+ */
+export const FEW_NORMAL_DAYS = 2;
+export const FEW_DAYS_LABEL = 'pocos días medidos';
+
+/** Si lo normal con que se juzgó tiene pocos días de su tipo. */
+export const fewDays = (item: { days: number | null }): boolean => item.days != null && item.days <= FEW_NORMAL_DAYS;
+
+/** «no pasa hace 38 min · suele pasar cada 9», con «· pocos días medidos» si lo normal tiene pocos días. */
+export function noPassDetail(line: Pick<LineAnomaly, 'minutes' | 'typicalMinutes' | 'days'>): string {
+  return fewDays(line) ? `${noPassLabel(line)} · ${FEW_DAYS_LABEL}` : noPassLabel(line);
+}
+
+/** «no pasa hace 35 min»: solo cuánto lleva sin pasar (donde cada cuánto suele pasar ya va al lado). */
+export const noPassGapLabel = (line: Pick<LineAnomaly, 'minutes'>): string => `no pasa hace ${line.minutes ?? 0} min`;
+
 /** «no pasa hace 35 min · suele pasar cada 8»; sin intervalo común, solo lo primero. */
 export function noPassLabel(line: Pick<LineAnomaly, 'minutes' | 'typicalMinutes'>): string {
-  const gap = `no pasa hace ${line.minutes ?? 0} min`;
+  const gap = noPassGapLabel(line);
   return line.typicalMinutes == null ? gap : `${gap} · suele pasar cada ${Math.max(1, Math.round(line.typicalMinutes))}`;
+}
+
+/** Clave de un sentido del visor, «routeId#directionId», como la de los desvíos de un paradero. */
+export const directionKeyOf = (line: Pick<LineAnomaly, 'routeId' | 'directionId'>): string => `${line.routeId}#${line.directionId}`;
+
+/** Las líneas que no pasan por sentido del visor («routeId#directionId»). */
+export function noPassByDirection(lines: readonly LineAnomaly[]): Map<string, LineAnomaly> {
+  return new Map(lines.filter((l) => l.kind === 'no-pasa').map((l) => [directionKeyOf(l), l] as const));
 }
 
 /** «Taco fuera de lo común» o «3 tacos fuera de lo común». */

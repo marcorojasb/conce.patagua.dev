@@ -281,6 +281,12 @@ export default function ComoCalculaElPlanificador() {
           hoy, ni donde un aviso de desvío vigente dice que no pasa. Si una que iría directo queda fuera por eso, el panel la
           nombra.
         </p>
+        <p>
+          <strong>Líneas que no pasan.</strong> Si el recolector ve que una línea tiene micros con GPS pero ninguna cruza la
+          mitad de su recorrido en mucho más que su intervalo común (el mismo «no pasa hace…» de las fichas), en la franja de
+          ahora su espera media de siempre ya no vale: queda sin espera conocida, se ordena como una espera sin medir y el pase
+          dice cuánto lleva sin pasar. Si la app anuncia una micro suya que se alcanza, la espera es hasta ella.
+        </p>
         <p>«Salir a las…» y «Llegar a las…» no usan nada de esto: lo de hoy no dice nada de otro día.</p>
       </Section>
 

@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import {
+  fewDays,
   kmhLabel,
+  noPassDetail,
   noPassFor,
   noPassLabel,
   noPassTitle,
@@ -38,7 +40,11 @@ describe('lo que no anda como lo común', () => {
     });
     expect(parsed?.at).toBe(NOW - 2 * MIN);
     expect(parsed?.tacos).toHaveLength(2);
-    expect(parsed?.tacos[0]).toMatchObject({ from: '39615', to: '39618', kmh: 6.8, typicalKmh: 18.6, micros: 5, of: 6, since: NOW - 24 * MIN });
+    expect(parsed?.tacos[0]).toMatchObject({ from: '39615', to: '39618', kmh: 6.8, typicalKmh: 18.6, micros: 5, of: 6, since: NOW - 24 * MIN, days: 4 });
+    expect(parsed?.lines.map((l) => l.days)).toEqual([4, 5, 2, 5]);
+    // Sin los días de lo normal (antes del 13-12-2026) o con algo que no es un entero: null.
+    const { days: _days, ...older } = raw.tacos[0];
+    expect(parseAnomalies({ ...raw, tacos: [older, { ...raw.tacos[1], days: 1.5 }] })?.tacos.map((t) => t.days)).toEqual([null, null]);
     expect(parsed?.lines.map((l) => `${l.kind} ${l.route} ${l.directionId}`)).toEqual([
       'sin-gps 24MF 1',
       'no-pasa 62HM 1',
@@ -130,6 +136,11 @@ describe('lo que no anda como lo común', () => {
     expect(kmhLabel(0.3)).toBe('1 km/h');
     expect(noPassLabel({ minutes: 38, typicalMinutes: 9.2 })).toBe('no pasa hace 38 min · suele pasar cada 9');
     expect(noPassLabel({ minutes: 38, typicalMinutes: null })).toBe('no pasa hace 38 min');
+    // Con lo normal de pocos días de su tipo, se dice; sin el dato, nada.
+    expect(noPassDetail({ minutes: 27, typicalMinutes: 7.5, days: 2 })).toBe('no pasa hace 27 min · suele pasar cada 8 · pocos días medidos');
+    expect(noPassDetail({ minutes: 27, typicalMinutes: 7.5, days: 3 })).toBe('no pasa hace 27 min · suele pasar cada 8');
+    expect(noPassDetail({ minutes: 27, typicalMinutes: 7.5, days: null })).toBe('no pasa hace 27 min · suele pasar cada 8');
+    expect([0, 1, 2, 3, null].map((days) => fewDays({ days }))).toEqual([true, true, true, false, false]);
     expect(tacosTitle(1)).toBe('Taco fuera de lo común');
     expect(tacosTitle(3)).toBe('3 tacos fuera de lo común');
     expect(noPassTitle([{ routeId: 'a' }, { routeId: 'a' }])).toBe('Una línea no pasa');
