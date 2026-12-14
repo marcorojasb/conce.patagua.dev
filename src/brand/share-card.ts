@@ -452,8 +452,10 @@ export function paintShareHeader(ctx: Ctx, top: number): number {
   return top + h;
 }
 
+/** Alto de cada renglón de la fuente en el pie de una pieza (paintShareFooter). */
+export const SHARE_SOURCE_LH = 46;
 /** Lo más alto que queda el pie de una pieza (paintShareFooter), de la raya al margen de abajo: dos renglones de fuente y, si va, el enlace. */
-export const shareFooterHeight = (link: boolean) => 2 * 46 + (link ? 56 : 0) + 34;
+export const shareFooterHeight = (link: boolean) => 2 * SHARE_SOURCE_LH + (link ? 56 : 0) + 34;
 
 /**
  * Raya, enlace y fuente, pegados al margen de abajo, en `width` px desde el
@@ -464,10 +466,9 @@ export function paintShareFooter(ctx: Ctx, bottom: number, link: string | undefi
   const measure = (s: string) => ctx.measureText(s).width;
   setFont(ctx, SHARE_MIN_TEXT, 400);
   const sourceLines = wrapLines(measure, `Fuente: ${source}.`, width, 2);
-  const sourceLh = 46;
-  let y = bottom - sourceLines.length * sourceLh;
+  let y = bottom - sourceLines.length * SHARE_SOURCE_LH;
   ctx.fillStyle = MUTED;
-  fillLines(ctx, sourceLines, PAD, y, sourceLh);
+  fillLines(ctx, sourceLines, PAD, y, SHARE_SOURCE_LH);
   if (link) {
     setFont(ctx, 38, 600);
     y -= 56;

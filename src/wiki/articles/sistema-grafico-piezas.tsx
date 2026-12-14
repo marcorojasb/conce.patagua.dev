@@ -1,22 +1,33 @@
 // Tercera parte del manual de normas gráficas: las piezas para compartir en
 // redes (una por línea, una por paradero, el aviso, las del GPS: desvío y
-// taco, y el video de un rato del día). Las muestras se dibujan con el mismo
-// código que las arma (src/brand/share-card.ts y src/brand/day-video.ts), con
-// datos de ejemplo: sin datos GTFS. El mapa de la pieza de línea usa la
-// geografía de OpenStreetMap de las piezas reales
-// (src/data/share-geography.generated.ts); el de calles del desvío y el taco y
-// el del video van sin su mapa base, que dibuja MapLibre fuera del navegador
-// (scripts/rrss).
+// taco, y el video y el carrusel de un rato del día). Las muestras se dibujan
+// con el mismo código que las arma (src/brand/share-card.ts,
+// src/brand/day-video.ts y src/brand/day-carousel.ts), con datos de ejemplo:
+// sin datos GTFS. El mapa de la pieza de línea usa la geografía de
+// OpenStreetMap de las piezas reales (src/data/share-geography.generated.ts);
+// el de calles del desvío y el taco y los del video y el carrusel van sin su
+// mapa base, que dibuja MapLibre fuera del navegador (scripts/rrss).
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
+  DAY_CAROUSEL_HEIGHT,
+  DAY_CAROUSEL_WIDTH,
+  paintDayCarouselSlide,
+  type DayCarouselCover,
+  type DayCarouselMaps,
+  type DayCarouselSlide,
+} from '@/brand/day-carousel';
+import {
   DAY_VIDEO_HEIGHT,
+  DAY_VIDEO_MAP_PIXEL_RATIO,
   DAY_VIDEO_RAIL,
   DAY_VIDEO_WIDTH,
   dayVideoCameras,
   dayVideoLayout,
   paintDayVideoFrame,
   placeDayVideoLabels,
+  placeMapLabels,
+  positionsBox,
   type DayVideoFrame,
 } from '@/brand/day-video';
 import {
@@ -40,7 +51,7 @@ import {
   type StopShareCard,
   type TacoShareCard,
 } from '@/brand/share-card';
-import { shareMapProjector } from '@/brand/share-map';
+import { fitShareMap, shareMapProjector } from '@/brand/share-map';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
@@ -273,6 +284,123 @@ function DayVideoPreview() {
   );
 }
 
+// El carrusel de ejemplo: el rato inventado del video junto al de otro día, que llega antes a más micros.
+const EXAMPLE_CAROUSEL_LEGEND = ['Sábado 12 dic', 'Jueves 10 dic'] as const;
+const EXAMPLE_CAROUSEL_COMMON = { source: 'datos de ejemplo', link: 'conce.patagua.dev' };
+const EXAMPLE_CAROUSEL_POINTS = EXAMPLE_VIDEO_PATHS.flat();
+const EXAMPLE_CAROUSEL_SLIDES: ReadonlyArray<{ alt: string; slide: DayCarouselSlide }> = [
+  {
+    alt: 'Portada de ejemplo: el título, 678 micros en la calle a las 12:55 en verde y el mapa con las micros como cuadrados verdes.',
+    slide: {
+      kind: 'portada',
+      ...EXAMPLE_CAROUSEL_COMMON,
+      kicker: 'Sábado 12 dic 2026 · de 05:30 a 13:00',
+      title: 'Un sábado por la mañana',
+      micros: 678,
+      caption: 'micros en la calle a las 12:55',
+    },
+  },
+  {
+    alt: 'Los dos días a la misma hora, con el mismo encuadre: a la izquierda el de la pieza en verde y a la derecha el otro en gris, cada uno con su cifra.',
+    slide: {
+      kind: 'mapas',
+      ...EXAMPLE_CAROUSEL_COMMON,
+      kicker: 'Micros en la calle',
+      title: 'A las 07:45',
+      days: [
+        { label: EXAMPLE_CAROUSEL_LEGEND[0], micros: 409 },
+        { label: EXAMPLE_CAROUSEL_LEGEND[1], micros: 940 },
+      ],
+    },
+  },
+  {
+    alt: 'Gráfico de las micros en la calle de los dos días: el de la pieza en verde, con lo de debajo lleno en verde claro, y el otro en gris.',
+    slide: {
+      kind: 'calle',
+      ...EXAMPLE_CAROUSEL_COMMON,
+      kicker: 'De 05:30 a 13:00, cada 15 minutos',
+      title: 'Micros en la calle',
+      legend: EXAMPLE_CAROUSEL_LEGEND,
+      series: EXAMPLE_VIDEO_SERIES.map((p, i) => ({ t: p.t, a: p.micros, b: Math.round(Math.min(990, 20 + i * 95) - (i % 3) * 8) })),
+      ticks: Array.from({ length: 8 }, (_, i) => ({ t: 1800 + i * 3600, label: `${String(6 + i).padStart(2, '0')}:00` })),
+      phrase: 'En todo el rato anduvieron 919 micros distintas; el jueves 10 dic, 1.490.',
+    },
+  },
+  {
+    alt: 'Gráfico de barras de la velocidad de cada hora: dos barras por hora, verde y gris, y la cifra en las de las 07:00.',
+    slide: {
+      kind: 'velocidad',
+      ...EXAMPLE_CAROUSEL_COMMON,
+      kicker: 'Por su recorrido, con sus paradas',
+      title: 'Velocidad de las micros',
+      legend: EXAMPLE_CAROUSEL_LEGEND,
+      hours: [27, 26.4, 26.2, 25.3, 24.5, 23.7, 22.8].map((a, i) => ({ label: `${String(6 + i).padStart(2, '0')}:00`, a, b: [26.4, 22.9, 23.3, 23.7, 23.1, 22.7, 21.7][i] })),
+      marked: 1,
+      phrase: 'De 07:00 a 08:00 anduvieron a 26 km/h; el jueves 10 dic, a 23 km/h.',
+    },
+  },
+];
+
+/**
+ * Una lámina con mapas, como la dibuja scripts/rrss/carrusel.ts: primero sin
+ * mapa para saber dónde quedan sus recuadros y después con las micros (cada
+ * día con las suyas) y los nombres de lugares que no las tapan.
+ */
+function paintWithMaps(ctx: CanvasRenderingContext2D, slide: DayCarouselCover | DayCarouselMaps): void {
+  const [rect] = paintDayCarouselSlide(ctx, slide).maps;
+  const view = fitShareMap(positionsBox(EXAMPLE_CAROUSEL_POINTS, 0.05), rect.w, rect.h, { pixelRatio: DAY_VIDEO_MAP_PIXEL_RATIO, padding: 24, minZoom: 8, maxZoom: 14 });
+  const project = shareMapProjector(view);
+  // En la portada, una micro cada dos puntos de los trazados; en los mapas, una cada cuatro el de la pieza y una cada dos el otro.
+  const every = slide.kind === 'portada' ? [2] : [4, 2];
+  const dots = every.map((k) => EXAMPLE_CAROUSEL_POINTS.filter((_, i) => i % k === 0).map((p) => ({ x: project(p)[0], y: project(p)[1] })));
+  const labels = placeMapLabels(
+    ctx,
+    SHARE_GEOGRAPHY.places,
+    project,
+    { left: 16, top: 16, right: rect.w - 16, bottom: rect.h - 16 },
+    { avoid: dots.flat().map((d) => [d.x, d.y] as const) },
+  );
+  if (slide.kind === 'portada') paintDayCarouselSlide(ctx, { ...slide, map: { dots: dots[0], labels } });
+  else paintDayCarouselSlide(ctx, { ...slide, days: [{ ...slide.days[0], map: { dots: dots[0], labels } }, { ...slide.days[1], map: { dots: dots[1], labels } }] });
+}
+
+/** Las cuatro láminas del carrusel a tamaño real, con datos de ejemplo y sin el mapa base. */
+function DayCarouselPreview() {
+  const refs = useRef<Array<HTMLCanvasElement | null>>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void loadShareFonts().then(() => {
+      if (cancelled) return;
+      EXAMPLE_CAROUSEL_SLIDES.forEach(({ slide }, i) => {
+        const ctx = refs.current[i]?.getContext('2d');
+        if (!ctx) return;
+        if (slide.kind === 'portada' || slide.kind === 'mapas') paintWithMaps(ctx, slide);
+        else paintDayCarouselSlide(ctx, slide);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
+      {EXAMPLE_CAROUSEL_SLIDES.map(({ alt }, i) => (
+        <canvas
+          key={alt}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          width={DAY_CAROUSEL_WIDTH}
+          height={DAY_CAROUSEL_HEIGHT}
+          role="img"
+          aria-label={alt}
+          className="h-auto w-full rounded-md border bg-white"
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Muestras de los colores y trazos del mapa de la pieza. */
 function MapRules() {
   const rows: Array<[string, ReactNode, string]> = [
@@ -420,17 +548,18 @@ export default function SistemaGraficoPiezas() {
               Sistema gráfico · interfaz
             </a>
             ): las piezas para publicar en redes, una por línea, otra por paradero, otra para avisos, dos para lo
-            que ve el GPS (un desvío y un taco) y un video de un rato del día, y la vista previa que muestran las
-            redes al pegar el enlace de un recorrido.
+            que ve el GPS (un desvío y un taco) y un video y un carrusel de un rato del día, y la vista previa que
+            muestran las redes al pegar el enlace de un recorrido.
           </>,
           <>
             Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
             «Visor ciudadano» y citan la fuente.
           </>,
           <>
-            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code> y, el video,{' '}
-            <code className="font-mono">src/brand/day-video.ts</code>), así la letra, los colores y los márgenes salen
-            siempre iguales. Las de esta página llevan datos inventados.
+            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code> y, el video y el
+            carrusel, <code className="font-mono">src/brand/day-video.ts</code> y{' '}
+            <code className="font-mono">src/brand/day-carousel.ts</code>), así la letra, los colores y los márgenes
+            salen siempre iguales. Las de esta página llevan datos inventados.
           </>,
         ]}
       />
@@ -663,7 +792,7 @@ export default function SistemaGraficoPiezas() {
             <li>
               El mapa: cada micro es un cuadrado verde con borde blanco, como las micros con GPS en el mapa del visor,
               con su rastro de los últimos 3 minutos por su calle; debajo, los recorridos del rato en verde muy claro, y
-              encima, los nombres de las ciudades y localidades que caben sin tocarse. Una micro avanza por su recorrido
+              encima, los nombres de las ciudades, las localidades y las bahías. Una micro avanza por su recorrido
               entre dos posiciones del GPS a menos de 5 minutos una de otra; después de la última, queda quieta 2
               minutos y deja de verse. «En la calle» cuenta las que se ven.
             </li>
@@ -680,6 +809,13 @@ export default function SistemaGraficoPiezas() {
           </ol>
         </div>
         <p>
+          Un nombre no tapa las micros: va centrado en su lugar si ahí tapa a lo más 1 de cada 200; si no, al lado
+          (a la derecha, a la izquierda, arriba o abajo), con un punto en el lugar y, si pegado también tapa, más
+          lejos, con una raya delgada hasta el punto. Tampoco queda más cerca del punto de otra ciudad que del suyo,
+          y si no cabe en ninguna parte, no va. Las bahías van solo centradas, en cursiva del agua. En el video se
+          eligen una vez, con la red entera y las micros de todo el rato, así no saltan de un cuadro a otro.
+        </p>
+        <p>
           La cámara empieza con la red entera, se acerca a donde más micros se juntan mientras se llenan las calles y
           vuelve a alejarse al final. El primer cuadro se queda quieto un segundo y el último tres, con lo más que hubo
           y cuántas micros distintas anduvieron. Todo el texto queda dentro del margen seguro de una historia y, abajo,
@@ -688,6 +824,52 @@ export default function SistemaGraficoPiezas() {
         <p>
           Sale con su portada (el cuadro de lo más alto de la curva), su texto para X (con el enlace al visor), el de
           Instagram (sin enlace) y su texto alternativo. Nada se publica sin que una persona lo apruebe.
+        </p>
+      </Section>
+
+      <Section title="Carrusel de un rato del día">
+        <p>
+          Cuatro láminas de publicación 4:5 cuentan el mismo rato junto al de otro día, a las mismas horas (un
+          sábado por la mañana junto a un jueves; un festivo junto a un día hábil). El código no compara ratos de
+          horas distintas ni un día consigo mismo.
+        </p>
+        <figure className="space-y-1.5">
+          <DayCarouselPreview />
+          <figcaption className={CAPTION}>Las cuatro láminas con datos de ejemplo y sin el mapa base.</figcaption>
+        </figure>
+        <ol className="ml-5 list-decimal space-y-1.5">
+          <li>
+            La portada: el título del video y lo más que hubo en la calle, con la cifra grande en el verde del GPS y lo
+            que dice al lado, y el mapa a esa hora.
+          </li>
+          <li>
+            Los dos días a la hora en que más se apartan, con el mismo encuadre (el que cubre las micros de los dos):
+            el de la pieza en verde y el otro en gris, con las micros más chicas que en la portada y los mismos
+            nombres de lugares en los dos. Debajo de cada mapa, el día con su color y cuántas micros había.
+          </li>
+          <li>
+            Las micros en la calle de todo el rato, cada 5 minutos: una línea por día, el de la pieza encima y con lo
+            de debajo lleno en verde muy claro. Cada línea termina en un punto con su cifra, salvo que las dos cifras
+            se toquen; las horas van enteras y sin pisarse. La frase dice cuántas micros distintas anduvieron cada día.
+          </li>
+          <li>
+            La velocidad de cada hora: dos barras por hora desde 0 km/h, la del día de la pieza primero, y la cifra solo
+            en las dos de la hora que dice la frase, la que más se aparta. Es la que anduvieron por su recorrido con
+            las paradas y los semáforos dentro, sin lo que anduvieron a menos de 500 m de las puntas, donde esperan su
+            salida.
+          </li>
+        </ol>
+        <p>
+          El antetítulo, el título y el pie quedan en el mismo lugar en las cuatro, así no saltan al pasar de una a
+          otra, aunque la fuente de las láminas con mapa ocupe dos renglones. Los textos van en tinta, nunca en el
+          color de un día (salvo la cifra grande de la portada), y cada lámina con dos días lleva su leyenda. El gris
+          del otro día (<code className="font-mono">#8e8e96</code>) se distingue del verde también con daltonismo y
+          tiene 3:1 sobre el papel; el gris del logotipo quedaba muy cerca del verde para quien no ve el rojo.
+        </p>
+        <p>
+          Sale con su texto para X (las cuatro imágenes y el enlace al visor al final; si no cabe, primero queda fuera
+          la velocidad y después lo más que hubo), el de Instagram (sin enlace) y un texto alternativo por lámina, que
+          en la de la velocidad dice la cifra de cada hora. Nada se publica sin que una persona lo apruebe.
         </p>
       </Section>
 
@@ -797,7 +979,16 @@ export default function SistemaGraficoPiezas() {
             <code className="font-mono">paintDayVideoFrame</code> sobre el mapa base de MapLibre, que pide de nuevo
             mientras la cámara se mueve; ffmpeg junta los cuadros en H.264.{' '}
             <code className="font-mono">day-video.test.ts</code> comprueba la marca, la fuente, el texto mínimo, los
-            márgenes y los colores del mapa del visor.
+            márgenes, los colores del mapa del visor y que los nombres no tapen micros.
+          </li>
+          <li>
+            El carrusel lo arma <code className="font-mono">scripts/rrss/carrusel.ts</code> con dos archivos de
+            recorridos a las mismas horas: compara los días con <code className="font-mono">src/lib/day-compare.ts</code>{' '}
+            (micros en la calle, velocidad de cada hora, frases y textos) y dibuja cada lámina con{' '}
+            <code className="font-mono">paintDayCarouselSlide</code>, dos veces las que llevan mapa: sin él para saber
+            dónde quedan sus recuadros y con el mapa base de ese tamaño.{' '}
+            <code className="font-mono">day-carousel.test.ts</code> comprueba la marca, la fuente, el texto mínimo, el
+            pie en el mismo lugar, que los textos no lleven el color de un día y los colores con daltonismo.
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,

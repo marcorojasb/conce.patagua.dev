@@ -140,6 +140,13 @@ export interface DayVideoLabel {
   x: number;
   y: number;
   size: number;
+  spot: MapLabelSpot;
+  /** El punto del lugar, cuando el nombre va a su lado. */
+  mark?: readonly [number, number];
+  /** La raya del punto al nombre, cuando el nombre quedó lejos. */
+  leader?: readonly [readonly [number, number], readonly [number, number]];
+  /** Una bahía: en cursiva y en el color de los nombres del agua. */
+  water?: true;
 }
 
 export interface DayVideoFrame {
@@ -173,11 +180,11 @@ export interface DayVideoBackdrop {
  * micros muy claro, sobre el mapa base. Va en el fondo del video, así antes
  * de que salgan las micros ya se ve por dónde andan.
  */
-export function paintDayVideoNetwork(ctx: Ctx, paths: ReadonlyArray<ReadonlyArray<readonly [number, number]>>): void {
+export function paintDayVideoNetwork(ctx: Ctx, paths: ReadonlyArray<ReadonlyArray<readonly [number, number]>>, color: string = C.network): void {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = C.network;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   for (const path of paths) path.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
@@ -253,6 +260,21 @@ const DENSE_RADIUS_M = 1500;
 /** Px del mapa base por px CSS: 1080 × 1920 justos (324 × 576 px CSS) y los rótulos más chicos del mapa base en 35 px. */
 export const DAY_VIDEO_MAP_PIXEL_RATIO = 10 / 3;
 
+/**
+ * Lo que cubren las posiciones sin la fracción `trim` más lejana por cada
+ * lado, en latitud y en longitud: [[sur, oeste], [norte, este]].
+ */
+export function positionsBox(positions: ReadonlyArray<LatLng>, trim: number): Array<[number, number]> {
+  if (positions.length === 0) throw new Error('Sin posiciones no hay encuadre.');
+  const lats = positions.map((p) => p[0]).sort((a, b) => a - b);
+  const lngs = positions.map((p) => p[1]).sort((a, b) => a - b);
+  const pick = (list: number[], q: number) => list[Math.min(list.length - 1, Math.max(0, Math.round(q * (list.length - 1))))];
+  return [
+    [pick(lats, trim), pick(lngs, trim)],
+    [pick(lats, 1 - trim), pick(lngs, 1 - trim)],
+  ];
+}
+
 export interface DayVideoCameras {
   far: ShareMapView;
   near: ShareMapView;
@@ -270,13 +292,7 @@ export interface DayVideoCameras {
  */
 export function dayVideoCameras(positions: ReadonlyArray<LatLng>, layout = dayVideoLayout()): DayVideoCameras {
   if (positions.length === 0) throw new Error('Sin posiciones no hay encuadre.');
-  const lats = positions.map((p) => p[0]).sort((a, b) => a - b);
-  const lngs = positions.map((p) => p[1]).sort((a, b) => a - b);
-  const pick = (list: number[], q: number) => list[Math.min(list.length - 1, Math.max(0, Math.round(q * (list.length - 1))))];
-  const box = (trim: number): Array<[number, number]> => [
-    [pick(lats, trim), pick(lngs, trim)],
-    [pick(lats, 1 - trim), pick(lngs, 1 - trim)],
-  ];
+  const box = (trim: number) => positionsBox(positions, trim);
   const fit = (corners: Array<[number, number]>): ShareMapView =>
     fitShareMap(corners, W, H, {
       pixelRatio: DAY_VIDEO_MAP_PIXEL_RATIO,
@@ -305,46 +321,177 @@ export function dayVideoCameras(positions: ReadonlyArray<LatLng>, layout = dayVi
 
 // ── Los nombres de los lugares ─────────────────────────────────────────────
 
-const LABEL_SIZE: Partial<Record<SharePlaceKind, number>> = { city: 40, town: 36 };
+/** Los lugares que llevan nombre y su cuerpo, en px: ciudades, localidades y, en el agua, las bahías. */
+const LABEL_SIZE: Partial<Record<SharePlaceKind, number>> = { city: 40, town: 36, bay: SHARE_MIN_TEXT };
+
+/** La letra de un nombre: las bahías en cursiva, como en las piezas con mapa. */
+function setLabelFont(ctx: Ctx, size: number, water: boolean): void {
+  ctx.font = `${water ? 'italic 500' : '600'} ${size}px ${SANS}`;
+}
 
 /**
- * Los nombres de las ciudades y localidades que caen entre los dos paneles,
- * centrados en su punto, las ciudades primero; el que tocaría a uno ya puesto
- * o se saldría del lienzo no va.
+ * Lo más que puede tapar el nombre de un lugar, en partes de las micros que
+ * se le dan para esquivar: 1 de cada 200. Centrado en su plaza, el de
+ * Concepción tapaba 191 de las 678 micros de la portada del sábado 12 dic.
+ */
+export const MAP_LABEL_MAX_HIDDEN = 1 / 200;
+/** Radio del punto que marca el lugar cuando su nombre va al lado, en px. */
+const LABEL_MARK_R = 6;
+/**
+ * Lo que separa el nombre del punto de su lugar cuando va al lado, en px:
+ * pegado y, si así tapa micros, más lejos, con una raya hasta el punto.
+ */
+const LABEL_GAPS = [10, 48, 96, 160] as const;
+
+/** Dónde va el nombre respecto de su lugar: encima o a un lado (`gap` px del punto, que se marca). */
+export type MapLabelSide = 'center' | 'right' | 'left' | 'above' | 'below';
+export interface MapLabelSpot {
+  side: MapLabelSide;
+  gap: number;
+}
+const LABEL_SPOTS: readonly MapLabelSpot[] = [
+  { side: 'center', gap: 0 },
+  ...LABEL_GAPS.flatMap((gap) => (['right', 'left', 'above', 'below'] as const).map((side) => ({ side, gap }))),
+];
+const SIDE_DIRECTION: Record<MapLabelSide, readonly [number, number]> = { center: [0, 0], right: [1, 0], left: [-1, 0], above: [0, -1], below: [0, 1] };
+
+export interface MapLabelOptions {
+  /**
+   * Las micros que los nombres no deben tapar, en px de quien proyecta: cada
+   * nombre va en el primero de sus lugares (centrado, y después a la
+   * derecha, a la izquierda, arriba o abajo, cada vez más lejos) donde tape a
+   * lo más MAP_LABEL_MAX_HIDDEN de ellas, y si en ninguno, no va.
+   */
+  avoid?: ReadonlyArray<readonly [number, number]>;
+  /** Dónde va cada nombre, ya elegido (un video lo elige una vez para todos sus cuadros); los que no están, no van. */
+  spots?: ReadonlyMap<string, MapLabelSpot>;
+}
+
+/**
+ * Los nombres de las ciudades, las localidades y las bahías que caen entre
+ * los dos paneles, en ese orden; el que tocaría a uno ya puesto o se saldría
+ * del lienzo no va. Una bahía va solo centrada en su punto, en el agua.
  */
 export function placeDayVideoLabels(
   ctx: Ctx,
   places: ReadonlyArray<{ name: string; kind: SharePlaceKind; at: LatLng }>,
   project: (p: LatLng) => readonly [number, number],
   layout: DayVideoLayout,
+  options: MapLabelOptions = {},
 ): DayVideoLabel[] {
-  const placed: Array<DayVideoLabel & { w: number }> = [];
-  const ranked = places.filter((p) => LABEL_SIZE[p.kind] != null).sort((a, b) => LABEL_SIZE[b.kind]! - LABEL_SIZE[a.kind]!);
-  for (const place of ranked) {
-    const size = LABEL_SIZE[place.kind]!;
-    const [x, y] = project(place.at);
-    setFont(ctx, size, 600);
-    const w = ctx.measureText(place.name).width;
-    const box = { x0: x - w / 2 - 12, x1: x + w / 2 + 12, y0: y - size / 2 - 8, y1: y + size / 2 + 8 };
-    if (box.x0 < 24 || box.x1 > W - 24 || box.y0 < layout.stage.top || box.y1 > layout.stage.bottom) continue;
-    const hit = placed.some((p) => box.x0 < p.x + p.w / 2 + 12 && box.x1 > p.x - p.w / 2 - 12 && box.y0 < p.y + p.size / 2 + 8 && box.y1 > p.y - p.size / 2 - 8);
-    if (hit) continue;
-    placed.push({ text: place.name, x, y, size, w });
-  }
-  return placed.map(({ text, x, y, size }) => ({ text, x, y, size }));
+  return placeMapLabels(ctx, places, project, { left: 24, top: layout.stage.top, right: W - 24, bottom: layout.stage.bottom }, options);
 }
 
-function paintLabels(ctx: Ctx, labels: ReadonlyArray<DayVideoLabel>): void {
+type Box = { x0: number; x1: number; y0: number; y1: number };
+
+/** Lo mismo que placeDayVideoLabels, dentro de un recuadro cualquiera (en px de quien proyecta). */
+export function placeMapLabels(
+  ctx: Ctx,
+  places: ReadonlyArray<{ name: string; kind: SharePlaceKind; at: LatLng }>,
+  project: (p: LatLng) => readonly [number, number],
+  bounds: { left: number; top: number; right: number; bottom: number },
+  options: MapLabelOptions = {},
+): DayVideoLabel[] {
+  const { avoid, spots } = options;
+  const maxHidden = avoid ? Math.floor(avoid.length * MAP_LABEL_MAX_HIDDEN) : Infinity;
+  const taken: Box[] = [];
+  const placed: DayVideoLabel[] = [];
+  const inside = (b: Box) => b.x0 >= bounds.left && b.x1 <= bounds.right && b.y0 >= bounds.top && b.y1 <= bounds.bottom;
+  const overlaps = (b: Box) => taken.some((t) => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+  const hidden = (b: Box) => {
+    let n = 0;
+    for (const [x, y] of avoid ?? []) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) n++;
+    return n;
+  };
+  const ranked = places
+    .filter((p) => LABEL_SIZE[p.kind] != null && (!spots || spots.has(p.name)))
+    .sort((a, b) => LABEL_SIZE[b.kind]! - LABEL_SIZE[a.kind]!);
+  // Los puntos de las ciudades y localidades: un nombre no queda más cerca del punto de otra que del suyo.
+  const towns = places.filter((p) => p.kind === 'city' || p.kind === 'town').map((p) => ({ name: p.name, at: project(p.at) }));
+  const distance = ([x, y]: readonly [number, number], b: Box) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+  for (const place of ranked) {
+    const size = LABEL_SIZE[place.kind]!;
+    const water = place.kind === 'bay';
+    const [px, py] = project(place.at);
+    setLabelFont(ctx, size, water);
+    const w = ctx.measureText(place.name).width;
+    const candidates = spots ? [spots.get(place.name)!] : avoid && !water ? LABEL_SPOTS : LABEL_SPOTS.slice(0, 1);
+    for (const spot of candidates) {
+      const [dx, dy] = SIDE_DIRECTION[spot.side];
+      const away = LABEL_MARK_R + spot.gap;
+      const x = px + dx * (w / 2 + away);
+      const y = py + dy * (size / 2 + away);
+      // Con margen, para que dos nombres no se toquen; lo que tapa es el texto con su halo.
+      const box = { x0: x - w / 2 - 12, x1: x + w / 2 + 12, y0: y - size / 2 - 8, y1: y + size / 2 + 8 };
+      const marked = spot.side !== 'center';
+      const mark = { x0: px - LABEL_MARK_R - 4, x1: px + LABEL_MARK_R + 4, y0: py - LABEL_MARK_R - 4, y1: py + LABEL_MARK_R + 4 };
+      // La raya, del punto al borde del nombre, si quedó lejos.
+      const leader: [readonly [number, number], readonly [number, number]] | null =
+        marked && spot.gap > LABEL_GAPS[0]
+          ? [
+              [px + dx * (LABEL_MARK_R + 3), py + dy * (LABEL_MARK_R + 3)],
+              [x - dx * (w / 2 + 4), y - dy * (size / 2 + 2)],
+            ]
+          : null;
+      const leaderBox = leader && {
+        x0: Math.min(leader[0][0], leader[1][0]) - 4,
+        x1: Math.max(leader[0][0], leader[1][0]) + 4,
+        y0: Math.min(leader[0][1], leader[1][1]) - 4,
+        y1: Math.max(leader[0][1], leader[1][1]) + 4,
+      };
+      if (!inside(box) || overlaps(box) || (marked && (!inside(mark) || overlaps(mark))) || (leaderBox && overlaps(leaderBox))) continue;
+      const text = { x0: x - w / 2 - 5, x1: x + w / 2 + 5, y0: y - size / 2 - 4, y1: y + size / 2 + 4 };
+      // Ya elegido (los cuadros de un video), va donde se eligió: así no salta de un cuadro a otro.
+      if (!spots && marked && towns.some((t) => t.name !== place.name && distance(t.at, text) < distance([px, py], text))) continue;
+      if (!spots && avoid && hidden(text) > maxHidden) continue;
+      taken.push(box);
+      if (marked) taken.push(mark);
+      if (leaderBox) taken.push(leaderBox);
+      const label: DayVideoLabel = { text: place.name, x, y, size, spot };
+      if (marked) label.mark = [px, py];
+      if (leader) label.leader = leader;
+      if (water) label.water = true;
+      placed.push(label);
+      break;
+    }
+  }
+  return placed;
+}
+
+/** Los nombres de los lugares, con un halo para leerse sobre las micros (del color del agua en las bahías), y el punto del lugar cuando el nombre va al lado, con su raya si quedó lejos. */
+export function paintMapLabels(ctx: Ctx, labels: ReadonlyArray<DayVideoLabel>): void {
   ctx.save();
+  // La raya, delgada y sin halo: pasa sobre las micros sin taparlas.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = SHARE_MAP_COLORS.place;
+  ctx.lineWidth = 2;
+  for (const label of labels) {
+    if (!label.leader) continue;
+    const [[x0, y0], [x1, y1]] = label.leader;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  for (const label of labels) {
+    if (!label.mark) continue;
+    ctx.beginPath();
+    ctx.arc(label.mark[0], label.mark[1], LABEL_MARK_R, 0, Math.PI * 2);
+    ctx.fillStyle = SHARE_MAP_COLORS.place;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.stroke();
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   for (const label of labels) {
-    setFont(ctx, label.size, 600);
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    setLabelFont(ctx, label.size, !!label.water);
+    ctx.strokeStyle = label.water ? SHARE_MAP_COLORS.water : 'rgba(255,255,255,0.9)';
     ctx.lineWidth = 9;
     ctx.strokeText(label.text, label.x, label.y);
-    ctx.fillStyle = SHARE_MAP_COLORS.place;
+    ctx.fillStyle = label.water ? SHARE_MAP_COLORS.waterLabel : SHARE_MAP_COLORS.place;
     ctx.fillText(label.text, label.x, label.y);
   }
   ctx.restore();
@@ -426,6 +573,36 @@ function paintChart(ctx: Ctx, frame: DayVideoFrame, box: DayVideoLayout['chart']
 }
 
 /**
+ * Las micros: primero sus rastros, a medio tono, y encima cada una como un
+ * cuadrado de lado `side` con su borde blanco, en `color` (el verde del GPS,
+ * si no se dice).
+ */
+export function paintDayDots(ctx: Ctx, dots: ReadonlyArray<DayVideoDot>, side: number, color: string = C.live): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = side * 0.45;
+  ctx.beginPath();
+  for (const dot of dots) {
+    if (!dot.trail || dot.trail.length < 2) continue;
+    dot.trail.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const half = side / 2;
+  ctx.beginPath();
+  for (const dot of dots) ctx.rect(dot.x - half, dot.y - half, side, side);
+  ctx.lineWidth = DAY_VIDEO_DOT.border * 2;
+  ctx.strokeStyle = C.border;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
  * Dibuja un cuadro del video en un lienzo de DAY_VIDEO_WIDTH × DAY_VIDEO_HEIGHT.
  * Sin fuente no hay video; la frase y la fuente tienen que caber enteras.
  */
@@ -445,29 +622,8 @@ export function paintDayVideoFrame(ctx: Ctx, frame: DayVideoFrame, backdrop: Day
     ctx.fillStyle = C.land;
     ctx.fillRect(0, 0, W, H);
   }
-  // Las micros: primero los rastros, después los cuadrados con su borde.
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = C.live;
-  ctx.globalAlpha = 0.35;
-  const side = frame.dotSide ?? DAY_VIDEO_DOT.side;
-  ctx.lineWidth = side * 0.45;
-  ctx.beginPath();
-  for (const dot of frame.dots) {
-    if (!dot.trail || dot.trail.length < 2) continue;
-    dot.trail.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  const half = side / 2;
-  ctx.beginPath();
-  for (const dot of frame.dots) ctx.rect(dot.x - half, dot.y - half, side, side);
-  ctx.lineWidth = DAY_VIDEO_DOT.border * 2;
-  ctx.strokeStyle = C.border;
-  ctx.stroke();
-  ctx.fillStyle = C.live;
-  ctx.fill();
-  paintLabels(ctx, frame.labels ?? []);
+  paintDayDots(ctx, frame.dots, frame.dotSide ?? DAY_VIDEO_DOT.side);
+  paintMapLabels(ctx, frame.labels ?? []);
 
   // Arriba: marca, título, reloj y cuenta.
   paintPanel(ctx, 0, layout.topPanel, 'down');
