@@ -188,6 +188,11 @@ function subscribe(listener: () => void): () => void {
 
 const getVersion = () => version;
 
+/** La frecuencia del tipo de día `dayType` si ya llegó, sin pedirla; null si no. */
+export function loadedFrequency(dayType: TravelDayType): MeasuredFrequency | null {
+  return loaded.get(dayType) ?? null;
+}
+
 /**
  * La frecuencia medida del tipo de día `dayType`; null mientras no llega, si
  * falla, si no hay medición o con `dayType` null (nadie la necesita aún).

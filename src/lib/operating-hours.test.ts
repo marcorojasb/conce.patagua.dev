@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { isRouteOperatingAt, serviceSpansFromTrips } from '@/lib/operating-hours';
+import { isRouteOperatingAt, serviceSpansFromTrips, setMeasuredServiceSpans } from '@/lib/operating-hours';
 import type { ScheduledTrip } from '@/types/transport';
 
 const hhmm = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
@@ -70,6 +70,39 @@ describe('isRouteOperatingAt', () => {
 
   it('does not claim service for routes without schedule data', () => {
     expect(isRouteOperatingAt({}, monday('12:00'))).toBe(false);
+  });
+});
+
+describe('isRouteOperatingAt con las horas que mide el GPS', () => {
+  const route = {
+    code: '99X',
+    serviceSpans: serviceSpansFromTrips(week({ 0: [[hhmm('06:00'), 16 * 60]], 5: [[hhmm('07:00'), 14 * 60]] })),
+  };
+  afterEach(() => setMeasuredServiceSpans(() => null));
+
+  it('suma las horas en que el GPS ve correr la línea, también de madrugada en el día de servicio anterior', () => {
+    // Días hábiles: de 05:40 a 00:20 del día siguiente (1460 min del día de servicio).
+    setMeasuredServiceSpans((dayType) => (dayType === 0 ? new Map([['99X', [[hhmm('05:40'), 1460]]]]) : null));
+    expect(isRouteOperatingAt(route, monday('05:50'))).toBe(true);
+    expect(isRouteOperatingAt(route, monday('23:00'))).toBe(true);
+    // El martes 00:10 sigue el día de servicio del lunes.
+    expect(isRouteOperatingAt(route, new Date('2026-05-19T00:10:00-04:00'))).toBe(true);
+    expect(isRouteOperatingAt(route, new Date('2026-05-19T00:30:00-04:00'))).toBe(false);
+    // El sábado no tiene medición: solo el programa.
+    expect(isRouteOperatingAt(route, saturday('06:30'))).toBe(false);
+    expect(isRouteOperatingAt(route, saturday('08:00'))).toBe(true);
+  });
+
+  it('solo suma: sin micros con GPS, el programa sigue mandando', () => {
+    setMeasuredServiceSpans(() => new Map([['99X', [[hhmm('08:00'), hhmm('12:00')]]]]));
+    expect(isRouteOperatingAt(route, monday('06:30'))).toBe(true);
+    expect(isRouteOperatingAt(route, monday('21:00'))).toBe(true);
+  });
+
+  it('una línea sin código o sin horario no toma horas medidas', () => {
+    setMeasuredServiceSpans(() => new Map([['99X', [[0, 2000]]]]));
+    expect(isRouteOperatingAt({ serviceSpans: route.serviceSpans }, monday('03:00'))).toBe(false);
+    expect(isRouteOperatingAt({ code: '99X' }, monday('12:00'))).toBe(false);
   });
 });
 

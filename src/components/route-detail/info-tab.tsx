@@ -19,12 +19,15 @@ import {
   formatWaitRange,
   formatWindows,
   groupOfDay,
+  measuredDeparturesOf,
+  measuredRouteDepartures,
   mergeWindows,
   nowStatus,
   PATTERNS_BY_ROUTE,
   stopsNoun,
   windowsOfDay,
   type DirectionView,
+  type MeasuredDepartures,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
@@ -35,7 +38,7 @@ import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
 import { formatServiceClock } from '@/lib/stop-services';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
-import { directionKey, headwayRange, keysMeasuredAt, measuredHours, waitRange } from '@/lib/measured-frequency';
+import { directionKey, headwayRange, keysMeasuredAt, measuredHours, serviceMinute, waitRange } from '@/lib/measured-frequency';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
 import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
@@ -67,6 +70,8 @@ export function InfoTab({
   // Cada cuánto pasan según el GPS, del tipo de día de servicio de ahora (de 04:00 a 04:00).
   const moment = serviceMoment(now);
   const frequency = useMeasuredFrequency(route.id.startsWith('gtfs-route-') ? moment.dayType : null);
+  // La primera y la última salida de cada cabecera según el GPS: donde están, mandan sobre el programa.
+  const departures = measuredDeparturesOf(route, directions, frequency);
   const routeCard =
     route.stops.length > 0 ? (
       <StatTile
@@ -120,6 +125,7 @@ export function InfoTab({
             holidayToday={holidayToday}
             now={now}
             frequency={frequency}
+            departures={departures}
             hour={moment.hour}
             routeCard={routeCard}
             fleetTiles={fleetTiles}
@@ -131,6 +137,7 @@ export function InfoTab({
             holidayToday={holidayToday}
             now={now}
             frequency={frequency}
+            departures={departures}
             hour={moment.hour}
             routeCard={routeCard}
             fleetTiles={fleetTiles}
@@ -167,6 +174,8 @@ export function InfoTab({
                 : day && day.first != null && day.last != null
                   ? ([day.first, day.last] as const)
                   : null;
+              const measured = departures.get(direction.key);
+              const measuredRange = measured ? `${formatRange(measured.first, measured.last)} con GPS` : null;
               const measuredNow =
                 key && isRouteOperatingAt(route, now) && keysMeasuredAt(frequency, [{ key, window: todayWindow }], moment.hour).length > 0
                   ? headwayRange(frequency, [key], [moment.hour])
@@ -176,14 +185,18 @@ export function InfoTab({
                 `${direction.stops.length} ${stopsNoun(route, direction.stops.length)}`,
                 formatKm(direction.km),
                 direction.serviceWindows
-                  ? windows
-                    ? `sale hoy ${windows}`
-                    : 'hoy sin servicio'
-                  : data
-                    ? range
-                      ? `hoy ${range}`
-                      : 'hoy sin salidas'
-                    : null,
+                  ? measuredRange
+                    ? `sale hoy ${measuredRange}`
+                    : windows
+                      ? `sale hoy ${windows}`
+                      : 'hoy sin servicio'
+                  : measuredRange
+                    ? `hoy ${measuredRange}`
+                    : data
+                      ? range
+                        ? `hoy ${range}`
+                        : 'hoy sin salidas'
+                      : null,
                 measuredNow ? `ahora ${formatHeadwayRange(measuredNow.min, measuredNow.max)}` : null,
               ].filter(Boolean);
               const active = direction.key === activeKey;
@@ -235,6 +248,7 @@ function NoFrequencyCards({
   holidayToday,
   now,
   frequency,
+  departures,
   hour,
   routeCard,
   fleetTiles,
@@ -244,23 +258,34 @@ function NoFrequencyCards({
   holidayToday: boolean;
   now: Date;
   frequency: MeasuredFrequency | null;
+  /** Primera y última salida de cada cabecera según el GPS. */
+  departures: ReadonlyMap<string, MeasuredDepartures>;
   /** Hora de Chile de ahora. */
   hour: number;
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
   const { day, minutes } = chileClock(now);
+  const programDay = programDayOf(route, day, holidayToday);
+  // Con la primera y la última salida que midió el GPS en cada sentido que sale hoy, esas; si no, las ventanas.
+  const measured = measuredRouteDepartures(
+    directions.filter((direction) => (direction.serviceWindows?.[programDay].length ?? 0) > 0).map((direction) => direction.key),
+    departures,
+  );
   // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
   // (en festivo, las del domingo).
-  const windows = mergeWindows(windowsOfDay(directions, programDayOf(route, day, holidayToday)));
+  const windows = measured
+    ? [[measured.first, measured.last] as [number, number]]
+    : mergeWindows(windowsOfDay(directions, programDay));
   const first = windows[0]?.[0] ?? null;
   const last = windows[windows.length - 1]?.[1] ?? null;
   // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
   const gaps = windows.slice(1).map(([start], i) => `${formatServiceClock(windows[i][1])} a ${formatServiceClock(start)}`);
   // Operando ahora: lo mismo que la barra lateral (salidas más el viaje estimado).
   const operatingNow = isRouteOperatingAt(route, now);
-  const current = windows.find(([start, end]) => start <= minutes && minutes <= end);
-  const nextStart = windows.find(([start]) => start > minutes)?.[0];
+  const at = measured ? serviceMinute(minutes) : minutes;
+  const current = windows.find(([start, end]) => start <= at && at <= end);
+  const nextStart = windows.find(([start]) => start > at)?.[0];
   let status: { value: string; detail: string };
   if (operatingNow && current) status = { value: 'En servicio', detail: `sale hasta las ${formatServiceClock(current[1])}` };
   else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
@@ -271,13 +296,15 @@ function NoFrequencyCards({
         label="Horario"
         value={formatRange(first, last) ?? 'Sin servicio'}
         detail={
-          first === null
-            ? holidayToday
-              ? 'no sale en festivo'
-              : 'no sale hoy'
-            : gaps.length > 0
-              ? `sin salidas de ${gaps.join(' y de ')}`
-              : undefined
+          measured
+            ? 'con GPS'
+            : first === null
+              ? holidayToday
+                ? 'no sale en festivo'
+                : 'no sale hoy'
+              : gaps.length > 0
+                ? `sin salidas de ${gaps.join(' y de ')}`
+                : undefined
         }
       />
       {/* Sin programa: solo lo que midió el GPS; sin medición, «Sin dato», nunca un intervalo inventado. */}
@@ -304,6 +331,7 @@ function TodayCards({
   holidayToday,
   now,
   frequency,
+  departures,
   hour,
   routeCard,
   fleetTiles,
@@ -314,6 +342,8 @@ function TodayCards({
   holidayToday: boolean;
   now: Date;
   frequency: MeasuredFrequency | null;
+  /** Primera y última salida de cada cabecera según el GPS. */
+  departures: ReadonlyMap<string, MeasuredDepartures>;
   /** Hora de Chile de ahora. */
   hour: number;
   routeCard: ReactNode;
@@ -329,13 +359,26 @@ function TodayCards({
   // se usa el viaje en curso del horario.
   const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
   const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
-  const range = program ? formatRange(program.first, program.last) : formatRange(summary.first, summary.last);
+  // La primera y la última salida que midió el GPS, si las tiene cada sentido que sale hoy: mandan sobre el programa.
+  const measured = program
+    ? measuredRouteDepartures(
+        [...data.byDirection].filter(([, schedules]) => summarizeDay(schedules, summary.day).first != null).map(([key]) => key),
+        departures,
+      )
+    : null;
+  const range = measured
+    ? formatRange(measured.first, measured.last)
+    : program
+      ? formatRange(program.first, program.last)
+      : formatRange(summary.first, summary.last);
   const bothWays = data.byDirection.size > 1;
+  // Pasada la última salida medida, lo que queda en la calle son los últimos viajes.
+  const pastMeasuredLast = measured != null && serviceMinute(chileClock(now).minutes) > measured.last;
   const status = nowStatus({
     operatingNow,
     listed: !program && (operatorToday || (PATTERNS_BY_ROUTE.has(route.id) && !data.estimated)),
-    last: program ? program.last : summary.last,
-    next: summary.nextDeparture,
+    last: measured ? measured.last : program ? program.last : summary.last,
+    next: pastMeasuredLast ? null : summary.nextDeparture,
     today: summary.day,
   });
 
@@ -347,7 +390,7 @@ function TodayCards({
   if (program) {
     return (
       <div className="grid grid-cols-2 gap-2">
-        <StatTile label="Horario" value={range} />
+        <StatTile label="Horario" value={range} detail={measured ? 'con GPS' : undefined} />
         <MeasuredFrequencyTile
           route={route}
           directions={directions}
