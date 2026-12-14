@@ -22,8 +22,12 @@ describe('findRoute', () => {
     expect(routes.findRoute('10A')).toMatchObject({ route: { code: '10AN' }, directionId: 0 });
     expect(routes.findRoute('10N')).toMatchObject({ route: { code: '10AN' }, directionId: 1 });
     expect(routes.findRoute('62H')).toMatchObject({ route: { code: '62HM' } });
-    // Un código propio gana a la variante de otro recorrido (80J-Y también muestra "80J").
-    expect(routes.findRoute('80J')).toEqual({ route: routes.ROUTES.find((r) => r.code === '80J') });
+    // Un código propio gana a la variante de otro recorrido (la 80J-Y muestra "80J").
+    expect(routes.findRoute('80J-Y')).toEqual({ route: routes.ROUTES.find((r) => r.code === '80J-Y') });
+    // Los sentidos que el GTFS traía sueltos llegan al recorrido que los junta; el que va y vuelve gana a la variante.
+    expect(routes.findRoute('80J')).toMatchObject({ route: { code: '80JQ' }, directionId: 0 });
+    expect(routes.findRoute('80H')).toMatchObject({ route: { code: '80KH' }, directionId: 1 });
+    expect(routes.findRoute('70H')).toMatchObject({ route: { code: '70KH' }, directionId: 1 });
   });
 
   it('maps the ids of the old hand-digitized interurbans to the official routes', () => {

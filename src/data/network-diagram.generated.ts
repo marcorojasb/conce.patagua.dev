@@ -12,7 +12,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
     "url": "https://github.com/marcorojasb/conce.patagua.dev/blob/main/data/transapp/gtfs.json",
     "date": "2026-12-08"
   },
-  "urbanRoutes": 100,
+  "urbanRoutes": 97,
   "corridors": [
     {
       "edge": "condores|higueras",
@@ -50,13 +50,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "70I",
         "70J",
         "70KH",
-        "80H",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z"
+        "80JQ",
+        "80KH",
+        "80LZ"
       ]
     },
     {
@@ -93,13 +90,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "70I",
         "70J",
         "70KH",
-        "80H",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z"
+        "80JQ",
+        "80KH",
+        "80LZ"
       ]
     },
     {
@@ -134,54 +128,11 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "63IG",
         "70H-Y",
         "70KH",
-        "80H",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z",
+        "80JQ",
+        "80KH",
+        "80LZ",
         "B02"
-      ]
-    },
-    {
-      "edge": "condores|trebol",
-      "codes": [
-        "02LH",
-        "10AN",
-        "10BO",
-        "10CP",
-        "10DM",
-        "10JL",
-        "10TK",
-        "11C",
-        "11EQ",
-        "11FR",
-        "11M",
-        "13GS",
-        "14HT",
-        "16HK",
-        "16IV",
-        "20JL",
-        "20NF",
-        "20TM",
-        "20VA",
-        "20ZW",
-        "30NC",
-        "30QE",
-        "30ZH",
-        "50S-Y",
-        "50SU",
-        "50YP",
-        "70H-Y",
-        "70KH",
-        "80H",
-        "80J",
-        "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z"
       ]
     },
     {
@@ -261,6 +212,43 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "condores|trebol",
+      "codes": [
+        "02LH",
+        "10AN",
+        "10BO",
+        "10CP",
+        "10DM",
+        "10JL",
+        "10TK",
+        "11C",
+        "11EQ",
+        "11FR",
+        "11M",
+        "13GS",
+        "14HT",
+        "16HK",
+        "16IV",
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "30NC",
+        "30QE",
+        "30ZH",
+        "50S-Y",
+        "50SU",
+        "50YP",
+        "70H-Y",
+        "70KH",
+        "80J-Y",
+        "80JQ",
+        "80KH",
+        "80LZ"
+      ]
+    },
+    {
       "edge": "chiguayante|leonera",
       "codes": [
         "10AN",
@@ -282,13 +270,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "17MC",
         "17OX",
         "18PY",
-        "80H",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z",
+        "80JQ",
+        "80KH",
+        "80LZ",
         "81SC"
       ]
     },
@@ -314,13 +299,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "17MC",
         "17OX",
         "18PY",
-        "80H",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L",
-        "80Q",
-        "80Z"
+        "80JQ",
+        "80KH",
+        "80LZ"
       ]
     },
     {
@@ -434,10 +416,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "31DF",
         "32EG",
         "50SU",
-        "80J",
         "80J-Y",
-        "80K",
-        "80L"
+        "80JQ",
+        "80KH",
+        "80LZ"
       ]
     },
     {
@@ -573,16 +555,6 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "hualqui|leonera",
-      "codes": [
-        "18PY",
-        "80H",
-        "80K",
-        "80Q",
-        "81SC"
-      ]
-    },
-    {
       "edge": "michaihue|san-pedro-costa",
       "codes": [
         "20TM",
@@ -590,6 +562,15 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "22JO",
         "23BS",
         "23NT"
+      ]
+    },
+    {
+      "edge": "hualqui|leonera",
+      "codes": [
+        "18PY",
+        "80JQ",
+        "80KH",
+        "81SC"
       ]
     },
     {

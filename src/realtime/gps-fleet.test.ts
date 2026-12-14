@@ -12,7 +12,7 @@ describe('parseGpsFleet', () => {
     expect(fleet.universal).toBe(60);
     expect(fleet.lines[0]).toEqual({ line: '22', operator: 'Buses San Pedro', vehicles: 50, universal: 14 });
     expect(fleet.routes.get('22XE')).toEqual({ vehicles: 15, universal: 14 });
-    expect(fleet.routes.get('80J')).toBeUndefined();
+    expect(fleet.routes.get('80KH')).toBeUndefined();
   });
 
   it('sin cuenta (el recolector no la ha hecho o venció) no hay nada que mostrar', () => {

@@ -1786,14 +1786,14 @@ step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos
 );
 
 // En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea,
-// y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
+// y la flota de la UN80 cuenta sus recorridos en vez de nombrarlos.
 step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
   withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
-    for (const code of ['30QE', '80H', '63FH', '401', '201', 'L2']) {
+    for (const code of ['30QE', '80KH', '63FH', '401', '201', 'L2']) {
       if (code !== '30QE') await goto(page, `/?route=${code}`);
       await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
-      if (code === '80H') {
-        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
+      if (code === '80KH') {
+        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 3 recorridos y la 80BV/, '80KH fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
       // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.

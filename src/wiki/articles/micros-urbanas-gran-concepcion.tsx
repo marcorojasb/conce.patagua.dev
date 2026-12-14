@@ -41,7 +41,7 @@ const EXAMPLES: Array<[string, string, Sign, Sign]> = [
   ['14ZU', 'Chiguayante Sur', ['14Z', 'Term. Collao'], ['14U', 'Los Altos']],
   ['24MF', 'San Remo', ['24M', 'Los Fresnos'], ['24F', 'Candelaria']],
   ['30QE', 'Ruta Las Playas', ['30Q', 'Higueras'], ['30E', 'Penco Chico']],
-  ['80H', 'Las Galaxias', null, ['80H', 'Hualqui']],
+  ['80KH', 'Las Galaxias', ['80K', 'San Vicente'], ['80H', 'Hualqui']],
   ['B02', 'Biobús', ['B02', 'Casino Marina del Sol'], ['B02', 'Centro Concepción']],
 ];
 
@@ -179,8 +179,18 @@ export default function MicrosUrbanasGranConcepcion() {
             zona; con los años sí (10A y 02A).
           </li>
           <li>
-            Los servicios de un solo sentido (70F, 80H) traen solo la letra de ese
+            Los servicios de un solo sentido (70F, 80J-Y) traen solo la letra de ese
             destino. La Biobús usa B + número, sin letras.
+          </li>
+          <li>
+            <strong>Sentidos sueltos.</strong> El feed trae la línea 80 con cada
+            sentido como un servicio aparte (80J, 80K y 80L a San Vicente; 80Q, 80H
+            y 80Z de vuelta). El visor junta la ida y el regreso que van por las
+            mismas calles y vuelven al mismo lugar, que son los pares con que la
+            DTPR nombra esos servicios en su programa de operación (<MapLink route="80JQ">80JQ</MapLink>,{' '}
+            <MapLink route="80KH">80KH</MapLink> y <MapLink route="80LZ">80LZ</MapLink>). La regla es
+            la misma para todas las líneas: los sentidos sueltos de la 70 y la 11C
+            con la 11M no vuelven al mismo lugar y siguen aparte.
           </li>
           <li>
             <strong>Letreros cruzados.</strong> En <MapLink route="02AD">02AD</MapLink>,
@@ -232,7 +242,7 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             Ejemplos para abrir: <MapLink route="10AN">10AN</MapLink>,{' '}
             <MapLink route="24MF">24MF</MapLink>,{' '}
-            <MapLink route="14ZU">14ZU</MapLink>, <MapLink route="80H">80H</MapLink> y{' '}
+            <MapLink route="14ZU">14ZU</MapLink>, <MapLink route="80KH">80KH</MapLink> y{' '}
             <MapLink route="B02">B02</MapLink>.
           </li>
         </ul>
@@ -285,6 +295,12 @@ export default function MicrosUrbanasGranConcepcion() {
               Diario Oficial · Res. Ex. 2044/2025 SEREMITT Biobío
             </SourceLink>{' '}
             («Unidad de Negocios Nº 60», Buses Tucapel)
+          </li>
+          <li>
+            <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf">
+              DTPR · ficha de modificación del programa UN80 (sep-2026)
+            </SourceLink>{' '}
+            (servicios 80JQ, 80KH, 80LZ, 80J-Y y 80BV, con ida y regreso)
           </li>
           <li>
             <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2019/11/11/estas-son-las-lineas-de-buses-que-han-llamado-a-paralizar-servicios-en-el-gran-concepcion.shtml">
