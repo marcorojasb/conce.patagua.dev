@@ -954,10 +954,49 @@ export default function SistemaGraficoInterfaz() {
             mapa.
           </li>
           <li>
-            Pie: Planificador, Fuentes de datos, Wiki y Código abierto (el repositorio en GitHub; en el visor no va en
-            la cabecera).
+            Pie: Planificador, Fuentes de datos, Wiki y Código abierto (el repositorio en GitHub; no va en la
+            cabecera, ni en el visor ni en el wiki).
           </li>
         </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Anatomía del índice del wiki</h3>
+        <p>
+          El índice del wiki es su barra de recorridos: las mismas piezas en el mismo orden, así pasar del visor al
+          wiki no cambia la manera de buscar. De arriba abajo:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1">
+          <li>
+            El buscador, fijo arriba: no se va al bajar por la lista. Busca en el título, el resumen, la categoría y
+            las palabras clave de cada artículo («tne» lleva a BusPay); mientras tiene texto, los resultados
+            reemplazan a la lista, con el título entero, lo que calza en seminegrita y la categoría debajo. Enter
+            abre el primero, las flechas pasan del campo a los resultados y Escape vacía el campo. En el computador,{' '}
+            <Kbd>⌘</Kbd> <Kbd>K</Kbd> o <Kbd>Ctrl</Kbd> <Kbd>K</Kbd> lleva a él, como al buscador del visor.
+          </li>
+          <li>
+            Portada, Cambios recientes y Artículo al azar, como filas sueltas con su ícono. Cambios recientes lleva a
+            la derecha la fecha del último cambio, donde una categoría lleva su cuenta.
+          </li>
+          <li>
+            Las categorías, como los grupos de la barra: el nombre en 15 px («destacado») y seminegrita, cuántos
+            artículos tiene y la flecha. La del artículo que se lee viene abierta, con ese artículo marcado como la
+            fila elegida de la barra y a la vista aunque esté al final de la lista; las demás quedan como las dejó
+            la persona. Abierta, sus artículos cuelgan de la línea guía, con el pictograma del medio en una columna
+            propia: los títulos empiezan a la misma altura aunque no todos lo tengan.
+          </li>
+          <li>
+            Cada artículo, en un renglón: si su título no cabe, el índice usa un nombre corto que se entiende bajo
+            su categoría («Perímetro de Tomé», «Concepción ↔ Florida»). El título entero va en el artículo, en el
+            buscador y en la portada.
+          </li>
+          <li>Pie: Visor, Planificador y Fuentes de datos; Contacto y Código abierto, como el de la barra.</li>
+        </ol>
+        <p>
+          Desde 1024 px va acoplado a la izquierda, con 288 px, y el botón de la cabecera, en el mismo lugar que el
+          de la barra en el visor, lo oculta y lo vuelve a mostrar. Antes, el mismo botón lo abre en un panel que
+          entra desde la izquierda, sobre el artículo, que así usa todo el ancho: elegir un artículo lo cierra, y
+          Atrás también. Abierto con ese botón, el foco va a la «×» y no al buscador, para que el teléfono no saque
+          el teclado; la lupa de la cabecera lo abre con el foco en el buscador, como la del visor abre el suyo.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
         <p>

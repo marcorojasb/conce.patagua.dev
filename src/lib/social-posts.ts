@@ -68,7 +68,7 @@ const USED_STREET_MIN_M = 80;
 /** La fuente de un aviso del GPS, en la pieza. */
 export const GPS_SOURCE = 'GPS de las micros';
 const MAYBE_NO_NOTICE = 'Lo ve el GPS de las micros; puede no haber aviso oficial.';
-const MEASURED_BY_GPS = 'Lo mide el GPS de las micros.';
+export const MEASURED_BY_GPS = 'Lo mide el GPS de las micros.';
 
 /** Las calles del desvío: la de cada paradero sin micros y por dónde van. */
 export interface DetourStreets {

@@ -22,7 +22,7 @@ export function WikiNotFound({ slug }: { slug: string }) {
         <span className="break-all font-mono text-[14px] text-foreground">{wikiPath(decodeURIComponent(slug))}</span>. Puede que
         el enlace esté mal escrito o que el artículo haya cambiado de nombre. Búscalo entre sus {ARTICLES.length} artículos:
       </p>
-      <WikiSearch large className="mt-4" onSelect={(next) => navigateTo(next)}>
+      <WikiSearch className="mt-4" onSelect={(next) => navigateTo(next)}>
         <section aria-label={similar.length > 0 ? 'Artículos parecidos' : 'Artículos destacados'} className="mt-6">
           <h2 className="text-[16px] font-semibold leading-snug tracking-tight">
             {similar.length > 0 ? 'Quizás buscabas' : 'Para empezar'}

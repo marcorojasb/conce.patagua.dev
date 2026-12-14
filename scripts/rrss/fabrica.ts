@@ -47,7 +47,8 @@ const FONTS = [
   '@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2',
 ];
 let fontsReady = false;
-function registerFonts() {
+/** Las letras del visor en el lienzo de Node, una vez. */
+export function registerFonts() {
   if (fontsReady) return;
   // Un alias por archivo, como en build-link-previews.ts: con el alias igual a la familia, el lienzo deja de elegir por peso.
   for (const [i, file] of FONTS.entries()) {
