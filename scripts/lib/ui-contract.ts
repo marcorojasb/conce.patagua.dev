@@ -68,7 +68,10 @@ export const UI = {
   rememberCard: 'Recordar en este equipo',
 
   // Wiki
+  /** La lista del índice, su panel en el teléfono y los botones de la cabecera que lo abren o lo ocultan (src/wiki/wiki-index.tsx). */
   wikiIndex: 'Índice del wiki',
+  wikiIndexClose: 'Cerrar índice',
+  wikiSearch: 'Buscar en el wiki',
   wikiInfobox: 'Ficha',
 } as const;
 

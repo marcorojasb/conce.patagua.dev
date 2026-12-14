@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 24 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 25 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (192 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (200 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -210,6 +210,18 @@ const STATES: State[] = [
   { id: 'wiki-indice', url: '/wiki', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-biotren', url: '/wiki/biotren', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-rurales', url: '/wiki/servicios-rurales-subsidiados', ready: (page) => page.locator('main h1').first().waitFor() },
+  {
+    // El índice en el último artículo: en el teléfono y la tableta, abierto en su panel; en el computador, el
+    // acoplado, con la última categoría abierta y el artículo a la vista.
+    id: 'wiki-indice-abierto',
+    url: '/wiki/contacto',
+    async ready(page) {
+      await page.locator('main h1').first().waitFor();
+      const button = page.getByRole('banner').getByRole('button', { name: UI.wikiIndex, exact: true });
+      if ((await button.getAttribute('aria-haspopup')) === 'dialog') await button.click();
+      await page.getByRole('navigation', { name: UI.wikiIndex }).locator('a[aria-current="page"]').waitFor();
+    },
+  },
 ];
 
 const VIEWPORTS: Array<[string, OpenOptions]> = [
