@@ -107,7 +107,6 @@ function tacoTimeText(taco: Taco): string {
     : `${formatDistance(taco.meters)} a ${kmhLabel(taco.kmh)}; lo común a esta hora, ${kmhLabel(taco.typicalKmh)}.`;
 }
 
-/** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */
 /**
  * La feria libre de hoy junto a cada taco, por sus paraderos (cualquiera, en
  * la calle o en un estacionamiento: las dos juntan autos y gente). Las ferias
@@ -142,6 +141,7 @@ function TacoFeria({ feria, className }: { feria: Feria | undefined; className?:
   );
 }
 
+/** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */
 export function anomalyRowCount(anomalies: ResolvedAnomalies): number {
   return (anomalies.tacos.length > 0 ? 1 : 0) + (noPassFor(anomalies.lines, ALL, ROUTES).length > 0 ? 1 : 0);
 }
