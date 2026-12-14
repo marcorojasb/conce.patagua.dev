@@ -229,7 +229,7 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: en los de la DTPR ese dato viene vacío y los de Transapp no lo traen. La app sí lo dice en vivo por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las micros estimadas no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen.',
+      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: los de la DTPR lo traen vacío y los de Transapp no lo traen. La app sí lo da en vivo por bus: es el dato con que la app Red Regional pone su silla de ruedas, y separa la 201 AU. Las eléctricas de la zona también (Seremi, nov 2025). El visor lo marca en las llegadas y en el mapa. Un recorrido lleva el símbolo si el GPS vio en él alguna micro con acceso universal más de la mitad de sus días de las últimas dos semanas, y al menos tres; su ficha dice en cuántos días y cuánto rato. Las micros estimadas no lo saben: haría falta que la DTPR publique qué buses lo tienen.',
   },
   {
     title: 'Qué micros son eléctricas',
@@ -268,31 +268,33 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       title="Fuentes de datos"
       eyebrow={SOURCES_EYEBROW}
     >
-      <TermsOfUse />
-      <SourceList title="En uso" sources={sources} />
-      <SourceList title="Lo que falta que se publique" sources={PENDING} />
-
-      <section aria-label="Reportar un error" data-report-errors>
-        <SectionLabel>Reportar un error</SectionLabel>
-        <p className="text-cuerpo leading-snug text-muted-foreground">
-          Un error del visor o del wiki, a{' '}
-          <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
-            {CONTACT_EMAIL}
-          </a>
-          . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
-          Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
-          <a
-            className="underline underline-offset-2 hover:text-foreground"
-            href="https://www.openstreetmap.org/edit"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            OpenStreetMap
-            <span className="sr-only"> (abre en otra pestaña)</span>
-          </a>
-          .
-        </p>
-      </section>
+      {/* Un panel para leer (texto a la medida de la lectura, «Mostrar antes que escribir»): smoke:texts lo mide con ese tope. */}
+      <div className="space-y-4" data-reading>
+        <TermsOfUse />
+        <SourceList title="En uso" sources={sources} />
+        <SourceList title="Lo que falta que se publique" sources={PENDING} />
+        <section aria-label="Reportar un error" data-report-errors>
+          <SectionLabel>Reportar un error</SectionLabel>
+          <p className="text-cuerpo leading-snug text-muted-foreground">
+            Un error del visor o del wiki, a{' '}
+            <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
+              {CONTACT_EMAIL}
+            </a>
+            . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
+            Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
+            <a
+              className="underline underline-offset-2 hover:text-foreground"
+              href="https://www.openstreetmap.org/edit"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              OpenStreetMap
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
+            .
+          </p>
+        </section>
+      </div>
 
       <div className="text-nota text-muted-foreground">
         Código MIT y textos CC BY 4.0 ·{' '}

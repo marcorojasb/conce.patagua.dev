@@ -173,9 +173,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'micros-alto-estandar',
     title: 'Micros de alto estándar',
     summary:
-      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
+      'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué recorridos las tienen la mayoría de los días, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
     section: 'urbanos',
-    updated: '2026-12-08',
+    updated: '2026-12-14',
     keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado', 'patente', 'flota', 'modelo', 'año', 'Renueva tu Micro', 'registro nacional'],
     Component: lazy(() => import('./articles/micros-alto-estandar')),
   },

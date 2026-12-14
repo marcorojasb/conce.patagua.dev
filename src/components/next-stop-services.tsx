@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
+import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { useStopDetouredDirections } from '@/components/service-notice';
 import { LINE_COLUMNS, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -307,9 +308,12 @@ function ScheduleLineRow({
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
 }) {
   const { service } = entry;
+  // Del recorrido, no de una micro: tras el destino, no junto a la hora.
+  const access = useRecurrentAccess(route?.code ?? '');
   const identity = {
     code: entry.variant ?? route?.code ?? entry.routeId,
     color: route?.color ?? '#71717a',
+    routeMarks: access && <RouteAccessSymbol access={access} />,
     // Sin el destino de la pasada, el de la línea: «a X» si va en un solo sentido, sus puntas si no.
     destination: entry.ends ? undefined : (entry.destination ?? (route ? routeRowText(route).destination : undefined)),
     name: entry.destination == null && route ? routeRowText(route).name : undefined,

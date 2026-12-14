@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { InlineMarks } from '@/components/inline-marks';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -88,6 +89,7 @@ interface SheetDrag {
 export function FloatingInfoPanel({
   chrome,
   title,
+  titleMarks,
   description,
   eyebrow,
   eyebrowLine = 'text',
@@ -403,6 +405,7 @@ export function FloatingInfoPanel({
                 )}
               >
                 {title}
+                {titleMarks && <InlineMarks>{titleMarks}</InlineMarks>}
               </h2>
             </div>
             {(description || actions) && (
