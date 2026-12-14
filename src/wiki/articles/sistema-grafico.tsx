@@ -64,6 +64,34 @@ function DetourSample() {
 const num = (n: number) => n.toLocaleString('es-CL');
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
+/** «Mostrar antes que escribir»: el dato, la frase que se evita y la forma que la reemplaza (Redacción). */
+const SHOW_DONT_WRITE: Array<[string, string, ReactNode]> = [
+  [
+    'Una línea',
+    '«La 30Q deja el recorrido…»',
+    <>
+      <RouteBadge code="30Q" color="#0d7215" size="sm" /> Su insignia; nunca el código dentro de una oración.
+    </>,
+  ],
+  ['Paraderos', '«No pasa por Lientur esq. Freire, O’Higgins esq. Galvarino y…»', 'Filas de paradero; muchos, plegados con su cuenta: «12 paraderos».'],
+  ['Una hora o un rango', '«desde las 06:35 hasta las 16:30»', '«06:35–16:30», «desde las 08:35».'],
+  [
+    'Una causa o un estado',
+    '«Hoy hay feria libre en Av. Central, de Las Torres a Lautaro, 07:00–16:00.»',
+    'Un chip con su pictograma y a lo más tres palabras: «Feria libre · Av. Central · 07:00–16:00», «Se repite», «con GPS».',
+  ],
+  ['Una proporción', '«9 de cada 10 dejan el recorrido…»', 'Un medidor de diez marcas, con la cifra al lado.'],
+  ['Días de la semana', '«los lunes, miércoles y viernes»', 'La tira L M M J V S D con los días marcados.'],
+  ['El horario del día', '«pasa más seguido en la mañana y en la tarde»', 'Una barra de horas, como la de Horarios.'],
+  [
+    'Un tramo o una calle',
+    '«dejan el recorrido después de X y lo retoman en Y»',
+    'El tramo dibujado: dos puntos donde dejan y retoman, la raya cortada con «3 paraderos sin micros» y «Ver en el mapa».',
+  ],
+  ['Una comparación', '«A 4 km/h; lo común a esta hora, 56 km/h.»', 'Una barra o la diferencia con signo: «+20 min», «4 km/h · lo común 56».'],
+  ['La cifra que importa', '«Micros de 30 líneas dejan su recorrido en 5 lugares.»', 'La cifra grande y su rótulo chico: «5 lugares · 30 líneas».'],
+];
+
 // --- Piezas del manual -------------------------------------------------------
 
 /** Fondo fijo de marca (papel o tinta), igual en los dos temas: así se ven las versiones positiva y negativa. */
@@ -972,6 +1000,34 @@ export default function SistemaGrafico() {
             ],
           ]}
         />
+
+        <h3 className="pt-2 text-[14px] font-semibold">Mostrar antes que escribir</h3>
+        <p>
+          Lo que se puede ver no se escribe. Antes de poner una frase en pantalla se busca su forma: una insignia, una
+          cifra, un chip con su pictograma, una fila o una gráfica. La frase queda para lo que no tiene forma, y la
+          explicación, una sola vez, en «Sobre estos datos», Fuentes de datos o el wiki.
+        </p>
+        <DataTable columns={['El dato', 'En vez de la frase', 'Su forma']}>
+          {SHOW_DONT_WRITE.map(([what, sentence, form]) => (
+            <tr key={what}>
+              <td className="px-3 py-2 font-medium">{what}</td>
+              <td className="px-3 py-2 text-muted-foreground">{sentence}</td>
+              <td className="px-3 py-2">{form}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p>Cuánto texto cabe en cada lugar, por bloque o párrafo:</p>
+        <KeyValueList
+          items={[
+            ['Pantalla', '16 palabras y una oración: fichas, avisos, filas, controles y globos del mapa. Es un título o un dato.'],
+            ['Para leer', '60 palabras y tres oraciones: lo plegado, «Sobre estos datos» y Fuentes de datos. Lo que enumera va en lista o tabla.'],
+            ['Wiki', '90 palabras y cinco oraciones. Las cifras en serie van en tabla, ficha o gráfica.'],
+          ]}
+        />
+        <p className={CAPTION}>
+          Dos pruebas lo miden en cada cambio: los textos del código y cada pantalla ya armada en un teléfono. Lo que pasaba
+          del tope el 14 dic 2026 quedó anotado, y esa lista solo baja.
+        </p>
       </Section>
 
       <Section title="Descargas">

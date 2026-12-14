@@ -262,31 +262,33 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       title="Fuentes de datos"
       eyebrow={SOURCES_EYEBROW}
     >
-      <TermsOfUse />
-      <SourceList title="En uso" sources={sources} />
-      <SourceList title="Lo que falta que se publique" sources={PENDING} />
-
-      <section aria-label="Reportar un error" data-report-errors>
-        <SectionLabel>Reportar un error</SectionLabel>
-        <p className="text-cuerpo leading-snug text-muted-foreground">
-          Un error del visor o del wiki, a{' '}
-          <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
-            {CONTACT_EMAIL}
-          </a>
-          . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
-          Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
-          <a
-            className="underline underline-offset-2 hover:text-foreground"
-            href="https://www.openstreetmap.org/edit"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            OpenStreetMap
-            <span className="sr-only"> (abre en otra pestaña)</span>
-          </a>
-          .
-        </p>
-      </section>
+      {/* Un panel para leer (texto a la medida de la lectura, «Mostrar antes que escribir»): smoke:texts lo mide con ese tope. */}
+      <div className="space-y-4" data-reading>
+        <TermsOfUse />
+        <SourceList title="En uso" sources={sources} />
+        <SourceList title="Lo que falta que se publique" sources={PENDING} />
+        <section aria-label="Reportar un error" data-report-errors>
+          <SectionLabel>Reportar un error</SectionLabel>
+          <p className="text-cuerpo leading-snug text-muted-foreground">
+            Un error del visor o del wiki, a{' '}
+            <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
+              {CONTACT_EMAIL}
+            </a>
+            . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
+            Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
+            <a
+              className="underline underline-offset-2 hover:text-foreground"
+              href="https://www.openstreetmap.org/edit"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              OpenStreetMap
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
+            .
+          </p>
+        </section>
+      </div>
 
       <div className="text-nota text-muted-foreground">
         Código MIT y textos CC BY 4.0 ·{' '}
