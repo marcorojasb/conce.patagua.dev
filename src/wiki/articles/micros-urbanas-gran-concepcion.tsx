@@ -183,14 +183,13 @@ export default function MicrosUrbanasGranConcepcion() {
             destino. La Biobús usa B + número, sin letras.
           </li>
           <li>
-            <strong>Sentidos sueltos.</strong> El feed trae la línea 80 con cada
-            sentido como un servicio aparte (80J, 80K y 80L a San Vicente; 80Q, 80H
-            y 80Z de vuelta). El visor junta la ida y el regreso que van por las
-            mismas calles y vuelven al mismo lugar, que son los pares con que la
-            DTPR nombra esos servicios en su programa de operación (<MapLink route="80JQ">80JQ</MapLink>,{' '}
-            <MapLink route="80KH">80KH</MapLink> y <MapLink route="80LZ">80LZ</MapLink>). La regla es
-            la misma para todas las líneas: los sentidos sueltos de la 70 y la 11C
-            con la 11M no vuelven al mismo lugar y siguen aparte.
+            <strong>Sentidos sueltos.</strong> El feed trae cada sentido de la 80
+            como un servicio aparte (80J, 80K y 80L a San Vicente; 80Q, 80H y 80Z
+            de vuelta). El visor junta la ida y el regreso que van por las mismas
+            calles y vuelven al mismo lugar: <MapLink route="80JQ">80JQ</MapLink>,{' '}
+            <MapLink route="80KH">80KH</MapLink> y <MapLink route="80LZ">80LZ</MapLink>, como en el
+            programa de la DTPR. La regla vale para todas las líneas: la 70 y la
+            11C con la 11M no vuelven al mismo lugar y siguen aparte.
           </li>
           <li>
             <strong>Letreros cruzados.</strong> En <MapLink route="02AD">02AD</MapLink>,
