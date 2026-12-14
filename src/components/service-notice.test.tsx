@@ -2,7 +2,10 @@
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { GpsDetourDetails, gpsSummary, RouteDetourNotice, StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
+import { chipLabel, GPS_ID, GPS_TITLE, GpsDetourDetails, gpsSummary, RouteDetourNotice, StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
+import { anomalyNoticeIds, noPassTitle, OUTAGE_ID, OUTAGE_TITLE, resolveAnomalies, tacosTitle } from '@/lib/anomalies';
+import { parseAnomalies } from '@/realtime/anomalies';
+import { anomaliesFixture } from '@/realtime/anomalies.fixtures';
 import { resolveGpsDetours } from '@/lib/gps-detours';
 import { resetBypassedStops } from '@/realtime/bypassed-stops';
 import { bypassedStopsFixture } from '@/realtime/bypassed-stops.fixtures';
@@ -291,5 +294,29 @@ describe('desvíos del GPS de una parte de las micros', () => {
     const back = new Date(now - 29 * 60_000).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' });
     expect(notice.textContent).toContain(`volvió a su recorrido a las ${back}.`);
     expect(notice.textContent).toContain('Corral 958 esq. 976');
+  });
+});
+
+describe('lo que dice el chip de avisos del mapa', () => {
+  const anomalies = () => resolveAnomalies(parseAnomalies(anomaliesFixture(NOW))!, routes.ROUTES);
+  const ids = (prefix: string) => anomalyNoticeIds(anomalies()).filter((id) => id.startsWith(prefix));
+
+  it('con solo tacos dice cuántos, no «desvíos»', () => {
+    const tacos = ids('taco:');
+    expect(tacos.length).toBeGreaterThan(0);
+    expect(chipLabel(tacos, [], anomalies())).toBe(tacosTitle(anomalies().tacos.length));
+  });
+
+  it('con solo líneas que no pasan dice cuántas', () => {
+    const lines = ids('no-pasa:');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(chipLabel(lines, [], anomalies())).toBe(noPassTitle(anomalies().lines.filter((l) => l.kind === 'no-pasa')));
+  });
+
+  it('sin GPS en la mayoría, eso; con tacos y desvíos, cuántos avisos', () => {
+    expect(chipLabel([OUTAGE_ID], [], anomalies())).toBe(OUTAGE_TITLE);
+    expect(chipLabel([GPS_ID, ...ids('taco:')], [], anomalies())).toBe('2 avisos');
+    expect(chipLabel([GPS_ID], [], anomalies())).toBe(GPS_TITLE);
+    expect(chipLabel([], [], anomalies())).toBeNull();
   });
 });
