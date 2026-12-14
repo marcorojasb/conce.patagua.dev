@@ -4,7 +4,8 @@
 // 30-ene. Al público se presenta como tarjeta "Gran Concepción Conectado"
 // y app BusApp. Marcha blanca desde el 1-dic-2026 (partió ese día en
 // cerca de 2.000 buses, con validadores fallando y paro parcial en tres
-// líneas), pago 100% electrónico desde el 1-mar-2027. Reglas de recarga y
+// líneas; al 10-dic, más de 90 mil pagos y la seremi no descarta alargarla),
+// pago 100% electrónico desde el 1-mar-2027. Reglas de recarga y
 // red de comercios: buscador de mibusapp.cl, la misma fuente de la capa
 // "Recarga BusApp" del visor (npm run sync:busapp). Este artículo es el
 // dueño del tema: los artículos de perímetros y corredores enlazan acá.
@@ -32,7 +33,7 @@ export default function BusPay() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <VerifiedBanner>
         <strong>Verificado con fuentes oficiales, mibusapp.cl y prensa
-        regional hasta el 2-dic-2026.</strong> Arranque de la marcha
+        regional hasta el 10-dic-2026.</strong> Arranque de la marcha
         blanca, tarifas, montos de recarga, centros de atención y red de
         comercios están citados.{' '}
         <strong>Pendientes</strong>: firma del contrato y composición del
@@ -41,10 +42,11 @@ export default function BusPay() {
       </VerifiedBanner>
 
       <FactStrip
-        snapshot="2026-12-02"
+        snapshot="2026-12-14"
         items={[
           { label: 'Marcha blanca', value: 'desde 1-dic-2026' },
-          { label: '100% electrónico', value: '1-mar-2027' },
+          { label: '100% electrónico', value: '1-mar-2027 (podría correrse)' },
+          { label: 'Pagos electrónicos', value: 'más de 90 mil al 10-dic' },
           { label: 'Tarifa adulto', value: '$580' },
           { label: 'Tarjeta', value: '$1.550' },
           { label: 'Recarga', value: '$580 a $25.000' },
@@ -64,7 +66,9 @@ export default function BusPay() {
             <strong>Marcha blanca desde el martes 1-dic-2026</strong> en
             cerca de 2.000 buses: se puede pagar en efectivo o electrónico.
             Desde el <strong>1-mar-2027</strong> se elimina el efectivo a
-            bordo. El primer día hubo validadores que no cobraban.
+            bordo. Siguen las fallas de validadores, tarjetas bancarias y
+            TNE; la seremi las espera resueltas a fines de enero y no
+            descarta alargar la marcha blanca.
           </>,
           <>
             La tarjeta cuesta <strong>$1.550</strong>. La tarifa adulto no
@@ -85,6 +89,26 @@ export default function BusPay() {
 
       <NewsPulse
         items={[
+          {
+            date: '10-dic-2026',
+            title: 'Evalúan alargar la marcha blanca por las fallas',
+            detail:
+              'Más de 90 mil pagos electrónicos, cerca del 70 % con la tarjeta del sistema y el resto con tarjeta bancaria. Siguen validadores que no funcionan o están desconectados y tarjetas bancarias rechazadas; el QR de BusApp anda, pero algunas líneas lo tienen desactivado. El seremi Henry Campos espera todo resuelto a fines de enero y, si no, no descarta alargar la marcha blanca por la entrada a clases del 1-mar.',
+            source: {
+              href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/10/ante-fallas-evaluan-extender-marcha-blanca-de-pago-electronico-en-micros-del-gran-concepcion.shtml',
+              label: 'BioBioChile · 10-dic-2026',
+            },
+          },
+          {
+            date: '4-dic-2026',
+            title: 'Choferes tapan validadores; la seremi pide reforzar el soporte',
+            detail:
+              'En los tres primeros días hubo más de 12.500 pagos con tarjeta (62,9 % bancarias) y más de 21 mil tarjetas del sistema en circulación. Validadores bloqueados o desconectados, TNE que no se reconocen y lentitud en BusApp: la seremi pidió a Busmatick más soporte técnico, desbloquear validadores, actualizar el reconocimiento de las TNE y corregir la app.',
+            source: {
+              href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/04/persisten-fallas-en-pago-electronico-de-micros-en-el-gran-concepcion-conductores-cubren-validadores.shtml',
+              label: 'BioBioChile · 4-dic-2026',
+            },
+          },
           {
             date: '1-dic-2026',
             title: 'Parte la marcha blanca en cerca de 2.000 buses',
@@ -247,6 +271,18 @@ export default function BusPay() {
             Sala de Prensa · 1-dic-2026
           </SourceLink>
           ). En marcha blanca conviene llevar efectivo.
+        </p>
+        <p>
+          A la semana seguían las fallas: validadores bloqueados o
+          desconectados (algunos choferes los tapan), tarjetas bancarias
+          rechazadas y TNE que no se reconocen. Al 10-dic iban más de 90
+          mil pagos electrónicos. El seremi Henry Campos espera las fallas
+          resueltas a fines de enero y no descarta alargar la marcha
+          blanca, que hoy termina el 28-feb-2027 (
+          <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/10/ante-fallas-evaluan-extender-marcha-blanca-de-pago-electronico-en-micros-del-gran-concepcion.shtml">
+            BioBioChile · 10-dic-2026
+          </SourceLink>
+          ).
         </p>
         <PendingBanner>
           <strong>Pendiente:</strong> firma del contrato. En feb-2026 se
@@ -464,6 +500,16 @@ export default function BusPay() {
               date: '25-sep a 30-oct-2026',
               event: <>Operador fija marcha blanca 1-dic y pago 100% electrónico 1-mar-2027.</>,
               source: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/10/30/venta-tarjetas-transporte-publico-gran-concepcion.html', label: 'Diario Concepción · 30-oct-2026' },
+            },
+            {
+              date: '1-dic-2026',
+              event: <>Parte la marcha blanca en cerca de 2.000 buses, con validadores fallando y paro parcial en las líneas 43, 44 y 63.</>,
+              source: { href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/', label: 'El Conquistador · 1-dic-2026' },
+            },
+            {
+              date: '10-dic-2026',
+              event: <>Más de 90 mil pagos electrónicos; la seremi espera las fallas resueltas a fines de enero y no descarta alargar la marcha blanca.</>,
+              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/10/ante-fallas-evaluan-extender-marcha-blanca-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 10-dic-2026' },
             },
           ]}
         />
