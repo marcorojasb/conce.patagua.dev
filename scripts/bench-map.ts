@@ -54,7 +54,7 @@ const SELECTORS = {
 
 // Capas temáticas del escenario "layers" (todas menos la calidad del aire,
 // que consulta SINCA fuera de /api).
-const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1';
+const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1&ferias=1';
 
 // El mapa dibuja las micros con GPS y estima solo los sentidos sin GPS (y los
 // servicios que no lo traen: Biotrén, 302, 304). Con /api/route-vehicles de
@@ -72,7 +72,7 @@ const SCENARIOS: Record<ScenarioId, { lines: number; gpsDown?: boolean; label: s
   'sin-gps': { lines: Infinity, gpsDown: true, label: 'toda la red con la fuente del GPS caída: todo estimado' },
   layers: {
     lines: Infinity,
-    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores y tramos futuros',
+    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores, tramos futuros y ferias libres',
     query: ALL_LAYERS_QUERY,
   },
   speeds: {
