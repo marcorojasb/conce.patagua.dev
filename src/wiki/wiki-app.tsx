@@ -10,7 +10,7 @@
 // usa todo el ancho, y la lupa de la cabecera lo abre con el foco en el
 // buscador, como la del visor abre el suyo.
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, PanelLeft, Search, X } from 'lucide-react';
@@ -88,6 +88,7 @@ export default function WikiApp() {
   // Antes de lg lo mismo hace la lupa de la cabecera: abre el panel con el foco en el buscador, y al
   // cerrarlo el foco vuelve a donde estaba (abierto con su botón, Radix lo devuelve a ese botón).
   const dockedSearchRef = useRef<HTMLInputElement>(null);
+  const drawerSearchRef = useRef<HTMLInputElement>(null);
   const drawerSearch = useRef(false);
   const drawerReturn = useRef<HTMLElement | null>(null);
   const searchInDrawer = useCallback(
@@ -105,13 +106,15 @@ export default function WikiApp() {
       if (wide) {
         flushSync(() => setDocked(true));
         dockedSearchRef.current?.focus();
+      } else if (drawerOpen) {
+        drawerSearchRef.current?.focus();
       } else {
         searchInDrawer(document.activeElement instanceof HTMLElement ? document.activeElement : null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [searchInDrawer, wide]);
+  }, [drawerOpen, searchInDrawer, wide]);
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
@@ -134,6 +137,7 @@ export default function WikiApp() {
             <IndexDrawer
               open={drawerOpen}
               onOpenChange={(next) => setDrawerOn(next ? here : null)}
+              searchRef={drawerSearchRef}
               focusSearch={drawerSearch}
               returnFocus={drawerReturn}
               slug={slug}
@@ -236,6 +240,7 @@ function getCurrentSlug(): string | null {
 function IndexDrawer({
   open,
   onOpenChange,
+  searchRef,
   focusSearch,
   returnFocus,
   slug,
@@ -244,6 +249,7 @@ function IndexDrawer({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  searchRef: RefObject<HTMLInputElement | null>;
   /** Lo abrió el atajo o la lupa de la cabecera: el foco va al campo. */
   focusSearch: { current: boolean };
   /** Adónde vuelve el foco al cerrar si no lo abrió su botón. */
@@ -253,7 +259,6 @@ function IndexDrawer({
   onToggleSection: (id: SectionId) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Trigger asChild>
