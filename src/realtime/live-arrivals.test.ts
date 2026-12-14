@@ -741,7 +741,7 @@ describe('minutos de la app corregidos con lo medido', () => {
     /** `table` con los minutos del visor medidos: `bias` min por plazo a toda hora, con `n` micros. */
     const withVisor = (table: AppErrorTable, bias: number[], n = 100): AppErrorTable => ({
       ...table,
-      visor: Array.from({ length: 3 }, () => Array.from({ length: 7 }, () => bias.map((b) => ({ biasMin: b, typicalMin: 1, p90Min: 3, n })))),
+      visor: Array.from({ length: 3 }, () => Array.from({ length: 7 }, () => bias.map((b) => ({ biasMin: b, typicalMin: 1, p90Min: 3, n, days: 2 })))),
     });
     // Como la tarde del 11-12-2026: 0 / 0,1 / 0,2 / 0,4 / 0,8 min antes por plazo (medios: 1, 3,5, 7,5, 15 y 25 min).
     const EVENING = [0, -0.1, -0.2, -0.4, -0.8];

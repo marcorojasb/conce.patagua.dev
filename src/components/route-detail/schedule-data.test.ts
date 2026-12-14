@@ -8,6 +8,8 @@ import {
   formatProgramHeadway,
   formatRange,
   formatWindows,
+  measuredDeparturesOf,
+  measuredRouteDepartures,
   nowStatus,
   routeDirections,
   scheduleForRoute,
@@ -18,6 +20,7 @@ import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
 import { routePillCode } from '@/lib/route-labels';
 import { directionProgram, summarizeDay, summarizeProgramDay } from '@/lib/route-schedule-summary';
 import { loadScheduleIndex } from '@/realtime/schedule-index';
+import type { MeasuredFrequency } from '@/realtime/frequency';
 import type { Route, RouteSchedule } from '@/types/transport';
 
 const MONDAY = 0;
@@ -360,5 +363,42 @@ describe('líneas nuevas sin frecuencia: a qué horas salen, sin salidas inventa
     for (const code of ['30QE', '201', '302']) {
       for (const direction of routeDirections(routeOf(code))) expect(direction.serviceWindows, code).toBeUndefined();
     }
+  });
+});
+
+describe('measuredDeparturesOf', () => {
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const h = Array.from({ length: 24 }, () => 600);
+  const stops = (first: number, last: number) => ({
+    ids,
+    first: ids.map((_, i) => first + i * 2),
+    last: ids.map((_, i) => last + i * 2),
+    days: ids.map(() => 3),
+  });
+  const frequency: MeasuredFrequency = {
+    generatedAt: '2026-12-14T04:00:00Z',
+    dayType: 0,
+    window: 28,
+    days: 3,
+    source: 'service',
+    directions: new Map([
+      ['99X#0', { h, w: h, m: null, stops: stops(330, 1300) }],
+      ['99X#1', { h, w: h, m: null, stops: stops(400, 1320) }],
+    ]),
+  };
+  const direction = (directionId: 0 | 1) => ({ key: `gtfs-route-99#${directionId}`, directionId, code: '99X', destination: 'X', stops: [], km: 1 });
+
+  it('la primera y la última salida de cada cabecera, y las de la línea si las tiene cada sentido', () => {
+    const departures = measuredDeparturesOf({ id: 'gtfs-route-99', code: '99X' }, [direction(0), direction(1)], frequency);
+    expect(departures.get('gtfs-route-99#0')).toEqual({ first: 330, last: 1300 });
+    expect(measuredRouteDepartures(['gtfs-route-99#0', 'gtfs-route-99#1'], departures)).toEqual({ first: 330, last: 1320 });
+    expect(measuredRouteDepartures(['gtfs-route-99#0', 'gtfs-route-99#2'], departures)).toBeNull();
+    expect(measuredRouteDepartures([], departures)).toBeNull();
+  });
+
+  it('una lista de salidas publicada manda: la 201 no toma las del GPS', () => {
+    const departures = measuredDeparturesOf({ id: 'gtfs-route-949', code: '99X' }, [direction(0), direction(1)], frequency);
+    expect(departures.size).toBe(0);
+    expect(measuredDeparturesOf({ id: 'gtfs-route-99', code: '99X' }, [direction(0)], null).size).toBe(0);
   });
 });

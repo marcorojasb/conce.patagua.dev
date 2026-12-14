@@ -23,7 +23,7 @@ export interface AppErrorFixture {
   n: number[][][];
   lines: { route: string; directionId: 0 | 1; universal: boolean; bias: number[] }[];
   stops: Record<string, number[]>;
-  visor: { bias: number[][][]; typical: number[][][]; p90: number[][][]; n: number[][][] } | null;
+  visor: { bias: number[][][]; typical: number[][][]; p90: number[][][]; n: number[][][]; days: number[][][] } | null;
 }
 
 // Por tipo de día (0 hábil, 1 sábado, 2 domingo o festivo), bloque de horas (antes de las 6, desde las 6, 9, 12, 15, 17 y 20) y plazo.
@@ -69,10 +69,11 @@ const STOPS: Record<string, number[]> = {
 
 // Los minutos del visor (lib/visor-eta.ts del recolector) en las mismas
 // micros: lo medido la tarde-noche del viernes 11-12-2026 desde las 17:40, el
-// primer día con ellos. El atraso es el de cada bloque (17 y 20 h); el error
-// típico, el del 90 % y las micros medidas, los de toda la tarde-noche en los
-// dos. Los otros bloques, sin dato; el sábado y el domingo, sin días propios,
-// llevan lo de todos (como lo publica el recolector).
+// primer día con ellos (un día: `days` 1). El atraso es el de cada bloque (17
+// y 20 h); el error típico, el del 90 % y las micros medidas, los de toda la
+// tarde-noche en los dos. Los otros bloques, sin dato; el sábado y el
+// domingo, sin días propios, sin dato (el recolector no los rellena con los
+// de otro tipo de día).
 const VISOR_EVENING = {
   bias: [
     [0, -0.1, -0.2, -0.4, -0.9],
@@ -84,12 +85,13 @@ const VISOR_EVENING = {
 };
 const NO_DATA = [0, 0, 0, 0, 0];
 const visorGrid = (evening: (block: 0 | 1) => number[]) =>
-  Array.from({ length: 3 }, () => Array.from({ length: 7 }, (_, h) => (h >= 5 ? evening(h === 5 ? 0 : 1) : NO_DATA)));
+  Array.from({ length: 3 }, (_, t) => Array.from({ length: 7 }, (_, h) => (t === 0 && h >= 5 ? evening(h === 5 ? 0 : 1) : NO_DATA)));
 const VISOR: NonNullable<AppErrorFixture['visor']> = {
   bias: visorGrid((block) => VISOR_EVENING.bias[block]),
   typical: visorGrid(() => VISOR_EVENING.typical),
   p90: visorGrid(() => VISOR_EVENING.p90),
   n: visorGrid(() => VISOR_EVENING.n),
+  days: visorGrid(() => [1, 1, 1, 1, 1]),
 };
 
 const chileDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });

@@ -16,6 +16,8 @@
 
 import { cutBetween, type DetourView } from '@/lib/detour-map';
 import { directionCode } from '@/lib/route-labels';
+import { stopCorner } from '@/lib/stop-name';
+import { sameStreetName } from '@/lib/streets-along';
 import type { Anomalies, LineAnomalyKind } from '@/realtime/anomalies';
 import type { LatLngTuple, Route, RouteDirection } from '@/types/transport';
 
@@ -47,6 +49,8 @@ export interface Taco {
   /** Desde cuándo (ms). */
   since: number;
   lines: TacoLine[];
+  /** Días de su tipo que respaldan lo normal con que se juzgó; null si no se sabe. */
+  days: number | null;
 }
 
 /** Un sentido de una línea del visor que no anda como lo común a esta hora. */
@@ -67,6 +71,8 @@ export interface LineAnomaly {
   /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
   minutes: number | null;
   typicalMinutes: number | null;
+  /** Días de su tipo que respaldan lo normal con que se juzgó; null si no se sabe. */
+  days: number | null;
 }
 
 export interface ResolvedAnomalies {
@@ -98,9 +104,11 @@ function passes(direction: RouteDirection, from: string, to: string): boolean {
 
 /**
  * Lo que el visor puede mostrar: tacos con al menos un sentido de sus líneas
- * que pase por sus dos puntas, y sentidos de líneas que existen. Los tacos más
- * lentos respecto de lo común van primero; las líneas que no pasan, las que
- * llevan más rato primero.
+ * que pase por sus dos puntas, y sentidos de líneas que existen. Los tacos que
+ * más minutos le suman a quien va en una de sus micros van primero (con los
+ * de la tarde del 11-12-2026, un trecho de 1,4 km a 4 km/h suma 19 min y uno
+ * de 160 m a 2 km/h, 3: lo lento respecto de lo común ponía primero al
+ * segundo); las líneas que no pasan, las que llevan más rato primero.
  */
 export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[]): ResolvedAnomalies {
   if (anomalies.at <= 0) return NO_ANOMALIES;
@@ -135,9 +143,10 @@ export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[])
       of: item.of,
       since: item.since,
       lines,
+      days: item.days,
     });
   }
-  tacos.sort((a, b) => a.kmh / a.typicalKmh - b.kmh / b.typicalKmh || b.meters - a.meters || (a.id < b.id ? -1 : 1));
+  tacos.sort((a, b) => tacoExtraMinutes(b) - tacoExtraMinutes(a) || a.kmh / a.typicalKmh - b.kmh / b.typicalKmh || (a.id < b.id ? -1 : 1));
 
   const lines: LineAnomaly[] = [];
   const seenLines = new Set<string>();
@@ -162,6 +171,7 @@ export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[])
       gpsNow: item.gpsNow,
       minutes: item.minutes,
       typicalMinutes: item.typicalMinutes,
+      days: item.days,
     });
   }
   lines.sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.since - b.since || (a.id < b.id ? -1 : 1));
@@ -232,6 +242,137 @@ export function tacoSpeedLabel(taco: Pick<Taco, 'kmh' | 'typicalKmh'>): string {
   return `${kmhLabel(taco.kmh)}, lo común ${Math.max(1, Math.round(taco.typicalKmh))}`;
 }
 
+/** Minutos de más que toma recorrer el trecho ahora que a la velocidad común (sin redondear): lo que pierde quien va en una de sus micros. */
+export function tacoExtraMinutes(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): number {
+  const minutesAt = (kmh: number) => (taco.meters * 60) / (Math.max(kmh, 0.1) * 1000);
+  return minutesAt(taco.kmh) - minutesAt(taco.typicalKmh);
+}
+
+/** Lo que toma recorrer el trecho a la velocidad de ahora y a la común, en minutos enteros (al menos 1) y con los km/h que dice el visor. */
+export function tacoMinutes(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): { now: number; usual: number } {
+  const minutesAt = (kmh: number) => Math.max(1, Math.round((taco.meters * 60) / (Math.max(1, Math.round(kmh)) * 1000)));
+  return { now: minutesAt(taco.kmh), usual: minutesAt(taco.typicalKmh) };
+}
+
+/** «21 min en vez de 1»; null si en minutos enteros da lo mismo. */
+export function tacoMinutesLabel(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): string | null {
+  const { now, usual } = tacoMinutes(taco);
+  return now > usual ? `${now} min en vez de ${usual}` : null;
+}
+
+/** Dónde está un trecho según los nombres de sus paraderos: la calle por donde va y las que cruza en sus dos puntas. */
+export interface TrechoPlace {
+  street: string;
+  from: string;
+  to: string;
+}
+
+/** El lado de la calle al final del nombre de un paradero («Edyce Oriente»): sobra para nombrar la calle que cruza. */
+const SIDE = /\s+(?:Norte|Sur|Oriente|Poniente)$/;
+const crossName = (cross: string): string => {
+  const bare = cross.replace(SIDE, '');
+  return /\p{L}/u.test(bare) ? bare : cross;
+};
+
+/** Si el nombre de un paradero nombra la calle: una de las dos de su esquina o, si no es de esquina, el nombre entero (con su lado). */
+function names(name: string, street: string): boolean {
+  const corner = stopCorner(name);
+  return corner ? sameStreetName(street, corner.street) || sameStreetName(street, corner.cross) : sameStreetName(street, name);
+}
+
+/**
+ * La calle del trecho y las que cruza en sus puntas, cuando los nombres de sus
+ * paraderos lo dicen: los de las dos puntas son esquinas de una misma calle
+ * («Gran Bretaña esq. Edyce Oriente» … «Gran Bretaña esq. Bb Oriente») y la
+ * nombran al menos dos tercios de sus paraderos. Null si no: el trecho dobla,
+ * una punta no es esquina o la fuente escribe la calle de otra forma en cada
+ * punta («Autopista Concepción» y «Autopista Concep Talcahuano»).
+ */
+export function trechoPlace(stopNames: readonly string[]): TrechoPlace | null {
+  if (stopNames.length < 2) return null;
+  const first = stopCorner(stopNames[0]);
+  const last = stopCorner(stopNames[stopNames.length - 1]);
+  if (!first || !last) return null;
+  // El nombre dice primero la calle del paradero y después la que cruza, pero no siempre.
+  for (const [street, fromCross] of [
+    [first.street, first.cross],
+    [first.cross, first.street],
+  ]) {
+    const toCross = sameStreetName(street, last.street) ? last.cross : sameStreetName(street, last.cross) ? last.street : null;
+    if (toCross == null) continue;
+    if (stopNames.filter((name) => names(name, street)).length * 3 < stopNames.length * 2) continue;
+    const from = crossName(fromCross);
+    const to = crossName(toCross);
+    if (sameStreetName(from, to)) return null;
+    return { street, from, to };
+  }
+  return null;
+}
+
+/** «Gran Bretaña, de Edyce a Bb» si los nombres de sus paraderos lo dicen; si no, «entre <primer paradero> y <último>». */
+export function trechoLabel(stopNames: readonly string[]): string {
+  const place = trechoPlace(stopNames);
+  return place ? `${place.street}, de ${place.from} a ${place.to}` : `entre ${stopNames[0]} y ${stopNames[stopNames.length - 1]}`;
+}
+
+/** El lugar en pocas palabras, para nombrar varios: la calle del trecho; si no, la del primer paradero o su nombre. */
+export function trechoShortName(stopNames: readonly string[]): string {
+  return trechoPlace(stopNames)?.street ?? stopCorner(stopNames[0])?.street ?? stopNames[0];
+}
+
+/** El nombre de un paradero del visor (`gtfs-stop-…`): lo pone quien llama, para que esto siga puro. */
+export type StopNameOf = (stopId: string) => string;
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const joinNames = (items: readonly string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
+
+/** «en Paicaví, de Paredes a Gral. Cruz» o, si los nombres de sus paraderos no lo dicen, «entre Autopista Concepción esq. … y …». */
+export function tacoWhere(taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string {
+  const names = taco.stopIds.map(nameOf);
+  return trechoPlace(names) ? `en ${trechoLabel(names)}` : trechoLabel(names);
+}
+
+/** «Paicaví, de Paredes a Gral. Cruz» o «Entre … y …», como título. */
+export const tacoHeading = (taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string => upperFirst(trechoLabel(taco.stopIds.map(nameOf)));
+
+/**
+ * Varios tacos en pocas palabras, en el orden en que vienen: «Gran Bretaña,
+ * Instituto Forestal y 8 más». Hasta tres lugares se nombran todos.
+ */
+export function tacosLead(tacos: readonly Pick<Taco, 'stopIds'>[], nameOf: StopNameOf): string {
+  const placeOf = (taco: Pick<Taco, 'stopIds'>) => trechoShortName(taco.stopIds.map(nameOf));
+  const places = [...new Set(tacos.map(placeOf))];
+  if (places.length <= 3) return joinNames(places);
+  const shown = places.slice(0, 2);
+  return `${shown.join(', ')} y ${tacos.filter((t) => !shown.includes(placeOf(t))).length} más`;
+}
+
+/**
+ * Los tacos que cruza, aunque sea en parte, una micro de la línea `routeId`
+ * en el sentido `direction` entre los paraderos `boardId` y `alightId`, en el
+ * orden en que los cruza. Uno de otro sentido o fuera del tramo no cuenta.
+ */
+export function tacosOnLeg(
+  tacos: readonly Taco[],
+  routeId: string,
+  direction: Pick<RouteDirection, 'directionId' | 'stops'>,
+  boardId: string,
+  alightId: string,
+): Taco[] {
+  const stops = direction.stops;
+  const board = stops.findIndex((s) => s.id === boardId);
+  const alight = stops.findIndex((s, i) => i > board && s.id === alightId);
+  if (board < 0 || alight < 0) return [];
+  const crossed: Array<{ taco: Taco; from: number }> = [];
+  for (const taco of tacos) {
+    if (!taco.lines.some((l) => l.routeId === routeId && l.directionId === direction.directionId)) continue;
+    const from = stops.findIndex((s) => s.id === taco.fromStopId);
+    const to = stops.findIndex((s, i) => i > from && s.id === taco.toStopId);
+    if (from >= 0 && to > from && from < alight && to > board) crossed.push({ taco, from });
+  }
+  return crossed.sort((a, b) => a.from - b.from).map((c) => c.taco);
+}
+
 /** «Lo muestran 5 de las 6 micros que pasaron.»; null si no se sabe cuántas. */
 export function tacoMicrosLabel(taco: Pick<Taco, 'micros' | 'of'>): string | null {
   if (taco.micros <= 0 || taco.of <= 0) return null;
@@ -239,10 +380,37 @@ export function tacoMicrosLabel(taco: Pick<Taco, 'micros' | 'of'>): string | nul
   return `Lo muestran ${taco.micros} de las ${taco.of} micros que pasaron.`;
 }
 
+/**
+ * Con tan pocos días de su tipo, lo normal con que se juzgó todavía es poca
+ * muestra: se dice, en vez de callar (los detectores hablan desde el primer
+ * día de su tipo). Sin el dato, nada.
+ */
+export const FEW_NORMAL_DAYS = 2;
+export const FEW_DAYS_LABEL = 'pocos días medidos';
+
+/** Si lo normal con que se juzgó tiene pocos días de su tipo. */
+export const fewDays = (item: { days: number | null }): boolean => item.days != null && item.days <= FEW_NORMAL_DAYS;
+
+/** «no pasa hace 38 min · suele pasar cada 9», con «· pocos días medidos» si lo normal tiene pocos días. */
+export function noPassDetail(line: Pick<LineAnomaly, 'minutes' | 'typicalMinutes' | 'days'>): string {
+  return fewDays(line) ? `${noPassLabel(line)} · ${FEW_DAYS_LABEL}` : noPassLabel(line);
+}
+
+/** «no pasa hace 35 min»: solo cuánto lleva sin pasar (donde cada cuánto suele pasar ya va al lado). */
+export const noPassGapLabel = (line: Pick<LineAnomaly, 'minutes'>): string => `no pasa hace ${line.minutes ?? 0} min`;
+
 /** «no pasa hace 35 min · suele pasar cada 8»; sin intervalo común, solo lo primero. */
 export function noPassLabel(line: Pick<LineAnomaly, 'minutes' | 'typicalMinutes'>): string {
-  const gap = `no pasa hace ${line.minutes ?? 0} min`;
+  const gap = noPassGapLabel(line);
   return line.typicalMinutes == null ? gap : `${gap} · suele pasar cada ${Math.max(1, Math.round(line.typicalMinutes))}`;
+}
+
+/** Clave de un sentido del visor, «routeId#directionId», como la de los desvíos de un paradero. */
+export const directionKeyOf = (line: Pick<LineAnomaly, 'routeId' | 'directionId'>): string => `${line.routeId}#${line.directionId}`;
+
+/** Las líneas que no pasan por sentido del visor («routeId#directionId»). */
+export function noPassByDirection(lines: readonly LineAnomaly[]): Map<string, LineAnomaly> {
+  return new Map(lines.filter((l) => l.kind === 'no-pasa').map((l) => [directionKeyOf(l), l] as const));
 }
 
 /** «Taco fuera de lo común» o «3 tacos fuera de lo común». */

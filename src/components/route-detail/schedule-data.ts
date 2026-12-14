@@ -7,7 +7,11 @@ import {
   type StaticServicePattern,
 } from '@/data/static-service-patterns';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
+import { measuredDirectionWindow } from '@/lib/measured-edges';
+import { directionKey } from '@/lib/measured-frequency';
 import { formatServiceClock } from '@/lib/stop-services';
+import { gtfsStopPlace } from '@/lib/stop-index';
+import type { MeasuredFrequency } from '@/realtime/frequency';
 import { directionCode } from '@/lib/route-labels';
 import type { LatLngTuple, Route, RouteSchedule, ServiceSpan, ServiceSpans, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
@@ -39,6 +43,46 @@ export interface DirectionView {
   km: number;
   /** Sentido sin frecuencia (línea nueva de 2026): a qué horas sale de su cabecera, por día. */
   serviceWindows?: ServiceSpans;
+}
+
+/** Primera y última salida de la cabecera de un sentido según el GPS, en minutos del día de servicio. */
+export interface MeasuredDepartures {
+  first: number;
+  last: number;
+}
+
+/**
+ * La primera y la última salida de la cabecera de cada sentido (por `key`)
+ * que midió el GPS en los días de ese tipo (src/lib/measured-edges.ts); un
+ * sentido sin las dos queda fuera. Reemplazan al programa y a las ventanas
+ * de Transapp, no a una lista de salidas publicada (la del operador de la
+ * 201): esa manda, como en el paradero.
+ */
+export function measuredDeparturesOf(
+  route: Pick<Route, 'id' | 'code'>,
+  directions: readonly DirectionView[],
+  frequency: MeasuredFrequency | null,
+): Map<string, MeasuredDepartures> {
+  const byKey = new Map<string, MeasuredDepartures>();
+  if (!frequency || operatorTimetablesOfRoute(route.id).length > 0) return byKey;
+  for (const direction of directions) {
+    if (direction.directionId == null) continue;
+    const window = measuredDirectionWindow(frequency, directionKey(route.code, direction.directionId), gtfsStopPlace);
+    if (window?.firstDeparture != null && window.lastDeparture != null && window.firstDeparture < window.lastDeparture) {
+      byKey.set(direction.key, { first: window.firstDeparture, last: window.lastDeparture });
+    }
+  }
+  return byKey;
+}
+
+/** De la primera a la última salida de todos esos sentidos, si el GPS las midió en cada uno; null si no. */
+export function measuredRouteDepartures(
+  keys: readonly string[],
+  departures: ReadonlyMap<string, MeasuredDepartures>,
+): MeasuredDepartures | null {
+  if (keys.length === 0 || !keys.every((key) => departures.has(key))) return null;
+  const all = keys.map((key) => departures.get(key) as MeasuredDepartures);
+  return { first: Math.min(...all.map((d) => d.first)), last: Math.max(...all.map((d) => d.last)) };
 }
 
 export function routeDirections(route: Route): DirectionView[] {

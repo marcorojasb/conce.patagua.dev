@@ -25,6 +25,7 @@ import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
+import { useMeasuredServiceToday } from '@/realtime/measured-service';
 import {
   groupByCorridor,
   groupByLine,
@@ -165,7 +166,10 @@ export function Sidebar({
     return visibleRouteIds.map((id) => byId.get(id)).filter((r): r is Route => !!r);
   }, [routes, visibleRouteIds, routesVersion]);
   const showOnlyOnMap = onlyOnMap && onMap.length > 0 && !searching;
+  // «Operando ahora» suma las horas que mide el GPS: se rehace cuando llegan.
+  const measuredToday = useMeasuredServiceToday();
   const sections = useMemo((): Catalog => {
+    void measuredToday;
     if (showOnlyOnMap) {
       // Todo lo dibujado, de cualquier medio y aunque «Ahora» lo saque del dibujo.
       const ofKind = (kind: Exclude<ListFilter, 'all'>) => onMap.filter((r) => kindOf(r) === kind);
@@ -186,7 +190,7 @@ export function Sidebar({
       interurban: operating(matching.interurban),
       micro: operating(matching.micro),
     };
-  }, [matching, onlyOperatingNow, showOnlyOnMap, onMap]);
+  }, [matching, onlyOperatingNow, showOnlyOnMap, onMap, measuredToday]);
   const matchingCount = routeCount(matching);
   const filteredCount = routeCount(sections);
 
@@ -594,6 +598,7 @@ interface RouteItemProps {
  * Tocar la fila abre su ficha.
  */
 const RouteItem = memo(function RouteItem({ route, visible, selected, detail, inLine, onSelect, onToggleVisible }: RouteItemProps) {
+  useMeasuredServiceToday();
   const operating = isRouteOperatingNow(route);
   return (
     <li className={ROW_ITEM}>

@@ -5,7 +5,9 @@
 // "aproximada a un PE". La licitación del PE (80 buses: 50 eléctricos y 30
 // diésel) tiene bases con toma de razón de Contraloría (dictamen
 // E147498, 1-sep-2025), llamado el 12-sep-2025 y sigue sin adjudicar al
-// 25-nov-2026 (quinta prórroga de admisibilidad, hasta el 3-dic-2026).
+// 14-dic-2026: el 2-dic-2026 la comisión declaró admisibles las cinco
+// ofertas (acta en el concurso PER0005 del portal de la DTPR); evaluación
+// técnica el 18-dic-2026 y económica y final hasta el 20-ene-2027.
 // El corredor de buses MOP de la Ruta 160 es otro proyecto: hoy obra pública
 // de Vialidad, con su ingeniería de detalle en licitación (30-nov-2026).
 // En el visor: 302 y 304 (Lota ↔ Concepción) desde el GTFS oficial DTPR
@@ -37,17 +39,19 @@ export default function ConcepcionCoronelLota() {
       <VerifiedBanner>
         <strong>Verificado parcialmente con fuentes primarias y prensa
         regional con nombre.</strong> Eje Ruta 160, población (Censo 2017
-        BCN), licitación del PE Coronel-Lota (ofertas y prórrogas hasta el
-        18-nov-2026), electrocorredor MOP y BusPay. <strong>Pendientes</strong>:
+        BCN), licitación del PE Coronel-Lota (acta de admisibilidad del
+        2-dic-2026, calendario y programa de operación de las bases),
+        electrocorredor MOP y BusPay. <strong>Pendientes</strong>:
         texto de la Res. Ex. 457 MTT, tarifa adulto 2026, lista canónica de
         operadores y horario de los troncales.
       </VerifiedBanner>
 
       <FactStrip
-        snapshot="2026-11-25"
+        snapshot="2026-12-14"
         items={[
           { label: 'Régimen', value: 'Res. Ex. 457 MTT (sin PE formal)' },
-          { label: 'Licitación PE', value: '80 buses · sin adjudicar' },
+          { label: 'Licitación PE', value: '80 buses · 5 ofertas admisibles' },
+          { label: 'Evaluación técnica', value: '18-dic-2026' },
           { label: 'En el visor', value: <><MapLink route="302">302</MapLink>{' · 304 · '}<MapLink route="L2">L2</MapLink></> },
           { label: 'Distancia', value: '~38 km a Lota' },
           { label: 'Tarifa adulto', value: 'sin publicar' },
@@ -67,9 +71,10 @@ export default function ConcepcionCoronelLota() {
             largo plazo ni polinomio público.
           </>,
           <>
-            La licitación del PE (50 buses eléctricos y 30 diésel) recibió
-            cinco ofertas y <strong>no está adjudicada</strong>: la admisibilidad
-            suma cinco prórrogas, la última hasta el 3-dic-2026.
+            La licitación del PE (50 buses eléctricos y 30 diésel) <strong>no
+            está adjudicada</strong>: el 2-dic-2026 las cinco ofertas quedaron
+            admisibles. La evaluación técnica es el 18-dic-2026 y la económica
+            y final, hasta el 20-ene-2027.
           </>,
           <>
             El visor muestra la <strong>302</strong> y la <strong>304</strong>{' '}
@@ -85,6 +90,16 @@ export default function ConcepcionCoronelLota() {
 
       <NewsPulse
         items={[
+          {
+            date: '2-dic-2026',
+            title: 'Las cinco ofertas quedan admisibles; evaluación técnica el 18-dic',
+            detail:
+              'La comisión de apertura y evaluación declaró admisibles las cuatro ofertas por los 50 buses eléctricos y la única por los 30 diésel. Según el calendario del concurso, la evaluación económica y final llega hasta el 20-ene-2027. El 30-nov el ministerio había prorrogado 240 días la vigencia de las ofertas.',
+            source: {
+              href: 'https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=23396838',
+              label: 'DTPR · acta de admisibilidad, 2-dic-2026',
+            },
+          },
           {
             date: '18-nov-2026',
             title: 'Quinta prórroga de la licitación: admisibilidad hasta el 3-dic-2026',
@@ -103,16 +118,6 @@ export default function ConcepcionCoronelLota() {
             source: {
               href: 'https://www.diarioconcepcion.cl/politica/2026/10/21/retraso-licitacion-buses-lota-coronel.html',
               label: 'Diario Concepción · 21-oct-2026',
-            },
-          },
-          {
-            date: '4-ago-2026',
-            title: 'Hacienda frena la adjudicación del corredor de buses de la Ruta 160',
-            detail:
-              'El 6-ago el MOP anunció que lo hará como obra pública. Estado y fechas en la ficha de corredores MOP.',
-            source: {
-              href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/08/04/gobierno-frena-corredores-de-transporte-publico-en-gran-concepcion-en-que-invertirian-us400-millones.shtml',
-              label: 'BioBioChile · 4-ago-2026',
             },
           },
         ]}
@@ -145,6 +150,55 @@ export default function ConcepcionCoronelLota() {
         </PendingBanner>
       </Section>
 
+      <Section title="Servicios del perímetro licitado">
+        <p>
+          Las condiciones de operación del concurso (Res. N° 39/2024 del MTT,
+          Anexo N° 1) fijan tres servicios y un programa base de salidas por
+          hora, proyectado a 2024. Son la oferta mínima del contrato que se
+          adjudique; hoy no corren.
+        </p>
+        <DataTable columns={['Servicio', 'Buses', 'Km ida / regreso', 'Salidas lun-vie', 'Sábado · domingo', 'Punta lun-vie']}>
+          <tr>
+            <td className="px-3 py-2"><span className="font-medium">SE01</span> · Lota ↔ Concepción</td>
+            <td className="px-3 py-2" rowSpan={2}>50 eléctricos (UN1)</td>
+            <td className="px-3 py-2">44,6 / 45,4</td>
+            <td className="px-3 py-2">63 / 65</td>
+            <td className="px-3 py-2">40 / 41 · 37 / 38</td>
+            <td className="px-3 py-2">6 por hora</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2"><span className="font-medium">SE02</span> · Lota ↔ Talcahuano</td>
+            <td className="px-3 py-2">47,5 / 46,5</td>
+            <td className="px-3 py-2">50 / 52</td>
+            <td className="px-3 py-2">31 / 32 · 31 / 32</td>
+            <td className="px-3 py-2">4 por hora</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2"><span className="font-medium">S03</span> · Lota ↔ Concepción</td>
+            <td className="px-3 py-2">30 diésel (UN2)</td>
+            <td className="px-3 py-2">57,4 / 60,0</td>
+            <td className="px-3 py-2">52 / 52</td>
+            <td className="px-3 py-2">37 / 35 · 28 / 28</td>
+            <td className="px-3 py-2">5 por hora</td>
+          </tr>
+        </DataTable>
+        <p className="text-[12px] text-muted-foreground">
+          Salidas por día, ida (desde Lota) / regreso, sumando el programa
+          hora a hora; la flota incluye un 10 % de reserva. La punta es de 6 a
+          8 h hacia Concepción y Talcahuano y de 17 a 19 h hacia Lota. Primeras
+          salidas a las 5 h desde Lota y a las 6 h desde Concepción y
+          Talcahuano; las últimas, entre las 22 y las 23 h. El S03 es el que
+          la prensa llama Colcura–Concepción. Las bases dibujan los trazados solo como figuras
+          sobre una foto satelital (por la Ruta 160), sin lista de calles ni
+          paraderos, así que el visor todavía no los pone en el mapa.
+        </p>
+        <Sources>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=22502237">
+            MTT · Res. N° 39/2024, condiciones de operación (Anexo N° 1, programa de operación), tomada de razón el 1-sep-2025
+          </SourceLink>
+        </Sources>
+      </Section>
+
       <Section title="Operadores">
         <p className="text-[12px] text-muted-foreground">
           Varias empresas privadas, sin operador único. El wiki cruza dos:
@@ -159,6 +213,13 @@ export default function ConcepcionCoronelLota() {
               source: { href: 'https://es.wikipedia.org/wiki/Buses_licitados_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' },
             },
             {
+              name: 'Sotral (Sociedad de Transportes de Pasajeros Lota S.A.)',
+              routes: '302, según la prensa · única oferta por los 30 diésel del PE',
+              terminal: 'Pendiente',
+              notes: <p>Sala de Prensa la identifica como la «302 Sotral». Su oferta en el concurso del PE quedó admisible el 2-dic-2026, aunque el acta anota que no entregó firmada la declaración del proveedor de terminal o centro de carga.</p>,
+              source: { href: 'https://www.saladeprensa.cl/transporte-publico-estas-son-las-empresas-clave-que-buscan-quedarse-con-la-licitacion-de-buses-entre-coronel-lota-y-concepcion/', label: 'Sala de Prensa · 20-ago-2026' },
+            },
+            {
               name: 'Buses J. Ewert',
               routes: 'Troncales Concepción ↔ Coronel ↔ Lota, códigos pendientes',
               terminal: 'Pendiente',
@@ -169,7 +230,7 @@ export default function ConcepcionCoronelLota() {
         <PendingBanner>
           <strong>Lista incompleta.</strong> El padrón de la Res. Ex. 457 no
           está publicado; faltan los operadores de Lota Bajo/Alto y Coronel
-          urbano, y el de la 302 y la 304 (el GTFS no lo nombra).
+          urbano, y el de la 304 (el GTFS no nombra operadores).
         </PendingBanner>
       </Section>
 
@@ -328,16 +389,18 @@ export default function ConcepcionCoronelLota() {
             ['Instrumento', <><strong>Res. Ex. N° 457 MTT</strong> (2012-2013): regulación especial «aproximada a un PE», pero formalmente no lo es. Es una resolución exenta, más débil que un decreto supremo: no asegura contrato de largo plazo ni tarifa uniforme.</>],
             ['Licitación del PE', 'Bases con toma de razón de Contraloría (dictamen E147498, 1-sep-2025); llamado abierto el 12-sep-2025. 80 buses: 50 eléctricos (Lota-Concepción y Lota-Talcahuano) y 30 diésel (Colcura-Concepción), con dos operadores.'],
             ['Interés del mercado', '38 organizaciones compraron las bases; hubo cinco ofertas (cuatro por los eléctricos y una por los diésel, de Sociedad de Transportes de Pasajeros Lota S.A.).'],
-            ['Oferentes eléctricos', 'Consorcio o Unión Temporal Provincial Lota Express, Transportes Jorge Alarcón Jara EIRL, Transportes Giovanni Concha Zanetti EIRL y Transportes Públicos de Pasajeros Ruta Las Playas S.A.'],
+            ['Oferentes eléctricos (UN1)', 'Consorcio o Unión Temporal Provincial Lota Express, Transportes Jorge Alarcón Jara EIRL, Transportes Giovanni Concha Zanetti EIRL (Sabes la nombra como Buses Las Galaxias, operador de la línea 80) y Transportes Públicos de Pasajeros Ruta Las Playas S.A.'],
+            ['Oferente diésel (UN2)', 'Sociedad de Transportes de Pasajeros Lota S.A. (Sotral), la única.'],
             ['Prórrogas de admisibilidad', '14-may-2026 (10 días hábiles), 29-may (20), 26-jun (30), 11-ago (60) y la quinta, de 20 días, hasta el 3-dic-2026.'],
-            ['Estado al 25-nov-2026', 'Sin adjudicación ni inicio de operación. En ago-2026 el Gobierno esperaba adjudicar «este año»; la fecha no está confirmada.'],
+            ['Admisibilidad (2-dic-2026)', 'Las cinco ofertas admisibles. Todas ofrecen la flota mínima, los kilómetros del programa y un 30 % de conductoras (las bases piden 5 %); las eléctricas, buses de 72 a 75 plazas, y la diésel, de 60.'],
+            ['Estado al 14-dic-2026', 'Sin adjudicación ni inicio de operación. Evaluación técnica el 18-dic-2026 y económica y final hasta el 20-ene-2027, según el calendario del concurso; el 30-nov la Res. Ex. 5191/2026 prorrogó 240 días la vigencia de las ofertas. En ago-2026 el Gobierno esperaba adjudicar «este año».'],
           ]}
         />
         <PendingBanner>
           <strong>Pendientes:</strong> texto íntegro de la Res. Ex. 457 (citada
-          «2012-2013» sin link al expediente), decreto de adjudicación del PE
-          y fecha de marcha blanca. No hallé en fuentes primarias (MTT, DTPR,
-          Contraloría) un comunicado de adjudicación.
+          «2012-2013» sin link al expediente), resultado de las evaluaciones
+          técnica y económica, decreto de adjudicación del PE y fecha de
+          marcha blanca.
         </PendingBanner>
         <h3 className="mt-3 text-[13px] font-medium">Historia</h3>
         <p>
@@ -386,6 +449,18 @@ export default function ConcepcionCoronelLota() {
           </tr>
         </DataTable>
         <Sources>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/DetalleLicitacion/11264">
+            DTPR · concurso PER0005 (calendario, bases y actas)
+          </SourceLink>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=23396838">
+            DTPR · acta de admisibilidad de ofertas, 2-dic-2026
+          </SourceLink>
+          <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=23393300">
+            Subtrans · Res. Ex. 5191/2026, prorroga la vigencia de las ofertas (30-nov-2026)
+          </SourceLink>
+          <SourceLink href="https://sabes.cl/2026/12/12/avanza-licitacion-de-nuevas-micros-a-coronel-y-lota">
+            Sabes · 12-dic-2026, Declaran admisibles las ofertas
+          </SourceLink>
           <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2025/07/15/80-buses-nuevos-para-lota-y-coronel-las-bases-de-la-licitacion-estan-en-contraloria.html">
             Diario Concepción · 15-jul-2025, Bases PE Coronel-Lota en Contraloría
           </SourceLink>
@@ -497,8 +572,18 @@ export default function ConcepcionCoronelLota() {
             },
             {
               date: '30-nov-2026',
+              event: 'Subtrans prorroga 240 días la vigencia de las ofertas del concurso de buses (Res. Ex. 5191/2026).',
+              source: { href: 'https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=23393300', label: 'DTPR' },
+            },
+            {
+              date: '30-nov-2026',
               event: 'Vialidad licita el «Estudio de ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío» (Mercado Público 5048-74-O126; ofertas hasta el 27-ene-2027).',
               source: { href: 'https://www.diariooficial.interior.gob.cl/publicaciones/2026/11/30/44612/04/2909031.pdf', label: 'Diario Oficial' },
+            },
+            {
+              date: '2-dic-2026',
+              event: 'La comisión declara admisibles las cinco ofertas del PE: cuatro por los 50 eléctricos y la de Sotral por los 30 diésel. Evaluación técnica el 18-dic-2026; económica y final hasta el 20-ene-2027.',
+              source: { href: 'https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=23396838', label: 'DTPR · acta de admisibilidad' },
             },
           ]}
         />
@@ -507,8 +592,9 @@ export default function ConcepcionCoronelLota() {
       <CollapsibleSection title="Datos pendientes y vínculos">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Número, fecha y texto íntegro de la Res. Ex. 457 MTT.</li>
-          <li>Adjudicación del PE Coronel-Lota (resultado de la admisibilidad, decreto) y fecha de operación.</li>
-          <li>Razón social, RUT, padrón y terminal de Las Galaxias y Buses J. Ewert; operador de la 302 y la 304.</li>
+          <li>Adjudicación del PE Coronel-Lota (evaluación técnica el 18-dic-2026, económica y final hasta el 20-ene-2027, decreto) y fecha de operación.</li>
+          <li>Trazado calle por calle y paraderos de los servicios SE01, SE02 y S03 del PE.</li>
+          <li>Razón social, RUT, padrón y terminal de Las Galaxias y Buses J. Ewert; operador de la 304 y confirmación oficial del de la 302.</li>
           <li>Códigos de línea canónicos, tarifa adulto 2026 por operador y tramo, y tabla horaria de los troncales.</li>
           <li>Paraderos y trazado de los troncales fuera del GTFS (San Pedro, Coronel, Lota Bajo/Alto).</li>
           <li>Cobertura real de BusPay en Coronel y Lota; integración Conecta ↔ BusPay.</li>
@@ -538,6 +624,8 @@ export default function ConcepcionCoronelLota() {
           <li><SourceLink href="https://www.diarioconcepcion.cl/ciudad/2025/07/15/80-buses-nuevos-para-lota-y-coronel-las-bases-de-la-licitacion-estan-en-contraloria.html">Diario Concepción · 15-jul-2025, Bases PE Coronel-Lota / 80 buses</SourceLink></li>
           <li><SourceLink href="https://www.diarioconcepcion.cl/politica/2026/10/21/retraso-licitacion-buses-lota-coronel.html">Diario Concepción · 21-oct-2026, Retraso de la licitación</SourceLink></li>
           <li><SourceLink href="https://www.canal9.cl/episodios/2026/11/18/emplazan-a-de-grange-por-quinta-prorroga-en-licitacion-de-transporte-coronel-lota-debera-responder">Canal 9 · 18-nov-2026, Quinta prórroga</SourceLink></li>
+          <li><SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/DetalleLicitacion/11264">DTPR · concurso PER0005 (bases, condiciones de operación, prórrogas y actas)</SourceLink></li>
+          <li><SourceLink href="https://sabes.cl/2026/12/12/avanza-licitacion-de-nuevas-micros-a-coronel-y-lota">Sabes · 12-dic-2026, Declaran admisibles las ofertas</SourceLink></li>
           <li><SourceLink href="https://www.subtrans.gob.cl/mtt-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion/">Subtrans · 30-ene-2026, Adjudicación BusPay</SourceLink></li>
           <li><SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml">BioBioChile · 28-ene-2026, Consorcio Buspay</SourceLink></li>
           <li><SourceLink href="https://concesiones.mop.gob.cl/uploads/sites/4/2025/12/8.-Concesion-Electrocorredores-de-Concepcion-R160-Dic-25.pdf">MOP Concesiones · ficha Corredor Ruta 160 (dic-2025)</SourceLink></li>

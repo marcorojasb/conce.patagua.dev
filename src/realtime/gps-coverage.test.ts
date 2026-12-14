@@ -105,6 +105,7 @@ describe('gpsCoverage', () => {
       gpsNow: 0,
       minutes: null,
       typicalMinutes: null,
+      days: null,
     });
     const i = input({ anomalies: { outage: false, lines: [line('30QE', 1)] } });
     expect(states(i)['r-30#1']).toBe('no-gps');

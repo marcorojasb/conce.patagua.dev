@@ -79,6 +79,13 @@ export interface LegTime {
   slowWaitS?: number;
   /** Con «Ahora»: la micro que se alcanza según las llegadas en vivo (`waitS` ya es hasta ella). */
   live?: LiveWait;
+  /**
+   * Con «Ahora»: los detectores del recolector dicen que la línea no pasa
+   * (ninguna micro cruza la mitad de su recorrido en mucho más que su
+   * intervalo común): los minutos que lleva sin pasar. Su espera media ya no
+   * vale, así que `waitS` es null mientras no haya una micro anunciada.
+   */
+  stalledMin?: number;
 }
 
 /** La micro anunciada en vivo en la subida que se alcanza, con el error medido de la app (src/lib/journey-live.ts). */

@@ -518,6 +518,9 @@ describe('worker/velocidad', () => {
             since,
             routes: ['10AN', '40GN', '40GN', 'no vale'],
           },
+          // Con los días de lo normal (desde el 13-12-2026): pasan si son un entero razonable.
+          { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1 },
+          { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1.5 },
           // Más rápido que lo común, puntas que no calzan o un tramo roto: fuera.
           { segments: ['1>2'], from: '1', to: '2', meters: 300, kmh: 20, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
           { segments: ['1>2'], from: '1', to: '3', meters: 300, kmh: 5, typicalKmh: 18, micros: 3, of: 3, since, routes: ['10AN'] },
@@ -535,6 +538,7 @@ describe('worker/velocidad', () => {
             gpsNow: 3,
             minutes: 38,
             typicalMinutes: 9.2,
+            days: 2,
           },
           // Los buses con acceso universal de la 201 van aparte en la fuente.
           { service: '201AUR:R', lines: [{ route: '201', directionId: 1 }], kind: 'no-pasa', since, expectedMicros: 1, share: 92, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
@@ -565,12 +569,15 @@ describe('worker/velocidad', () => {
           of: 6,
           since,
           routes: ['10AN', '40GN'],
+          days: null,
         },
+        { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1 },
+        { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: null },
       ],
       lines: [
-        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null },
-        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2 },
-        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21 },
+        { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null, days: null },
+        { route: '62HM', directionId: 1, universal: false, kind: 'no-pasa', since, expectedMicros: 6.4, gpsNow: 3, minutes: 38, typicalMinutes: 9.2, days: 2 },
+        { route: '201', directionId: 1, universal: true, kind: 'no-pasa', since, expectedMicros: 1, gpsNow: 1, minutes: 74, typicalMinutes: 21, days: null },
       ],
     });
     expect(binding.paths).toEqual(['/anomalies']);
@@ -724,6 +731,7 @@ describe('worker/velocidad', () => {
       bias: appGrid((_t, _h, b) => [-0.02, -0.07, -0.17, -0.43, -0.82][b]),
       typical: appGrid((_t, _h, b) => [0.42, 0.72, 1.12, 1.73, 2.45][b]),
       p90: appGrid((_t, _h, b) => [1.6, 2.55, 3.5, 5.05, 6.68][b]),
+      days: appGrid((t, h) => (t === 0 && h >= 5 ? 2 : 0)),
       appBias: appGrid(() => 1),
       appTypical: appGrid(() => 1),
       appP90: appGrid(() => 1),
@@ -752,7 +760,8 @@ describe('worker/velocidad', () => {
     expect(body.stops).toEqual({ '39615': [0.3, 0.4, 0.2, 0, -0.1] });
     // Del visor pasan sus tablas, con un decimal; nada de la app en esas micros.
     const visor = body.visor as Record<string, number[][][]>;
-    expect(Object.keys(visor).sort()).toEqual(['bias', 'n', 'p90', 'typical']);
+    expect(Object.keys(visor).sort()).toEqual(['bias', 'days', 'n', 'p90', 'typical']);
+    expect(visor.days[0][6]).toEqual([2, 2, 2, 2, 2]);
     expect(visor.bias[0][5]).toEqual([0, -0.1, -0.2, -0.4, -0.8]);
     expect(visor.typical[0][6]).toEqual([0.4, 0.7, 1.1, 1.7, 2.5]);
     expect(visor.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 20_000]);
@@ -774,6 +783,9 @@ describe('worker/velocidad', () => {
     const visorBroken = readAppError({ ...raw, visor: { ...raw.visor, bias: appGrid((t, h, b) => (t === 0 && h === 5 && b === 4 ? -31 : -0.1)) } }, now)!;
     expect(visorBroken.visor!.n[0][5]).toEqual([20_000, 20_000, 20_000, 20_000, 0]);
     expect(readAppError({ ...raw, visor: undefined }, now)!.visor).toBeNull();
+    // Sin `days` (el recolector de antes rellenaba un tipo de día con los otros): no sirve para correr.
+    expect(readAppError({ ...raw, visor: { ...raw.visor, days: undefined } }, now)!.visor).toBeNull();
+    expect(readAppError({ ...raw, visor: { ...raw.visor, days: appGrid((_t, _h, b) => (b === 0 ? 2.5 : 40)) } }, now)!.visor!.days[0][5]).toEqual([0, 0, 0, 0, 0]);
     expect(readAppError({ ...raw, visor: null }, now)!.visor).toBeNull();
     const visorShapeless = readAppError({ ...raw, visor: { ...raw.visor, p90: appGrid(() => 1).slice(0, 2) } }, now)!;
     expect(visorShapeless.visor).toBeNull();

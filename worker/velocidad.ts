@@ -997,6 +997,8 @@ export interface TacoBody {
   since: string;
   /** Líneas que pasan por todo el trecho: el código del GTFS, el `code` del recorrido en el visor. */
   routes: string[];
+  /** Días de su tipo que respaldan lo normal con que se juzgó (el menor de sus tramos); sin él, null. */
+  days: number | null;
 }
 
 /** Una línea en un sentido que no anda como lo común a esta hora. */
@@ -1016,6 +1018,8 @@ export interface LineAnomalyBody {
   /** Solo `no-pasa`: minutos sin pasar por la mitad de su recorrido y su intervalo común. */
   minutes: number | null;
   typicalMinutes: number | null;
+  /** Días de su tipo que respaldan lo normal con que se juzgó; sin él, null. */
+  days: number | null;
 }
 
 export interface AnomaliesBody {
@@ -1033,6 +1037,15 @@ const positive = (value: unknown, max: number): number | null =>
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
+/** Lo normal se suma con lo de las últimas semanas: más días que esto no es un dato del recolector. */
+const MAX_NORMAL_DAYS = 120;
+
+/** Días de lo normal que respaldan una detección (entero); null si no viene o no se entiende. */
+const normalDays = (value: unknown): number | null => {
+  const days = countOrNull(value);
+  return days != null && days <= MAX_NORMAL_DAYS ? days : null;
+};
+
 function readTaco(t: unknown): TacoBody | null {
   if (!isRecord(t) || !Array.isArray(t.segments) || t.segments.length === 0 || t.segments.length > MAX_TACO_SEGMENTS) return null;
   const segments = t.segments.filter((s): s is string => typeof s === 'string' && SEGMENT_KEY.test(s));
@@ -1049,7 +1062,19 @@ function readTaco(t: unknown): TacoBody | null {
   const routes = Array.isArray(t.routes)
     ? [...new Set(t.routes.filter((r): r is string => typeof r === 'string' && ROUTE_CODE.test(r)))].slice(0, MAX_TACO_ROUTES)
     : [];
-  return { segments, from, to, meters: Math.round(meters), kmh: round1(kmh), typicalKmh: round1(typicalKmh), micros: count(t.micros), of: count(t.of), since, routes };
+  return {
+    segments,
+    from,
+    to,
+    meters: Math.round(meters),
+    kmh: round1(kmh),
+    typicalKmh: round1(typicalKmh),
+    micros: count(t.micros),
+    of: count(t.of),
+    since,
+    routes,
+    days: normalDays(t.days),
+  };
 }
 
 /**
@@ -1100,6 +1125,7 @@ export function readAnomalies(raw: unknown, now = Date.now()): AnomaliesBody | n
         gpsNow: count(l.gpsNow),
         minutes: minutes == null ? null : Math.round(minutes),
         typicalMinutes: typicalMinutes == null ? null : round1(typicalMinutes),
+        days: normalDays(l.days),
       });
     }
   }
@@ -1217,11 +1243,14 @@ export interface AppErrorBody {
   /**
    * Los minutos del visor (los de la ficha del paradero con el GPS, que el
    * recolector calcula igual en lib/visor-eta.ts), medidos en las mismas
-   * micros: por tipo de día, bloque y plazo, su atraso mediano, error típico y
-   * del 90 % sin corregir, y micros medidas (0: sin dato). null si el
-   * recolector no los trae (antes del 11-12-2026) o vienen con otra forma.
+   * micros: por tipo de día, bloque y plazo (el que dio el visor), su atraso
+   * mediano, error típico y del 90 % sin corregir, micros medidas (0: sin
+   * dato) y en cuántos días de ese tipo se midió la celda (`days`: un tipo
+   * sin días propios no lleva lo de los otros). null si el recolector no los
+   * trae, los trae sin `days` (antes del 13-12-2026 rellenaba con los otros
+   * tipos de día) o vienen con otra forma.
    */
-  visor: AppErrorCells | null;
+  visor: (AppErrorCells & { days: number[][][] }) | null;
 }
 
 /** Por tipo de día, bloque y plazo, en minutos con un decimal: atraso mediano, error típico y del 90 %, y cuántos se midieron. */
@@ -1289,6 +1318,25 @@ function readAppErrorCells(raw: Record<string, unknown>, width: number, blocks: 
   return out;
 }
 
+/** Días que junta el recolector como mucho: una cifra de días de más que esto es un dato roto. */
+const MAX_APP_ERROR_DAYS = 31;
+
+/**
+ * Las tablas de los minutos del visor: las de readAppErrorCells más `days`
+ * (días de ese tipo con la celda medida; una cifra rara deja la celda sin
+ * días). null sin `days` o con otra forma.
+ */
+function readVisorCells(raw: Record<string, unknown>, width: number, blocks: number): (AppErrorCells & { days: number[][][] }) | null {
+  const cells = readAppErrorCells(raw, width, blocks);
+  const g = raw.days;
+  const ok = Array.isArray(g) && g.length === APP_ERROR_DAY_TYPES && g.every((t) => Array.isArray(t) && t.length === blocks && t.every((r) => Array.isArray(r) && r.length === width));
+  if (!cells || !ok) return null;
+  const days = (g as unknown[][][]).map((rows) =>
+    rows.map((row) => row.map((v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_APP_ERROR_DAYS ? v : 0))),
+  );
+  return { ...cells, days };
+}
+
 /**
  * Cuánto se equivocan los minutos que anuncia la app (lib/app-error.ts del
  * recolector): por tipo de día, bloque de horas y plazo, y lo que se aparta
@@ -1297,8 +1345,9 @@ function readAppErrorCells(raw: Record<string, unknown>, width: number, blocks: 
  * línea y el sentido. Una celda con una cifra fuera de rango sale sin dato
  * (n = 0); con otra forma que la de `bands` y `hours`, o con el último día de
  * hace más de APP_ERROR_STALE_MS, sale vacía. De los minutos del visor
- * (`visor`) pasan solo sus tablas: las cifras de la app en esas mismas micros
- * (appBias, fixedBias…) son para los informes del recolector.
+ * (`visor`) pasan solo sus tablas y `days`: las cifras de la app en esas
+ * mismas micros (appBias, fixedBias…) y las de los minutos ya corridos
+ * (shiftedBias…) son para los informes del recolector.
  */
 export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | null {
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network)) return null;
@@ -1312,7 +1361,7 @@ export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | nul
   if (!bands || !hours) return empty;
   const cells = readAppErrorCells(raw, bands.length + 1, hours.length + 1);
   if (!cells) return empty;
-  const visor = isRecord(raw.visor) ? readAppErrorCells(raw.visor, bands.length + 1, hours.length + 1) : null;
+  const visor = isRecord(raw.visor) ? readVisorCells(raw.visor, bands.length + 1, hours.length + 1) : null;
   const body: AppErrorBody = { network: raw.network, at, days, bands, hours, ...cells, lines: [], stops: {}, visor };
   const width = bands.length + 1;
   const seen = new Set<string>();

@@ -31,16 +31,23 @@ import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { useClock } from '@/hooks/use-clock';
 import { flyMapTo } from '@/hooks/use-view-state';
 import {
+  FEW_DAYS_LABEL,
+  FEW_NORMAL_DAYS,
+  fewDays,
   kmhLabel,
+  noPassDetail,
   noPassFor,
-  noPassLabel,
   noPassTitle,
   OUTAGE_TITLE,
   tacoDrawings,
   tacoMicrosLabel,
+  tacoMinutesLabel,
   tacosFor,
   tacosTitle,
   tacoSpeedLabel,
+  tacoHeading as tacoHeadingOf,
+  tacosLead,
+  tacoWhere as tacoWhereOf,
   type LineAnomaly,
   type ResolvedAnomalies,
   type Taco,
@@ -62,16 +69,36 @@ function showTacoOnMap(taco: Taco, view: DetourView): void {
   if (drawing) flyMapTo({ kind: 'bounds', path: drawing.path });
 }
 
-/** «entre Paicaví esq. Paredes y Paicaví esq. Gral. Cruz». */
-const tacoWhere = (taco: Taco) => `entre ${stopName(taco.fromStopId)} y ${stopName(taco.toStopId)}`;
+/** «en Paicaví, de Paredes a Gral. Cruz» o «entre … y …» (src/lib/anomalies.ts). */
+const tacoWhere = (taco: Taco) => tacoWhereOf(taco, stopName);
+const tacoHeading = (taco: Taco) => tacoHeadingOf(taco, stopName);
 
 const badges = (lines: readonly TacoLine[]): DetourLine[] =>
   lines.map((l) => ({ service: `${l.routeId}#${l.directionId}`, code: l.code, color: l.color, routeId: l.routeId, directionId: l.directionId }));
 
-/** «62M a San Vicente: no pasa hace 38 min · suele pasar cada 9.» */
+/** «62M a San Vicente: no pasa hace 38 min · suele pasar cada 9.» (y «· pocos días medidos» si lo normal tiene pocos días). */
 function noPassText(line: LineAnomaly): string {
   const route = ROUTES_BY_ID.get(line.routeId);
-  return `${route ? directionName(route, line.directionId) : line.code}: ${noPassLabel(line)}.`;
+  return `${route ? directionName(route, line.directionId) : line.code}: ${noPassDetail(line)}.`;
+}
+
+/**
+ * «Recorrerlo toma 21 min en vez de 1 · desde las 18:05» (o, si en minutos da
+ * lo mismo, «7 km/h, lo común 19 · …»), con «· pocos días medidos» si lo
+ * normal de algún tramo tiene pocos días.
+ */
+function tacoDetail(taco: Taco, now: number): string {
+  const minutes = tacoMinutesLabel(taco);
+  const text = `${minutes ? `Recorrerlo toma ${minutes}` : capitalize(tacoSpeedLabel(taco))} · ${gpsSinceLabel(taco.since, now)}`;
+  return fewDays(taco) ? `${text} · ${FEW_DAYS_LABEL}` : text;
+}
+
+/** «Recorrer sus 1,4 km toma 21 min en vez de 1.» o, si en minutos da lo mismo, «815 m a 7 km/h; lo común a esta hora, 19 km/h.». */
+function tacoTimeText(taco: Taco): string {
+  const minutes = tacoMinutesLabel(taco);
+  return minutes
+    ? `Recorrer sus ${formatDistance(taco.meters)} toma ${minutes}.`
+    : `${formatDistance(taco.meters)} a ${kmhLabel(taco.kmh)}; lo común a esta hora, ${kmhLabel(taco.typicalKmh)}.`;
 }
 
 /** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */
@@ -111,30 +138,41 @@ export function AnomalyRows({
   const noPass = noPassFor(anomalies.lines, ALL, ROUTES);
   const first = tacos.length > 0 ? Math.min(...tacos.map((t) => t.since)) : 0;
   const codes = [...new Set(noPass.map((l) => l.code))];
+  // Si todos se juzgaron con pocos días (lo normal recién empieza), se dice una vez arriba y no en cada uno.
+  const allFew = tacos.length > 1 && tacos.every(fewDays);
   return (
     <>
       {tacos.length > 0 && (
         <details className="group py-2" open={open} data-service-notice="tacos">
           <NoticeSummary
             title={tacosTitle(tacos.length)}
-            lead={tacos.length === 1 ? `${capitalize(tacoWhere(tacos[0]))}.` : `En ${tacos.length} lugares.`}
-            detail={tacos.length === 1 ? `${capitalize(tacoSpeedLabel(tacos[0]))} · ${gpsSinceLabel(tacos[0].since, now)}` : `${capitalize(gpsSinceLabel(first, now))}.`}
+            lead={`${tacos.length === 1 ? tacoHeading(tacos[0]) : tacosLead(tacos, stopName)}.`}
+            detail={
+              tacos.length === 1
+                ? tacoDetail(tacos[0], now)
+                : `${capitalize(gpsSinceLabel(first, now))}${allFew ? ` · ${FEW_DAYS_LABEL}` : ''}.`
+            }
           />
           <div className={DETAILS} data-service-notice-details>
-            {tacos.map((taco) => (
-              <section key={taco.id} data-taco={taco.id}>
-                <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-                  <span>{capitalize(tacoWhere(taco))}</span>
-                  <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(taco.since, now)}</span>
-                </h3>
-                <p className="mb-1.5">
-                  {formatDistance(taco.meters)} a {kmhLabel(taco.kmh)}; lo común a esta hora, {kmhLabel(taco.typicalKmh)}.
-                </p>
-                {tacoMicrosLabel(taco) && <p className="mb-1.5 text-muted-foreground">{tacoMicrosLabel(taco)}</p>}
-                <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
-                <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
-              </section>
-            ))}
+            {tacos.map((taco) => {
+              const notes = [
+                tacoMinutesLabel(taco) ? `A ${kmhLabel(taco.kmh)}; lo común a esta hora, ${kmhLabel(taco.typicalKmh)}.` : null,
+                tacoMicrosLabel(taco),
+                fewDays(taco) && !allFew ? `${capitalize(FEW_DAYS_LABEL)}.` : null,
+              ].filter(Boolean);
+              return (
+                <section key={taco.id} data-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+                  <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
+                    <span>{tacoHeading(taco)}</span>
+                    <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(taco.since, now)}</span>
+                  </h3>
+                  <p className="mb-1.5">{tacoTimeText(taco)}</p>
+                  {notes.length > 0 && <p className="mb-1.5 text-muted-foreground">{notes.join(' ')}</p>}
+                  <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
+                  <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
+                </section>
+              );
+            })}
           </div>
         </details>
       )}
@@ -143,7 +181,7 @@ export function AnomalyRows({
           <NoticeSummary
             title={noPassTitle(noPass)}
             lead={`${noPass.length === 1 && ROUTES_BY_ID.get(noPass[0].routeId) ? directionName(ROUTES_BY_ID.get(noPass[0].routeId)!, noPass[0].directionId) : listJoin(codes)}.`}
-            detail={noPass.length === 1 ? `${capitalize(noPassLabel(noPass[0]))}.` : `Hace ${Math.min(...noPass.map((l) => l.minutes ?? 0))} min o más.`}
+            detail={noPass.length === 1 ? `${capitalize(noPassDetail(noPass[0]))}.` : `Hace ${Math.min(...noPass.map((l) => l.minutes ?? 0))} min o más.`}
           />
           <div className={DETAILS} data-service-notice-details>
             <List lines className="-mx-1 px-1">
@@ -153,9 +191,10 @@ export function AnomalyRows({
                   code={line.code}
                   color={line.color}
                   destination={line.destination}
-                  detail={capitalize(noPassLabel(line))}
+                  detail={capitalize(noPassDetail(line))}
                   onClick={() => onSelectRoute(line.routeId, line.directionId)}
                   data-no-pass={line.id}
+                  data-few-days={fewDays(line) || undefined}
                 />
               ))}
             </List>
@@ -174,9 +213,11 @@ export function useRouteAnomalies(route: Route): { tacos: Taco[]; noPass: LineAn
 }
 
 /**
- * Notas arriba de la ficha de una línea: cada sentido que no pasa y cada taco
- * fuera de lo común por donde pasa. «Ver en el mapa» de un taco del sentido
- * que no dibuja el mapa cambia primero de sentido.
+ * Notas arriba de la ficha de una línea: cada sentido que no pasa y los tacos
+ * fuera de lo común por donde pasa, una nota por sentido (en la punta de la
+ * tarde del 11-12-2026 muchas líneas cruzaban 3 tacos a la vez: una nota por
+ * taco empujaba la ficha hacia abajo). «Ver en el mapa» de un taco del
+ * sentido que no dibuja el mapa cambia primero de sentido.
  */
 export function RouteAnomalyNote({
   route,
@@ -194,31 +235,59 @@ export function RouteAnomalyNote({
   const { tacos, noPass } = useRouteAnomalies(route);
   if (tacos.length === 0 && noPass.length === 0) return null;
   const twoWay = (route.directions?.length ?? 0) > 1;
+  // Cada taco va en el sentido de esta línea que lo cruza (el que dibuja el mapa, si es uno de ellos).
+  const groups = new Map<0 | 1, Taco[]>();
+  for (const taco of tacos) {
+    const own = taco.lines.filter((l) => l.routeId === route.id).map((l) => l.directionId);
+    const dir = directionId != null && own.includes(directionId) ? directionId : own[0];
+    groups.set(dir, [...(groups.get(dir) ?? []), taco]);
+  }
+  const show = (taco: Taco, dir: 0 | 1) => {
+    if (directionId != null && directionId !== dir) onDirectionChange?.(dir);
+    showTacoOnMap(taco, { kind: 'route', routeId: route.id, directionId: dir });
+  };
+  const who = (dir: 0 | 1) => (twoWay ? `${directionName(route, dir)}: ` : '');
   return (
     <div className={cn('space-y-1.5', className)} data-route-anomaly>
       {noPass.map((line) => (
-        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-route-no-pass={line.directionId}>
+        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-route-no-pass={line.directionId} data-few-days={fewDays(line) || undefined}>
           <p className="font-medium">{noPassText(line)}</p>
         </Notice>
       ))}
-      {tacos.map((taco) => {
-        const own = taco.lines.filter((l) => l.routeId === route.id).map((l) => l.directionId);
-        const dir = directionId != null && own.includes(directionId) ? directionId : own[0];
-        const show = () => {
-          if (directionId != null && directionId !== dir) onDirectionChange?.(dir);
-          showTacoOnMap(taco, { kind: 'route', routeId: route.id, directionId: dir });
-        };
+      {[...groups].map(([dir, list]) => {
+        if (list.length === 1) {
+          const [taco] = list;
+          return (
+            <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+              <p>
+                <strong className="font-semibold">
+                  {twoWay ? `${who(dir)}taco` : 'Taco'} fuera de lo común {tacoWhere(taco)}.
+                </strong>
+              </p>
+              <p className="mt-1 text-muted-foreground">{tacoDetail(taco, now)}</p>
+              <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
+            </Notice>
+          );
+        }
+        const allFew = list.every(fewDays);
         return (
-          <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-route-taco={taco.id}>
+          <Notice key={`taco-${dir}`} tone="warning" icon={<AlertTriangle />} data-route-taco-group={dir} data-few-days={allFew || undefined}>
             <p>
               <strong className="font-semibold">
-                {twoWay ? `${directionName(route, dir)}: taco` : 'Taco'} fuera de lo común {tacoWhere(taco)}.
+                {who(dir)}
+                {twoWay ? tacosTitle(list.length).toLowerCase() : tacosTitle(list.length)}.
               </strong>
             </p>
-            <p className="mt-1 text-muted-foreground">
-              {capitalize(tacoSpeedLabel(taco))} · {gpsSinceLabel(taco.since, now)}
-            </p>
-            <ShowOnMapButton className="mt-2" onClick={show} />
+            <ul className="mt-1.5 space-y-2.5">
+              {list.map((taco) => (
+                <li key={taco.id} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+                  <p className="font-medium">{tacoHeading(taco)}</p>
+                  <p className="text-muted-foreground">{allFew ? tacoDetail({ ...taco, days: null }, now) : tacoDetail(taco, now)}</p>
+                  <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
+                </li>
+              ))}
+            </ul>
+            {allFew && <p className="mt-2 text-muted-foreground">{capitalize(FEW_DAYS_LABEL)}.</p>}
           </Notice>
         );
       })}
@@ -251,20 +320,18 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
   return (
     <div className="space-y-1.5" data-stop-anomaly>
       {noPass.map((line) => (
-        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-stop-no-pass={line.id}>
+        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-stop-no-pass={line.id} data-few-days={fewDays(line) || undefined}>
           <p className="font-medium">{noPassText(line)}</p>
         </Notice>
       ))}
       {tacos.map((taco) => {
         const lines = stopping(taco);
         return (
-          <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-stop-taco={taco.id}>
+          <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-stop-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
             <p className="mb-1.5">
               <strong className="font-semibold">Taco fuera de lo común {tacoWhere(taco)}.</strong>
             </p>
-            <p className="mb-1.5 text-muted-foreground">
-              {capitalize(tacoSpeedLabel(taco))} · {gpsSinceLabel(taco.since, now)}
-            </p>
+            <p className="mb-1.5 text-muted-foreground">{tacoDetail(taco, now)}</p>
             {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
           </Notice>
@@ -286,7 +353,8 @@ export function AnomalyAbout() {
       taco fuera de lo común cuando al menos tres micros van a 70 % o menos de lo común en tramos seguidos y la mediana de
       todas queda muy por debajo de lo que cambia ese tramo de un día a otro y de una micro a otra. Una línea no pasa
       cuando tiene micros con GPS, pero ninguna cruza la mitad de su recorrido en mucho más que su intervalo común. Cada
-      cosa se dice si ya se cumplía 5 minutos antes.
+      cosa se dice si ya se cumplía 5 minutos antes. «Pocos días medidos»: lo normal con que se comparó tiene a lo más{' '}
+      {FEW_NORMAL_DAYS} días de su tipo (día hábil, sábado o domingo).
     </p>
   );
 }

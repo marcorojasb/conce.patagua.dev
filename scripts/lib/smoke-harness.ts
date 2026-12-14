@@ -12,7 +12,7 @@ import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixture
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
-import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
+import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture, replayAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
 import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fixtures.ts';
 import { bypassedStopsFixture, emptyBypassedStops } from '../../src/realtime/bypassed-stops.fixtures.ts';
 import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
@@ -153,9 +153,10 @@ export interface OpenOptions {
   gpsAlerts?: 'empty' | 'fixtures';
   /**
    * /api/anomalies: sin evaluación reciente (por omisión), los tacos y líneas
-   * de src/realtime/anomalies.fixtures.ts o la fuente sin GPS.
+   * de src/realtime/anomalies.fixtures.ts, la fuente sin GPS o la punta de la
+   * tarde real del viernes 11-12-2026 (replay: 10 trechos a la vez).
    */
-  anomalies?: 'empty' | 'fixtures' | 'outage';
+  anomalies?: 'empty' | 'fixtures' | 'outage' | 'replay';
   /** /api/bypassed-stops: sin lista (por omisión) o la de src/realtime/bypassed-stops.fixtures.ts. */
   bypassed?: 'empty' | 'fixtures';
   /** /api/app-error: sin medición (por omisión; el planificador usa el error fijo por plazo) o la de src/realtime/app-error.fixtures.ts. */
@@ -327,9 +328,11 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       const body =
         options.anomalies === 'fixtures'
           ? anomaliesFixture(nowMs)
-          : options.anomalies === 'outage'
-            ? outageAnomaliesFixture(nowMs)
-            : emptyAnomalies();
+          : options.anomalies === 'replay'
+            ? replayAnomaliesFixture(nowMs)
+            : options.anomalies === 'outage'
+              ? outageAnomaliesFixture(nowMs)
+              : emptyAnomalies();
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/bypassed-stops') {

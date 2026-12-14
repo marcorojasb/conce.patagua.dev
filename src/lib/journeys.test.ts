@@ -474,6 +474,40 @@ describe('con «Ahora», lo de hoy', () => {
     expect(plan(base).journeys[0].legs[0].trip.board.id).toBe('gtfs-stop-H0');
   });
 
+  it('una línea que no pasa ahora no promete su espera de siempre: el tramo dice cuánto lleva sin pasar', () => {
+    const stalled = [{ routeId: r96.id, directionId: 0 as const, minutes: 38 }];
+    const [usual] = plan({ ...base, live: { speeds: null, detours: [] } }).journeys;
+    expect(usual.legs[0].time).toMatchObject({ waitS: 240, headwayS: 420 });
+    expect(usual.legs[0].time.stalledMin).toBeUndefined();
+    const [now] = plan({ ...base, live: { speeds: null, detours: [], stalled } }).journeys;
+    expect(now.legs[0].time).toMatchObject({ waitS: null, headwayS: null, stalledMin: 38 });
+    // Se ordena como una espera que no se sabe, y el total lo dice («8+ min»).
+    expect(now.time).toMatchObject({ waitMin: null, rankMin: usual.time!.rankMin - 4 + 15 });
+    // Sin «Ahora», nada; tampoco una línea que no pasa en otro sentido.
+    expect(plan(base).journeys[0].legs[0].time.waitS).toBe(240);
+    const other = plan({ ...base, live: { speeds: null, detours: [], stalled: [{ ...stalled[0], directionId: 1 }] } }).journeys[0];
+    expect(other.legs[0].time).toMatchObject({ waitS: 240 });
+  });
+
+  it('entre líneas juntas, la espera es la de las que pasan, y la cuenta de los grupos no se mezcla con la de siempre', () => {
+    const stops = eastStops('Q', [0, 1, 2, 3, 4]);
+    const [s1, s2] = [route('81X', stops), route('82X', stops)];
+    const together = { origin: at(stops[0]), destination: at(stops[4]), routes: [s1, s2], travel: travel({ '81X#0': { stops }, '82X#0': { stops } }) };
+    const stalledNow = { speeds: null, detours: [], stalled: [{ routeId: s2.id, directionId: 0 as const, minutes: 30 }] };
+    // Primero con la 82X sin pasar: la espera es la de la 81X sola.
+    const [alone] = plan({ ...together, live: stalledNow }).journeys;
+    expect(alone.legs[0].time.waitS).toBe(240);
+    // Después, como siempre: las dos juntas, igual que en una red recién armada.
+    const [after] = plan({ ...together, live: { speeds: null, detours: [] } }).journeys;
+    plan(base);
+    const [fresh] = plan({ ...together, live: { speeds: null, detours: [] } }).journeys;
+    expect(after.legs[0].time.waitS).toBeLessThan(240);
+    expect(after.legs[0].time.waitS).toBe(fresh.legs[0].time.waitS);
+    expect(after.legs[0].also.map((r) => r.code)).toEqual(fresh.legs[0].also.map((r) => r.code));
+    // Y otra vez sin pasar, después de la cuenta de siempre: la misma de antes.
+    expect(plan({ ...together, live: stalledNow }).journeys[0].legs[0].time.waitS).toBe(240);
+  });
+
   it('un sentido con dos desvíos (o un desvío y un aviso) se salta los paraderos de los dos', () => {
     const both = plan({
       ...base,

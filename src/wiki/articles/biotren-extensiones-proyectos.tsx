@@ -28,13 +28,13 @@ export default function BiotrenExtensionesProyectos() {
         <strong>Proyectos en estudio, no obras adjudicadas.</strong>{' '}
         Las extensiones a Penco-Lirquén y a Lota tienen estudios o
         ingeniería en marcha con fuente (EFE Sur, prensa con nombre, hasta
-        el 20-oct-2026); Tomé y Carriel Sur siguen sin proyecto formal.
+        el 24-nov-2026); Tomé y Carriel Sur siguen sin proyecto formal.
         Ninguna tiene contrato de obras. Toda fecha de servicio es
         proyección de EFE, no compromiso.
       </VerifiedBanner>
 
       <FactStrip
-        snapshot="2026-11-25"
+        snapshot="2026-12-14"
         items={[
           { label: 'Penco-Lirquén', value: 'estudios · servicio 2034 (proy.)' },
           { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
@@ -74,6 +74,16 @@ export default function BiotrenExtensionesProyectos() {
 
       <NewsPulse
         items={[
+          {
+            date: '24-nov-2026',
+            title: 'Sin estaciones nuevas entre Concepción y Chiguayante en el corto plazo',
+            detail:
+              'Consultada por las obras de los Juegos ODESUR 2030 (el centro acuático en Lonco, Chiguayante, y la villa que podría ir en La Mochita), EFE Sur dijo que «en el corto plazo no está contemplado» sumar paradas al Biotrén en ese tramo.',
+            source: {
+              href: 'https://sabes.cl/2026/11/24/ante-obras-anunciadas-para-odesur-2030-efe-descarta-incorporar-al-corto-plazo-nuevas-estaciones-del-biotren-entre-concepcion-y-chiguayante',
+              label: 'Sabes · 24-nov-2026',
+            },
+          },
           {
             date: '20-oct-2026',
             title: 'Biotrén a Penco y Lirquén: estudios, obras desde 2032 y servicio en 2034',
@@ -174,8 +184,9 @@ export default function BiotrenExtensionesProyectos() {
         <PendingBanner>
           <strong>Pendiente:</strong> trazado y estaciones de Penco-Lirquén,
           inversión de Tomé y Carriel Sur, RS del MDSF de cada una y si la
-          licitación de consultorías se aprobó en noviembre. Cierre: Ley de Transparencia a EFE Sur y reunión del
-          27-nov.
+          licitación de consultorías se aprobó en noviembre (sin noticia
+          al 14-dic-2026). Cierre: Ley de Transparencia a EFE Sur y reunión
+          del 27-nov.
         </PendingBanner>
       </Section>
 
@@ -273,6 +284,11 @@ export default function BiotrenExtensionesProyectos() {
               date: '20-oct-2026',
               event: 'EFE Sur: estudios de Penco-Lirquén, obras desde 2032 y servicio en 2034.',
               source: { href: 'https://www.meganoticias.cl/nacional/534357-biotren-extension-recorrido-penco-lirquen-inversion-efe-sur-obras-2034-20-10-2026.html', label: 'Meganoticias' },
+            },
+            {
+              date: '24-nov-2026',
+              event: 'EFE Sur descarta en el corto plazo estaciones nuevas entre Concepción y Chiguayante, pese a las obras de los Juegos ODESUR 2030.',
+              source: { href: 'https://sabes.cl/2026/11/24/ante-obras-anunciadas-para-odesur-2030-efe-descarta-incorporar-al-corto-plazo-nuevas-estaciones-del-biotren-entre-concepcion-y-chiguayante', label: 'Sabes' },
             },
           ]}
         />

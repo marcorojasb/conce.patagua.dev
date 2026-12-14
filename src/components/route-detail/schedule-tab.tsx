@@ -23,6 +23,8 @@ import {
   formatWindows,
   mergeWindows,
   groupOfDay,
+  measuredDeparturesOf,
+  measuredRouteDepartures,
   representativeDay,
   type DayGroup,
   type DirectionView,
@@ -89,6 +91,8 @@ export function ScheduleTab({
   const windowDirections = directions.filter(
     (direction) => direction.serviceWindows && (activeKey === null || direction.key === activeKey),
   );
+  // Sin frecuencia, la primera y la última salida que midió el GPS mandan sobre las ventanas de Transapp.
+  const windowDepartures = measuredDeparturesOf(route, windowDirections, frequency);
   if (!schedule.data && windowDirections.length > 0) {
     return (
       <div className="space-y-4">
@@ -147,6 +151,12 @@ export function ScheduleTab({
     [...measuredRows.values()].map((row) => row?.hours ?? []),
   );
   const measuredTotal = rangeOfRows([...measuredRows.values()]);
+  // La primera y la última salida de cada cabecera que midió el GPS en los días de ese tipo: mandan sobre el programa.
+  const departures = measuredDeparturesOf(route, scheduledDirections, frequency);
+  const measuredEdges = measuredRouteDepartures(
+    scheduledDirections.filter((direction) => summarizeDay(data.byDirection.get(direction.key) ?? [], day).first != null).map((d) => d.key),
+    departures,
+  );
   // Hoy, Info ya muestra la ventana, la frecuencia y las salidas: aquí van por
   // sentido. Con un solo sentido, su fila ya dice lo mismo que los totales.
   const showTotals = scheduledDirections.length === 0 || (!isToday && scheduledDirections.length > 1);
@@ -204,8 +214,18 @@ export function ScheduleTab({
             (program ? (
               // Programa a intervalo fijo: ventana y frecuencia, sin conteo ni gráfico por hora.
               <div className="grid grid-cols-3 gap-2">
-                <StatTile compact label="Primera" value={formatServiceClock(program.first)} />
-                <StatTile compact label="Última" value={formatServiceClock(program.last)} />
+                <StatTile
+                  compact
+                  label="Primera"
+                  value={formatServiceClock(measuredEdges?.first ?? program.first)}
+                  detail={measuredEdges ? 'con GPS' : undefined}
+                />
+                <StatTile
+                  compact
+                  label="Última"
+                  value={formatServiceClock(measuredEdges?.last ?? program.last)}
+                  detail={measuredEdges ? 'con GPS' : undefined}
+                />
                 <StatTile
                   compact
                   label="Frecuencia"
@@ -233,7 +253,10 @@ export function ScheduleTab({
                 {scheduledDirections.map((direction) => {
                   const schedules = data.byDirection.get(direction.key) ?? [];
                   const s = summarizeDay(schedules, day);
-                  const range = formatRange(s.first, s.last);
+                  const measuredRange = departures.get(direction.key);
+                  const range = measuredRange
+                    ? `${formatRange(measuredRange.first, measuredRange.last)} con GPS`
+                    : formatRange(s.first, s.last);
                   const directionHeadway = directionProgram(schedules, day)?.headwayMin;
                   const measured = measuredRows.get(direction.key);
                   return (
@@ -331,7 +354,10 @@ export function ScheduleTab({
           <SectionLabel aside={dayLabel}>Sin frecuencia</SectionLabel>
           <ul className="-mt-1 divide-y">
             {windowDirections.map((direction) => {
-              const windows = formatWindows(direction.serviceWindows![day]);
+              const measuredRange = windowDepartures.get(direction.key);
+              const windows = measuredRange
+                ? `${formatRange(measuredRange.first, measuredRange.last)} con GPS`
+                : formatWindows(direction.serviceWindows![day]);
               const measured = measuredRow(route, direction, frequency, windowOfSpans(direction.serviceWindows![day]));
               return (
                 <li key={direction.key} className="py-2">
@@ -488,6 +514,7 @@ function MeasuredWindows({
   label: string;
 }) {
   const rows = directions.map((direction) => measuredRow(route, direction, frequency, windowOfSpans(direction.serviceWindows?.[day])));
+  const departures = measuredDeparturesOf(route, directions, frequency);
   if (rows.every((row) => row == null)) return null;
   const scale = maxPerHour(
     rows.map((row) => row?.byHour ?? null),
@@ -503,7 +530,16 @@ function MeasuredWindows({
             <li key={direction.key} className="py-2">
               <DirectionSign route={route} direction={direction} className="text-cuerpo font-medium leading-tight" />
               <div className="mt-1 text-nota text-muted-foreground tabular-nums">
-                {row ? formatHeadwayRange(row.range.min, row.range.max) : 'sin medición'}
+                {row
+                  ? [
+                      departures.has(direction.key)
+                        ? `sale ${formatRange(departures.get(direction.key)!.first, departures.get(direction.key)!.last)}`
+                        : null,
+                      formatHeadwayRange(row.range.min, row.range.max),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'sin medición'}
               </div>
               {row && (
                 <FrequencyStrip color={route.color} headways={row.byHour} hours={row.hours} maxPerHour={scale} nowMinutes={nowMinutes} />

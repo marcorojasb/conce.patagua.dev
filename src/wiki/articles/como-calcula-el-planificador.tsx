@@ -194,8 +194,9 @@ export default function ComoCalculaElPlanificador() {
           sin intervalos medidos queda con «espera sin medir»: se ordena como si esperara 15 minutos y no se le inventa una.
         </p>
         <p>
-          Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
-          se mira a la hora en que se sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
+          Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»
+          (el programa y, además, las horas en que el GPS la ve correr en los días del mismo tipo), se mira a la hora en que se
+          sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
         </p>
         <p>
           <strong>Paraderos por donde no pasa.</strong> Tampoco se sube ni se baja donde el GPS ve, desde hace días, que las
@@ -280,6 +281,12 @@ export default function ComoCalculaElPlanificador() {
           <strong>Paraderos saltados.</strong> No se sube ni se baja donde el GPS ve que esa línea se está saltando el paradero
           hoy, ni donde un aviso de desvío vigente dice que no pasa. Si una que iría directo queda fuera por eso, el panel la
           nombra.
+        </p>
+        <p>
+          <strong>Líneas que no pasan.</strong> Si el recolector ve que una línea tiene micros con GPS pero ninguna cruza la
+          mitad de su recorrido en mucho más que su intervalo común (el mismo «no pasa hace…» de las fichas), en la franja de
+          ahora su espera media de siempre ya no vale: queda sin espera conocida, se ordena como una espera sin medir y el pase
+          dice cuánto lleva sin pasar. Si la app anuncia una micro suya que se alcanza, la espera es hasta ella.
         </p>
         <p>«Salir a las…» y «Llegar a las…» no usan nada de esto: lo de hoy no dice nada de otro día.</p>
       </Section>

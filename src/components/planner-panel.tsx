@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, ArrowUpDown, BellRing, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpDown, BellRing, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -43,6 +43,9 @@ import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
 import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
+import { tacosLead, tacosOnLeg, tacosTitle, tacoWhere, type Taco } from '@/lib/anomalies';
+import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
@@ -314,8 +317,18 @@ function factPartsOf(journey: Journey): string[] {
     return [walk, stops === 1 ? '1 parada' : `${stops} paradas`];
   }
   const waits = time.legs.length > 1 ? 'esperas' : 'espera';
-  return [walk, time.waitMin == null ? `${waits} sin medir` : `${waits} ~${time.waitMin}`, `${rideNoun(time)} ${time.rideMin}`];
+  // Una espera que no se sabe porque la línea no pasa ahora lo dice en vez de «sin medir».
+  const stalled = journey.legs.find((leg) => leg.time.stalledMin != null && leg.time.waitS == null);
+  const wait =
+    time.waitMin != null ? `${waits} ~${time.waitMin}` : stalled ? `${legCode(stalled)} ${noPassIn(stalled.time.stalledMin!)}` : `${waits} sin medir`;
+  return [walk, wait, `${rideNoun(time)} ${time.rideMin}`];
 }
+
+/** El código del sentido del tramo, como su insignia («62M»). */
+const legCode = (leg: JourneyLeg): string => directionCode(leg.trip.route, leg.trip.directionId);
+
+/** «no pasa hace 38 min» (los detectores del recolector, src/lib/anomalies.ts). */
+const noPassIn = (minutes: number): string => `no pasa hace ${Math.max(1, Math.round(minutes))} min`;
 
 /** Partes separadas por «·» que no se cortan por dentro: la fila parte después del «·». */
 function Parts({ parts }: { parts: readonly string[] }) {
@@ -337,11 +350,13 @@ function Parts({ parts }: { parts: readonly string[] }) {
 /**
  * La espera de un tramo y su dato: «~4 min» con «pasa cada ~8 min»; con
  * horario, «9 min» con «el tren de las 08:35»; en vivo, la micro anunciada.
- * Sin medir, `main` es null. De dónde sale cada una lo dice «Sobre estos datos».
+ * Sin medir, `main` es null; si no se sabe porque la línea no pasa ahora,
+ * `stalledMin` dice cuánto lleva sin pasar. De dónde sale cada una lo dice
+ * «Sobre estos datos».
  */
-function waitText(leg: JourneyLeg): { main: string | null; note: string | null; live?: LiveWait } {
+function waitText(leg: JourneyLeg): { main: string | null; note: string | null; live?: LiveWait; stalledMin?: number } {
   const { time } = leg;
-  if (time.waitS == null) return { main: null, note: null };
+  if (time.waitS == null) return time.stalledMin != null ? { main: null, note: null, stalledMin: time.stalledMin } : { main: null, note: null };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
   if (time.live) {
     const error = Math.max(1, Math.round(time.live.typicalErrorMin));
@@ -397,6 +412,11 @@ function todayText(leg: LegTime): string | null {
   if (delta == null || Math.abs(delta) < 120) return null;
   const minutes = Math.round(Math.abs(delta) / 60);
   return delta > 0 ? `hoy ~${minutes} min más por el taco` : `hoy ~${minutes} min menos que lo usual`;
+}
+
+/** «Taco fuera de lo común en Gran Bretaña, de Edyce a Bb» o «2 tacos fuera de lo común: Gran Bretaña y Camino a Penco». */
+function legTacosText(tacos: readonly Taco[]): string {
+  return tacos.length === 1 ? `${tacosTitle(1)} ${tacoWhere(tacos[0], gtfsStopName)}` : `${tacosTitle(tacos.length)}: ${tacosLead(tacos, gtfsStopName)}`;
 }
 
 /** «34–45 min»: lo que tarda la micro o el tren, de un día normal a uno lento. */
@@ -789,13 +809,24 @@ function JourneyPass({
   const firstTime = first.measured ? first.time : null;
   // Con horario, la espera ya dice qué salida se alcanza (la próxima desde ahora puede irse antes de llegar
   // al paradero); con la espera medida, el intervalo del programa (o la próxima de una sola de las juntas) diría otra cosa.
-  // Con otra hora, la próxima pasada desde ahora no dice nada.
+  // Con otra hora, la próxima pasada desde ahora no dice nada. Tampoco el intervalo de siempre de una línea que no pasa ahora.
   const hideNext =
     mode !== 'now' ||
     firstTime?.live != null ||
     firstTime?.source === 'horario' ||
+    (first.time.stalledMin != null && next.programFrequency) ||
     (firstTime?.source === 'gps' && firstTime.waitS != null && (next.programFrequency || first.also.length > 0));
   const steps = useMemo(() => journeySteps(journey), [journey]);
+  // Con «Ahora», los tacos fuera de lo común que cruza cada micro (los detectores del recolector, src/lib/anomalies.ts).
+  const anomalies = useResolvedAnomalies(mode === 'now');
+  const legTacos = useMemo(
+    () =>
+      legs.map((leg) => {
+        const direction = leg.trip.route.directions?.find((d) => d.directionId === leg.trip.directionId);
+        return direction ? tacosOnLeg(anomalies.tacos, leg.trip.route.id, direction, leg.trip.board.id, leg.trip.alight.id) : [];
+      }),
+    [legs, anomalies],
+  );
   const walks = steps.some((step) => step.kind === 'walk');
   // Con otra hora, las puntas del paso a paso dicen cuándo se sale de A y cuándo se llega a B (de un día normal a uno lento).
   const ends =
@@ -814,6 +845,7 @@ function JourneyPass({
             streets={streets}
             next={hideNext ? null : next.label}
             ends={ends}
+            tacos={legTacos}
             onShowWalk={onShowWalk}
           />
         ))}
@@ -1077,6 +1109,7 @@ function JourneyStepItem({
   streets,
   next,
   ends,
+  tacos,
   onShowWalk,
 }: {
   journey: Journey;
@@ -1086,6 +1119,8 @@ function JourneyStepItem({
   next: string | null;
   /** A qué hora se sale de A y se llega a B; null con «Ahora» o sin minutos. */
   ends: { leave: string; arrive: string } | null;
+  /** Los tacos fuera de lo común que cruza la micro de cada tramo (con «Ahora»). */
+  tacos: readonly (readonly Taco[])[];
   /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
   onShowWalk: (index: number) => void;
 }) {
@@ -1160,10 +1195,19 @@ function JourneyStepItem({
       );
       break;
     case 'wait': {
-      const { main, note, live } = waitText(journey.legs[step.leg]);
+      const { main, note, live, stalledMin } = waitText(journey.legs[step.leg]);
       content = (
         <>
-          {row('Espera', main ?? <span className="text-muted-foreground">sin medir</span>)}
+          {row('Espera', main ?? <span className="text-muted-foreground">{stalledMin != null ? 'no se sabe' : 'sin medir'}</span>)}
+          {/* La línea no pasa ahora: su espera de siempre no vale. */}
+          {stalledMin != null && (
+            <span className="flex items-center gap-1 text-detalle font-medium text-stale" data-planner-no-pass={stalledMin}>
+              <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+              <span>
+                La {legCode(journey.legs[step.leg])} {noPassIn(stalledMin)}
+              </span>
+            </span>
+          )}
           {/* La micro anunciada que se alcanza: en verde y con el símbolo de en vivo, como en la fila. */}
           {live && (
             <span className="flex items-center gap-1 text-detalle font-medium text-live" data-planner-pass-live>
@@ -1200,6 +1244,13 @@ function JourneyStepItem({
           {detail(rideText(trip))}
           {source && detail(source)}
           {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
+          {/* Los tacos fuera de lo común por donde va: dónde, como en la ficha de avisos. */}
+          {tacos[step.leg].length > 0 && (
+            <span className="flex items-start gap-1 text-detalle font-medium text-stale" data-planner-taco={tacos[step.leg].length}>
+              <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span>{legTacosText(tacos[step.leg])}</span>
+            </span>
+          )}
           {others && detail(others)}
           {slower && detail(slower)}
         </>
