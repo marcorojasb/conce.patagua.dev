@@ -334,6 +334,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     expect(rios.getAttribute('data-gps-passing')).toBe('2');
     expect(rios.querySelector('h3')?.textContent).toBe('Pasan menos micros por estos 6 paraderosdesde las 08:35');
     expect(rios.textContent).toContain('8 de cada 10 micros se desvían.');
+    expect(rios.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('8');
     expect(strip(rios)).toContain(FROM);
     expect(strip(rios)).toContain(TO);
     expect(rios.textContent).not.toMatch(/No pasan/);
@@ -351,6 +352,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
       expect(section.querySelector('h3')?.textContent).toBe('No pasan por estos 6 paraderosdesde las 08:35');
       expect(strip(section)).toContain(FROM);
       expect(section.textContent).not.toContain('de cada 10');
+      expect(section.querySelector('[data-tenths-meter]')).toBeNull();
       cleanup();
     }
   });
@@ -381,6 +383,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     const notice = title.closest('[data-gps-detour]')!;
     expect(notice.getAttribute('data-gps-passing')).toBe('2');
     expect(notice.textContent).toContain('8 de cada 10 micros con GPS se desvían.');
+    expect(notice.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('8');
     expect(strip(notice)).toContain(FROM);
     cleanup();
     resetGpsDetours();
@@ -421,6 +424,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     expect(strip(notice)).toContain(FROM);
     expect(strip(notice)).toContain(TO);
     expect(notice.textContent).toContain('9 de cada 10 micros con GPS se desvían; otras 6 líneas hacen lo mismo.');
+    expect(notice.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('9');
     expect(notice.querySelector('[data-gps-new]')?.textContent).toBe('Puede no haber aviso oficial');
   });
 

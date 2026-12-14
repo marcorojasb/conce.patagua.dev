@@ -43,7 +43,7 @@
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, MapPinned, Store } from 'lucide-react';
-import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip } from '@/components/detour-parts';
+import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip, TenthsMeter } from '@/components/detour-parts';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
@@ -577,10 +577,10 @@ export { stopName };
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * El detalle de los desvíos que ve el GPS: por tramo, desde cuándo, por qué no
- * es novedad (si se sabe), el tramo dibujado, qué líneas y por qué paraderos
- * no pasan. Que puede no haber aviso oficial lo dice el resumen si todos son
- * nuevos y, si hay de los dos, la primera línea.
+ * El detalle de los desvíos que ve el GPS: por tramo, desde cuándo, por qué
+ * hay desvío en etiquetas (la feria, lo de siempre, se repite o, si es
+ * novedad, que puede no haber aviso oficial), el tramo dibujado, qué líneas y
+ * por qué paraderos no pasan.
  */
 export function GpsDetourDetails({
   sections,
@@ -625,7 +625,12 @@ export function GpsDetourDetails({
                 <GpsCauses className="mb-2" section={section} now={now} />
                 {/* La lista de paraderos va debajo: en el tramo, solo cuántos. */}
                 <DetourStrip className="mb-2" {...strip} countOnly partial={tenths != null} plural={plural || tenths != null} />
-                {tenths != null && <p className="mb-1.5">{leavingText(tenths)}.</p>}
+                {tenths != null && (
+                  <p className="mb-1.5 flex items-start gap-2">
+                    <TenthsMeter leaving={10 - tenths} />
+                    <span>{leavingText(tenths)}.</span>
+                  </p>
+                )}
               </>
             )}
             <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
@@ -710,9 +715,12 @@ export function RouteDetourNotice({
               </p>
               <GpsCauses className="mt-2" section={section} now={now} />
               <DetourStrip className="mt-2" {...strip} partial={tenths != null} plural={tenths != null} />
-              <p className="mt-2 text-muted-foreground">
-                {evidence}
-                {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}.
+              <p className="mt-2 flex items-start gap-2 text-muted-foreground">
+                {tenths != null && <TenthsMeter leaving={10 - tenths} />}
+                <span>
+                  {evidence}
+                  {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}.
+                </span>
               </p>
               <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
@@ -893,8 +901,9 @@ export function StopDetourNotice({
                 partial={tenths != null}
                 plural={plural || tenths != null}
               />
-              <p className="mt-2 text-muted-foreground">
-                {evidence}
+              <p className="mt-2 flex items-start gap-2 text-muted-foreground">
+                {tenths != null && <TenthsMeter leaving={10 - tenths} />}
+                <span>{evidence}</span>
               </p>
               <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
             </Notice>

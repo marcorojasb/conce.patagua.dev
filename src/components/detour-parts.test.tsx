@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CauseChip, DetourStrip, NoNoticeChip } from '@/components/detour-parts';
+import { CauseChip, DetourStrip, NoNoticeChip, TenthsMeter } from '@/components/detour-parts';
 
 afterEach(cleanup);
 
@@ -29,17 +29,17 @@ describe('el tramo dibujado de un desvío', () => {
 
   it('el paradero de la ficha va con su nombre aunque los demás vayan contados', () => {
     render(<DetourStrip from="Inicio" to="Fin" skipped={STOPS} here="C" plural />);
-    expect(shown()).toEqual(['Inicio', '2 paraderos', 'C · aquí', '3 paraderos', 'Fin']);
+    expect(shown()).toEqual(['Inicio', '2 paraderos', 'C aquí', '3 paraderos', 'Fin']);
     expect(spoken()[2]).toBe('No pasan por C, aquí');
     cleanup();
     render(<DetourStrip from="Inicio" to="Fin" skipped={STOPS} here="A" plural />);
-    expect(shown()).toEqual(['Inicio', 'A · aquí', '5 paraderos', 'Fin']);
+    expect(shown()).toEqual(['Inicio', 'A aquí', '5 paraderos', 'Fin']);
     cleanup();
     render(<DetourStrip from="Inicio" to="Fin" skipped={STOPS} here="F" plural />);
-    expect(shown()).toEqual(['Inicio', '5 paraderos', 'F · aquí', 'Fin']);
+    expect(shown()).toEqual(['Inicio', '5 paraderos', 'F aquí', 'Fin']);
     cleanup();
     render(<DetourStrip from="Inicio" to="Fin" skipped={STOPS.slice(0, 2)} here="B" plural />);
-    expect(shown()).toEqual(['Inicio', 'A', 'B · aquí', 'Fin']);
+    expect(shown()).toEqual(['Inicio', 'A', 'B aquí', 'Fin']);
   });
 
   it('sin una punta conocida, empieza o termina en los saltados; sin nada, no se dibuja', () => {
@@ -64,5 +64,14 @@ describe('las etiquetas de un desvío', () => {
   it('si no se sabe por qué, dice que puede no haber aviso oficial', () => {
     render(<NoNoticeChip data-gps-new />);
     expect(document.querySelector('[data-gps-new]')?.textContent).toBe('Puede no haber aviso oficial');
+  });
+
+  it('cuántas de cada 10 se desvían, en diez marcas que no se leen (la cifra va escrita al lado)', () => {
+    render(<TenthsMeter leaving={8} />);
+    const meter = document.querySelector('[data-tenths-meter]')!;
+    expect(meter.getAttribute('aria-hidden')).toBe('true');
+    expect(meter.children).toHaveLength(10);
+    expect([...meter.children].filter((mark) => mark.classList.contains('bg-stale'))).toHaveLength(8);
+    expect(meter.textContent).toBe('');
   });
 });

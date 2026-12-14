@@ -6,7 +6,7 @@
 // de desvíos del recolector del 9 al 14 de diciembre de 2026, repasadas con
 // la regla del visor (src/lib/ferias.ts).
 
-import { DetourStrip, FeriaChip } from '@/components/detour-parts';
+import { DetourStrip, FeriaChip, TenthsMeter } from '@/components/detour-parts';
 import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import {
   FERIA_AFTER_MIN,
@@ -260,7 +260,10 @@ function FeriaExample() {
       </p>
       <FeriaChip feria={feria} />
       <DetourStrip from="Grecia esq. Atenas Sur" to="Grecia esq. Atenas Norte" skipped={Array.from({ length: 12 }, () => '')} countOnly partial plural />
-      <p className="text-[12px]">9 de cada 10 micros se desvían.</p>
+      <p className="flex items-start gap-2 text-[12px]">
+        <TenthsMeter leaving={9} />
+        <span>9 de cada 10 micros se desvían.</span>
+      </p>
       <figcaption className="text-[12px] text-muted-foreground">
         La ficha de avisos el domingo 13 de diciembre de 2026, en La Reconquista.
       </figcaption>

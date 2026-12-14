@@ -174,6 +174,8 @@ export const DATA = {
   detourStrip: '[data-detour-strip]',
   /** Etiqueta del resumen de los desvíos del GPS en la ficha de avisos: «feria», «habitual», «repite» o «nuevo» en el valor. */
   gpsCause: '[data-gps-cause]',
+  /** Diez marcas junto a «N de cada 10 micros se desvían» (detour-parts.tsx): N en el valor, N marcas en ámbar. */
+  tenthsMeter: '[data-tenths-meter]',
   /** Taco fuera de lo común junto a una feria libre de hoy (anomaly-notice.tsx). */
   tacoFeria: '[data-taco-feria]',
   /** Pin de una feria libre de hoy en la capa «Ferias libres» (ferias-layer.tsx); la leyenda lleva el mismo. */

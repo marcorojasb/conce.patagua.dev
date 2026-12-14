@@ -12,7 +12,7 @@
 // micros dejan y retoman el recorrido, discos ámbar, y entre ellos, sobre una
 // raya gris cortada, los paraderos por donde no pasan (hasta 3 con su nombre;
 // más, cuántos, salvo el de la ficha del paradero, que va siempre con su
-// nombre). Un lector de pantalla oye cada fila con lo que es.
+// nombre y la etiqueta «aquí»). Un lector de pantalla oye cada fila con lo que es.
 
 import type { ReactNode } from 'react';
 import { AlertTriangle, History, Store } from 'lucide-react';
@@ -102,6 +102,21 @@ export function NoNoticeChip({ className, ...data }: { className?: string } & Da
   return <CauseChip {...data} tone="stale" icon={<AlertTriangle aria-hidden />} label="Puede no haber aviso oficial" details={[]} className={className} />;
 }
 
+/**
+ * Cuántas de cada 10 micros se desvían, en diez marcas: en ámbar las que se
+ * desvían, en gris las que siguen pasando. Va junto a la cifra escrita, que es
+ * la que oye un lector de pantalla.
+ */
+export function TenthsMeter({ leaving, className }: { leaving: number; className?: string }) {
+  return (
+    <span aria-hidden className={cn('mt-[3px] inline-flex shrink-0 gap-px', className)} data-tenths-meter={leaving}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className={cn('h-2.5 w-1 rounded-[1px]', i < leaving ? 'bg-stale' : 'bg-muted-foreground/30')} />
+      ))}
+    </span>
+  );
+}
+
 /** Hasta cuántos paraderos saltados van con su nombre; más, solo cuántos. */
 export const STRIP_NAMED_STOPS = 3;
 
@@ -115,8 +130,9 @@ type StripRow = { kind: 'end' | 'skipped'; label: string; spoken: string; here?:
  * el recorrido (null si no se sabe); `skipped`, los nombres de los paraderos
  * por donde no pasan, en orden; con `countOnly`, solo cuántos (la ficha de
  * avisos los lista debajo). `here`: el paradero de la ficha, si es uno de
- * ellos: va con su nombre aunque los demás vayan contados («2 paraderos ·
- * aquí · un paradero»). `partial`: de esas micros, algunas siguen pasando.
+ * ellos: va con su nombre y «aquí» aunque los demás vayan contados (filas
+ * «2 paraderos», «<nombre> aquí», «un paradero»). `partial`: de esas micros,
+ * algunas siguen pasando.
  */
 export function DetourStrip({
   from,
@@ -174,7 +190,13 @@ export function DetourStrip({
             <span className="sr-only">{row.spoken}</span>
             <span aria-hidden className={cn(row.kind === 'end' || row.here ? 'text-foreground' : 'text-muted-foreground', row.here && 'font-medium')}>
               {row.label}
-              {row.here && <span className="font-normal text-muted-foreground"> · aquí</span>}
+              {/* Una etiqueta y no « · aquí»: al partir el nombre en dos renglones, el «·» quedaba colgando. */}
+              {row.here && (
+                <>
+                  {' '}
+                  <span className="inline-block rounded-sm bg-foreground/10 px-1 text-nota font-medium leading-4 text-foreground">aquí</span>
+                </>
+              )}
             </span>
           </li>
         );

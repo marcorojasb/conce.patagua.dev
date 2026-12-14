@@ -2573,6 +2573,8 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
       'the partial section',
     );
     await surfaceWith(page, /8 de cada 10 micros se desvían\./, 'partial section with how many of every 10 leave');
+    // Junto a la cifra, diez marcas: 8 en ámbar.
+    await visible(gps.locator(`[data-gps-detour="active"][data-gps-passing="2"] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the partial section');
     if (/No pasan por estos 6 paraderos/.test(await gps.innerText())) fail('The notices sheet still says no micro goes by a partial detour.');
     await surfaceWith(page, /Volvieron a pasar por este paradero\s+a las \d\d:\d\d/, 'section that ended, with when they came back');
     // Se dibuja como cualquier otro: la mayoría igual no pasa.
@@ -2580,6 +2582,7 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
     await goto(page, '/?stop=gtfs-stop-49349');
     await surfaceWith(page, /Pasan menos micros por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a partial GPS detour');
     await surfaceWith(page, /8 de cada 10 micros con GPS se desvían\./, 'stop with how many of every 10 leave');
+    await visible(page.locator(`[data-stop-detour] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the stop sheet');
     // La lista del paradero dice lo mismo que el aviso: pasan menos, no que no pasan.
     await surfaceWith(page, /7 líneas desviadas hoy según el GPS: pasan menos por aquí\./, 'stop list heading for a partial detour');
     await visible(page.locator('[data-detoured="fewer"]').filter({ hasText: 'pasa menos hoy' }).first(), 'stop list row of a line that passes less');
