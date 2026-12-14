@@ -74,7 +74,7 @@ function kindLabel(route: Route): string {
 /** La fila de un recorrido, con el símbolo de acceso universal si sus micros lo tienen de forma recurrente. */
 function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
   const access = useRecurrentAccess(route.code);
-  return <LineLabel {...props} marks={access && <RouteAccessSymbol access={access} />} />;
+  return <LineLabel {...props} routeMarks={access && <RouteAccessSymbol access={access} />} />;
 }
 
 function RouteKind({ route }: { route: Route }) {

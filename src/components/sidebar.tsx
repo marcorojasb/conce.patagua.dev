@@ -620,7 +620,7 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           destination={routeOneWayDestination(route) ?? undefined}
           name={routeOneWayDestination(route) ? undefined : shortName(route)}
           livery={inLine ? [] : routeLiveryName(route)}
-          marks={access && <RouteAccessSymbol access={access} />}
+          routeMarks={access && <RouteAccessSymbol access={access} />}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
           detail={detail && <span className={cn('min-w-0 text-balance', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}

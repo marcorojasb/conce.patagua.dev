@@ -1,7 +1,7 @@
 // Recorridos con micros de acceso universal de forma recurrente (pedido de
 // quien administra el sitio, 14-12-2026): llevan el Símbolo Internacional de
-// Accesibilidad en la barra, la ficha del recorrido, la del paradero, el
-// buscador y el planificador.
+// Accesibilidad tras su nombre o destino en la barra, la ficha del recorrido,
+// «Más tarde» del paradero, el buscador y el planificador.
 //
 // No basta con que el GPS haya visto una vez una micro con el símbolo en un
 // recorrido: una que lo hizo un día (prestada de otro recorrido de la empresa,

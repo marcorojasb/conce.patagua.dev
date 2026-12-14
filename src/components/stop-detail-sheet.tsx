@@ -436,7 +436,7 @@ function RouteRow({
       name={direction ? undefined : routeRowText(route).name}
       ends={ends}
       livery={routeLiveryName(route)}
-      marks={access && <RouteAccessSymbol access={access} />}
+      routeMarks={access && <RouteAccessSymbol access={access} />}
       detail={
         note ? (
           <>

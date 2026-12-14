@@ -2152,7 +2152,8 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
     // Acceso universal de forma recurrente (src/lib/universal-access.ts): 8 de 8 días, con el símbolo en la cabecera y en Info.
     await surfaceWith(page, /Acceso universal\s+8 de 8 días\s+alguna andando el 100\s% del tiempo/, '22XE universal access days');
-    if ((await surface(page).first().locator('[data-route-access]').count()) !== 1) fail('22XE header has no universal access mark.');
+    // El símbolo tras el nombre, a la vista (no en un renglón oculto de la cabecera).
+    await visible(surface(page).first().locator('h2').first().getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }), '22XE title universal access mark');
     if ((await surface(page).first().locator('[data-route-access-days="recurrent"] [data-access-symbol]').count()) !== 1) {
       fail('22XE universal access days have no access symbol.');
     }
@@ -2163,7 +2164,7 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
       /Acceso universal\s+4 de 8 días\s+alguna andando el 43\s% del tiempo · ninguna los sábados ni los domingos y festivos/,
       '18PY universal access days',
     );
-    if (await surface(page).first().locator('[data-route-access], [data-route-access-days="recurrent"]').count()) {
+    if (await surface(page).first().locator('h2 [data-access-symbol], [data-route-access-days="recurrent"]').count()) {
       fail('18PY shows the universal access mark without having it most days.');
     }
     // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.

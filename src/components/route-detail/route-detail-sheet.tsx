@@ -4,8 +4,7 @@ import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
-import { AccessSymbol, ACCESS_SYMBOL_NAME } from '@/components/access-symbol';
-import { useRecurrentAccess } from '@/components/route-access-mark';
+import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
@@ -35,7 +34,6 @@ import {
   routeShortName,
 } from '@/lib/route-labels';
 import { routeReportMailto } from '@/lib/contact';
-import { recurrentAccessLabel } from '@/lib/universal-access';
 import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
@@ -113,6 +111,8 @@ export function RouteDetailSheet({
     <FloatingInfoPanel
       chrome={chrome}
       title={capitalize(routeShortName(route))}
+      // Como en las filas: el símbolo tras el nombre del recorrido, si cumple la regla.
+      titleMarks={access && <RouteAccessSymbol access={access} className="size-4" />}
       // Sin empresa que decir ni filtro que la oculte, no hay renglón: la ficha sube.
       description={
         operator || membership.hiddenByFilter ? (
@@ -137,15 +137,6 @@ export function RouteDetailSheet({
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Pictogram kind={mode} />
               {modeLabel}
-            </span>
-          )}
-          {/* Si no cabe junto al medio, baja con él a la línea oculta: lo dice igual la fila «Acceso universal» de Info. */}
-          {access && (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={recurrentAccessLabel(access)} data-route-access>
-              <span aria-hidden className="contents">
-                <AccessSymbol className="size-3.5" />
-              </span>
-              {ACCESS_SYMBOL_NAME}
             </span>
           )}
         </div>

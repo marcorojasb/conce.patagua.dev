@@ -651,7 +651,7 @@ function JourneyRow({
             color={route.color}
             destination={trip.destination}
             livery={routeLiveryName(route)}
-            marks={access && <RouteAccessSymbol access={access} />}
+            routeMarks={access && <RouteAccessSymbol access={access} />}
             detail={others}
             trailing={
               <>
