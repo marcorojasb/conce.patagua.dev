@@ -45,6 +45,28 @@ export function isPlainClick(event: MouseEvent<HTMLElement>): boolean {
 }
 
 /**
+ * Enlace al visor (la flecha de la cabecera, «Visor» al pie del índice). Si
+ * se llegó desde el visor (misma web, fuera de /wiki), vuelve a esa misma
+ * entrada del historial, con la ficha que estaba abierta, aunque se hayan
+ * leído otros artículos entremedio; si no (enlace directo al wiki), es un
+ * enlace normal al visor.
+ */
+export function backToVisor(event: MouseEvent<HTMLAnchorElement>): void {
+  if (!isPlainClick(event)) return;
+  let referrer: URL;
+  try {
+    referrer = new URL(document.referrer);
+  } catch {
+    return;
+  }
+  if (referrer.origin !== window.location.origin || referrer.pathname.startsWith('/wiki')) return;
+  const steps = wikiDepth() + 1;
+  if (window.history.length <= steps) return;
+  event.preventDefault();
+  window.history.go(-steps);
+}
+
+/**
  * Enlace del wiki: el clic simple cambia de artículo sin recargar, para que
  * `wikiDepth` siga en el historial y la flecha vuelva al visor.
  */

@@ -3663,12 +3663,14 @@ step('N12b un <MapLink> del wiki: Atrás vuelve al artículo en un paso', () =>
   }),
 );
 
-// Bajo md el índice lateral del wiki no se ve: «Índice» en la cabecera lo abre
-// en una hoja. Las tablas se desplazan de lado en vez de aplastarse, los pares
-// clave-valor van apilados y cada <MapLink> mide 40 px para el dedo.
+// Bajo lg el índice del wiki no va acoplado: el botón del índice en la
+// cabecera lo abre en un panel que entra desde la izquierda, con el buscador
+// fijo arriba y la categoría del artículo abierta. Las tablas se desplazan de
+// lado en vez de aplastarse, los pares clave-valor van apilados y cada
+// <MapLink> mide 40 px para el dedo.
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
 
-step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la ficha ni la línea y título', () =>
+step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se desplaza, pares apilados, enlaces de 40 px que no agrandan la ficha ni la línea y título', () =>
   withSession({ mobile: true, viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki`, { waitUntil: 'load' });
     await waitForTitle(page, (t) => t === WIKI_TITLE, 'Expected the wiki home title');
@@ -3676,7 +3678,7 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
     await waitForTitle(page, (t) => t === `Biotrén · ${WIKI_TITLE}`, 'Expected the article in the title');
 
-    // La marca entera junto a «Índice», también en un plegable de 280 px.
+    // La marca entera junto al botón del índice, también en un plegable de 280 px.
     const brand = page.getByRole('banner').getByText('Wiki', { exact: true });
     for (const width of [280, 360, 390]) {
       await page.setViewportSize({ width, height: 664 });
@@ -3688,17 +3690,29 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
       if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
     }
 
-    const button = page.getByRole('banner').getByRole('button', { name: 'Índice', exact: true });
+    const button = page.getByRole('banner').getByRole('button', { name: UI.wikiIndex, exact: true });
     const sheet = page.getByRole('dialog', { name: UI.wikiIndex });
     const nav = sheet.getByRole('navigation', { name: UI.wikiIndex });
     const length = await page.evaluate(() => history.length);
     await button.click();
-    await visible(nav, 'wiki index in a sheet');
-    const links = await nav.getByRole('link').count();
-    if (links < 19) fail(`The wiki index lists ${links} links (expected at least 19).`);
+    await visible(nav, 'wiki index in a panel');
+    // Abre con el foco en la «×» (el buscador sacaría el teclado), con el buscador a la vista, todas las
+    // categorías y solo la del artículo abierta, con el artículo marcado.
+    if (!(await sheet.getByRole('button', { name: UI.wikiIndexClose }).evaluate((el) => el === document.activeElement))) {
+      fail('The wiki index panel did not open with the focus on its close button.');
+    }
+    await visible(sheet.getByRole('searchbox', { name: UI.wikiSearch }), 'wiki search at the top of the index panel');
+    const groups = await nav.locator('button[aria-expanded]').evaluateAll((els) =>
+      els.map((el) => `${el.textContent?.replace(/\d+ artículos$/, '').trim()}:${el.getAttribute('aria-expanded')}`),
+    );
+    const open = groups.filter((g) => g.endsWith(':true'));
+    if (groups.length < 6 || open.length !== 1 || !open[0].startsWith('Micros, tren y colectivos')) {
+      fail(`The wiki index should list every category with only the article's open: ${groups.join(' | ')}`);
+    }
+    await visible(nav.locator('a[aria-current="page"]', { hasText: 'Biotrén' }), 'current article marked in the wiki index');
     await page.keyboard.press('Escape');
-    await gone(sheet, 'index sheet after Escape');
-    if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to «Índice».');
+    await gone(sheet, 'index panel after Escape');
+    if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to the index button.');
     if ((await page.evaluate(() => history.length)) !== length) fail('Opening and closing the index touched the history.');
 
     const table = await page.evaluate(() => {
@@ -3783,26 +3797,50 @@ step('W1 wiki en el teléfono: marca entera, índice en una hoja, tabla que se d
       fail(`Price cells should be in the sans font: ${[...new Set(prices)].join(' | ') || 'none found'}`);
     }
 
-    // Elegir un artículo la cierra y cambia el título.
+    // Elegir un artículo de otra categoría (se abre su grupo) lo cierra y cambia el título.
     await button.click();
+    const rules = nav.getByRole('button', { name: /^Reglas, contratos y pago/ });
+    await rules.click();
+    if ((await rules.getAttribute('aria-expanded')) !== 'true') fail('«Reglas, contratos y pago» did not open in the wiki index.');
     await nav.getByRole('link', { name: /^BusPay/ }).click();
     await waitForUrl(page, (u) => u.pathname === '/wiki/buspay', 'Expected /wiki/buspay after picking it in the index');
-    await gone(sheet, 'index sheet after picking an article');
+    await gone(sheet, 'index panel after picking an article');
     await waitForTitle(page, (t) => /^BusPay/.test(t) && t.endsWith(` · ${WIKI_TITLE}`), 'Expected BusPay in the title');
 
-    // Atrás (el gesto de Android) con la hoja abierta: vuelve al artículo anterior y la hoja se cierra.
+    // Buscar en el panel: Enter abre el primer resultado y lo cierra.
     await button.click();
-    await visible(nav, 'wiki index in a sheet, again');
+    await sheet.getByRole('searchbox', { name: UI.wikiSearch }).fill('lirquen');
+    await visible(sheet.getByRole('link', { name: /^Biotrén · extensiones/ }), 'search result in the index panel');
+    await sheet.getByRole('searchbox', { name: UI.wikiSearch }).press('Enter');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren-extensiones-proyectos', 'Expected Enter to open the first result');
+    await gone(sheet, 'index panel after opening a search result');
+
+    // Atrás (el gesto de Android) con el panel abierto: vuelve al artículo anterior y el panel se cierra.
+    await button.click();
+    await visible(nav, 'wiki index in a panel, again');
     await page.goBack();
-    await waitForUrl(page, (u) => u.pathname === '/wiki/biotren', 'Expected Back to return to /wiki/biotren');
-    await gone(sheet, 'index sheet after Back');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/buspay', 'Expected Back to return to /wiki/buspay');
+    await gone(sheet, 'index panel after Back');
+
+    // La lupa de la cabecera abre el panel con el foco en el buscador; Escape con el campo vacío lo
+    // cierra y el foco vuelve a la lupa.
+    const searchButton = page.getByRole('banner').getByRole('button', { name: UI.wikiSearch });
+    await searchButton.click();
+    await visible(nav, 'wiki index panel from the header search button');
+    if (!(await sheet.getByRole('searchbox', { name: UI.wikiSearch }).evaluate((el) => el === document.activeElement))) {
+      fail('The header search button did not open the index panel with the focus on its search.');
+    }
+    await page.keyboard.press('Escape');
+    await gone(sheet, 'index panel after Escape from its search');
+    if (!(await searchButton.evaluate((el) => el === document.activeElement))) fail('Closing the panel did not return the focus to the search button.');
   }),
 );
 
 // Escritorio: el artículo como en un wiki. Tabla de contenidos a la derecha
 // que lleva a su sección sin sumar historial, «Véase también» y migas que
-// cambian de página sin recargar, fuentes citadas al pie y el buscador del
-// índice, que abre el primer resultado con Enter.
+// cambian de página sin recargar, fuentes citadas al pie y el índice acoplado,
+// con el artículo marcado, su buscador (Enter abre el primer resultado) y el
+// botón de la cabecera que lo oculta (Ctrl K lo vuelve a mostrar).
 step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, sin ella, la del 8 dic 2026', async () => {
   await withSession({ viewport: { width: 1440, height: 900 }, fleet: 'fixtures' }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
@@ -3850,6 +3888,8 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
     await page.evaluate(() => Object.assign(window, { __sameDocument: true }));
     const viewport = page.locator('main [data-radix-scroll-area-viewport]').first();
+    const index = page.getByRole('navigation', { name: UI.wikiIndex });
+    await visible(index.locator('a[aria-current="page"]', { hasText: 'Biotrén' }), 'current article marked in the docked wiki index');
 
     const contents = page.getByRole('complementary', { name: 'En esta página' });
     await visible(contents, 'table of contents beside the article');
@@ -3881,6 +3921,7 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     await waitForTitle(page, (t) => t.startsWith('Biotrén · extensiones'), 'Expected the related article in the title');
     if ((await viewport.evaluate((el) => el.scrollTop)) > 0) fail('The related article did not open at the top.');
     if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a related article reloaded the page.');
+    await visible(index.locator('a[aria-current="page"]', { hasText: 'Extensiones del Biotrén' }), 'related article marked in the wiki index');
 
     await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
     await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
@@ -3896,7 +3937,7 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     if (!(planBox.left > featuredBox.right && planBox.top < featuredBox.bottom)) fail('The plan is not beside the featured article at 1440 px.');
     await visible(page.locator('#articulo-destacado').getByRole('link', { name: 'Leer el artículo' }), 'featured article');
     if ((await page.locator('#sabias-que li').count()) !== 5) fail('Expected five «¿Sabías que…?» on the home page.');
-    await page.getByRole('navigation', { name: 'Índice del wiki' }).getByRole('link', { name: 'Cambios recientes' }).click();
+    await index.getByRole('link', { name: 'Cambios recientes' }).click();
     await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#cambios-recientes', 'Expected «Cambios recientes» on the home page');
     await page.waitForFunction(() => {
       const top = document.getElementById('cambios-recientes')?.getBoundingClientRect().top ?? -1;
@@ -3904,12 +3945,32 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     }, undefined, { timeout: 5_000 }).catch(() => fail('«Cambios recientes» in the index did not scroll the home page to that box.'));
 
     // El del índice lateral (la portada tiene otro, más grande, después).
-    const search = page.getByRole('searchbox', { name: 'Buscar en el wiki' }).first();
+    const search = page.getByRole('searchbox', { name: UI.wikiSearch }).first();
+    // Lo que calza va marcado, con su tilde aunque se escriba sin ella.
+    await search.fill('tome');
+    await visible(page.locator('#indice-del-wiki mark', { hasText: 'Tomé' }), 'match marked in the search results');
     await search.fill('lirquen');
     await visible(page.getByRole('link', { name: /^Biotrén · extensiones/ }).first(), 'search result without accents');
+    // Las flechas pasan del campo al primer resultado y de vuelta.
+    await search.press('ArrowDown');
+    if (!(await page.evaluate(() => document.activeElement?.textContent?.startsWith('Biotrén · extensiones')))) {
+      fail('ArrowDown in the wiki search did not move to the first result.');
+    }
+    await page.keyboard.press('ArrowUp');
+    if (!(await search.evaluate((el) => el === document.activeElement))) fail('ArrowUp from the first result did not return to the wiki search.');
     await search.press('Enter');
     await waitForUrl(page, (u) => u.pathname === '/wiki/biotren-extensiones-proyectos', 'Expected Enter to open the first result');
     if (!(await page.evaluate(() => '__sameDocument' in window))) fail('The search reloaded the page.');
+
+    // El botón de la cabecera oculta el índice y lo vuelve a mostrar; Ctrl K lo muestra con el foco en el buscador.
+    const toggle = page.getByRole('banner').getByRole('button', { name: UI.wikiIndex, exact: true });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') fail('The docked wiki index button should start expanded.');
+    await toggle.click();
+    await gone(index, 'docked wiki index after hiding it');
+    if ((await toggle.getAttribute('aria-expanded')) !== 'false') fail('The docked wiki index button does not say it is hidden.');
+    await page.keyboard.press('Control+K');
+    await visible(index, 'docked wiki index after Ctrl K');
+    if (!(await search.evaluate((el) => el === document.activeElement))) fail('Ctrl K did not bring the focus to the wiki search.');
   }),
 );
 

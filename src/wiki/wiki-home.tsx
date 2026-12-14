@@ -162,7 +162,7 @@ function Welcome({ lastUpdate }: { lastUpdate: string }) {
         {ARTICLES.length} artículos en {categories} categorías · el último cambio, el{' '}
         <span className="whitespace-nowrap">{readableDate(lastUpdate)}</span>
       </p>
-      <WikiSearch large className="mt-4 max-w-[760px]" onSelect={(slug) => navigateTo(slug)} />
+      <WikiSearch className="mt-4 max-w-[760px]" onSelect={(slug) => navigateTo(slug)} />
     </header>
   );
 }
