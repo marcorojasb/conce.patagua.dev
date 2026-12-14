@@ -7,6 +7,9 @@
 // no las puntas ni la calle: esos se dibujan del primer al último paradero por
 // donde no pasan. Puro: entran los desvíos, las líneas y qué se está mirando.
 //
+// Un desvío del GPS junto a una feria libre de hoy (GpsDetourSection.feria)
+// dibuja también la feria: el tramo de calle que ocupa o, sin tramo, su punto.
+//
 // Qué se mira decide qué se dibuja: con la ficha de avisos abierta, todos los
 // desvíos que siguen; con la de una línea, los de esa línea (y ese sentido, si
 // hay uno elegido); con la de un paradero, los de las líneas que se lo saltan.
@@ -54,6 +57,15 @@ export interface DetourToDraw {
   /** Por dónde van: solo los desvíos del GPS que el recolector pudo ajustar a las calles. */
   paths: readonly DetourStreet[];
   endedAt: number | null;
+  /** La feria libre de hoy por la que es el desvío, si la hay (solo los del GPS). */
+  feria?: { id: number; lat: number; lng: number; path: readonly (readonly [number, number])[] | null } | null;
+}
+
+/** Una feria libre junto a su desvío: el tramo de calle que ocupa (null si no se sabe) y su punto. */
+export interface DetourFeria {
+  id: number;
+  path: LatLngTuple[] | null;
+  point: LatLngTuple;
 }
 
 export interface DetourDrawing {
@@ -66,6 +78,8 @@ export interface DetourDrawing {
   stops: LatLngTuple[];
   /** El último paradero por donde pasan antes de dejar el recorrido y el primero al volver. */
   ends: LatLngTuple[];
+  /** La feria libre de hoy por la que es, si la hay. */
+  feria: DetourFeria | null;
   /** Todos los puntos, para encuadrar el desvío. */
   bounds: LatLngTuple[];
 }
@@ -161,13 +175,27 @@ export function detourDrawings(detours: readonly DetourToDraw[], routes: readonl
     const ordered = [...stretches.values()].sort((a, b) => b.lines - a.lines || pathMeters(b.path) - pathMeters(a.path));
     const skipped = withoutOverlap(ordered.map((s) => s.path));
     const endPoints = [...ends].filter(([id]) => !stops.has(id)).map(([, p]) => p);
+    const feria: DetourFeria | null = detour.feria
+      ? {
+          id: detour.feria.id,
+          path: detour.feria.path && detour.feria.path.length > 1 ? detour.feria.path.map(([lat, lng]): LatLngTuple => [lat, lng]) : null,
+          point: [detour.feria.lat, detour.feria.lng],
+        }
+      : null;
     out.push({
       id: detour.id,
       skipped,
       streets,
       stops: [...stops.values()],
       ends: endPoints,
-      bounds: [...ordered.flatMap((s) => s.path), ...streets.flat(), ...stops.values(), ...endPoints],
+      feria,
+      bounds: [
+        ...ordered.flatMap((s) => s.path),
+        ...streets.flat(),
+        ...stops.values(),
+        ...endPoints,
+        ...(feria ? (feria.path ?? [feria.point]) : []),
+      ],
     });
   }
   return out;

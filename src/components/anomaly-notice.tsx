@@ -8,9 +8,12 @@
 // dibuja (src/components/map/anomaly-layer.tsx). Se nombra y se da el dato:
 // cómo se calcula va en «Sobre estos datos» (AnomalyAbout) y en Fuentes de
 // datos. La línea sin GPS no va aquí: la dice la nota de la ficha de la
-// línea (gps-alert-note.tsx) cuando la app también lo dice.
+// línea (gps-alert-note.tsx) cuando la app también lo dice. Un taco junto a
+// una feria libre de hoy (src/lib/ferias.ts) lo dice en cada nota: «Hoy hay
+// feria libre en …». Sigue siendo un taco y el chip lo cuenta.
 
-import { AlertTriangle } from 'lucide-react';
+import { useMemo } from 'react';
+import { AlertTriangle, Store } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
 import {
   capitalize,
@@ -26,9 +29,11 @@ import {
 } from '@/components/service-notice';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
+import type { Feria } from '@/data/ferias.generated';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { useClock } from '@/hooks/use-clock';
+import { useFerias } from '@/hooks/use-ferias';
 import { flyMapTo } from '@/hooks/use-view-state';
 import {
   FEW_DAYS_LABEL,
@@ -54,7 +59,8 @@ import {
   type TacoLine,
 } from '@/lib/anomalies';
 import type { DetourView } from '@/lib/detour-map';
-import { gpsSinceLabel } from '@/lib/gps-detours';
+import { feriasAt, feriaTodayText } from '@/lib/ferias';
+import { gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
 import { directionName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { formatDistance } from '@/realtime/live-arrivals';
@@ -102,6 +108,40 @@ function tacoTimeText(taco: Taco): string {
 }
 
 /** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */
+/**
+ * La feria libre de hoy junto a cada taco, por sus paraderos (cualquiera, en
+ * la calle o en un estacionamiento: las dos juntan autos y gente). Las ferias
+ * bajan solo si hay tacos.
+ */
+function useTacoFerias(tacos: readonly Taco[], now: number): ReadonlyMap<string, Feria> {
+  const ferias = useFerias(tacos.length > 0);
+  const minute = Math.floor(now / 60_000);
+  return useMemo(() => {
+    const out = new Map<string, Feria>();
+    if (ferias.length === 0) return out;
+    for (const taco of tacos) {
+      const points = taco.stopIds.flatMap((id) => {
+        const point = stopPoint(id);
+        return point ? [point] : [];
+      });
+      const [feria] = feriasAt(points, taco.since, minute * 60_000, ferias);
+      if (feria) out.set(taco.id, feria);
+    }
+    return out;
+  }, [tacos, ferias, minute]);
+}
+
+/** «Hoy hay feria libre en …», junto a un taco. */
+function TacoFeria({ feria, className }: { feria: Feria | undefined; className?: string }) {
+  if (!feria) return null;
+  return (
+    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-taco-feria={feria.id}>
+      <Store className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
+      <span>{feriaTodayText(feria)}</span>
+    </p>
+  );
+}
+
 export function anomalyRowCount(anomalies: ResolvedAnomalies): number {
   return (anomalies.tacos.length > 0 ? 1 : 0) + (noPassFor(anomalies.lines, ALL, ROUTES).length > 0 ? 1 : 0);
 }
@@ -135,6 +175,7 @@ export function AnomalyRows({
   onSelectRoute: SelectRoute;
 }) {
   const { tacos } = anomalies;
+  const ferias = useTacoFerias(tacos, now);
   const noPass = noPassFor(anomalies.lines, ALL, ROUTES);
   const first = tacos.length > 0 ? Math.min(...tacos.map((t) => t.since)) : 0;
   const codes = [...new Set(noPass.map((l) => l.code))];
@@ -168,6 +209,7 @@ export function AnomalyRows({
                   </h3>
                   <p className="mb-1.5">{tacoTimeText(taco)}</p>
                   {notes.length > 0 && <p className="mb-1.5 text-muted-foreground">{notes.join(' ')}</p>}
+                  <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
                   <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
                   <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
                 </section>
@@ -233,6 +275,7 @@ export function RouteAnomalyNote({
 }) {
   const now = useClock(CLOCK_MS);
   const { tacos, noPass } = useRouteAnomalies(route);
+  const ferias = useTacoFerias(tacos, now);
   if (tacos.length === 0 && noPass.length === 0) return null;
   const twoWay = (route.directions?.length ?? 0) > 1;
   // Cada taco va en el sentido de esta línea que lo cruza (el que dibuja el mapa, si es uno de ellos).
@@ -265,6 +308,7 @@ export function RouteAnomalyNote({
                 </strong>
               </p>
               <p className="mt-1 text-muted-foreground">{tacoDetail(taco, now)}</p>
+              <TacoFeria className="mt-1" feria={ferias.get(taco.id)} />
               <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
             </Notice>
           );
@@ -283,6 +327,7 @@ export function RouteAnomalyNote({
                 <li key={taco.id} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
                   <p className="font-medium">{tacoHeading(taco)}</p>
                   <p className="text-muted-foreground">{allFew ? tacoDetail({ ...taco, days: null }, now) : tacoDetail(taco, now)}</p>
+                  <TacoFeria feria={ferias.get(taco.id)} />
                   <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
                 </li>
               ))}
@@ -308,6 +353,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
   const anomalies = useResolvedAnomalies();
   const view: DetourView = { kind: 'stop', stopId };
   const tacos = tacosFor(anomalies.tacos, view);
+  const ferias = useTacoFerias(tacos, now);
   const noPass = noPassFor(anomalies.lines, view, ROUTES);
   if (tacos.length === 0 && noPass.length === 0) return null;
   /** Los sentidos del taco que paran aquí. */
@@ -332,6 +378,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
               <strong className="font-semibold">Taco fuera de lo común {tacoWhere(taco)}.</strong>
             </p>
             <p className="mb-1.5 text-muted-foreground">{tacoDetail(taco, now)}</p>
+            <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
             {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
           </Notice>

@@ -8,6 +8,12 @@ import { resetBypassedStops } from '@/realtime/bypassed-stops';
 import { bypassedStopsFixture } from '@/realtime/bypassed-stops.fixtures';
 import { parseGpsDetours, resetGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '@/realtime/gps-detours.fixtures';
+import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
+import type { Feria } from '@/data/ferias.generated';
+
+// Las ferias que ven las fichas: ninguna, salvo en las pruebas de ferias (así no cambian con el día en que corren).
+const ferias = vi.hoisted(() => ({ list: [] as Feria[] }));
+vi.mock('@/hooks/use-ferias', () => ({ useFerias: () => ferias.list, loadFerias: async () => ferias.list }));
 
 afterEach(cleanup);
 
@@ -83,6 +89,87 @@ describe('desvíos del GPS que a esta hora son lo de siempre', () => {
     render(<GpsDetourDetails sections={habitual(null)} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
     expect(document.querySelectorAll('[data-gps-habit]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-gps-repeats]')).toHaveLength(1);
+  });
+});
+
+describe('desvíos del GPS junto a una feria libre de hoy', () => {
+  // El domingo 13-12-2026 a las 11:00: cuatro de los cinco tramos están junto a la feria de ese día.
+  const SUNDAY = Date.parse(FERIA_SUNDAY);
+  const feriaSections = () => resolveGpsDetours(parseGpsDetours(gpsFeriaDetoursFixture())!, routes.ROUTES, SUNDAY, [], FERIAS_FIXTURE);
+
+  afterEach(() => {
+    ferias.list = [];
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    resetGpsDetours();
+  });
+
+  it('el resumen de la ficha de avisos dice que son por ferias de hoy', () => {
+    const all = feriaSections();
+    const withFeria = all.filter((s) => s.feria);
+    const penco = all.find((s) => !s.feria)!;
+    expect(gpsSummary(all, SUNDAY)).toEqual({
+      lead: `Micros de ${codes(all)} líneas dejan su recorrido en 5 lugares.`,
+      detail: '4 son por ferias libres de hoy. Puede no haber aviso oficial.',
+    });
+    expect(gpsSummary([withFeria[0]], SUNDAY).detail).toBe('Hoy hay feria libre en Reconquista, Grecia y Suecia, 09:30–16:30.');
+    const costa = withFeria.filter((s) => s.feria!.id === 961);
+    expect(gpsSummary(costa, SUNDAY).detail).toBe('Los 2 son por la feria libre de hoy en Av. Central, de Las Torres a Lautaro, 07:00–16:00.');
+    expect(gpsSummary(withFeria, SUNDAY).detail).toBe('Los 4 son por ferias libres de hoy.');
+    // Con otro que se repite: los dos motivos, cada uno con su cuenta.
+    const repeating = { ...penco, id: 'otro', repeats: [SUNDAY - 7 * 1440 * 60_000] };
+    expect(gpsSummary([...withFeria, repeating], SUNDAY).detail).toBe('4 son por ferias libres de hoy y uno se repite otros días a esta hora.');
+    expect(gpsSummary([withFeria[0], repeating, penco], SUNDAY).detail).toBe(
+      'Uno es por una feria libre de hoy y uno se repite otros días a esta hora. Puede no haber aviso oficial.',
+    );
+  });
+
+  it('el detalle de cada tramo dice la feria, y lo de otros días si lo hay', () => {
+    const all = feriaSections();
+    const [penco, hualpen] = all;
+    render(
+      <GpsDetourDetails
+        sections={[penco, { ...hualpen, habit: { dayType: 2, hours: [7, 17], weekday: 6 } }, ...all.slice(2)]}
+        now={SUNDAY}
+        onSelectRoute={() => {}}
+        onSelectStop={() => {}}
+      />,
+    );
+    const notes = [...document.querySelectorAll('[data-gps-feria]')];
+    expect(notes.map((n) => n.getAttribute('data-gps-feria'))).toEqual(['985', '948', '961', '961']);
+    expect(notes[0].textContent).toBe('Hoy hay feria libre en Reconquista, Grecia y Suecia, 09:30–16:30.');
+    expect(notes[1].textContent).toBe('Hoy hay feria libre en Los Andes y Escocia, 09:00–16:00.');
+    // La de Hualpén además es lo de siempre los domingos.
+    expect(notes[0].closest('[data-gps-detour]')?.querySelector('[data-gps-habit]')?.textContent).toBe(
+      'Lo de siempre: los domingos de 07:00 a 17:00, pasan menos micros por ahí.',
+    );
+    // La 30N en Penco no tiene feria.
+    expect(document.querySelector('[data-gps-detour]')?.querySelector('[data-gps-feria]')).toBeNull();
+  });
+
+  it('las fichas del paradero y de la línea dicen la feria y no que puede no haber aviso oficial', async () => {
+    ferias.list = FERIAS_FIXTURE;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SUNDAY);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const body = url === '/api/detours' ? gpsFeriaDetoursFixture() : { network: 'fixture', generatedAt: null, days: [], lines: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    const stopId = 'gtfs-stop-91066';
+    render(<StopDetourNotice stopId={stopId} routes={routes.ROUTES.filter((r) => r.directions?.some((d) => d.stops.some((x) => x.id === stopId)))} onSelectRoute={() => {}} />);
+    const note = await screen.findByText('Hoy hay feria libre en Av. Central, de Las Torres a Lautaro, 07:00–16:00.');
+    const block = note.closest('[data-gps-detour]')!;
+    expect(block.textContent).toContain('El GPS ve que estas líneas no pasan por aquí desde las 08:35.');
+    expect(block.textContent).not.toContain('Puede no haber aviso oficial');
+    cleanup();
+    const route = routes.ROUTES.find((r) => r.code === '30NC')!;
+    render(<RouteDetourNotice route={route} />);
+    const penco = (await screen.findByText(/el GPS ve que/)).closest('[data-gps-detour]')!;
+    expect(penco.textContent).toContain('Puede no haber aviso oficial.');
+    expect(penco.querySelector('[data-gps-feria]')).toBeNull();
   });
 });
 

@@ -300,6 +300,9 @@ describe('worker/velocidad', () => {
       { dayType: 0, hours: [7, 9] },
       { dayType: 2, hours: null },
       { dayType: 1, hours: [20, 24], extra: 'no pasa' },
+      { dayType: 2, hours: [7, 17], weekday: 6 },
+      { dayType: 0, hours: [7, 9], weekday: 7 },
+      { dayType: 0, hours: [7, 9], weekday: 1.5 },
       { dayType: 3, hours: [7, 9] },
       { dayType: 0, hours: [9, 7] },
       { dayType: 0, hours: [7.5, 9] },
@@ -313,7 +316,7 @@ describe('worker/velocidad', () => {
       v: 2,
       network: NETWORK,
       generatedAt: '2026-12-15T10:30:00.000Z',
-      sections: habits.map((habit, i) => ({ ...base, id: `3954${i % 10}@2026-12-15T10:06:00.000Z`, habit })),
+      sections: habits.map((habit, i) => ({ ...base, id: `${39540 + i}@2026-12-15T10:06:00.000Z`, habit })),
       detours: [],
     };
     const body = readDetours(raw, now)!;
@@ -321,7 +324,10 @@ describe('worker/velocidad', () => {
       { dayType: 0, hours: [7, 9] },
       { dayType: 2, hours: null },
       { dayType: 1, hours: [20, 24] },
-      ...Array.from({ length: habits.length - 3 }, () => null),
+      { dayType: 2, hours: [7, 17], weekday: 6 },
+      { dayType: 0, hours: [7, 9] },
+      { dayType: 0, hours: [7, 9] },
+      ...Array.from({ length: habits.length - 6 }, () => null),
     ]);
   });
 

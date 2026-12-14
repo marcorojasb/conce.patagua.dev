@@ -18,6 +18,7 @@ import {
 } from '@/lib/gps-detours';
 import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, LIENTUR_STREET, withHabit } from '@/realtime/gps-detours.fixtures';
+import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -124,6 +125,9 @@ describe('desvíos que ve el GPS', () => {
     expect(gpsHabitLabel({ dayType: 1, hours: [20, 24] })).toBe('los sábados de 20:00 a 00:00');
     expect(gpsHabitLabel({ dayType: 2, hours: [10, 14] })).toBe('los domingos y festivos de 10:00 a 14:00');
     expect(gpsHabitLabel({ dayType: 0, hours: null })).toBe('');
+    // Lo de siempre solo ese día de la semana (una feria de los martes).
+    expect(gpsHabitLabel({ dayType: 0, hours: [7, 17], weekday: 1 })).toBe('los martes de 07:00 a 17:00');
+    expect(gpsHabitLabel({ dayType: 2, hours: [6, 18], weekday: 6 })).toBe('los domingos de 06:00 a 18:00');
   });
 
   it('dice en qué días se repite, desde hoy y en la hora de Chile', () => {
@@ -240,6 +244,51 @@ describe('desvíos que ve el GPS', () => {
     expect(gpsSinceLabel(Date.parse('2026-12-07T22:10:00-03:00'), VIRGEN)).toBe('desde ayer a las 22:10');
     expect(gpsAtLabel(Date.parse('2026-12-08T10:45:00-03:00'), VIRGEN)).toBe('a las 10:45');
     expect(gpsAtLabel(Date.parse('2026-12-07T23:50:00-03:00'), VIRGEN)).toBe('ayer a las 23:50');
+  });
+});
+
+describe('desvíos junto a una feria libre de hoy', () => {
+  const SUNDAY = Date.parse(FERIA_SUNDAY);
+  const resolve = (now = SUNDAY, ferias = FERIAS_FIXTURE, raw = gpsFeriaDetoursFixture()) => resolveGpsDetours(parseGpsDetours(raw)!, routes.ROUTES, now, [], ferias);
+  const feriaOf = (sections: ReturnType<typeof resolve>) => sections.map((s) => [s.stopIds[0], s.feria?.id ?? null]);
+
+  it('el domingo 13 a las 11:00, cuatro de los cinco tramos están junto a la feria de ese día: no son novedad', () => {
+    const sections = resolve();
+    expect(feriaOf(sections)).toEqual([
+      [stop('50017'), null],
+      [stop('49137'), 985],
+      [stop('91143'), 948],
+      [stop('35776'), 961],
+      [stop('91066'), 961],
+    ]);
+    // La 30N en Penco va primero: es la única novedad. La feria de Penco es de los sábados.
+    expect(sections.map((s) => gpsDetourRoutine(s))).toEqual([null, 'feria', 'feria', 'feria', 'feria']);
+    expect(sections.map(isNewGpsDetour)).toEqual([true, false, false, false, false]);
+  });
+
+  it('sin ferias, otro día o cuando la feria ya no está en la calle, son novedad', () => {
+    expect(resolve(SUNDAY, []).every((s) => s.feria === null && isNewGpsDetour(s))).toBe(true);
+    // A las 20:01 la de San Pedro de la Costa (07:00–16:00) ya se limpió; la de Hualpén 3 (09:30–16:30), hasta las 20:30.
+    const late = resolve(Date.parse('2026-12-13T20:01:00-03:00'));
+    expect(feriaOf(late).filter(([, id]) => id != null)).toEqual([[stop('49137'), 985]]);
+    // Los mismos tramos un día antes, el sábado: el de la 30N queda junto a la feria de Penco, que es de los sábados; los demás, de nada.
+    const raw = gpsFeriaDetoursFixture();
+    const dayBefore = (iso: string) => new Date(Date.parse(iso) - 1440 * MIN).toISOString();
+    for (const s of raw.sections) {
+      Object.assign(s, { since: dayBefore(s.since), detectedAt: dayBefore(s.detectedAt) });
+      for (const l of s.lines) Object.assign(l, { since: dayBefore(l.since), lastJump: dayBefore(l.lastJump) });
+    }
+    expect(feriaOf(resolve(SUNDAY - 1440 * MIN, FERIAS_FIXTURE, raw)).filter(([, id]) => id != null)).toEqual([[stop('50017'), 956]]);
+  });
+
+  it('un desvío que terminó sigue junto a su feria hasta que volvieron a pasar', () => {
+    const raw = gpsFeriaDetoursFixture();
+    const hualpen = raw.sections.find((s) => s.stops[0] === '49137')!;
+    Object.assign(hualpen, { endedAt: '2026-12-13T22:48:00.000Z', backAt: '2026-12-13T21:26:00.000Z' });
+    // Volvieron a pasar a las 18:26 y se supo a las 19:48: a las 20:40 la feria ya no está en la calle, pero sí lo estaba al volver.
+    const [ended] = resolve(Date.parse('2026-12-13T20:40:00-03:00'), FERIAS_FIXTURE, raw).filter((s) => s.endedAt != null);
+    expect(ended.feria?.id).toBe(985);
+    expect(isNewGpsDetour(ended)).toBe(false);
   });
 });
 

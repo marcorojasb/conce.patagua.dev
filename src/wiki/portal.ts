@@ -84,6 +84,10 @@ export const DID_YOU_KNOW: readonly DidYouKnow[] = [
     text: '… que el [planificador] calcula los minutos con lo que tardaron las micros según su GPS en los últimos 21 días, y no con el programa oficial de frecuencias?',
     slug: 'como-calcula-el-planificador',
   },
+  {
+    text: '… que una [feria libre] corta su calle desde unas tres horas antes de abrir hasta casi cuatro después de cerrar, según el GPS de las micros que se desvían?',
+    slug: 'ferias-libres',
+  },
 ];
 
 /** Cuántos «¿Sabías que…?» se ven por día. */

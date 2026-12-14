@@ -23,6 +23,7 @@ import 'leaflet/dist/leaflet.css';
 import { CONCE_CENTER, useRoutesVersion } from '@/data/routes';
 import { CoverageLayer } from '@/components/coverage-layer';
 import { CyclewaysLayer } from '@/components/cycleways-layer';
+import { FeriasLayer } from '@/components/ferias-layer';
 import { FutureProjectsLayer } from '@/components/future-projects-layer';
 import { GreenspaceLayer } from '@/components/greenspace-layer';
 import { HealthLayer } from '@/components/health-layer';
@@ -458,6 +459,7 @@ function MapContent(props: ConceMapProps) {
         loadStatus={layerLoad.recharge}
         actions={actions}
       />
+      <FeriasLayer enabled={layers.ferias} retryKey={layerRetryKeys.ferias} loadStatus={layerLoad.ferias} actions={actions} />
       <AnomalyLayer view={tacoMapView} theme={theme} />
       <DetourLayer view={detourView} theme={theme} />
       <JourneyLayer journey={planner.journey} walkPaths={planner.walkPaths} a={planner.a} b={planner.b} theme={theme} />

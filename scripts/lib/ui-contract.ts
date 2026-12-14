@@ -31,6 +31,7 @@ export const UI = {
   layerGreen: 'Áreas verdes',
   layerTraffic: 'Tráfico',
   layerSpeeds: 'Velocidad de las micros',
+  layerFerias: 'Ferias libres',
 
   // «Ahora en el mapa» (la barra de las micros, una región con este nombre)
   microsMode: 'Ahora en el mapa',
@@ -143,7 +144,11 @@ export const DATA = {
   vehicleCanvas: 'canvas.vehicle-canvas',
   /** El mapa que keep-in-view.ts está por correr o corriendo (la sonda del mapa espera a que se vaya). */
   keepInView: '[data-keep-in-view]',
-  /** Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor; calles y paraderos saltados en data-detour-streets y data-detour-stops. */
+  /**
+   * Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor;
+   * calles, paraderos saltados y ferias libres de hoy junto a ellos en
+   * data-detour-streets, data-detour-stops y data-detour-ferias.
+   */
   detourMap: '[data-detour-map]',
   /** «Ver en el mapa» de un desvío o de un taco fuera de lo común, en la ficha de avisos y en las de línea y paradero. */
   detourShow: '[data-detour-show]',
@@ -156,6 +161,12 @@ export const DATA = {
   routeAnomalyAbout: '[data-route-anomaly-about]',
   /** Nota de la ficha de avisos mientras la fuente no manda el GPS de la mayoría de las líneas. */
   gpsOutage: '[data-gps-outage]',
+  /** Desvío del GPS junto a una feria libre de hoy (service-notice.tsx): el id de la feria en el valor. */
+  gpsFeria: '[data-gps-feria]',
+  /** Taco fuera de lo común junto a una feria libre de hoy (anomaly-notice.tsx). */
+  tacoFeria: '[data-taco-feria]',
+  /** Pin de una feria libre de hoy en la capa «Ferias libres» (ferias-layer.tsx); la leyenda lleva el mismo. */
+  feriaPin: '[data-feria-pin]',
   /** Nota «Ninguna micro con GPS ahora» de la ficha de una línea (gps-alert-note.tsx): sus sentidos en el valor («0 1»). */
   routeNoGps: '[data-route-no-gps]',
   /** De dónde sale esa nota, en «Sobre estos datos» de la ficha. */

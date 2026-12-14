@@ -16,6 +16,8 @@ import { FUTURE_BACKING_LABEL, FUTURE_PROJECTS } from '../src/data/future-projec
 import { RURAL_SERVICE_BY_CODE } from '../src/data/rural-services.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
+import { FERIAS } from '../src/data/ferias.generated.ts';
+import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { routeReportMailto } from '../src/lib/contact.ts';
@@ -50,6 +52,7 @@ register(
 );
 const { displayRouteColor } = await import('../src/lib/route-colors.ts');
 const { FUTURE_PROJECT_COLOR, SCHOOL_COLOR } = await import('../src/lib/map-theme.ts');
+const { feriaDay, feriaTodayText } = await import('../src/lib/ferias.ts');
 
 const ROUTE_30QE = byRef('30QE');
 /** El visor abre sin líneas: estas (Biotrén e interurbanos) son las con que abría antes, para los pasos que necesitan micros de «mis líneas». */
@@ -228,6 +231,8 @@ interface DetourMap {
   drawings: number;
   streets: number;
   stops: number;
+  /** Ferias libres de hoy dibujadas junto a los desvíos (distintas). */
+  ferias: number;
 }
 
 /** Lo que dibuja la capa de desvíos (detour-layer.tsx), de los data-* de su panel; sin nada dibujado, ceros. */
@@ -235,7 +240,12 @@ async function detourMap(page: Page): Promise<DetourMap> {
   return page.evaluate((selector) => {
     const pane = document.querySelector<HTMLElement>(selector);
     const count = (value: string | undefined) => Number(value ?? 0);
-    return { drawings: count(pane?.dataset.detourMap), streets: count(pane?.dataset.detourStreets), stops: count(pane?.dataset.detourStops) };
+    return {
+      drawings: count(pane?.dataset.detourMap),
+      streets: count(pane?.dataset.detourStreets),
+      stops: count(pane?.dataset.detourStops),
+      ferias: count(pane?.dataset.detourFerias),
+    };
   }, DATA.detourMap);
 }
 
@@ -2503,6 +2513,86 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
   }),
 );
 
+step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y no que puede no haber aviso oficial, el mapa la dibuja junto al desvío y la capa «Ferias libres» muestra las de hoy y las de otros días', () =>
+  withSession({ url: '/?panel=avisos', detours: 'ferias', clock: FERIA_SUNDAY }, async ({ page }) => {
+    // El domingo 13-12-2026 a las 11:00 (gps-detours-feria.fixtures.ts): 4 de los 5 tramos están junto a
+    // ferias de ese día; el de la 30N en Penco, no (la feria de Penco es de los sábados). Las ferias
+    // son las de src/data/ferias.generated.ts, como las baja el visor.
+    const feria = (id: number) =>
+      FERIAS.find((f) => f.id === id) ?? fail(`Feria ${id} is no longer in src/data/ferias.generated.ts: update gps-detours-feria.fixtures.ts and this step.`);
+    const gps = page.locator('[data-service-notice="gps"]');
+    await visible(gps.locator(DATA.gpsFeria).first(), 'GPS detours next to a feria');
+    const ids = await gps.locator(DATA.gpsFeria).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-feria')).join(' '));
+    if (ids !== '985 948 961 961') fail(`Expected the ferias 985 948 961 961 next to the GPS detours, found «${ids}».`);
+    await surfaceWith(page, /dejan su recorrido en 5 lugares\.\s*4 son por ferias libres de hoy\. Puede no haber aviso oficial\./, 'summary that says 4 detours are for ferias');
+    await visible(gps.locator('[data-gps-feria="985"]').filter({ hasText: feriaTodayText(feria(985)) }), 'the Hualpén section says the feria of today');
+    // El de Penco es el nuevo: va primero y sin feria.
+    if ((await gps.locator('[data-gps-detour="active"]').first().locator(DATA.gpsFeria).count()) > 0) fail('The first section (Penco, no feria today) says a feria.');
+    // El mapa dibuja cada feria junto a su desvío, una vez aunque dos tramos estén junto a la misma.
+    await waitForDetourMap(page, (map) => map.drawings >= 5 && map.ferias === 3, 'GPS detours with their ferias on the map');
+    const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
+    if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
+    await visible(page.locator('[data-legend-symbol="detour-feria"]').filter({ hasText: 'Feria libre de hoy' }), 'legend row for the feria next to a detour');
+
+    // La ficha del paradero: la feria en vez de «Puede no haber aviso oficial».
+    await goto(page, '/?stop=gtfs-stop-91066');
+    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\./, 'stop with a GPS detour next to a feria');
+    const stopDetour = page.locator('[data-stop-detour]');
+    await visible(stopDetour.locator('[data-gps-feria="961"]').filter({ hasText: feriaTodayText(feria(961)) }), 'the stop sheet says the feria of today');
+    if ((await stopDetour.innerText()).includes('Puede no haber aviso oficial')) fail('The stop sheet of a detour next to a feria says there may be no official notice.');
+    await waitForDetourMap(page, (map) => map.drawings >= 1 && map.ferias === 1, 'the stop sheet draws its detour with the feria');
+    // El de Penco sí es novedad: el chip lo cuenta.
+    await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with the new Penco detour');
+    await goto(page, '/?route=30NC');
+    await visible(page.locator('[data-route-detour]').filter({ hasText: 'Puede no haber aviso oficial.' }).first(), 'the 30NC sheet keeps the caveat');
+    if ((await page.locator(`[data-route-detour] ${DATA.gpsFeria}`).count()) > 0) fail('The 30NC sheet says a feria.');
+
+    // La capa «Ferias libres»: las de hoy con su pin (y su calle si se sabe), las de otro día en un punto chico.
+    const sunday = Date.parse(FERIA_SUNDAY);
+    const today = FERIAS.filter((f) => feriaDay(f, sunday)).length;
+    if (today === 0) fail('No feria in src/data/ferias.generated.ts is on Sundays.');
+    await goto(page, '/');
+    let dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerFerias }).click();
+    await waitForUrl(page, (u) => param(u, 'ferias') === '1', 'Expected ferias=1 after the switch');
+    await page.keyboard.press('Escape');
+    await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
+    const drawn = async () =>
+      page.evaluate(() => {
+        const map = document.querySelector<HTMLElement>('.leaflet-container');
+        return { all: Number(map?.dataset.ferias ?? 0), today: Number(map?.dataset.feriasToday ?? 0) };
+      });
+    let layer = await drawn();
+    for (let i = 0; i < 50 && layer.all === 0; i++) {
+      await wait(200);
+      layer = await drawn();
+    }
+    if (layer.all !== FERIAS.length || layer.today !== today) fail(`The ferias layer draws ${JSON.stringify(layer)}; expected ${FERIAS.length} ferias, ${today} of them today.`);
+    // La leyenda lleva el mismo pin: se cuentan los del mapa.
+    const pins = page.locator(`.leaflet-marker-pane ${DATA.feriaPin}`);
+    if ((await pins.count()) !== today) fail(`Expected ${today} feria pins, found ${await pins.count()}.`);
+    for (const symbol of ['feria-today', 'feria-street', 'feria-other-day']) {
+      await visible(page.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
+    }
+    // El globo de una feria de hoy dice su horario.
+    const index = await pins.evaluateAll((els) =>
+      els.findIndex((el) => {
+        const box = el.getBoundingClientRect();
+        return box.left > 420 && box.right < window.innerWidth - 120 && box.top > 120 && box.bottom < window.innerHeight - 160;
+      }),
+    );
+    if (index < 0) fail('No feria pin in the middle of the map.');
+    await pins.nth(index).hover();
+    await visible(page.locator('.leaflet-tooltip.map-tooltip-wrap').filter({ hasText: /Hoy, \d\d:\d\d–\d\d:\d\d/ }), 'globo of a feria of today with its hours');
+    dialog = await capas(page);
+    await dialog.getByRole('switch', { name: UI.layerFerias }).click();
+    await waitForUrl(page, (u) => !u.searchParams.has('ferias'), 'Expected no ferias after turning it off');
+    await page.keyboard.press('Escape');
+    await gone(pins.first(), 'feria pins gone with the layer off');
+    await gone(page.locator('[data-legend-symbol="feria-today"]'), 'legend rows gone with the layer off');
+  }),
+);
+
 step('N1 ⌘K → ficha → recorrido → sentido → paradero; Atrás/Adelante', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // "30Q" es la variante del sentido 0: abre el recorrido 30QE en ese sentido.
@@ -4035,7 +4125,7 @@ step('V1 velocidad de las micros: apagada no consulta; prendida dibuja los tramo
 step('N14 clic en una línea tras prender y apagar cada capa vectorial', () =>
   withSession({ url: '/?lineas=30QE&micros=off' }, async ({ page }) => {
     await zoomOutForLines(page);
-    for (const layer of [UI.layerStops, UI.layerCoverage, 'Ciclovías', UI.layerGreen, 'Educación']) {
+    for (const layer of [UI.layerStops, UI.layerCoverage, 'Ciclovías', UI.layerGreen, 'Educación', UI.layerFerias]) {
       const dialog = await capas(page);
       const toggle = dialog.getByRole('switch', { name: new RegExp(`^${layer}`) }).first();
       await toggle.click();
@@ -6005,7 +6095,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D13, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D14, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

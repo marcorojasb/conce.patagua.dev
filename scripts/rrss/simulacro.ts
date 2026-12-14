@@ -105,8 +105,8 @@ const afterOnly = (a: After | undefined, keys: readonly string[] | null, from: n
 interface Tracked {
   /** Como venía en la última lista que lo trajo. */
   section: GpsDetourSection;
-  /** Si a alguna hora fue lo de siempre o se repetía. */
-  routine: 'habitual' | 'repite' | null;
+  /** Si a alguna hora fue por una feria libre de ese día, lo de siempre o se repetía. */
+  routine: 'feria' | 'habitual' | 'repite' | null;
   /** Lo más que la lista lo trajo sin faltar mientras esperaba (ms), y cuándo lo trajo por última vez. */
   longestListed: number;
   lastListedAt: number;
@@ -129,7 +129,7 @@ interface Tracked {
 
 const factory = await openFactory();
 try {
-  const { routes, gpsDetours, gpsDetoursFeed, social, select } = factory;
+  const { routes, ferias, gpsDetours, gpsDetoursFeed, social, select } = factory;
   const outDir = resolve(args.salida!);
   mkdirSync(outDir, { recursive: true });
   const tracked = new Map<string, Tracked>();
@@ -148,7 +148,7 @@ try {
     const items = gpsDetoursFeed.parseGpsDetours(list.detours);
     if (!items) throw new Error(`${list.at}: la lista no se pudo leer`);
     const generatedAt = (list.detours as { generatedAt?: unknown }).generatedAt;
-    const sections = gpsDetours.resolveGpsDetours(items, routes.ROUTES, now);
+    const sections = gpsDetours.resolveGpsDetours(items, routes.ROUTES, now, undefined, ferias);
     for (const section of sections) {
       let t = tracked.get(section.id);
       if (!t) {
@@ -218,6 +218,7 @@ try {
   // Los que no salieron, con el título que habrían tenido: con las calles del mapa base.
   for (const t of all) if (t.postedAt == null) t.title = (await factory.detourDraft(t.section, t.lastListedAt)).post.card.title;
   const why = (t: Tracked) => {
+    if (t.routine === 'feria') return `es por la feria libre de ese día${t.section.feria ? ` (${t.section.feria.name})` : ''}`;
     if (t.routine === 'habitual') return 'a esa hora es lo de siempre';
     if (t.routine === 'repite') return 'se repite de días anteriores a la misma hora';
     if (t.section.kind !== 'calle') return 'es de una sola línea';

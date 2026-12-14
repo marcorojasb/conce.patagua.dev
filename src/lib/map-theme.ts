@@ -118,6 +118,26 @@ export const HEALTH_COLOR = '#9f395f';
 // #059669) con el croma acotado como los de arriba.
 export const RECHARGE_COLOR = '#017652';
 
+// Ferias libres (capa Ferias libres y la feria junto a su desvío): el verde de
+// la fruta y la verdura (Tailwind lime 600, #65a30d) pasado por
+// displayRouteColor en cada tema, fuera de los ámbar de los desvíos, del rojo
+// de los tacos y del verde azulado del GPS en vivo; ≥ 4,5:1 contra la tierra
+// en los dos temas, y el blanco se lee encima del de claro (el pin, igual en
+// los dos temas, como los de lugares).
+export const FERIA_COLOR: Record<Theme, string> = { light: '#487706', dark: '#94c765' };
+
+/**
+ * Una feria de hoy (capa Ferias libres y desvíos): el tramo de calle que
+ * ocupa, con bloques cortos como una fila de puestos sobre un borde del color
+ * de la tierra; junto a su desvío, sin tramo, un disco de su color (`point`).
+ * Una de otro día, un punto chico `muted`.
+ */
+export const FERIA_STYLE = {
+  street: { casing: 9, weight: 6, dash: '5 3' },
+  point: { radius: 6, weight: 2 },
+  otherDay: { radius: 3.5, weight: 1.2 },
+} as const;
+
 // Tramos futuros (proyectos que todavía no existen): un tono apagado por modo,
 // fuera de las familias de las líneas, oscuro en claro y claro en oscuro (al
 // menos 4,5:1 contra la tierra, map-theme.test.ts). Que no existe lo dice el

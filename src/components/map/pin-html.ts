@@ -1,4 +1,4 @@
-// HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, centro de recarga, paradero
+// HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, feria libre, centro de recarga, paradero
 // de «Cerca de ti», puntos del planificador, el código de la línea sobre un viaje del
 // planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
 // pueden usar el mapa (map-markers.tsx, recharge-layer.tsx, journey-layer.tsx), la leyenda y el
@@ -7,7 +7,7 @@
 // .planner-pin, .journey-line-pin, .interurban-pin).
 
 import { pictogramSvg } from '@/brand/pictograms';
-import { POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
+import { FERIA_COLOR, POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
 import { routeColorVars } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
 
@@ -54,6 +54,15 @@ export function poiPinHtml(category: PoiCategory, active: boolean): string {
 export function layerPlacePinHtml(icon: 'health' | 'education', color: string): string {
   const svg = icon === 'health' ? POI_SVG.hospital : POI_SVG.university;
   return `<div class="poi-marker is-active" data-selected-place style="--poi-bg:${color};--poi-fg:#fff">${svg}</div>`;
+}
+
+/** Lucide «Store» (un puesto con toldo): las ferias libres. */
+const FERIA_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>';
+
+/** Feria libre de hoy: círculo del verde de feria (el de claro en los dos temas, como los lugares) con un puesto. */
+export function feriaPinHtml(): string {
+  return `<div class="poi-marker" data-feria-pin style="--poi-bg:${FERIA_COLOR.light};--poi-fg:#fff">${FERIA_SVG}</div>`;
 }
 
 /** Centro de recarga de la tarjeta: placa (esquinas redondeadas) con el pictograma «recarga». */

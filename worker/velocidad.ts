@@ -442,6 +442,8 @@ export interface DetourHabit {
   dayType: 0 | 1 | 2;
   /** Horas de Chile [desde, hasta) seguidas en que es lo de siempre, con la de ahora; null si a esta hora es novedad. */
   hours: [number, number] | null;
+  /** Si es lo de siempre ese día de la semana (0 lunes … 6 domingo) y no en todos los de su tipo; no va si no. */
+  weekday?: number;
 }
 
 /** Por dónde van las micros de unas líneas del tramo: la calle (polilínea de 5 decimales), nunca posiciones del GPS. */
@@ -512,7 +514,10 @@ function readRepeats(raw: unknown, since: string): string[] {
     .map((at) => new Date(at).toISOString());
 }
 
-/** Lo normal por hora de un desvío: un tipo de día y, si es lo de siempre, horas enteras de 0 a 24 en orden. */
+/**
+ * Lo normal por hora de un desvío: un tipo de día y, si es lo de siempre,
+ * horas enteras de 0 a 24 en orden y, si lo es solo ese día de la semana, cuál.
+ */
 function readHabit(raw: unknown): DetourHabit | null {
   if (!isRecord(raw) || (raw.dayType !== 0 && raw.dayType !== 1 && raw.dayType !== 2)) return null;
   if (raw.hours === null) return { dayType: raw.dayType, hours: null };
@@ -520,7 +525,8 @@ function readHabit(raw: unknown): DetourHabit | null {
   const [from, to] = raw.hours as unknown[];
   if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
   if ((from as number) < 0 || (to as number) > 24 || (from as number) >= (to as number)) return null;
-  return { dayType: raw.dayType, hours: [from as number, to as number] };
+  const weekday = Number.isInteger(raw.weekday) && (raw.weekday as number) >= 0 && (raw.weekday as number) <= 6 ? (raw.weekday as number) : null;
+  return { dayType: raw.dayType, hours: [from as number, to as number], ...(weekday != null ? { weekday } : {}) };
 }
 
 /** Caracteres de una polilínea codificada (ASCII 63 a 126) y su largo máximo. */
