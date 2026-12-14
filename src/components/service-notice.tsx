@@ -21,8 +21,8 @@
 // sigue mostrando y dibujando, porque esas micros igual no pasan. Mientras el
 // recolector no lo sepa, vale lo mismo para uno que «se repite» (sus
 // paraderos ya tuvieron aviso otros días a la misma hora). Y para uno junto a
-// una feria libre de hoy en esa calle (src/lib/ferias.ts): las fichas dicen
-// «Hoy hay feria libre en …» y no que puede no haber aviso oficial.
+// una feria libre de hoy en esa calle (src/lib/ferias.ts): las fichas llevan
+// la etiqueta de la feria y no la de que puede no haber aviso oficial.
 //
 // Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos

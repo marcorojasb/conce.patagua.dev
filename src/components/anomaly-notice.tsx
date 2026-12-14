@@ -9,8 +9,9 @@
 // cómo se calcula va en «Sobre estos datos» (AnomalyAbout) y en Fuentes de
 // datos. La línea sin GPS no va aquí: la dice la nota de la ficha de la
 // línea (gps-alert-note.tsx) cuando la app también lo dice. Un taco junto a
-// una feria libre de hoy (src/lib/ferias.ts) lo dice en cada nota: «Hoy hay
-// feria libre en …». Sigue siendo un taco y el chip lo cuenta.
+// una feria libre de hoy (src/lib/ferias.ts) lo dice en cada nota con la
+// etiqueta de la feria («Feria libre · Av. Central · 07:00–16:00», FeriaChip).
+// Sigue siendo un taco y el chip lo cuenta.
 
 import { useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
