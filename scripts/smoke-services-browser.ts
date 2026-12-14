@@ -1961,7 +1961,12 @@ step('D12 Recorrido con los minutos del GPS desde el origen', async () => {
     await goto(page, '/?route=30QE&tab=recorrido');
     const summary = surface(page).locator('[data-stops-direction="30Q"] > summary');
     await visible(summary, '30Q direction summary');
-    if (!new RegExp(`· ${minutes[minutes.length - 1]} min$`).test((await summary.innerText()).trim())) fail(`The 30Q summary should end with its total: ${await summary.innerText()}`);
+    // El total llega con los tiempos de viaje, un momento después del resumen: se espera, no se lee de una vez.
+    const total = new RegExp(`· ${minutes[minutes.length - 1]} min$`);
+    await summary
+      .filter({ hasText: total })
+      .waitFor({ timeout: 10_000 })
+      .catch(async () => fail(`The 30Q summary should end with its total (${minutes[minutes.length - 1]} min): ${await summary.innerText()}`));
   });
   await withSession({ url: '/?route=30QE&tab=recorrido&dir=0', clock: MEASURED_CLOCK }, async ({ page }) => {
     await visible(surface(page).getByText('Paraderos hacia Higueras'), '30Q stops without minutes');
