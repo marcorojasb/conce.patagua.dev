@@ -239,7 +239,8 @@ export function basemapPart(
   };
 }
 
-export async function openBasemapRenderer(style: StyleSpecification, browser?: Browser): Promise<BasemapRenderer> {
+/** Una página con MapLibre servido desde node_modules, en un Chromium sin ventana (propio, si no se pasa uno). */
+async function openMapPage(browser?: Browser): Promise<{ page: Page; errors: string[]; close(): Promise<void> }> {
   const own = !browser;
   const b =
     browser ??
@@ -260,6 +261,18 @@ export async function openBasemapRenderer(style: StyleSpecification, browser?: B
   });
   await page.goto(`${ORIGIN}/`);
   await page.waitForFunction(() => (window as unknown as { mapReady?: boolean }).mapReady === true);
+  return {
+    page,
+    errors,
+    async close() {
+      await context.close();
+      if (own) await b.close();
+    },
+  };
+}
+
+export async function openBasemapRenderer(style: StyleSpecification, browser?: Browser): Promise<BasemapRenderer> {
+  const { page, errors, close } = await openMapPage(browser);
 
   return {
     async render(view, labels = [], obstacles = []) {
@@ -373,9 +386,70 @@ export async function openBasemapRenderer(style: StyleSpecification, browser?: B
       }
       return [...byName.values()].map(({ busway, ...street }) => (busway ? { ...street, busway } : street));
     },
-    async close() {
-      await context.close();
-      if (own) await b.close();
+    close,
+  };
+}
+
+/** El fondo del mapa base para muchos cuadros con cámaras distintas (un video), en JPEG. */
+export interface BasemapCamera {
+  render(center: readonly [number, number], zoom: number): Promise<Buffer>;
+  close(): Promise<void>;
+}
+
+/**
+ * Un solo mapa abierto, solo con el fondo (sin rótulos: los del video los
+ * pone el video, para que no salten de un cuadro a otro), del tamaño en px
+ * CSS y la densidad que se pidan: cada cuadro mueve la cámara y espera a que
+ * termine de dibujar. Las teselas ya bajadas quedan en el navegador, así que
+ * acercarse o alejarse de a poco no las vuelve a pedir.
+ */
+export async function openBasemapCamera(style: StyleSpecification, size: { width: number; height: number; pixelRatio: number }, browser?: Browser): Promise<BasemapCamera> {
+  const { page, errors, close } = await openMapPage(browser);
+  await page.evaluate(
+    ({ styleText, size: v }) => {
+      type Lib = typeof import('maplibre-gl');
+      const lib = (window as unknown as { maplibregl: Lib }).maplibregl;
+      const container = document.getElementById('map')!;
+      container.style.width = `${v.width}px`;
+      container.style.height = `${v.height}px`;
+      const map = new lib.Map({
+        container,
+        style: JSON.parse(styleText),
+        center: [0, 0],
+        zoom: 1,
+        pixelRatio: v.pixelRatio,
+        interactive: false,
+        attributionControl: false,
+        fadeDuration: 0,
+        canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
+      });
+      map.on('error', (event) => console.error(String(event.error?.message ?? event.error)));
+      (window as unknown as { videoMap: unknown }).videoMap = map;
     },
+    { styleText: JSON.stringify(basemapPart(style, 'base')), size },
+  );
+  return {
+    async render(center, zoom) {
+      errors.length = 0;
+      const dataUrl = await page.evaluate(
+        async ({ center: c, zoom: z, timeout }) => {
+          const map = (window as unknown as { videoMap: import('maplibre-gl').Map }).videoMap;
+          map.jumpTo({ center: [c[0], c[1]], zoom: z });
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('MapLibre no terminó de dibujar')), timeout);
+            map.once('idle', () => {
+              clearTimeout(timer);
+              resolve();
+            });
+            map.triggerRepaint();
+          });
+          return map.getCanvas().toDataURL('image/jpeg', 0.95);
+        },
+        { center: [center[0], center[1]] as [number, number], zoom, timeout: IDLE_TIMEOUT_MS },
+      );
+      if (errors.length > 0) throw new Error(`MapLibre: ${errors.join('; ')}`);
+      return Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+    },
+    close,
   };
 }
