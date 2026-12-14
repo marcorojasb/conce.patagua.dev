@@ -75,7 +75,8 @@ export function RowsSection() {
             <>
               «<span className="to-word">a</span> Centinela»: la «a» liviana y en gris, el destino en el peso del
               renglón. Si el sentido termina en ese paradero, «termina aquí» en gris. Sin sentido, el nombre corto de
-              la línea.
+              la línea. Pegado a la última palabra, el símbolo de acceso universal si el recorrido lo tiene de forma
+              recurrente (en una fila con hora, el símbolo es de esa micro y va junto a la hora).
             </>,
           ],
           [
@@ -114,6 +115,21 @@ export function RowsSection() {
               trailing={
                 <>
                   <StatusDot on={false} label="Fuera de horario ahora" />
+                  {chevron}
+                </>
+              }
+              onClick={() => {}}
+            />
+            <LineRow
+              code="42F"
+              color="#ce5504"
+              destination="Prat con Freire"
+              livery={['Hualpencillo']}
+              marks={<AccessSymbol className="size-3.5" label="Con micros de acceso universal: alguna anduvo 8 de 8 días" />}
+              detail={<Detail>Micro</Detail>}
+              trailing={
+                <>
+                  <StatusDot on label="Operando ahora" />
                   {chevron}
                 </>
               }

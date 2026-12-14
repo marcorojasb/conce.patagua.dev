@@ -9,6 +9,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { JourneyBar } from '@/components/journey-bar';
 import { StatTile } from '@/components/ui/stat-tile';
 import { LineRowContent } from '@/components/line-row';
+import { RouteAccessMark, RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { AIRPORT } from '@/data/airport';
@@ -605,6 +606,8 @@ function JourneyRow({
 }) {
   const passId = useId();
   const { legs } = journey;
+  // Hooks antes de las ramas: el recorrido del viaje directo, si lo hay.
+  const singleAccess = useRecurrentAccess(legs.length === 1 ? legs[0].trip.route.code : '');
   const pass = open && (
     <JourneyPass
       id={passId}
@@ -628,6 +631,7 @@ function JourneyRow({
     const [{ trip, also }] = legs;
     const { route } = trip;
     const others = alsoLabel(also);
+    const access = singleAccess;
     return (
       <li
         data-planner-match={route.id}
@@ -647,6 +651,7 @@ function JourneyRow({
             color={route.color}
             destination={trip.destination}
             livery={routeLiveryName(route)}
+            marks={access && <RouteAccessSymbol access={access} />}
             detail={others}
             trailing={
               <>
@@ -678,6 +683,7 @@ function JourneyRow({
                 <span key={`${trip.route.id}-${i}`} className="inline-flex items-center gap-1.5">
                   {i > 0 && <ArrowRight aria-label="y luego" className="size-3.5 shrink-0 text-muted-foreground" />}
                   <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} livery={routeLiveryName(trip.route)} />
+                  <RouteAccessMark code={trip.route.code} />
                 </span>
               ))}
             </span>

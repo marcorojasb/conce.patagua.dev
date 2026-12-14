@@ -2150,6 +2150,22 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s% de las micros vistas por GPS en 14 días/, '22XE fleet with its universal access count');
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
+    // Acceso universal de forma recurrente (src/lib/universal-access.ts): 8 de 8 días, con el símbolo en la cabecera y en Info.
+    await surfaceWith(page, /Acceso universal\s+8 de 8 días\s+alguna andando el 100\s% del tiempo/, '22XE universal access days');
+    if ((await surface(page).first().locator('[data-route-access]').count()) !== 1) fail('22XE header has no universal access mark.');
+    if ((await surface(page).first().locator('[data-route-access-days="recurrent"] [data-access-symbol]').count()) !== 1) {
+      fail('22XE universal access days have no access symbol.');
+    }
+    // La mitad de los días (cuatro micros los días hábiles, ninguna el fin de semana): la cifra, sin el símbolo.
+    await goto(page, '/?route=18PY');
+    await surfaceWith(
+      page,
+      /Acceso universal\s+4 de 8 días\s+alguna andando el 43\s% del tiempo · ninguna los sábados ni los domingos y festivos/,
+      '18PY universal access days',
+    );
+    if (await surface(page).first().locator('[data-route-access], [data-route-access-days="recurrent"]').count()) {
+      fail('18PY shows the universal access mark without having it most days.');
+    }
     // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.
     await goto(page, '/?route=201');
     await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s% de las 23 micros vistas por GPS en 14 días/, '201 official fleet with its universal access count');
@@ -2164,6 +2180,32 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
     if (/acceso universal/i.test(await surface(page).first().innerText())) fail('22XE shows a universal access count without one.');
   });
 });
+
+step('D5b barra y buscador: el símbolo de acceso universal en los recorridos que lo tienen de forma recurrente y en el encabezado de su línea', () =>
+  withSession({ url: '/', viewport: { width: 1440, height: 900 }, fleet: 'fixtures' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    // La 201, interurbano de un recorrido: en su fila.
+    await visible(sidebar.getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }).first(), '201 universal access mark');
+    // La 22: el encabezado de la línea dice cuántos de sus recorridos; abierta, solo la 22X/E lo lleva.
+    const line22 = sidebar.locator('button[aria-expanded]').filter({ hasText: /Línea\s*22(?!\d)/ });
+    await visible(line22.getByRole('img', { name: 'Con micros de acceso universal en 1 de sus 5 recorridos' }), 'line 22 universal access mark');
+    await line22.click();
+    // La fila del recorrido: el <li> más adentro con su casilla (el de la línea también la contiene).
+    const row = (code: string) => sidebar.locator('li').filter({ has: page.getByRole('checkbox', { name: `Ver ${code} en el mapa` }) }).last();
+    await visible(row('22XE').getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }), '22XE row universal access mark');
+    // Una micro con acceso universal un solo día (22JO) no basta.
+    await visible(row('22JO'), '22JO row');
+    if (await row('22JO').locator('[data-access-symbol]').count()) fail('22JO shows the universal access mark for one day.');
+    // Sin la marca, la fila no cambia: ninguna fila sin la regla lleva el símbolo.
+    const marks = await sidebar.locator('[data-access-symbol]').count();
+    if (marks < 3) fail(`Expected the universal access mark in the sidebar, found ${marks}.`);
+    // El buscador: la 30Z/H con el símbolo; la 30Q/E sin él.
+    const input = await openPalette(page);
+    await input.fill('30');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: /30Z/ }).first().locator('[data-access-symbol]'), '30ZH palette mark');
+    if (await page.locator('[cmdk-item]').filter({ hasText: /30Q/ }).first().locator('[data-access-symbol]').count()) fail('30QE palette row shows the universal access mark.');
+  }),
+);
 
 step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, desde qué hora', () =>
   withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
@@ -3939,6 +3981,12 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
     const row = page.locator('tr', { hasText: 'Buses San Pedro' }).first();
     const cells = (await row.locator('td').allInnerTexts()).map((t) => t.trim());
     if (cells[2] !== '14' || cells[3] !== '50') fail(`Line 22 row reads ${JSON.stringify(cells)} (expected 14 of 50).`);
+    // Los recorridos con acceso universal de forma recurrente (los mismos del símbolo del visor).
+    const recurrent = page.locator('[data-recurrent-access-routes]');
+    await visible(recurrent, 'recurrent access routes table');
+    if (await recurrent.locator('tr', { hasText: '18PY' }).count()) fail('18PY (half the days) is listed among the routes with universal access.');
+    const b02 = (await recurrent.locator('tr').filter({ has: page.locator('td', { hasText: /^B02$/ }) }).first().locator('td').allInnerTexts()).map((t) => t.trim());
+    if (b02[1] !== '8 de 8 días' || b02[2] !== '94\u00a0%') fail(`B02 access row reads ${JSON.stringify(b02)}.`);
   });
   await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });

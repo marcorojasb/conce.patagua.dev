@@ -53,10 +53,16 @@ export interface LineArrival {
 /**
  * Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre.
  * `wrap`: pasa de renglón en vez de cortarse con «…» (el buscador, que en un
- * teléfono de 320 px dejaba «Hualqui ↔ Merca…»).
+ * teléfono de 320 px dejaba «Hualqui ↔ Merca…»). `marks`, al pasar de renglón,
+ * van pegados a la última palabra: bajan con ella.
  */
-function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>, wrap = false): ReactNode {
+function lineTitle(
+  { destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>,
+  wrap = false,
+  marks?: ReactNode,
+): ReactNode {
   const fit = wrap ? 'min-w-0 text-balance break-words' : 'min-w-0 truncate';
+  const after = wrap && marks ? <InlineMarks>{marks}</InlineMarks> : null;
   if (ends) return <span className={cn(fit, 'font-normal text-muted-foreground')}>termina aquí</span>;
   if (destination != null)
     return wrap ? (
@@ -64,12 +70,29 @@ function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination'
         <span className="to-word">a</span>
         {'\u00a0'}
         {destination}
+        {after}
       </span>
     ) : (
       <ToDestination destination={destination} />
     );
-  if (name != null) return <span className={fit}>{name}</span>;
+  if (name != null)
+    return (
+      <span className={fit}>
+        {name}
+        {after}
+      </span>
+    );
   return null;
+}
+
+/** Símbolos tras la última palabra de un título que pasa de renglón, sin espacio que los separe de ella. */
+function InlineMarks({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {'\u00a0'}
+      <span className="inline-flex items-center gap-1.5 align-[-2px] [&>svg]:inline-block">{children}</span>
+    </>
+  );
 }
 
 /**
@@ -88,10 +111,26 @@ export function LineLabel({
   size = 'md',
   className,
   wrap = false,
-}: LineIdentity & { size?: 'sm' | 'md'; className?: string; wrap?: boolean }) {
+  marks,
+}: LineIdentity & {
+  size?: 'sm' | 'md';
+  className?: string;
+  wrap?: boolean;
+  /** Símbolos del recorrido (acceso universal) tras el título; con `wrap`, pegados a su última palabra. */
+  marks?: ReactNode;
+}) {
+  const title = lineTitle({ destination, name, ends }, wrap, marks);
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends }, wrap)}
+      <RouteBadge code={code} color={color} livery={livery} size={size} />{' '}
+      {marks && !wrap ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          {title}
+          {marks}
+        </span>
+      ) : (
+        title
+      )}
     </span>
   );
 }
@@ -184,14 +223,14 @@ export function LineRowContent(props: LineRowContentProps) {
   // cortarse con «…»: lo que distingue dos filas suele ser el final («Terminal
   // Collao ↔ Michaihue» y «Terminal Collao ↔ Av. Michaihue»).
   const wraps = !ends && (name != null || destination != null);
-  const title = lineTitle({ destination, name, ends }, wraps);
+  const title = lineTitle({ destination, name, ends }, wraps, marks);
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
       <ListRowText
         wrap={wraps}
         title={
-          marks ? (
+          marks && !wraps ? (
             <span className="flex min-w-0 items-center gap-1.5">
               {title}
               {marks}

@@ -44,6 +44,7 @@ import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { useGpsFleet } from '@/realtime/gps-fleet';
+import { accessDaysLabel, accessTimePercent, daysWithoutAccess, routeAccessOf } from '@/lib/universal-access';
 import type { Route } from '@/types/transport';
 
 export function InfoTab({
@@ -527,21 +528,55 @@ function FleetTiles({ route }: { route: Route }) {
     detail = [seen, knownDetail].filter(Boolean).join(' · ');
   }
   return (
+    <>
+      <StatTile
+        className="col-span-2"
+        label="Flota"
+        value={
+          <>
+            {total}
+            {counts && (
+              <>
+                {' · '}
+                <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> {counts.universal} con acceso universal
+              </>
+            )}
+          </>
+        }
+        detail={detail || undefined}
+      />
+      <AccessDaysTile route={route} />
+    </>
+  );
+}
+
+/**
+ * En cuántos de los días que anduvo con GPS hubo alguna micro con acceso
+ * universal en el recorrido, y cuánto rato (/api/fleet, `access`). Con el
+ * símbolo si cumple la regla de src/lib/universal-access.ts (la misma de la
+ * barra y la cabecera); sin él, la cifra igual. Nada si nunca hubo una.
+ */
+function AccessDaysTile({ route }: { route: Route }) {
+  const access = routeAccessOf(useGpsFleet(), route.code);
+  if (!access || access.withAccess === 0) return null;
+  const without = daysWithoutAccess(access);
+  return (
     <StatTile
       className="col-span-2"
-      label="Flota"
+      label="Acceso universal"
       value={
-        <>
-          {total}
-          {counts && (
+        <span data-route-access-days={access.recurrent ? 'recurrent' : 'occasional'}>
+          {access.recurrent && (
             <>
-              {' · '}
-              <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> {counts.universal} con acceso universal
+              <AccessSymbol className="inline-block size-3.5 align-[-2px]" />{' '}
             </>
           )}
-        </>
+          {accessDaysLabel(access)}
+        </span>
       }
-      detail={detail || undefined}
+      detail={[`alguna andando el ${accessTimePercent(access)}\u00a0% del tiempo`, without.length > 0 && `ninguna ${without.join(' ni ')}`]
+        .filter(Boolean)
+        .join(' · ')}
     />
   );
 }

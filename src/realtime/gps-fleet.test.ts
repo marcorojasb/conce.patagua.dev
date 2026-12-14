@@ -13,6 +13,27 @@ describe('parseGpsFleet', () => {
     expect(fleet.lines[0]).toEqual({ line: '22', operator: 'Buses San Pedro', vehicles: 50, universal: 14 });
     expect(fleet.routes.get('22XE')).toEqual({ vehicles: 15, universal: 14 });
     expect(fleet.routes.get('80J')).toBeUndefined();
+    expect(fleet.access.get('18PY')).toEqual([
+      { days: 4, withAccess: 4, blocks: 281, blocksWithAccess: 224 },
+      { days: 1, withAccess: 0, blocks: 70, blocksWithAccess: 0 },
+      { days: 3, withAccess: 0, blocks: 173, blocksWithAccess: 0 },
+    ]);
+    expect(fleet.access.get('80J')?.[0]).toEqual({ days: 4, withAccess: 0, blocks: 292, blocksWithAccess: 0 });
+  });
+
+  it('sin `access` (el recolector de antes) no hay días, y los que no calzan quedan fuera', () => {
+    const { access: _, ...old } = gpsFleetFixture(NOW);
+    expect(parseGpsFleet(old)!.access.size).toBe(0);
+    const fleet = parseGpsFleet({
+      ...gpsFleetFixture(NOW),
+      access: {
+        '22XE': [[4, 4, 261, 261], [1, 1, 56, 56], [3, 3, 134, 134]],
+        '10AN': [[4, 5, 278, 74], [1, 0, 71, 0], [3, 1, 155, 7]],
+        '10BO': [[4, 0, 272, 0], [1, 0, 67, 0]],
+        '10CP': [[4, 0, 275, 0], [1, 0, 71, 0], [3, 0, 162, -1]],
+      },
+    })!;
+    expect([...fleet.access.keys()]).toEqual(['22XE']);
   });
 
   it('sin cuenta (el recolector no la ha hecho o venció) no hay nada que mostrar', () => {

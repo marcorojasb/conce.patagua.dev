@@ -21,6 +21,8 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { Pictogram } from '@/components/brand/pictogram';
 import { useFavorites } from '@/components/favorite-button';
 import { LineRowContent } from '@/components/line-row';
+import { AccessSymbol } from '@/components/access-symbol';
+import { RouteAccessSymbol, useLineAccessLabel, useRecurrentAccess } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
@@ -600,6 +602,7 @@ interface RouteItemProps {
 const RouteItem = memo(function RouteItem({ route, visible, selected, detail, inLine, onSelect, onToggleVisible }: RouteItemProps) {
   useMeasuredServiceToday();
   const operating = isRouteOperatingNow(route);
+  const access = useRecurrentAccess(route.code);
   return (
     <li className={ROW_ITEM}>
       <button
@@ -617,6 +620,7 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           destination={routeOneWayDestination(route) ?? undefined}
           name={routeOneWayDestination(route) ? undefined : shortName(route)}
           livery={inLine ? [] : routeLiveryName(route)}
+          marks={access && <RouteAccessSymbol access={access} />}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
           detail={detail && <span className={cn('min-w-0 text-balance', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
@@ -653,6 +657,7 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const detail = groupDetail(group);
+  const accessLabel = useLineAccessLabel(group.routes.map((r) => r.code));
   return (
     <li className={ROW_ITEM}>
       <div className={ROW_ITEM}>
@@ -672,6 +677,13 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
             <span className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
               <span className="sr-only">, </span>
               {detail}
+              {/* Pegado a la última palabra: si el nombre pasa de renglón, el símbolo baja con ella. */}
+              {accessLabel && (
+                <>
+                  {'\u00a0'}
+                  <AccessSymbol className="inline-block size-3.5 align-[-2px]" label={accessLabel} />
+                </>
+              )}
             </span>
             <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">
               <span className="sr-only">, </span>
