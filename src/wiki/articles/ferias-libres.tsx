@@ -149,7 +149,7 @@ export default function FeriasLibres() {
         </p>
         <p>
           En las calles de al lado, durante el horario de la feria, las micros tardaron entre 1,2 y 1,5 veces lo de los otros días
-          junto a seis ferias (Arenal, Hualpén 2 y 3, Las Canchas, de Loma y Villa Nonguén). Junto a la mayoría no se notó.
+          junto a seis ferias (Arenal, Hualpén 2 y 3, Las Canchas, la de Loma y Villa Nonguén). Junto a la mayoría no se notó.
         </p>
       </Section>
 
