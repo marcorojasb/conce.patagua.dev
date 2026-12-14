@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Github, Moon, PanelLeft, Search, Sun } from 'lucide-react';
+import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { Isotipo } from '@/components/brand/isotipo';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
 
@@ -14,7 +13,7 @@ import type { HeaderProps } from '@/types/ui-contracts';
 const CommandPalette = lazy(() => import('@/components/command-palette'));
 
 interface AppHeaderProps {
-  /** A la izquierda de la marca: la barra lateral en el visor, volver en el wiki. */
+  /** A la izquierda de la marca: la barra lateral en el visor; volver al visor y el índice en el wiki. */
   leading: ReactNode;
   /** Empieza con «conce»: se escribe como el logotipo, «conce» en negrita y el resto en gris. */
   title: string;
@@ -26,14 +25,9 @@ interface AppHeaderProps {
   /** El visor rotula la página con la marca; en el wiki el h1 es el del artículo. */
   titleAs?: 'h1' | 'div';
   subtitle: string;
-  /** El wiki lo lleva en la cabecera; el visor, solo al pie de la barra («Código abierto»). */
-  repoUrl?: string;
-  repoLabel?: string;
-  /** Sin el enlace al repositorio bajo sm (el wiki lo tiene en cada artículo: «Editar en GitHub»). */
-  repoHiddenOnPhone?: boolean;
   theme: Theme;
   onToggleTheme: () => void;
-  /** Ranura derecha, antes de GitHub y el tema (el buscador del visor). */
+  /** Ranura derecha, antes del tema (el buscador del visor). */
   children?: ReactNode;
 }
 
@@ -49,7 +43,8 @@ function logotypeTitle(title: string): ReactNode {
 
 /**
  * Encabezado común del visor y del wiki: misma altura, marca y botones. No
- * importa datos (ni `@/data/routes`) para no arrastrar el GTFS al wiki.
+ * importa datos (ni `@/data/routes`) para no arrastrar el GTFS al wiki. El
+ * repositorio no va aquí: va al pie de la barra («Código abierto»), en los dos.
  */
 export function AppHeader({
   leading,
@@ -57,9 +52,6 @@ export function AppHeader({
   phoneTitle,
   titleAs: Title = 'div',
   subtitle,
-  repoUrl,
-  repoLabel,
-  repoHiddenOnPhone = false,
   theme,
   onToggleTheme,
   children,
@@ -90,17 +82,6 @@ export function AppHeader({
       <div className="flex-1" />
 
       {children}
-
-      {repoUrl && (
-        <Tooltip content={repoLabel} side="bottom">
-          <Button asChild variant="ghost" size="icon" className={cn('shrink-0', repoHiddenOnPhone && 'max-sm:hidden')}>
-            <a href={repoUrl} target="_blank" rel="noopener noreferrer">
-              <Github className="size-[18px]" aria-hidden />
-              <span className="sr-only">{repoLabel} (abre en otra pestaña)</span>
-            </a>
-          </Button>
-        </Tooltip>
-      )}
 
       <Tooltip content={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'} side="bottom">
         <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label="Cambiar tema" className="shrink-0">

@@ -6,6 +6,12 @@ import { lazy, type LazyExoticComponent, type ComponentType } from 'react';
 export interface ArticleMeta {
   slug: string;
   title: string;
+  /**
+   * Nombre en el índice lateral cuando el título no cabe en un renglón: bajo
+   * su categoría se entiende igual («Perímetro de Tomé»). El título entero va
+   * en el artículo, en el buscador y en la portada.
+   */
+  navTitle?: string;
   summary: string;
   /** Section grouping in the index — keeps related articles together. */
   section: 'estructural' | 'interurbanos' | 'urbanos' | 'fuentes' | 'marca' | 'metodologia';
@@ -36,6 +42,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'perimetro-exclusion-gran-concepcion-2024',
     title: 'Perímetro de Exclusión del Gran Concepción 2024',
+    navTitle: 'Perímetro del Gran Concepción',
     summary:
       'El régimen bajo el que operan las micros urbanas de 7 comunas desde 2024: tarifa, contrato y pago electrónico. Explica qué líneas trae el GTFS oficial.',
     section: 'estructural',
@@ -45,6 +52,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'perimetro-exclusion-tome',
     title: 'Perímetro de Exclusión de Tomé',
+    navTitle: 'Perímetro de Tomé',
     summary:
       'El segundo perímetro de exclusión del Biobío: un solo operador para los servicios 401, 401Y, 411 y 421 entre Concepción y Tomé, con sus tarifas y su pago electrónico.',
     section: 'estructural',
@@ -54,6 +62,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'buspay',
     title: 'BusPay · pago electrónico del Gran Concepción',
+    navTitle: 'BusPay · pago electrónico',
     summary:
       'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
@@ -64,6 +73,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'corredores-transporte-publico-mop-biobio',
     title: 'Corredores de Transporte Público MOP del Biobío',
+    navTitle: 'Corredores de transporte público',
     summary:
       'Los tres corredores exclusivos para buses que el MOP quiere construir en el Gran Concepción: las licitaciones de concesión que no se adjudicaron, el paso a obra pública y la licitación del diseño de la Ruta 160.',
     section: 'estructural',
@@ -73,6 +83,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'subsidio-ley-20378',
     title: 'Subsidio Nacional al Transporte Público (Ley 20.378)',
+    navTitle: 'Subsidio Nacional (Ley 20.378)',
     summary:
       'La ley que financia el transporte público fuera de Santiago y qué paga en el Gran Concepción: perímetros, la Ruta 201 y los buses rurales licitados de la provincia.',
     section: 'estructural',
@@ -82,6 +93,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'recorridos-interurbanos',
     title: 'Recorridos interurbanos del Gran Concepción',
+    navTitle: 'Recorridos interurbanos',
     summary:
       'Qué servicios interurbanos muestra el visor (201, 401, 411, 421, 302 y 304), con qué datos, y por qué Florida y Yumbel aparecen solo como un pin.',
     section: 'interurbanos',
@@ -91,6 +103,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'ruta-201-santa-juana',
     title: 'Ruta 201 y 201 AU · Concepción ↔ Santa Juana',
+    navTitle: 'Ruta 201 · Santa Juana',
     summary:
       'El servicio rural subsidiado entre Santa Juana y Concepción: quién lo opera, cuánto cuesta, cómo se ve en el visor y qué falta para el pago electrónico.',
     section: 'interurbanos',
@@ -100,6 +113,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'servicios-rurales-subsidiados',
     title: 'Buses rurales subsidiados de la provincia de Concepción',
+    navTitle: 'Buses rurales subsidiados',
     summary:
       'Los siete servicios rurales que licita el MTT en la provincia, de Lota–El Patagual–Santa Juana a Caleta Chome: recorridos, horarios, tarifas máximas, operadores y contratos.',
     section: 'interurbanos',
@@ -109,6 +123,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'concepcion-florida',
     title: 'Concepción ↔ Florida · corredor de El Pimentón',
+    navTitle: 'Concepción ↔ Florida',
     summary:
       'Cómo se viaja entre Concepción y Florida por privados, sin contrato del MTT que obligue a mejorar frecuencias, y los dos contratos subsidiados que lo complementan: el nocturno y la zona norte.',
     section: 'interurbanos',
@@ -118,6 +133,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'concepcion-tome',
     title: 'Concepción ↔ Tomé · corredor norte',
+    navTitle: 'Concepción ↔ Tomé',
     summary:
       'El corredor norte por la Ruta 150: servicios 401, 401Y, 411 y 421 de Transportes Tomé, sus tarifas vigentes, los refuerzos y cómo se ven en el visor.',
     section: 'interurbanos',
@@ -127,6 +143,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'concepcion-yumbel',
     title: 'Concepción ↔ Yumbel · corredor del valle central',
+    navTitle: 'Concepción ↔ Yumbel',
     summary:
       'El corredor privado por la Ruta 146 hacia Yumbel: quién lo cubre, por qué no hay contrato ni frecuencia garantizada y cómo se satura en las fiestas de San Sebastián.',
     section: 'interurbanos',
@@ -145,6 +162,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'micros-urbanas-gran-concepcion',
     title: 'Las micros urbanas del Gran Concepción',
+    navTitle: 'Micros urbanas',
     summary:
       'Cómo leer las micros urbanas del Gran Concepción: qué significan la línea, el número y la letra de un servicio, quién las opera y cómo las muestra el visor.',
     section: 'urbanos',
@@ -183,6 +201,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'biotren-extensiones-proyectos',
     title: 'Biotrén · extensiones y proyectos',
+    navTitle: 'Extensiones del Biotrén',
     summary:
       'Qué se sabe de las extensiones del Biotrén a Penco-Lirquén y Lota, y de las ideas sin estudio para Tomé y Carriel Sur: costos, plazos y dudas.',
     section: 'urbanos',
@@ -192,6 +211,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'taxis-colectivos-gran-concepcion',
     title: 'Taxis colectivos del Gran Concepción',
+    navTitle: 'Taxis colectivos',
     summary:
       'Qué son los taxis colectivos, cómo se regulan y por qué el visor no los muestra ni entran al pago electrónico.',
     section: 'urbanos',
@@ -210,6 +230,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'openstreetmap-fuente-visor',
     title: 'OpenStreetMap como fuente del visor',
+    navTitle: 'OpenStreetMap',
     summary:
       'Qué datos del visor vienen de OpenStreetMap (Biotrén, terminales, capas, mapa base), cómo se sincronizan y cómo corregirlos.',
     section: 'fuentes',
@@ -238,15 +259,17 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'sistema-grafico-interfaz',
     title: 'Sistema gráfico · interfaz',
+    navTitle: 'Interfaz',
     summary:
       'Segunda parte del manual: espaciado, radios, superficies, foco, movimiento y temas; los componentes del visor con muestras vivas y la regla de cada uno; la paleta del mapa base y de las capas, y la escala de datos probada con daltonismo.',
     section: 'marca',
-    updated: '2026-12-09',
+    updated: '2026-12-14',
     Component: lazy(() => import('./articles/sistema-grafico-interfaz')),
   },
   {
     slug: 'sistema-grafico-piezas',
     title: 'Sistema gráfico · piezas para compartir',
+    navTitle: 'Piezas para compartir',
     summary:
       'Tercera parte del manual: la pieza de una línea, el aviso y las del GPS (desvío y taco) para redes, cómo se arman, qué llevan siempre para no parecer oficiales, sus formatos y su texto alternativo.',
     section: 'marca',
@@ -265,6 +288,7 @@ export const ARTICLES: ArticleMeta[] = [
   {
     slug: 'privacidad',
     title: 'Privacidad y medición de visitas',
+    navTitle: 'Privacidad',
     summary:
       'Qué cuenta el sitio y para qué, qué queda solo en tu teléfono y a qué servicios de afuera les habla el visor. Sin cuentas, cookies propias ni publicidad.',
     section: 'metodologia',
