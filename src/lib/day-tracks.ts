@@ -251,6 +251,9 @@ export function dayPlayer(data: DayTracks): DayPlayer {
   };
 }
 
+/** Cada cuánto se cuentan las micros en la calle para la curva del rato (el video y el carrusel), en segundos. */
+export const DAY_SERIES_STEP_S = 5 * 60;
+
 /** Cuántas micros había en la calle cada `stepS` segundos, de `from` a `to`. */
 export function microsSeries(player: DayPlayer, stepS: number): Array<{ t: number; micros: number }> {
   const span = (player.data.to - player.data.from) / 1000;

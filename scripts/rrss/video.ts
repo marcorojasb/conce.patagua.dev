@@ -12,6 +12,8 @@
 // La cámara empieza con la red entera, se acerca al centro mientras se llenan
 // las calles y vuelve a alejarse al final (dayVideoCameras y
 // DAY_VIDEO_CAMERA); en esos tramos el mapa base se pide cuadro por cuadro.
+// Los nombres de los lugares van donde no tapan las micros (placeMapLabels),
+// elegidos una vez para todo el video.
 //
 // Uso:
 //   env -u TRANSAPP_PHONE_ID node --experimental-strip-types scripts/rrss/video.ts --entrada <recorridos.json> [--salida <carpeta>] [--titulo «…»] [--segundos 22] [--sin-video]
@@ -50,8 +52,6 @@ const FPS = 30;
 /** Cuánto se queda quieto el primer cuadro (para leer el título) y el último (para leer el resumen), en segundos. */
 const HOLD_START_S = 1;
 const HOLD_END_S = 3;
-/** Cada cuánto se mide la curva del rato, en segundos. */
-const SERIES_STEP_S = 5 * 60;
 /** Cada cuánto se toman las posiciones de las micros para los encuadres, en segundos. */
 const CAMERA_STEP_S = 15 * 60;
 
@@ -76,7 +76,7 @@ const { clockLabel } = (await vite.ssrLoadModule('/src/lib/service-notices.ts'))
 const data = tracks.parseDayTracks(JSON.parse(readFileSync(resolve(args.entrada), 'utf8')));
 const player = tracks.dayPlayer(data);
 const span = (data.to - data.from) / 1000;
-const series = tracks.microsSeries(player, SERIES_STEP_S);
+const series = tracks.microsSeries(player, tracks.DAY_SERIES_STEP_S);
 const distinct = tracks.distinctMicros(data);
 const { scenes, closing } = story.dayStory(series, data.from, distinct);
 const peak = series.reduce((a, b) => (b.micros > a.micros ? b : a), series[0]);
@@ -95,6 +95,17 @@ const W = video.DAY_VIDEO_WIDTH;
 const H = video.DAY_VIDEO_HEIGHT;
 const { far, near, focus } = video.dayVideoCameras(positions, layout);
 writeFileSync(join(out, 'camara.json'), `${JSON.stringify({ far, near, focus }, null, 2)}\n`);
+const canvas = createCanvas(W, H);
+const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+// Dónde va el nombre de cada lugar, elegido una vez con la cámara de lejos y
+// las micros de todo el rato: no tapa por donde andan y no salta de un cuadro
+// a otro.
+const farProject = shareMapProjector(far);
+const labelSpots = new Map(
+  video
+    .placeDayVideoLabels(ctx, SHARE_GEOGRAPHY.places, farProject, layout, { avoid: positions.map((p) => farProject(p)) })
+    .map((label) => [label.text, label.spot] as const),
+);
 
 const camera = await openBasemapCamera(basemapStyle('light'), { width: far.width, height: far.height, pixelRatio: far.pixelRatio });
 const servicesUsed = [...new Set(data.tracks.map((t) => t.service))];
@@ -118,9 +129,6 @@ async function backdropFor(view: ShareMapView) {
   return { base: baseCanvas as unknown as CanvasImageSource };
 }
 
-const canvas = createCanvas(W, H);
-const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
-
 /** El cuadro a los `t` segundos del rato, con la cámara de esa parte del rato y la frase de su escena (o la que se pida). */
 async function paintAt(t: number, phrase = story.sceneAt(scenes, t)) {
   const closeness = video.dayVideoCloseness(t / span);
@@ -131,7 +139,7 @@ async function paintAt(t: number, phrase = story.sceneAt(scenes, t)) {
     const [x, y] = project(player.position(m));
     return { x, y, trail: player.trail(m, t).map((p) => project(p)) };
   });
-  const labels = video.placeDayVideoLabels(ctx, SHARE_GEOGRAPHY.places, project, layout);
+  const labels = video.placeDayVideoLabels(ctx, SHARE_GEOGRAPHY.places, project, layout, { spots: labelSpots });
   const dotSide = video.DAY_VIDEO_DOT.side + (video.DAY_VIDEO_DOT.maxSide - video.DAY_VIDEO_DOT.side) * closeness;
   video.paintDayVideoFrame(
     ctx,

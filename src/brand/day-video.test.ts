@@ -11,9 +11,12 @@ import {
   dayVideoCameras,
   dayVideoCloseness,
   dayVideoLayout,
+  MAP_LABEL_MAX_HIDDEN,
   paintDayVideoFrame,
   placeDayVideoLabels,
+  placeMapLabels,
   type DayVideoFrame,
+  type DayVideoLabel,
 } from './day-video';
 import { SHARE_BASEMAP_CREDIT, SHARE_FORMATS, SHARE_MIN_TEXT, SHARE_TAGLINE, shareFooterHeight } from './share-card';
 import { shareMapProjector, shareMapUnprojector } from './share-map';
@@ -233,5 +236,80 @@ describe('placeDayVideoLabels', () => {
     );
     expect(labels.map((l) => l.text)).toEqual(['Concepción', 'Tomé']);
     expect(labels.every((l) => l.size >= SHARE_MIN_TEXT)).toBe(true);
+  });
+});
+
+describe('placeMapLabels', () => {
+  const bounds = { left: 0, top: 0, right: 1000, bottom: 800 };
+  // De [lat, lng] a px: lat como la fila y lng como la columna, ya en px.
+  const project = ([lat, lng]: readonly [number, number]) => [lng, lat] as const;
+  /** Un montón de micros alrededor de un punto, en un cuadrado de `half` px por lado desde el centro. */
+  const crowd = (x: number, y: number, half: number) => {
+    const out: Array<[number, number]> = [];
+    for (let dx = -half; dx <= half; dx += 6) for (let dy = -half; dy <= half; dy += 6) out.push([x + dx, y + dy]);
+    return out;
+  };
+  const hidden = (label: DayVideoLabel, points: ReadonlyArray<readonly [number, number]>) => {
+    const w = label.text.length * label.size * 0.55;
+    return points.filter(([x, y]) => Math.abs(x - label.x) < w / 2 && Math.abs(y - label.y) < label.size / 2).length;
+  };
+
+  it('centra el nombre en su lugar si no tapa micros y, si tapa, lo corre a un lado con un punto en el lugar', () => {
+    const { ctx } = fakeCtx();
+    const places = [{ name: 'Concepción', kind: 'city' as const, at: [400, 500] as [number, number] }];
+    expect(placeMapLabels(ctx, places, project, bounds, { avoid: [] })[0]).toMatchObject({ x: 500, y: 400, spot: { side: 'center' } });
+    const dots = crowd(500, 400, 8);
+    const [label] = placeMapLabels(ctx, places, project, bounds, { avoid: dots });
+    expect(label.spot).toEqual({ side: 'right', gap: 10 });
+    expect(label.mark).toEqual([500, 400]);
+    expect(label.leader).toBeUndefined();
+    expect(hidden(label, dots)).toBeLessThanOrEqual(Math.floor(dots.length * MAP_LABEL_MAX_HIDDEN));
+  });
+
+  it('si al lado también tapa, lo aleja con una raya hasta el punto, y si no hay dónde, no lo pone', () => {
+    const { ctx } = fakeCtx();
+    const places = [{ name: 'Concepción', kind: 'city' as const, at: [400, 500] as [number, number] }];
+    const dots = crowd(500, 400, 90);
+    const [label] = placeMapLabels(ctx, places, project, bounds, { avoid: dots });
+    expect(label.spot.gap).toBeGreaterThan(10);
+    // La raya sale del borde del punto y llega al nombre.
+    const [start, end] = label.leader!;
+    expect(Math.hypot(start[0] - 500, start[1] - 400)).toBeCloseTo(9, 9);
+    expect(Math.hypot(end[0] - label.x, end[1] - label.y)).toBeLessThan(Math.hypot(start[0] - label.x, start[1] - label.y));
+    expect(hidden(label, dots)).toBeLessThanOrEqual(Math.floor(dots.length * MAP_LABEL_MAX_HIDDEN));
+    expect(placeMapLabels(ctx, places, project, bounds, { avoid: crowd(500, 400, 400) })).toEqual([]);
+  });
+
+  it('no deja un nombre más cerca del punto de otro lugar que del suyo', () => {
+    const { ctx } = fakeCtx();
+    // A la derecha de Hualpén, donde iría su nombre, está el punto de Talcahuano (sin nombre: lo tapan las micros).
+    const places = [
+      { name: 'Talcahuano', kind: 'city' as const, at: [400, 640] as [number, number] },
+      { name: 'Hualpén', kind: 'town' as const, at: [400, 500] as [number, number] },
+    ];
+    const dots = [...crowd(500, 400, 20), ...crowd(640, 400, 60)];
+    const labels = placeMapLabels(ctx, places, project, bounds, { avoid: dots });
+    const hualpen = labels.find((l) => l.text === 'Hualpén')!;
+    expect(hualpen.spot.side).not.toBe('right');
+  });
+
+  it('pone las bahías solo centradas en su punto, en cursiva del agua', () => {
+    const { ctx } = fakeCtx();
+    const bay = { name: 'Bahía de Concepción', kind: 'bay' as const, at: [200, 500] as [number, number] };
+    expect(placeMapLabels(ctx, [bay], project, bounds, { avoid: [] })[0]).toMatchObject({ x: 500, y: 200, water: true, spot: { side: 'center' } });
+    expect(placeMapLabels(ctx, [bay], project, bounds, { avoid: crowd(500, 200, 30) })).toEqual([]);
+  });
+
+  it('con los lugares ya elegidos, pone solo esos y donde se eligieron, aunque tapen', () => {
+    const { ctx } = fakeCtx();
+    const places = [
+      { name: 'Concepción', kind: 'city' as const, at: [400, 500] as [number, number] },
+      { name: 'Penco', kind: 'town' as const, at: [200, 700] as [number, number] },
+    ];
+    const spots = new Map([['Concepción', { side: 'left', gap: 48 }] as const]);
+    const labels = placeMapLabels(ctx, places, project, bounds, { spots, avoid: crowd(300, 400, 100) });
+    expect(labels.map((l) => [l.text, l.spot.side, l.spot.gap])).toEqual([['Concepción', 'left', 48]]);
+    expect(labels[0].x).toBeLessThan(500);
+    expect(labels[0].leader).toBeDefined();
   });
 });
