@@ -4,6 +4,7 @@ import {
   COVERAGE_BINS,
   COVERAGE_OPACITY,
   coverageBin,
+  FERIA_COLOR,
   FUTURE_PROJECT_COLOR,
   MAP_THEME,
   HEALTH_COLOR,
@@ -71,6 +72,13 @@ describe('colores de lugares y educación', () => {
   });
 });
 
+describe('color de las ferias libres', () => {
+  it('es el lime 600 de Tailwind pasado por displayRouteColor en cada tema, y el blanco se lee sobre el de claro', () => {
+    for (const theme of ['light', 'dark'] as const) expect(FERIA_COLOR[theme], theme).toBe(displayRouteColor('#65a30d', theme));
+    expect(readableTextOn(FERIA_COLOR.light)).toBe('#fff');
+  });
+});
+
 describe('colores de los tramos futuros, de Tráfico y de la velocidad de las micros', () => {
   const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const luminance = (hex: string) => {
@@ -101,6 +109,10 @@ describe('colores de los tramos futuros, de Tráfico y de la velocidad de las mi
 
   it.each(['light', 'dark'] as const)('los buses rurales se leen sobre la tierra del tema %s (≥ 4,5:1)', (theme) => {
     expect(contrast(RURAL_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('las ferias libres se leen sobre la tierra del tema %s (≥ 4,5:1)', (theme) => {
+    expect(contrast(FERIA_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['light', 'dark'] as const)('Tráfico toma pasos de la escala de severidad y la calle cortada se lee sobre la tierra del tema %s', (theme) => {

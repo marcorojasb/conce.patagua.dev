@@ -20,7 +20,9 @@
 // hábiles) no es novedad: el chip no lo cuenta y las fichas lo dicen, pero se
 // sigue mostrando y dibujando, porque esas micros igual no pasan. Mientras el
 // recolector no lo sepa, vale lo mismo para uno que «se repite» (sus
-// paraderos ya tuvieron aviso otros días a la misma hora).
+// paraderos ya tuvieron aviso otros días a la misma hora). Y para uno junto a
+// una feria libre de hoy en esa calle (src/lib/ferias.ts): las fichas dicen
+// «Hoy hay feria libre en …» y no que puede no haber aviso oficial.
 //
 // Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
@@ -40,7 +42,7 @@
 // paradero ya tiene aviso curado o desvío del GPS no se repite.
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight, History, MapPinned } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, History, MapPinned, Store } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
@@ -49,9 +51,10 @@ import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
-import type { ServiceDetour, ServiceNotice } from '@/data/service-notices';
+import { SERVICE_NOTICES, type ServiceDetour, type ServiceNotice } from '@/data/service-notices';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { useClock } from '@/hooks/use-clock';
+import { useFerias } from '@/hooks/use-ferias';
 import { flyMapTo } from '@/hooks/use-view-state';
 import {
   bypassDetoursToDraw,
@@ -64,6 +67,7 @@ import {
   type BypassedStop,
 } from '@/lib/bypassed-stops';
 import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
+import { feriaPlaceAndHours, feriaTodayText } from '@/lib/ferias';
 import { directionCode, directionName } from '@/lib/route-labels';
 import {
   activeServiceNotices,
@@ -126,16 +130,22 @@ export interface DetourLine {
 
 export type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
 
-/** Los desvíos que ve el GPS (los que siguen y los que terminaron hace poco), ya llevados a las líneas del visor y sin los que tienen aviso curado. */
+/**
+ * Los desvíos que ve el GPS (los que siguen y los que terminaron hace poco),
+ * ya llevados a las líneas del visor, sin los que tienen aviso curado y con
+ * la feria libre de hoy junto a cada uno (las ferias bajan solo si hay
+ * desvíos).
+ */
 function useGpsDetours(now: number): GpsDetourSection[] {
   const items = useGpsDetourSections();
+  const ferias = useFerias(items.length > 0);
   const routesVersion = useRoutesVersion();
-  // La hora solo cambia qué avisos curados rigen y qué desvíos terminados se siguen mostrando: basta con el minuto.
+  // La hora solo cambia qué avisos curados rigen, qué desvíos terminados se siguen mostrando y qué ferias están en la calle: basta con el minuto.
   const minute = Math.floor(now / 60_000);
   return useMemo(() => {
     void routesVersion;
-    return resolveGpsDetours(items, ROUTES, minute * 60_000);
-  }, [items, routesVersion, minute]);
+    return resolveGpsDetours(items, ROUTES, minute * 60_000, SERVICE_NOTICES, ferias);
+  }, [items, routesVersion, minute, ferias]);
 }
 
 /** Lo que se puede dibujar en el mapa: los desvíos del GPS (detourDrawings deja fuera los que terminaron) y los de los avisos curados vigentes. */
@@ -421,7 +431,24 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si es lo de siempre o se repite, o que terminaron. */
+/**
+ * Por qué no son novedad unos tramos, en una frase: «uno es por una feria
+ * libre de hoy y 2 se repiten otros días a esta hora». Lo de siempre y lo que
+ * se repite van juntos como antes: si alguno solo se repite, se dice eso.
+ */
+function routineClauses(routine: readonly GpsDetourSection[]): string {
+  const ferias = routine.filter((s) => gpsDetourRoutine(s) === 'feria').length;
+  const others = routine.filter((s) => gpsDetourRoutine(s) !== 'feria');
+  const habitual = others.every((s) => gpsDetourRoutine(s) === 'habitual');
+  const clauses: string[] = [];
+  if (ferias > 0) clauses.push(ferias === 1 ? 'uno es por una feria libre de hoy' : `${ferias} son por ferias libres de hoy`);
+  const n = others.length;
+  if (n > 0 && habitual) clauses.push(n === 1 ? 'uno es lo de siempre a esta hora' : `${n} son lo de siempre a esta hora`);
+  else if (n > 0) clauses.push(n === 1 ? 'uno se repite otros días a esta hora' : `${n} se repiten otros días a esta hora`);
+  return capitalize(clauses.join(' y '));
+}
+
+/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si es por una feria, lo de siempre o se repite, o que terminaron. */
 export function gpsSummary(sections: readonly GpsDetourSection[], now: number): { lead: string; detail: string } {
   const active = sections.filter((s) => s.endedAt == null);
   if (active.length === 0) {
@@ -434,25 +461,31 @@ export function gpsSummary(sections: readonly GpsDetourSection[], now: number): 
   const lines = new Set(active.flatMap((s) => s.lines.map((l) => l.code))).size;
   const where = active.length > 1 ? ` en ${active.length} lugares` : '';
   const routine = active.filter((s) => gpsDetourRoutine(s) != null);
+  const kinds = new Set(routine.map((s) => gpsDetourRoutine(s)));
   // Si todos los que no son novedad lo son por lo normal por hora, se dice así; si alguno solo se repite, se dice eso.
   const habitual = routine.every((s) => gpsDetourRoutine(s) === 'habitual');
   let detail = 'Puede no haber aviso oficial.';
   if (routine.length === active.length) {
     if (active.length === 1) {
-      detail = habitual
-        ? `Lo de siempre: ${gpsHabitLabel(active[0].habit!)}.`
-        : `Se repite: ${gpsRepeatsLabel(active[0].repeats, now)} pasó lo mismo a esta hora.`;
-    } else {
+      const [only] = active;
+      if (only.feria) detail = feriaTodayText(only.feria);
+      else
+        detail = habitual ? `Lo de siempre: ${gpsHabitLabel(only.habit!)}.` : `Se repite: ${gpsRepeatsLabel(only.repeats, now)} pasó lo mismo a esta hora.`;
+    } else if (kinds.size === 1 && kinds.has('feria')) {
+      const ferias = new Set(active.map((s) => s.feria!.id));
+      detail =
+        ferias.size === 1
+          ? `Los ${active.length} son por la feria libre de hoy en ${feriaPlaceAndHours(active[0].feria!)}.`
+          : `Los ${active.length} son por ferias libres de hoy.`;
+    } else if (!kinds.has('feria')) {
       detail = habitual
         ? `Los ${active.length} son lo de siempre a esta hora.`
         : `Los ${active.length} se repiten: pasó lo mismo otros días a esta hora.`;
+    } else {
+      detail = `${routineClauses(routine)}.`;
     }
   } else if (routine.length > 0) {
-    const n = routine.length;
-    const which = habitual
-      ? `${n === 1 ? 'Uno es' : `${n} son`} lo de siempre a esta hora`
-      : `${n === 1 ? 'Uno se repite' : `${n} se repiten`} otros días a esta hora`;
-    detail = `${which}. ${detail}`;
+    detail = `${routineClauses(routine)}. ${detail}`;
   }
   // Si en alguno siguen pasando algunas micros, no se dice que las líneas dejan su recorrido: sus micros.
   const partial = active.some((s) => (gpsPassingTenths(s.recent) ?? 0) > 0);
@@ -494,14 +527,38 @@ function partialChange(tenths: number, from: string | null, to: string | null): 
 }
 
 /**
- * Lo que se sabe del desvío otros días: si a esta hora es lo de siempre,
- * según lo normal por hora y tipo de día del recolector, «Lo de siempre: los
- * días hábiles de 07:00 a 09:00, las micros no pasan por ahí»; si no, y sus
- * paraderos ya tuvieron aviso otros días a la misma hora, «Se repite: ayer, a
- * la misma hora, las micros tampoco pasaban por ahí». Se dice de las micros y
- * no de una línea: es lo de esos paraderos, juntando sus líneas.
+ * Lo que se sabe del desvío fuera de hoy: si hay feria libre en esa calle,
+ * «Hoy hay feria libre en Reconquista, de Bremen a Curanilahue,
+ * 09:30–15:30.»; si a esta hora es lo de siempre, según lo normal por hora y
+ * tipo de día del recolector, «Lo de siempre: los días hábiles de 07:00 a
+ * 09:00, las micros no pasan por ahí»; si no, y sus paraderos ya tuvieron
+ * aviso otros días a la misma hora, «Se repite: ayer, a la misma hora, las
+ * micros tampoco pasaban por ahí». La feria y lo de otros días pueden ir
+ * juntos. Se dice de las micros y no de una línea: es lo de esos paraderos,
+ * juntando sus líneas.
  */
-function GpsRoutine({
+function GpsRoutine(props: {
+  section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria'>;
+  here?: boolean;
+  partial?: boolean;
+  now: number;
+  className?: string;
+}) {
+  const { section, className } = props;
+  if (!section.feria) return <GpsHistory {...props} />;
+  return (
+    <>
+      <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-feria={section.feria.id}>
+        <Store className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
+        <span>{feriaTodayText(section.feria)}</span>
+      </p>
+      <GpsHistory {...props} />
+    </>
+  );
+}
+
+/** Lo de otros días: «Lo de siempre: …» o «Se repite: …»; nada si no se sabe. */
+function GpsHistory({
   section,
   here = false,
   partial = false,
@@ -695,8 +752,8 @@ export function RouteDetourNotice({
               </p>
               <p className="mt-1 text-muted-foreground">
                 {detail}
-                {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}. Puede no haber aviso
-                oficial.
+                {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}.
+                {!section.feria && ' Puede no haber aviso oficial.'}
               </p>
               <GpsRoutine className="mt-1" section={section} partial={partialTenths(section, section.recent) != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
@@ -869,7 +926,8 @@ export function StopDetourNotice({
               </p>
               <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
               <p className="mt-1.5 text-muted-foreground">
-                {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero. Puede no haber aviso oficial.
+                {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero.
+                {!section.feria && ' Puede no haber aviso oficial.'}
               </p>
               <GpsRoutine className="mt-1" section={section} here partial={tenths != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />

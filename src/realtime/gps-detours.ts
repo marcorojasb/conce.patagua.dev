@@ -83,6 +83,11 @@ export interface GpsDetourHabitItem {
   dayType: 0 | 1 | 2;
   /** Horas de Chile [desde, hasta) seguidas en que es lo de siempre, con la de ahora; null si a esta hora es novedad. */
   hours: [number, number] | null;
+  /**
+   * Si es lo de siempre ese día de la semana (0 lunes … 6 domingo), no en
+   * todos los de su tipo: una feria de los martes. No va si no.
+   */
+  weekday?: number;
 }
 
 /** Un sentido que hoy se está saltando paraderos: lo que lee el planificador. */
@@ -158,7 +163,8 @@ function parseHabit(raw: unknown): GpsDetourHabitItem | null {
   if (!Array.isArray(r.hours) || r.hours.length !== 2) return null;
   const [from, to] = r.hours as unknown[];
   if (!Number.isInteger(from) || !Number.isInteger(to) || (from as number) < 0 || (to as number) > 24 || (from as number) >= (to as number)) return null;
-  return { dayType: r.dayType, hours: [from as number, to as number] };
+  const weekday = Number.isInteger(r.weekday) && (r.weekday as number) >= 0 && (r.weekday as number) <= 6 ? (r.weekday as number) : null;
+  return { dayType: r.dayType, hours: [from as number, to as number], ...(weekday != null ? { weekday } : {}) };
 }
 
 function parseSection(raw: unknown): GpsDetourSectionItem | null {

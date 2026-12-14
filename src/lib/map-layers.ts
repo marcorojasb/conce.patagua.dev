@@ -86,6 +86,14 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
     // El aviso de TomTom va en la atribución del mapa mientras la capa se ve (basemap-layer.tsx).
     detail: 'Calles más lentas que lo normal',
   },
+  ferias: {
+    param: 'ferias',
+    label: 'Ferias libres',
+    // Las de hoy van destacadas: lo dice la leyenda.
+    detail: 'Dónde y qué días se ponen',
+    load: 'ferias',
+    loadingText: 'Cargando ferias…',
+  },
   airQuality: {
     param: 'aire',
     label: 'Calidad del aire',
@@ -146,7 +154,7 @@ const DEFS: Record<MapLayerKey, Omit<MapLayerDef, 'key'>> = {
 /** Grupos del panel Capas, en orden; cada capa está en uno solo. */
 export const MAP_LAYER_GROUPS: readonly MapLayerGroup[] = [
   { id: 'transport', title: 'Transporte', layers: ['paraderos', 'terminals', 'corridors', 'rural', 'future'] },
-  { id: 'street', title: 'Ahora en la calle', layers: ['speeds', 'traffic', 'airQuality'] },
+  { id: 'street', title: 'Ahora en la calle', layers: ['speeds', 'traffic', 'ferias', 'airQuality'] },
   { id: 'access', title: 'Acceso', layers: ['coverage', 'recharge', 'cycleways'] },
   { id: 'places', title: 'Destinos', layers: ['health', 'schools', 'pois', 'greenspace'] },
 ];

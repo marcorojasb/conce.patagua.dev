@@ -99,6 +99,7 @@ describe('parseView y serializeView', () => {
           traffic: true,
           speeds: true,
           rural: true,
+          ferias: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
@@ -107,7 +108,7 @@ describe('parseView y serializeView', () => {
     expect(search).toBe(
       '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=off&red=1' +
         // En el orden del panel Capas (map-layers.ts); Paraderos viene encendida y no se escribe.
-        '&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
+        '&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&ferias=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);

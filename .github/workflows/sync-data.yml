@@ -75,6 +75,15 @@ jobs:
         continue-on-error: true
         run: npm run sync:health
 
+      - name: Sync ODEPA ferias libres
+        id: ferias
+        # Localizador Nacional de Ferias Libres de ODEPA (informe público de
+        # Power BI) y, solo para una feria nueva o cambiada, su tramo de calle
+        # en OpenStreetMap. Si falla o viene corto, no toca el dataset y el sync
+        # sigue.
+        continue-on-error: true
+        run: npm run sync:ferias
+
       - name: Sync Mineduc school directory
         id: schools
         # Directorio oficial de establecimientos del Mineduc (un RAR por año):
@@ -172,6 +181,7 @@ jobs:
           OSM_OUTCOME: ${{ steps.osm.outcome }}
           BUSAPP_OUTCOME: ${{ steps.busapp.outcome }}
           HEALTH_OUTCOME: ${{ steps.health.outcome }}
+          FERIAS_OUTCOME: ${{ steps.ferias.outcome }}
           SCHOOLS_OUTCOME: ${{ steps.schools.outcome }}
           KINDERGARTENS_OUTCOME: ${{ steps.kindergartens.outcome }}
           GTFS_OUTCOME: ${{ steps.gtfs.outcome }}
@@ -185,6 +195,8 @@ jobs:
           Falló el sync de puntos de recarga BusApp; el archivo quedó como estaba."
           [ "$HEALTH_OUTCOME" = failure ] && body="$body
           Falló el sync de establecimientos de salud del Minsal; el archivo quedó como estaba."
+          [ "$FERIAS_OUTCOME" = failure ] && body="$body
+          Falló el sync de ferias libres de ODEPA; el archivo quedó como estaba."
           [ "$SCHOOLS_OUTCOME" = failure ] && body="$body
           Falló el sync del directorio de colegios del Mineduc; el archivo quedó como estaba."
           [ "$KINDERGARTENS_OUTCOME" = failure ] && body="$body

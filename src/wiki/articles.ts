@@ -219,6 +219,16 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/taxis-colectivos-gran-concepcion')),
   },
   {
+    slug: 'ferias-libres',
+    title: 'Ferias libres y desvíos de las micros',
+    summary:
+      'Dónde y qué días se ponen las ferias libres del Gran Concepción, qué desvíos y tacos les ve el GPS de las micros y cómo lo muestra el visor.',
+    section: 'urbanos',
+    updated: '2026-12-14',
+    keywords: ['feria', 'feria libre', 'desvío', 'taco', 'odepa', 'domingo', 'sábado', 'puestos', 'eventos'],
+    Component: lazy(() => import('./articles/ferias-libres')),
+  },
+  {
     slug: 'gtfs-gran-concepcion',
     title: 'GTFS Gran Concepción',
     summary:

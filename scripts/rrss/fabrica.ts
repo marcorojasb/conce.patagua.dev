@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { createCanvas, GlobalFonts, loadImage, Path2D, type Image } from '@napi-rs/canvas';
 import { createServer } from 'vite';
 import type * as ShareCardModule from '../../src/brand/share-card.ts';
+import type * as FeriasModule from '../../src/data/ferias.generated.ts';
 import type * as RoutesModule from '../../src/data/routes.ts';
 import type * as AnomaliesModule from '../../src/lib/anomalies.ts';
 import type * as BasemapStyleModule from '../../src/lib/basemap-style.ts';
@@ -123,6 +124,8 @@ export async function openFactory() {
     const anomaliesFeed = (await vite.ssrLoadModule('/src/realtime/anomalies.ts')) as typeof AnomaliesFeedModule;
     const social = (await vite.ssrLoadModule('/src/lib/social-posts.ts')) as typeof SocialPostsModule;
     const select = (await vite.ssrLoadModule('/src/lib/social-select.ts')) as typeof SocialSelectModule;
+    // Las ferias libres de hoy: un desvío junto a una no es nuevo, como en el visor.
+    const { FERIAS: ferias } = (await vite.ssrLoadModule('/src/data/ferias.generated.ts')) as typeof FeriasModule;
 
     // Las micros llegan con un import dinámico (src/data/routes.ts).
     const deadline = Date.now() + 30_000;
@@ -245,6 +248,7 @@ export async function openFactory() {
     return {
       routes,
       share,
+      ferias,
       gpsDetours,
       gpsDetoursFeed,
       anomalies,

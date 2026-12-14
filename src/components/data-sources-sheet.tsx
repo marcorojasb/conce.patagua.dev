@@ -10,6 +10,8 @@ import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
 import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directory.generated';
 import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergartens.generated';
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
+import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
+import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
@@ -126,6 +128,16 @@ function buildSources(): Source[] {
       license: 'Organismos y prensa citados en cada ficha · trazados de OpenStreetMap bajo ODbL',
     },
     {
+      title: 'ODEPA · ferias libres',
+      detail: [
+        `Capa «Ferias libres» y la feria que nombran los desvíos y los tacos: las ferias libres de las comunas del visor, con sus días, su horario y dónde se ponen, del Localizador Nacional de Ferias Libres de ODEPA (actualización de ${FERIAS_SOURCE.updated}; ODEPA advierte que puede no estar al día). Se revisa cada noche. El tramo de calle que ocupa cada una sale de las calles de OpenStreetMap: la calle principal que da ODEPA, de la esquina con su calle de inicio a la esquina con la de término; si no se encuentra, la feria va como un punto.`,
+        `Un desvío que ve el GPS es por una feria cuando empieza el día de la feria, desde ${FERIA_BEFORE_MIN / 60} horas antes de que abra hasta ${FERIA_START_AFTER_MIN / 60} hora después de que cierre, y algún paradero que se saltan queda a ${FERIA_NEAR_M} m o menos de su tramo (o a ${FERIA_POINT_NEAR_M} m de su punto, si no tiene tramo): la ficha lo dice, el aviso del mapa no lo cuenta como novedad y el mapa dibuja la feria junto al desvío. Un taco fuera de lo común junto a una feria de hoy también la nombra; para los tacos cuentan además las ferias en estacionamientos y plazas.`,
+      ],
+      count: `${FERIAS.length} ferias · ${FERIAS.filter((f) => f.path).length} con su tramo de calle`,
+      link: { href: FERIAS_SOURCE.page, label: 'ODEPA · Localizador Nacional de Ferias Libres' },
+      license: 'Información pública de ODEPA · sin licencia de datos declarada en el informe · calles de OpenStreetMap bajo ODbL',
+    },
+    {
       title: 'Buses rurales subsidiados · licitaciones de la DTPR',
       detail:
         'Capa «Buses rurales subsidiados»: los servicios rurales que el MTT licita en la provincia de Concepción, que no vienen en los datos de la red. Localidades, salidas por día y tarifas máximas salen de las bases de cada licitación (anexo 4) y el operador y el subsidio, del decreto de adjudicación, todo leído en el portal de licitaciones de la DTPR; son el mínimo del contrato, no un horario publicado por el operador. Cuando el operador es una persona natural la ficha dice «Persona natural» y cita el decreto, sin el nombre. Las bases nombran localidades, no paraderos: el trazado sigue los caminos de OpenStreetMap entre ellas y es aproximado, salvo donde OpenStreetMap ya tiene el recorrido.',
@@ -168,7 +180,7 @@ function buildSources(): Source[] {
     {
       title: 'Desvíos que ve el GPS · medición propia',
       detail:
-        'El mismo servicio propio compara el GPS de las micros con su recorrido y, cada 15 minutos, arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap. Puede no haber aviso oficial. Un desvío se quita solo una hora después de que las micros vuelven a pasar; uno que se repite otros días a la misma hora se sigue mostrando, pero el aviso del mapa no lo cuenta como novedad. Se publican solo paraderos, líneas, sentidos y esa calle: nunca patentes ni posiciones.',
+        'El mismo servicio propio compara el GPS de las micros con su recorrido y, cada 15 minutos, arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap. Puede no haber aviso oficial. Un desvío se quita solo una hora después de que las micros vuelven a pasar; uno que se repite otros días a la misma hora, o que está junto a una feria libre de ese día, se sigue mostrando, pero el aviso del mapa no lo cuenta como novedad. Se publican solo paraderos, líneas, sentidos y esa calle: nunca patentes ni posiciones.',
     },
     {
       title: 'Tacos fuera de lo común y líneas que no pasan · medición propia',

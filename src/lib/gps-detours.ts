@@ -15,14 +15,19 @@
 // no lo cuenta, aunque se sigue dibujando y las fichas lo siguen mostrando.
 // Mientras el recolector no tenga días suficientes de esa hora, manda «se
 // repite»: si sus paraderos ya tuvieron aviso otros días a la misma hora.
+// Tampoco es novedad si hoy hay feria libre en esa calle (src/lib/ferias.ts):
+// las ferias de ODEPA son de un día de la semana, y lo normal del recolector
+// junta los días hábiles.
 //
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
 // desvío del GPS, y un tramo con todas sus líneas en avisos curados no sale.
 
+import type { Feria } from '@/data/ferias.generated';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { decodePolyline } from '@/lib/bus-speeds';
+import { feriasAt } from '@/lib/ferias';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
 import type { GpsDetourHabitItem, GpsDetourRecent, GpsDetourSectionItem } from '@/realtime/gps-detours';
@@ -99,22 +104,36 @@ export interface GpsDetourSection {
    * (aunque se repita). Null mientras el recolector no lo sepa: manda `repeats`.
    */
   habit: GpsDetourHabitItem | null;
+  /**
+   * La feria libre de hoy en la calle junto al tramo (feriasAt): el desvío es
+   * por ella y no es novedad. Null si no hay.
+   */
+  feria: Feria | null;
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
+
+let stopPoints: Map<string, [number, number]> | null = null;
+/** Dónde está un paradero del visor (`gtfs-stop-…`); null si no está. */
+export function stopPoint(id: string): [number, number] | null {
+  stopPoints ??= new Map(GTFS_STOPS.map((s) => [s.id, [s.lat, s.lng]] as const));
+  return stopPoints.get(id) ?? null;
+}
 const visorStop = (id: string | null) => (id == null ? null : STOP_PREFIX + id);
 
 /**
  * Los desvíos del GPS que el visor puede mostrar: líneas y paraderos que
  * existen, sin los sentidos que tienen aviso curado y sin los que terminaron
- * hace más de GPS_ENDED_KEEP_MS. Los que siguen van primero; entre ellos, los
- * de más líneas.
+ * hace más de GPS_ENDED_KEEP_MS, cada uno con la feria libre de hoy junto a
+ * él si la hay (de `ferias`, las de ODEPA). Los que siguen van primero; entre
+ * ellos, los de más líneas.
  */
 export function resolveGpsDetours(
   items: readonly GpsDetourSectionItem[],
   routes: readonly Route[],
   now: number,
   notices: readonly ServiceNotice[] = SERVICE_NOTICES,
+  ferias: readonly Feria[] = [],
 ): GpsDetourSection[] {
   if (items.length === 0) return [];
   const byCode = new Map(routes.map((r) => [r.code, r] as const));
@@ -178,6 +197,13 @@ export function resolveGpsDetours(
     });
     // Sin todas sus líneas (las demás tienen aviso curado o no están en el visor), las micros y la hora son las de las que quedan.
     const whole = lines.length === item.lines.length;
+    const since = whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since)));
+    // La feria, por los paraderos que se saltan y las dos puntas; uno que terminó, hasta que volvieron a pasar.
+    const points = [...stopIds, from, to].flatMap((id) => {
+      const point = id ? stopPoint(id) : null;
+      return point ? [point] : [];
+    });
+    const feria = feriasAt(points, since, backAt ?? endedAt ?? now, ferias, { onStreetOnly: true })[0] ?? null;
     out.push({
       id: item.id,
       kind: item.kind,
@@ -186,7 +212,7 @@ export function resolveGpsDetours(
       toStopId: to && served.has(to) ? to : null,
       lines,
       micros: whole ? item.micros : Math.min(item.micros, lines.reduce((sum, l) => sum + l.micros, 0)),
-      since: whole ? Date.parse(item.since) : Math.max(Date.parse(item.since), Math.min(...lines.map((l) => l.since))),
+      since,
       detectedAt: Date.parse(item.detectedAt),
       endedAt,
       backAt,
@@ -195,6 +221,7 @@ export function resolveGpsDetours(
       paths,
       repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
       habit: item.habit,
+      feria,
     });
   }
   // Los que siguen primero, los nuevos antes de los de siempre; entre ellos, los de más líneas.
@@ -235,27 +262,39 @@ export function gpsPassingTenths(recent: GpsDetourRecent | null): number | null 
 /** Desde cuándo volvieron a pasar: la primera micro si se sabe; si no, cuándo se supo. */
 export const gpsBackAt = (d: { endedAt: number | null; backAt: number | null }): number | null => d.backAt ?? d.endedAt;
 
+/** Lo que dice un tramo de otros días: si es lo de siempre, si se repite y si hoy hay feria junto a él. */
+type RoutineOf = Pick<GpsDetourSection, 'repeats' | 'habit'> & { feria?: Feria | null };
+
 /**
- * Por qué un tramo no es novedad: «habitual» si a esta hora es lo de siempre
- * según lo normal por hora y tipo de día; «repite» si eso no se sabe todavía y
- * sus paraderos tuvieron aviso otros días a la misma hora; null si es novedad.
+ * Por qué un tramo no es novedad: «feria» si hoy hay feria libre en esa calle;
+ * «habitual» si a esta hora es lo de siempre según lo normal por hora y tipo
+ * de día; «repite» si eso no se sabe todavía y sus paraderos tuvieron aviso
+ * otros días a la misma hora; null si es novedad. La feria va primero: lo
+ * normal del recolector no la ve si junta su día con los demás días hábiles.
  */
-export function gpsDetourRoutine(section: Pick<GpsDetourSection, 'repeats' | 'habit'>): 'habitual' | 'repite' | null {
+export function gpsDetourRoutine(section: RoutineOf): 'feria' | 'habitual' | 'repite' | null {
+  if (section.feria) return 'feria';
   if (section.habit) return section.habit.hours ? 'habitual' : null;
   return section.repeats.length > 0 ? 'repite' : null;
 }
 
-/** Si el tramo es novedad: sigue y a esta hora no es lo de siempre (ni se repite, mientras eso no se sepa). */
-export const isNewGpsDetour = (section: Pick<GpsDetourSection, 'endedAt' | 'repeats' | 'habit'>): boolean =>
+/** Si el tramo es novedad: sigue, a esta hora no es lo de siempre (ni se repite, mientras eso no se sepa) y no es por una feria. */
+export const isNewGpsDetour = (section: RoutineOf & Pick<GpsDetourSection, 'endedAt'>): boolean =>
   section.endedAt == null && gpsDetourRoutine(section) == null;
 
 const DAY_TYPE_LABELS = ['los días hábiles', 'los sábados', 'los domingos y festivos'] as const;
+const WEEKDAY_LABELS = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'] as const;
 
-/** «los días hábiles de 07:00 a 09:00»; la medianoche es 00:00. Vacío si a esta hora es novedad. */
+/**
+ * «los días hábiles de 07:00 a 09:00», o «los domingos de 07:00 a 17:00» si es
+ * lo de siempre ese día de la semana; la medianoche es 00:00. Vacío si a esta
+ * hora es novedad.
+ */
 export function gpsHabitLabel(habit: GpsDetourHabitItem): string {
   if (!habit.hours) return '';
   const clock = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
-  return `${DAY_TYPE_LABELS[habit.dayType]} de ${clock(habit.hours[0])} a ${clock(habit.hours[1])}`;
+  const days = habit.weekday != null ? WEEKDAY_LABELS[habit.weekday] : DAY_TYPE_LABELS[habit.dayType];
+  return `${days} de ${clock(habit.hours[0])} a ${clock(habit.hours[1])}`;
 }
 
 /**

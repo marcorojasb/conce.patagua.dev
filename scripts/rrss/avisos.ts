@@ -50,7 +50,7 @@ async function readSource(source: string): Promise<unknown> {
 
 const factory = await openFactory();
 try {
-  const { routes, gpsDetours, gpsDetoursFeed, anomalies: anomaliesLib, anomaliesFeed, social } = factory;
+  const { routes, ferias, gpsDetours, gpsDetoursFeed, anomalies: anomaliesLib, anomaliesFeed, social } = factory;
   const rawDetours = args.desvios === 'no' ? null : await readSource(args.desvios!);
   const rawAnomalies = args.tacos === 'no' ? null : await readSource(args.tacos!);
   const listedAt = (raw: unknown, key: string) => {
@@ -64,7 +64,7 @@ try {
 
   const items = rawDetours ? gpsDetoursFeed.parseGpsDetours(rawDetours) : [];
   if (!items) throw new Error('La lista de desvíos no se pudo leer');
-  const sections = gpsDetours.resolveGpsDetours(items, routes.ROUTES, now).filter((s) => args.todos || s.endedAt == null);
+  const sections = gpsDetours.resolveGpsDetours(items, routes.ROUTES, now, undefined, ferias).filter((s) => args.todos || s.endedAt == null);
   const anomalies = rawAnomalies ? anomaliesFeed.parseAnomalies(rawAnomalies) : null;
   if (rawAnomalies && !anomalies) throw new Error('Los tacos no se pudieron leer');
   // Una evaluación vieja no dice nada de ahora, como en el visor.

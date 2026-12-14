@@ -86,6 +86,8 @@ export interface MapLayersState {
   speeds: boolean;
   /** Buses rurales subsidiados (licitaciones de la DTPR), con trazado aproximado. */
   rural: boolean;
+  /** Ferias libres (ODEPA): las de hoy destacadas, con el tramo de calle que ocupan. */
+  ferias: boolean;
 }
 
 /** Preferencias pegajosas: van en la URL con replace y Atrás/Adelante no las deshacen. */
@@ -243,7 +245,8 @@ export type LoadableLayer =
   | 'future'
   | 'speeds'
   | 'rural'
-  | 'corridors';
+  | 'corridors'
+  | 'ferias';
 
 export type MapTarget =
   | { kind: 'route'; id: string }

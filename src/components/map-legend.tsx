@@ -22,6 +22,7 @@ import { ElectricSymbol } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { ScaleRamp, type ScaleStep } from '@/components/ui/scale-ramp';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
+import { feriaOtherDayStyle, feriaPinHtml } from '@/components/ferias-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
@@ -56,6 +57,8 @@ import {
   COVERAGE_BINS,
   COVERAGE_OPACITY,
   DETOUR_STYLE,
+  FERIA_COLOR,
+  FERIA_STYLE,
   FUTURE_LINE,
   futureLineColor,
   MAP_THEME,
@@ -247,8 +250,30 @@ function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; t
           Donde dejan y retoman el recorrido
         </Row>
       )}
+      {drawings.some((d) => d.feria) && (
+        <Row
+          swatch={
+            drawings.some((d) => d.feria?.path) ? (
+              <FeriaStreetSwatch theme={theme} />
+            ) : (
+              <CircleMarkerSwatch
+                style={{ ...FERIA_STYLE.point, color: colors.casing, fillColor: FERIA_COLOR[theme], fillOpacity: 1 }}
+              />
+            )
+          }
+          data-legend-symbol="detour-feria"
+        >
+          Feria libre de hoy
+        </Row>
+      )}
     </>
   );
+}
+
+/** El tramo de calle de una feria de hoy: los puestos sobre su borde (ferias-layer.tsx y los desvíos). */
+function FeriaStreetSwatch({ theme }: { theme: Theme }) {
+  const { street } = FERIA_STYLE;
+  return <LineSwatch color={FERIA_COLOR[theme]} dash={street.dash} weight={street.weight} cap="butt" width={LINE_SWATCH_PX} height={10} />;
 }
 
 /** Los tacos fuera de lo común que dibuja el mapa (anomaly-layer.tsx). */
@@ -375,6 +400,20 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
         data-legend-symbol="traffic-closed"
       >
         Calle cortada
+      </Row>
+    </>
+  ),
+  ferias: ({ theme, title }) => (
+    <>
+      <GroupTitle>{title}</GroupTitle>
+      <Row swatch={<PinSwatch html={feriaPinHtml()} />} data-legend-symbol="feria-today">
+        Feria de hoy
+      </Row>
+      <Row swatch={<FeriaStreetSwatch theme={theme} />} data-legend-symbol="feria-street">
+        Calle que ocupa hoy
+      </Row>
+      <Row swatch={<CircleMarkerSwatch style={feriaOtherDayStyle(theme)} />} data-legend-symbol="feria-other-day">
+        Feria de otro día
       </Row>
     </>
   ),

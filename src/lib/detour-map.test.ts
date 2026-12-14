@@ -6,6 +6,7 @@ import { distanceMeters, distanceToPathMeters } from '@/lib/geo';
 import { resolveGpsDetours } from '@/lib/gps-detours';
 import { parseGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
+import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import type { LatLngTuple } from '@/types/transport';
 
@@ -62,6 +63,27 @@ describe('desvíos en el mapa', () => {
     expect(drawn).toBeLessThan(separate / 4);
     // Y no se pierde nada: todo lo que salta cada línea queda cerca de lo dibujado.
     for (const d of each) expect(awayFrom(d.skipped.flat(), lientur.skipped)).toBeLessThan(SAME_STREET_M + 15);
+  });
+
+  it('un desvío por una feria libre de hoy dibuja la feria: su tramo de calle o, sin tramo, su punto, y la encuadra', () => {
+    const sunday = Date.parse(FERIA_SUNDAY);
+    const found = resolveGpsDetours(parseGpsDetours(gpsFeriaDetoursFixture())!, routes.ROUTES, sunday, SERVICE_NOTICES, FERIAS_FIXTURE);
+    const drawings = detourDrawings(found, routes.ROUTES, ALL);
+    const byFeria = new Map(drawings.map((d) => [d.id.split('@')[0], d.feria] as const));
+    // Penco no es por una feria (la de Penco es el sábado); Reconquista, por la Hualpén 3, que no tiene tramo: su punto.
+    expect(byFeria.get('50017')).toBeNull();
+    const reconquista = [...byFeria.entries()].find(([, f]) => f?.id === 985)![1]!;
+    expect(reconquista.path).toBeNull();
+    // San Pedro de la Costa: su tramo de Av. Central, el mismo en los dos tramos del desvío.
+    const costa = drawings.filter((d) => d.feria?.id === 961);
+    expect(costa).toHaveLength(2);
+    for (const d of costa) {
+      expect(d.feria!.path!.length).toBeGreaterThan(1);
+      expect(d.bounds).toEqual(expect.arrayContaining(d.feria!.path!));
+    }
+    // Sin ferias, ningún desvío trae una.
+    const plain = detourDrawings(resolveGpsDetours(parseGpsDetours(gpsFeriaDetoursFixture())!, routes.ROUTES, sunday), routes.ROUTES, ALL);
+    expect(plain.every((d) => d.feria === null)).toBe(true);
   });
 
   it('con la ficha de una línea, solo sus desvíos y, con un sentido elegido, solo ese', () => {
