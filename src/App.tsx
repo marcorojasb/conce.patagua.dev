@@ -41,6 +41,8 @@ import { getMapViewport } from '@/lib/map-viewport';
 import { outOfView, SPARSE_LAYERS } from '@/lib/layer-extent';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
+import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
+import { installMeasuredServiceSpans } from '@/realtime/measured-service';
 import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
 import { clearFavorites, restoreFavorites } from '@/lib/favorites';
 import { rememberRecent } from '@/lib/recent-items';
@@ -59,6 +61,9 @@ import type {
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
+
+// «Operando ahora» suma las horas en que el GPS ve correr cada línea.
+installMeasuredServiceSpans();
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -80,16 +85,19 @@ export default function App() {
     void routesVersion;
     return resolveLines(prefs.lines, LINES_CATALOG).ids;
   }, [prefs.lines, routesVersion]);
-  // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto.
+  // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto, y
+  // cuando llegan las horas que mide el GPS (la frecuencia de hoy).
   const minute = useClock(60_000, prefs.onlyOperating);
+  const measuredToday = useMeasuredFrequency(serviceMoment(new Date(minute)).dayType);
   const hiddenIds = useMemo(() => {
     void minute;
+    void measuredToday;
     if (!prefs.onlyOperating) return EMPTY_IDS;
     return hiddenByFilter(visibleIds, (id) => {
       const route = ROUTES_BY_ID.get(id);
       return !!route && isRouteOperatingNow(route);
     });
-  }, [visibleIds, prefs.onlyOperating, minute]);
+  }, [visibleIds, prefs.onlyOperating, minute, measuredToday]);
   const networkIds = useMemo(
     () => (hiddenIds.size > 0 ? visibleIds.filter((id) => !hiddenIds.has(id)) : visibleIds),
     [visibleIds, hiddenIds],

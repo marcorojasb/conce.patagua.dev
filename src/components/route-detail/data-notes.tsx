@@ -161,7 +161,7 @@ function gtfsNote(
                     programa a intervalo fijo de 2025, no un itinerario ni son llegadas en vivo. Las salidas
                     reales pueden ser otras, casi siempre menos, y variar según la hora.</>
                 : measured
-                  ? 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: cada cuánto pasa sale solo del GPS, y a qué horas sale de su cabecera, del horario de Transapp.'
+                  ? 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: cada cuánto pasa sale solo del GPS, y a qué horas sale de su cabecera, del GPS o, donde no lo midió, del horario de Transapp.'
                   : 'Es una línea nueva de 2026 que no estaba en el programa de 2025 de la DTPR: el visor no sabe cada cuánto pasa, solo a qué horas sale de su cabecera.'}
             </p>
           </>
@@ -171,7 +171,11 @@ function gtfsNote(
             Cada cuánto pasa y cuánto se espera lo midió el GPS de las micros en los últimos {measured.window} días
             ({measuredDaysLabel(measured)} con datos, al {measuredAt}): por sentido y hora, el intervalo mediano entre una
             micro y la siguiente y la espera media de quien llega al paradero sin mirar la hora, que crece cuando pasan
-            disparejas. Donde no hay medición queda la frecuencia del programa, rotulada «programada».
+            disparejas. Donde no hay medición queda la frecuencia del programa, rotulada «programada». La primera y la
+            última salida de cada cabecera, rotuladas «con GPS», son las del viaje de la primera y la última micro de esos
+            días, seguido hasta la cabecera cuando el GPS se prende recién saliendo o se apaga antes de llegar; donde no las
+            midió quedan las del horario. «Operando ahora» suma las horas en que el GPS ve correr la línea, aunque el
+            programa ya la dé por terminada.
           </p>
         )}
         {fleet && (

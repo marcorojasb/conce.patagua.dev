@@ -34,3 +34,9 @@ export function findStop(id: string): StopWithRoutes | null {
     routes: [],
   };
 }
+
+/** Dónde está un paradero del GTFS por su stop_id sin prefijo, como lo nombra el recolector; null si no existe. */
+export function gtfsStopPlace(stopId: string): readonly [number, number] | null {
+  const stop = findStop(`gtfs-stop-${stopId}`);
+  return stop ? [stop.lat, stop.lng] : null;
+}

@@ -194,8 +194,9 @@ export default function ComoCalculaElPlanificador() {
           sin intervalos medidos queda con «espera sin medir»: se ordena como si esperara 15 minutos y no se le inventa una.
         </p>
         <p>
-          Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»,
-          se mira a la hora en que se sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
+          Una micro entra solo si corre a la hora en que se la alcanza: su horario de servicio, el mismo de «Operando ahora»
+          (el programa y, además, las horas en que el GPS la ve correr en los días del mismo tipo), se mira a la hora en que se
+          sube, en tramos de 5 minutos. Si una que iría de A a B sin cambiar ya no corre a esa hora, el panel lo dice.
         </p>
         <p>
           <strong>Paraderos por donde no pasa.</strong> Tampoco se sube ni se baja donde el GPS ve, desde hace días, que las

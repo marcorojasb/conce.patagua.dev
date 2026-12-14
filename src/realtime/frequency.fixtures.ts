@@ -9,8 +9,8 @@
 // En día hábil, los sentidos que pasan por el paradero 37520 traen además la
 // primera y la última pasada de ese paradero y de dos vecinos a cada lado,
 // como las dio el /service de producción del 11-12-2026 (2 días hábiles):
-// unos calzan, otros no (22XE#1 salta entre vecinos; 10TK#1, 20NF#1 y 63IG#0
-// tienen un solo día).
+// unos calzan, otros no (la última de 22XE#1 salta entre vecinos; 10TK#1 y
+// 63IG#0 tienen paraderos con un solo día y 20NF#1 solo días sueltos).
 // Sin imports del visor: lo leen también los scripts de Playwright.
 
 import { GTFS_BUS_ROUTES } from '../data/gtfs-bus-routes.generated.ts';

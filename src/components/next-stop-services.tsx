@@ -17,7 +17,9 @@ import {
   type MeasuredEdges,
   type NextStopService,
 } from '@/lib/stop-services';
-import { directionKey, measuredStopEdges } from '@/lib/measured-frequency';
+import { directionKey } from '@/lib/measured-frequency';
+import { measuredStopEdges } from '@/lib/measured-edges';
+import { gtfsStopPlace } from '@/lib/stop-index';
 import { chileClock } from '@/lib/chile-time';
 import { routeLiveryName, routeRowText } from '@/lib/route-labels';
 import {
@@ -92,7 +94,7 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
       dayType: frequency.dayType,
       at: (routeId, directionId) => {
         const code = codes.get(routeId);
-        return code ? measuredStopEdges(frequency, directionKey(code, directionId), stopId) : null;
+        return code ? measuredStopEdges(frequency, directionKey(code, directionId), stopId, gtfsStopPlace) : null;
       },
     };
   }, [frequency, routes, stopId]);

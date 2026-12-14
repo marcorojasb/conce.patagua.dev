@@ -1896,8 +1896,11 @@ step('S26 estimadas con la frecuencia medida: menos de la mitad que con el progr
 });
 
 // La primera y la última pasada que midió el GPS por el paradero reemplazan
-// las del programa en la ficha, con «aprox.» y «con GPS»; las que no calzan
-// con sus vecinos (22E en el 37520) o tienen un solo día quedan del programa.
+// las del programa en la ficha, con «aprox.» y «con GPS». Se leen siguiendo el
+// viaje de una micro por los paraderos vecinos: la última de la 22E en el
+// 37520 (20:53 suelta, 21:32 y 21:33 en los dos siguientes) sale de la micro
+// que siguió, y un sentido con un solo día en todos sus paraderos (20N) no
+// tiene pasadas medidas.
 step('S27 primera y última pasada medidas en la ficha del paradero', async () => {
   const edges = async (page: Page, region: string) => {
     await stopLines(page);
@@ -1916,12 +1919,14 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
     const { gps, program } = await edges(page, 'Últimas de hoy');
     if (gps.length < 4) fail(`Only ${gps.length} measured last passes at 37520: ${gps.join(' | ')}`);
     for (const text of gps) if (!/aprox\. \d\d:\d\d[\s\S]*con GPS/.test(text)) fail(`Measured last pass without «aprox.» and «con GPS»: ${text}`);
-    if (!program.some((text) => /^22E/.test(text))) fail(`22E, whose neighbours disagree, should keep the program's last pass: ${program.join(' | ')}`);
+    const e22 = gps.find((text) => /^22E/.test(text));
+    if (!e22 || !/aprox\. 21:29/.test(e22)) fail(`22E should take the last pass of the micro seen at the next stops (aprox. 21:29), not its stray 20:53: GPS ${gps.join(' | ')} · program ${program.join(' | ')}`);
     for (const text of program) if (/con GPS|aprox\./.test(text)) fail(`Program last pass labelled as measured: ${text}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T05:40:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
     const { gps } = await edges(page, 'lines');
     if (gps.length < 4) fail(`Only ${gps.length} measured first passes at 37520: ${gps.join(' | ')}`);
+    if (gps.some((text) => /^20N/.test(text))) fail(`20N, measured a single day at every stop, should not have a measured first pass: ${gps.join(' | ')}`);
     for (const text of gps) if (!/primera pasada del día · con GPS/.test(text)) fail(`Measured first pass without its label: ${text}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'empty' }, async ({ page }) => {
