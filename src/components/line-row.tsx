@@ -5,6 +5,7 @@
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
 import type { MouseEvent, ReactNode } from 'react';
+import { InlineMarks } from '@/components/inline-marks';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
@@ -23,6 +24,12 @@ export interface LineIdentity {
   ends?: boolean;
   /** El nombre de la línea al lado del código, como en la micro (routeLiveryName: «San / Remo»). */
   livery?: LiveryName | readonly [];
+  /**
+   * Símbolos del recorrido, no de una micro (acceso universal de forma
+   * recurrente, RouteAccessSymbol): pegados a la última palabra del destino o
+   * del nombre, también en una fila con hora. Los de una micro van en `marks`.
+   */
+  routeMarks?: ReactNode;
 }
 
 /** Minutos para que llegue: en vivo (GPS) o estimada por la fuente sin GPS. */
@@ -53,10 +60,16 @@ export interface LineArrival {
 /**
  * Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre.
  * `wrap`: pasa de renglón en vez de cortarse con «…» (el buscador, que en un
- * teléfono de 320 px dejaba «Hualqui ↔ Merca…»).
+ * teléfono de 320 px dejaba «Hualqui ↔ Merca…»). Los símbolos del recorrido
+ * (`routeMarks`), al pasar de renglón, van pegados a la última palabra: bajan con ella.
  */
-function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>, wrap = false): ReactNode {
+function lineTitle(
+  { destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>,
+  wrap = false,
+  routeMarks?: ReactNode,
+): ReactNode {
   const fit = wrap ? 'min-w-0 text-balance break-words' : 'min-w-0 truncate';
+  const after = wrap && routeMarks ? <InlineMarks>{routeMarks}</InlineMarks> : null;
   if (ends) return <span className={cn(fit, 'font-normal text-muted-foreground')}>termina aquí</span>;
   if (destination != null)
     return wrap ? (
@@ -64,11 +77,18 @@ function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination'
         <span className="to-word">a</span>
         {'\u00a0'}
         {destination}
+        {after}
       </span>
     ) : (
       <ToDestination destination={destination} />
     );
-  if (name != null) return <span className={fit}>{name}</span>;
+  if (name != null)
+    return (
+      <span className={fit}>
+        {name}
+        {after}
+      </span>
+    );
   return null;
 }
 
@@ -88,10 +108,24 @@ export function LineLabel({
   size = 'md',
   className,
   wrap = false,
-}: LineIdentity & { size?: 'sm' | 'md'; className?: string; wrap?: boolean }) {
+  routeMarks,
+}: LineIdentity & {
+  size?: 'sm' | 'md';
+  className?: string;
+  wrap?: boolean;
+}) {
+  const title = lineTitle({ destination, name, ends }, wrap, routeMarks);
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
-      <RouteBadge code={code} color={color} livery={livery} size={size} /> {lineTitle({ destination, name, ends }, wrap)}
+      <RouteBadge code={code} color={color} livery={livery} size={size} />{' '}
+      {routeMarks && !wrap ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          {title}
+          {routeMarks}
+        </span>
+      ) : (
+        title
+      )}
     </span>
   );
 }
@@ -179,22 +213,29 @@ interface LineRowContentProps extends LineIdentity {
  */
 export function LineRowContent(props: LineRowContentProps) {
   if (props.arrival != null || props.time != null) return <TimedLineRowContent {...props} />;
-  const { code, color, destination, name, ends, livery, detail, marks, trailing } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, routeMarks, trailing } = props;
   // El nombre o «a destino» pasa de renglón (hasta tres, parejos) en vez de
   // cortarse con «…»: lo que distingue dos filas suele ser el final («Terminal
   // Collao ↔ Michaihue» y «Terminal Collao ↔ Av. Michaihue»).
   const wraps = !ends && (name != null || destination != null);
-  const title = lineTitle({ destination, name, ends }, wraps);
+  const title = lineTitle({ destination, name, ends }, wraps, routeMarks);
+  // Sin pasar de renglón, los del recorrido van con los de la micro, tras el título.
+  const after = wraps ? marks : (routeMarks || marks) && (
+    <>
+      {routeMarks}
+      {marks}
+    </>
+  );
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
       <ListRowText
         wrap={wraps}
         title={
-          marks ? (
+          after ? (
             <span className="flex min-w-0 items-center gap-1.5">
               {title}
-              {marks}
+              {after}
             </span>
           ) : (
             title
@@ -218,7 +259,22 @@ export function LineRowContent(props: LineRowContentProps) {
  * tercera columna con todo eso dejaba al destino y al detalle en ~5 rem y los
  * partía en cuatro o cinco renglones.
  */
-function TimedLineRowContent({ code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, badgeSize }: LineRowContentProps) {
+function TimedLineRowContent({
+  code,
+  color,
+  destination,
+  name,
+  ends,
+  livery,
+  detail,
+  marks,
+  routeMarks,
+  arrival,
+  time,
+  timeNote,
+  badgeSize,
+}: LineRowContentProps) {
+  const after = routeMarks ? <InlineMarks>{routeMarks}</InlineMarks> : null;
   return (
     <>
       {badgeSize === 'sm' ? <RouteBadge code={code} color={color} size="sm" className="self-center" /> : <RouteBadge code={code} color={color} livery={livery} />}{' '}
@@ -233,9 +289,13 @@ function TimedLineRowContent({ code, color, destination, name, ends, livery, det
               <span className="to-word">a</span>
               {'\u00a0'}
               {destination}
+              {after}
             </>
           ) : (
-            name
+            <>
+              {name}
+              {after}
+            </>
           )}
         </span>
       </div>
@@ -283,7 +343,7 @@ const TIMED_ROW = 'grid grid-cols-[max-content_minmax(0,1fr)_auto] gap-x-2';
 
 /** Fila de una List: botón con onClick, contenido sin él (ListRow). Los data-* pasan a la fila. */
 export function LineRow({ onClick, className, ...props }: LineRowProps) {
-  const { code, color, destination, name, ends, livery, detail, marks, arrival, time, timeNote, trailing, badgeSize, ...data } = props;
+  const { code, color, destination, name, ends, livery, detail, marks, routeMarks, arrival, time, timeNote, trailing, badgeSize, ...data } = props;
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
@@ -297,6 +357,7 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
         livery={livery}
         detail={detail}
         marks={marks}
+        routeMarks={routeMarks}
         arrival={arrival}
         time={time}
         timeNote={timeNote}

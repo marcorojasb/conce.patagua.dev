@@ -794,7 +794,9 @@ export default function SistemaGrafico() {
             estimación de horario.
           </SampleRow>
           <SampleRow title="Acceso universal: azul 294C" sample={<AccessSymbol className="size-10 rounded-[22%]" />}>
-            El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea.
+            El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea. Va
+            junto a la micro que lo tiene y, tras el nombre o el destino, junto a un recorrido que lo tiene de
+            forma recurrente.
           </SampleRow>
           <SampleRow
             title="Pago: verde de recarga"
@@ -915,8 +917,10 @@ export default function SistemaGrafico() {
             chico (una casilla, un interruptor, la × de una ficha). Los botones y las filas se dibujan de 40 px.
           </li>
           <li>
-            El Símbolo Internacional de Accesibilidad sale solo cuando la fuente en vivo marca el bus con
-            acceso universal. Nunca en una estimación de horario, nunca por la marca o el modelo del bus.
+            El Símbolo Internacional de Accesibilidad sale junto a una micro solo cuando la fuente en vivo la
+            marca con acceso universal, y junto a un recorrido solo cuando el GPS vio andar en él alguna así la
+            mayoría de los días de las últimas dos semanas. Nunca en una estimación de horario, nunca por la
+            marca o el modelo del bus ni por la empresa.
           </li>
         </ul>
       </Section>

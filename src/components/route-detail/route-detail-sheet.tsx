@@ -4,6 +4,7 @@ import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
+import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
@@ -104,11 +105,14 @@ export function RouteDetailSheet({
   const lineName = routeLineName(route);
   const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
+  const access = useRecurrentAccess(route.code);
 
   return (
     <FloatingInfoPanel
       chrome={chrome}
       title={capitalize(routeShortName(route))}
+      // Como en las filas: el símbolo tras el nombre del recorrido, si cumple la regla.
+      titleMarks={access && <RouteAccessSymbol access={access} className="size-4" />}
       // Sin empresa que decir ni filtro que la oculte, no hay renglón: la ficha sube.
       description={
         operator || membership.hiddenByFilter ? (

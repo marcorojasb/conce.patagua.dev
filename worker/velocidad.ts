@@ -639,6 +639,24 @@ export interface FleetBody {
   lines: FleetLineBody[];
   /** Por recorrido del visor (`code` del GTFS): [micros vistas, con acceso universal]. */
   routes: Record<string, [number, number]>;
+  /**
+   * Por recorrido del visor y tipo de día (hábil, sábado, domingo o festivo),
+   * en los días de servicio completos de la cuenta: [días con GPS, días con
+   * alguna micro con acceso universal, bloques de 15 min con GPS, bloques con
+   * alguna]. Vacío si el recolector aún no lo manda.
+   */
+  access: Record<string, [AccessCountsBody, AccessCountsBody, AccessCountsBody]>;
+}
+
+export type AccessCountsBody = [number, number, number, number];
+
+/** Las cuentas de un tipo de día, si calzan: días y bloques con acceso universal no pasan de los con GPS. */
+function accessCounts(value: unknown, days: number): AccessCountsBody | null {
+  if (!Array.isArray(value) || value.length !== 4) return null;
+  const [d, du, b, bu] = value.map(countOrNull);
+  if (d === null || du === null || b === null || bu === null) return null;
+  if (d > Math.max(days, 1) || du > d || bu > b || (d > 0) !== (b > 0) || (du > 0) !== (bu > 0)) return null;
+  return [d, du, b, bu];
 }
 
 function countOrNull(value: unknown): number | null {
@@ -650,7 +668,7 @@ export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.lines)) return null;
   const generatedAt = isoOrNull(raw.generatedAt);
   const days = count(raw.days);
-  const empty: FleetBody = { network: raw.network, generatedAt, days, vehicles: 0, universal: 0, electric: null, lines: [], routes: {} };
+  const empty: FleetBody = { network: raw.network, generatedAt, days, vehicles: 0, universal: 0, electric: null, lines: [], routes: {}, access: {} };
   if (!generatedAt || now - Date.parse(generatedAt) > FLEET_STALE_MS) return empty;
   const body: FleetBody = { ...empty, vehicles: count(raw.vehicles), universal: count(raw.universal), electric: countOrNull(raw.electric) };
   for (const l of raw.lines) {
@@ -668,6 +686,14 @@ export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
       const [vehicles, universal] = value.map(countOrNull);
       if (vehicles === null || universal === null || vehicles < 1 || universal > vehicles) continue;
       body.routes[code] = [vehicles, universal];
+    }
+  }
+  if (isRecord(raw.access)) {
+    for (const [code, value] of Object.entries(raw.access)) {
+      if (!ROUTE_CODE.test(code) || !Array.isArray(value) || value.length !== 3) continue;
+      const byType = value.map((v) => accessCounts(v, days));
+      if (byType.some((c) => c === null)) continue;
+      body.access[code] = byType as FleetBody['access'][string];
     }
   }
   return body;

@@ -1,9 +1,12 @@
 // Flota que ve el GPS (/api/fleet): cuántas micros distintas vio el recolector
 // propio en los últimos 14 días por línea y por recorrido, y cuántas de ellas
-// la fuente en vivo marca con acceso universal. El recolector la rehace una
-// vez al día y el Worker la guarda una hora: se pide una sola vez por visita y
-// la comparten la ficha de cada línea y el artículo del wiki. Si falla o
-// todavía no hay cuenta, no se muestra nada.
+// la fuente en vivo marca con acceso universal; y, por recorrido y tipo de
+// día, en cuántos días y bloques de 15 min anduvo alguna con acceso universal
+// (`access`, con lo que src/lib/universal-access.ts decide qué recorridos lo
+// tienen de forma recurrente). El recolector la rehace una vez al día y el
+// Worker la guarda una hora: se pide una sola vez por visita y la comparten la
+// barra, las fichas y el artículo del wiki. Si falla o todavía no hay cuenta,
+// no se muestra nada.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -26,6 +29,31 @@ export interface GpsFleet {
   lines: GpsFleetLine[];
   /** Por recorrido del visor (`route.code`): micros vistas y con acceso universal. */
   routes: ReadonlyMap<string, { vehicles: number; universal: number }>;
+  /** Por recorrido del visor: días y bloques con GPS y con alguna micro con acceso universal, por tipo de día. */
+  access: ReadonlyMap<string, RouteAccessDays>;
+}
+
+/** Un recorrido en un tipo de día, en los días de servicio completos de la cuenta. */
+export interface AccessDays {
+  /** Días en que el GPS siguió alguna micro del recorrido. */
+  days: number;
+  /** De esos, en cuántos anduvo alguna con acceso universal. */
+  withAccess: number;
+  /** Bloques de 15 min con alguna micro del recorrido con GPS. */
+  blocks: number;
+  /** De esos, con alguna con acceso universal. */
+  blocksWithAccess: number;
+}
+
+/** Por tipo de día: hábil, sábado, domingo o festivo (como `DayType`). */
+export type RouteAccessDays = readonly [AccessDays, AccessDays, AccessDays];
+
+function accessDays(value: unknown): AccessDays | null {
+  if (!Array.isArray(value) || value.length !== 4) return null;
+  const [days, withAccess, blocks, blocksWithAccess] = value.map(whole);
+  if (days === null || withAccess === null || blocks === null || blocksWithAccess === null) return null;
+  if (withAccess > days || blocksWithAccess > blocks) return null;
+  return { days, withAccess, blocks, blocksWithAccess };
 }
 
 function whole(value: unknown): number | null {
@@ -64,7 +92,16 @@ export function parseGpsFleet(raw: unknown): GpsFleet | null {
       routes.set(code, { vehicles: routeVehicles, universal: routeUniversal });
     }
   }
-  return { generatedAt: r.generatedAt, days, vehicles, universal, lines, routes };
+  const access = new Map<string, RouteAccessDays>();
+  if (typeof r.access === 'object' && r.access !== null) {
+    for (const [code, value] of Object.entries(r.access)) {
+      if (!Array.isArray(value) || value.length !== 3) continue;
+      const byType = value.map(accessDays);
+      if (byType.some((d) => d === null)) continue;
+      access.set(code, byType as unknown as RouteAccessDays);
+    }
+  }
+  return { generatedAt: r.generatedAt, days, vehicles, universal, lines, routes, access };
 }
 
 let fleet: GpsFleet | null = null;

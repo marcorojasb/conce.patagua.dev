@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { FLEET_REGISTRY, FLEET_REGISTRY_GENERATED_AT, type RegisteredBus } from '@/data/fleet-registry.generated';
 import { chileDate } from '@/lib/chile-time';
 import { byLine, byMake, matchesBusQuery, median, yearBands } from '@/lib/fleet-census';
+import { accessDaysLabel, accessTimePercent, daysWithoutAccess, RECURRENT_ACCESS, routeAccessOf } from '@/lib/universal-access';
 import { useGpsFleet, type GpsFleet } from '@/realtime/gps-fleet';
 import { readableDate } from '@/wiki/article-context';
 import {
@@ -266,8 +267,52 @@ function BusSearch() {
   );
 }
 
+/**
+ * Los recorridos que llevan el símbolo en el visor (src/lib/universal-access.ts):
+ * alguna micro con acceso universal más de la mitad de los días que anduvieron
+ * con GPS, y al menos 3. Solo con la cuenta al día: sin ella no hay tabla.
+ */
+function RecurrentRoutes({ fleet }: { fleet: GpsFleet | null }) {
+  if (!fleet || fleet.access.size === 0) return null;
+  const rows = [...fleet.access.keys()]
+    .map((code) => ({ code, access: routeAccessOf(fleet, code)! }))
+    .filter(({ access }) => access?.recurrent)
+    .sort(
+      (a, b) =>
+        b.access.withAccess / b.access.days - a.access.withAccess / a.access.days ||
+        accessTimePercent(b.access) - accessTimePercent(a.access) ||
+        a.code.localeCompare(b.code, 'es', { numeric: true }),
+    );
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-3" data-recurrent-access-routes>
+      <h3 className="pt-2 text-[15px] font-semibold">Recorridos con acceso universal</h3>
+      <p>
+        {rows.length} recorridos llevan el símbolo <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> en el
+        visor: en ellos el GPS vio andar alguna micro con acceso universal más de la mitad de los días que anduvieron
+        en {fleet.days} días, y al menos {RECURRENT_ACCESS.minDays}. Una que pasó un día no basta. «Del tiempo» es la
+        parte de las horas con GPS en que andaba alguna.
+      </p>
+      <DataTable
+        columns={['Recorrido', { label: 'Días con alguna', numeric: true }, { label: 'Del tiempo', numeric: true }, 'Ninguna']}
+        bodyClassName="divide-y align-top text-[13px]"
+      >
+        {rows.map(({ code, access }) => (
+          <tr key={code}>
+            <td className="whitespace-nowrap px-3 py-2 font-condensed text-[14px] font-bold">{code}</td>
+            <td className="px-3 py-2 text-right tabular-nums">{accessDaysLabel(access)}</td>
+            <td className="px-3 py-2 text-right tabular-nums">{accessTimePercent(access)}&nbsp;%</td>
+            <td className="px-3 py-2">{daysWithoutAccess(access).join(' ni ') || '—'}</td>
+          </tr>
+        ))}
+      </DataTable>
+    </div>
+  );
+}
+
 export default function MicrosAltoEstandar() {
-  const count = countOf(useGpsFleet());
+  const fleet = useGpsFleet();
+  const count = countOf(fleet);
   const listed = new Set(LINE_ROWS.flatMap((row) => row.lines));
   // Una línea que el GPS ve con micros accesibles y que la tabla curada no tiene, igual sale.
   const extra: LineRow[] = [...count.lines]
@@ -338,7 +383,9 @@ export default function MicrosAltoEstandar() {
           </>,
           <>
             En el visor, cada micro con acceso universal lleva el símbolo azul en el paradero y en el
-            mapa, y la ficha de cada recorrido dice cuántas de sus micros lo traen.
+            mapa; un recorrido lo lleva en la barra, su ficha, el paradero, el buscador y el planificador
+            si el GPS ve andar en él alguna así la mayoría de los días. Su ficha dice cuántas de sus
+            micros lo traen, en cuántos días y cuánto rato.
           </>,
         ]}
       />
@@ -409,6 +456,7 @@ export default function MicrosAltoEstandar() {
             );
           })}
         </DataTable>
+        <RecurrentRoutes fleet={fleet} />
         <p className="text-[12px] text-muted-foreground">
           Las 29 diésel de octubre de 2025 fueron a tres empresas (<Cite source={SRC.subtrans} />): el GPS
           reconoce las de la 42 y el Biobús y una de Ruta del Mar. La línea 50 la comparten Buses
