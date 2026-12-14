@@ -14,6 +14,11 @@ import { RouteBadge } from '@/components/route-badge';
 import { SheetActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
+import { CompareBars } from '@/components/ui/compare-bars';
+import { ScheduleGrid } from '@/components/ui/schedule-grid';
+import { StageSteps } from '@/components/ui/stage-steps';
+import { StopStrip } from '@/components/ui/stop-strip';
+import { Timeline } from '@/components/ui/timeline';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { ScaleRamp } from '@/components/ui/scale-ramp';
@@ -871,6 +876,114 @@ export default function SistemaGraficoInterfaz() {
               />
               <ServiceDayAxis />
             </div>
+          </Specimen>
+
+          <Specimen
+            name="Barras comparadas"
+            rule="Una cifra contra su referencia: hoy contra lo común en un taco, el programa contra la flota real. Cada barra mide lo que su cifra, desde cero, contra la mayor; la que importa va en su tono y con la cifra grande, la referencia en gris. La cifra y su rótulo van escritos al lado: la barra es de adorno. En vez de «toma 21 min en vez de 1»."
+          >
+            <CompareBars
+              className="w-full max-w-xs"
+              bars={[
+                { key: 'hoy', label: 'hoy', value: 21, display: '21 min', tone: 'stale', emphasis: true },
+                { key: 'comun', label: 'lo común', value: 1, display: '1 min' },
+              ]}
+            />
+            <CompareBars
+              className="w-full max-w-xs"
+              bars={[
+                { key: 'programa', label: 'programa', value: 85, display: '85', tone: 'stale', emphasis: true },
+                { key: 'flota', label: 'flota real', value: 23, display: '23', tone: 'foreground' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Línea de tiempo"
+            rule="La historia de un contrato, un proyecto o un servicio: una fecha por hito, con su nombre y, debajo, chips o enlaces (un decreto, una empresa). Lo hecho con punto lleno; lo que falta, punteado y en gris. En vez de un párrafo con fechas."
+          >
+            <Timeline
+              className="w-full max-w-xs"
+              events={[
+                {
+                  key: 'bases',
+                  when: '20 ago 2025',
+                  title: 'Bases',
+                  detail: <StatusChip tone="muted">D.Ex. 3720/2025</StatusChip>,
+                  state: 'done',
+                },
+                {
+                  key: 'adjudicado',
+                  when: '30 oct 2025',
+                  title: 'Adjudicado',
+                  detail: <StatusChip tone="muted">D.Ex. 4805/2025</StatusChip>,
+                  state: 'done',
+                },
+                { key: 'inicio', when: 'sin fecha', title: 'Inicio', state: 'next' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Etapas"
+            rule="Dónde va un proyecto que todavía no existe: hecha, en curso o por venir, con su plazo debajo en dos o tres palabras. Hasta cinco etapas, en una fila también en el teléfono."
+          >
+            <StageSteps
+              className="w-full max-w-sm"
+              stages={[
+                { key: 'licitacion', label: 'Licitación', detail: 'adjudicada', state: 'done' },
+                { key: 'eia', label: 'Ingeniería y EIA', detail: 'hasta 2028', state: 'now' },
+                { key: 'obras', label: 'Obras', detail: 'sin financiamiento', state: 'next' },
+                { key: 'servicio', label: 'Servicio', detail: 'sin año', state: 'next' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Tira de paradas"
+            rule="Un recorrido corto de arriba abajo, en el color de su capa: las puntas llenas y en negrita, una parada que no está en el mapa con el punto punteado y un tramo que todavía no existe con la línea punteada. Con cifras por parada (la tarifa a cada punta) es una tabla; sin ellas, una lista. En vez de «Lota – Coronel – Quetra…» y de una cadena de precios."
+            className="items-start gap-6"
+          >
+            <StopStrip
+              className="w-full max-w-xs"
+              label="Tarifa adulto máxima"
+              color="#8a5a1a"
+              columns={['a Coronel', 'a Santa Juana']}
+              stops={[
+                { key: 'coronel', name: 'Coronel' },
+                { key: 'quetra', name: 'Quetra', cells: ['$500', '$1.000'] },
+                { key: 'santa-rosa', name: 'Santa Rosa', unplaced: true, tag: <StatusChip tone="dashed">sin ubicar</StatusChip>, cells: ['$600', '$900'] },
+                { key: 'patagual', name: 'El Patagual', cells: ['$700', '$900'] },
+                { key: 'santa-juana', name: 'Santa Juana' },
+              ]}
+            />
+            <StopStrip
+              className="w-full max-w-[14rem]"
+              label="Estaciones"
+              color="#0b5cad"
+              stops={[
+                { key: 'coronel', name: 'Coronel', tag: <StatusChip tone="muted">L2 hoy</StatusChip> },
+                { key: 'playa-blanca', name: 'Playa Blanca', planned: true },
+                { key: 'cousino', name: 'Cousiño', planned: true },
+                { key: 'lota', name: 'Lota', planned: true },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Tabla de salidas"
+            rule="Salidas de hora fija de un servicio con pocas: una fila por tipo de día, una columna por cabecera, cada hora en su chip. La fila de hoy va marcada con chips llenos y no se repite aparte. Con muchas salidas, la tira del día."
+          >
+            <ScheduleGrid
+              className="w-full max-w-sm"
+              label="Salidas"
+              columns={['desde Lota', 'desde Santa Juana']}
+              rows={[
+                { key: 'lv', label: 'L a V', cells: [['06:40', '13:00', '17:40'], ['08:30', '14:45', '19:30']], today: true },
+                { key: 'sab', label: 'Sáb', cells: [['06:40', '14:00'], ['08:30', '15:45']] },
+                { key: 'dom', label: 'Dom', cells: [['14:00'], ['15:45']] },
+              ]}
+            />
           </Specimen>
         </div>
 
