@@ -110,10 +110,10 @@ function DetourTimeline() {
                 {services === 1 ? 'servicio' : 'servicios'}.
               </span>
               <span aria-hidden className="text-[13px] leading-snug">
-                <span className="font-medium">{feriaName(feria)}</span>
-                <span className="text-muted-foreground"> · {day}</span>
+                {/* La calle va en la tabla: en el renglón partía la fila y dejaba el «·» colgando. */}
+                <span className="block font-medium">{feriaName(feria)}</span>
                 <span className="block text-muted-foreground">
-                  {feriaStreets(feria)} · {services} {services === 1 ? 'servicio' : 'servicios'}
+                  <span className="text-foreground">{day}</span> · {services} {services === 1 ? 'servicio' : 'servicios'}
                 </span>
               </span>
               <span aria-hidden className="relative block h-7">
@@ -123,7 +123,7 @@ function DetourTimeline() {
                 <span
                   className="absolute inset-y-0.5 rounded-[4px] border border-feria bg-feria/20"
                   style={{ left: axisPct(opens), width: `calc(${axisPct(closes)} - ${axisPct(opens)})` }}
-                  title={`Feria: ${clockOf(opens)}–${clockOf(closes)}`}
+                  title={`${feriaName(feria)} · ${feriaStreets(feria)} · ${clockOf(opens)}–${clockOf(closes)}`}
                 />
                 <span
                   className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-stale ring-2 ring-background"
@@ -138,8 +138,13 @@ function DetourTimeline() {
       <div aria-hidden className="grid gap-x-4 sm:grid-cols-[15rem_1fr]">
         <span className="max-sm:hidden" />
         <span className="relative block h-4 text-[12px] tabular-nums text-muted-foreground">
-          {AXIS_TICKS.map((h) => (
-            <span key={h} className="absolute -translate-x-1/2" style={{ left: axisPct(h * 60) }}>
+          {AXIS_TICKS.map((h, i) => (
+            // La primera y la última hora, hacia adentro: centradas en su raya se salen del ancho en un teléfono.
+            <span
+              key={h}
+              className={cn('absolute', i === 0 ? '' : i === AXIS_TICKS.length - 1 ? '-translate-x-full' : '-translate-x-1/2')}
+              style={{ left: axisPct(h * 60) }}
+            >
               {String(h).padStart(2, '0')}:00
             </span>
           ))}
