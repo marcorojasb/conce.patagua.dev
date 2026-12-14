@@ -4,11 +4,12 @@
 // (cmdk y el diálogo de Radix no van en el chunk inicial del visor); después
 // queda montado y conserva lo escrito.
 
-import { useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type RefObject } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type RefObject } from 'react';
 import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
+import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { cn } from '@/lib/utils';
 import { StopRowContent } from '@/components/stop-row';
 import {
@@ -70,6 +71,12 @@ function kindLabel(route: Route): string {
  * («302 Lota»), no que es interurbano. De una micro o del Biotrén la insignia
  * ya lo dice: el pictograma lo repetía en cada fila.
  */
+/** La fila de un recorrido, con el símbolo de acceso universal si sus micros lo tienen de forma recurrente. */
+function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
+  const access = useRecurrentAccess(route.code);
+  return <LineLabel {...props} routeMarks={access && <RouteAccessSymbol access={access} />} />;
+}
+
 function RouteKind({ route }: { route: Route }) {
   if (!isInterurban(route)) return null;
   return (
@@ -315,7 +322,8 @@ export default function CommandPalette({
                   onSelectRoute(r.id);
                 }}
               >
-                <LineLabel
+                <RouteLabel
+                  route={r}
                   code={routePillCode(r)}
                   color={r.color}
                   {...routeRowText(r)}
@@ -354,7 +362,8 @@ export default function CommandPalette({
                     onSelectRoute(item.route.id);
                   }}
                 >
-                  <LineLabel
+                  <RouteLabel
+                    route={item.route}
                     code={routePillCode(item.route)}
                     color={item.route.color}
                     {...routeRowText(item.route)}
@@ -417,7 +426,8 @@ export default function CommandPalette({
                     else onSelectRoute(r.id);
                   }}
                 >
-                  <LineLabel
+                  <RouteLabel
+                    route={r}
                     code={hit ? directionCode(r, hit.directionId) : routePillCode(r)}
                     color={r.color}
                     {...(hit ? { destination: hit.destination ?? hit.headsign } : routeRowText(r))}

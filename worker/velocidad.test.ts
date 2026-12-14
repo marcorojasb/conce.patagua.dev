@@ -416,6 +416,7 @@ describe('worker/velocidad', () => {
           { line: '52', operator: 'Pedro de Valdivia', vehicles: 0, universal: 0, electric: null },
         ],
         routes: { '22XE': [20, 6], '30ZH': [40, 5], 'no vale': [3, 1], '42A': [3, 4], '42B': [3, 1.5], '42C': [3, 1, 'ABCD12'] },
+        access: { '22XE': [[10, 10, 700, 700], [2, 2, 120, 120], [2, 2, 100, 100]], '42A': [[10, 10, 700, 700], [2, 2, 120, 120], ['ABCD12', 0, 0, 0]] },
         plates: ['ABCD12'],
       },
     });
@@ -435,6 +436,7 @@ describe('worker/velocidad', () => {
         { line: '42', operator: '', vehicles: 34, universal: 10, electric: null },
       ],
       routes: { '22XE': [20, 6], '30ZH': [40, 5] },
+      access: { '22XE': [[10, 10, 700, 700], [2, 2, 120, 120], [2, 2, 100, 100]] },
     });
     expect(binding.paths).toEqual(['/fleet']);
   });
@@ -822,10 +824,40 @@ describe('worker/velocidad', () => {
       lines: [{ line: '22', operator: 'San Pedro', vehicles: 10, universal: 2, electric: null }],
       routes: { '22XE': [10, 2] },
     };
-    expect(readFleet(raw, now)).toMatchObject({ vehicles: 0, universal: 0, lines: [], routes: {} });
+    expect(readFleet(raw, now)).toMatchObject({ vehicles: 0, universal: 0, lines: [], routes: {}, access: {} });
     expect(readFleet({ ...raw, generatedAt: '2026-12-07T15:00:00Z' }, now)?.routes).toEqual({ '22XE': [10, 2] });
+    // Sin `access` (el recolector de antes): vacío.
+    expect(readFleet({ ...raw, generatedAt: '2026-12-07T15:00:00Z' }, now)?.access).toEqual({});
     expect(readFleet({ network: NETWORK, generatedAt: null, days: 14, lines: [] }, now)?.lines).toEqual([]);
     expect(readFleet({ network: NETWORK })).toBeNull();
+  });
+
+  it('pasa los días con acceso universal por recorrido y tipo de día, y bota los que no calzan', () => {
+    const now = Date.parse('2026-12-14T15:00:00Z');
+    const raw = {
+      network: NETWORK,
+      generatedAt: '2026-12-14T13:45:00Z',
+      days: 14,
+      vehicles: 10,
+      universal: 2,
+      electric: null,
+      lines: [],
+      routes: {},
+      access: {
+        '22XE': [[4, 4, 280, 280], [1, 1, 60, 60], [3, 3, 150, 150]],
+        '18PY': [[4, 4, 300, 130], [1, 0, 60, 0], [3, 0, 120, 0]],
+        // Más días con acceso universal que con GPS, un tipo de día de menos, días sin bloques o algo que no es cifra.
+        '10AN': [[4, 5, 280, 20], [1, 0, 60, 0], [3, 0, 150, 0]],
+        '10BO': [[4, 1, 280, 5], [1, 0, 60, 0]],
+        '10JL': [[4, 1, 0, 0], [1, 0, 60, 0], [3, 0, 150, 0]],
+        '10DM': [[4, 1, 280, 'x'], [1, 0, 60, 0], [3, 0, 150, 0]],
+        'no es un código!': [[4, 4, 280, 280], [1, 1, 60, 60], [3, 3, 150, 150]],
+      },
+    };
+    expect(readFleet(raw, now)?.access).toEqual({
+      '22XE': [[4, 4, 280, 280], [1, 1, 60, 60], [3, 3, 150, 150]],
+      '18PY': [[4, 4, 300, 130], [1, 0, 60, 0], [3, 0, 120, 0]],
+    });
   });
 
   it('sirve los tiempos de viaje del tipo de día pedido, solo tramos y esperas por sentido, con una hora de caché', async () => {
