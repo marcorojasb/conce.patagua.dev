@@ -1,12 +1,24 @@
 // Tercera parte del manual de normas gráficas: las piezas para compartir en
-// redes (una por línea, una por paradero, el aviso y las del GPS: desvío y
-// taco). Las muestras se dibujan con el mismo código que las arma
-// (src/brand/share-card.ts), con datos de ejemplo: sin datos GTFS. El mapa de
-// la pieza de línea usa la geografía de OpenStreetMap de las piezas reales
-// (src/data/share-geography.generated.ts); el de calles del desvío y el taco
-// va sin su mapa base, que dibuja MapLibre fuera del navegador (scripts/rrss).
+// redes (una por línea, una por paradero, el aviso, las del GPS: desvío y
+// taco, y el video de un rato del día). Las muestras se dibujan con el mismo
+// código que las arma (src/brand/share-card.ts y src/brand/day-video.ts), con
+// datos de ejemplo: sin datos GTFS. El mapa de la pieza de línea usa la
+// geografía de OpenStreetMap de las piezas reales
+// (src/data/share-geography.generated.ts); el de calles del desvío y el taco y
+// el del video van sin su mapa base, que dibuja MapLibre fuera del navegador
+// (scripts/rrss).
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  DAY_VIDEO_HEIGHT,
+  DAY_VIDEO_RAIL,
+  DAY_VIDEO_WIDTH,
+  dayVideoCameras,
+  dayVideoLayout,
+  paintDayVideoFrame,
+  placeDayVideoLabels,
+  type DayVideoFrame,
+} from '@/brand/day-video';
 import {
   LINK_PREVIEW_HEIGHT,
   LINK_PREVIEW_MARGIN,
@@ -28,6 +40,7 @@ import {
   type StopShareCard,
   type TacoShareCard,
 } from '@/brand/share-card';
+import { shareMapProjector } from '@/brand/share-map';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
@@ -167,6 +180,99 @@ const EXAMPLE_TACO: TacoShareCard = {
   source: 'datos de ejemplo',
 };
 
+// Un rato inventado para el video: tres recorridos de ejemplo con micros repartidas por ellos.
+const EXAMPLE_VIDEO_PATHS: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
+  EXAMPLE_PATH,
+  Array.from({ length: 40 }, (_, i) => {
+    const t = i / 39;
+    return [-36.93 + 0.13 * t, -73.035 - 0.015 * Math.sin(t * 4)] as const;
+  }),
+  Array.from({ length: 40 }, (_, i) => {
+    const t = i / 39;
+    return [-36.815 - 0.006 * Math.sin(t * 5), -73.14 + 0.15 * t] as const;
+  }),
+];
+// La curva de un sábado por la mañana, cada 15 min desde las 05:30: sale lento, sube rápido y sigue subiendo.
+const EXAMPLE_VIDEO_SERIES = Array.from({ length: 31 }, (_, i) => ({
+  t: i * 900,
+  micros: Math.round(i < 2 ? 3 + i * 20 : i < 10 ? 43 + (i - 2) * 47 : 420 + (i - 10) * 12),
+}));
+const EXAMPLE_VIDEO_NOW = 17;
+const VIDEO_LAYOUT = dayVideoLayout();
+
+/** Un cuadro del video a tamaño real, con datos de ejemplo y sin el mapa base, y las franjas que tapa la app. */
+function DayVideoPreview() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { top, bottom } = SHARE_FORMATS.historia;
+  useEffect(() => {
+    let cancelled = false;
+    void loadShareFonts().then(() => {
+      const ctx = ref.current?.getContext('2d');
+      if (cancelled || !ctx) return;
+      const { far } = dayVideoCameras(EXAMPLE_VIDEO_PATHS.flat(), VIDEO_LAYOUT);
+      const project = shareMapProjector(far);
+      // Una micro cada cuatro puntos del trazado, con su rastro hasta tres puntos atrás.
+      const dots = EXAMPLE_VIDEO_PATHS.flatMap((path) =>
+        path.flatMap((point, i) => {
+          if (i % 4 !== 3) return [];
+          const [x, y] = project(point);
+          return [{ x, y, trail: path.slice(i - 3, i + 1).map((p) => project(p)) }];
+        }),
+      );
+      const now = EXAMPLE_VIDEO_SERIES[EXAMPLE_VIDEO_NOW];
+      const frame: DayVideoFrame = {
+        title: 'Un sábado por la mañana',
+        day: 'Sábado 12 dic 2026',
+        clock: '09:45',
+        micros: now.micros,
+        phrase: 'De 06:00 a 08:00 se sumaron 377 micros, una cada 19 segundos.',
+        series: EXAMPLE_VIDEO_SERIES,
+        now: now.t,
+        dots,
+        labels: placeDayVideoLabels(ctx, SHARE_GEOGRAPHY.places, project, VIDEO_LAYOUT),
+        source: 'datos de ejemplo',
+        link: 'conce.patagua.dev',
+      };
+      paintDayVideoFrame(ctx, frame, null, VIDEO_LAYOUT);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return (
+    <div className="relative w-full max-w-[17rem] print:max-w-[12rem]">
+      <canvas
+        ref={ref}
+        width={DAY_VIDEO_WIDTH}
+        height={DAY_VIDEO_HEIGHT}
+        role="img"
+        aria-label="Un cuadro del video de ejemplo: arriba, la hora y cuántas micros hay en la calle; al medio, el mapa con las micros como cuadrados verdes; abajo, una frase, la curva del rato y la fuente."
+        className="h-auto w-full rounded-md border bg-white"
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-px top-px rounded-t-md"
+        style={{ height: `${(top / DAY_VIDEO_HEIGHT) * 100}%`, background: SAFE_ZONE }}
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-px bottom-px rounded-b-md"
+        style={{ height: `${(bottom / DAY_VIDEO_HEIGHT) * 100}%`, background: SAFE_ZONE }}
+      />
+      <div
+        aria-hidden
+        className="absolute right-px"
+        style={{
+          top: `${(VIDEO_LAYOUT.bottomPanel / DAY_VIDEO_HEIGHT) * 100}%`,
+          bottom: `${(bottom / DAY_VIDEO_HEIGHT) * 100}%`,
+          width: `${(DAY_VIDEO_RAIL / DAY_VIDEO_WIDTH) * 100}%`,
+          background: SAFE_ZONE,
+        }}
+      />
+    </div>
+  );
+}
+
 /** Muestras de los colores y trazos del mapa de la pieza. */
 function MapRules() {
   const rows: Array<[string, ReactNode, string]> = [
@@ -299,7 +405,7 @@ export default function SistemaGraficoPiezas() {
           { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
           { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
         ]}
-        snapshot="12 dic 2026"
+        snapshot="14 dic 2026"
       />
 
       <ArticleSummary
@@ -313,17 +419,18 @@ export default function SistemaGraficoPiezas() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            ): las piezas para publicar en redes, una por línea, otra por paradero, otra para avisos y dos para lo
-            que ve el GPS (un desvío y un taco), y la vista previa que muestran las redes al pegar el enlace de un
-            recorrido.
+            ): las piezas para publicar en redes, una por línea, otra por paradero, otra para avisos, dos para lo
+            que ve el GPS (un desvío y un taco) y un video de un rato del día, y la vista previa que muestran las
+            redes al pegar el enlace de un recorrido.
           </>,
           <>
             Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
             «Visor ciudadano» y citan la fuente.
           </>,
           <>
-            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code>), así la letra, los
-            colores y los márgenes salen siempre iguales. Las de esta página llevan datos inventados.
+            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code> y, el video,{' '}
+            <code className="font-mono">src/brand/day-video.ts</code>), así la letra, los colores y los márgenes salen
+            siempre iguales. Las de esta página llevan datos inventados.
           </>,
         ]}
       />
@@ -532,6 +639,58 @@ export default function SistemaGraficoPiezas() {
         </p>
       </Section>
 
+      <Section title="Video de un rato del día">
+        <p>
+          Un video vertical cuenta cómo anda el transporte en un rato de un día («Un sábado por la mañana»): las micros
+          que vio el GPS avanzan por sus calles sobre el mapa base del visor, con la hora y cuántas hay en la calle.
+          Dura unos 26 segundos a 30 cuadros por segundo y va sin música.
+        </p>
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <figure className="space-y-1.5">
+            <DayVideoPreview />
+            <figcaption className={CAPTION}>
+              Un cuadro en 9:16, con datos de ejemplo y sin el mapa base. Las franjas grises marcan lo que tapa la app.
+            </figcaption>
+          </figure>
+          <ol className="ml-5 list-decimal space-y-1.5">
+            <li>Logotipo y «{SHARE_TAGLINE}», como en toda pieza.</li>
+            <li>
+              El título, con el día de la semana y la parte del día que lleva la hora del medio del rato (con
+              «festivo» si lo es). Debajo, la hora a 108 px en tinta y cuántas micros hay en la calle, en el verde del
+              GPS, con el día y «micros en la calle» en gris. Las cifras van en celdas del mismo ancho: no bailan cuando
+              cambian.
+            </li>
+            <li>
+              El mapa: cada micro es un cuadrado verde con borde blanco, como las micros con GPS en el mapa del visor,
+              con su rastro de los últimos 3 minutos por su calle; debajo, los recorridos del rato en verde muy claro, y
+              encima, los nombres de las ciudades y localidades que caben sin tocarse. Una micro avanza por su recorrido
+              entre dos posiciones del GPS a menos de 5 minutos una de otra; después de la última, queda quieta 2
+              minutos y deja de verse. «En la calle» cuenta las que se ven.
+            </li>
+            <li>
+              Una frase, siempre entera en dos renglones (el código no dibuja una que no cabe): cómo empieza el rato,
+              las dos horas en que más micros se sumaron y a qué ritmo, y lo más que hubo. Salen de las cifras del
+              rato; ninguna se escribe a mano.
+            </li>
+            <li>
+              La curva de micros en la calle de todo el rato: lo que ya pasó, lleno en verde claro; lo que falta, en
+              gris, y un punto en la hora del cuadro.
+            </li>
+            <li>Al pie, el enlace al visor y la fuente: «GPS de las micros» y el mapa.</li>
+          </ol>
+        </div>
+        <p>
+          La cámara empieza con la red entera, se acerca a donde más micros se juntan mientras se llenan las calles y
+          vuelve a alejarse al final. El primer cuadro se queda quieto un segundo y el último tres, con lo más que hubo
+          y cuántas micros distintas anduvieron. Todo el texto queda dentro del margen seguro de una historia y, abajo,
+          la frase, la curva y la fuente dejan libre el lado derecho, donde un reel pone sus botones.
+        </p>
+        <p>
+          Sale con su portada (el cuadro de lo más alto de la curva), su texto para X (con el enlace al visor), el de
+          Instagram (sin enlace) y su texto alternativo. Nada se publica sin que una persona lo apruebe.
+        </p>
+      </Section>
+
       <Section title="Pieza de un paradero">
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <figure className="space-y-1.5">
@@ -630,6 +789,15 @@ export default function SistemaGraficoPiezas() {
             el mapa base y sus rótulos aparte, y la vuelve a dibujar con ellos. Qué merece salir y cuándo lo decide{' '}
             <code className="font-mono">src/lib/social-select.ts</code>, y{' '}
             <code className="font-mono">scripts/rrss/simulacro.ts</code> lo repite sobre días ya pasados.
+          </li>
+          <li>
+            El video lo arma <code className="font-mono">scripts/rrss/video.ts</code>: lee los recorridos del rato que
+            arma el recolector desde su archivo (<code className="font-mono">src/lib/day-tracks.ts</code>), escribe las
+            frases y los textos con <code className="font-mono">src/lib/day-story.ts</code> y dibuja cada cuadro con{' '}
+            <code className="font-mono">paintDayVideoFrame</code> sobre el mapa base de MapLibre, que pide de nuevo
+            mientras la cámara se mueve; ffmpeg junta los cuadros en H.264.{' '}
+            <code className="font-mono">day-video.test.ts</code> comprueba la marca, la fuente, el texto mínimo, los
+            márgenes y los colores del mapa del visor.
           </li>
           <li>
             <code className="font-mono">share-card.test.ts</code> comprueba en los dos formatos que estén la marca,

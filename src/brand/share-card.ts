@@ -237,6 +237,8 @@ const MONO = '"JetBrains Mono", ui-monospace, monospace';
 const CONDENSED = '"Roboto Condensed", Inter, ui-sans-serif, sans-serif';
 /** Alto de las mayúsculas y cifras de Roboto Condensed, en em: para alinear el nombre con el código. */
 const CONDENSED_CAP = 0.711;
+/** La letra de las piezas, para lo que se dibuja con ella fuera de este módulo (src/brand/day-video.ts). */
+export const SHARE_SANS = SANS;
 const INK = BRAND_COLORS.tinta;
 const PAPER = BRAND_COLORS.papel;
 const MUTED = BRAND_COLORS.dominio;
@@ -437,7 +439,7 @@ function paintBadge(ctx: Ctx, line: ShareLine, x: number, y: number, height: num
 }
 
 /** Logotipo a la izquierda y «Visor ciudadano» a la derecha. Devuelve dónde termina. */
-function paintHeader(ctx: Ctx, top: number): number {
+export function paintShareHeader(ctx: Ctx, top: number): number {
   const h = 64;
   paintLogotipo(ctx, PAD, top, h);
   setFont(ctx, SHARE_MIN_TEXT, 500);
@@ -450,11 +452,18 @@ function paintHeader(ctx: Ctx, top: number): number {
   return top + h;
 }
 
-/** Raya, enlace y fuente, pegados al margen de abajo. Devuelve dónde empieza la raya. */
-function paintFooter(ctx: Ctx, bottom: number, link: string | undefined, source: string): number {
+/** Lo más alto que queda el pie de una pieza (paintShareFooter), de la raya al margen de abajo: dos renglones de fuente y, si va, el enlace. */
+export const shareFooterHeight = (link: boolean) => 2 * 46 + (link ? 56 : 0) + 34;
+
+/**
+ * Raya, enlace y fuente, pegados al margen de abajo, en `width` px desde el
+ * margen izquierdo (toda la pieza, si no se dice). Devuelve dónde empieza la
+ * raya.
+ */
+export function paintShareFooter(ctx: Ctx, bottom: number, link: string | undefined, source: string, width = W - PAD * 2): number {
   const measure = (s: string) => ctx.measureText(s).width;
   setFont(ctx, SHARE_MIN_TEXT, 400);
-  const sourceLines = wrapLines(measure, `Fuente: ${source}.`, W - PAD * 2, 2);
+  const sourceLines = wrapLines(measure, `Fuente: ${source}.`, width, 2);
   const sourceLh = 46;
   let y = bottom - sourceLines.length * sourceLh;
   ctx.fillStyle = MUTED;
@@ -463,11 +472,11 @@ function paintFooter(ctx: Ctx, bottom: number, link: string | undefined, source:
     setFont(ctx, 38, 600);
     y -= 56;
     ctx.fillStyle = INK;
-    ctx.fillText(ellipsize(measure, link, W - PAD * 2), PAD, y);
+    ctx.fillText(ellipsize(measure, link, width), PAD, y);
   }
   y -= 32;
   ctx.fillStyle = RULE;
-  ctx.fillRect(PAD, y - 2, W - PAD * 2, 2);
+  ctx.fillRect(PAD, y - 2, width, 2);
   return y - 2;
 }
 
@@ -1419,7 +1428,7 @@ function paintMapNoticeBody(ctx: Ctx, card: MapNoticeCard, top: number, bottom: 
 }
 
 /** El texto en renglones de `maxWidth`, o null si no cabe entero en `maxLines`: nunca se corta con «…». */
-function wrapWhole(measure: (s: string) => number, text: string, maxWidth: number, maxLines: number): string[] | null {
+export function wrapWhole(measure: (s: string) => number, text: string, maxWidth: number, maxLines: number): string[] | null {
   // Una palabra más ancha que el renglón tendría que cortarse.
   if (text.split(/[^\S ]+/).some((word) => measure(word) > maxWidth)) return null;
   // Con un renglón de más: si los usa, no cupo.
@@ -1640,8 +1649,8 @@ export function paintShareCard(ctx: Ctx, card: ShareCard, format: ShareFormat = 
   ctx.fillRect(0, 0, W, height);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const contentTop = paintHeader(ctx, top) + 56;
-  const footerTop = paintFooter(ctx, height - bottom, card.link, cardSource(card));
+  const contentTop = paintShareHeader(ctx, top) + 56;
+  const footerTop = paintShareFooter(ctx, height - bottom, card.link, cardSource(card));
   let layout: ShareCardLayout = {};
   if (card.kind === 'linea') layout = paintLineBody(ctx, card, contentTop, footerTop);
   if (card.kind === 'paradero') layout = paintStopBody(ctx, card, contentTop, footerTop);
