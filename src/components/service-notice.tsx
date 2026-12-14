@@ -93,7 +93,7 @@ import {
   type GpsDetour,
   type GpsDetourSection,
 } from '@/lib/gps-detours';
-import { anomalyGroup, anomalyNoticeIds, anomalyTitle, type ResolvedAnomalies } from '@/lib/anomalies';
+import { anomalyGroup, anomalyNoticeIds, anomalyTitle, isAnomalyGroup, type ResolvedAnomalies } from '@/lib/anomalies';
 import { stopCode } from '@/lib/stop-lines';
 import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
@@ -398,9 +398,9 @@ export function chipLabel(shown: readonly string[], notices: readonly ServiceNot
     const detours = groups.every((g) => g === GPS_ID || notices.some((n) => n.id === g));
     return detours ? `${groups.length} avisos de desvío` : `${groups.length} avisos`;
   }
+  // El grupo ya es el aviso («tacos»), no el id de un taco: con solo tacos, el chip dice cuántos.
   const [group] = groups;
-  const anomaly = anomalyGroup(group);
-  if (anomaly) return anomalyTitle(anomaly, anomalies);
+  if (isAnomalyGroup(group)) return anomalyTitle(group, anomalies);
   return notices.find((n) => n.id === group)?.title ?? GPS_TITLE;
 }
 
