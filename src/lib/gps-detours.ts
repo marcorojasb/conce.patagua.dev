@@ -282,19 +282,19 @@ export function gpsDetourRoutine(section: RoutineOf): 'feria' | 'habitual' | 're
 export const isNewGpsDetour = (section: RoutineOf & Pick<GpsDetourSection, 'endedAt'>): boolean =>
   section.endedAt == null && gpsDetourRoutine(section) == null;
 
-const DAY_TYPE_LABELS = ['los días hábiles', 'los sábados', 'los domingos y festivos'] as const;
-const WEEKDAY_LABELS = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'] as const;
+const DAY_TYPE_SHORT = ['días hábiles', 'sábados', 'domingos y festivos'] as const;
+const WEEKDAY_SHORT = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'] as const;
 
 /**
- * «los días hábiles de 07:00 a 09:00», o «los domingos de 07:00 a 17:00» si es
- * lo de siempre ese día de la semana; la medianoche es 00:00. Vacío si a esta
- * hora es novedad.
+ * Lo de siempre en una etiqueta: «días hábiles» (o «domingos», si es lo de
+ * siempre ese día de la semana) y «07:00–09:00»; la medianoche es 00:00. Null
+ * si a esta hora es novedad.
  */
-export function gpsHabitLabel(habit: GpsDetourHabitItem): string {
-  if (!habit.hours) return '';
+export function gpsHabitParts(habit: GpsDetourHabitItem): { days: string; hours: string } | null {
+  if (!habit.hours) return null;
   const clock = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
-  const days = habit.weekday != null ? WEEKDAY_LABELS[habit.weekday] : DAY_TYPE_LABELS[habit.dayType];
-  return `${days} de ${clock(habit.hours[0])} a ${clock(habit.hours[1])}`;
+  const days = habit.weekday != null ? WEEKDAY_SHORT[habit.weekday] : DAY_TYPE_SHORT[habit.dayType];
+  return { days, hours: `${clock(habit.hours[0])}–${clock(habit.hours[1])}` };
 }
 
 /**

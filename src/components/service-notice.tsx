@@ -41,8 +41,9 @@
 // la ficha de avisos no los lista ni el chip los cuenta. Una línea que en ese
 // paradero ya tiene aviso curado o desvío del GPS no se repite.
 
-import { useMemo, useSyncExternalStore } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight, History, MapPinned, Store } from 'lucide-react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, ChevronRight, MapPinned, Store } from 'lucide-react';
+import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip } from '@/components/detour-parts';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
@@ -67,7 +68,6 @@ import {
   type BypassedStop,
 } from '@/lib/bypassed-stops';
 import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
-import { feriaPlaceAndHours, feriaTodayText } from '@/lib/ferias';
 import { directionCode, directionName } from '@/lib/route-labels';
 import {
   activeServiceNotices,
@@ -80,13 +80,12 @@ import {
   gpsAtLabel,
   gpsBackAt,
   gpsDetourRoutine,
-  gpsHabitLabel,
+  gpsHabitParts,
   gpsPassingTenths,
   gpsRepeatsLabel,
   gpsSinceLabel,
   isNewGpsDetour,
   resolveGpsDetours,
-  routeChange,
   stopGpsSections,
   stopName,
   sumRecent,
@@ -431,68 +430,46 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/**
- * Por qué no son novedad unos tramos, en una frase: «uno es por una feria
- * libre de hoy y 2 se repiten otros días a esta hora». Lo de siempre y lo que
- * se repite van juntos como antes: si alguno solo se repite, se dice eso.
- */
-function routineClauses(routine: readonly GpsDetourSection[]): string {
-  const ferias = routine.filter((s) => gpsDetourRoutine(s) === 'feria').length;
-  const others = routine.filter((s) => gpsDetourRoutine(s) !== 'feria');
-  const habitual = others.every((s) => gpsDetourRoutine(s) === 'habitual');
-  const clauses: string[] = [];
-  if (ferias > 0) clauses.push(ferias === 1 ? 'uno es por una feria libre de hoy' : `${ferias} son por ferias libres de hoy`);
-  const n = others.length;
-  if (n > 0 && habitual) clauses.push(n === 1 ? 'uno es lo de siempre a esta hora' : `${n} son lo de siempre a esta hora`);
-  else if (n > 0) clauses.push(n === 1 ? 'uno se repite otros días a esta hora' : `${n} se repiten otros días a esta hora`);
-  return capitalize(clauses.join(' y '));
-}
+/** Por qué un tramo no es novedad, o «nuevo» si lo es: cada etiqueta del resumen de la ficha de avisos. */
+export type GpsSummaryCause = 'feria' | 'habitual' | 'repite' | 'nuevo';
 
-/** El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas dejan su recorrido y si es por una feria, lo de siempre o se repite, o que terminaron. */
-export function gpsSummary(sections: readonly GpsDetourSection[], now: number): { lead: string; detail: string } {
+/**
+ * El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas
+ * dejan su recorrido (`lead`) y por qué, en etiquetas (`causes`): con uno
+ * solo, o todos por la misma feria, las del tramo (`section`); con varios,
+ * cuántos por ferias libres, cuántos lo de siempre, cuántos se repiten y
+ * cuántos son nuevos. Que de un nuevo puede no haber aviso oficial lo dice su
+ * tramo. Si terminaron todos, en vez de etiquetas una frase (`detail`): cuándo.
+ */
+export function gpsSummary(
+  sections: readonly GpsDetourSection[],
+  now: number,
+): { lead: string; detail: string | null; causes: { kind: GpsSummaryCause; count: number; section?: GpsDetourSection }[] } {
   const active = sections.filter((s) => s.endedAt == null);
   if (active.length === 0) {
     const last = Math.max(...sections.map((s) => gpsBackAt(s) ?? 0));
     return {
       lead: sections.length === 1 ? 'Terminó el desvío.' : `Terminaron ${sections.length} desvíos.`,
       detail: `Las micros volvieron a pasar ${gpsAtLabel(last, now)}.`,
+      causes: [],
     };
   }
   const lines = new Set(active.flatMap((s) => s.lines.map((l) => l.code))).size;
   const where = active.length > 1 ? ` en ${active.length} lugares` : '';
-  const routine = active.filter((s) => gpsDetourRoutine(s) != null);
-  const kinds = new Set(routine.map((s) => gpsDetourRoutine(s)));
-  // Si todos los que no son novedad lo son por lo normal por hora, se dice así; si alguno solo se repite, se dice eso.
-  const habitual = routine.every((s) => gpsDetourRoutine(s) === 'habitual');
-  let detail = 'Puede no haber aviso oficial.';
-  if (routine.length === active.length) {
-    if (active.length === 1) {
-      const [only] = active;
-      if (only.feria) detail = feriaTodayText(only.feria);
-      else
-        detail = habitual ? `Lo de siempre: ${gpsHabitLabel(only.habit!)}.` : `Se repite: ${gpsRepeatsLabel(only.repeats, now)} pasó lo mismo a esta hora.`;
-    } else if (kinds.size === 1 && kinds.has('feria')) {
-      const ferias = new Set(active.map((s) => s.feria!.id));
-      detail =
-        ferias.size === 1
-          ? `Los ${active.length} son por la feria libre de hoy en ${feriaPlaceAndHours(active[0].feria!)}.`
-          : `Los ${active.length} son por ferias libres de hoy.`;
-    } else if (!kinds.has('feria')) {
-      detail = habitual
-        ? `Los ${active.length} son lo de siempre a esta hora.`
-        : `Los ${active.length} se repiten: pasó lo mismo otros días a esta hora.`;
-    } else {
-      detail = `${routineClauses(routine)}.`;
-    }
-  } else if (routine.length > 0) {
-    detail = `${routineClauses(routine)}. ${detail}`;
-  }
   // Si en alguno siguen pasando algunas micros, no se dice que las líneas dejan su recorrido: sus micros.
   const partial = active.some((s) => (gpsPassingTenths(s.recent) ?? 0) > 0);
   const lead = partial
     ? `Micros de ${lines === 1 ? 'una línea' : `${lines} líneas`} dejan su recorrido${where}.`
     : `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`;
-  return { lead, detail };
+  const kindOf = (s: GpsDetourSection): GpsSummaryCause => gpsDetourRoutine(s) ?? 'nuevo';
+  const kinds: GpsSummaryCause[] = ['feria', 'habitual', 'repite', 'nuevo'];
+  const counts = kinds.map((kind) => ({ kind, count: active.filter((s) => kindOf(s) === kind).length })).filter((c) => c.count > 0);
+  // Uno solo, o todos por la misma feria: la etiqueta del tramo, con sus datos.
+  const ferias = new Set(active.map((s) => s.feria?.id ?? null));
+  if (active.length === 1 || (counts.length === 1 && counts[0].kind === 'feria' && ferias.size === 1)) {
+    return { lead, detail: null, causes: [{ kind: kindOf(active[0]), count: active.length, section: active[0] }] };
+  }
+  return { lead, detail: null, causes: counts };
 }
 
 /**
@@ -515,88 +492,71 @@ function stopPassingTenths(section: GpsDetourSection, lines: readonly GpsDetour[
   return partialTenths(section, lines.length === section.lines.length ? section.recent : sumRecent(lines));
 }
 
-/**
- * Lo que hacen las micros cuando es una parte: «8 de cada 10 dejan el
- * recorrido después de … y lo retoman en …; las demás siguen pasando», o
- * «pasan 2 de cada 10» si no se sabe por dónde se van.
- */
-function partialChange(tenths: number, from: string | null, to: string | null): string {
-  const leaving = 10 - tenths;
-  const change = routeChange(from, to, leaving > 1, false);
-  return change ? `${leaving} de cada 10 ${change}; las demás siguen pasando` : `${tenths === 1 ? 'pasa' : 'pasan'} ${tenths} de cada 10`;
-}
+/** «8 de cada 10 micros se desvían» cuando es una parte (`tenths`: las que pasan). */
+const leavingText = (tenths: number, gps = '') => `${10 - tenths} de cada 10 micros${gps} se desvían`;
+
+/** Los nombres para dibujar el tramo (DetourStrip): sus puntas y los paraderos por donde no pasan. */
+const stripNames = (d: Pick<GpsDetourSection, 'fromStopId' | 'toStopId'>, stopIds: readonly string[]) => ({
+  from: d.fromStopId ? stopName(d.fromStopId) : null,
+  to: d.toStopId ? stopName(d.toStopId) : null,
+  skipped: stopIds.map(stopName),
+});
 
 /**
- * Lo que se sabe del desvío fuera de hoy: si hay feria libre en esa calle,
- * «Hoy hay feria libre en Reconquista, de Bremen a Curanilahue,
- * 09:30–15:30.»; si a esta hora es lo de siempre, según lo normal por hora y
- * tipo de día del recolector, «Lo de siempre: los días hábiles de 07:00 a
- * 09:00, las micros no pasan por ahí»; si no, y sus paraderos ya tuvieron
- * aviso otros días a la misma hora, «Se repite: ayer, a la misma hora, las
- * micros tampoco pasaban por ahí». La feria y lo de otros días pueden ir
- * juntos. Se dice de las micros y no de una línea: es lo de esos paraderos,
- * juntando sus líneas.
+ * Por qué hay desvío, en etiquetas: la feria libre de hoy en esa calle
+ * («Feria libre · Av. Central · 07:00–16:00»); lo de siempre a esta hora,
+ * según lo normal por hora y tipo de día del recolector («Lo de siempre · días
+ * hábiles · 07:00–09:00»), o, si no, que sus paraderos ya tuvieron aviso otros
+ * días a la misma hora («Se repite · ayer»). La feria y lo de otros días
+ * pueden ir juntos. Si es novedad, «Puede no haber aviso oficial» (con lo de
+ * otros días, si lo hay: que pasó ayer no lo hace lo de siempre).
  */
-function GpsRoutine(props: {
-  section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria'>;
-  here?: boolean;
-  partial?: boolean;
-  now: number;
-  className?: string;
-}) {
-  const { section, className } = props;
-  if (!section.feria) return <GpsHistory {...props} />;
-  return (
-    <>
-      <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-feria={section.feria.id}>
-        <Store className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-        <span>{feriaTodayText(section.feria)}</span>
-      </p>
-      <GpsHistory {...props} />
-    </>
-  );
-}
-
-/** Lo de otros días: «Lo de siempre: …» o «Se repite: …»; nada si no se sabe. */
-function GpsHistory({
+function GpsCauses({
   section,
-  here = false,
-  partial = false,
   now,
   className,
 }: {
-  section: Pick<GpsDetourSection, 'repeats' | 'habit'>;
-  here?: boolean;
-  /** Si hoy siguen pasando algunas micros: se dice que pasan menos, no que no pasan. */
-  partial?: boolean;
+  section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria' | 'endedAt'>;
   now: number;
   className?: string;
 }) {
-  const where = here ? 'aquí' : 'ahí';
-  if (section.habit?.hours) {
-    return (
-      <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-habit={section.habit.hours.join('-')}>
-        <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-        <span>
-          Lo de siempre: {gpsHabitLabel(section.habit)}, {partial ? 'pasan menos micros' : 'las micros no pasan'} por {where}.
-        </span>
-      </p>
-    );
+  const habit = section.habit ? gpsHabitParts(section.habit) : null;
+  const chips: ReactNode[] = [];
+  if (section.feria) chips.push(<FeriaChip key="feria" feria={section.feria} data-gps-feria={section.feria.id} />);
+  if (habit && section.habit?.hours) {
+    chips.push(<HistoryChip key="habit" label="Lo de siempre" details={[habit.days, { hours: habit.hours }]} data-gps-habit={section.habit.hours.join('-')} />);
+  } else if (section.repeats.length > 0) {
+    chips.push(<HistoryChip key="repeats" label="Se repite" details={[gpsRepeatsLabel(section.repeats, now)]} data-gps-repeats={section.repeats.length} />);
   }
-  if (section.repeats.length === 0) return null;
+  if (isNewGpsDetour(section)) chips.push(<NoNoticeChip key="new" data-gps-new />);
+  if (chips.length === 0) return null;
+  // Un span: también va dentro del resumen plegable (<summary>, solo texto).
+  return <span className={cn('flex flex-wrap gap-1.5', className)}>{chips}</span>;
+}
+
+/** Las etiquetas del resumen de la ficha de avisos (gpsSummary). */
+export function GpsSummaryCauses({ causes, now }: { causes: ReturnType<typeof gpsSummary>['causes']; now: number }) {
+  const [first] = causes;
+  if (causes.length === 1 && first.section) return <GpsCauses section={first.section} now={now} />;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return (
-    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-gps-repeats={section.repeats.length}>
-      <History className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-      <span>
-        Se repite: {gpsRepeatsLabel(section.repeats, now)}, a la misma hora,{' '}
-        {partial ? 'también pasaban menos micros' : 'las micros tampoco pasaban'} por {where}.
-      </span>
-    </p>
+    <span className="flex flex-wrap gap-1.5">
+      {causes.map(({ kind, count }) => {
+        if (kind === 'feria') {
+          return <CauseChip key={kind} tone="feria" icon={<Store aria-hidden />} label={plural(count, 'por feria libre', 'por ferias libres')} details={[]} data-gps-cause={kind} />;
+        }
+        if (kind === 'nuevo') {
+          return <CauseChip key={kind} tone="stale" icon={<AlertTriangle aria-hidden />} label={plural(count, 'nuevo', 'nuevos')} details={[]} data-gps-cause={kind} />;
+        }
+        const label = kind === 'habitual' ? `${count} lo de siempre` : plural(count, 'se repite', 'se repiten');
+        return <HistoryChip key={kind} label={label} details={[]} data-gps-cause={kind} />;
+      })}
+    </span>
   );
 }
 
-/** Resumen de un aviso en su ficha: título, cuándo y de qué se trata. */
-export function NoticeSummary({ title, lead, detail }: { title: string; lead: string; detail: string }) {
+/** Resumen de un aviso en su ficha: título, cuándo y de qué se trata (una frase o, en su lugar, etiquetas). */
+export function NoticeSummary({ title, lead, detail, causes }: { title: string; lead: string; detail?: string | null; causes?: ReactNode }) {
   return (
     <DisclosureSummary className="min-h-10 py-1 [&>svg]:mt-1">
       <span className="min-w-0 text-detalle leading-snug">
@@ -605,7 +565,8 @@ export function NoticeSummary({ title, lead, detail }: { title: string; lead: st
           {title}
         </span>
         <span className="mt-0.5 block font-medium">{lead}</span>
-        <span className="block text-muted-foreground">{detail}</span>
+        {detail && <span className="block text-muted-foreground">{detail}</span>}
+        {causes && <span className="mt-1 block">{causes}</span>}
       </span>
     </DisclosureSummary>
   );
@@ -615,7 +576,12 @@ export { stopName };
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** El detalle de los desvíos que ve el GPS: por tramo, qué líneas no pasan, por dónde se van y desde cuándo. */
+/**
+ * El detalle de los desvíos que ve el GPS: por tramo, desde cuándo, por qué no
+ * es novedad (si se sabe), el tramo dibujado, qué líneas y por qué paraderos
+ * no pasan. Que puede no haber aviso oficial lo dice el resumen si todos son
+ * nuevos y, si hay de los dos, la primera línea.
+ */
 export function GpsDetourDetails({
   sections,
   now,
@@ -638,8 +604,7 @@ export function GpsDetourDetails({
         let title = `No ${plural ? 'pasan' : 'pasa'} por ${where}`;
         if (ended) title = `${plural ? 'Volvieron' : 'Volvió'} a pasar por ${where}`;
         else if (tenths != null) title = `Pasan menos micros por ${where}`;
-        const change =
-          tenths != null ? partialChange(tenths, section.fromStopId, section.toStopId) : routeChange(section.fromStopId, section.toStopId, plural, ended);
+        const strip = stripNames(section, section.stopIds);
         return (
           <section key={section.id} data-gps-detour={ended ? 'ended' : 'active'} data-gps-passing={tenths ?? undefined}>
             <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
@@ -652,13 +617,15 @@ export function GpsDetourDetails({
               </span>
             </h3>
             {ended ? (
-              <p className="mb-1.5">
-                {capitalize(gpsSinceLabel(section.since, now))} {change || `no ${plural ? 'pasaban' : 'pasaba'}`}.
+              <p className="mb-1.5 text-muted-foreground">
+                {capitalize(gpsSinceLabel(section.since, now))} no {plural ? 'pasaban' : 'pasaba'}.
               </p>
             ) : (
               <>
-                {change && <p className="mb-1.5">{capitalize(change)}.</p>}
-                <GpsRoutine className="mb-1.5" section={section} partial={tenths != null} now={now} />
+                <GpsCauses className="mb-2" section={section} now={now} />
+                {/* La lista de paraderos va debajo: en el tramo, solo cuántos. */}
+                <DetourStrip className="mb-2" {...strip} countOnly partial={tenths != null} plural={plural || tenths != null} />
+                {tenths != null && <p className="mb-1.5">{leavingText(tenths)}.</p>}
               </>
             )}
             <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
@@ -711,51 +678,42 @@ export function RouteDetourNotice({
     <div className={cn('space-y-1.5', className)} data-route-detour>
       {gps.map(({ section, detour: d }) => {
         const stops = d.stopIds.map(stopName);
-        // Si de sus últimas micros algunas siguen pasando, se dice de cuántas de cada 10 y no de la línea.
-        const tenths = partialTenths(d, d.recent);
-        const leaving = tenths == null ? 1 : 10 - tenths;
-        const change = routeChange(d.fromStopId, d.toStopId, leaving > 1, d.endedAt != null);
-        const those = stops.length === 1 ? 'ese paradero' : 'esos paraderos';
         if (d.endedAt != null) {
           return (
             <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="ended">
               <Notice tone="success" icon={<CheckCircle2 />}>
-                <p>
-                  <strong className="font-semibold">
-                    {directionName(route, d.directionId)}: volvió a su recorrido {gpsAtLabel(gpsBackAt(d)!, now)}.
-                  </strong>{' '}
+                <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <strong className="font-semibold">{directionName(route, d.directionId)}: volvió a su recorrido</strong>
+                  <span className="text-muted-foreground">{gpsAtLabel(gpsBackAt(d)!, now)}</span>
+                </p>
+                <p className="mt-1 text-muted-foreground">
                   {capitalize(gpsSinceLabel(d.since, now))} el GPS veía que no pasaba por {listJoin(stops)}.
                 </p>
               </Notice>
             </div>
           );
         }
+        // Si de sus últimas micros algunas siguen pasando, se dice de cuántas de cada 10 y no de la línea.
+        const tenths = partialTenths(d, d.recent);
+        const where = stops.length === 1 ? 'un paradero' : `${stops.length} paraderos`;
         const others = new Set(section.lines.filter((l) => l.routeId !== route.id).map((l) => l.code)).size;
-        const shown = d.micros === 1 ? 'Lo muestra una micro' : `Lo muestran ${d.micros} micros`;
-        const skippers = d.micros === 1 ? `Lo muestra una micro que se saltó ${those}` : `Lo muestran ${d.micros} micros que se saltaron ${those}`;
-        let what = change || `no pasa por ${listJoin(stops)}`;
-        let detail = change ? `No pasa por ${listJoin(stops)}. ${shown}` : skippers;
-        if (tenths != null) {
-          what = `${leaving} de cada 10 micros ${change || `no ${leaving > 1 ? 'pasan' : 'pasa'} por ${listJoin(stops)}`}`;
-          detail = change
-            ? `${leaving > 1 ? 'Se saltan' : 'Se salta'} ${listJoin(stops)}; las demás siguen pasando. ${shown}`
-            : `Las demás siguen pasando. ${skippers}`;
-        }
+        const evidence = tenths != null ? leavingText(tenths, ' con GPS') : d.micros === 1 ? 'Lo muestra una micro con GPS' : `Lo muestran ${d.micros} micros con GPS`;
+        const strip = stripNames(d, d.stopIds);
         return (
           <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
             <Notice tone="warning" icon={<AlertTriangle />}>
-              <p>
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <strong className="font-semibold">
-                  {directionName(route, d.directionId)}: el GPS ve que {what}
-                </strong>{' '}
-                {gpsSinceLabel(d.since, now)}.
+                  {directionName(route, d.directionId)}: {tenths != null ? `pasan menos micros por ${where}` : `no pasa por ${where}`}
+                </strong>
+                <span className="text-muted-foreground">{gpsSinceLabel(d.since, now)}</span>
               </p>
-              <p className="mt-1 text-muted-foreground">
-                {detail}
+              <GpsCauses className="mt-2" section={section} now={now} />
+              <DetourStrip className="mt-2" {...strip} partial={tenths != null} plural={tenths != null} />
+              <p className="mt-2 text-muted-foreground">
+                {evidence}
                 {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}.
-                {!section.feria && ' Puede no haber aviso oficial.'}
               </p>
-              <GpsRoutine className="mt-1" section={section} partial={partialTenths(section, section.recent) != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
             </Notice>
           </div>
@@ -897,10 +855,9 @@ export function StopDetourNotice({
           return (
             <div key={section.id} data-gps-detour="ended">
               <Notice tone="success" icon={<CheckCircle2 />}>
-                <p className="mb-1.5">
-                  <strong className="font-semibold">
-                    {plural ? 'Volvieron' : 'Volvió'} a pasar por aquí {gpsAtLabel(gpsBackAt(section)!, now)}.
-                  </strong>
+                <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                  <strong className="font-semibold">{plural ? 'Volvieron' : 'Volvió'} a pasar por aquí</strong>
+                  <span className="text-muted-foreground">{gpsAtLabel(gpsBackAt(section)!, now)}</span>
                 </p>
                 <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
                 <p className="mt-1.5 text-muted-foreground">
@@ -912,24 +869,33 @@ export function StopDetourNotice({
         }
         const micros = Math.max(0, ...lines.map((d) => d.micros));
         const tenths = stopPassingTenths(section, lines);
-        const change =
-          tenths != null ? partialChange(tenths, section.fromStopId, section.toStopId) : routeChange(section.fromStopId, section.toStopId, plural, false);
+        const evidence =
+          tenths != null
+            ? `${capitalize(leavingText(tenths, ' con GPS'))}.`
+            : `${micros === 1 ? 'Una micro con GPS se saltó' : `Al menos ${micros} micros con GPS se saltaron`} este paradero.`;
         return (
           <div key={section.id} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
             <Notice tone="warning" icon={<AlertTriangle />}>
-              <p className="mb-1.5">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <strong className="font-semibold">
-                  El GPS ve que {tenths != null ? 'pasan menos micros' : plural ? 'estas líneas no pasan' : 'esta línea no pasa'} por aquí{' '}
-                  {gpsSinceLabel(since, now)}.
+                  {tenths != null ? 'Pasan menos micros por aquí' : plural ? 'No pasan por aquí' : 'No pasa por aquí'}
                 </strong>
-                {change && ` ${capitalize(change)}.`}
+                <span className="text-muted-foreground">{gpsSinceLabel(since, now)}</span>
               </p>
-              <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
-              <p className="mt-1.5 text-muted-foreground">
-                {micros === 1 ? 'Una micro se saltó' : `Al menos ${micros} micros se saltaron`} este paradero.
-                {!section.feria && ' Puede no haber aviso oficial.'}
+              <div className="mt-1.5">
+                <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
+              </div>
+              <GpsCauses className="mt-2" section={section} now={now} />
+              <DetourStrip
+                className="mt-2"
+                {...stripNames(section, section.stopIds)}
+                here={stopName(stopId)}
+                partial={tenths != null}
+                plural={plural || tenths != null}
+              />
+              <p className="mt-2 text-muted-foreground">
+                {evidence}
               </p>
-              <GpsRoutine className="mt-1" section={section} here partial={tenths != null} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
             </Notice>
           </div>

@@ -166,6 +166,14 @@ export const DATA = {
   gpsOutage: '[data-gps-outage]',
   /** Desvío del GPS junto a una feria libre de hoy (service-notice.tsx): el id de la feria en el valor. */
   gpsFeria: '[data-gps-feria]',
+  /**
+   * El tramo de un desvío dibujado en su aviso (detour-parts.tsx): cuántos
+   * paraderos se salta en el valor; una fila por paradero (data-strip-row
+   * "end" o "skipped") con lo que oye un lector de pantalla en `.sr-only`.
+   */
+  detourStrip: '[data-detour-strip]',
+  /** Etiqueta del resumen de los desvíos del GPS en la ficha de avisos: «feria», «habitual», «repite» o «nuevo» en el valor. */
+  gpsCause: '[data-gps-cause]',
   /** Taco fuera de lo común junto a una feria libre de hoy (anomaly-notice.tsx). */
   tacoFeria: '[data-taco-feria]',
   /** Pin de una feria libre de hoy en la capa «Ferias libres» (ferias-layer.tsx); la leyenda lleva el mismo. */

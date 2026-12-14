@@ -13,7 +13,8 @@
 // feria libre en …». Sigue siendo un taco y el chip lo cuenta.
 
 import { useMemo } from 'react';
-import { AlertTriangle, Store } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
+import { FeriaChip } from '@/components/detour-parts';
 import { LineRow } from '@/components/line-row';
 import {
   capitalize,
@@ -59,7 +60,7 @@ import {
   type TacoLine,
 } from '@/lib/anomalies';
 import type { DetourView } from '@/lib/detour-map';
-import { feriasAt, feriaTodayText } from '@/lib/ferias';
+import { feriasAt } from '@/lib/ferias';
 import { gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
 import { directionName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
@@ -130,15 +131,10 @@ function useTacoFerias(tacos: readonly Taco[], now: number): ReadonlyMap<string,
   }, [tacos, ferias, minute]);
 }
 
-/** «Hoy hay feria libre en …», junto a un taco. */
+/** La feria libre de hoy junto a un taco, en su etiqueta. */
 function TacoFeria({ feria, className }: { feria: Feria | undefined; className?: string }) {
   if (!feria) return null;
-  return (
-    <p className={cn('flex items-baseline gap-1.5 text-muted-foreground', className)} data-taco-feria={feria.id}>
-      <Store className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-      <span>{feriaTodayText(feria)}</span>
-    </p>
-  );
+  return <FeriaChip className={className} feria={feria} data-taco-feria={feria.id} />;
 }
 
 /** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */

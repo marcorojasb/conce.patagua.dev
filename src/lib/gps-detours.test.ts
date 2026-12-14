@@ -7,7 +7,7 @@ import {
   gpsBackAt,
   gpsDetourRoutine,
   gpsPassingTenths,
-  gpsHabitLabel,
+  gpsHabitParts,
   gpsRepeatsLabel,
   gpsSinceLabel,
   isNewGpsDetour,
@@ -120,14 +120,14 @@ describe('desvíos que ve el GPS', () => {
     }
   });
 
-  it('dice las horas de lo de siempre según el tipo de día', () => {
-    expect(gpsHabitLabel({ dayType: 0, hours: [7, 9] })).toBe('los días hábiles de 07:00 a 09:00');
-    expect(gpsHabitLabel({ dayType: 1, hours: [20, 24] })).toBe('los sábados de 20:00 a 00:00');
-    expect(gpsHabitLabel({ dayType: 2, hours: [10, 14] })).toBe('los domingos y festivos de 10:00 a 14:00');
-    expect(gpsHabitLabel({ dayType: 0, hours: null })).toBe('');
+  it('dice los días y las horas de lo de siempre, para su etiqueta', () => {
+    expect(gpsHabitParts({ dayType: 0, hours: [7, 9] })).toEqual({ days: 'días hábiles', hours: '07:00–09:00' });
+    expect(gpsHabitParts({ dayType: 1, hours: [20, 24] })).toEqual({ days: 'sábados', hours: '20:00–00:00' });
+    expect(gpsHabitParts({ dayType: 2, hours: [10, 14] })).toEqual({ days: 'domingos y festivos', hours: '10:00–14:00' });
+    expect(gpsHabitParts({ dayType: 0, hours: null })).toBeNull();
     // Lo de siempre solo ese día de la semana (una feria de los martes).
-    expect(gpsHabitLabel({ dayType: 0, hours: [7, 17], weekday: 1 })).toBe('los martes de 07:00 a 17:00');
-    expect(gpsHabitLabel({ dayType: 2, hours: [6, 18], weekday: 6 })).toBe('los domingos de 06:00 a 18:00');
+    expect(gpsHabitParts({ dayType: 0, hours: [7, 17], weekday: 1 })).toEqual({ days: 'martes', hours: '07:00–17:00' });
+    expect(gpsHabitParts({ dayType: 2, hours: [6, 18], weekday: 6 })).toEqual({ days: 'domingos', hours: '06:00–18:00' });
   });
 
   it('dice en qué días se repite, desde hoy y en la hora de Chile', () => {

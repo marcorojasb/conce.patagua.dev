@@ -45,7 +45,7 @@ describe('tacos junto a una feria libre de hoy', () => {
     const notes = [...document.querySelectorAll('[data-taco-feria]')];
     expect(notes).toHaveLength(1);
     expect(notes[0].getAttribute('data-taco-feria')).toBe('985');
-    expect(notes[0].textContent).toBe('Hoy hay feria libre en Reconquista, Grecia y Suecia, 09:30–16:30.');
+    expect(notes[0].textContent).toBe('Feria libre · Reconquista, Grecia y Suecia · 09:30–16:30');
     expect(notes[0].closest('[data-taco]')?.getAttribute('data-taco')).toBe('39654>39653');
   });
 

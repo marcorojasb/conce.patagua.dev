@@ -161,25 +161,30 @@ export function feriaDays(feria: Pick<Feria, 'days' | 'daysText' | 'monthWeek'>)
 const LINKS = new Set(['a', 'al', 'de', 'del', 'el', 'en', 'la', 'las', 'los', 'y']);
 
 /**
- * El nombre para mostrar: el de ODEPA con «Feria» delante si no lo trae
- * («Barrio Norte» → «Feria Barrio Norte») y con mayúscula en las palabras que
- * no son de enlace («Ester roa Rebolledo» → «Ester Roa Rebolledo»).
+ * El nombre para mostrar: el de ODEPA sin lo que aclara entre paréntesis (la
+ * calle, que ya dice dónde se pone: «Feria Arenal (Malaquias Concha)» →
+ * «Feria Arenal»), con «Feria» delante si no lo trae («Barrio Norte» →
+ * «Feria Barrio Norte»), «libre» en minúscula detrás de «Feria» y mayúscula
+ * en las palabras que no son de enlace («Ester roa Rebolledo» → «Ester Roa
+ * Rebolledo»).
  */
 export function feriaName(feria: Pick<Feria, 'name'>): string {
-  const words = feria.name.replace(/\s+/g, ' ').trim().split(' ');
-  const name = words
-    .map((word, i) => (i > 0 && LINKS.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1)))
+  const words = feria.name.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
+  if (!/^feria$/i.test(words[0])) words.unshift('Feria');
+  return words
+    .map((word, i) => {
+      if (i === 0) return 'Feria';
+      if (i === 1 && /^libre$/i.test(word)) return 'libre';
+      return LINKS.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1);
+    })
     .join(' ');
-  return /^feria\b/i.test(name) ? name : `Feria ${name}`;
 }
 
-/** «Reconquista, de Bremen a Curanilahue, 09:30–15:30». */
-export function feriaPlaceAndHours(feria: Pick<Feria, 'street' | 'from' | 'to' | 'onStreet' | 'opens' | 'closes'>): string {
-  const hours = feriaHours(feria);
-  return `${feriaPlace(feria)}${hours ? `, ${hours}` : ''}`;
-}
-
-/** «Hoy hay feria libre en Reconquista, de Bremen a Curanilahue, 09:30–15:30.» */
-export function feriaTodayText(feria: Pick<Feria, 'street' | 'from' | 'to' | 'onStreet' | 'opens' | 'closes'>): string {
-  return `Hoy hay feria libre en ${feriaPlaceAndHours(feria)}.`;
+/**
+ * Solo las calles, sin de qué esquina a cuál: «Av. Central», «Reconquista,
+ * Grecia y Suecia»; fuera de la calle, el lugar («Plaza Lomas Coloradas»). Lo
+ * que dicen los avisos junto a «Feria libre»: el tramo lo dibuja el mapa.
+ */
+export function feriaStreets(feria: Pick<Feria, 'street'>): string {
+  return joinAnd(feria.street.split('/').map(tidy).filter(Boolean));
 }
