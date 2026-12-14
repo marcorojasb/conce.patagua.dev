@@ -436,8 +436,15 @@ export function anomalyNoticeIds(anomalies: ResolvedAnomalies): string[] {
 export const OUTAGE_ID = 'outage';
 const TACO_PREFIX = 'taco:';
 
+/** Los avisos del chip de lo que no anda como lo común: los tacos, las líneas que no pasan y la fuente sin GPS. */
+export type AnomalyGroup = 'tacos' | 'no-pasa' | typeof OUTAGE_ID;
+const ANOMALY_GROUPS: ReadonlySet<string> = new Set<AnomalyGroup>(['tacos', 'no-pasa', OUTAGE_ID]);
+
+/** Si un aviso del chip (lo que da anomalyGroup) es de lo que no anda como lo común. */
+export const isAnomalyGroup = (group: string): group is AnomalyGroup => ANOMALY_GROUPS.has(group);
+
 /** El aviso del chip al que va cada cosa: todos los tacos son uno, y todas las líneas que no pasan otro; null si no es de aquí. */
-export function anomalyGroup(id: string): 'tacos' | 'no-pasa' | typeof OUTAGE_ID | null {
+export function anomalyGroup(id: string): AnomalyGroup | null {
   if (id === OUTAGE_ID) return OUTAGE_ID;
   if (id.startsWith(TACO_PREFIX)) return 'tacos';
   if (id.startsWith('no-pasa:')) return 'no-pasa';
@@ -445,7 +452,7 @@ export function anomalyGroup(id: string): 'tacos' | 'no-pasa' | typeof OUTAGE_ID
 }
 
 /** El título de un aviso del chip: «Taco fuera de lo común», «2 líneas no pasan»… */
-export function anomalyTitle(group: NonNullable<ReturnType<typeof anomalyGroup>>, anomalies: ResolvedAnomalies): string {
+export function anomalyTitle(group: AnomalyGroup, anomalies: ResolvedAnomalies): string {
   if (group === 'tacos') return tacosTitle(anomalies.tacos.length);
   if (group === 'no-pasa') return noPassTitle(anomalies.lines.filter((l) => l.kind === 'no-pasa'));
   return OUTAGE_TITLE;
