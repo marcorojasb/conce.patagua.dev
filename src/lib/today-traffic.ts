@@ -30,6 +30,12 @@ export const TODAY_MAX_AGE_MS = 15 * 60_000;
 export const TODAY_MIN_BUSES = 2;
 export const TODAY_FACTOR_MIN = 0.6;
 export const TODAY_FACTOR_MAX = 2.5;
+/**
+ * Lo que tiene que cambiar el taco de hoy un viaje para decirlo en pantalla
+ * (el pase del planificador, el total de «Recorrido»): menos queda dentro del
+ * redondeo de los minutos y de lo que varía un día normal.
+ */
+export const TODAY_SHOWN_DELTA_S = 120;
 /** Tramos más cortos no se corrigen: el largo por el trazado sale de sus vértices. */
 const MIN_SEGMENT_M = 40;
 

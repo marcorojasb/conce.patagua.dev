@@ -4,9 +4,9 @@
 // cada micro o tren en el color de su insignia y, al final, una línea delgada
 // con tope llega hasta donde termina el viaje un día lento (el mismo rango
 // del total: «48–58 min»). El ancho es el de la opción en la escala común de
-// la lista. Lo mismo va escrito al lado («9 min a pie · espera ~4 · micro
-// 34»): la barra es solo para comparar de una mirada y el lector de pantalla
-// no la lee.
+// la lista. Debajo van las cifras, cada una con su pictograma (peatón 620 m,
+// reloj de arena ~4 min, micro 34 min), que el lector de pantalla oye con su
+// nombre: la barra es solo para comparar de una mirada y no la lee.
 
 import type { CSSProperties, ReactNode } from 'react';
 import type { JourneyBar as Bar } from '@/lib/journey-bar';

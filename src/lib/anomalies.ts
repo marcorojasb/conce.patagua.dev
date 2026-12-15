@@ -323,17 +323,7 @@ export function trechoShortName(stopNames: readonly string[]): string {
 /** El nombre de un paradero del visor (`gtfs-stop-…`): lo pone quien llama, para que esto siga puro. */
 export type StopNameOf = (stopId: string) => string;
 
-const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const joinNames = (items: readonly string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
-
-/** «en Paicaví, de Paredes a Gral. Cruz» o, si los nombres de sus paraderos no lo dicen, «entre Autopista Concepción esq. … y …». */
-export function tacoWhere(taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string {
-  const names = taco.stopIds.map(nameOf);
-  return trechoPlace(names) ? `en ${trechoLabel(names)}` : trechoLabel(names);
-}
-
-/** «Paicaví, de Paredes a Gral. Cruz» o «Entre … y …», como título. */
-export const tacoHeading = (taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string => upperFirst(trechoLabel(taco.stopIds.map(nameOf)));
 
 /**
  * Varios tacos en pocas palabras, en el orden en que vienen: «Gran Bretaña,
@@ -345,6 +335,30 @@ export function tacosLead(tacos: readonly Pick<Taco, 'stopIds'>[], nameOf: StopN
   if (places.length <= 3) return joinNames(places);
   const shown = places.slice(0, 2);
   return `${shown.join(', ')} y ${tacos.filter((t) => !shown.includes(placeOf(t))).length} más`;
+}
+
+/** Un taco sobre la lista de paraderos de un sentido: del paradero `from` al `to` (posiciones en la lista). */
+export interface TacoSpan {
+  taco: Taco;
+  from: number;
+  to: number;
+}
+
+/**
+ * Los tacos por donde pasan las micros de la línea `routeId` en el sentido
+ * `direction`, con dónde caen en su lista de paraderos, en el orden del
+ * recorrido. Uno de otro sentido o con una punta fuera de la lista no va.
+ */
+export function tacoSpans(tacos: readonly Taco[], routeId: string, direction: Pick<RouteDirection, 'directionId' | 'stops'>): TacoSpan[] {
+  const stops = direction.stops;
+  const spans: TacoSpan[] = [];
+  for (const taco of tacos) {
+    if (!taco.lines.some((l) => l.routeId === routeId && l.directionId === direction.directionId)) continue;
+    const from = stops.findIndex((s) => s.id === taco.fromStopId);
+    const to = stops.findIndex((s, i) => i > from && s.id === taco.toStopId);
+    if (from >= 0 && to > from) spans.push({ taco, from, to });
+  }
+  return spans.sort((a, b) => a.from - b.from);
 }
 
 /**
@@ -363,14 +377,9 @@ export function tacosOnLeg(
   const board = stops.findIndex((s) => s.id === boardId);
   const alight = stops.findIndex((s, i) => i > board && s.id === alightId);
   if (board < 0 || alight < 0) return [];
-  const crossed: Array<{ taco: Taco; from: number }> = [];
-  for (const taco of tacos) {
-    if (!taco.lines.some((l) => l.routeId === routeId && l.directionId === direction.directionId)) continue;
-    const from = stops.findIndex((s) => s.id === taco.fromStopId);
-    const to = stops.findIndex((s, i) => i > from && s.id === taco.toStopId);
-    if (from >= 0 && to > from && from < alight && to > board) crossed.push({ taco, from });
-  }
-  return crossed.sort((a, b) => a.from - b.from).map((c) => c.taco);
+  return tacoSpans(tacos, routeId, direction)
+    .filter((span) => span.from < alight && span.to > board)
+    .map((span) => span.taco);
 }
 
 /** «Lo muestran 5 de las 6 micros que pasaron.»; null si no se sabe cuántas. */

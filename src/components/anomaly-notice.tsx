@@ -24,6 +24,7 @@ import { AlertTriangle, BusFront, CalendarDays, Clock, Gauge, Ruler } from 'luci
 import { FeriaChip, OfficialChip } from '@/components/detour-parts';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
+import { StreetStretch } from '@/components/street-stretch';
 import {
   capitalize,
   DETAILS,
@@ -62,9 +63,7 @@ import {
   tacosFor,
   tacosTitle,
   tacoSpeedLabel,
-  tacoHeading as tacoHeadingOf,
   tacosLead,
-  tacoWhere as tacoWhereOf,
   type LineAnomaly,
   type ResolvedAnomalies,
   type Taco,
@@ -89,9 +88,10 @@ function showTacoOnMap(taco: Taco, view: DetourView): void {
   if (drawing) flyMapTo({ kind: 'bounds', path: drawing.path });
 }
 
-/** «en Paicaví, de Paredes a Gral. Cruz» o «entre … y …» (src/lib/anomalies.ts). */
-const tacoWhere = (taco: Taco) => tacoWhereOf(taco, stopName);
-const tacoHeading = (taco: Taco) => tacoHeadingOf(taco, stopName);
+/** El tramo del taco dibujado: la calle y las que cruza en sus puntas, o sus dos paraderos (StreetStretch). */
+const TacoStretch = ({ taco, heading, className }: { taco: Taco; heading?: boolean; className?: string }) => (
+  <StreetStretch names={taco.stopIds.map(stopName)} heading={heading} className={className} />
+);
 
 const badges = (lines: readonly TacoLine[]): DetourLine[] =>
   lines.map((l) => ({ service: `${l.routeId}#${l.directionId}`, code: l.code, color: l.color, routeId: l.routeId, directionId: l.directionId }));
@@ -311,7 +311,7 @@ export function AnomalyRows({
         <details className="group py-2" open={open} data-service-notice="tacos">
           <NoticeSummary
             title={tacosTitle(tacos.length)}
-            lead={`${tacos.length === 1 ? tacoHeading(tacos[0]) : tacosLead(tacos, stopName)}.`}
+            lead={`${tacosLead(tacos, stopName)}.`}
             detail={
               tacos.length === 1
                 ? tacoDetail(tacos[0], now)
@@ -322,7 +322,7 @@ export function AnomalyRows({
             {tacos.map((taco) => (
               <section key={taco.id} data-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
                 <h3 className={cn(HEADING, 'flex items-start justify-between gap-2')}>
-                  <span>{tacoHeading(taco)}</span>
+                  <TacoStretch taco={taco} heading />
                   <SinceChip className="mt-px shrink-0 font-normal" since={taco.since} now={now} />
                 </h3>
                 <TacoBars taco={taco} className="my-1.5" />
@@ -455,9 +455,10 @@ export function RouteAnomalyNote({
               <p>
                 <strong className="font-semibold">
                   {who(dir)}
-                  {twoWay ? 'taco' : 'Taco'} fuera de lo común {tacoWhere(taco)}.
+                  {twoWay ? 'taco' : 'Taco'} fuera de lo común
                 </strong>
               </p>
+              <TacoStretch taco={taco} className="mt-1" />
               <TacoBars taco={taco} className="mt-1.5" />
               <TacoChips taco={taco} now={now} className="mt-1.5" />
               <TacoCauseChips className="mt-1.5" causes={causes.get(taco.id)} now={now} />
@@ -471,13 +472,13 @@ export function RouteAnomalyNote({
             <p>
               <strong className="font-semibold">
                 {who(dir)}
-                {twoWay ? tacosTitle(list.length).toLowerCase() : tacosTitle(list.length)}.
+                {twoWay ? tacosTitle(list.length).toLowerCase() : tacosTitle(list.length)}
               </strong>
             </p>
             <ul className="mt-1.5 space-y-2.5">
               {list.map((taco) => (
                 <li key={taco.id} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-                  <p className="font-medium">{tacoHeading(taco)}</p>
+                  <TacoStretch taco={taco} />
                   <TacoBars taco={taco} className="mt-1" />
                   <TacoChips taco={taco} now={now} few={fewDays(taco) && !allFew} className="mt-1" />
                   <TacoCauseChips className="mt-1" causes={causes.get(taco.id)} now={now} />
@@ -531,9 +532,10 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
         const lines = stopping(taco);
         return (
           <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-stop-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-            <p className="mb-1.5">
-              <strong className="font-semibold">Taco fuera de lo común {tacoWhere(taco)}.</strong>
+            <p>
+              <strong className="font-semibold">Taco fuera de lo común</strong>
             </p>
+            <TacoStretch taco={taco} className="mb-1.5 mt-1" />
             <TacoBars taco={taco} className="mb-1.5" />
             <TacoChips taco={taco} now={now} className="mb-1.5" />
             <TacoCauseChips className="mb-1.5" causes={causes.get(taco.id)} now={now} />

@@ -111,17 +111,18 @@ export function serviceDayHour(now: Date): { day: number; holiday: boolean; hour
 }
 
 /**
- * Frase de «Programa por hora» con las pasadas por hora de un día de servicio
- * (`hourly[hora]`): la primera y la última hora con pasadas, como las celdas
- * de la tira, con la última hasta su minuto 59 (una celda «00 h» son pasadas
- * hasta las 00:59). Las de 00 a 03 h son las de ese día que pasan después de
- * medianoche (en el GTFS, 24:xx, que STOP_FREQUENCY dobla a la hora 0…3): no
- * abren el servicio, lo cierran («entre las 06:00 y las 00:59»).
+ * Las horas de «Programa por hora» con las pasadas por hora de un día de
+ * servicio (`hourly[hora]`), como cifra: la primera y la última hora con
+ * pasadas, como las celdas de la tira, con la última hasta su minuto 59 (una
+ * celda «00 h» son pasadas hasta las 00:59). Las de 00 a 03 h son las de ese
+ * día que pasan después de medianoche (en el GTFS, 24:xx, que STOP_FREQUENCY
+ * dobla a la hora 0…3): no abren el servicio, lo cierran («06:00–00:59»).
+ * Null si ese día no hay ninguna.
  */
-export function scheduledHoursSentence(hourly: readonly number[]): string {
+export function scheduledHoursRange(hourly: readonly number[]): string | null {
   const on = SERVICE_DAY_HOURS.filter((hour) => (hourly[hour] ?? 0) > 0);
-  if (on.length === 0) return 'Sin servicio programado hoy';
-  return `Servicio programado entre las ${hh(on[0])}:00 y las ${hh(on[on.length - 1])}:59`;
+  if (on.length === 0) return null;
+  return `${hh(on[0])}:00–${hh(on[on.length - 1])}:59`;
 }
 
 /** Nombre de una hora de la tira, sin cifras de pasadas: «08 h, ahora: hay servicio». */

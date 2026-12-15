@@ -44,7 +44,7 @@ import { directionCode, ROUTE_MODE_LABEL, routeLiveryName, routeMode, routeOpera
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
-import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
+import { hourPresenceLabel, scheduledHoursRange, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LiveDirections } from '@/lib/stop-schedule-list';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
@@ -52,6 +52,7 @@ import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
+import { FigureRow } from '@/components/ui/figure-row';
 
 const SHEET_CLOCK_MS = 30_000;
 
@@ -556,11 +557,17 @@ function FrequencyBlock({
   return (
     <section aria-label="Programa por hora">
       {label}
-      <p className="mb-1 text-cuerpo tabular-nums">{scheduledHoursSentence(daySlice)}</p>
+      <ScheduledHours range={scheduledHoursRange(daySlice)} />
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
     </section>
   );
+}
+
+/** De qué hora a qué hora hay servicio, como cifra con su rótulo; sin ninguna, dicho en tres palabras. */
+function ScheduledHours({ range }: { range: string | null }) {
+  if (!range) return <p className="mb-1 text-cuerpo">Sin servicio programado</p>;
+  return <FigureRow className="mb-1" figures={[{ key: 'horas', value: range, label: 'con servicio programado' }]} data-scheduled-hours />;
 }
 
 /** Una celda por hora del día de servicio, llena si el programa trae pasadas; sin cifras. */

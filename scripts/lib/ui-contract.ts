@@ -60,7 +60,8 @@ export const UI = {
   backToPlanner: 'Volver a Planificador',
   followStop: 'Seguir',
   followingStop: 'Siguiendo',
-  plannerRouteSheet: 'Ver el recorrido',
+  /** El paso de una micro en el pase («30Q a Higueras 13–16 min: ver el recorrido»): abre su recorrido. */
+  plannerRouteSheet: ': ver el recorrido',
   cancel: 'Cancelar',
 
   // Tarjeta BusApp
@@ -127,12 +128,12 @@ export const DATA = {
   plannerWhen: '[data-planner-when]',
   plannerWhenDay: '[data-planner-when-day]',
   plannerWhenTime: '[data-planner-when-time]',
-  /** Las líneas que van de A a B pero a esa hora no corren (con opciones). */
+  /** Las líneas que van de A a B pero a esa hora no corren: sus insignias y el chip «no corre a esa hora». */
   plannerNotRunning: '[data-planner-not-running]',
   plannerLive: '[data-planner-live]',
   plannerPassLive: '[data-planner-pass-live]',
   plannerSkipping: '[data-planner-skipping]',
-  /** Ir todo a pie (`JourneyPlan.onFoot`): «Todo a pie: …» junto a las opciones o «Mejor todo a pie: …» sin ninguna. */
+  /** Ir todo a pie (`JourneyPlan.onFoot`): «Todo a pie 18 min ~1,3 km» junto a las opciones o «Mejor todo a pie …» sin ninguna. */
   plannerOnFoot: '[data-planner-on-foot]',
   /** Ficha de lugar: paraderos cerca, recorridos que paran cerca y el pin del lugar en el mapa. */
   placeStops: '[data-place-stops]',

@@ -963,7 +963,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
     // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
-    if (!text.includes('Servicio programado entre las 05:00 y las 00:59')) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
+    if (!/con servicio programado 05:00–00:59/.test(text)) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
     if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
     // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
     const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
@@ -1022,7 +1022,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
     // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
-    if (!text.includes('Servicio programado entre las 06:00 y las 22:59')) fail(`Expected the weekday window of the operator list: ${text}`);
+    if (!/con servicio programado 06:00–22:59/.test(text)) fail(`Expected the weekday window of the operator list: ${text}`);
     const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
     const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
     const last = await row201(page, 'Últimas de hoy');
@@ -1521,7 +1521,8 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026/, '201 board cites its source');
+      await surfaceWith(page, /Sale de Santa Juana\s*pueden faltar las primeras/, '201 board flags the first departures from Santa Juana');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
@@ -1546,7 +1547,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       await visible(board.locator('table').nth(1), 'L2 board with both directions');
       const trains = await board.locator('time').count();
       if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
-      await surfaceWith(page, /EFE · itinerario vigente desde 15 jul 2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+      await surfaceWith(page, /EFE · itinerario · desde 15 jul 2026\s*solo cabecera a cabecera/, 'L2 board cites EFE');
       await wait(1_000);
       const l2 = await boardLayout(board);
       if (l2.scrollTop !== 0 || !l2.daysInView || !l2.nextInView) {
@@ -1641,13 +1642,13 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
     await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl · 5 dic 2026 · /, '201 Saturday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026/, '201 Saturday board cites its source');
   });
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 Sunday board cites its source');
   });
 });
 
@@ -1667,7 +1668,7 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la l
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
     await visible(departuresBoard(page), '201 departures board on a holiday');
-    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 holiday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 holiday board cites the Sunday list');
     if ((await surface(page).first().locator('[data-schedule-holiday]').count()) > 0) {
       fail('201 on a holiday says the program applies instead of the list.');
     }
@@ -1876,7 +1877,7 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /05:00–21:00 · cada 10–26 min/, '30Q measured range by direction');
-    await surfaceWith(page, /Alto de cada barra: micros por hora, con GPS/, 'what the bars count');
+    await surfaceWith(page, /micros por hora · con GPS/, 'what the bars count');
     if ((await sheet.locator('[data-frequency-strip]').count()) !== 2) fail('30QE Horarios: expected one strip per direction.');
   });
   await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
@@ -2020,6 +2021,37 @@ step('D15 Recorrido con las micros del mapa sobre la línea, entre los paraderos
     await visible(surface(page).getByText('Paraderos hacia Los Fresnos'), '24M stops with micros hidden');
     await wait(1_500);
     if ((await surface(page).locator('[data-stops-vehicle]').count()) > 0) fail('With micros hidden, the stop list still draws them.');
+  });
+});
+
+// Con el taco de ejemplo de Paicaví (anomalies.fixtures.ts) y la última hora de
+// sus tramos a esa velocidad (speeds: 'taco'), los minutos de «Recorrido» llevan
+// el taco de hoy y la línea de la lista marca el trecho del detector.
+step('D16 Recorrido con el taco de hoy en los minutos y los tacos del detector sobre la línea', async () => {
+  const url = '/?route=30NC&tab=recorrido&dir=1';
+  await withSession({ url, clock: MEASURED_CLOCK, travelTimes: 'fixtures', anomalies: 'fixtures', speeds: 'taco' }, async ({ page }) => {
+    const list = surface(page).first();
+    const tag = list.locator('[data-stops-taco-tag="39615>39618"]');
+    await visible(tag, 'Paicaví taco at the start of its stretch on the 30C list');
+    const text = await tag.innerText();
+    if (!/^Taco · \+\d+ min$/.test(text)) fail(`The taco tag should be «Taco · +N min»: «${text}»`);
+    const at = await tag.evaluate((el) => el.closest('button')?.textContent ?? '');
+    if (!at.includes('Paicaví esq. Paredes')) fail(`The Paicaví taco should start at «Paicaví esq. Paredes»: «${at}»`);
+    const rows = await list.locator('li[data-stops-taco="39615>39618"]').count();
+    if (rows !== 3) fail(`The Paicaví taco has 3 segments on the list, not ${rows}.`);
+    const today = list.locator('[data-stops-today]').first();
+    await visible(today, '«hoy +N min» over the 30C list');
+    const diff = Number(await today.getAttribute('data-stops-today'));
+    if (!(diff >= 2)) fail(`Paicaví at 6,8 km/h should add 2 min or more end to end: ${diff}`);
+    const line = await today.evaluate((el) => el.closest('p')?.textContent ?? '');
+    if (!/^\d+ min de punta a punta/.test(line)) fail(`The line over the list should start with the end-to-end minutes: «${line}»`);
+  });
+  // Sin tacos del detector ni la última hora de esos tramos: ni trecho marcado ni «hoy».
+  await withSession({ url, clock: MEASURED_CLOCK, travelTimes: 'fixtures' }, async ({ page }) => {
+    await visible(surface(page).first().locator('[data-stop-minutes]').first(), '30C stop minutes');
+    await wait(1_500);
+    if ((await surface(page).locator('[data-stops-taco], [data-stops-taco-tag]').count()) > 0) fail('Without tacos, the list marks a stretch.');
+    if ((await surface(page).locator('[data-stops-today]').count()) > 0) fail('Without today\'s speeds on the route, the list says «hoy».');
   });
 });
 
@@ -2475,7 +2507,7 @@ step('D10b la punta de la tarde real del 11-12-2026: 10 tacos nombrados por su c
     // La 10C/P cruza 3: los dos de la 10P van en una sola nota.
     await goto(page, '/?route=10CP');
     const group = surface(page).first().locator('[data-route-taco-group]');
-    await visible(group.filter({ hasText: /10P\s*a Leonera: 2 tacos fuera de lo común\.[\s\S]*pocos días medidos/ }), 'one note for the two tacos of the 10P');
+    await visible(group.filter({ hasText: /10P\s*a Leonera: 2 tacos fuera de lo común[\s\S]*pocos días medidos/ }), 'one note for the two tacos of the 10P');
     if ((await group.locator('[data-route-taco]').count()) !== 2) fail('The 10P note does not list its two tacos.');
     if ((await surface(page).first().locator('[data-route-taco]').count()) !== 3) fail('The 10C/P sheet does not list its three tacos.');
   });
@@ -2484,7 +2516,7 @@ step('D10b la punta de la tarde real del 11-12-2026: 10 tacos nombrados por su c
   await withSession({ url: trip.url, anomalies: 'replay', travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await planner.locator('[data-planner-journey]').first().locator('button').first().click();
-    await visible(planner.locator('[data-planner-taco="1"]').filter({ hasText: 'Taco fuera de lo común en Gran Bretaña, de Edyce a Bb' }), 'the pass names the taco it crosses');
+    await visible(planner.locator('[data-planner-taco="1"]').filter({ hasText: /Taco fuera de lo común\s*Gran Bretaña, de Edyce a Bb/ }), 'the pass names the taco it crosses');
   });
 });
 
@@ -2503,7 +2535,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     await surface(page).first().locator('[data-service-notice="tacos"] summary').click();
     await surfaceWith(
       page,
-      /Paicaví, de Paredes a Gral\. Cruz\s*desde las \d\d:\d\d\s*hoy\s*7 min\s*lo común\s*3 min\s*7 km\/h, lo común 19\s*815 m\s*5 de 6 micros lentas/,
+      /Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz\s*desde las \d\d:\d\d\s*hoy\s*7 min\s*lo común\s*3 min\s*7 km\/h, lo común 19\s*815 m\s*5 de 6 micros lentas/,
       'Paicaví taco with its street, minutes in bars, and how fast, how long and how many micros in chips',
     );
     // El de 21 de Mayo se juzgó con un solo día de su tipo: lo dice; el de Paicaví, con 4, no.
@@ -2520,7 +2552,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     // La 11Q se juzgó con 2 días de su tipo: lo dice.
     await surfaceWith(page, /11Q\s*a Los Bloques no pasa\s*sin pasar\s*27 min\s*lo común\s*cada 8 min\s*pocos días medidos/, '11EQ that does not pass, with few days');
     if ((await surface(page).first().locator('[data-route-no-pass][data-few-days]').count()) !== 1) fail('The 11EQ note does not mark its few days.');
-    await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común en Paicaví, de Paredes a Gral\. Cruz\.\s*hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
+    await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común\s*Paicaví, de Paredes a Gral\. Cruz[\s\S]*?hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
     await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
     const fold = surface(page).first().locator('[data-about-data]').first();
     await visible(fold.locator('summary').filter({ hasText: /tacos: GPS contra lo normal/ }), '«Sobre estos datos» names where the notes come from');
@@ -2534,7 +2566,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
 
     // Un paradero del medio del taco y uno de la 62M.
     await goto(page, '/?stop=39617');
-    await surfaceWith(page, /Taco fuera de lo común en Paicaví, de Paredes a Gral\. Cruz\./, 'stop inside the taco');
+    await surfaceWith(page, /Taco fuera de lo común\s*Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz/, 'stop inside the taco, its stretch drawn');
     await surfaceWith(page, /11Q\s*a Los Bloques no pasa\s*sin pasar\s*27 min\s*lo común\s*cada 8 min\s*pocos días medidos/, 'stop of the 11Q');
     await waitForTacoMap(page, (n) => n === 1, 'the stop sheet draws its taco');
     // Casi todas las líneas del paradero pasan por el taco: las primeras y «+N».
@@ -3357,7 +3389,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (outbound?.variant && !rowText.includes(outbound.variant)) fail(`Trip row lacks the direction badge ${outbound.variant}: ${rowText}`);
     if (!rowText.includes(`a ${outbound?.destination}`)) fail(`Trip row lacks «a ${outbound?.destination}»: ${rowText}`);
-    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
+    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?\d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
     if ((await row.locator(DATA.plannerBar).count()) > 0) fail('A trip without GPS minutes draws a time bar.');
     if (/A \d+ m · B \d+ m/.test(rowText)) fail(`Trip row still reads like the old match: ${rowText}`);
 
@@ -3372,8 +3404,9 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     if (steps.join(' ') !== 'start walk board ride alight walk end' && steps.join(' ') !== 'start board ride alight end') {
       fail(`Unexpected steps for a trip without GPS minutes: ${steps.join(' ')}`);
     }
-    await visible(pass.locator('dt', { hasText: 'Tarifa' }), 'pass row «Tarifa»');
-    if ((await pass.locator('dt', { hasText: /^Total$/ }).count()) > 0) fail('Total row without GPS minutes.');
+    // Un pasaje con su monto lo dice la fila de la opción: el pase no lo repite.
+    await visible(planner.locator(DATA.plannerTrip).first().locator('[data-planner-fare]'), 'fare in the option row');
+    if ((await pass.locator('dt').count()) > 0) fail('The pass repeats the fare of its row.');
     await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
@@ -3386,8 +3419,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
       fail(`The pass should say the stops are at A and B: ${passText}`);
     }
 
-    // «Ver el paradero …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
-    await pass.getByRole('button', { name: `Ver el paradero ${trip.board.name}` }).click();
+    // «Sube en …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
+    await pass.getByRole('button', { name: `Sube en ${trip.board.name}: ver el paradero`, exact: true }).click();
     await waitForUrl(page, (u) => param(u, 'stop') === trip.board.id, `Expected ?stop=${trip.board.id}`);
     await visible(page.locator(DATA.stopLines), 'stop sheet from the pass');
     await page.goBack();
@@ -3475,7 +3508,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     const row = planner.locator(DATA.plannerTrip).first();
     await visible(row.locator(DATA.plannerTotal), 'total minutes on the first trip');
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
-    if (!/(\d+ m|\d+,\d km|sin caminar)( a pie)? · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
+    // Cada cifra con su pictograma; el lector de pantalla oye qué es (a pie, espera, micro).
+    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?espera ~\d+ min ?micro \d+ min/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
     // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
     await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
@@ -3494,15 +3528,16 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if ((await article.getAttribute('href')) !== '/wiki/como-calcula-el-planificador') fail(`«Sobre estos datos» does not link the article: ${await article.getAttribute('href')}`);
     await row.getByRole('button').first().click();
     const pass = planner.locator(DATA.plannerPass);
-    for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    // El total y el pasaje van en la fila de la opción, justo arriba: el pase no los repite.
+    if ((await pass.locator('dt').count()) > 0) fail('The pass repeats the total or the fare of its row.');
     for (const step of ['board', 'wait', 'ride', 'alight']) await visible(pass.locator(`[data-step="${step}"]`).first(), `pass step «${step}»`);
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     // De dónde salen los minutos lo dice «Sobre estos datos» (arriba), no cada paso.
     if (/según el GPS|en promedio a esta hora|un día normal y uno lento/.test(passText)) fail(`Pass repeats where the minutes come from: ${passText}`);
     // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
     if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
-    // Una línea sola «pasa cada», varias juntas en el mismo tramo «entre todas pasan cada».
-    if (!/Espera ~\d+ min (entre todas pasan|pasa) cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+    // Cada cuánto pasa, en un chip: una línea sola «cada», varias juntas en el mismo tramo «entre todas, cada».
+    if (!/Espera ~\d+ min (entre todas, )?cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
     // Y el enlace de «Sobre estos datos» abre el artículo que lo explica entero.
     await article.click();
     await waitForBody(page, /Lo que se camina[\s\S]*Con «Ahora»: lo que pasa hoy/, 'planner article from «Sobre estos datos»');
@@ -3538,13 +3573,13 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     // puede quedar una sola opción.
     await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.79390,-73.06670');
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-    await visible(planner.getByText(/Ninguna micro va directo de A a B: (esta va|estas van) con .*cambios?\./), 'no-direct notice that points to the options');
+    await visible(planner.getByText(/Sin micro directa: con .*cambios?\./), 'no-direct notice that points to the options');
     if ((await planner.locator(DATA.plannerTrip).count()) > 0) fail('Direct trips listed from Lota to the Trébol.');
     const transfers = planner.locator(DATA.plannerTransfer);
     await visible(transfers.first(), 'combinations with changes');
     const first = transfers.first();
     const row = (await first.getByRole('button').first().innerText()).replace(/\s+/g, ' ');
-    if (!/^30[24]/.test(row) || !/cambia en .+ (\d+ m|\d+,\d km) a pie · \d+ paradas/.test(row)) fail(`Unexpected combination row: ${row}`);
+    if (!/^30[24]/.test(row) || !/cambia en .+ (\d+ m|\d+,\d km) a pie ?\d+ paradas/.test(row)) fail(`Unexpected combination row: ${row}`);
     if ((await first.locator(DATA.plannerBar).count()) > 0) fail('An option without GPS minutes draws a time bar.');
     // Sin el GPS de la 302 la opción va sin minutos, y lo dice.
     if (!row.includes('sin medición')) fail(`A combination with the 302 shows minutes without GPS: ${row}`);
@@ -3552,8 +3587,8 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     const pass = first.locator(DATA.plannerPass);
     await visible(pass.locator('[data-step="change"], [data-step="board"]').nth(1), 'the pass says where to change');
     const text = (await pass.innerText()).replace(/\s+/g, ' ');
-    // Cada pasaje junto a la insignia de su línea: «[302] según el tramo», «[41C] $580».
-    if (!/30[24] ?según el tramo .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
+    // Cada pasaje junto a la insignia de su línea: «[302] según el tramo», «[41C] $580»; cuántos y sin transbordo, en chips.
+    if (!/30[24] ?según el tramo .+ [23] pasajes ?sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o ?30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
     // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
@@ -3672,8 +3707,12 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     await page.waitForFunction(() => document.querySelector('[data-planner-journey-map]')?.getAttribute('data-planner-journey-walk') === 'calles', null, { timeout: 10_000 })
       .catch(() => fail('The traced walk does not come back on the third tap.'));
     if (routed.length !== walkSteps) fail(`The walk was asked again instead of reused: ${routed.length} requests.`);
-    const passFare = (await planner.locator(DATA.plannerPassFare).first().innerText()).replace(/\s+/g, ' ');
-    if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The pass fare is not the student one: ${passFare}`);
+    // El pasaje del estudiante: con monto, en la fila de la opción; sin monto publicado, el pase lo dice.
+    const passFare = [
+      ...(await rows.first().locator(DATA.plannerFare).allInnerTexts()),
+      ...(await planner.locator(DATA.plannerPassFare).allInnerTexts()),
+    ].join(' ').replace(/\s+/g, ' ');
+    if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The fare is not the student one: ${passFare}`);
     await rows.first().locator('button').first().click();
     await drawn.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => fail('The option stays on the map after its pass closes.'));
     await order.getByRole('radio', { name: 'Cambios' }).click();
@@ -3761,7 +3800,9 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     await time.fill('02:00');
     const none = planner.locator('[data-planner-none]');
     await visible(none, 'no options at 02:00');
-    if (!/a esa hora no corren?\./.test(await none.innerText())) fail(`The direct lines that do not run at 02:00 are not named: ${await none.innerText()}`);
+    if (!/Directas de A a B:\s*[0-9A-Z]{2,5}\b[\s\S]*no corren? a esa hora/.test(await none.innerText())) {
+      fail(`The direct lines that do not run at 02:00 are not shown: ${await none.innerText()}`);
+    }
     // De vuelta a «Ahora»: sin día ni hora, y las filas sin reloj.
     await when.getByRole('radio', { name: 'Salir ahora' }).click();
     await visible(rows.first(), 'options again');
@@ -3830,7 +3871,7 @@ step('N22 planificador: cada opción se compara con ir todo a pie, y a pie se di
     const none = planner.locator('[data-planner-none]');
     await visible(none.locator(DATA.plannerOnFoot), '«Mejor todo a pie» from the Plaza to Freire and Orompello');
     const best = (await none.locator(DATA.plannerOnFoot).innerText()).trim();
-    if (!/^Mejor todo a pie: \d+ min \(~\d+ m\)\.$/.test(best)) fail(`Unexpected on-foot notice: ${best}`);
+    if (!/^Mejor todo a pie\s+\d+ min\s+~\d+ m$/.test(best)) fail(`Unexpected on-foot notice: ${best}`);
     if ((await planner.locator('[data-planner-journey]').count()) > 0) fail('Options listed where walking beats them all.');
     // A la estación Concepción del Biotrén (~1,3 km a pie) hay micros que le ganan con algún peso, y con otro gana
     // caminar: van las dos cosas.
@@ -3840,7 +3881,7 @@ step('N22 planificador: cada opción se compara con ir todo a pie, y a pie se di
     const foot = planner.locator(DATA.plannerOnFoot);
     await visible(foot, '«Todo a pie» next to the options');
     const text = (await foot.innerText()).trim();
-    if (!/^Todo a pie: \d+ min \(~(\d+ m|\d+,\d km)\)\.$/.test(text)) fail(`Unexpected on-foot note: ${text}`);
+    if (!/^Todo a pie\s+\d+ min\s+~(\d+ m|\d+,\d km)$/.test(text)) fail(`Unexpected on-foot note: ${text}`);
     // Lejos (de Talcahuano a la UdeC) no se compara: no hay medición de las calles más allá de 2 km.
     await goto(page, '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpDown, BellRing, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpDown, BellRing, ChevronDown, ChevronRight, Clock, Hourglass, Locate, LocateFixed, MapPin, Moon, Repeat, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -43,10 +43,11 @@ import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
+import { TODAY_SHOWN_DELTA_S } from '@/lib/today-traffic';
 import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
-import { tacosLead, tacosOnLeg, tacosTitle, tacoWhere, type Taco } from '@/lib/anomalies';
+import { tacosLead, tacosOnLeg, tacosTitle, type Taco } from '@/lib/anomalies';
 import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
@@ -55,6 +56,8 @@ import type { Route } from '@/types/transport';
 import type { LatLng, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
+import { SheetActions } from '@/components/sheet-actions';
+import { StreetStretch } from '@/components/street-stretch';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
 import { PlannerWhenControls } from '@/components/planner-when';
@@ -302,20 +305,33 @@ function rideNoun(time: TripTime): string {
 }
 
 /**
- * Lo de debajo de la barra, en su mismo orden: «620 m a pie · espera ~4 ·
- * micro 34» (el total con «min» va arriba a la derecha). Sin medición, los
- * metros y las paradas. Cada parte no se corta: la fila parte entre partes.
+ * Lo de debajo de la barra, en su mismo orden y cada cifra con su pictograma:
+ * [a pie] 620 m, [espera] ~4 min, [micro] 34 min (el total va arriba a la
+ * derecha). Sin medición, los metros y las paradas. Cada parte no se corta: la
+ * fila parte entre partes. El lector de pantalla oye «620 m a pie, espera ~4
+ * min, micro 34 min»: la barra es muda.
  */
 function factParts(journey: Journey, clock: string | null): FactPart[] {
   const parts = factPartsOf(journey);
   return clock ? [clock, ...parts] : parts;
 }
 
-/** Una parte de la línea de datos: texto o, si nombra una línea, su insignia y lo que dice («[62M] no pasa hace 38 min»). */
-type FactPart = string | { code: string; color: string; text: string };
+/** Una pieza de la línea de datos: texto, una cifra con su pictograma o, si nombra una línea, su insignia y lo que dice («[62M] no pasa hace 38 min»). */
+type FactPart =
+  | string
+  | { code: string; color: string; text: string }
+  | { kind: 'walk' | 'wait' | 'ride'; value: string; spoken: string; modes?: readonly ('micro' | 'biotren')[] };
+
+/** En qué se va, en el orden del viaje: micro, tren o los dos. */
+function rideModes(time: TripTime): ('micro' | 'biotren')[] {
+  return [...new Set(time.legs.map((leg) => (leg.source === 'horario' && leg.schedule === 'efe' ? ('biotren' as const) : ('micro' as const))))];
+}
 
 function factPartsOf(journey: Journey): FactPart[] {
-  const walk = journey.walkMeters < 15 ? 'sin caminar' : `${walkMeters(journey.walkMeters)} a pie`;
+  const walk: FactPart =
+    journey.walkMeters < 15
+      ? { kind: 'walk', value: 'sin caminar', spoken: '' }
+      : { kind: 'walk', value: walkMeters(journey.walkMeters), spoken: 'a pie' };
   const { time } = journey;
   if (!time) {
     const stops = journey.legs.reduce((sum, leg) => sum + leg.trip.stopsBetween, 0);
@@ -326,11 +342,12 @@ function factPartsOf(journey: Journey): FactPart[] {
   const stalled = journey.legs.find((leg) => leg.time.stalledMin != null && leg.time.waitS == null);
   const wait: FactPart =
     time.waitMin != null
-      ? `${waits} ~${time.waitMin}`
+      ? { kind: 'wait', value: `~${time.waitMin} min`, spoken: waits }
       : stalled
         ? { code: legCode(stalled), color: stalled.trip.route.color, text: noPassIn(stalled.time.stalledMin!) }
-        : `${waits} sin medir`;
-  return [walk, wait, `${rideNoun(time)} ${time.rideMin}`];
+        : { kind: 'wait', value: 'sin medir', spoken: waits };
+  const modes = rideModes(time);
+  return [walk, wait, { kind: 'ride', value: `${time.rideMin} min`, spoken: rideNoun(time), modes }];
 }
 
 /** El código del sentido del tramo, como su insignia («62M»). */
@@ -339,55 +356,87 @@ const legCode = (leg: JourneyLeg): string => directionCode(leg.trip.route, leg.t
 /** «no pasa hace 38 min» (los detectores del recolector, src/lib/anomalies.ts). */
 const noPassIn = (minutes: number): string => `no pasa hace ${Math.max(1, Math.round(minutes))} min`;
 
-/** Partes separadas por «·» que no se cortan por dentro: la fila parte después del «·». */
-function Parts({ parts }: { parts: readonly FactPart[] }) {
+const FACT_ICON = 'size-3.5 shrink-0 text-muted-foreground/80';
+
+/** Una cifra con su pictograma; lo que es lo oye el lector de pantalla (después de los metros, antes de los minutos). */
+function FactFigure({ part }: { part: Extract<FactPart, { kind: string }> }) {
+  const icon =
+    part.kind === 'walk' ? (
+      <Pictogram kind="peaton" className={FACT_ICON} />
+    ) : part.kind === 'wait' ? (
+      <Hourglass aria-hidden className={FACT_ICON} />
+    ) : (
+      (part.modes ?? ['micro']).map((mode) => <Pictogram key={mode} kind={mode} className={FACT_ICON} />)
+    );
+  const spoken = part.spoken && <span className="sr-only">{part.kind === 'walk' ? ` ${part.spoken}` : `${part.spoken} `}</span>;
   return (
-    <>
-      {parts.map((part, i) => (
-        <span key={typeof part === 'string' ? part : `${part.code} ${part.text}`}>
-          <span className="whitespace-nowrap">
-            {typeof part === 'string' ? (
-              part
-            ) : (
-              <>
-                <RouteBadge code={part.code} color={part.color} size="sm" className="mr-1 inline-flex align-[-3px]" />
-                {part.text}
-              </>
-            )}
-            {i < parts.length - 1 && ' ·'}
-          </span>
-          {i < parts.length - 1 && ' '}
-        </span>
-      ))}
-    </>
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap" data-fact={part.kind}>
+      {icon}
+      {part.kind !== 'walk' && spoken}
+      <span className="tabular-nums">{part.value}</span>
+      {part.kind === 'walk' && spoken}
+    </span>
   );
 }
 
+/** Las piezas de la línea de datos, separadas por aire: cada una no se corta por dentro. */
+function Parts({ parts }: { parts: readonly FactPart[] }) {
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+      {parts.map((part) =>
+        typeof part === 'string' ? (
+          <span key={part} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : 'kind' in part ? (
+          <FactFigure key={part.kind} part={part} />
+        ) : (
+          <span key={`${part.code} ${part.text}`} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <RouteBadge code={part.code} color={part.color} size="sm" />
+            {part.text}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Un dato de la espera o del viaje, en un chip: cada cuánto pasa, la salida que se alcanza, el error de la app, de cuándo es la medición. */
+interface StepChip {
+  key: string;
+  text: string;
+  tone: 'muted' | 'estimate' | 'dashed' | 'stale';
+  icon?: 'every' | 'clock' | 'today';
+}
+
 /**
- * La espera de un tramo y su dato: «~4 min» con «pasa cada ~8 min»; con
- * horario, «9 min» con «el tren de las 08:35»; en vivo, la micro anunciada.
- * Sin medir, `main` es null; si no se sabe porque la línea no pasa ahora,
- * `stalledMin` dice cuánto lleva sin pasar. De dónde sale cada una lo dice
- * «Sobre estos datos».
+ * La espera de un tramo y sus datos en chips: «~4 min» con «cada ~8 min»; con
+ * horario, «9 min» con «la salida de las 08:35»; en vivo, la micro anunciada
+ * y lo que suele errar la app. Sin medir, `main` es null; si no se sabe porque
+ * la línea no pasa ahora, `stalledMin` dice cuánto lleva sin pasar. De dónde
+ * sale cada una lo dice «Sobre estos datos».
  */
-function waitText(leg: JourneyLeg): { main: string | null; note: string | null; live?: LiveWait; stalledMin?: number } {
+function waitText(leg: JourneyLeg): { main: string | null; chips: StepChip[]; live?: LiveWait; stalledMin?: number } {
   const { time } = leg;
-  if (time.waitS == null) return time.stalledMin != null ? { main: null, note: null, stalledMin: time.stalledMin } : { main: null, note: null };
+  if (time.waitS == null) return time.stalledMin != null ? { main: null, chips: [], stalledMin: time.stalledMin } : { main: null, chips: [] };
   const minutes = Math.max(1, Math.round(time.waitS / 60));
   if (time.live) {
     const error = Math.max(1, Math.round(time.live.typicalErrorMin));
-    return { main: `${minutes} min`, note: `suele errar ±${error} min`, live: time.live };
+    return { main: `${minutes} min`, chips: [{ key: 'error', text: `suele errar ±${error} min`, tone: 'muted' }], live: time.live };
   }
   if (time.source === 'horario') {
     const at = time.departure != null ? clockLabel(time.departure) : null;
-    if (time.schedule === 'operador') return { main: `${minutes} min`, note: at ? `la salida de las ${at}` : 'hasta la próxima salida' };
-    return { main: `${minutes} min`, note: at ? `el tren de las ${at}` : 'hasta el próximo tren' };
+    const what = time.schedule === 'operador' ? 'la salida' : 'el tren';
+    const text = at ? `${what} de las ${at}` : time.schedule === 'operador' ? 'hasta la próxima salida' : 'hasta el próximo tren';
+    return { main: `${minutes} min`, chips: [{ key: 'at', text, tone: 'muted', icon: 'clock' }] };
   }
-  const together = leg.also.length > 0;
-  const every =
-    time.headwayS != null ? `${together ? 'entre todas pasan' : 'pasa'} cada ~${Math.max(1, Math.round(time.headwayS / 60))} min` : null;
-  const band = time.waitOtherBand ? 'medida en otra hora del día' : null;
-  return { main: `~${minutes} min`, note: every && band ? `${every}, ${band}` : (every ?? band) };
+  const chips: StepChip[] = [];
+  if (time.headwayS != null) {
+    const every = `cada ~${Math.max(1, Math.round(time.headwayS / 60))} min`;
+    chips.push({ key: 'every', text: leg.also.length > 0 ? `entre todas, ${every}` : every, tone: 'muted', icon: 'every' });
+  }
+  if (time.waitOtherBand) chips.push({ key: 'band', text: 'medida a otra hora', tone: 'dashed' });
+  return { main: `~${minutes} min`, chips };
 }
 
 /** «08:05»: un minuto del día de Chile (pasada la medianoche vuelve a 00:00). */
@@ -417,22 +466,52 @@ function clockPart(clock: JourneyClock | null, mode: WhenMode, departAt: number 
  * Solo cuando los minutos de arriba no son los de esta línea a esa hora (ni
  * de un horario): con qué otra medición se armaron. Lo común no se rotula.
  */
-function rideSource(leg: LegTime): string | null {
+function rideSource(leg: LegTime): StepChip | null {
   if (leg.source === 'horario' || leg.quality === 'linea') return null;
-  return leg.quality === 'par' ? 'medido con las líneas que van por los mismos paraderos' : 'medido en otras horas o días';
+  return { key: 'source', text: leg.quality === 'par' ? 'medido con otras líneas del tramo' : 'medido en otras horas o días', tone: 'estimate' };
 }
 
-/** Lo que cambia el taco de hoy, si es de 2 min o más: «hoy ~4 min más por el taco». */
-function todayText(leg: LegTime): string | null {
+/** Lo que cambia el taco de hoy (ya va en los minutos), si es de 2 min o más: «taco de hoy +4 min» o «hoy −3 min». */
+function todayChip(leg: LegTime): StepChip | null {
   const delta = leg.todayDeltaS;
-  if (delta == null || Math.abs(delta) < 120) return null;
+  if (delta == null || Math.abs(delta) < TODAY_SHOWN_DELTA_S) return null;
   const minutes = Math.round(Math.abs(delta) / 60);
-  return delta > 0 ? `hoy ~${minutes} min más por el taco` : `hoy ~${minutes} min menos que lo usual`;
+  return delta > 0
+    ? { key: 'today', text: `taco de hoy +${minutes} min`, tone: 'stale', icon: 'today' }
+    : { key: 'today', text: `hoy −${minutes} min`, tone: 'muted', icon: 'today' };
 }
 
-/** «Taco fuera de lo común en Gran Bretaña, de Edyce a Bb» o «2 tacos fuera de lo común: Gran Bretaña y Camino a Penco». */
-function legTacosText(tacos: readonly Taco[]): string {
-  return tacos.length === 1 ? `${tacosTitle(1)} ${tacoWhere(tacos[0], gtfsStopName)}` : `${tacosTitle(tacos.length)}: ${tacosLead(tacos, gtfsStopName)}`;
+const CHIP_ICON = { every: <Repeat aria-hidden />, clock: <Clock aria-hidden />, today: <Hourglass aria-hidden /> } as const;
+
+/** Los datos de un paso en chips, en una fila que parte entre chips. */
+function StepChips({ chips, ...data }: { chips: readonly (StepChip | null)[]; [data: `data-${string}`]: string | undefined }) {
+  const shown = chips.filter((chip): chip is StepChip => chip != null);
+  if (shown.length === 0) return null;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1" {...data}>
+      {shown.map((chip) => (
+        <StatusChip key={chip.key} tone={chip.tone} icon={chip.icon && CHIP_ICON[chip.icon]} className="whitespace-nowrap">
+          {chip.text}
+        </StatusChip>
+      ))}
+    </span>
+  );
+}
+
+/** Los tacos fuera de lo común que cruza la micro: el chip y dónde (uno, su tramo dibujado; varios, los lugares). */
+function LegTacos({ tacos }: { tacos: readonly Taco[] }) {
+  if (tacos.length === 0) return null;
+  return (
+    <span className="mt-1 block text-detalle" data-planner-taco={tacos.length}>
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <StatusChip tone="stale" icon={<AlertTriangle aria-hidden />} className="whitespace-nowrap">
+          {tacosTitle(tacos.length)}
+        </StatusChip>
+        {tacos.length > 1 && <span className="text-muted-foreground">{tacosLead(tacos, gtfsStopName)}</span>}
+      </span>
+      {tacos.length === 1 && <StreetStretch names={tacos[0].stopIds.map(gtfsStopName)} className="mt-1" />}
+    </span>
+  );
 }
 
 /** «34–45 min»: lo que tarda la micro o el tren, de un día normal a uno lento. */
@@ -851,7 +930,6 @@ function JourneyPass({
 }) {
   const { legs, time } = journey;
   const first = legs[0];
-  const single = legs.length === 1;
   const board = first.trip.board;
   const next = useNextPass(first.trip);
   const live = liveStopCode(board.id) != null && !onlyUntrackedLines([first.trip.route, ...first.also]);
@@ -900,24 +978,16 @@ function JourneyPass({
             ends={ends}
             tacos={legTacos}
             onShowWalk={onShowWalk}
+            onSelectRoute={onSelectRoute}
+            onSelectStop={onSelectStop}
           />
         ))}
       </ol>
-      {/* Bajo la columna de minutos, lo que suman; y lo que se paga. */}
-      <dl className="text-cuerpo leading-5">
-        {time && <TotalRow time={time} />}
-        <FareRow journey={journey} fareKind={fareKind} phase={phase} />
-      </dl>
+      {/* Lo que se paga, si la fila de arriba no lo dice entero (un pasaje sin monto o varios pasajes). */}
+      <FareRow journey={journey} fareKind={fareKind} phase={phase} />
       {walks && walkTrace.state === 'error' && <Notice tone="danger">{walkTrace.error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        {/* El nombre del paradero puede ser largo: el botón ocupa el ancho y lo corta. */}
-        <Button type="button" size="sm" variant="outline" className="w-full min-w-0 justify-start" onClick={() => onSelectStop(board.id)}>
-          {/* La ficha del paradero: llegadas en vivo arriba y «Más tarde» debajo. */}
-          <Pictogram kind={stopKind(first.trip.route)} className="size-3.5 shrink-0" />
-          <span className="truncate">
-            Ver {first.trip.route.type === 'biotren' ? 'la estación' : 'el paradero'} {board.name}
-          </span>
-        </Button>
+      {/* Las acciones del viaje, como en las fichas: a lo más tres botones iguales. Ver un paradero o una micro se toca en su paso. */}
+      <SheetActions>
         {/* En el mapa la caminata va en recta: por calles solo si se pide (sus puntas, A y B incluidos, van a routing.openstreetmap.de). */}
         {walks && <WalkTraceButton trace={walkTrace} onToggle={onWalkTraceToggle} />}
         {/* La isla sobre el mapa sigue las micros de la subida al cerrar el planificador. */}
@@ -927,9 +997,12 @@ function JourneyPass({
             size="sm"
             variant={following ? 'secondary' : 'outline'}
             aria-pressed={following}
+            aria-label={following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
+            title={following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
             onClick={() => (following ? unfollowStop() : followStop(board.id))}
           >
-            {following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
+            <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
+            <span className="truncate">{following ? 'Siguiendo' : 'Seguir'}</span>
           </Button>
         )}
         {/* Con tu ubicación, en memoria: la isla sobre el mapa cuenta las paradas y avisa una vez antes de cada bajada. */}
@@ -938,38 +1011,15 @@ function JourneyPass({
           size="sm"
           variant={alerting ? 'secondary' : 'outline'}
           aria-pressed={alerting}
+          aria-label={alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
+          title={alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
           onClick={() => (alerting ? stopRideAlert() : startRideAlert(journey.key, rideAlertLegs(journey)))}
           data-planner-ride-alert
         >
           <BellRing className="size-3.5 shrink-0" />
-          {alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
+          <span className="truncate">{alerting ? 'Avisando' : 'Avisarme'}</span>
         </Button>
-        {single ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="px-2"
-            onClick={() => onSelectRoute(first.trip.route.id, first.trip.directionId ?? undefined)}
-          >
-            Ver el recorrido
-          </Button>
-        ) : (
-          legs.map(({ trip }, i) => (
-            <Button
-              key={`${trip.route.id}-${i}`}
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="gap-1.5 px-2"
-              onClick={() => onSelectRoute(trip.route.id, trip.directionId ?? undefined)}
-            >
-              Ver
-              <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />
-            </Button>
-          ))
-        )}
-      </div>
+      </SheetActions>
     </div>
   );
 }
@@ -1001,12 +1051,14 @@ function rideAlertLegs(journey: Journey): RideAlertLeg[] {
 }
 
 /**
- * «Trazar la caminata por calles»: pide el trazado de los trechos a pie de la
- * opción abierta y lo dibuja en el mapa; apretado otra vez, vuelve a la recta.
+ * «Por calles» («Trazar la caminata por calles»): pide el trazado de los
+ * trechos a pie de la opción abierta y lo dibuja en el mapa; apretado otra
+ * vez, vuelve a la recta.
  */
 function WalkTraceButton({ trace, onToggle }: { trace: PlannerWalkTrace; onToggle: () => void }) {
   const shown = trace.state === 'streets';
   const loading = trace.state === 'loading';
+  const name = loading ? 'Trazando la caminata…' : shown ? 'Caminata por calles en el mapa' : 'Trazar la caminata por calles';
   return (
     <Button
       type="button"
@@ -1014,12 +1066,14 @@ function WalkTraceButton({ trace, onToggle }: { trace: PlannerWalkTrace; onToggl
       variant={shown ? 'secondary' : 'outline'}
       aria-pressed={shown}
       aria-busy={loading || undefined}
+      aria-label={name}
+      title={name}
       disabled={loading}
       onClick={onToggle}
       data-planner-walk-trace={trace.state}
     >
       <Pictogram kind="peaton" className="size-3.5 shrink-0" />
-      {loading ? 'Trazando la caminata…' : shown ? 'Caminata por calles en el mapa' : 'Trazar la caminata por calles'}
+      <span className="truncate">{loading ? 'Trazando…' : 'Por calles'}</span>
     </Button>
   );
 }
@@ -1153,8 +1207,10 @@ const STEP_SIDE = 'shrink-0 whitespace-nowrap tabular-nums';
 /**
  * Un paso del pase, con su trecho de línea a la izquierda y, a la derecha,
  * lo que dura (caminar, esperar, ir arriba) o la hora (en A y en B, con
- * «Salir a las» o «Llegar a las»). `next`: la próxima pasada por la primera
- * subida (null si la espera ya dice cuál o contradiría a la medida).
+ * «Salir a las» o «Llegar a las»). Lo que lleva a otra parte se toca en su
+ * fila: un trecho a pie, al mapa; un paradero, a su ficha; una micro, a su
+ * recorrido. `next`: la próxima pasada por la primera subida (null si la
+ * espera ya dice cuál o contradiría a la medida).
  */
 function JourneyStepItem({
   journey,
@@ -1165,6 +1221,8 @@ function JourneyStepItem({
   ends,
   tacos,
   onShowWalk,
+  onSelectRoute,
+  onSelectStop,
 }: {
   journey: Journey;
   steps: readonly JourneyStep[];
@@ -1177,6 +1235,8 @@ function JourneyStepItem({
   tacos: readonly (readonly Taco[])[];
   /** Lleva el mapa al trecho a pie N (contados en orden en el pase). */
   onShowWalk: (index: number) => void;
+  onSelectRoute: PlannerPanelProps['onSelectRoute'];
+  onSelectStop: PlannerPanelProps['onSelectStop'];
 }) {
   const step = steps[index];
   const detail = (text: ReactNode) => <span className="block text-detalle text-muted-foreground">{text}</span>;
@@ -1187,6 +1247,23 @@ function JourneyStepItem({
       {side != null && <span className={STEP_SIDE}>{side}</span>}
     </span>
   );
+  /** «Sube en …», «Cambia en …», «Baja en …»: el paradero abre su ficha (llegadas en vivo arriba y «Más tarde» debajo). */
+  const stopRow = (verb: string, route: Route, stop: { id: string; name: string }) => {
+    const text = `${verb} ${stopName(route, stop.name)}`;
+    return (
+      <button
+        type="button"
+        className="group inline-flex max-w-full items-center gap-1 rounded-sm text-left focus-ring"
+        // El nombre empieza con lo que se lee en la fila, tal cual, como el de un trecho a pie.
+        aria-label={`${text}: ver ${route.type === 'biotren' ? 'la estación' : 'el paradero'}`}
+        data-planner-stop-step={stop.id}
+        onClick={() => onSelectStop(stop.id)}
+      >
+        <span className="min-w-0 group-hover:underline">{text}</span>
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      </button>
+    );
+  };
   let content: ReactNode;
   switch (step.kind) {
     case 'start':
@@ -1223,7 +1300,7 @@ function JourneyStepItem({
       const { trip } = journey.legs[step.leg];
       content = (
         <>
-          Sube en {stopName(trip.route, trip.board.name)}
+          {stopRow('Sube en', trip.route, trip.board)}
           {steps[index - 1]?.kind === 'start' && detail('junto a A')}
           {step.leg === 0 && next && detail(<>Próxima pasada: <span data-planner-next>{next}</span></>)}
         </>
@@ -1234,22 +1311,24 @@ function JourneyStepItem({
       const before = journey.legs[step.leg - 1].trip;
       content = (
         <>
-          Cambia en {stopName(before.route, before.alight.name)}
+          {stopRow('Cambia en', before.route, before.alight)}
           {detail('y sube ahí mismo')}
         </>
       );
       break;
     }
-    case 'alight':
+    case 'alight': {
+      const { trip } = journey.legs[step.leg];
       content = (
         <>
-          Baja en {stopName(journey.legs[step.leg].trip.route, journey.legs[step.leg].trip.alight.name)}
+          {stopRow('Baja en', trip.route, trip.alight)}
           {steps[index + 1]?.kind === 'end' && detail('junto a B')}
         </>
       );
       break;
+    }
     case 'wait': {
-      const { main, note, live, stalledMin } = waitText(journey.legs[step.leg]);
+      const { main, chips, live, stalledMin } = waitText(journey.legs[step.leg]);
       content = (
         <>
           {row('Espera', main ?? <span className="text-muted-foreground">{stalledMin != null ? 'no se sabe' : 'sin medir'}</span>)}
@@ -1272,7 +1351,7 @@ function JourneyStepItem({
               </span>
             </span>
           )}
-          {note && detail(note)}
+          <StepChips chips={chips} data-planner-wait-chips="" />
         </>
       );
       break;
@@ -1282,29 +1361,33 @@ function JourneyStepItem({
       const { trip } = leg;
       const legTime = leg.measured ? leg.time : null;
       // «sin medición» distingue a esta micro de las que sí traen minutos; si ninguna los trae, ya lo dice la fila de la opción.
-      const unmeasured = journey.legs.some((other) => other.measured && other.time) ? <span className="text-muted-foreground">sin medición</span> : null;
+      const unmeasured = journey.legs.some((other) => other.measured && other.time) ? 'sin medición' : null;
+      const minutes = legTime ? rideMinutes(legTime) : unmeasured;
+      const code = directionCode(trip.route, trip.directionId);
       const others = alsoLabel(leg.also);
       const slower = slowerLabel(leg.slower);
-      const source = legTime ? rideSource(legTime) : null;
       content = (
         <>
-          {row(
-            <span className="inline-flex flex-wrap items-center gap-x-1.5">
-              <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />
-              <span>a {trip.destination}</span>
-            </span>,
-            legTime ? rideMinutes(legTime) : unmeasured,
-          )}
+          {/* Toda la fila abre el recorrido de esa micro, en su sentido. */}
+          <button
+            type="button"
+            className="group flex w-full items-baseline justify-between gap-3 rounded-sm text-left focus-ring"
+            aria-label={`${code} a ${trip.destination}${minutes ? ` ${minutes}` : ''}: ver el recorrido`}
+            data-planner-ride-step={step.leg}
+            onClick={() => onSelectRoute(trip.route.id, trip.directionId ?? undefined)}
+          >
+            {/* Los espacios entre las piezas: el nombre accesible empieza con lo que se lee, tal cual (axe lo compara). */}
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+              <RouteBadge code={code} color={trip.route.color} size="sm" />{' '}
+              <span className="group-hover:underline">a {trip.destination}</span>
+              <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            </span>{' '}
+            {minutes && <span className={cn(STEP_SIDE, !legTime && 'text-muted-foreground')}>{minutes}</span>}
+          </button>
           {detail(rideText(trip))}
-          {source && detail(source)}
-          {legTime && todayText(legTime) && <span className="block text-detalle text-muted-foreground" data-planner-today>{todayText(legTime)}</span>}
+          <StepChips chips={[legTime && todayChip(legTime), legTime && rideSource(legTime)]} data-planner-ride-chips="" />
           {/* Los tacos fuera de lo común por donde va: dónde, como en la ficha de avisos. */}
-          {tacos[step.leg].length > 0 && (
-            <span className="flex items-start gap-1 text-detalle font-medium text-stale" data-planner-taco={tacos[step.leg].length}>
-              <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              <span>{legTacosText(tacos[step.leg])}</span>
-            </span>
-          )}
+          <LegTacos tacos={tacos[step.leg]} />
           {others && detail(others)}
           {slower && detail(slower)}
         </>
@@ -1321,8 +1404,6 @@ function JourneyStepItem({
     </li>
   );
 }
-
-const stopKind = (route: Route) => (route.type === 'biotren' ? 'biotren' : 'paradero');
 
 /** «Adulto $580 · persona mayor $290»: los montos de los otros pasajeros, con lo publicado para ese pasaje. */
 function otherFares(amounts: FareAmounts, kind: FareKind): string | null {
@@ -1367,68 +1448,78 @@ function partFare(journey: Journey, part: TripFarePart, kind: FareKind, phase: B
 }
 
 /**
- * Los pasajes del pasajero elegido: con uno solo, el monto y los de los
- * otros pasajeros (o lo que diga la ficha si no tiene monto único); con
- * varios, cada uno con su línea y el total.
+ * Los pasajes del pasajero elegido, solo si la fila de arriba no los dice
+ * enteros: un pasaje con su monto ya va ahí (y el selector «Pasaje» dice de
+ * quién). Sin monto publicado, qué dice la ficha y los de los otros
+ * pasajeros; con varios pasajes, cada uno junto a la insignia de su línea y
+ * cuántos son en chips; el Biotrén con combinación, «un solo pasaje».
  */
 function FareRow({ journey, fareKind, phase }: { journey: Journey; fareKind: FareKind; phase: BusPaymentPhase }) {
-  const { parts, total } = journey.fare;
+  const { parts } = journey.fare;
   const integrated = parts.some((part) => part.legs.length > 1);
+  const chips = (
+    <span className="mt-1 flex flex-wrap justify-end gap-1">
+      {parts.length > 1 && (
+        <>
+          <StatusChip tone="muted">{parts.length} pasajes</StatusChip>
+          <StatusChip tone="muted">sin transbordo</StatusChip>
+        </>
+      )}
+      {integrated && <StatusChip tone="muted">L2 con L1, un solo pasaje</StatusChip>}
+    </span>
+  );
   if (parts.length === 1) {
     const [part] = parts;
     const route = journey.legs[part.legs[0]].trip.route;
     const amount = part.amounts[fareKind];
+    if (amount != null && !integrated) return null;
     const fare = routeFare(route, phase);
     // El selector «Pasaje» ya cambia el monto: los de los demás solo si el elegido no tiene uno publicado.
     const others = amount == null && part.amounts.adult != null ? otherFares(part.amounts, fareKind) : null;
     return (
-      <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-        <span data-planner-pass-fare>
-          {amount != null ? (
-            <>
-              {formatClp(amount)}{' '}
-              <span className="text-muted-foreground">
-                CLP {KIND_NOUN[fareKind]}
-                {route.type === 'biotren' ? ', este tramo' : ''}
+      <dl className="text-cuerpo leading-5">
+        <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
+          <span data-planner-pass-fare>
+            {amount != null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <PartBadges journey={journey} part={part} />
+                {formatClp(amount)}
               </span>
-            </>
-          ) : part.amounts.adult != null ? (
-            <>
-              Sin monto publicado <span className="text-muted-foreground">para {KIND_NOUN[fareKind]}</span>
-            </>
-          ) : part.system === 'tome' ? (
-            <>
-              Según el tramo <span className="text-muted-foreground">sin monto publicado si no llega a Tomé</span>
-            </>
-          ) : (
-            <>
-              {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
-            </>
-          )}
-        </span>
-        {others && <span className="block text-detalle text-muted-foreground">{others}</span>}
-        {integrated && <span className="block text-detalle text-muted-foreground">L2 con L1, un solo pasaje</span>}
-      </PassRow>
+            ) : part.amounts.adult != null ? (
+              <>
+                Sin monto publicado <span className="text-muted-foreground">para {KIND_NOUN[fareKind]}</span>
+              </>
+            ) : part.system === 'tome' ? (
+              <>
+                Según el tramo <span className="text-muted-foreground">sin monto publicado si no llega a Tomé</span>
+              </>
+            ) : (
+              <>
+                {fare.value} <span className="text-muted-foreground">{fare.unit}</span>
+              </>
+            )}
+          </span>
+          {others && <span className="block text-detalle text-muted-foreground">{others}</span>}
+          {integrated && chips}
+        </PassRow>
+      </dl>
     );
   }
-  const count = `${ridesWord(parts.length)} pasajes, sin transbordo`;
-  const sum = total[fareKind];
   return (
-    <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-      {/* Cada pasaje en su renglón, con la insignia de su línea a la izquierda del monto. */}
-      <span className="flex flex-col items-end gap-1" data-planner-pass-fare>
-        {parts.map((part) => (
-          <span key={part.legs.join('-')} className="inline-flex items-center gap-1.5" data-planner-fare-part>
-            <PartBadges journey={journey} part={part} />
-            {partFare(journey, part, fareKind, phase)}
-          </span>
-        ))}
-      </span>
-      <span className="block text-detalle text-muted-foreground">
-        {sum != null ? `${formatClp(sum)} en total: ${count}` : count}
-        {integrated && ' · L2 con L1, uno solo'}
-      </span>
-    </PassRow>
+    <dl className="text-cuerpo leading-5">
+      <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
+        {/* Cada pasaje en su renglón, con la insignia de su línea a la izquierda del monto. */}
+        <span className="flex flex-col items-end gap-1" data-planner-pass-fare>
+          {parts.map((part) => (
+            <span key={part.legs.join('-')} className="inline-flex items-center gap-1.5" data-planner-fare-part>
+              <PartBadges journey={journey} part={part} />
+              {partFare(journey, part, fareKind, phase)}
+            </span>
+          ))}
+        </span>
+        {chips}
+      </PassRow>
+    </dl>
   );
 }
 
@@ -1441,17 +1532,6 @@ function PassRow({ label, icon, children }: { label: string; icon?: ReactNode; c
       </dt>
       <dd className="min-w-0 text-right text-cuerpo tabular-nums">{children}</dd>
     </div>
-  );
-}
-
-/** «48–58 min»: lo que suman los pasos de arriba (a pie, espera, trayecto), de un día normal a uno lento. */
-function TotalRow({ time }: { time: TripTime }) {
-  return (
-    <PassRow label="Total" icon={<Timer />}>
-      <span className="font-medium" data-planner-pass-total>
-        {totalLabel(time)}
-      </span>
-    </PassRow>
   );
 }
 
@@ -1599,12 +1679,6 @@ function PointRow({
 }
 
 
-/** «la 201», «la L1 y la L2». */
-function linesNamed(routes: readonly Route[]): string {
-  const named = routes.map((route) => `la ${route.code}`);
-  return named.length > 1 ? `${named.slice(0, -1).join(', ')} y ${named.at(-1)}` : named[0];
-}
-
 /** «con un cambio», «con uno o dos cambios», «con dos cambios». */
 function changesPhrase(journeys: readonly Journey[]): string {
   const counts = [...new Set(journeys.map((journey) => journey.legs.length - 1))].sort();
@@ -1652,35 +1726,18 @@ function JourneysHeader({
   );
   const count = journeys.length;
   const hour = live ? 'esta hora' : 'esa hora';
-  const one = notRunning.length === 1;
-  const sleeping =
-    notRunning.length > 0
-      ? `${capitalize(sleepingNamed(notRunning))} ${one ? 'va' : 'van'} de A a B sin cambiar, pero a ${hour} no ${one ? 'corre' : 'corren'}.`
-      : '';
-  const detoured =
-    skipping.length > 0
-      ? `${capitalize(sleepingNamed(skipping))} ${skipping.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero hoy no ${skipping.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${skipping.length === 1 ? 'va desviada' : 'van desviadas'}.`
-      : '';
-  const otherStreet =
-    bypassing.length > 0
-      ? `${capitalize(sleepingNamed(bypassing))} ${bypassing.length === 1 ? 'va' : 'van'} de A a B sin cambiar, pero no ${bypassing.length === 1 ? 'pasa' : 'pasan'} por ese paradero: ${bypassing.length === 1 ? 'va' : 'van'} por otra calle.`
-      : '';
+  // Las que irían directo pero no sirven: sus insignias y por qué, en un chip (una línea no va escrita en una oración).
+  const blocked = <DirectButNot notRunning={notRunning} skipping={skipping} bypassing={bypassing} hour={hour} />;
   // A y B no se mandan a ningún servicio: es la línea recta por lo que se rodea en la red, por eso «~».
-  const foot = onFoot ? `${onFoot.minutes} min (~${walkMeters(onFoot.meters)})` : '';
+  const foot = onFoot && <OnFoot best={count === 0} meters={onFoot.meters} minutes={onFoot.minutes} />;
   if (count === 0) {
     // Los topes de la búsqueda (hasta cuántas micros, cuánto se camina) los dice «Sobre estos datos», no este aviso.
-    const what = onFoot
-      ? `Mejor todo a pie: ${foot}.`
-      : linesOnMap === 0 && !searchAll
-        ? 'Ninguna línea en el mapa.'
-        : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
+    const what = onFoot ? null : linesOnMap === 0 && !searchAll ? 'Ninguna línea en el mapa.' : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
     return (
       <Notice className="mb-2">
-        <span data-planner-none>
-          {onFoot ? <span data-planner-on-foot>{what}</span> : what}
-          {sleeping && ` ${sleeping}`}
-          {detoured && <span data-planner-skipping>{` ${detoured}`}</span>}
-          {otherStreet && <span data-planner-bypassing>{` ${otherStreet}`}</span>}
+        <span className="block space-y-1.5" data-planner-none>
+          {foot ?? <span className="block">{what}</span>}
+          {blocked}
         </span>{' '}
         {!searchAll && toggle}
       </Notice>
@@ -1692,7 +1749,7 @@ function JourneysHeader({
       {!direct && (
         <Notice className="mb-2">
           <span data-planner-no-direct>
-            Ninguna {searchAll ? 'micro' : 'de las del mapa'} va directo de A a B: {count === 1 ? 'esta va' : 'estas van'} {changesPhrase(journeys)}.
+            Sin micro directa{searchAll ? '' : ' en el mapa'}: {changesPhrase(journeys)}.
           </span>
         </Notice>
       )}
@@ -1702,38 +1759,81 @@ function JourneysHeader({
         </span>
         {toggle}
       </div>
-      {onFoot && (
-        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-on-foot>
-          Todo a pie: {foot}.
-        </p>
-      )}
-      {sleeping && (
-        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-not-running>
-          {sleeping}
-        </p>
-      )}
-      {detoured && (
-        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-skipping>
-          {detoured}
-        </p>
-      )}
-      {otherStreet && (
-        <p className="mb-1.5 text-nota leading-snug text-muted-foreground" data-planner-bypassing>
-          {otherStreet}
-        </p>
-      )}
+      {foot && <div className="mb-1.5">{foot}</div>}
+      {blocked && <div className="mb-1.5">{blocked}</div>}
     </>
   );
 }
 
-/** Cuántas líneas que no corren se nombran; las demás, «y N más». */
-const SLEEPING_NAMED = 4;
+/** «Todo a pie 18 min ~1,3 km» con el peatón; sin ninguna opción, «Mejor todo a pie». */
+function OnFoot({ best, meters, minutes }: { best: boolean; meters: number; minutes: number }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 text-nota text-muted-foreground" data-planner-on-foot>
+      <Pictogram kind="peaton" className="size-3.5 shrink-0" />
+      <span>{best ? 'Mejor todo a pie' : 'Todo a pie'}</span>
+      <span className="font-semibold tabular-nums text-foreground">{minutes} min</span>
+      <span className="tabular-nums">~{walkMeters(meters)}</span>
+    </span>
+  );
+}
 
-/** «la 302 y la 304», «la 10A, la 11E, la 16H, la 20T y 3 más». */
-function sleepingNamed(routes: readonly Route[]): string {
-  if (routes.length <= SLEEPING_NAMED) return linesNamed(routes);
-  const named = routes.slice(0, SLEEPING_NAMED).map((route) => `la ${route.code}`);
-  return `${named.join(', ')} y ${routes.length - SLEEPING_NAMED} más`;
+/**
+ * Las líneas que van de A a B sin cambiar pero no sirven ahora, una fila por
+ * motivo: sus insignias (las primeras y «+N») y un chip con el porqué. Sin
+ * ninguna, nada.
+ */
+function DirectButNot({
+  notRunning,
+  skipping,
+  bypassing,
+  hour,
+}: {
+  notRunning: readonly Route[];
+  skipping: readonly Route[];
+  bypassing: readonly Route[];
+  hour: string;
+}) {
+  const rows = [
+    {
+      key: 'not-running',
+      routes: notRunning,
+      chip: (
+        <StatusChip tone="muted" icon={<Moon aria-hidden />}>
+          {notRunning.length === 1 ? 'no corre' : 'no corren'} a {hour}
+        </StatusChip>
+      ),
+    },
+    {
+      key: 'skipping',
+      routes: skipping,
+      chip: (
+        <StatusChip tone="stale" icon={<AlertTriangle aria-hidden />}>
+          {skipping.length === 1 ? 'desviada hoy' : 'desviadas hoy'}
+        </StatusChip>
+      ),
+    },
+    {
+      key: 'bypassing',
+      routes: bypassing,
+      chip: (
+        <StatusChip tone="stale" icon={<AlertTriangle aria-hidden />}>
+          {bypassing.length === 1 ? 'va por otra calle' : 'van por otra calle'}
+        </StatusChip>
+      ),
+    },
+  ].filter((row) => row.routes.length > 0);
+  if (rows.length === 0) return null;
+  return (
+    <span className="block space-y-1 text-nota text-muted-foreground" data-planner-direct-not>
+      <span className="block">Directas de A a B:</span>
+      {rows.map((row) => (
+        <span key={row.key} className="flex flex-wrap items-center gap-1" {...{ [`data-planner-${row.key}`]: row.routes.length }}>
+          <SmallBadges routes={row.routes.map((route) => ({ code: route.code, color: route.color }))} />
+          {row.chip}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function capitalize(text: string): string {
