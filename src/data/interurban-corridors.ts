@@ -29,8 +29,10 @@ export interface CorridorVariant {
   id: string;
   /** «Por la Ruta del Itata». */
   name: string;
-  /** Por dónde pasa y cuánto demora, en una frase. */
-  detail: string;
+  /** Cuánto demora, en una cifra corta («~50 min»), y cuándo vale («sin taco»). */
+  minutes: { value: string; label: string };
+  /** Lo demás del camino, en chips cortos («por Penco», «el más rápido»). */
+  chips: string[];
   /** Puntos de paso, en orden, entre la salida y la llegada: fijan el camino cuando hay más de uno. */
   via: CorridorPlace[];
 }
@@ -48,16 +50,20 @@ export interface InterurbanCorridor {
   destination: string;
   /** Debajo del título: régimen y lo que falta. */
   subtitle: string;
-  /** Dónde se toma en Concepción. */
-  from: CorridorPlace;
-  /** Otras salidas en Concepción, en palabras. */
-  fromNote?: string;
+  /** Dónde se toma en Concepción, con lo que se sabe del lugar en chips («paradero en la calle»). */
+  from: CorridorPlace & { chips?: string[] };
+  /** Otras salidas en Concepción, cada una con sus chips («Buses Delsal», «a 1 km»). */
+  alsoFrom?: Array<{ name: string; chips: string[] }>;
   to: CorridorPlace;
   variants: CorridorVariant[];
   operators: Array<{ name: string; detail: string }>;
-  /** Viaje, tarifa y frecuencia: de referencia, con su origen en el texto. */
-  facts: Array<{ label: string; value: string }>;
-  notes?: string[];
+  /** Viaje y tarifa adulto de referencia, en cifras cortas («50 min–1 h 10», «$1.700–$2.500»), y de dónde sale la tarifa. */
+  trip: string;
+  fare: { value: string; chip: string };
+  /** Cada cuánto pasan, por días (0 = lunes, como chileClock().day): una fila por grupo de días, en pocas palabras. */
+  frequency: Array<{ days?: number[]; daysLabel?: string; text: string }>;
+  /** Lo demás que cambia el viaje, en chips cortos con quién lo dice. */
+  chips?: string[];
   /** Buses rurales subsidiados (rural-services.ts) que también llegan al pueblo, con horario fijo. */
   ruralCodes?: string[];
   /** Fecha del cotejo de los datos del wiki (AAAA-MM-DD). */
@@ -72,14 +78,20 @@ export const INTERURBAN_CORRIDORS: InterurbanCorridor[] = [
     title: 'Concepción ↔ Florida',
     destination: 'Florida',
     subtitle: 'Buses privados · sin horario oficial',
-    from: { name: 'Colo-Colo con Av. Los Carrera', at: [-36.822802, -73.0505494], osm: 'node/309996439' },
-    fromNote: 'Paradero en la calle, donde terminan todos. Buses Delsal sale del Terminal Camilo Henríquez.',
+    from: {
+      name: 'Colo-Colo con Av. Los Carrera',
+      at: [-36.822802, -73.0505494],
+      osm: 'node/309996439',
+      chips: ['paradero en la calle', 'terminan todos'],
+    },
+    alsoFrom: [{ name: 'Terminal Camilo Henríquez', chips: ['Buses Delsal'] }],
     to: { name: 'Florida', at: [-36.8237723, -72.6608169], osm: 'node/7926543037' },
     variants: [
       {
         id: 'florida-itata',
         name: 'Por la Ruta del Itata',
-        detail: 'Por Penco, el peaje Agua Amarilla y el enlace Florida. Es el más rápido: unos 50 min sin taco.',
+        minutes: { value: '~50 min', label: 'sin taco' },
+        chips: ['por Penco', 'el más rápido'],
         via: [
           { name: 'Peaje Agua Amarilla', at: [-36.73008, -72.8602168], osm: 'node/267235510' },
           { name: 'Enlace Florida', at: [-36.7341328, -72.7711067], osm: 'node/324664560' },
@@ -88,7 +100,8 @@ export const INTERURBAN_CORRIDORS: InterurbanCorridor[] = [
       {
         id: 'florida-148',
         name: 'Por la Ruta 148',
-        detail: 'Por el camino antiguo junto al río Andalién, con paradas en el camino. Unos 1 h 10 min.',
+        minutes: { value: '~1 h 10', label: 'de viaje' },
+        chips: ['camino antiguo junto al río Andalién', 'paradas en el camino'],
         via: [{ name: 'Salida a la Ruta 148', at: [-36.8307633, -72.9218213], osm: 'node/4172253339' }],
       },
     ],
@@ -98,15 +111,13 @@ export const INTERURBAN_CORRIDORS: InterurbanCorridor[] = [
       { name: 'Buses Delsal', detail: 'Concepción ↔ Quillón ↔ Bulnes, con paradas en Florida' },
       { name: 'Transportes Trinidad', detail: 'Concepción ↔ Copiulemu, Chaimávida y El Pino' },
     ],
-    facts: [
-      { label: 'Viaje', value: '50 min a 1 h 10, según el camino' },
-      { label: 'Tarifa adulto', value: '$1.700 a $2.500, según sitios de venta de pasajes' },
-      {
-        label: 'Frecuencia',
-        value: 'Pasan seguido en hora punta de lunes a viernes; el fin de semana y los festivos, poco y con esperas largas.',
-      },
+    trip: '50 min–1 h 10',
+    fare: { value: '$1.700–$2.500', chip: 'según sitios de venta de pasajes' },
+    frequency: [
+      { days: [0, 1, 2, 3, 4], daysLabel: 'lunes a viernes', text: 'seguido en hora punta' },
+      { days: [5, 6], daysLabel: 'fin de semana y festivos', text: 'poco · esperas largas · también festivos' },
     ],
-    notes: ['El Ministerio no puede obligar a los operadores a cumplir una frecuencia (SEREMI, julio de 2024).'],
+    chips: ['frecuencia sin obligación · SEREMI, jul 2024'],
     ruralCodes: ['CTR0345', 'CTA0691'],
     checked: '2026-11-25',
     sources: [
@@ -131,13 +142,14 @@ export const INTERURBAN_CORRIDORS: InterurbanCorridor[] = [
     destination: 'Yumbel',
     subtitle: 'Buses privados · sin horario oficial',
     from: { name: 'Terminal Collao', at: [-36.815597, -73.022371], osm: 'way/597586612' },
-    fromNote: 'Según la empresa, también del Terminal Camilo Henríquez, a 1 km.',
+    alsoFrom: [{ name: 'Terminal Camilo Henríquez', chips: ['a 1 km', 'según la empresa'] }],
     to: { name: 'Terminal San Francisco, Yumbel', at: [-37.103437, -72.56186], osm: 'way/116413519' },
     variants: [
       {
         id: 'yumbel-146',
         name: 'Por la autopista Concepción–Cabrero',
-        detail: 'Ruta 146 por Chaimávida y Copiulemu hasta el enlace Yumbel, y de ahí al sur por la Q-630. Entre 1 h y 1 h 30.',
+        minutes: { value: '1 h–1 h 30', label: 'de viaje' },
+        chips: ['Ruta 146', 'por Chaimávida y Copiulemu'],
         via: [
           { name: 'Autopista Concepción–Cabrero', at: [-36.9320138, -72.7639277], osm: 'node/4087125376' },
           { name: 'Ruta Q-630, del enlace a Yumbel', at: [-37.0302335, -72.5496948], osm: 'node/7918639953' },
@@ -150,12 +162,10 @@ export const INTERURBAN_CORRIDORS: InterurbanCorridor[] = [
       { name: 'Buses Bío Bío', detail: 'Concepción ↔ Los Ángeles por Yumbel' },
       { name: 'Pullman Santa María', detail: 'Buses de paso hacia el sur' },
     ],
-    facts: [
-      { label: 'Viaje', value: '1 h a 1 h 30' },
-      { label: 'Tarifa adulto', value: '$2.000 a $4.000, según sitios de venta de pasajes' },
-      { label: 'Frecuencia', value: 'Cada 30 a 60 min, de 6:00 a 22:00 aprox., según sitios de venta.' },
-    ],
-    notes: ['Cada 20 de enero y 20 de marzo la Fiesta de San Sebastián satura la ruta y los terminales.'],
+    trip: '1 h–1 h 30',
+    fare: { value: '$2.000–$4.000', chip: 'según sitios de venta de pasajes' },
+    frequency: [{ text: 'cada 30–60 min · 06:00–22:00 aprox. · según sitios de venta' }],
+    chips: ['20 ene y 20 mar: Fiesta de San Sebastián, ruta y terminales llenos'],
     checked: '2026-11-25',
     sources: [
       { label: 'Biomex · buses de Concepción a Yumbel', href: 'https://biomex.cl/que-buses-hay-desde-concepcion-hacia-yumbel/' },

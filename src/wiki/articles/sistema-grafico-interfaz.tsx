@@ -21,6 +21,7 @@ import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
 import { StopStrip } from '@/components/ui/stop-strip';
 import { Timeline } from '@/components/ui/timeline';
+import { WeekDays } from '@/components/ui/week-days';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { ScaleRamp } from '@/components/ui/scale-ramp';
@@ -985,6 +986,24 @@ export default function SistemaGraficoInterfaz() {
                 { key: 'lv', label: 'L a V', cells: [['06:40', '13:00', '17:40'], ['08:30', '14:45', '19:30']], today: true },
                 { key: 'sab', label: 'Sáb', cells: [['06:40', '14:00'], ['08:30', '15:45']] },
                 { key: 'dom', label: 'Dom', cells: [['14:00'], ['15:45']] },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Días de la semana"
+            rule="Qué días corre algo, en la tira L M M J V S D: los días marcados llenos y los demás en gris; hoy, subrayado en verde. En vez de «martes, viernes y sábado», y como rótulo de la fila en una tabla de salidas cuando los días no son seguidos. El lector de pantalla lee los días dichos."
+            className="items-start gap-6"
+          >
+            <WeekDays days={[1, 4, 5]} label="martes, viernes y sábado" today={4} />
+            <ScheduleGrid
+              className="w-full max-w-sm"
+              label="Salidas con días sueltos"
+              columns={['desde Lo Martínez', 'desde Santa Juana']}
+              rows={[
+                { key: 'lv', label: <WeekDays days={[0, 4]} label="lunes y viernes" today={4} />, cells: [['09:00'], ['15:00']], today: true },
+                { key: 'mj', label: <WeekDays days={[1, 3]} label="martes y jueves" />, cells: [['06:15'], ['18:30']] },
+                { key: 'dom', label: <WeekDays days={[6]} label="domingo" />, cells: [['17:30'], ['16:30']] },
               ]}
             />
           </Specimen>

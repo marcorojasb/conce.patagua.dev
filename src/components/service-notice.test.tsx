@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import {
   chipLabel,
@@ -310,7 +310,14 @@ describe('desvíos del GPS de una parte de las micros', () => {
   const TO = 'Lo retoman en España esq. Malaquías Concha';
   const strip = (el: Element) => el.querySelector('[data-detour-strip]')?.textContent ?? '';
 
+  // Las horas van contra el reloj: pasada la medianoche, «a las 23:34» sería
+  // «ayer a las 23:34». Con el reloj en NOW (11:00), igual a cualquier hora.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     resetGpsDetours();
   });

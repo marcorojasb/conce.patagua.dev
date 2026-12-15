@@ -32,11 +32,12 @@ export function ScheduleGrid({ columns, rows, label, todayLabel = 'hoy', classNa
     <table aria-label={label} className={cn('w-full border-collapse', className)} data-schedule-grid>
       <thead>
         <tr>
-          <th className="p-0 pb-1">
+          <th className="w-px p-0 pb-1">
             <span className="sr-only">Día</span>
           </th>
+          {/* Las cabeceras se reparten el ancho por igual: con el ancho de su texto, una hora por renglón. */}
           {columns.map((column, i) => (
-            <th key={i} className="p-0 pb-1 pl-2 text-left text-nota font-normal text-muted-foreground">
+            <th key={i} className="p-0 pb-1 pl-2 text-left align-bottom text-nota font-normal text-muted-foreground" style={{ width: `${100 / columns.length}%` }}>
               {column}
             </th>
           ))}

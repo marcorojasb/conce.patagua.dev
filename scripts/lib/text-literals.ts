@@ -60,11 +60,15 @@ function shownText(node: ts.Node): boolean {
   return true;
 }
 
-/** Lo que va dentro de un «Sobre estos datos» o de una función que lo arma (`…About`) se lee. */
+/**
+ * Lo que va dentro de un «Sobre estos datos», de una función que lo arma o de un dato curado para él (`…About`:
+ * `ruralTraceAbout()`, `precisionAbout` de un tramo futuro) se lee. smoke:texts lo vuelve a medir ya dibujado, en
+ * su zona de verdad.
+ */
 function insideReading(node: ts.Node): boolean {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (ts.isJsxElement(parent) && /^(AboutDataFold|details)$/.test(parent.openingElement.tagName.getText())) return true;
-    if ((ts.isFunctionDeclaration(parent) || ts.isVariableDeclaration(parent)) && parent.name && /About$/.test(parent.name.getText())) return true;
+    if ((ts.isFunctionDeclaration(parent) || ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.name && /About$/.test(parent.name.getText())) return true;
   }
   return false;
 }
