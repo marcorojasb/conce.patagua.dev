@@ -25,7 +25,6 @@ const route: Route = {
   operator: 'Test',
   headway: '',
   hours: '',
-  frequencyByDay: {},
   stops: [],
   path: [],
   directions: [{ directionId: 0, headsign: 'Test', destination: 'Este', variant: '95X', stops, path: stops.map((s): LatLngTuple => [s.lat, s.lng]) }],

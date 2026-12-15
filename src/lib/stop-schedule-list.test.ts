@@ -16,7 +16,6 @@ function route(id: string, code: string, stopsOf: [Stop[], Stop[]]): Route {
     operator: '',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     directions: stopsOf.map((stops, directionId) => ({

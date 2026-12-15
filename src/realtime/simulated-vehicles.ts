@@ -32,7 +32,6 @@ export interface SimulationRouteInput {
   confidence?: SimulationConfidence;
   sourceLabel?: string;
   sourceUrl?: string;
-  note?: string;
 }
 
 /**
@@ -71,7 +70,6 @@ export function buildSimulationRoutes(routes: readonly Route[]): SimulationRoute
       confidence: pattern.confidence,
       sourceLabel: pattern.sourceLabel,
       sourceUrl: pattern.sourceUrl,
-      note: pattern.note,
     });
   }
   return out;
@@ -193,7 +191,6 @@ export function computeActiveVehicles(
           confidence: route.confidence ?? 'official',
           sourceLabel: route.sourceLabel,
           sourceUrl: route.sourceUrl,
-          note: route.note,
         });
       }
     }

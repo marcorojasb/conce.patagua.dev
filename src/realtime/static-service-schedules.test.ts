@@ -16,7 +16,7 @@ const pattern: StaticServicePattern = {
   confidence: 'estimated',
   sourceLabel: 'Fixture',
   sourceUrl: 'https://example.com',
-  note: 'test',
+  remarks: [],
 };
 
 describe('static service schedules', () => {

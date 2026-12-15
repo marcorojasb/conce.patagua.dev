@@ -88,8 +88,7 @@ export function StopsTab({
         </section>
       ) : stops.length === 0 ? (
         <Notice icon={<Info />}>
-          Sin lista de paraderos. Largo total:{' '}
-          <span className="font-semibold text-foreground">{formatKm(km)}</span>.
+          Sin lista de paraderos · <span className="font-semibold text-foreground">{formatKm(km)}</span> de largo
         </Notice>
       ) : (
         <section>
