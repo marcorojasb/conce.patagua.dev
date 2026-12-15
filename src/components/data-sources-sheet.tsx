@@ -401,7 +401,7 @@ function buildSources(): Source[] {
         'Ese desvío o taco lleva la etiqueta del aviso, con el enlace a su ficha, y el mapa dibuja el aviso junto al desvío. Sigue contando como novedad.',
       ],
       link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
-      license: 'Información pública del Ministerio de Transportes y Telecomunicaciones · sin licencia de datos declarada en el sitio · calles de OpenStreetMap bajo ODbL',
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {
       title: 'Buses rurales subsidiados · licitaciones de la DTPR',
