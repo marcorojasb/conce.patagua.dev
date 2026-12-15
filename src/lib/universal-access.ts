@@ -16,10 +16,11 @@
 //   y al menos RECURRENT_ACCESS.minDays días.
 //
 // El mínimo de días es para que se repita: con la cuenta recién empezada, o un
-// recorrido que anda pocos días, uno o dos días no bastan. Lo que la regla no
-// dice (cuánto rato anduvo, qué tipos de día no) lo dice la ficha del
-// recorrido con las mismas cifras. Nunca se marca un recorrido por su empresa,
-// sus buses o una lista a mano: solo por lo que vio el GPS.
+// recorrido que anda pocos días, uno o dos días no bastan. Los días van en el
+// nombre del símbolo; lo que la regla no dice (cuánto rato anduvo, qué tipos de
+// día no), en la tabla del artículo «Micros de alto estándar». Nunca se marca
+// un recorrido por su empresa, sus buses o una lista a mano: solo por lo que
+// vio el GPS.
 
 import type { AccessDays, GpsFleet, RouteAccessDays } from '@/realtime/gps-fleet';
 

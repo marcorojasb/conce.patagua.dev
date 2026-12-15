@@ -1,8 +1,9 @@
 // El Símbolo Internacional de Accesibilidad junto a un recorrido que tiene
 // micros con acceso universal de forma recurrente (src/lib/universal-access.ts):
 // en la barra, la ficha del recorrido, la del paradero, el buscador y el
-// planificador, tras el nombre o el destino (`routeMarks` de LineRow). Su nombre dice con qué cifra. Sin cuenta del GPS al día, o si
-// el recorrido no cumple la regla, no se dibuja nada (y la fila no cambia).
+// planificador, al lado de la insignia (`routeMarks` de LineRow). Su nombre
+// dice con qué cifra. Sin cuenta del GPS al día, o si el recorrido no cumple
+// la regla, no se dibuja nada (y la fila no cambia).
 
 import { AccessSymbol } from '@/components/access-symbol';
 import { recurrentAccessLabel, routeAccessOf, type RouteAccess } from '@/lib/universal-access';

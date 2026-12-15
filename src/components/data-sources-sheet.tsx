@@ -229,7 +229,7 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: los de la DTPR lo traen vacío y los de Transapp no lo traen. La app sí lo da en vivo por bus: es el dato con que la app Red Regional pone su silla de ruedas, y separa la 201 AU. Las eléctricas de la zona también (Seremi, nov 2025). El visor lo marca en las llegadas y en el mapa. Un recorrido lleva el símbolo si el GPS vio en él alguna micro con acceso universal más de la mitad de sus días de las últimas dos semanas, y al menos tres; su ficha dice en cuántos días y cuánto rato. Las micros estimadas no lo saben: haría falta que la DTPR publique qué buses lo tienen.',
+      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: los de la DTPR lo traen vacío y los de Transapp no lo traen. La app sí lo da en vivo por bus: es el dato con que la app Red Regional pone su silla de ruedas, y separa la 201 AU. Las eléctricas de la zona también (Seremi, nov 2025). El visor lo marca en las llegadas y en el mapa. Un recorrido lleva el símbolo si el GPS vio en él alguna micro con acceso universal más de la mitad de sus días de las últimas dos semanas, y al menos tres; el wiki dice en cuántos días y cuánto rato. Las micros estimadas no lo saben: haría falta que la DTPR publique qué buses lo tienen.',
   },
   {
     title: 'Qué micros son eléctricas',

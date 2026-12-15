@@ -74,7 +74,8 @@ function kindLabel(route: Route): string {
 /** La fila de un recorrido, con el símbolo de acceso universal si sus micros lo tienen de forma recurrente. */
 function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
   const access = useRecurrentAccess(route.code);
-  return <LineLabel {...props} routeMarks={access && <RouteAccessSymbol access={access} />} />;
+  // A 14 px como en las otras listas (el buscador pone sus íconos a 16 px): el sentido de las filas sin él empieza a la misma altura.
+  return <LineLabel {...props} routeMarks={access && <RouteAccessSymbol access={access} className="!size-3.5" />} />;
 }
 
 function RouteKind({ route }: { route: Route }) {

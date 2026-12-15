@@ -68,15 +68,14 @@ export function RowsSection() {
         items={[
           [
             '1. Insignia',
-            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Al lado, el nombre de la línea (ver «Nombre de la línea en la insignia»).',
+            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Al lado, el nombre de la línea (ver «Nombre de la línea en la insignia»). Junto a la insignia, el símbolo de acceso universal si el recorrido lo tiene de forma recurrente, también en una fila con hora (junto a la hora, el símbolo es de esa micro); en la lista, el sentido de las otras filas empieza a la misma altura.',
           ],
           [
             '2. Sentido',
             <>
               «<span className="to-word">a</span> Centinela»: la «a» liviana y en gris, el destino en el peso del
               renglón. Si el sentido termina en ese paradero, «termina aquí» en gris. Sin sentido, el nombre corto de
-              la línea. Pegado a la última palabra, el símbolo de acceso universal si el recorrido lo tiene de forma
-              recurrente, también en una fila con hora (junto a la hora, el símbolo es de esa micro).
+              la línea.
             </>,
           ],
           [

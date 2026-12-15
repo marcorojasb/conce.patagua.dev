@@ -2168,21 +2168,17 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s% de las micros vistas por GPS en 14 días/, '22XE fleet with its universal access count');
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
-    // Acceso universal de forma recurrente (src/lib/universal-access.ts): 8 de 8 días, con el símbolo en la cabecera y en Info.
-    await surfaceWith(page, /Acceso universal\s+8 de 8 días\s+alguna andando el 100\s% del tiempo/, '22XE universal access days');
-    // El símbolo tras el nombre, a la vista (no en un renglón oculto de la cabecera).
-    await visible(surface(page).first().locator('h2').first().getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }), '22XE title universal access mark');
-    if ((await surface(page).first().locator('[data-route-access-days="recurrent"] [data-access-symbol]').count()) !== 1) {
-      fail('22XE universal access days have no access symbol.');
-    }
-    // La mitad de los días (cuatro micros los días hábiles, ninguna el fin de semana): la cifra, sin el símbolo.
+    // Acceso universal de forma recurrente (src/lib/universal-access.ts), 8 de 8 días: el símbolo al lado de la insignia, a la vista (antes que el medio, que se oculta si no cabe) y sobre el título.
+    const headerMark = surface(page).first().getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }).first();
+    await visible(headerMark, '22XE header universal access mark');
+    const [markBox, titleBox] = await Promise.all([headerMark.boundingBox(), surface(page).first().locator('h2').first().boundingBox()]);
+    if (!markBox || !titleBox || markBox.y + markBox.height > titleBox.y) fail('22XE universal access mark is not next to its badge, above the title.');
+    // Info no suma una fila para eso: los días van en el nombre del símbolo.
+    if (await surface(page).first().getByText(/^Acceso universal$/).count()) fail('22XE Info has an «Acceso universal» row.');
+    // La mitad de los días (cuatro micros los días hábiles, ninguna el fin de semana): sin el símbolo.
     await goto(page, '/?route=18PY');
-    await surfaceWith(
-      page,
-      /Acceso universal\s+4 de 8 días\s+alguna andando el 43\s% del tiempo · ninguna los sábados ni los domingos y festivos/,
-      '18PY universal access days',
-    );
-    if (await surface(page).first().locator('h2 [data-access-symbol], [data-route-access-days="recurrent"]').count()) {
+    await surfaceWith(page, /Flota\s+22 micros ·\s+4 con acceso universal/, '18PY fleet');
+    if (await surface(page).first().getByRole('img', { name: /^Con micros de acceso universal: alguna anduvo/ }).count()) {
       fail('18PY shows the universal access mark without having it most days.');
     }
     // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.
@@ -2215,6 +2211,15 @@ step('D5b barra y buscador: el símbolo de acceso universal en los recorridos qu
     // Una micro con acceso universal un solo día (22JO) no basta.
     await visible(row('22JO'), '22JO row');
     if (await row('22JO').locator('[data-access-symbol]').count()) fail('22JO shows the universal access mark for one day.');
+    // Al lado de la insignia, no del texto; el destino de la 22J/O empieza a la misma altura que el de la 22X/E.
+    const [badgeBox, markBox, textXE, textJO] = await Promise.all([
+      row('22XE').locator('[data-livery]').first().boundingBox(),
+      row('22XE').locator('[data-route-mark]').first().boundingBox(),
+      row('22XE').locator('[data-line-text] > [data-route-mark] + *').first().boundingBox(),
+      row('22JO').locator('[data-line-text] > *').first().boundingBox(),
+    ]);
+    if (!badgeBox || !markBox || markBox.x - (badgeBox.x + badgeBox.width) > 12) fail('22XE universal access mark is not next to its badge.');
+    if (!textXE || !textJO || Math.abs(textXE.x - textJO.x) > 1) fail(`22XE and 22JO text start apart: ${textXE?.x} and ${textJO?.x}.`);
     // Sin la marca, la fila no cambia: ninguna fila sin la regla lleva el símbolo.
     const marks = await sidebar.locator('[data-access-symbol]').count();
     if (marks < 3) fail(`Expected the universal access mark in the sidebar, found ${marks}.`);
