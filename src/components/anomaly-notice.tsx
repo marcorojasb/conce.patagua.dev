@@ -11,12 +11,16 @@
 // línea (gps-alert-note.tsx) cuando la app también lo dice. Un taco junto a
 // una feria libre de hoy (src/lib/ferias.ts) lo dice en cada nota con la
 // etiqueta de la feria («Feria libre · Av. Central · 07:00–16:00», FeriaChip).
-// Sigue siendo un taco y el chip lo cuenta.
+// Sigue siendo un taco y el chip lo cuenta. Lo que se compara va en barras
+// (CompareBars: minutos de hoy contra los de lo común; cuánto lleva sin pasar
+// contra cada cuánto suele pasar) y los datos sueltos en chips con ícono, no
+// en oraciones («Mostrar antes que escribir»).
 
 import { useMemo } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, BusFront, CalendarDays, Clock, Gauge, Ruler } from 'lucide-react';
 import { FeriaChip } from '@/components/detour-parts';
 import { LineRow } from '@/components/line-row';
+import { RouteBadge } from '@/components/route-badge';
 import {
   capitalize,
   DETAILS,
@@ -29,8 +33,10 @@ import {
   type DetourLine,
   type SelectRoute,
 } from '@/components/service-notice';
+import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
+import { StatusChip } from '@/components/ui/status-chip';
 import type { Feria } from '@/data/ferias.generated';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
@@ -44,10 +50,11 @@ import {
   kmhLabel,
   noPassDetail,
   noPassFor,
+  noPassGapLabel,
   noPassTitle,
   OUTAGE_TITLE,
   tacoDrawings,
-  tacoMicrosLabel,
+  tacoMinutes,
   tacoMinutesLabel,
   tacosFor,
   tacosTitle,
@@ -63,7 +70,7 @@ import {
 import type { DetourView } from '@/lib/detour-map';
 import { feriasAt } from '@/lib/ferias';
 import { gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
-import { directionName } from '@/lib/route-labels';
+import { directionCode, directionName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { formatDistance } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
@@ -84,10 +91,118 @@ const tacoHeading = (taco: Taco) => tacoHeadingOf(taco, stopName);
 const badges = (lines: readonly TacoLine[]): DetourLine[] =>
   lines.map((l) => ({ service: `${l.routeId}#${l.directionId}`, code: l.code, color: l.color, routeId: l.routeId, directionId: l.directionId }));
 
-/** «62M a San Vicente: no pasa hace 38 min · suele pasar cada 9.» (y «· pocos días medidos» si lo normal tiene pocos días). */
-function noPassText(line: LineAnomaly): string {
-  const route = ROUTES_BY_ID.get(line.routeId);
-  return `${route ? directionName(route, line.directionId) : line.code}: ${noPassDetail(line)}.`;
+/** La insignia de un sentido dentro de un título, a la altura de la letra. */
+function InlineBadge({ code, color }: { code: string; color: string }) {
+  return (
+    <span className="mr-1.5 inline-flex align-middle">
+      <RouteBadge code={code} color={color} size="sm" />
+    </span>
+  );
+}
+
+/**
+ * Cuánto lleva sin pasar contra cada cuánto suele pasar, en barras; sin
+ * intervalo común, solo cuánto lleva.
+ */
+function NoPassBars({ line, className }: { line: LineAnomaly; className?: string }) {
+  const gap = line.minutes ?? 0;
+  if (line.typicalMinutes == null) return <span className={cn('block', className)}>{capitalize(noPassGapLabel(line))}</span>;
+  const usual = Math.max(1, Math.round(line.typicalMinutes));
+  const bars: CompareBar[] = [
+    { key: 'gap', label: 'sin pasar', value: gap, display: `${gap} min`, tone: 'stale', emphasis: true },
+    { key: 'usual', label: 'lo común', value: usual, display: `cada ${usual} min` },
+  ];
+  return <CompareBars bars={bars} className={className} />;
+}
+
+/**
+ * Lo que toma recorrer el trecho hoy contra lo común, en barras; si en
+ * minutos enteros da lo mismo (un trecho corto), la velocidad.
+ */
+function TacoBars({ taco, className }: { taco: Taco; className?: string }) {
+  const { now, usual } = tacoMinutes(taco);
+  const bars: CompareBar[] =
+    now > usual
+      ? [
+          { key: 'now', label: 'hoy', value: now, display: `${now} min`, tone: 'stale', emphasis: true },
+          { key: 'usual', label: 'lo común', value: usual, display: `${usual} min` },
+        ]
+      : [
+          { key: 'now', label: 'hoy', value: taco.kmh, display: kmhLabel(taco.kmh), tone: 'stale', emphasis: true },
+          { key: 'usual', label: 'lo común', value: taco.typicalKmh, display: kmhLabel(taco.typicalKmh) },
+        ];
+  return <CompareBars bars={bars} className={className} />;
+}
+
+/** «pocos días medidos», en un chip punteado: lo normal con que se juzgó todavía es poca muestra. */
+function FewDaysChip() {
+  return (
+    <StatusChip tone="dashed" icon={<CalendarDays aria-hidden />}>
+      {FEW_DAYS_LABEL}
+    </StatusChip>
+  );
+}
+
+/** «desde las 18:05», en un chip con reloj. */
+function SinceChip({ since, now, className }: { since: number; now: number; className?: string }) {
+  return (
+    <StatusChip tone="muted" icon={<Clock aria-hidden />} className={cn('whitespace-nowrap', className)}>
+      {gpsSinceLabel(since, now)}
+    </StatusChip>
+  );
+}
+
+/** «5 de 6 micros lentas»: cuántas de las que recorrieron el tramo con más iban más lentas que lo común. */
+const tacoSlowLabel = (taco: Pick<Taco, 'micros' | 'of'>): string | null =>
+  taco.micros > 0 && taco.of > 0 ? `${Math.min(taco.micros, taco.of)} de ${taco.of} micros lentas` : null;
+
+/**
+ * Los datos de un taco en chips: desde cuándo (si no va en su título), la
+ * velocidad si las barras van en minutos, el largo, cuántas micros lo
+ * muestran y «pocos días medidos».
+ */
+function TacoChips({
+  taco,
+  now,
+  since = true,
+  details = false,
+  few = fewDays(taco),
+  className,
+}: {
+  taco: Taco;
+  now: number;
+  since?: boolean;
+  /** Velocidad, largo y micros: en la ficha de avisos; las notas de línea y paradero van con lo justo. */
+  details?: boolean;
+  few?: boolean;
+  className?: string;
+}) {
+  const slow = tacoSlowLabel(taco);
+  const chips = [
+    since && <SinceChip key="since" since={taco.since} now={now} />,
+    details && tacoMinutesLabel(taco) && (
+      <StatusChip key="kmh" tone="muted" icon={<Gauge aria-hidden />}>
+        {tacoSpeedLabel(taco)}
+      </StatusChip>
+    ),
+    details && (
+      <StatusChip key="m" tone="muted" icon={<Ruler aria-hidden />}>
+        {formatDistance(taco.meters)}
+      </StatusChip>
+    ),
+    details && slow && (
+      <StatusChip key="slow" tone="muted" icon={<BusFront aria-hidden />}>
+        {slow}
+      </StatusChip>
+    ),
+    few && <FewDaysChip key="few" />,
+  ].filter(Boolean);
+  if (chips.length === 0) return null;
+  return (
+    <div className={cn('flex flex-wrap items-center gap-1', className)} data-taco-chips>
+      {chips}
+    </div>
+  );
 }
 
 /**
@@ -99,14 +214,6 @@ function tacoDetail(taco: Taco, now: number): string {
   const minutes = tacoMinutesLabel(taco);
   const text = `${minutes ? `Recorrerlo toma ${minutes}` : capitalize(tacoSpeedLabel(taco))} · ${gpsSinceLabel(taco.since, now)}`;
   return fewDays(taco) ? `${text} · ${FEW_DAYS_LABEL}` : text;
-}
-
-/** «Recorrer sus 1,4 km toma 21 min en vez de 1.» o, si en minutos da lo mismo, «815 m a 7 km/h; lo común a esta hora, 19 km/h.». */
-function tacoTimeText(taco: Taco): string {
-  const minutes = tacoMinutesLabel(taco);
-  return minutes
-    ? `Recorrer sus ${formatDistance(taco.meters)} toma ${minutes}.`
-    : `${formatDistance(taco.meters)} a ${kmhLabel(taco.kmh)}; lo común a esta hora, ${kmhLabel(taco.typicalKmh)}.`;
 }
 
 /**
@@ -148,9 +255,11 @@ export function OutageNotice({ anomalies, className }: { anomalies: ResolvedAnom
   if (!anomalies.outage) return null;
   return (
     <Notice tone="warning" icon={<AlertTriangle />} className={className} data-gps-outage>
-      <p>
-        <strong className="font-semibold">{OUTAGE_TITLE}.</strong> El mapa estima las micros y las llegadas van estimadas.
-      </p>
+      <p className="font-semibold">{OUTAGE_TITLE}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        <StatusChip tone="estimate">micros estimadas</StatusChip>
+        <StatusChip tone="estimate">llegadas estimadas</StatusChip>
+      </div>
     </Notice>
   );
 }
@@ -192,26 +301,19 @@ export function AnomalyRows({
             }
           />
           <div className={DETAILS} data-service-notice-details>
-            {tacos.map((taco) => {
-              const notes = [
-                tacoMinutesLabel(taco) ? `A ${kmhLabel(taco.kmh)}; lo común a esta hora, ${kmhLabel(taco.typicalKmh)}.` : null,
-                tacoMicrosLabel(taco),
-                fewDays(taco) && !allFew ? `${capitalize(FEW_DAYS_LABEL)}.` : null,
-              ].filter(Boolean);
-              return (
-                <section key={taco.id} data-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-                  <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-                    <span>{tacoHeading(taco)}</span>
-                    <span className="shrink-0 font-normal text-muted-foreground">{gpsSinceLabel(taco.since, now)}</span>
-                  </h3>
-                  <p className="mb-1.5">{tacoTimeText(taco)}</p>
-                  {notes.length > 0 && <p className="mb-1.5 text-muted-foreground">{notes.join(' ')}</p>}
-                  <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
-                  <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
-                  <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
-                </section>
-              );
-            })}
+            {tacos.map((taco) => (
+              <section key={taco.id} data-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+                <h3 className={cn(HEADING, 'flex items-start justify-between gap-2')}>
+                  <span>{tacoHeading(taco)}</span>
+                  <SinceChip className="mt-px shrink-0 font-normal" since={taco.since} now={now} />
+                </h3>
+                <TacoBars taco={taco} className="my-1.5" />
+                <TacoChips taco={taco} now={now} since={false} details few={fewDays(taco) && !allFew} className="mb-1.5" />
+                <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
+                <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
+                <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
+              </section>
+            ))}
           </div>
         </details>
       )}
@@ -230,7 +332,12 @@ export function AnomalyRows({
                   code={line.code}
                   color={line.color}
                   destination={line.destination}
-                  detail={capitalize(noPassDetail(line))}
+                  detail={
+                    <span className="mt-1 flex w-full flex-col items-start gap-1">
+                      <NoPassBars line={line} className="w-full" />
+                      {fewDays(line) && <FewDaysChip />}
+                    </span>
+                  }
                   onClick={() => onSelectRoute(line.routeId, line.directionId)}
                   data-no-pass={line.id}
                   data-few-days={fewDays(line) || undefined}
@@ -239,6 +346,24 @@ export function AnomalyRows({
             </List>
           </div>
         </details>
+      )}
+    </>
+  );
+}
+
+/** La nota de un sentido que no pasa: quién, cuánto lleva contra cada cuánto suele pasar y «pocos días medidos». */
+function NoPassNote({ line }: { line: LineAnomaly }) {
+  return (
+    <>
+      <p className="font-semibold">
+        <InlineBadge code={line.code} color={line.color} />
+        {line.destination ? `a ${line.destination} no pasa` : 'no pasa'}
+      </p>
+      <NoPassBars line={line} className="mt-1.5" />
+      {fewDays(line) && (
+        <div className="mt-1.5">
+          <FewDaysChip />
+        </div>
       )}
     </>
   );
@@ -286,12 +411,22 @@ export function RouteAnomalyNote({
     if (directionId != null && directionId !== dir) onDirectionChange?.(dir);
     showTacoOnMap(taco, { kind: 'route', routeId: route.id, directionId: dir });
   };
-  const who = (dir: 0 | 1) => (twoWay ? `${directionName(route, dir)}: ` : '');
+  // En una línea de dos sentidos, cada nota empieza por la insignia del suyo y su destino.
+  const who = (dir: 0 | 1) => {
+    if (!twoWay) return null;
+    const destination = route.directions?.find((d) => d.directionId === dir)?.destination;
+    return (
+      <>
+        <InlineBadge code={directionCode(route, dir)} color={route.color} />
+        {destination ? `a ${destination}: ` : ''}
+      </>
+    );
+  };
   return (
     <div className={cn('space-y-1.5', className)} data-route-anomaly>
       {noPass.map((line) => (
         <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-route-no-pass={line.directionId} data-few-days={fewDays(line) || undefined}>
-          <p className="font-medium">{noPassText(line)}</p>
+          <NoPassNote line={line} />
         </Notice>
       ))}
       {[...groups].map(([dir, list]) => {
@@ -301,11 +436,13 @@ export function RouteAnomalyNote({
             <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
               <p>
                 <strong className="font-semibold">
-                  {twoWay ? `${who(dir)}taco` : 'Taco'} fuera de lo común {tacoWhere(taco)}.
+                  {who(dir)}
+                  {twoWay ? 'taco' : 'Taco'} fuera de lo común {tacoWhere(taco)}.
                 </strong>
               </p>
-              <p className="mt-1 text-muted-foreground">{tacoDetail(taco, now)}</p>
-              <TacoFeria className="mt-1" feria={ferias.get(taco.id)} />
+              <TacoBars taco={taco} className="mt-1.5" />
+              <TacoChips taco={taco} now={now} className="mt-1.5" />
+              <TacoFeria className="mt-1.5" feria={ferias.get(taco.id)} />
               <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
             </Notice>
           );
@@ -323,13 +460,18 @@ export function RouteAnomalyNote({
               {list.map((taco) => (
                 <li key={taco.id} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
                   <p className="font-medium">{tacoHeading(taco)}</p>
-                  <p className="text-muted-foreground">{allFew ? tacoDetail({ ...taco, days: null }, now) : tacoDetail(taco, now)}</p>
-                  <TacoFeria feria={ferias.get(taco.id)} />
+                  <TacoBars taco={taco} className="mt-1" />
+                  <TacoChips taco={taco} now={now} few={fewDays(taco) && !allFew} className="mt-1" />
+                  <TacoFeria className="mt-1" feria={ferias.get(taco.id)} />
                   <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
                 </li>
               ))}
             </ul>
-            {allFew && <p className="mt-2 text-muted-foreground">{capitalize(FEW_DAYS_LABEL)}.</p>}
+            {allFew && (
+              <div className="mt-2">
+                <FewDaysChip />
+              </div>
+            )}
           </Notice>
         );
       })}
@@ -364,7 +506,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
     <div className="space-y-1.5" data-stop-anomaly>
       {noPass.map((line) => (
         <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-stop-no-pass={line.id} data-few-days={fewDays(line) || undefined}>
-          <p className="font-medium">{noPassText(line)}</p>
+          <NoPassNote line={line} />
         </Notice>
       ))}
       {tacos.map((taco) => {
@@ -374,7 +516,8 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
             <p className="mb-1.5">
               <strong className="font-semibold">Taco fuera de lo común {tacoWhere(taco)}.</strong>
             </p>
-            <p className="mb-1.5 text-muted-foreground">{tacoDetail(taco, now)}</p>
+            <TacoBars taco={taco} className="mb-1.5" />
+            <TacoChips taco={taco} now={now} className="mb-1.5" />
             <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
             {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
@@ -390,15 +533,23 @@ export const ANOMALY_SOURCE = 'GPS de las micros contra lo normal a esta hora, c
 
 /** De dónde salen las notas de tacos y líneas que no pasan, en «Sobre estos datos» de la ficha de una línea (solo si hay alguna). */
 export function AnomalyAbout() {
+  // Cada nota y cuándo se dice.
+  const terms: readonly { term: string; rule: string }[] = [
+    { term: 'Taco fuera de lo común', rule: '3 micros o más a 70 % o menos de lo común en tramos seguidos, y la mediana muy por debajo de lo que varía el tramo.' },
+    { term: 'No pasa', rule: 'Hay micros con GPS, pero ninguna cruza la mitad del recorrido en mucho más que su intervalo común.' },
+    { term: capitalize(FEW_DAYS_LABEL), rule: `Lo común tiene ${FEW_NORMAL_DAYS} días o menos de su tipo: hábil, sábado o domingo.` },
+  ];
   return (
-    <p data-route-anomaly-about>
-      «Taco fuera de lo común» y «no pasa hace…» salen de comparar cada 5 minutos el GPS de las micros con lo normal de
-      cada tramo y de cada línea a esa hora y ese tipo de día, sumado con lo que midió el GPS los días anteriores. Hay
-      taco fuera de lo común cuando al menos tres micros van a 70 % o menos de lo común en tramos seguidos y la mediana de
-      todas queda muy por debajo de lo que cambia ese tramo de un día a otro y de una micro a otra. Una línea no pasa
-      cuando tiene micros con GPS, pero ninguna cruza la mitad de su recorrido en mucho más que su intervalo común. Cada
-      cosa se dice si ya se cumplía 5 minutos antes. «Pocos días medidos»: lo normal con que se comparó tiene a lo más{' '}
-      {FEW_NORMAL_DAYS} días de su tipo (día hábil, sábado o domingo).
-    </p>
+    <div className="space-y-1.5" data-route-anomaly-about>
+      <p>Cada 5 min, el GPS contra lo normal de días anteriores en cada tramo y línea, a esa hora y tipo de día. Se dice si ya se cumplía 5 min antes.</p>
+      <dl className="space-y-1">
+        {terms.map(({ term, rule }) => (
+          <div key={term}>
+            <dt className="font-medium text-foreground">{term}</dt>
+            <dd>{rule}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

@@ -60,3 +60,32 @@ describe('tacos junto a una feria libre de hoy', () => {
     expect(document.querySelector('[data-taco-feria]')).toBeNull();
   });
 });
+
+describe('cada taco en barras y chips', () => {
+  const chipsOf = (section: Element) => [...section.querySelectorAll('[data-taco-chips] > *')].map((c) => c.textContent);
+
+  it('los minutos de hoy contra los de lo común en barras; velocidad, largo y micros en chips', () => {
+    render(<AnomalyRows anomalies={anomalies([paicavi])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    const section = document.querySelector('[data-taco="39615>39618"]')!;
+    expect(section.querySelector('[data-compare-bars]')?.textContent).toBe('hoy3 minlo común1 min');
+    expect(section.querySelector('h3')?.textContent).toMatch(/desde las \d\d:\d\d$/);
+    expect(chipsOf(section)).toEqual(['8 km/h, lo común 21', '420 m', '4 de 5 micros lentas']);
+  });
+
+  it('si en minutos da lo mismo, la velocidad va en las barras y no se repite en un chip', () => {
+    render(<AnomalyRows anomalies={anomalies([{ ...paicavi, meters: 100 }])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    const section = document.querySelector('[data-taco]')!;
+    expect(section.querySelector('[data-compare-bars]')?.textContent).toBe('hoy8 km/hlo común21 km/h');
+    expect(chipsOf(section)).toEqual(['100 m', '4 de 5 micros lentas']);
+  });
+
+  it('«pocos días medidos» en el taco que lo tiene; si todos lo tienen, una vez en el resumen', () => {
+    render(<AnomalyRows anomalies={anomalies([{ ...paicavi, days: 1 }, reconquista])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    expect(chipsOf(document.querySelector('[data-taco="39615>39618"]')!)).toContain('pocos días medidos');
+    expect(chipsOf(document.querySelector('[data-taco="39654>39653"]')!)).not.toContain('pocos días medidos');
+    cleanup();
+    render(<AnomalyRows anomalies={anomalies([{ ...paicavi, days: 1 }, { ...reconquista, days: 2 }])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('summary')?.textContent).toMatch(/pocos días medidos/);
+    for (const section of document.querySelectorAll('[data-taco]')) expect(chipsOf(section)).not.toContain('pocos días medidos');
+  });
+});

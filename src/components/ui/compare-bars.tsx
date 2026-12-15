@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils';
 // Barras comparadas: una cifra contra su referencia («hoy» contra «lo común»,
 // el programa contra la flota real). Cada barra mide lo que su cifra, desde
 // cero, contra la mayor; la cifra y su rótulo van escritos al lado, así el
-// lector de pantalla los lee y la barra queda de adorno (aria-hidden).
+// lector de pantalla los lee y la barra queda de adorno (aria-hidden). Todo
+// en <span>: también va dentro de un botón (el detalle de una fila de línea).
 
 const TONES = {
   stale: 'bg-stale',
@@ -46,9 +47,9 @@ export function CompareBars({ bars, max, className }: Props) {
     max,
   );
   return (
-    <div className={cn('grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-1', className)} data-compare-bars>
+    <span className={cn('grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-1', className)} data-compare-bars>
       {bars.map((bar, i) => (
-        <div key={bar.key} className="contents">
+        <span key={bar.key} className="contents">
           <span className="text-nota leading-tight text-muted-foreground">{bar.label}</span>
           <span
             className={cn(
@@ -61,8 +62,8 @@ export function CompareBars({ bars, max, className }: Props) {
           <span aria-hidden className="block h-2 min-w-0">
             <span className={cn('block h-2 rounded-full', TONES[bar.tone ?? 'muted'])} style={{ width: `${widths[i]}%` }} />
           </span>
-        </div>
+        </span>
       ))}
-    </div>
+    </span>
   );
 }
