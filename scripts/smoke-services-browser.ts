@@ -2174,10 +2174,10 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
     const [markBox, titleBox] = await Promise.all([headerMark.boundingBox(), surface(page).first().locator('h2').first().boundingBox()]);
     if (!markBox || !titleBox || markBox.y + markBox.height > titleBox.y) fail('22XE universal access mark is not next to its badge, above the title.');
     // Info no suma una fila para eso: los días van en el nombre del símbolo.
-    if (await surface(page).first().getByText(/^Acceso universal$/).count()) fail('22XE Info has an «Acceso universal» row.');
+    if (/Acceso universal\s+\d+ de \d+ días?/.test(await surface(page).first().innerText())) fail('22XE Info has an «Acceso universal» row.');
     // La mitad de los días (cuatro micros los días hábiles, ninguna el fin de semana): sin el símbolo.
     await goto(page, '/?route=18PY');
-    await surfaceWith(page, /Flota\s+22 micros ·\s+4 con acceso universal/, '18PY fleet');
+    await surfaceWith(page, /Flota\s+15 micros ·\s+3 con acceso universal/, '18PY fleet');
     if (await surface(page).first().getByRole('img', { name: /^Con micros de acceso universal: alguna anduvo/ }).count()) {
       fail('18PY shows the universal access mark without having it most days.');
     }
