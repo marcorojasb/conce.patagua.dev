@@ -2536,10 +2536,10 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
   await withSession({ url: trip.url, anomalies: 'fixtures', travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const row = planner.locator('[data-planner-journey]').first();
-    await visible(row.filter({ hasText: /62M no pasa hace 38 min/ }), 'planner option on the 62M says it does not pass');
+    await visible(row.filter({ hasText: /62M\s*no pasa hace 38 min/ }), 'planner option on the 62M says it does not pass');
     if (!/\d+\+ min/.test(await row.innerText())) fail(`The 62M option should have an open total: ${await row.innerText()}`);
     await row.locator('button').first().click();
-    await visible(planner.locator('[data-planner-no-pass="38"]').filter({ hasText: 'La 62M no pasa hace 38 min' }), 'the pass says the 62M does not pass');
+    await visible(planner.locator('[data-planner-no-pass="38"]').filter({ hasText: /62M\s*no pasa hace 38 min/ }), 'the pass says the 62M does not pass');
     await visible(planner.locator('[data-planner-steps]').filter({ hasText: /Espera\s*no se sabe/ }), 'the pass has no usual wait for the 62M');
     if (/según el programa/.test(await planner.locator('[data-planner-steps]').innerText())) fail('The pass still gives the program interval of the 62M.');
     // De su paradero 3 al 30 no cruza el taco de 21 de Mayo (paraderos 48 a 50).
@@ -3474,9 +3474,10 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     const pass = first.locator(DATA.plannerPass);
     await visible(pass.locator('[data-step="change"], [data-step="board"]').nth(1), 'the pass says where to change');
     const text = (await pass.innerText()).replace(/\s+/g, ' ');
-    if (!/[Ss]egún el tramo en la 30[24] \+ .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
+    // Cada pasaje junto a la insignia de su línea: «[302] según el tramo», «[41C] $580».
+    if (!/30[24] ?según el tramo .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
-    if (!/o 30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
+    if (!/o ?30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
     // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
     const steps = await pass.locator(DATA.plannerStep).evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
     const walks = await pass.locator('[data-step="walk"]').allInnerTexts();
@@ -3504,7 +3505,8 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     if ((await why.count()) > (await rows.first().locator(DATA.plannerWhy).count())) fail('The reason is on an option that is not the recommended one.');
     if ((await why.count()) > 0) {
       const reason = (await why.innerText()).replace(/\s+/g, ' ');
-      if (!/^(\d+ min más que la más rápida|Llega a la par de la más rápida), pero .+/.test(reason)) fail(`Unexpected reason: ${reason}`);
+      // Diferencias con signo contra la más rápida: «contra la más rápida: +4 min −700 m a pie».
+      if (!/^contra la más rápida: ?(\+\d+ min|mismo tiempo) ?\S.*/.test(reason)) fail(`Unexpected reason: ${reason}`);
     }
     // Cada etiqueta en una sola opción.
     const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
@@ -3702,12 +3704,12 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
       const liveRow = rows.filter({ has: page.locator(DATA.plannerLive) }).first();
       await visible(liveRow, 'an option waiting for the announced bus');
       const label = await liveRow.locator(DATA.plannerLive).innerText();
-      if (!/la 30Q pasa en \d+ min/.test(label)) fail(`Unexpected live label: ${label}`);
+      if (!/30Q\s*pasa en \d+ min/.test(label)) fail(`Unexpected live label: ${label}`);
       if (new Set(liveStops).size > 3 || liveStops.length > 3) fail(`The planner asked for too many stops: ${liveStops.join(', ')}`);
       await liveRow.locator('button').first().click();
       const passLive = planner.locator(DATA.plannerPassLive).first();
       await visible(passLive, 'the pass says the bus is announced live');
-      if (!/La 30Q pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
+      if (!/30Q\s*pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
       // Con otra hora no hay nada en vivo.
       await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
@@ -3728,13 +3730,13 @@ step('N21b planificador en vivo: con la medición del error de la app, los minut
       const liveRow = rows.filter({ has: page.locator(DATA.plannerLive) }).first();
       await visible(liveRow, 'an option waiting for the announced bus');
       const label = await liveRow.locator(DATA.plannerLive).innerText();
-      const minutes = Number(/la 30Q pasa en (\d+) min/.exec(label)?.[1] ?? NaN);
+      const minutes = Number(/30Q\s*pasa en (\d+) min/.exec(label)?.[1] ?? NaN);
       if (!(minutes >= 6)) fail(`The announced 4 min were not corrected with the measured error: ${label}`);
       await liveRow.locator('button').first().click();
       const passLive = planner.locator(DATA.plannerPassLive).first();
       await visible(passLive, 'the pass says the bus is announced live');
       // El minuto puede cambiar entre la fila y el pase (se rehace cada minuto).
-      const inPass = Number(/La 30Q pasa en (\d+) min, en vivo/.exec((await passLive.textContent()) ?? '')?.[1] ?? NaN);
+      const inPass = Number(/30Q\s*pasa en (\d+) min, en vivo/.exec((await passLive.textContent()) ?? '')?.[1] ?? NaN);
       if (!(inPass >= minutes - 1 && inPass <= minutes)) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       const wait = passLive.locator('xpath=..');
       if (!/suele errar ±1 min/.test(await wait.innerText())) fail(`The pass should give the corrected minutes' error: ${await wait.innerText()}`);

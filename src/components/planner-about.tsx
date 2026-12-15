@@ -1,18 +1,23 @@
 // «Sobre estos datos» del planificador, al pie del panel (anatomía de ficha):
 // cerrado dice de qué medición salen los minutos de las filas; abierto, lo que
-// el panel ya no explica en cada fila (qué se busca, de dónde salen los minutos
-// y la espera, qué es «sin medición», la barra, el pasaje), lo que no entra y
-// el artículo del wiki que lo explica entero
+// el panel ya no explica en cada fila, en filas con chips (qué se busca, de
+// dónde salen la caminata, la espera, el viaje y el pasaje), la barra con sus
+// piezas al lado, las marcas de la lista con lo que quieren decir y el
+// artículo del wiki que lo explica entero
 // (src/wiki/articles/como-calcula-el-planificador.tsx).
 
+import { BookOpen } from 'lucide-react';
 import { AboutDataFold, SourceList } from '@/components/about-data-fold';
+import { Pictogram } from '@/components/brand/pictogram';
+import { JourneyBarLegend } from '@/components/journey-bar';
+import { DataRows, SourceChip, TermList, type DataRow } from '@/components/ui/data-rows';
 import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { EFE_VALID_FROM } from '@/data/static-service-patterns';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { LIVE_OPTIONS } from '@/lib/journey-live';
 import type { WhenMode } from '@/lib/journey-when';
 import { MAX_RIDES, TRANSFER_REACH_M, WALK_REACH_M } from '@/lib/journeys';
-import { ridesWord, walkLimitLabel } from '@/lib/planner';
+import { walkLimitLabel } from '@/lib/planner';
 import type { PlannerMeasurement } from '@/types/ui-contracts';
 import type { TravelDayType } from '@/realtime/travel-times';
 import { wikiUrl } from '@/wiki/map-links';
@@ -57,59 +62,134 @@ export function PlannerAboutData({
 }) {
   const measured = measurement != null && measurement.serviceDays > 0;
   const few = measured && measurement.serviceDays < FEW_DAYS;
-  const hour = mode === 'now' ? 'esta hora' : 'esa hora';
+  const now = mode === 'now';
+  // Qué busca: cuántas micros, cuánto a pie y qué no entra.
+  const search: DataRow[] = [
+    {
+      key: 'viajes',
+      icon: <Pictogram kind="micro" />,
+      what: 'Viajes',
+      value: <SourceChip>hasta {MAX_RIDES} micros o trenes</SourceChip>,
+    },
+    {
+      key: 'a-pie',
+      icon: <Pictogram kind="peaton" />,
+      what: 'A pie',
+      value: (
+        <>
+          <SourceChip>hasta {walkLimitLabel(WALK_REACH_M)} de A y de B</SourceChip>
+          <SourceChip>cambios hasta {walkLimitLabel(TRANSFER_REACH_M)}</SourceChip>
+          <SourceChip>{streets ? 'por calles y veredas' : 'en línea recta, con «~»'}</SourceChip>
+        </>
+      ),
+      note: 'Cuánto caminar lo decide el costo; ninguna opción pierde contra ir todo a pie.',
+    },
+    {
+      key: 'fuera',
+      icon: <Pictogram kind="colectivo" />,
+      what: 'No entran',
+      value: (
+        <>
+          <SourceChip>buses rurales</SourceChip>
+          <SourceChip>colectivos</SourceChip>
+        </>
+      ),
+    },
+  ];
+  // De dónde salen los minutos de cada trecho, la hora y el pasaje.
+  const minutes: DataRow[] = [
+    {
+      key: 'espera',
+      icon: <Pictogram kind="paradero" />,
+      what: 'Espera',
+      value: (
+        <>
+          <SourceChip>media en el paradero</SourceChip>
+          {now && <SourceChip>en vivo en las {LIVE_OPTIONS} primeras</SourceChip>}
+        </>
+      ),
+      note: now ? 'En vivo, la que anuncia la app, ajustada a su error; si la línea no pasa, sin dato.' : undefined,
+    },
+    {
+      key: 'viaje',
+      icon: <Pictogram kind="en-vivo" />,
+      what: 'Viaje',
+      value: (
+        <>
+          <SourceChip>GPS · últimos {measurement?.days ?? 21} días</SourceChip>
+          {measured && <SourceChip tone={few ? 'stale' : 'muted'}>{measuredDays(measurement)} con medición</SourceChip>}
+          {now && <SourceChip>velocidad de la última hora</SourceChip>}
+          {now && <SourceChip>evita los desvíos de hoy</SourceChip>}
+        </>
+      ),
+    },
+    {
+      key: 'horario',
+      icon: <Pictogram kind="biotren" />,
+      what: 'Biotrén y 201',
+      value: <SourceChip>con su horario</SourceChip>,
+    },
+    ...(mode === 'arrive'
+      ? [
+          {
+            key: 'llegar',
+            icon: <Pictogram kind="horario" />,
+            what: 'Llegar a las',
+            value: <SourceChip>la salida alcanza en un día lento</SourceChip>,
+          },
+        ]
+      : []),
+    {
+      key: 'pasaje',
+      icon: <Pictogram kind="tarjeta" />,
+      what: 'Pasaje',
+      value: (
+        <>
+          <SourceChip>del pasajero elegido</SourceChip>
+          <SourceChip>cada micro se paga</SourceChip>
+          <SourceChip>L2 con L1: un pasaje</SourceChip>
+        </>
+      ),
+    },
+    {
+      key: 'calculo',
+      what: 'Se calcula',
+      value: <SourceChip>en tu navegador</SourceChip>,
+      note: 'Salvo la caminata del mapa y el punto medio, al pedirlos: A y B van a routing.openstreetmap.de.',
+    },
+  ];
+  // Las marcas de la lista y del paso a paso, cada una con lo que quiere decir.
+  const terms = [
+    { term: '48–58 min', meaning: few ? 'de un día normal a uno lento; con tan pocos días, puede quedar corto' : 'de un día normal a uno lento' },
+    { term: '48+ min', meaning: 'alguna espera sin medir' },
+    {
+      term: 'sin medición',
+      meaning: `poca medición o micro sin GPS (302, 304): sin minutos${mode === 'arrive' ? ' ni hora de salida' : ''} y, por tiempo, al final`,
+    },
+    { term: 'medido en otras horas o días', meaning: 'o con las líneas que van por los mismos paraderos' },
+  ];
   return (
     <AboutDataFold source={plannerSourceParts(measurement, streets)}>
-      <p data-planner-limits-note>
-        Viajes con hasta {ridesWord(MAX_RIDES)} micros o trenes, con paraderos hasta {walkLimitLabel(WALK_REACH_M)} a pie de A y
-        de B y cambios a pie de hasta {walkLimitLabel(TRANSFER_REACH_M)}; cuánto conviene caminar se decide con el costo de cada
-        opción, como lo demás, y ninguna que pierda contra ir todo a pie. No entran los buses rurales ni los colectivos.
-      </p>
-      <p data-planner-times-note>
-        Los minutos son {mode === 'now' ? 'a esta hora' : 'a la hora elegida'}: la caminata{' '}
-        {streets ? 'por calles y veredas' : 'en línea recta, con «~»'}, la espera media en el paradero y el viaje según el GPS de
-        las micros en los últimos {measurement?.days ?? 21} días{measured && `, ${measuredDays(measurement)} con medición`}. El
-        rango va de un día normal a uno lento{few && ' y, con tan pocos días, puede quedar corto'}. El Biotrén y la 201 van con
-        su horario.
-      </p>
-      <p data-planner-unmeasured-note>
-        Con poca medición a {hour}, los minutos de una línea salen de las que van por los mismos paraderos o de otras horas, y
-        su paso lo dice. Sin medición suficiente, o en micros que el GPS no sigue, como la 302 y la 304, la opción queda sin
-        minutos{mode === 'arrive' && ' ni hora de salida'} y, por tiempo, va al final. Una espera sin medir deja el total con «+».
-      </p>
-      {mode === 'now' && (
-        <p>
-          Con «Ahora», la espera de las {LIVE_OPTIONS} primeras es hasta la micro que la app anuncia en vivo, con sus minutos
-          corregidos por lo que la app suele errar a esa hora, en esa línea y en ese paradero; un día lento cuenta que llegue
-          más tarde. El viaje lleva la velocidad de la última hora y no se sube ni se baja donde la línea va desviada hoy. Una
-          línea que no pasa hace mucho más que su intervalo común no tiene espera conocida hasta que la app anuncie una micro suya.
-        </p>
-      )}
-      {mode === 'arrive' && <p>Con «Llegar a las», la hora de salir alcanza también en un día lento.</p>}
-      {timed && (
-        <p>
-          La barra va en la misma escala para todas: puntos a pie, gris la espera, cada micro en su color y, al final, una
-          línea delgada hasta donde llega un día lento.
-        </p>
-      )}
-      <p>
-        El pasaje es el del pasajero elegido. Entre micros no hay transbordo: en una combinación se paga cada una; L2 con L1 del
-        Biotrén es un solo pasaje.
-      </p>
-      <p>
-        La caminata por calles en el mapa y el punto medio los traza routing.openstreetmap.de con A y B, solo al pedirlos; lo
-        demás se calcula en tu navegador.
-      </p>
-      <p>
-        Cómo se calcula, con sus fuentes y lo que todavía no sabe:{' '}
-        <a href={wikiUrl(PLANNER_ARTICLE)} className="underline underline-offset-2 hover:text-foreground" data-planner-article>
-          Cómo calcula el planificador
-        </a>
-        .
-      </p>
+      <div data-planner-limits-note>
+        <DataRows rows={search} />
+      </div>
+      <div className="border-t pt-1.5" data-planner-times-note>
+        <DataRows rows={minutes} />
+      </div>
+      {timed && <JourneyBarLegend className="border-t pt-1.5" />}
+      <TermList terms={terms} className="border-t pt-1.5" />
+      <a
+        href={wikiUrl(PLANNER_ARTICLE)}
+        className="inline-flex min-h-8 items-center gap-1.5 underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+        data-planner-article
+      >
+        <BookOpen className="size-3.5 shrink-0" aria-hidden />
+        Cómo calcula el planificador
+      </a>
       <SourceList
         items={[
           { href: 'https://www.openstreetmap.org/copyright', label: 'OpenStreetMap', aside: 'calles y veredas' },
+          { href: 'https://routing.openstreetmap.de/', label: 'routing.openstreetmap.de', aside: 'a pie en el mapa' },
           { href: 'https://www.efe.cl/itinerario-biotren/', label: 'EFE · itinerario del Biotrén', aside: `desde ${EFE_VALID_FROM}` },
           ...(SANTA_JUANA_LIST ? [{ href: SANTA_JUANA_LIST.sourceUrl, label: 'kupos.cl · salidas de la 201', aside: 'lista del operador' }] : []),
         ]}

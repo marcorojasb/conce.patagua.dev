@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
-import { JourneyBar } from '@/components/journey-bar';
+import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
 import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
@@ -786,6 +786,7 @@ export default function SistemaGraficoInterfaz() {
             className="block"
           >
             <JourneyBarSample />
+            <JourneyBarLegend className="mt-2 w-[22rem] max-w-full text-detalle text-muted-foreground" />
           </Specimen>
 
           <Specimen

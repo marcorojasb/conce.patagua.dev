@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, ArrowUpDown, BellRing, ChevronDown, Locate, LocateFixed, MapPin, Search, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
@@ -31,6 +31,7 @@ import {
   sortJourneys,
   type JourneyLabel,
   type JourneyOrder,
+  type RecommendationReason,
 } from '@/lib/journey-order';
 import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
@@ -305,12 +306,15 @@ function rideNoun(time: TripTime): string {
  * micro 34» (el total con «min» va arriba a la derecha). Sin medición, los
  * metros y las paradas. Cada parte no se corta: la fila parte entre partes.
  */
-function factParts(journey: Journey, clock: string | null): string[] {
+function factParts(journey: Journey, clock: string | null): FactPart[] {
   const parts = factPartsOf(journey);
   return clock ? [clock, ...parts] : parts;
 }
 
-function factPartsOf(journey: Journey): string[] {
+/** Una parte de la línea de datos: texto o, si nombra una línea, su insignia y lo que dice («[62M] no pasa hace 38 min»). */
+type FactPart = string | { code: string; color: string; text: string };
+
+function factPartsOf(journey: Journey): FactPart[] {
   const walk = journey.walkMeters < 15 ? 'sin caminar' : `${walkMeters(journey.walkMeters)} a pie`;
   const { time } = journey;
   if (!time) {
@@ -320,8 +324,12 @@ function factPartsOf(journey: Journey): string[] {
   const waits = time.legs.length > 1 ? 'esperas' : 'espera';
   // Una espera que no se sabe porque la línea no pasa ahora lo dice en vez de «sin medir».
   const stalled = journey.legs.find((leg) => leg.time.stalledMin != null && leg.time.waitS == null);
-  const wait =
-    time.waitMin != null ? `${waits} ~${time.waitMin}` : stalled ? `${legCode(stalled)} ${noPassIn(stalled.time.stalledMin!)}` : `${waits} sin medir`;
+  const wait: FactPart =
+    time.waitMin != null
+      ? `${waits} ~${time.waitMin}`
+      : stalled
+        ? { code: legCode(stalled), color: stalled.trip.route.color, text: noPassIn(stalled.time.stalledMin!) }
+        : `${waits} sin medir`;
   return [walk, wait, `${rideNoun(time)} ${time.rideMin}`];
 }
 
@@ -332,13 +340,20 @@ const legCode = (leg: JourneyLeg): string => directionCode(leg.trip.route, leg.t
 const noPassIn = (minutes: number): string => `no pasa hace ${Math.max(1, Math.round(minutes))} min`;
 
 /** Partes separadas por «·» que no se cortan por dentro: la fila parte después del «·». */
-function Parts({ parts }: { parts: readonly string[] }) {
+function Parts({ parts }: { parts: readonly FactPart[] }) {
   return (
     <>
       {parts.map((part, i) => (
-        <span key={part}>
+        <span key={typeof part === 'string' ? part : `${part.code} ${part.text}`}>
           <span className="whitespace-nowrap">
-            {part}
+            {typeof part === 'string' ? (
+              part
+            ) : (
+              <>
+                <RouteBadge code={part.code} color={part.color} size="sm" className="mr-1 inline-flex align-[-3px]" />
+                {part.text}
+              </>
+            )}
             {i < parts.length - 1 && ' ·'}
           </span>
           {i < parts.length - 1 && ' '}
@@ -431,22 +446,41 @@ function rideText(trip: PlannedTrip): string {
   return `${stops} · ${formatKm(trip.km)}`;
 }
 
-/** «o 304», «o 30M, 42U y 7 más». */
-function alsoLabel(routes: readonly Route[]): string | null {
-  if (routes.length === 0) return null;
-  const codes = routes.map((route) => route.code);
-  const shown = codes.slice(0, 3).join(', ');
-  return codes.length > 3 ? `o ${shown} y ${codes.length - 3} más` : `o ${shown}`;
+/** Las insignias chicas de unas líneas, a lo más 3, y «+7» por las demás: una línea no va escrita en una oración. */
+function SmallBadges({ routes }: { routes: readonly { code: string; color: string }[] }) {
+  return (
+    <>
+      {routes.slice(0, 3).map((route) => (
+        <RouteBadge key={route.code} code={route.code} color={route.color} size="sm" />
+      ))}
+      {routes.length > 3 && <span className="tabular-nums">+{routes.length - 3}</span>}
+    </>
+  );
 }
 
-/** «la 11E tarda ~8 min más», «la 11E y la 16H tardan unos 8 min más». */
-function slowerLabel(slower: JourneyLeg['slower']): string | null {
+/** «o [304]», «o [30M] [42U] [10B] +7»: las que hacen lo mismo, en sus insignias. */
+function alsoLabel(routes: readonly Route[]): ReactNode {
+  if (routes.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1" data-planner-also={routes.length}>
+      o <SmallBadges routes={routes} />
+    </span>
+  );
+}
+
+/** «[11E] +8 min», «[11E] [16H] hasta +8 min»: las que hacen lo mismo pero tardan más, con la diferencia con signo. */
+function slowerLabel(slower: JourneyLeg['slower']): ReactNode {
   if (slower.length === 0) return null;
   const extra = Math.max(...slower.map((s) => s.extraMin));
-  if (slower.length === 1) return `la ${slower[0].route.code} tarda ~${extra} min más`;
-  const codes = slower.slice(0, 3).map((s) => s.route.code);
-  const named = slower.length > 3 ? `${codes.join(', ')} y ${slower.length - 3} más` : `${codes.slice(0, -1).join(', ')} y ${codes.at(-1)}`;
-  return `${named} tardan hasta ~${extra} min más`;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1" data-planner-slower={extra}>
+      <SmallBadges routes={slower.map((s) => s.route)} />
+      <span className="tabular-nums">
+        {slower.length > 1 && 'hasta '}+{extra} min
+      </span>
+      <span className="sr-only">{slower.length > 1 ? ' tardan más' : ' tarda más'}</span>
+    </span>
+  );
 }
 
 /** «cambia en Carrera - Serrano» o, con dos cambios, «cambia en Carrera - Serrano y en Estación Concepción». */
@@ -496,7 +530,7 @@ function JourneyFacts({
   scale: number;
   labels: readonly JourneyLabel[];
   /** En la recomendada, qué gana contra la más rápida. */
-  reason: string | null;
+  reason: RecommendationReason | null;
   /** «sal a las 07:12» o «llegas 08:52–09:01», al comienzo. */
   clock: string | null;
 }) {
@@ -511,11 +545,16 @@ function JourneyFacts({
           </span>
         ))}
         {reason && (
-          <span className="min-w-0 font-medium text-foreground" data-planner-why>
-            {reason}
+          <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5" data-planner-why>
+            contra la más rápida:
+            {[reason.extra, ...reason.gains].map((part) => (
+              <span key={part} className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+                {part}
+              </span>
+            ))}
           </span>
         )}
-        {liveWait && <LiveFact live={liveWait} />}
+        {liveWait && <LiveFact live={liveWait} color={liveColorOf(journey.legs[0], liveWait.code)} />}
         <span className="min-w-0">
           <Parts parts={factParts(journey, clock)} />
         </span>
@@ -524,15 +563,24 @@ function JourneyFacts({
   );
 }
 
-/** «la 80Z pasa en 9 min», en verde y con el símbolo de en vivo: la micro anunciada que se alcanza. */
-function LiveFact({ live }: { live: LiveWait }) {
+/** «[80Z] pasa en 9 min», en verde y con el símbolo de en vivo: la micro anunciada que se alcanza, en su insignia. */
+function LiveFact({ live, color }: { live: LiveWait; color: string }) {
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-live" data-planner-live={live.code}>
       <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
-      la {live.code} {passIn(live)}
+      <RouteBadge code={live.code} color={color} size="sm" />
+      {passIn(live)}
       <span className="sr-only">, en vivo</span>
     </span>
   );
+}
+
+/** El color de la insignia de la micro anunciada: la del tramo o una de las que hacen lo mismo («30Q» de la 30Q/E). */
+function liveColorOf(leg: JourneyLeg, code: string): string {
+  const route = [leg.trip.route, ...leg.also].find(
+    (candidate) => candidate.code === code || candidate.directions?.some((d) => directionCode(candidate, d.directionId) === code),
+  );
+  return (route ?? leg.trip.route).color;
 }
 
 /** «pasa en 9 min», «está pasando». */
@@ -585,7 +633,7 @@ function JourneyRow({
   scale: number;
   labels: readonly JourneyLabel[];
   /** En la recomendada, qué gana contra la más rápida. */
-  reason: string | null;
+  reason: RecommendationReason | null;
   /** A qué hora salir y llegar (sin minutos, null). */
   clock: JourneyClock | null;
   mode: WhenMode;
@@ -913,10 +961,11 @@ function JourneyPass({
               type="button"
               size="sm"
               variant="ghost"
-              className="px-2"
+              className="gap-1.5 px-2"
               onClick={() => onSelectRoute(trip.route.id, trip.directionId ?? undefined)}
             >
-              Ver la {directionCode(trip.route, trip.directionId)}
+              Ver
+              <RouteBadge code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />
             </Button>
           ))
         )}
@@ -1208,17 +1257,17 @@ function JourneyStepItem({
           {stalledMin != null && (
             <span className="flex items-center gap-1 text-detalle font-medium text-stale" data-planner-no-pass={stalledMin}>
               <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-              <span>
-                La {legCode(journey.legs[step.leg])} {noPassIn(stalledMin)}
-              </span>
+              <RouteBadge code={legCode(journey.legs[step.leg])} color={journey.legs[step.leg].trip.route.color} size="sm" />
+              <span>{noPassIn(stalledMin)}</span>
             </span>
           )}
           {/* La micro anunciada que se alcanza: en verde y con el símbolo de en vivo, como en la fila. */}
           {live && (
             <span className="flex items-center gap-1 text-detalle font-medium text-live" data-planner-pass-live>
               <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
+              <RouteBadge code={live.code} color={liveColorOf(journey.legs[step.leg], live.code)} size="sm" />
               <span>
-                La {live.code} {passIn(live)}
+                {passIn(live)}
                 <span className="sr-only">, en vivo</span>
               </span>
             </span>
@@ -1283,13 +1332,16 @@ function otherFares(amounts: FareAmounts, kind: FareKind): string | null {
   return text ? capitalize(text) : null;
 }
 
-/** Con qué se paga un pasaje: «la 41C», «la L1», «L2 y L1» (un solo pasaje en el Biotrén). */
-function partLines(journey: Journey, part: TripFarePart): string {
-  const codes = part.legs.map((i) => {
-    const { trip } = journey.legs[i];
-    return directionCode(trip.route, trip.directionId);
-  });
-  return codes.length > 1 ? `${codes.join(' y ')}` : `la ${codes[0]}`;
+/** Con qué se paga un pasaje, en sus insignias: la 41C, la L1 o L2 y L1 (un solo pasaje en el Biotrén). */
+function PartBadges({ journey, part }: { journey: Journey; part: TripFarePart }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {part.legs.map((i) => {
+        const { trip } = journey.legs[i];
+        return <RouteBadge key={i} code={directionCode(trip.route, trip.directionId)} color={trip.route.color} size="sm" />;
+      })}
+    </span>
+  );
 }
 
 /** Un pasaje sin monto que depende del tramo: Lota (sin tarifa única) y un tramo de Tomé que no llega a Tomé. */
@@ -1298,23 +1350,20 @@ function byStretch(part: TripFarePart, journey: Journey, phase: BusPaymentPhase)
 }
 
 /**
- * Un pasaje de una combinación: «$580 en la 41C»; sin monto, «según el tramo
- * en la 302», «tarifa propia en la 2101» (la ficha de la línea dice por qué)
- * o, si solo falta el de ese pasajero, «sin monto publicado para estudiante
- * con TNE en la 2101».
+ * Un pasaje de una combinación, junto a la insignia de su línea: «$580»; sin
+ * monto, «según el tramo» (302), «tarifa propia» (la ficha de la línea dice
+ * por qué) o, si solo falta el de ese pasajero, «sin monto para estudiante
+ * con TNE».
  */
-function partFare(journey: Journey, part: TripFarePart, kind: FareKind, phase: BusPaymentPhase, first: boolean): string {
-  const where = partLines(journey, part);
+function partFare(journey: Journey, part: TripFarePart, kind: FareKind, phase: BusPaymentPhase): string {
   const amount = part.amounts[kind];
-  const text =
-    amount != null
-      ? `${formatClp(amount)} en ${where}`
-      : part.amounts.adult != null
-        ? `sin monto publicado para ${KIND_NOUN[kind]} en ${where}`
-        : byStretch(part, journey, phase)
-          ? `según el tramo en ${where}`
-          : `tarifa propia en ${where}`;
-  return first ? capitalize(text) : text;
+  return amount != null
+    ? formatClp(amount)
+    : part.amounts.adult != null
+      ? `sin monto para ${KIND_NOUN[kind]}`
+      : byStretch(part, journey, phase)
+        ? 'según el tramo'
+        : 'tarifa propia';
 }
 
 /**
@@ -1366,12 +1415,13 @@ function FareRow({ journey, fareKind, phase }: { journey: Journey; fareKind: Far
   const sum = total[fareKind];
   return (
     <PassRow label="Tarifa" icon={<Pictogram kind="tarjeta" />}>
-      <span data-planner-pass-fare>
-        {parts.map((part, i) => (
-          <Fragment key={part.legs.join('-')}>
-            {i > 0 && ' + '}
-            {partFare(journey, part, fareKind, phase, i === 0)}
-          </Fragment>
+      {/* Cada pasaje en su renglón, con la insignia de su línea a la izquierda del monto. */}
+      <span className="flex flex-col items-end gap-1" data-planner-pass-fare>
+        {parts.map((part) => (
+          <span key={part.legs.join('-')} className="inline-flex items-center gap-1.5" data-planner-fare-part>
+            <PartBadges journey={journey} part={part} />
+            {partFare(journey, part, fareKind, phase)}
+          </span>
         ))}
       </span>
       <span className="block text-detalle text-muted-foreground">

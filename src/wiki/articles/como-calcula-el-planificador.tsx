@@ -104,15 +104,15 @@ export default function ComoCalculaElPlanificador() {
           Florian: se ordenan de la que menos tarda arriba a la que más, y se suma la siguiente mientras tarde menos que lo
           que cuesta, en promedio, esperar a las que ya van y viajar en ellas, con cada minuto de espera a 1,75 veces uno
           arriba. Una que da una vuelta no conviene aunque pase seguido: es mejor dejarla pasar y esperar a una rápida. Una de
-          las juntas que tarda 5 minutos más que el promedio del tramo (y al menos un cuarto más), se dice: «la 11E tarda ~6
-          min más».
+          las juntas que tarda 5 minutos más que el promedio del tramo (y al menos un cuarto más), se dice: «+6 min» junto a
+          su insignia.
         </p>
         <p>
           Arriba va la «Recomendada»: la que sería la mejor con más de esos 36 juegos de pesos (día normal o lento, tres pesos
           para caminar y esperar, tres para los cambios y dos para el pasaje), con el pasaje que paga quien viaja: adulto,
           estudiante o persona mayor. Como no hay un peso único correcto, no se elige uno: se cuenta con cuántos sería la mejor
           cada opción, el método que se llama SMAA (Lahdelma, Hokkanen y Salminen, 1998). Si la recomendada no es la más
-          rápida, dice por qué: «7 min más que la más rápida, pero sin cambios y $580 menos». Las demás siguen de la que gana
+          rápida, dice por qué: «contra la más rápida: +7 min, sin cambios, −$580». Las demás siguen de la que gana
           con más pesos a la que gana con menos. Hace falta que haya al menos dos opciones con minutos medidos; si no, van
           por tiempo.
         </p>
