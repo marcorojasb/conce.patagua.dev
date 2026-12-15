@@ -305,9 +305,10 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
       {/* Dónde queda el número y hacia dónde sale; el detalle, en el artículo de privacidad. */}
       <Notice icon={<ShieldCheck />} data-busapp-privacy>
-        <p>
-          El número queda en {remembered ? 'este equipo' : 'esta pestaña'} y solo sale hacia mibusapp.cl.{' '}
-          <a href={wikiUrl('privacidad')} className="underline underline-offset-2 hover:text-foreground">
+        <p className="flex flex-wrap items-center gap-1">
+          <StatusChip tone="muted">{remembered ? 'guardado en este equipo' : 'solo en esta pestaña'}</StatusChip>
+          <StatusChip tone="muted">sale solo hacia mibusapp.cl</StatusChip>{' '}
+          <a href={wikiUrl('privacidad')} className="ml-1 underline underline-offset-2 hover:text-foreground">
             Privacidad
           </a>
         </p>

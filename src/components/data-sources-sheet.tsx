@@ -3,7 +3,7 @@ import { CalendarDays, Clock, Database, ExternalLink, Mail, Map as MapIcon, Refr
 import { Pictogram } from '@/components/brand/pictogram';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { RouteBadge } from '@/components/route-badge';
-import { DataRows } from '@/components/ui/data-rows';
+import { DataRows, SourceChip } from '@/components/ui/data-rows';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { FigureRow, type Figure } from '@/components/ui/figure-row';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -49,7 +49,8 @@ interface Source {
    */
   detail?: ReactNode[];
   link?: { href: string; label: string };
-  license?: string | { name: string; href: string };
+  /** La licencia o las condiciones, en chips cortos: quién la publica ya lo dice el título. */
+  license?: readonly (string | { name: string; href: string })[];
 }
 
 const FACT_ICON = { date: <CalendarDays />, cadence: <RefreshCw />, clock: <Clock /> } as const;
@@ -97,7 +98,7 @@ function buildSources(): Source[] {
           buses con acceso universal.
         </>,
       ],
-      license: 'Transapp no declara licencia de datos',
+      license: ['sin licencia declarada'],
     },
     {
       title: 'GTFS oficial de la DTPR · frecuencia',
@@ -116,7 +117,7 @@ function buildSources(): Source[] {
         </>,
       ],
       link: { href: gtfs.program.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
-      license: 'La DTPR no declara licencia de datos · información pública del Estado',
+      license: ['información pública del Estado', 'sin licencia declarada'],
     },
     {
       title: 'GPS en vivo · app Transapp',
@@ -148,7 +149,7 @@ function buildSources(): Source[] {
         'El GPS llega con casi un minuto de atraso: cada micro avanza desde donde reportó a la velocidad medida de sus tramos, con una estela de guiones desde el reporte, y su globo dice que la posición es estimada. Una micro que no reportó no aparece.',
         '«Ninguna micro con GPS ahora», en la ficha de una línea: la app avisa en casi todos los paraderos de un sentido que no envía información en tiempo real y no anuncia ninguna micro suya con GPS. El servicio de medición junta esos avisos cada 5 min.',
       ],
-      license: 'Fuente no oficial · sin licencia de datos publicada',
+      license: ['no oficial', 'sin licencia publicada'],
     },
     {
       title: 'Micros estimadas · según la frecuencia medida o el programa',
@@ -176,7 +177,7 @@ function buildSources(): Source[] {
         </>,
         'Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde. Un sentido nunca lleva de las dos a la vez.',
       ],
-      license: 'A partir de Transapp, la DTPR, EFE, la lista de la 201 y la medición propia',
+      license: ['derivado: Transapp, DTPR, EFE, kupos.cl y el GPS'],
     },
     {
       title: 'EFE · itinerarios del Biotrén',
@@ -274,7 +275,7 @@ function buildSources(): Source[] {
         `Quedan fuera los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y se juntan los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}).`,
       ],
       link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
-      license: 'Información pública del operador · sin licencia de datos declarada',
+      license: ['información pública del operador', 'sin licencia declarada'],
     },
     {
       title: 'Minsal · establecimientos de salud',
@@ -293,7 +294,7 @@ function buildSources(): Source[] {
         'Quedan fuera laboratorios, vacunatorios, diálisis, centros dentales y el hospital penitenciario: la capa es para saber adónde ir a atenderse.',
       ],
       link: { href: HEALTH_SOURCE.catalog, label: 'minsal.cl · catálogo de geodatos' },
-      license: 'Información pública del Minsal · sin licencia de datos declarada en el servicio',
+      license: ['información pública', 'sin licencia declarada'],
     },
     {
       title: 'Mineduc · directorio oficial de establecimientos',
@@ -311,7 +312,7 @@ function buildSources(): Source[] {
         'Los institutos y universidades de la capa siguen saliendo de OpenStreetMap.',
       ],
       link: { href: SCHOOL_DIRECTORY_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
-      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+      license: ['datos abiertos', 'sin licencia declarada'],
     },
     {
       title: 'Mineduc · jardines de la JUNJI y de Integra',
@@ -332,7 +333,7 @@ function buildSources(): Source[] {
         'Los demás jardines (particulares y los oficiales sin ubicar) salen de OpenStreetMap; si uno de esos repite un jardín de esta lista, se muestra solo el oficial.',
       ],
       link: { href: KINDERGARTEN_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
-      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+      license: ['datos abiertos', 'sin licencia declarada'],
     },
     {
       title: 'Tramos futuros · proyectos con respaldo oficial',
@@ -348,7 +349,7 @@ function buildSources(): Source[] {
         'La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre.',
         'Cada ficha trae el respaldo, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
       ],
-      license: 'Organismos y prensa citados en cada ficha · trazados de OpenStreetMap bajo ODbL',
+      license: ['fuentes citadas en cada ficha', 'trazados de OpenStreetMap · ODbL'],
     },
     {
       title: 'ODEPA · ferias libres',
@@ -377,7 +378,7 @@ function buildSources(): Source[] {
         'Ese desvío lleva la etiqueta de la feria, no cuenta como novedad y el mapa dibuja la feria a su lado. Un taco fuera de lo común junto a una feria de hoy también la lleva; para los tacos cuentan además las ferias en estacionamientos y plazas.',
       ],
       link: { href: FERIAS_SOURCE.page, label: 'ODEPA · Localizador Nacional de Ferias Libres' },
-      license: 'Información pública de ODEPA · sin licencia de datos declarada en el informe · calles de OpenStreetMap bajo ODbL',
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {
       title: 'Transporte Informa Biobío · cortes y eventos',
@@ -408,7 +409,7 @@ function buildSources(): Source[] {
         />,
       ],
       link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
-      license: 'Información pública del Ministerio de Transportes y Telecomunicaciones · sin licencia de datos declarada en el sitio · calles de OpenStreetMap bajo ODbL',
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {
       title: 'Buses rurales subsidiados · licitaciones de la DTPR',
@@ -430,7 +431,7 @@ function buildSources(): Source[] {
         'Las bases nombran localidades, no paraderos: el trazado sigue los caminos de OpenStreetMap entre ellas y es aproximado, salvo donde OpenStreetMap ya tiene el recorrido.',
       ],
       link: { href: DTPR_TENDERS_URL, label: 'DTPR · Consulta de licitaciones' },
-      license: 'Información pública de la DTPR · trazados de OpenStreetMap bajo ODbL',
+      license: ['información pública', 'trazados de OpenStreetMap · ODbL'],
     },
     {
       title: 'OpenStreetMap',
@@ -447,7 +448,7 @@ function buildSources(): Source[] {
         'Los tramos futuros toman de aquí su trazado de referencia: la vía del ramal Concepción–Curanilahue para el Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
       ],
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
-      license: 'Open Database License (ODbL)',
+      license: ['Open Database License (ODbL)'],
     },
     {
       title: 'OpenFreeMap · mapa base',
@@ -460,7 +461,7 @@ function buildSources(): Source[] {
         'Calles, barrios, agua, parques y edificios de OpenStreetMap, dibujados en tu navegador con un estilo propio en gris, claro u oscuro según el tema.',
       ],
       link: { href: 'https://openfreemap.org/', label: 'openfreemap.org' },
-      license: 'OpenFreeMap © OpenMapTiles · datos © OpenStreetMap (ODbL)',
+      license: ['OpenFreeMap © OpenMapTiles', 'datos © OpenStreetMap (ODbL)'],
     },
     {
       title: 'TomTom · tráfico',
@@ -475,7 +476,7 @@ function buildSources(): Source[] {
         'Las pide el servidor del visor; no se guardan ni se reparten entre visitantes.',
       ],
       link: { href: 'https://www.tomtom.com/', label: 'tomtom.com' },
-      license: { name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' },
+      license: [{ name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' }],
     },
     {
       title: 'Velocidad de las micros · medición propia',
@@ -583,7 +584,7 @@ function buildSources(): Source[] {
       gives: ['Mapa base de respaldo', 'Fondo de pantalla'],
       detail: ['Imágenes con la misma estética gris. El visor las usa solo si el navegador no puede dibujar el mapa de OpenFreeMap.'],
       link: { href: 'https://www.esri.com/en-us/arcgis/products/arcgis-online/overview', label: 'esri.com' },
-      license: 'OpenStreetMap contributors © Esri · HERE, Garmin',
+      license: ['OpenStreetMap contributors © Esri', 'HERE, Garmin'],
     },
   ];
 }
@@ -632,7 +633,7 @@ const PENDING: Source[] = [
     ],
   },
   {
-    title: 'Corredores sin datos publicados: Florida, Yumbel y el resto de Coronel–Lota',
+    title: 'Corredores sin datos publicados · Florida y Yumbel',
     gives: ['Recorridos', 'Horarios'],
     facts: [{ text: 'trazado aproximado y sin horario', tone: 'dashed' }],
     detail: [
@@ -644,7 +645,7 @@ const PENDING: Source[] = [
     ],
   },
   {
-    title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
+    title: 'Pago electrónico',
     gives: ['Transbordo', 'Integración con el Biotrén', 'Validadores'],
     facts: [
       { text: 'marcha blanca desde el 1 dic 2026', icon: 'date' },
@@ -784,7 +785,7 @@ function TermsOfUse() {
                 <StatusChip tone="muted">sin medición: «programada», de 2025</StatusChip>
               </>
             ),
-            note: 'La «programada» es un intervalo fijo, casi siempre más corto que el real: no cuántas micros pasan.',
+            note: 'La «programada» es un intervalo fijo, no cuántas micros pasan.',
           },
           {
             key: 'horario',
@@ -801,7 +802,7 @@ function TermsOfUse() {
                 </StatusChip>
               </>
             ),
-            note: 'Ninguno da la hora exacta en el paradero: las pasadas «aprox.» se calculan desde la salida de la cabecera.',
+            note: 'Las pasadas «aprox.» del paradero se calculan desde la salida de la cabecera.',
           },
           {
             key: 'festivo',
@@ -881,14 +882,16 @@ function SourceCard({ source }: { source: Source }) {
             </a>
           )}
           {license && (
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <span className="inline-flex flex-wrap items-center gap-1 text-muted-foreground" data-source-license>
               <Scale className="size-3 shrink-0" aria-label="Licencia" />
-              {typeof license === 'string' ? (
-                license
-              ) : (
-                <a className="underline-offset-2 hover:text-foreground hover:underline" href={license.href} target="_blank" rel="noopener noreferrer">
-                  {license.name}
-                </a>
+              {license.map((part) =>
+                typeof part === 'string' ? (
+                  <SourceChip key={part}>{part}</SourceChip>
+                ) : (
+                  <SourceChip key={part.name} href={part.href}>
+                    {part.name}
+                  </SourceChip>
+                ),
               )}
             </span>
           )}
