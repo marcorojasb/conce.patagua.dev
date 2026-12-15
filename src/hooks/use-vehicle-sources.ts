@@ -27,7 +27,9 @@ interface Options {
   /** Ficha a la vista (null mientras la del recorrido espera sus datos). */
   selection: Selection | null;
   panelOpen: boolean;
-  /** Paradero seguido (la isla sobre el mapa): va después de la ficha abierta. */
+  /** La subida de «Ir» mientras caminas a ella o esperas: va después de la ficha abierta. */
+  guideStopId: string | null;
+  /** Paradero seguido (la isla sobre el mapa): va después de «Ir». */
   followedStopId: string | null;
   routesVersion: number;
 }
@@ -40,6 +42,7 @@ export function useVehicleSources({
   nearbyOnMap,
   selection,
   panelOpen,
+  guideStopId,
   followedStopId,
   routesVersion,
 }: Options) {
@@ -105,13 +108,14 @@ export function useVehicleSources({
   }, [focus, networkIds, scope, approach, routesVersion]);
 
   // Llegadas en vivo de un solo paradero: el de la ficha a la vista; sin
-  // ficha, el seguido (la isla), y si no, el más cercano de "Cerca de ti"
-  // (sus llegadas van en la tarjeta y, en GPS, sus micros al mapa). Nunca de
-  // los que solo tocan líneas que la fuente no sigue (302/304).
+  // ficha, la subida de «Ir» (su isla), el seguido (la isla), y si no, el más
+  // cercano de "Cerca de ti" (sus llegadas van en la tarjeta y, en GPS, sus
+  // micros al mapa). Nunca de los que solo tocan líneas que la fuente no sigue (302/304).
   const openStop = selection?.kind === 'stop' && !panelOpen ? findStop(selection.id) : null;
+  const guideStop = guideStopId ? findStop(guideStopId) : null;
   const followedStop = followedStopId ? findStop(followedStopId) : null;
   const nearestStopId = nearbyOnMap?.stops[0]?.stop.id ?? null;
-  const liveSource = openStop ?? followedStop ?? (nearestStopId ? findStop(nearestStopId) : null);
+  const liveSource = openStop ?? guideStop ?? followedStop ?? (nearestStopId ? findStop(nearestStopId) : null);
   const liveStopTracked = useMemo(() => {
     if (!liveSource || routesVersion === 0) return false;
     return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));

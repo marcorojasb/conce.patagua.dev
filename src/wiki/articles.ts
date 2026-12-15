@@ -298,6 +298,17 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/sistema-grafico-piezas')),
   },
   {
+    slug: 'sistema-grafico-ir',
+    title: 'Sistema gráfico · Ir paso a paso',
+    navTitle: 'Ir paso a paso',
+    summary:
+      'Cuarta parte del manual: «Ir», el modo del planificador que guía un viaje con tu ubicación. La isla sobre el mapa, sus etapas, la tira del viaje, cómo habla y cuándo avisa.',
+    section: 'marca',
+    updated: '2026-12-15',
+    keywords: ['ir', 'navegación', 'paso a paso', 'guía', 'bajar', 'isla'],
+    Component: lazy(() => import('./articles/sistema-grafico-ir')),
+  },
+  {
     slug: 'sobre-este-wiki',
     title: 'Sobre este wiki',
     summary:

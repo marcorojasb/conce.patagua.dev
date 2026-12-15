@@ -2,14 +2,15 @@
 // contaba en párrafos largos, dibujado. El costo de una opción en cajas, dos
 // opciones de ejemplo en barras con su costo, con cuántos de los juegos de
 // pesos gana cada una, las franjas del día, el orden de respaldo de un tramo
-// sin muestras y dónde avisa antes de bajar. Los pesos salen del código
-// (journey-cost.ts): si cambia uno, cambia el dibujo; las cifras del ejemplo
-// son inventadas y el artículo lo dice. Las distancias del aviso llegan del
-// artículo, que las prueba su test (ride-progress.ts trae el GPS de las micros
-// y no se carga en el wiki).
+// sin muestras, las etapas de «Ir» y dónde avisa antes de bajar. Los pesos
+// salen del código (journey-cost.ts): si cambia uno, cambia el dibujo; las
+// cifras del ejemplo son inventadas y el artículo lo dice. Las distancias de
+// «Ir» llegan del artículo, que las prueba su test (trip-guide.ts y
+// ride-progress.ts traen el GPS de las micros y no se cargan en el wiki).
 
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
 import { StatusChip } from '@/components/ui/status-chip';
 import { formatClp, URBAN_FARES } from '@/lib/fares';
@@ -319,6 +320,38 @@ export function SharedLegBadges({ routes, more, extraMin }: { routes: readonly {
       {more != null && <span className="tabular-nums">+{more}</span>}
       {extraMin != null && <span className="tabular-nums">+{extraMin} min</span>}
     </span>
+  );
+}
+
+/**
+ * Las etapas de «Ir» en orden, con su pictograma, y entre una y otra, cuándo
+ * pasa sola a la siguiente: a `atStopM` del paradero, `boardedM` por el
+ * recorrido más allá de la subida y a `arrivedM` de la bajada.
+ */
+export function GuideStagesRule({ atStopM, boardedM, arrivedM }: { atStopM: number; boardedM: number; arrivedM: number }) {
+  const stages = [
+    { key: 'walk', icon: <Pictogram kind="peaton" className="size-4" />, label: 'Camina', next: `a ${atStopM} m del paradero` },
+    { key: 'wait', icon: <Pictogram kind="paradero" className="size-4" />, label: 'Espera', next: `${boardedM} m por el recorrido` },
+    { key: 'ride', icon: <Pictogram kind="micro" className="size-4" />, label: 'Arriba', next: `a ${arrivedM} m de la bajada` },
+    { key: 'off', icon: <span className="inline-flex size-4 items-center justify-center rounded-full bg-destination text-[10px] font-semibold text-white">B</span>, label: 'Bajas o llegas', next: null },
+  ];
+  return (
+    <ol className="flex flex-wrap items-start gap-x-1 gap-y-3" aria-label="Las etapas de «Ir» y cuándo pasa a la siguiente" data-guide-stages-rule>
+      {stages.map((stage) => (
+        <li key={stage.key} className="flex items-start gap-1">
+          <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[13px] font-medium">
+            <span aria-hidden className="inline-flex">{stage.icon}</span>
+            {stage.label}
+          </span>
+          {stage.next && (
+            <span className="flex flex-col items-center px-1 pt-0.5 text-[12px] leading-tight text-muted-foreground">
+              <ChevronRight aria-hidden className="size-4" />
+              <span className="max-w-[7rem] text-center tabular-nums">{stage.next}</span>
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -1,8 +1,8 @@
 // Dónde vas arriba de la micro (o del tren) respecto de donde te bajas, para
-// «Avisarme antes de bajar»: tu posición se proyecta sobre el trazado del
+// «Ir» paso a paso: tu posición se proyecta sobre el trazado del
 // sentido (src/realtime/gps-ahead.ts) y se cuentan las paradas que quedan
 // hasta la bajada. No usa el GPS de las micros ni sale del navegador: solo tu
-// ubicación, en memoria (src/lib/ride-alert.ts).
+// ubicación, en memoria (src/lib/trip-guide.ts).
 //
 // Un tramo del planificador puede ir en varias líneas juntas (las que suben y
 // bajan en los mismos paraderos): se mide contra el trazado de cada una y
@@ -84,6 +84,25 @@ export type RidePosition =
       near: boolean;
       arrived: boolean;
     };
+
+/**
+ * ¿Ya vas arriba? Cuántos metros pasada la subida vas sobre el recorrido de
+ * alguna de las líneas del tramo, si son `pastM` o más (y antes de pasar la
+ * bajada), en su sentido; null si no: para «Ir», que así deja de esperar en
+ * el paradero.
+ */
+export function rideBoardedAt(tracks: readonly RideTrack[], fix: RideFix, pastM: number): number | null {
+  if (!(fix.accuracy <= RIDE.maxAccuracyM)) return null;
+  let best: number | null = null;
+  for (const { track, board, alight } of tracks) {
+    const from = track.stopAlong[board];
+    const projected = track.project(fix.lat, fix.lng, fix.heading, { from, to: track.stopAlong[alight] + RIDE.pastAlightM });
+    if (!projected || !projected.aligned || projected.offset > RIDE.maxOffsetM) continue;
+    const past = projected.along - from;
+    if (past >= pastM && (best == null || past > best)) best = past;
+  }
+  return best;
+}
 
 /** Dónde vas respecto de la bajada, según tu ubicación. */
 export function ridePosition(tracks: readonly RideTrack[], fix: RideFix, last: RideLast | null): RidePosition {

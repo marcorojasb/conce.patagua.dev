@@ -384,9 +384,13 @@ export default function SistemaGrafico() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            , y las piezas para redes en la tercera,{' '}
+            , las piezas para redes en la tercera,{' '}
             <a href="/wiki/sistema-grafico-piezas" className={LINK}>
               Sistema gráfico · piezas para compartir
+            </a>
+            , y la guía paso a paso del planificador en la cuarta,{' '}
+            <a href="/wiki/sistema-grafico-ir" className={LINK}>
+              Sistema gráfico · Ir paso a paso
             </a>
             .
           </>,
