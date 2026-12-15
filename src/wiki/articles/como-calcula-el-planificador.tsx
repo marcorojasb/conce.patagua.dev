@@ -1,8 +1,8 @@
 // Cómo calcula el planificador: de dónde salen las opciones, los minutos, la
 // caminata y el pasaje, qué mira en vivo y qué no sabe. Las cifras son las del
 // código (src/lib/journeys.ts, trip-times.ts, street-walk.ts, journey-live.ts,
-// today-traffic.ts, trip-fares.ts, journey-when.ts, journey-order.ts y, del
-// aviso antes de bajar, ride-progress.ts y ride-alert.ts):
+// today-traffic.ts, trip-fares.ts, journey-when.ts, journey-order.ts y, de
+// «Ir» paso a paso, ride-progress.ts y trip-guide.ts):
 // como-calcula-el-planificador.test.ts falla si una cambia y el artículo no.
 // Lo que dice el panel en «Sobre estos datos» (src/components/planner-about.tsx)
 // enlaza aquí.
@@ -27,6 +27,7 @@ import {
   CostFormula,
   DayBands,
   FallbackChain,
+  GuideStagesRule,
   RegularityScale,
   RideAlertRule,
   SharedLegBadges,
@@ -529,23 +530,28 @@ export default function ComoCalculaElPlanificador() {
         </p>
       </Section>
 
-      <Section title="Avisarme antes de bajar">
+      <Section title="Ir paso a paso">
         <p>
-          Con una opción abierta, el botón «Avisarme» sigue tu ubicación sobre el recorrido de la micro o el tren (y de
-          las líneas que hacen el mismo tramo, así da igual en cuál subes) y, sobre el mapa, dice dónde te bajas y cuántas
-          paradas quedan.
+          Con una opción abierta, «Ir» la sigue paso a paso con tu ubicación: caminar al paradero, esperar, ir arriba, bajarte
+          y caminar a B. Sobre el mapa, una isla dice qué hacer ahora y cuánto falta, y mientras caminas o esperas trae las
+          micros de tu tramo que vienen en vivo.
+        </p>
+        <GuideStagesRule atStopM={40} boardedM={120} arrivedM={40} />
+        <p>
+          Pasa sola de una etapa a la siguiente: a 40 m del paradero empiezas a esperar, y cuando avanzas 120 m por el
+          recorrido más allá de la subida ya vas arriba. Sin ubicación, o si se equivoca, las flechas de la isla cambian de
+          etapa a mano.
         </p>
         <RideAlertRule warnM={300} arrivedM={40} />
         <p>
           Avisa una sola vez por bajada, cuando la próxima parada es la tuya o queda a 300 m o menos por el recorrido: con una
           vibración en los teléfonos Android (el iPhone no deja vibrar a una página web) y un aviso en pantalla que también lee
-          el lector de pantalla. A 40 m de la parada dice que llegaste y, si el viaje tiene un cambio, pasa a la micro
-          siguiente.
+          el lector de pantalla. A 40 m de la parada dice que llegaste y pasa a la etapa siguiente.
         </p>
         <p>
-          No usa el GPS de las micros: solo el de tu teléfono. No cuenta paradas con una ubicación menos precisa que 100 m ni
-          si quedas a más de 150 m del recorrido. El navegador deja de dar la ubicación con la pantalla apagada o en otra
-          aplicación, así que mientras avisa el visor pide dejar la pantalla encendida. Se apaga solo a las 2 horas.
+          No usa el GPS de las micros: solo el de tu teléfono, y el viaje no sale de él. No cuenta paradas con una ubicación
+          menos precisa que 100 m ni si quedas a más de 150 m del recorrido. El navegador deja de dar la ubicación con la
+          pantalla apagada, así que mientras guía el visor pide dejarla encendida. Se apaga solo a las 2 horas.
         </p>
       </Section>
 
@@ -599,7 +605,7 @@ export default function ComoCalculaElPlanificador() {
             ['Taco de hoy', <SourceLink href={`${REPO}/src/lib/today-traffic.ts`}>src/lib/today-traffic.ts</SourceLink>],
             ['Pasaje', <SourceLink href={`${REPO}/src/lib/trip-fares.ts`}>src/lib/trip-fares.ts</SourceLink>],
             ['Etiquetas y orden', <SourceLink href={`${REPO}/src/lib/journey-order.ts`}>src/lib/journey-order.ts</SourceLink>],
-            ['Aviso antes de bajar', <SourceLink href={`${REPO}/src/lib/ride-alert.ts`}>src/lib/ride-alert.ts</SourceLink>],
+            ['Ir paso a paso', <SourceLink href={`${REPO}/src/lib/trip-guide.ts`}>src/lib/trip-guide.ts</SourceLink>],
           ]}
         />
         <p>

@@ -46,6 +46,15 @@ const CONTEXT_FILTER = (args.get('contexts') ?? '').split(',').filter(Boolean);
 const WORKERS = Number(args.get('workers') ?? 3);
 const PORT = Number(args.get('port') ?? 5296);
 const REPORT = args.get('report') ?? '.cache/smoke-touch/report.md';
+/**
+ * Lo que puede tardar la primera ficha de un caso en verse tras el toque: es
+ * un chunk aparte y, con Vite en desarrollo recién partido, el primer caso lo
+ * pide antes de que esté transformado. En el contenedor, 0,6 a 0,9 s en frío y
+ * 0,35 s ya caliente (15-12-2026, WebKit en iPhone); en el CI la del primer
+ * caso pasó una vez de 1,5 s (la selección ya estaba, la ficha llegó para el
+ * segundo toque). El globo se sigue mirando en 0,1, 0,7 y 1,5 s.
+ */
+const FIRST_SHEET_MS = 8_000;
 
 // ── Elementos ───────────────────────────────────────────────────────────────
 
@@ -328,7 +337,17 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     if (identity && strict && !el.globe.test(`${identity.primary} | ${identity.secondary}`)) {
       fail('toque', `el globo no es del elemento tocado: «${identity.primary} | ${identity.secondary}»`);
     }
-    if (strict && el.expect === 'sheet' && !first.sheet) fail('toque', 'no se abrió la ficha');
+    if (strict && el.expect === 'sheet' && !first.sheet) {
+      // La ficha puede venir todavía en camino (su chunk, la primera vez): se espera, sin volver a tocar.
+      const t0 = Date.now();
+      let late: unknown = null;
+      while (!late && Date.now() - t0 < FIRST_SHEET_MS) {
+        await wait(100);
+        late = await probe(page, 'sheet');
+      }
+      if (late) result.steps.push(`(la ficha llegó ${((Date.now() - t0) / 1000 + 1.5).toFixed(1)} s después del toque)`);
+      else fail('toque', 'no se abrió la ficha');
+    }
     if (strict && el.expect === 'globe' && first.sheet) fail('toque', `se abrió una ficha («${first.sheet.title}») en un dato sin ficha`);
 
     // 2. Otra vez lo mismo (la ficha ya abierta).

@@ -27,7 +27,10 @@ import {
   openPanel,
   setPrefs,
 } from '@/hooks/use-view-state';
-import { inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
+import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
+import { getMyLocation, inGranConcepcion, nextMyLocationFix } from '@/lib/my-location';
+import { guideTripOf } from '@/lib/guide-trip';
+import { startTripGuide } from '@/lib/trip-guide';
 import type { FareKind } from '@/lib/fares';
 import { DEFAULT_JOURNEY_ORDER, sortJourneys, type JourneyOrder } from '@/lib/journey-order';
 import { journeyGeometry } from '@/lib/journey-geometry';
@@ -64,6 +67,8 @@ interface Options {
   onSelectStop: (id: string) => void;
   /** Avisos sobre el mapa (ubicación fuera del Gran Concepción). */
   onNotice: (text: string) => void;
+  /** «Ir» empezó: en el teléfono se cierra el planificador y queda el mapa con la isla. */
+  onGoStarted: () => void;
 }
 
 interface MidpointState {
@@ -167,6 +172,7 @@ export function usePlannerState({
   onSelectRoute,
   onSelectStop,
   onNotice,
+  onGoStarted,
 }: Options): PlannerState {
   // null: sin elección, manda `noLines`. Buscar solo en las líneas de entrada
   // (cuando el visor abría con el Biotrén y los interurbanos) respondía
@@ -355,6 +361,26 @@ export function usePlannerState({
     [openJourney, openWalkPaths, showWalk],
   );
 
+  // «Ir»: el viaje paso a paso con tu ubicación (src/lib/trip-guide.ts). En el teléfono el mapa te sigue
+  // (con la ubicación ya a la vista, encuadra lo que tienes por delante); en el computador, el viaje entero.
+  const onGo = useCallback(
+    (journey: Journey) => {
+      if (!a || !b) return;
+      const desktop = matchesMedia(DESKTOP_QUERY);
+      const walkPaths = openJourney?.key === journey.key ? openWalkPaths : null;
+      startTripGuide({ ...guideTripOf(journey, a, b), journey, walkPaths }, { follow: !desktop });
+      onGoStarted();
+      const { fix } = getMyLocation();
+      const target = journey.legs[0].trip.board;
+      if (!desktop && fix && inGranConcepcion(fix.lat, fix.lng)) {
+        flyMapTo({ kind: 'bounds', path: walkView([[fix.lat, fix.lng], [target.lat, target.lng]]) });
+      } else {
+        flyMapTo({ kind: 'bounds', path: journeyGeometry(journey, [a.lat, a.lng], [b.lat, b.lng]).bounds });
+      }
+    },
+    [a, b, openJourney, openWalkPaths, onGoStarted],
+  );
+
   const abortMidpoint = useCallback(() => {
     midpointAbortRef.current?.abort();
     midpointAbortRef.current = null;
@@ -500,6 +526,7 @@ export function usePlannerState({
       walkTrace,
       onWalkTraceToggle,
       onShowWalk,
+      onGo,
       midpoint: midpoint?.result ?? null,
       midpointLoading: midpoint?.loading ?? false,
       midpointError: midpoint?.error ?? null,
@@ -532,6 +559,7 @@ export function usePlannerState({
       walkTrace,
       onWalkTraceToggle,
       onShowWalk,
+      onGo,
       midpoint,
       onComputeMidpoint,
       onClearMidpoint,

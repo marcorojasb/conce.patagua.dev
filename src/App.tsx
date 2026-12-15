@@ -13,7 +13,7 @@ import { MapOverlayColumn, OverlayItem } from '@/components/map-overlay-column';
 import { MicrosSlot } from '@/components/micros-slot';
 import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
-import { RideIsland } from '@/components/ride-island';
+import { TripGuideIsland } from '@/components/trip-guide-island';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
@@ -36,7 +36,7 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedStop } from '@/lib/followed-stop';
-import { getRideAlert, startRideAlert, subscribeRideAlert, subscribeRideAlertExpired } from '@/lib/ride-alert';
+import { getTripGuide, guideLiveStopId, startTripGuide, subscribeTripGuide, subscribeTripGuideExpired } from '@/lib/trip-guide';
 import { getMapViewport } from '@/lib/map-viewport';
 import { outOfView, SPARSE_LAYERS } from '@/lib/layer-extent';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
@@ -168,15 +168,17 @@ export default function App() {
     [pushNotice],
   );
 
-  // ── Aviso antes de bajar ──────────────────────────────────────────────────
-  // En memoria (src/lib/ride-alert.ts), como el paradero seguido. Se apaga solo a las 2 h.
-  const rideAlert = useSyncExternalStore(subscribeRideAlert, getRideAlert, getRideAlert);
+  // ── Ir paso a paso ────────────────────────────────────────────────────────
+  // En memoria (src/lib/trip-guide.ts), como el paradero seguido. Se apaga solo
+  // a las 2 h; el aviso vuelve a la etapa en que iba.
+  const guide = useSyncExternalStore(subscribeTripGuide, getTripGuide, getTripGuide);
+  const guideStopId = guideLiveStopId(guide);
   useEffect(
     () =>
-      subscribeRideAlertExpired((ended) => {
-        pushNotice('Se dejó de avisar antes de bajar tras 2 h', {
-          label: 'Avisar otra vez',
-          run: () => startRideAlert(ended.journeyKey, ended.legs.slice(ended.leg)),
+      subscribeTripGuideExpired((ended) => {
+        pushNotice('«Ir» se apagó tras 2 h', {
+          label: 'Ir otra vez',
+          run: () => startTripGuide(ended.trip, { from: ended.stage }),
         });
       }),
     [pushNotice],
@@ -191,6 +193,7 @@ export default function App() {
     nearbyOnMap,
     selection: shownSelection,
     panelOpen: !!panel,
+    guideStopId,
     followedStopId: followedStop?.id ?? null,
     routesVersion,
   });
@@ -254,6 +257,10 @@ export default function App() {
     [selectAndHideWelcome, openPanel],
   );
 
+  // «Ir» empezó: en el teléfono se cierra el planificador y queda el mapa con la isla.
+  const onGoStarted = useCallback(() => {
+    if (!isDesktop) closeSurface();
+  }, [isDesktop, closeSurface]);
   const planner = usePlannerState({
     a: prefs.planner.a,
     b: prefs.planner.b,
@@ -265,16 +272,22 @@ export default function App() {
     onSelectRoute: onSelectRouteFromList,
     onSelectStop: onSelectStopFromList,
     onNotice: pushNotice,
+    onGoStarted,
   });
+  // Con el planificador cerrado y «Ir» en camino, el mapa dibuja el viaje que se sigue.
+  const guideJourney = panel !== 'planner' ? (guide?.trip.journey ?? null) : null;
   const plannerOnMap = useMemo(
-    () => ({
-      a: prefs.planner.a,
-      b: prefs.planner.b,
-      midpoint: planner.midpoint,
-      journey: planner.openJourney,
-      walkPaths: planner.openWalkPaths,
-    }),
-    [prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney, planner.openWalkPaths],
+    () =>
+      guideJourney && guide
+        ? { a: guide.trip.a, b: guide.trip.b, midpoint: null, journey: guideJourney, walkPaths: guide.trip.walkPaths ?? null }
+        : {
+            a: prefs.planner.a,
+            b: prefs.planner.b,
+            midpoint: planner.midpoint,
+            journey: planner.openJourney,
+            walkPaths: planner.openWalkPaths,
+          },
+    [guideJourney, guide, prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney, planner.openWalkPaths],
   );
 
   const onToggleVisible = useCallback(
@@ -436,8 +449,9 @@ export default function App() {
   const hasPlannerPoints = !!(prefs.planner.a || prefs.planner.b);
   const onClearPlannerPoints = useCallback(() => setPrefs({ planner: { a: null, b: null } }), [setPrefs]);
   const plannerPointsHint = useMemo(
-    () => (hasPlannerPoints && panel !== 'planner' ? { onOpen: onOpenPlanner, onClear: onClearPlannerPoints } : null),
-    [hasPlannerPoints, panel, onOpenPlanner, onClearPlannerPoints],
+    // Con «Ir» en camino, la isla ya es el planificador sobre el mapa.
+    () => (hasPlannerPoints && panel !== 'planner' && !guide ? { onOpen: onOpenPlanner, onClear: onClearPlannerPoints } : null),
+    [hasPlannerPoints, panel, guide, onOpenPlanner, onClearPlannerPoints],
   );
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
   // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
@@ -533,16 +547,17 @@ export default function App() {
               />
             }
           >
-            {rideAlert && (
+            {guide && (
               <OverlayItem>
-                <RideIsland alert={rideAlert} />
+                <TripGuideIsland guide={guide} live={live} />
               </OverlayItem>
             )}
             {followedStop && openStopId !== followedStop.id && (
               <OverlayItem>
                 <StopIsland
                   stop={followedStop}
-                  paused={openStopId != null}
+                  // Con la ficha de otro paradero o la subida de «Ir», el visor consulta ese: la isla queda en pausa.
+                  paused={openStopId != null || (guideStopId != null && guideStopId !== followedStop.id)}
                   live={live}
                   onOpen={onSelectStopFromList}
                 />

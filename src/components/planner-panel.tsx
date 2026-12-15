@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpDown, BellRing, ChevronDown, ChevronRight, Clock, Hourglass, Locate, LocateFixed, MapPin, Moon, Repeat, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight, Clock, Hourglass, Locate, LocateFixed, MapPin, Moon, Navigation2, Repeat, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -19,7 +19,6 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
 import { formatClp, routeFare, type FareKind } from '@/lib/fares';
-import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { barScale, journeyBar, type JourneyBar as Bar } from '@/lib/journey-bar';
 import {
   JOURNEY_LABEL_TEXT,
@@ -36,8 +35,8 @@ import {
 import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
 import { describePoint } from '@/lib/point-name';
-import { legsOf, oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
-import { getRideAlert, startRideAlert, stopRideAlert, subscribeRideAlert, type RideAlertLeg } from '@/lib/ride-alert';
+import { oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
+import { getTripGuide, stopTripGuide, subscribeTripGuide, type GuideStage, type TripGuide } from '@/lib/trip-guide';
 import { routeColorVars } from '@/lib/route-colors';
 import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
@@ -51,7 +50,6 @@ import { tacosLead, tacosOnLeg, tacosTitle, type Taco } from '@/lib/anomalies';
 import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
-import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
 import type { LatLng, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
@@ -96,6 +94,7 @@ export function PlannerPanel({
   walkTrace,
   onWalkTraceToggle,
   onShowWalk,
+  onGo,
   midpoint,
   midpointLoading,
   midpointError,
@@ -230,6 +229,7 @@ export function PlannerPanel({
                     onShowWalk={onShowWalk}
                     onSelectRoute={onSelectRoute}
                     onSelectStop={onSelectStop}
+                    onGo={onGo}
                   />
                 ))}
               </List>
@@ -705,6 +705,7 @@ function JourneyRow({
   onShowWalk,
   onSelectRoute,
   onSelectStop,
+  onGo,
 }: {
   journey: Journey;
   bar: Bar | null;
@@ -730,6 +731,7 @@ function JourneyRow({
   onShowWalk: (index: number) => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
+  onGo: PlannerPanelProps['onGo'];
 }) {
   const passId = useId();
   const { legs } = journey;
@@ -749,6 +751,7 @@ function JourneyRow({
       onShowWalk={onShowWalk}
       onSelectRoute={onSelectRoute}
       onSelectStop={onSelectStop}
+      onGo={onGo}
     />
   );
   const facts = (
@@ -914,6 +917,7 @@ function JourneyPass({
   onShowWalk,
   onSelectRoute,
   onSelectStop,
+  onGo,
 }: {
   id: string;
   journey: Journey;
@@ -927,16 +931,14 @@ function JourneyPass({
   onShowWalk: (index: number) => void;
   onSelectRoute: PlannerPanelProps['onSelectRoute'];
   onSelectStop: PlannerPanelProps['onSelectStop'];
+  onGo: PlannerPanelProps['onGo'];
 }) {
   const { legs, time } = journey;
   const first = legs[0];
-  const board = first.trip.board;
   const next = useNextPass(first.trip);
-  const live = liveStopCode(board.id) != null && !onlyUntrackedLines([first.trip.route, ...first.also]);
-  const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
-  const following = followed?.stopId === board.id;
-  const rideAlert = useSyncExternalStore(subscribeRideAlert, getRideAlert, getRideAlert);
-  const alerting = rideAlert?.journeyKey === journey.key;
+  // «Ir» con esta opción: el pase marca la etapa en que vas.
+  const guide = useSyncExternalStore(subscribeTripGuide, getTripGuide, getTripGuide);
+  const going = guide?.trip.key === journey.key ? guide : null;
   const firstTime = first.measured ? first.time : null;
   // Con horario, la espera ya dice qué salida se alcanza (la próxima desde ahora puede irse antes de llegar
   // al paradero); con la espera medida, el intervalo del programa (o la próxima de una sola de las juntas) diría otra cosa.
@@ -977,6 +979,7 @@ function JourneyPass({
             next={hideNext ? null : next.label}
             ends={ends}
             tacos={legTacos}
+            guide={going ? guideMarkOf(steps, i, going) : null}
             onShowWalk={onShowWalk}
             onSelectRoute={onSelectRoute}
             onSelectStop={onSelectStop}
@@ -986,68 +989,71 @@ function JourneyPass({
       {/* Lo que se paga, si la fila de arriba no lo dice entero (un pasaje sin monto o varios pasajes). */}
       <FareRow journey={journey} fareKind={fareKind} phase={phase} />
       {walks && walkTrace.state === 'error' && <Notice tone="danger">{walkTrace.error}</Notice>}
-      {/* Las acciones del viaje, como en las fichas: a lo más tres botones iguales. Ver un paradero o una micro se toca en su paso. */}
+      {/* Las acciones del viaje, como en las fichas: «Ir», relleno, completa el planificador; ver un paradero o una micro se toca en su paso. */}
       <SheetActions>
+        <GoButton going={going != null} onGo={() => onGo(journey)} />
         {/* En el mapa la caminata va en recta: por calles solo si se pide (sus puntas, A y B incluidos, van a routing.openstreetmap.de). */}
         {walks && <WalkTraceButton trace={walkTrace} onToggle={onWalkTraceToggle} />}
-        {/* La isla sobre el mapa sigue las micros de la subida al cerrar el planificador. */}
-        {live && (
-          <Button
-            type="button"
-            size="sm"
-            variant={following ? 'secondary' : 'outline'}
-            aria-pressed={following}
-            aria-label={following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
-            title={following ? 'Siguiendo este paradero' : 'Seguir este paradero'}
-            onClick={() => (following ? unfollowStop() : followStop(board.id))}
-          >
-            <Pictogram kind="en-vivo" className="size-3.5 shrink-0" />
-            <span className="truncate">{following ? 'Siguiendo' : 'Seguir'}</span>
-          </Button>
-        )}
-        {/* Con tu ubicación, en memoria: la isla sobre el mapa cuenta las paradas y avisa una vez antes de cada bajada. */}
-        <Button
-          type="button"
-          size="sm"
-          variant={alerting ? 'secondary' : 'outline'}
-          aria-pressed={alerting}
-          aria-label={alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
-          title={alerting ? 'Avisando antes de bajar' : 'Avisarme antes de bajar'}
-          onClick={() => (alerting ? stopRideAlert() : startRideAlert(journey.key, rideAlertLegs(journey)))}
-          data-planner-ride-alert
-        >
-          <BellRing className="size-3.5 shrink-0" />
-          <span className="truncate">{alerting ? 'Avisando' : 'Avisarme'}</span>
-        </Button>
       </SheetActions>
     </div>
   );
 }
 
-/** ¿El sentido pasa por la subida y, después, por la bajada? */
-function servesInOrder(stops: readonly { id: string }[], boardId: string, alightId: string): boolean {
-  const board = stops.findIndex((stop) => stop.id === boardId);
-  return board >= 0 && stops.findIndex((stop, i) => i > board && stop.id === alightId) >= 0;
+/**
+ * «Ir»: el viaje paso a paso sobre el mapa (src/lib/trip-guide.ts), con tu
+ * ubicación y las llegadas en vivo de cada subida; ya en camino, «Terminar».
+ */
+function GoButton({ going, onGo }: { going: boolean; onGo: () => void }) {
+  const name = going ? 'Terminar el viaje paso a paso' : 'Ir paso a paso';
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={going ? 'outline' : 'default'}
+      aria-label={name}
+      title={name}
+      onClick={going ? stopTripGuide : onGo}
+      data-planner-go={going ? 'on' : 'off'}
+    >
+      {going ? <X className="size-3.5 shrink-0" /> : <Navigation2 className="size-3.5 shrink-0 fill-current" />}
+      <span className="truncate">{going ? 'Terminar' : 'Ir'}</span>
+    </Button>
+  );
+}
+
+/** La etapa de «Ir» de cada paso del pase: de A a la subida, a pie; subir y esperar; ir arriba y bajar. */
+function stepStage(steps: readonly JourneyStep[], index: number, guide: TripGuide): number | 'end' | 'start' {
+  const step = steps[index];
+  if (step.kind === 'start') return 'start';
+  if (step.kind === 'end') return 'end';
+  const find = (kind: GuideStage['kind'], leg: number) => guide.stages.findIndex((stage) => stage.kind === kind && stage.leg === leg);
+  if (step.kind === 'walk') {
+    // El trecho a pie va antes de la subida que sigue (o de B).
+    const next = steps.slice(index + 1).find((candidate) => candidate.kind === 'board' || candidate.kind === 'change' || candidate.kind === 'end');
+    return find('walk', next && 'leg' in next ? next.leg : guide.trip.legs.length);
+  }
+  if (step.kind === 'board' || step.kind === 'wait' || step.kind === 'change') return find('wait', step.leg);
+  return find('ride', step.leg);
 }
 
 /**
- * Los tramos del viaje para «Avisarme antes de bajar»: el sentido de su línea
- * y los de las que hacen el mismo tramo (da igual en cuál se sube).
+ * Lo hecho y lo de ahora en el pase, mientras «Ir» sigue esta opción. Subir
+ * es lo de ahora mientras se espera, salvo que el pase traiga la espera:
+ * entonces ese paso es lo de ahora y llegar al paradero ya está hecho. Arriba
+ * va la micro; con la bajada cerca o al llegar, la bajada.
  */
-function rideAlertLegs(journey: Journey): RideAlertLeg[] {
-  return journey.legs.map(({ trip, also }) => {
-    const own = legsOf(trip.route).filter((leg) => leg.key === trip.directionKey);
-    const others = also.flatMap((route) => legsOf(route).filter((leg) => servesInOrder(leg.stops, trip.board.id, trip.alight.id)));
-    return {
-      lines: [...own, ...others].map(({ path, stops }) => ({ path, stops })),
-      code: directionCode(trip.route, trip.directionId),
-      color: trip.route.color,
-      boardStopId: trip.board.id,
-      boardName: trip.board.name,
-      alightStopId: trip.alight.id,
-      alightName: trip.alight.name,
-    };
-  });
+function guideMarkOf(steps: readonly JourneyStep[], index: number, guide: TripGuide): 'done' | 'now' | null {
+  const stage = stepStage(steps, index, guide);
+  if (stage === 'start') return 'done';
+  if (stage === 'end') return guide.phase === 'done' ? 'now' : null;
+  if (stage < 0) return null;
+  if (guide.phase === 'done' || stage < guide.stage) return 'done';
+  if (stage !== guide.stage) return null;
+  const { kind } = steps[index];
+  const alighting = guide.phase === 'near' || guide.phase === 'arrived';
+  if (kind === 'ride') return alighting ? 'done' : 'now';
+  if (kind === 'alight') return alighting ? 'now' : null;
+  return (kind === 'board' || kind === 'change') && steps[index + 1]?.kind === 'wait' ? 'done' : 'now';
 }
 
 /**
@@ -1220,6 +1226,7 @@ function JourneyStepItem({
   next,
   ends,
   tacos,
+  guide,
   onShowWalk,
   onSelectRoute,
   onSelectStop,
@@ -1227,6 +1234,8 @@ function JourneyStepItem({
   journey: Journey;
   steps: readonly JourneyStep[];
   index: number;
+  /** Con «Ir» en esta opción: lo hecho (atenuado) y lo de ahora (resaltado). */
+  guide: 'done' | 'now' | null;
   streets: boolean;
   next: string | null;
   /** A qué hora se sale de A y se llega a B; null con «Ahora» o sin minutos. */
@@ -1396,11 +1405,17 @@ function JourneyStepItem({
     }
   }
   return (
-    <li className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2" data-step={step.kind}>
+    <li
+      className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2', guide === 'done' && 'opacity-50')}
+      data-step={step.kind}
+      data-guide-step={guide ?? undefined}
+      aria-current={guide === 'now' ? 'step' : undefined}
+    >
       <span className="relative">
         <StepRail journey={journey} steps={steps} index={index} />
       </span>
-      <div className="min-w-0 py-1.5 text-cuerpo leading-5">{content}</div>
+      {/* Lo de ahora, con «Ir»: la fila en el fondo de lo elegido, como la opción abierta. */}
+      <div className={cn('min-w-0 py-1.5 text-cuerpo leading-5', guide === 'now' && '-mx-1.5 rounded-md bg-accent px-1.5')}>{content}</div>
     </li>
   );
 }
