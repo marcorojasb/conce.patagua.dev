@@ -93,7 +93,8 @@ export function CauseChip({
   );
 }
 
-const NOTICE_ICONS = { obra: Construction, evento: Flag, otro: Megaphone } as const;
+/** El ícono de lo que es un aviso oficial: obras, un evento u otro corte. */
+export const NOTICE_ICONS = { obra: Construction, evento: Flag, otro: Megaphone } as const;
 
 /**
  * «Aviso oficial · Abdón Cifuentes · 09:00–16:00», con el ícono de lo que es

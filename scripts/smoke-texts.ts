@@ -48,6 +48,8 @@ const TRIP = '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670';
 const TRIP_LIVE = '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989';
 const FERIA: OpenOptions = { clock: FERIA_SUNDAY, detours: 'ferias' };
 const PODA: OpenOptions = { clock: PODA_SATURDAY, detours: 'poda', officialNotices: 'fixtures' };
+/** La poda sin desvíos del GPS: el corte avisado solo. */
+const CORTE: OpenOptions = { clock: PODA_SATURDAY, officialNotices: 'fixtures' };
 
 /**
  * Las pantallas que se miden: cada ficha y panel del visor con los estados que
@@ -73,6 +75,7 @@ const STATES: State[] = [
   { id: 'linea-30qe-desvio', url: '/?route=30QE', options: { detours: 'fixtures' }, ready: surfaceShows(/GPS/) },
   { id: 'linea-10an-feria', url: '/?route=10AN', options: FERIA, ready: surfaceShows(/feria/i) },
   { id: 'linea-24mf-taco', url: '/?route=24MF', options: { anomalies: 'fixtures' }, ready: surfaceShows(/Sentidos/) },
+  { id: 'linea-corte', url: '/?route=43JT', options: CORTE, ready: surfaceShows(/Corte avisado/) },
   { id: 'linea-201-horarios', url: '/?route=201&tab=horarios', ready: surfaceShows(/kupos\.cl/) },
   { id: 'linea-l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceShows(/EFE/) },
   { id: 'linea-20nf-sin-frecuencia', url: '/?route=20NF', ready: surfaceShows(/Sentidos/) },
@@ -84,11 +87,13 @@ const STATES: State[] = [
   { id: 'paradero-otra-calle', url: '/?stop=gtfs-stop-42315', options: { bypassed: 'fixtures', live: 'bypassed' }, ready: surfaceShows(/otra calle/) },
   { id: 'paradero-feria', url: '/?stop=gtfs-stop-49137', options: FERIA, ready: surfaceShows(/feria/i) },
   { id: 'paradero-aviso-oficial', url: '/?stop=gtfs-stop-39537', options: PODA, ready: surfaceShows(/Aviso oficial/) },
+  { id: 'paradero-corte', url: '/?stop=gtfs-stop-39537', options: CORTE, ready: surfaceShows(/Corte avisado/) },
   { id: 'estacion-biotren', url: '/?stop=osm-4593412639', ready: surfaceShows(/Biotrén|L1|L2/) },
   { id: 'avisos-desvios', url: '/?panel=avisos', options: { detours: 'fixtures' }, ready: surfaceShows(/GPS/) },
   { id: 'avisos-parciales', url: '/?panel=avisos', options: { detours: 'partial' }, ready: surfaceShows(/GPS/) },
   { id: 'avisos-ferias', url: '/?panel=avisos', options: FERIA, ready: surfaceShows(/feria/i) },
   { id: 'avisos-oficiales', url: '/?panel=avisos', options: PODA, ready: surfaceShows(/aviso oficial/i) },
+  { id: 'avisos-cortes', url: '/?panel=avisos', options: CORTE, ready: surfaceShows(/Corte avisado/) },
   { id: 'avisos-tacos', url: '/?panel=avisos', options: { anomalies: 'replay' }, ready: surfaceShows(/taco/i) },
   { id: 'avisos-sin-gps', url: '/?panel=avisos', options: { anomalies: 'outage' }, ready: surfaceShows(/GPS/) },
   {
