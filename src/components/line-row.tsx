@@ -5,7 +5,6 @@
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
 import type { MouseEvent, ReactNode } from 'react';
-import { InlineMarks } from '@/components/inline-marks';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
@@ -26,8 +25,8 @@ export interface LineIdentity {
   livery?: LiveryName | readonly [];
   /**
    * Símbolos del recorrido, no de una micro (acceso universal de forma
-   * recurrente, RouteAccessSymbol): pegados a la última palabra del destino o
-   * del nombre, también en una fila con hora. Los de una micro van en `marks`.
+   * recurrente, RouteAccessSymbol): al lado de la insignia, también en una
+   * fila con hora. Los de una micro van en `marks`, junto a su hora.
    */
   routeMarks?: ReactNode;
 }
@@ -58,18 +57,35 @@ export interface LineArrival {
 }
 
 /**
+ * Los símbolos del recorrido (`routeMarks`), al lado de la insignia: al
+ * comienzo de la columna del texto. Una fila sin ellos no guarda su espacio:
+ * su texto empieza junto a la insignia.
+ */
+export function RouteMarks({ children }: { children: ReactNode }) {
+  return (
+    <span data-route-mark className="flex shrink-0 items-center gap-1.5">
+      {children}
+    </span>
+  );
+}
+
+/** La columna del texto de una fila de línea: los símbolos del recorrido, si hay, y después el texto. */
+function LineText({ routeMarks, className, children }: { routeMarks?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
+      {routeMarks && <RouteMarks>{routeMarks}</RouteMarks>}
+      {children}
+    </span>
+  );
+}
+
+/**
  * Lo que se lee después de la insignia: «a destino», «termina aquí» o el nombre.
  * `wrap`: pasa de renglón en vez de cortarse con «…» (el buscador, que en un
- * teléfono de 320 px dejaba «Hualqui ↔ Merca…»). Los símbolos del recorrido
- * (`routeMarks`), al pasar de renglón, van pegados a la última palabra: bajan con ella.
+ * teléfono de 320 px dejaba «Hualqui ↔ Merca…»).
  */
-function lineTitle(
-  { destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>,
-  wrap = false,
-  routeMarks?: ReactNode,
-): ReactNode {
+function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination' | 'name' | 'ends'>, wrap = false): ReactNode {
   const fit = wrap ? 'min-w-0 text-balance break-words' : 'min-w-0 truncate';
-  const after = wrap && routeMarks ? <InlineMarks>{routeMarks}</InlineMarks> : null;
   if (ends) return <span className={cn(fit, 'font-normal text-muted-foreground')}>termina aquí</span>;
   if (destination != null)
     return wrap ? (
@@ -77,17 +93,13 @@ function lineTitle(
         <span className="to-word">a</span>
         {'\u00a0'}
         {destination}
-        {after}
       </span>
     ) : (
       <ToDestination destination={destination} />
     );
   if (name != null)
     return (
-      <span className={fit}>
-        {name}
-        {after}
-      </span>
+      <span className={fit}>{name}</span>
     );
   return null;
 }
@@ -114,18 +126,12 @@ export function LineLabel({
   className?: string;
   wrap?: boolean;
 }) {
-  const title = lineTitle({ destination, name, ends }, wrap, routeMarks);
+  const title = lineTitle({ destination, name, ends }, wrap);
   return (
     <span className={cn('flex min-w-0 items-center gap-2', className)}>
       <RouteBadge code={code} color={color} livery={livery} size={size} />{' '}
-      {routeMarks && !wrap ? (
-        <span className="flex min-w-0 items-center gap-1.5">
-          {title}
-          {routeMarks}
-        </span>
-      ) : (
-        title
-      )}
+      {/* Una sola pieza con el título: con `contents` (buscador) es la columna del texto. */}
+      <LineText routeMarks={routeMarks}>{title}</LineText>
     </span>
   );
 }
@@ -218,32 +224,29 @@ export function LineRowContent(props: LineRowContentProps) {
   // cortarse con «…»: lo que distingue dos filas suele ser el final («Terminal
   // Collao ↔ Michaihue» y «Terminal Collao ↔ Av. Michaihue»).
   const wraps = !ends && (name != null || destination != null);
-  const title = lineTitle({ destination, name, ends }, wraps, routeMarks);
-  // Sin pasar de renglón, los del recorrido van con los de la micro, tras el título.
-  const after = wraps ? marks : (routeMarks || marks) && (
-    <>
-      {routeMarks}
-      {marks}
-    </>
-  );
+  const title = lineTitle({ destination, name, ends }, wraps);
+  // Los de la micro, tras el título.
+  const after = marks;
   return (
     <>
       <RouteBadge code={code} color={color} livery={livery} />{' '}
-      <ListRowText
-        wrap={wraps}
-        title={
-          after ? (
-            <span className="flex min-w-0 items-center gap-1.5">
-              {title}
-              {after}
-            </span>
-          ) : (
-            title
-          )
-        }
-      >
-        {detail}
-      </ListRowText>
+      <LineText routeMarks={routeMarks}>
+        <ListRowText
+          wrap={wraps}
+          title={
+            after ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {title}
+                {after}
+              </span>
+            ) : (
+              title
+            )
+          }
+        >
+          {detail}
+        </ListRowText>
+      </LineText>
       {/* Lo de la derecha en una sola pieza: en una lista de filas de línea es la tercera columna. */}
       {trailing && <span className="flex shrink-0 items-center justify-end gap-2">{trailing}</span>}
     </>
@@ -274,13 +277,12 @@ function TimedLineRowContent({
   timeNote,
   badgeSize,
 }: LineRowContentProps) {
-  const after = routeMarks ? <InlineMarks>{routeMarks}</InlineMarks> : null;
   return (
     <>
       {badgeSize === 'sm' ? <RouteBadge code={code} color={color} size="sm" className="self-center" /> : <RouteBadge code={code} color={color} livery={livery} />}{' '}
       {/* El destino puede ocupar dos renglones antes de cortarse: en una fila con hora es lo que más se lee. */}
-      <div className="min-w-0 text-cuerpo font-medium leading-5">
-        <span className="line-clamp-2 break-words">
+      <LineText routeMarks={routeMarks} className="text-cuerpo font-medium leading-5">
+        <span className="line-clamp-2 min-w-0 break-words">
           {ends ? (
             <span className="font-normal text-muted-foreground">termina aquí</span>
           ) : destination != null ? (
@@ -289,16 +291,12 @@ function TimedLineRowContent({
               <span className="to-word">a</span>
               {'\u00a0'}
               {destination}
-              {after}
             </>
           ) : (
-            <>
-              {name}
-              {after}
-            </>
+            name
           )}
         </span>
-      </div>
+      </LineText>
       {/* Los símbolos son de esa micro, no de la línea: junto a su hora, como en «luego 9 ♿ y 30 min», Cerca de ti y la isla. */}
       <span className="flex shrink-0 items-center justify-end gap-1.5 text-right">
         {marks}

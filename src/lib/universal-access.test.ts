@@ -9,8 +9,10 @@ import {
   isRecurrentAccess,
   RECURRENT_ACCESS,
   recurrentAccessLabel,
+  routeAccessLabel,
   routeAccessOf,
 } from './universal-access';
+import { ROUTES } from '@/data/routes';
 
 const fleet = parseGpsFleet(gpsFleetFixture(Date.parse('2026-12-14T19:00:00Z')))!;
 
@@ -60,5 +62,26 @@ describe('routeAccessOf', () => {
     expect(routeAccessOf(fleet, 'L1')).toBeNull();
     expect(accessTimePercent({ blocks: 0, blocksWithAccess: 0 })).toBe(0);
     expect(accessDaysLabel({ days: 1, withAccess: 1 })).toBe('1 de 1 día');
+  });
+});
+
+describe('routeAccessLabel', () => {
+  // Los recorridos de micros llegan después (chunk diferido): basta con lo que la regla mira.
+  const micro = (code: string, network?: string) => ({ code, type: 'micro' as const, network });
+
+  it('las líneas del Biotrén lo llevan siempre: todos sus trenes, sin la cuenta del GPS', () => {
+    const biotren = ROUTES.filter((r) => r.type === 'biotren');
+    expect(biotren.map((r) => r.code).sort()).toEqual(['L1', 'L2']);
+    for (const r of biotren) {
+      expect(routeAccessLabel(fleet, r)).toBe('Con acceso universal: todos los trenes del Biotrén');
+      expect(routeAccessLabel(null, r)).toBe('Con acceso universal: todos los trenes del Biotrén');
+    }
+  });
+
+  it('una micro o un interurbano, por la regla de los días', () => {
+    expect(routeAccessLabel(fleet, micro('22XE'))).toBe('Con micros de acceso universal: alguna anduvo 8 de 8 días');
+    expect(routeAccessLabel(fleet, micro('201', 'Interurbano Santa Juana'))).toBe('Con micros de acceso universal: alguna anduvo 8 de 8 días');
+    expect(routeAccessLabel(fleet, micro('22JO'))).toBeNull();
+    expect(routeAccessLabel(null, micro('22XE'))).toBeNull();
   });
 });

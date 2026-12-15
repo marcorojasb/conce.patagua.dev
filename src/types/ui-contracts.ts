@@ -133,8 +133,6 @@ export interface SurfaceChrome {
 export interface FloatingInfoPanelProps {
   chrome: SurfaceChrome;
   title: ReactNode;
-  /** Símbolos tras la última palabra del título (acceso universal del recorrido), sin cambiar su nombre accesible. */
-  titleMarks?: ReactNode;
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;

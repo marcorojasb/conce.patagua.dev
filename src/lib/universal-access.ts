@@ -1,6 +1,6 @@
 // Recorridos con micros de acceso universal de forma recurrente (pedido de
 // quien administra el sitio, 14-12-2026): llevan el Símbolo Internacional de
-// Accesibilidad tras su nombre o destino en la barra, la ficha del recorrido,
+// Accesibilidad al lado de su insignia en la barra, la ficha del recorrido,
 // «Más tarde» del paradero, el buscador y el planificador.
 //
 // No basta con que el GPS haya visto una vez una micro con el símbolo en un
@@ -16,12 +16,20 @@
 //   y al menos RECURRENT_ACCESS.minDays días.
 //
 // El mínimo de días es para que se repita: con la cuenta recién empezada, o un
-// recorrido que anda pocos días, uno o dos días no bastan. Lo que la regla no
-// dice (cuánto rato anduvo, qué tipos de día no) lo dice la ficha del
-// recorrido con las mismas cifras. Nunca se marca un recorrido por su empresa,
-// sus buses o una lista a mano: solo por lo que vio el GPS.
+// recorrido que anda pocos días, uno o dos días no bastan. Los días van en el
+// nombre del símbolo; lo que la regla no dice (cuánto rato anduvo, qué tipos de
+// día no), en la tabla del artículo «Micros de alto estándar». Nunca se marca
+// un recorrido de micros por su empresa, sus buses o una lista a mano: solo por
+// lo que vio el GPS.
+//
+// La excepción es un medio en que todos los vehículos tienen acceso universal
+// (MODE_ACCESS): el Biotrén, cuyos trenes lo tienen todos (pedido del
+// 15-12-2026). Sus líneas lo llevan siempre, como dato del medio; el GPS no ve
+// los trenes, así que no hay días que contar.
 
 import type { AccessDays, GpsFleet, RouteAccessDays } from '@/realtime/gps-fleet';
+import { routeMode, type RouteMode } from '@/lib/route-labels';
+import type { Route } from '@/types/transport';
 
 export const RECURRENT_ACCESS = {
   /** Días con alguna micro con acceso universal que hacen falta como mínimo. */
@@ -101,4 +109,24 @@ export function accessDaysLabel({ days, withAccess }: Pick<AccessDays, 'days' | 
 /** El nombre del símbolo junto a un recorrido: qué dice y con qué cifra. */
 export function recurrentAccessLabel(access: Pick<AccessDays, 'days' | 'withAccess'>): string {
   return `Con micros de acceso universal: alguna anduvo ${accessDaysLabel(access)}`;
+}
+
+/**
+ * Medios en que todos los vehículos tienen acceso universal, con el nombre del
+ * símbolo junto a sus líneas: lo llevan siempre, sin la cuenta del GPS.
+ */
+export const MODE_ACCESS: Partial<Record<RouteMode, string>> = {
+  biotren: 'Con acceso universal: todos los trenes del Biotrén',
+};
+
+/**
+ * El nombre del símbolo de acceso universal junto a un recorrido: el de su
+ * medio si todos sus vehículos lo tienen; si no, el de la regla de los días.
+ * null si no lo lleva (o no hay cuenta del GPS).
+ */
+export function routeAccessLabel(fleet: GpsFleet | null, route: Pick<Route, 'code' | 'type' | 'network'>): string | null {
+  const byMode = MODE_ACCESS[routeMode(route)];
+  if (byMode) return byMode;
+  const access = routeAccessOf(fleet, route.code);
+  return access?.recurrent ? recurrentAccessLabel(access) : null;
 }
