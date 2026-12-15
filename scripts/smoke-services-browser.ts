@@ -959,7 +959,7 @@ step('P4 «Programa por hora» en el paradero: a qué horas hay servicio, sin co
     const text = (await section.innerText()).replace(/\s+/g, ' ');
     if (/\d+ pasadas?/.test(text)) fail(`"Programa por hora" counts passes: ${text}`);
     // 37477 tiene pasadas a las 00 h del mismo día de servicio: no abren el servicio, lo cierran.
-    if (!text.includes('Servicio programado entre las 05:00 y las 00:59')) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
+    if (!/con servicio programado 05:00–00:59/.test(text)) fail(`Expected the service window from 05:00 to 00:59: ${text}`);
     if (text.includes('lista del operador')) fail(`37477 (no 201) mentions the operator list: ${text}`);
     // Cada hora se nombra con texto dentro del <li> (un aria-label en un <li> vacío no siempre se lee).
     const names = await section.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
@@ -1018,7 +1018,7 @@ step('P5 paradero de la 201 un lunes: la tira, «Próximas pasadas» y «Última
     await visible(strip.locator('ol li').first(), '"Programa por hora" at 20150');
     const text = (await strip.innerText()).replace(/\s+/g, ' ');
     // El programa trae la 201 de 05:54 a 24:09: esas horas no son las del día hábil.
-    if (!text.includes('Servicio programado entre las 06:00 y las 22:59')) fail(`Expected the weekday window of the operator list: ${text}`);
+    if (!/con servicio programado 06:00–22:59/.test(text)) fail(`Expected the weekday window of the operator list: ${text}`);
     const names = await strip.locator('ol li').evaluateAll((items) => items.map((li) => li.textContent ?? ''));
     const lastOn = names.filter((name) => name.includes('hay servicio')).at(-1) ?? '';
     const last = await row201(page, 'Últimas de hoy');
@@ -1517,7 +1517,8 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
         fail(`Desktop Horarios moved although 08:35 was in view (scrollTop ${opened.scrollTop}, day picker in view ${opened.daysInView}).`);
       }
       await surfaceWith(page, /Próxima 08:35 · en [45] min/, '201 next departure from Santa Juana');
-      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana/, '201 board cites its source');
+      await surfaceWith(page, /Transportes Santa Juana · kupos\.cl · 25 nov 2026/, '201 board cites its source');
+      await surfaceWith(page, /Sale de Santa Juana\s*pueden faltar las primeras/, '201 board flags the first departures from Santa Juana');
       const current = board.locator('[aria-current="time"]');
       if ((await current.count()) !== 1) fail(`Expected one aria-current="time" with one direction, got ${await current.count()}.`);
       if ((await current.getAttribute('datetime')) !== '08:35') fail(`Next departure is ${await current.getAttribute('datetime')}, not 08:35.`);
@@ -1542,7 +1543,7 @@ step('S14b la 201 un miércoles a las 08:30: tablero del operador con la próxim
       await visible(board.locator('table').nth(1), 'L2 board with both directions');
       const trains = await board.locator('time').count();
       if (trains !== 104) fail(`L2 board lists ${trains} trains on a weekday (expected 104).`);
-      await surfaceWith(page, /EFE · itinerario vigente desde 15 jul 2026 · solo corridas de cabecera a cabecera/, 'L2 board cites EFE');
+      await surfaceWith(page, /EFE · itinerario · desde 15 jul 2026\s*solo cabecera a cabecera/, 'L2 board cites EFE');
       await wait(1_000);
       const l2 = await boardLayout(board);
       if (l2.scrollTop !== 0 || !l2.daysInView || !l2.nextInView) {
@@ -1637,13 +1638,13 @@ step('S14c la 201 un sábado y un domingo: el tablero de su lista con la próxim
     await surfaceWith(page, /Sale de Santa Juana\s*\n/, '201 Saturday board header');
     // A las 08:10 la próxima del sábado desde Santa Juana es la de 08:30 (en día hábil sería la de 08:10).
     await surfaceWith(page, /Próxima 08:30 · en (19|20) min/, '201 next Saturday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl · 5 dic 2026 · /, '201 Saturday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 5 dic 2026/, '201 Saturday board cites its source');
   });
   await withSession({ url: '/?route=201&tab=horarios&dir=0', clock: SUNDAY_1000, playwrightClock: true }, async ({ page }) => {
     await visible(departuresBoard(page), '201 departures board on a Sunday');
     // A las 10:00 la próxima del domingo desde Santa Juana es la de 10:30 (sábado y día hábil, 10:01).
     await surfaceWith(page, /Próxima 10:30 · en (29|30) min/, '201 next Sunday departure from Santa Juana');
-    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 Sunday board cites its source');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 Sunday board cites its source');
   });
 });
 
@@ -1663,7 +1664,7 @@ step('S14d la 201 un festivo de lunes a viernes: la ficha y el mapa van con la l
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /Hoy es festivo: salen las mismas que el domingo/, '201 schedule says the holiday runs like Sunday');
     await visible(departuresBoard(page), '201 departures board on a holiday');
-    await surfaceWith(page, /kupos\.cl · 6 dic 2026 · /, '201 holiday board cites the Sunday list');
+    await surfaceWith(page, /kupos\.cl · 6 dic 2026/, '201 holiday board cites the Sunday list');
     if ((await surface(page).first().locator('[data-schedule-holiday]').count()) > 0) {
       fail('201 on a holiday says the program applies instead of the list.');
     }
@@ -1872,7 +1873,7 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /05:00–21:00 · cada 10–26 min/, '30Q measured range by direction');
-    await surfaceWith(page, /Alto de cada barra: micros por hora, con GPS/, 'what the bars count');
+    await surfaceWith(page, /micros por hora · con GPS/, 'what the bars count');
     if ((await sheet.locator('[data-frequency-strip]').count()) !== 2) fail('30QE Horarios: expected one strip per direction.');
   });
   await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
@@ -2502,7 +2503,7 @@ step('D10b la punta de la tarde real del 11-12-2026: 10 tacos nombrados por su c
     // La 10C/P cruza 3: los dos de la 10P van en una sola nota.
     await goto(page, '/?route=10CP');
     const group = surface(page).first().locator('[data-route-taco-group]');
-    await visible(group.filter({ hasText: /10P\s*a Leonera: 2 tacos fuera de lo común\.[\s\S]*pocos días medidos/ }), 'one note for the two tacos of the 10P');
+    await visible(group.filter({ hasText: /10P\s*a Leonera: 2 tacos fuera de lo común[\s\S]*pocos días medidos/ }), 'one note for the two tacos of the 10P');
     if ((await group.locator('[data-route-taco]').count()) !== 2) fail('The 10P note does not list its two tacos.');
     if ((await surface(page).first().locator('[data-route-taco]').count()) !== 3) fail('The 10C/P sheet does not list its three tacos.');
   });
@@ -2530,7 +2531,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     await surface(page).first().locator('[data-service-notice="tacos"] summary').click();
     await surfaceWith(
       page,
-      /Paicaví, de Paredes a Gral\. Cruz\s*desde las \d\d:\d\d\s*hoy\s*7 min\s*lo común\s*3 min\s*7 km\/h, lo común 19\s*815 m\s*5 de 6 micros lentas/,
+      /Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz\s*desde las \d\d:\d\d\s*hoy\s*7 min\s*lo común\s*3 min\s*7 km\/h, lo común 19\s*815 m\s*5 de 6 micros lentas/,
       'Paicaví taco with its street, minutes in bars, and how fast, how long and how many micros in chips',
     );
     // El de 21 de Mayo se juzgó con un solo día de su tipo: lo dice; el de Paicaví, con 4, no.
@@ -2547,7 +2548,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     // La 11Q se juzgó con 2 días de su tipo: lo dice.
     await surfaceWith(page, /11Q\s*a Los Bloques no pasa\s*sin pasar\s*27 min\s*lo común\s*cada 8 min\s*pocos días medidos/, '11EQ that does not pass, with few days');
     if ((await surface(page).first().locator('[data-route-no-pass][data-few-days]').count()) !== 1) fail('The 11EQ note does not mark its few days.');
-    await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común en Paicaví, de Paredes a Gral\. Cruz\.\s*hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
+    await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común\s*Paicaví, de Paredes a Gral\. Cruz[\s\S]*?hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
     await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
     const fold = surface(page).first().locator('[data-about-data]').first();
     await visible(fold.locator('summary').filter({ hasText: /tacos: GPS contra lo normal/ }), '«Sobre estos datos» names where the notes come from');
@@ -2561,7 +2562,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
 
     // Un paradero del medio del taco y uno de la 62M.
     await goto(page, '/?stop=39617');
-    await surfaceWith(page, /Taco fuera de lo común en Paicaví, de Paredes a Gral\. Cruz\./, 'stop inside the taco');
+    await surfaceWith(page, /Taco fuera de lo común\s*Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz/, 'stop inside the taco, its stretch drawn');
     await surfaceWith(page, /11Q\s*a Los Bloques no pasa\s*sin pasar\s*27 min\s*lo común\s*cada 8 min\s*pocos días medidos/, 'stop of the 11Q');
     await waitForTacoMap(page, (n) => n === 1, 'the stop sheet draws its taco');
     // Casi todas las líneas del paradero pasan por el taco: las primeras y «+N».

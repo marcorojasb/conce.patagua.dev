@@ -491,9 +491,18 @@ function windowOfSpans(spans: readonly ServiceSpan[] | undefined): [number, numb
   return [Math.min(...spans.map(([start]) => start)), Math.max(...spans.map(([, end]) => end))];
 }
 
-/** Qué miden las barras de las tiras con GPS, una vez bajo el eje. */
+/** Qué miden las barras de las tiras con GPS, una vez bajo el eje: la leyenda, con su muestra de barras. */
 function MeasuredCaption() {
-  return <p className="mt-1 text-nota text-muted-foreground" data-frequency-caption>Alto de cada barra: micros por hora, con GPS</p>;
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-nota text-muted-foreground" data-frequency-caption>
+      <svg aria-hidden viewBox="0 0 12 10" width={12} height={10} className="shrink-0 text-foreground/45">
+        <rect x="0" y="5" width="3" height="5" rx="0.5" fill="currentColor" />
+        <rect x="4.5" y="1" width="3" height="9" rx="0.5" fill="currentColor" />
+        <rect x="9" y="3.5" width="3" height="6.5" rx="0.5" fill="currentColor" />
+      </svg>
+      micros por hora · con GPS
+    </p>
+  );
 }
 
 /** Líneas sin programa: lo que midió el GPS hoy, por sentido, en sus ventanas de salida. */

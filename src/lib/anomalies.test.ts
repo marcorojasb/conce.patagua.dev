@@ -9,7 +9,6 @@ import {
   noPassTitle,
   resolveAnomalies,
   tacoDrawings,
-  tacoHeading,
   tacoMinutesLabel,
   tacosFor,
   tacosLead,
@@ -17,7 +16,7 @@ import {
   tacoSpans,
   tacosTitle,
   tacoSpeedLabel,
-  tacoWhere,
+  trechoLabel,
   trechoPlace,
 } from '@/lib/anomalies';
 import { stopName } from '@/lib/gps-detours';
@@ -105,11 +104,11 @@ describe('lo que no anda como lo común', () => {
     expect(resolved.tacos.every((t) => t.days === 2)).toBe(true);
     const [granBretana] = resolved.tacos;
     expect(tacoMinutesLabel(granBretana)).toBe('21 min en vez de 1');
-    expect(tacoWhere(granBretana, stopName)).toBe('en Gran Bretaña, de Edyce a Bb');
+    expect(trechoLabel(granBretana.stopIds.map(stopName))).toBe('Gran Bretaña, de Edyce a Bb');
     // La fuente escribe la Autopista de otra forma en cada punta: entre sus dos paraderos.
     const autopista = resolved.tacos.find((t) => t.id === '8921285>38533')!;
-    expect(tacoHeading(autopista, stopName)).toBe(
-      'Entre Autopista Concepción esq. Talcahuano 7100 y Autopista Concep Talcahuano esq. Río Colorado Oriente',
+    expect(trechoLabel(autopista.stopIds.map(stopName))).toBe(
+      'entre Autopista Concepción esq. Talcahuano 7100 y Autopista Concep Talcahuano esq. Río Colorado Oriente',
     );
     expect(tacosLead(resolved.tacos, stopName)).toBe('Gran Bretaña, Instituto Forestal y 8 más');
     expect(tacosLead(resolved.tacos.slice(0, 3), stopName)).toBe('Gran Bretaña, Instituto Forestal y Av. Diagonal Biobío');
