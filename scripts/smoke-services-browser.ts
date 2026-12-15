@@ -2454,7 +2454,7 @@ step('D10b la punta de la tarde real del 11-12-2026: 10 tacos nombrados por su c
   await withSession({ url: trip.url, anomalies: 'replay', travelTimes: 'fixtures', live: 'empty' }, async ({ page }) => {
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await planner.locator('[data-planner-journey]').first().locator('button').first().click();
-    await visible(planner.locator('[data-planner-taco="1"]').filter({ hasText: 'Taco fuera de lo común en Gran Bretaña, de Edyce a Bb' }), 'the pass names the taco it crosses');
+    await visible(planner.locator('[data-planner-taco="1"]').filter({ hasText: /Taco fuera de lo común\s*Gran Bretaña, de Edyce a Bb/ }), 'the pass names the taco it crosses');
   });
 });
 
@@ -3279,7 +3279,7 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
     if (outbound?.variant && !rowText.includes(outbound.variant)) fail(`Trip row lacks the direction badge ${outbound.variant}: ${rowText}`);
     if (!rowText.includes(`a ${outbound?.destination}`)) fail(`Trip row lacks «a ${outbound?.destination}»: ${rowText}`);
-    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) · \d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
+    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?\d+ paradas/.test(rowText)) fail(`Trip row lacks the walk and stops: ${rowText}`);
     if ((await row.locator(DATA.plannerBar).count()) > 0) fail('A trip without GPS minutes draws a time bar.');
     if (/A \d+ m · B \d+ m/.test(rowText)) fail(`Trip row still reads like the old match: ${rowText}`);
 
@@ -3294,8 +3294,9 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
     if (steps.join(' ') !== 'start walk board ride alight walk end' && steps.join(' ') !== 'start board ride alight end') {
       fail(`Unexpected steps for a trip without GPS minutes: ${steps.join(' ')}`);
     }
-    await visible(pass.locator('dt', { hasText: 'Tarifa' }), 'pass row «Tarifa»');
-    if ((await pass.locator('dt', { hasText: /^Total$/ }).count()) > 0) fail('Total row without GPS minutes.');
+    // Un pasaje con su monto lo dice la fila de la opción: el pase no lo repite.
+    await visible(planner.locator(DATA.plannerTrip).first().locator('[data-planner-fare]'), 'fare in the option row');
+    if ((await pass.locator('dt').count()) > 0) fail('The pass repeats the fare of its row.');
     await visible(pass.locator(DATA.plannerNext).filter({ hasText: /según el programa/ }), 'next pass labelled with its source');
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     if (!passText.includes(trip.board.name) || !passText.includes(trip.alight.name)) fail(`Pass lacks the stops: ${passText}`);
@@ -3308,8 +3309,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
       fail(`The pass should say the stops are at A and B: ${passText}`);
     }
 
-    // «Ver el paradero …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
-    await pass.getByRole('button', { name: `Ver el paradero ${trip.board.name}` }).click();
+    // «Sube en …» abre la ficha del paradero con push; Atrás vuelve al pase abierto.
+    await pass.getByRole('button', { name: `Sube en ${trip.board.name}: ver el paradero`, exact: true }).click();
     await waitForUrl(page, (u) => param(u, 'stop') === trip.board.id, `Expected ?stop=${trip.board.id}`);
     await visible(page.locator(DATA.stopLines), 'stop sheet from the pass');
     await page.goBack();
@@ -3397,7 +3398,8 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     const row = planner.locator(DATA.plannerTrip).first();
     await visible(row.locator(DATA.plannerTotal), 'total minutes on the first trip');
     const rowText = (await row.innerText()).replace(/\s+/g, ' ');
-    if (!/(\d+ m|\d+,\d km|sin caminar)( a pie)? · espera ~\d+ · micro \d+/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
+    // Cada cifra con su pictograma; el lector de pantalla oye qué es (a pie, espera, micro).
+    if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?espera ~\d+ min ?micro \d+ min/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
     // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
     await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
@@ -3416,15 +3418,16 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if ((await article.getAttribute('href')) !== '/wiki/como-calcula-el-planificador') fail(`«Sobre estos datos» does not link the article: ${await article.getAttribute('href')}`);
     await row.getByRole('button').first().click();
     const pass = planner.locator(DATA.plannerPass);
-    for (const label of ['Total', 'Tarifa']) await visible(pass.locator('dt', { hasText: label }), `pass row «${label}»`);
+    // El total y el pasaje van en la fila de la opción, justo arriba: el pase no los repite.
+    if ((await pass.locator('dt').count()) > 0) fail('The pass repeats the total or the fare of its row.');
     for (const step of ['board', 'wait', 'ride', 'alight']) await visible(pass.locator(`[data-step="${step}"]`).first(), `pass step «${step}»`);
     const passText = (await pass.innerText()).replace(/\s+/g, ' ');
     // De dónde salen los minutos lo dice «Sobre estos datos» (arriba), no cada paso.
     if (/según el GPS|en promedio a esta hora|un día normal y uno lento/.test(passText)) fail(`Pass repeats where the minutes come from: ${passText}`);
     // Con la espera medida, el intervalo del programa (que puede decir otra cosa) no se repite.
     if (/cada ~\d+ min según el programa/.test(passText)) fail(`Pass repeats the program interval next to the measured wait: ${passText}`);
-    // Una línea sola «pasa cada», varias juntas en el mismo tramo «entre todas pasan cada».
-    if (!/Espera ~\d+ min (entre todas pasan|pasa) cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
+    // Cada cuánto pasa, en un chip: una línea sola «cada», varias juntas en el mismo tramo «entre todas, cada».
+    if (!/Espera ~\d+ min (entre todas, )?cada ~\d+ min/.test(passText)) fail(`Pass lacks the measured wait: ${passText}`);
     // Y el enlace de «Sobre estos datos» abre el artículo que lo explica entero.
     await article.click();
     await waitForBody(page, /Lo que se camina[\s\S]*Con «Ahora»: lo que pasa hoy/, 'planner article from «Sobre estos datos»');
@@ -3460,13 +3463,13 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     // puede quedar una sola opción.
     await goto(page, '/?panel=planificador&a=-37.08800,-73.15700&b=-36.79390,-73.06670');
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-    await visible(planner.getByText(/Ninguna micro va directo de A a B: (esta va|estas van) con .*cambios?\./), 'no-direct notice that points to the options');
+    await visible(planner.getByText(/Sin micro directa: con .*cambios?\./), 'no-direct notice that points to the options');
     if ((await planner.locator(DATA.plannerTrip).count()) > 0) fail('Direct trips listed from Lota to the Trébol.');
     const transfers = planner.locator(DATA.plannerTransfer);
     await visible(transfers.first(), 'combinations with changes');
     const first = transfers.first();
     const row = (await first.getByRole('button').first().innerText()).replace(/\s+/g, ' ');
-    if (!/^30[24]/.test(row) || !/cambia en .+ (\d+ m|\d+,\d km) a pie · \d+ paradas/.test(row)) fail(`Unexpected combination row: ${row}`);
+    if (!/^30[24]/.test(row) || !/cambia en .+ (\d+ m|\d+,\d km) a pie ?\d+ paradas/.test(row)) fail(`Unexpected combination row: ${row}`);
     if ((await first.locator(DATA.plannerBar).count()) > 0) fail('An option without GPS minutes draws a time bar.');
     // Sin el GPS de la 302 la opción va sin minutos, y lo dice.
     if (!row.includes('sin medición')) fail(`A combination with the 302 shows minutes without GPS: ${row}`);
@@ -3474,8 +3477,8 @@ step('N17 planificador sin micro directa: lo dice y ofrece combinar, con dónde 
     const pass = first.locator(DATA.plannerPass);
     await visible(pass.locator('[data-step="change"], [data-step="board"]').nth(1), 'the pass says where to change');
     const text = (await pass.innerText()).replace(/\s+/g, ' ');
-    // Cada pasaje junto a la insignia de su línea: «[302] según el tramo», «[41C] $580».
-    if (!/30[24] ?según el tramo .+ (dos|tres) pasajes, sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
+    // Cada pasaje junto a la insignia de su línea: «[302] según el tramo», «[41C] $580»; cuántos y sin transbordo, en chips.
+    if (!/30[24] ?según el tramo .+ [23] pasajes ?sin transbordo/.test(text)) fail(`The combination pass does not say each fare: ${text}`);
     if (/\b\d+ min en micro|viaje de \d+ min/i.test(text)) fail(`The combination pass invents travel minutes: ${text}`);
     if (!/o ?30[34]/.test(text)) fail(`The 302/304 twin is not offered on the first leg: ${text}`);
     // Lo que se camina, por calles (el chunk de caminatas bajó al abrir el planificador): metros sin «~», que es la marca del estimado en recta.
@@ -3594,8 +3597,12 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     await page.waitForFunction(() => document.querySelector('[data-planner-journey-map]')?.getAttribute('data-planner-journey-walk') === 'calles', null, { timeout: 10_000 })
       .catch(() => fail('The traced walk does not come back on the third tap.'));
     if (routed.length !== walkSteps) fail(`The walk was asked again instead of reused: ${routed.length} requests.`);
-    const passFare = (await planner.locator(DATA.plannerPassFare).first().innerText()).replace(/\s+/g, ' ');
-    if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The pass fare is not the student one: ${passFare}`);
+    // El pasaje del estudiante: con monto, en la fila de la opción; sin monto publicado, el pase lo dice.
+    const passFare = [
+      ...(await rows.first().locator(DATA.plannerFare).allInnerTexts()),
+      ...(await planner.locator(DATA.plannerPassFare).allInnerTexts()),
+    ].join(' ').replace(/\s+/g, ' ');
+    if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The fare is not the student one: ${passFare}`);
     await rows.first().locator('button').first().click();
     await drawn.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => fail('The option stays on the map after its pass closes.'));
     await order.getByRole('radio', { name: 'Cambios' }).click();
@@ -3683,7 +3690,9 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     await time.fill('02:00');
     const none = planner.locator('[data-planner-none]');
     await visible(none, 'no options at 02:00');
-    if (!/a esa hora no corren?\./.test(await none.innerText())) fail(`The direct lines that do not run at 02:00 are not named: ${await none.innerText()}`);
+    if (!/Directas de A a B:\s*[0-9A-Z]{2,5}\b[\s\S]*no corren? a esa hora/.test(await none.innerText())) {
+      fail(`The direct lines that do not run at 02:00 are not shown: ${await none.innerText()}`);
+    }
     // De vuelta a «Ahora»: sin día ni hora, y las filas sin reloj.
     await when.getByRole('radio', { name: 'Salir ahora' }).click();
     await visible(rows.first(), 'options again');
@@ -3752,7 +3761,7 @@ step('N22 planificador: cada opción se compara con ir todo a pie, y a pie se di
     const none = planner.locator('[data-planner-none]');
     await visible(none.locator(DATA.plannerOnFoot), '«Mejor todo a pie» from the Plaza to Freire and Orompello');
     const best = (await none.locator(DATA.plannerOnFoot).innerText()).trim();
-    if (!/^Mejor todo a pie: \d+ min \(~\d+ m\)\.$/.test(best)) fail(`Unexpected on-foot notice: ${best}`);
+    if (!/^Mejor todo a pie\s+\d+ min\s+~\d+ m$/.test(best)) fail(`Unexpected on-foot notice: ${best}`);
     if ((await planner.locator('[data-planner-journey]').count()) > 0) fail('Options listed where walking beats them all.');
     // A la estación Concepción del Biotrén (~1,3 km a pie) hay micros que le ganan con algún peso, y con otro gana
     // caminar: van las dos cosas.
@@ -3762,7 +3771,7 @@ step('N22 planificador: cada opción se compara con ir todo a pie, y a pie se di
     const foot = planner.locator(DATA.plannerOnFoot);
     await visible(foot, '«Todo a pie» next to the options');
     const text = (await foot.innerText()).trim();
-    if (!/^Todo a pie: \d+ min \(~(\d+ m|\d+,\d km)\)\.$/.test(text)) fail(`Unexpected on-foot note: ${text}`);
+    if (!/^Todo a pie\s+\d+ min\s+~(\d+ m|\d+,\d km)$/.test(text)) fail(`Unexpected on-foot note: ${text}`);
     // Lejos (de Talcahuano a la UdeC) no se compara: no hay medición de las calles más allá de 2 km.
     await goto(page, '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');
