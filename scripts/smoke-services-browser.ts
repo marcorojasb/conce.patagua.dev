@@ -2773,7 +2773,7 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
   }),
 );
 
-step('D16 desvíos con aviso oficial de un corte: las fichas nombran el aviso con su calle y su horario y llevan a su ficha, el mapa lo dibuja junto al desvío y la leyenda lo dice', () =>
+step('D17 desvíos con aviso oficial de un corte: las fichas nombran el aviso con su calle y su horario y llevan a su ficha, el mapa lo dibuja junto al desvío y la leyenda lo dice', () =>
   withSession({ url: '/?panel=avisos', detours: 'poda', officialNotices: 'fixtures', clock: PODA_SATURDAY }, async ({ page }) => {
     // El sábado 12-12-2026 a las 12:00 (official-notices.fixtures.ts): la poda de Abdón Cifuentes, de 09:00
     // a 16:00. Dos de los cuatro tramos que siguen son por ella (Sady Zañartu y la 60XL en Benjamín
@@ -6411,7 +6411,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D16, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D17, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
