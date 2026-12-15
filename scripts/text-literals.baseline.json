@@ -1,9 +1,4 @@
 {
-  "src/components/busapp-card-tool.tsx · Demasiadas consultas seguidas. Prueba en un minuto o ábrela en mibusap": 11,
-  "src/components/busapp-card-tool.tsx · La tarjeta está bloqueada. Llama al # # # o ve a un centro de atención": 16,
-  "src/components/busapp-card-tool.tsx · mibusapp.cl no encuentra esa tarjeta. Revisa el número impreso en el f": 12,
-  "src/components/busapp-card-tool.tsx · No se pudo consultar el saldo ahora. Ábrelo en mibusapp.cl.": 10,
-  "src/components/busapp-card-tool.tsx · Tarifa urbana, sin transbordo entre micros. Saldo máximo en la tarjeta": 11,
   "src/components/data-sources-sheet.tsx · Cada cuánto pasan las micros y cuánto se espera lo mide el GPS en las ": 103,
   "src/components/data-sources-sheet.tsx · Cada cuánto pasan las micros y cuánto se espera, en las fichas de líne": 312,
   "src/components/data-sources-sheet.tsx · Capa «Buses rurales subsidiados»: los servicios rurales que el MTT lic": 117,
@@ -38,9 +33,5 @@
   "src/data/rural-services.ts · Las bases de # (D.Ex. #/#) repiten estas rutas y horarios con un tope ": 18,
   "src/data/rural-services.ts · Las bases de la relicitación (D.Ex. #/#) mueven la cabecera a Curamávi": 21,
   "src/data/rural-services.ts · Las licitaciones de #, # y # quedaron desiertas. El contrato de # es e": 17,
-  "src/data/rural-services.ts · Parte de un terminal en Lota que las bases no nombran. Las tarifas de ": 20,
-  "src/lib/data-quality.ts · {…} : {…} {…} el visor usa la lista de venta del operador ( {…} salida": 17,
-  "src/lib/data-quality.ts · {…} de {…} sentidos de día hábil salen a intervalo fijo de la primera ": 38,
-  "src/lib/data-quality.ts · {…} recorridos tienen programa o itinerario: con él se estima en el ma": 18,
-  "src/lib/data-quality.ts · En día hábil el programa pone {…} micros urbanas en ruta a la vez ( {…": 19
+  "src/data/rural-services.ts · Parte de un terminal en Lota que las bases no nombran. Las tarifas de ": 20
 }
