@@ -130,8 +130,10 @@ function buildSources(): Source[] {
     {
       title: 'ODEPA · ferias libres',
       detail: [
-        `Capa «Ferias libres» y la feria que nombran los desvíos y los tacos: las ferias libres de las comunas del visor, con sus días, su horario y dónde se ponen, del Localizador Nacional de Ferias Libres de ODEPA (actualización de ${FERIAS_SOURCE.updated}; ODEPA advierte que puede no estar al día). Se revisa cada noche. El tramo de calle que ocupa cada una sale de las calles de OpenStreetMap: la calle principal que da ODEPA, de la esquina con su calle de inicio a la esquina con la de término; si no se encuentra, la feria va como un punto.`,
-        `Un desvío que ve el GPS es por una feria cuando empieza el día de la feria, desde ${FERIA_BEFORE_MIN / 60} horas antes de que abra hasta ${FERIA_START_AFTER_MIN / 60} hora después de que cierre, y algún paradero que se saltan queda a ${FERIA_NEAR_M} m o menos de su tramo (o a ${FERIA_POINT_NEAR_M} m de su punto, si no tiene tramo): la ficha lo dice, el aviso del mapa no lo cuenta como novedad y el mapa dibuja la feria junto al desvío. Un taco fuera de lo común junto a una feria de hoy también la nombra; para los tacos cuentan además las ferias en estacionamientos y plazas.`,
+        `Días, horario y lugar de las ferias libres de las comunas del visor, del Localizador Nacional de Ferias Libres de ODEPA, actualizado en ${FERIAS_SOURCE.updated}. ODEPA advierte que puede no estar al día. Se revisa cada noche.`,
+        'El tramo de calle de cada feria sale de OpenStreetMap, de la esquina de inicio a la de término que da ODEPA. Si no se encuentra, la feria va como un punto.',
+        `Un desvío del GPS es por una feria si empieza el día de la feria, entre ${FERIA_BEFORE_MIN / 60} horas antes de que abra y ${FERIA_START_AFTER_MIN / 60} hora después de que cierre, y algún paradero que se saltan queda a ${FERIA_NEAR_M} m o menos de su tramo, o a ${FERIA_POINT_NEAR_M} m de su punto si no tiene tramo.`,
+        'Ese desvío lleva la etiqueta de la feria, no cuenta como novedad y el mapa dibuja la feria a su lado. Un taco fuera de lo común junto a una feria de hoy también lleva su etiqueta. Para los tacos cuentan además las ferias en estacionamientos y plazas.',
       ],
       count: `${FERIAS.length} ferias · ${FERIAS.filter((f) => f.path).length} con su tramo de calle`,
       link: { href: FERIAS_SOURCE.page, label: 'ODEPA · Localizador Nacional de Ferias Libres' },
@@ -179,8 +181,12 @@ function buildSources(): Source[] {
     },
     {
       title: 'Desvíos que ve el GPS · medición propia',
-      detail:
-        'El mismo servicio propio compara el GPS de las micros con su recorrido y, cada 15 minutos, arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap. Puede no haber aviso oficial. Un desvío se quita solo una hora después de que las micros vuelven a pasar; uno que se repite otros días a la misma hora, o que está junto a una feria libre de ese día, se sigue mostrando, pero el aviso del mapa no lo cuenta como novedad. Se publican solo paraderos, líneas, sentidos y esa calle: nunca patentes ni posiciones.',
+      detail: [
+        'El mismo servicio propio compara el GPS de las micros con su recorrido y, cada 15 minutos, arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap.',
+        'Si no se sabe por qué hay desvío, su etiqueta dice que puede no haber aviso oficial. Un desvío se quita solo una hora después de que las micros vuelven a pasar.',
+        'Uno que es lo de siempre a esa hora, que se repite otros días a la misma hora o que está junto a una feria libre de ese día lleva una etiqueta que lo dice y el aviso del mapa no lo cuenta como novedad, pero se sigue mostrando.',
+        'En las fichas, el tramo va dibujado como en el mapa: en ámbar los paraderos donde dejan y retoman el recorrido y, entre ellos, en gris, los paraderos por donde no pasan. Se publican solo paraderos, líneas, sentidos y esa calle: nunca patentes ni posiciones.',
+      ],
     },
     {
       title: 'Tacos fuera de lo común y líneas que no pasan · medición propia',
@@ -223,7 +229,7 @@ const PENDING: Source[] = [
   {
     title: 'Qué micros tienen acceso universal',
     detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: en los de la DTPR ese dato viene vacío y los de Transapp no lo traen. La app sí lo dice en vivo por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Un recorrido lleva el símbolo cuando el GPS vio andar en él alguna micro con acceso universal más de la mitad de los días en que anduvo en las últimas dos semanas, y al menos tres días: una que pasó un día no basta. Su ficha dice en cuántos días y cuánto rato. Las micros estimadas no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen.',
+      'Piso bajo, rampa y espacio para silla de ruedas. Los datos de la red no lo dicen: los de la DTPR lo traen vacío y los de Transapp no lo traen. La app sí lo da en vivo por bus: es el dato con que la app Red Regional pone su silla de ruedas, y separa la 201 AU. Las eléctricas de la zona también (Seremi, nov 2025). El visor lo marca en las llegadas y en el mapa. Un recorrido lleva el símbolo si el GPS vio en él alguna micro con acceso universal más de la mitad de sus días de las últimas dos semanas, y al menos tres; su ficha dice en cuántos días y cuánto rato. Las micros estimadas no lo saben: haría falta que la DTPR publique qué buses lo tienen.',
   },
   {
     title: 'Qué micros son eléctricas',
@@ -262,31 +268,33 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       title="Fuentes de datos"
       eyebrow={SOURCES_EYEBROW}
     >
-      <TermsOfUse />
-      <SourceList title="En uso" sources={sources} />
-      <SourceList title="Lo que falta que se publique" sources={PENDING} />
-
-      <section aria-label="Reportar un error" data-report-errors>
-        <SectionLabel>Reportar un error</SectionLabel>
-        <p className="text-cuerpo leading-snug text-muted-foreground">
-          Un error del visor o del wiki, a{' '}
-          <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
-            {CONTACT_EMAIL}
-          </a>
-          . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
-          Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
-          <a
-            className="underline underline-offset-2 hover:text-foreground"
-            href="https://www.openstreetmap.org/edit"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            OpenStreetMap
-            <span className="sr-only"> (abre en otra pestaña)</span>
-          </a>
-          .
-        </p>
-      </section>
+      {/* Un panel para leer (texto a la medida de la lectura, «Mostrar antes que escribir»): smoke:texts lo mide con ese tope. */}
+      <div className="space-y-4" data-reading>
+        <TermsOfUse />
+        <SourceList title="En uso" sources={sources} />
+        <SourceList title="Lo que falta que se publique" sources={PENDING} />
+        <section aria-label="Reportar un error" data-report-errors>
+          <SectionLabel>Reportar un error</SectionLabel>
+          <p className="text-cuerpo leading-snug text-muted-foreground">
+            Un error del visor o del wiki, a{' '}
+            <a className="underline underline-offset-2 hover:text-foreground" href={contactMailto()}>
+              {CONTACT_EMAIL}
+            </a>
+            . Un error en un paradero o en un recorrido de micro se reporta a la DTPR, responsable de la red y de la app Transapp: tt@mtt.gob.cl.
+            Terminales, lugares y estaciones del Biotrén se corrigen en{' '}
+            <a
+              className="underline underline-offset-2 hover:text-foreground"
+              href="https://www.openstreetmap.org/edit"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              OpenStreetMap
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
+            .
+          </p>
+        </section>
+      </div>
 
       <div className="text-nota text-muted-foreground">
         Código MIT y textos CC BY 4.0 ·{' '}

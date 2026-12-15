@@ -50,7 +50,7 @@ describe('routeAccessOf', () => {
     expect(daysWithoutAccess(r18)).toEqual(['los sábados', 'los domingos y festivos']);
     // Una micro un solo día.
     expect(routeAccessOf(fleet, '22JO')).toMatchObject({ days: 8, withAccess: 1, recurrent: false });
-    expect(routeAccessOf(fleet, '80J')).toMatchObject({ withAccess: 0, recurrent: false });
+    expect(routeAccessOf(fleet, '80JQ')).toMatchObject({ withAccess: 0, recurrent: false });
     expect(recurrentAccessLabel(routeAccessOf(fleet, '62ON')!)).toBe('Con micros de acceso universal: alguna anduvo 5 de 8 días');
   });
 

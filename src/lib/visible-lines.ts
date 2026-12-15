@@ -4,6 +4,7 @@
 // interurbanos). Aquí se resuelven a ids y se calculan los cambios; App los
 // escribe con replace.
 
+import { routeOfVariant } from '@/lib/route-code-key';
 import { routeCodeKey } from '@/lib/route-labels';
 import type { Route } from '@/types/transport';
 
@@ -16,12 +17,10 @@ export interface LinesCatalog {
 // contra el catálogo recibido para poder probarlo sin el chunk GTFS.
 function routeFor(ref: string, catalog: LinesCatalog): Route | null {
   const key = routeCodeKey(ref);
-  let byVariant: Route | null = null;
   for (const route of catalog.routes) {
     if (route.id === ref || routeCodeKey(route.code) === key) return route;
-    if (!byVariant && route.directions?.some((d) => d.variant && routeCodeKey(d.variant) === key)) byVariant = route;
   }
-  return byVariant;
+  return routeOfVariant(catalog.routes, key)?.route ?? null;
 }
 
 /** Ids visibles en orden de agregado, más los códigos que no calzan con ningún recorrido. */

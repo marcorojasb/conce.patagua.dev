@@ -319,7 +319,7 @@ export default function PerimetroExclusionGranConcepcion2024() {
       <Section title="Cobertura del visor">
         <p>
           Todas las líneas urbanas del GTFS oficial de la DTPR están en
-          el PE (códigos como 10AN, 11EQ, 17MC, 50YP, 80H). Cada código
+          el PE (códigos como 10AN, 11EQ, 17MC, 50YP, 80KH). Cada código
           junta las dos variantes, una por sentido. El mismo feed trae
           servicios de otros regímenes, con otra tarifa:
         </p>

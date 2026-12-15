@@ -45,6 +45,8 @@
     --stale: 26 90% 37%;
     --origin: 142 72% 29%;
     --destination: 0 72% 51%;
+    /* Ferias libres: el verde con que el mapa dibuja la feria (FERIA_COLOR). */
+    --feria: 85 90.4% 24.5%;
     /* Tierra del mapa base (basemap-style.ts; la misma de Esri Light Gray Base). */
     --map-land: 0 0% 94%;
   }
@@ -77,6 +79,7 @@
     --stale: 43 96% 56%;
     --origin: 142 72% 29%;
     --destination: 0 72% 51%;
+    --feria: 91 46.7% 58.8%;
     /* Tierra del mapa base oscuro (la misma de Esri Dark Gray Base). */
     --map-land: 240 1% 28%;
   }

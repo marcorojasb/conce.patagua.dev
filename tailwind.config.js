@@ -66,6 +66,7 @@ export default {
         stale: 'hsl(var(--stale) / <alpha-value>)',
         origin: 'hsl(var(--origin) / <alpha-value>)',
         destination: 'hsl(var(--destination) / <alpha-value>)',
+        feria: 'hsl(var(--feria) / <alpha-value>)',
         'map-land': 'hsl(var(--map-land) / <alpha-value>)',
         'control-selected': {
           DEFAULT: 'hsl(var(--control-selected) / <alpha-value>)',

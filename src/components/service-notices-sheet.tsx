@@ -21,6 +21,7 @@ import {
   GPS_TITLE,
   GpsDetourDetails,
   gpsSummary,
+  GpsSummaryCauses,
   NoticeSummary,
   subscribeDismissed,
   useActiveNotices,
@@ -74,7 +75,12 @@ export function ServiceNoticesSheet({
           ))}
           {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
-              <NoticeSummary title={GPS_TITLE} lead={summary.lead} detail={summary.detail} />
+              <NoticeSummary
+                title={GPS_TITLE}
+                lead={summary.lead}
+                detail={summary.detail}
+                causes={summary.causes.length > 0 ? <GpsSummaryCauses causes={summary.causes} now={now} /> : undefined}
+              />
               <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           )}

@@ -262,7 +262,7 @@ describe('routeShortName y routeDirectionsLabel con el GTFS', () => {
 
   it('dice lo que muestra cada letrero', () => {
     expect(routeDirectionsLabel(byRef('10AN'))).toBe('10A a Centinela, 10N a Los Bloques');
-    expect(routeDirectionsLabel(byRef('80H'))).toBe('80H a Hualqui');
+    expect(routeDirectionsLabel(byRef('80KH'))).toBe('80K a San Vicente, 80H a Hualqui');
     expect(routeDirectionsLabel({ code: 'L1' })).toBeNull();
   });
 });
@@ -463,8 +463,8 @@ describe('matchGroupQuery y searchGroups', () => {
     expect(chiguayante).toContain('17:open');
     expect(chiguayante).toContain('10:closed');
     expect(chiguayante).toContain('18:closed');
-    // La 80L sale de Chiguayante y lo dice su nombre oficial: va suelta.
-    expect(chiguayante).toContain('80:80L');
+    // La 80L sale de Chiguayante y lo dice su nombre oficial: la 80LZ va suelta.
+    expect(chiguayante).toContain('80:80LZ');
     // Los de la 30 que dicen "Penco" en el letrero van sueltos y primero (la
     // 30ZH, nueva en 2026, va a Penco - Lirquén); en las demás ninguno lo dice
     // (la 62 va a Lirquén, la 50 a Cosmito) y van cerradas, después, en orden de número.
@@ -473,7 +473,7 @@ describe('matchGroupQuery y searchGroups', () => {
 
   it('una comuna muestra sueltos los recorridos cuyo letrero la nombra', () => {
     const hualqui = summary('hualqui');
-    expect(hualqui).toContain('80:80BV,80H,80J,80J-Y,80K,80Q');
+    expect(hualqui).toContain('80:80BV,80J-Y,80JQ,80KH');
     expect(searchGroups(LINES, 'hualqui').find((g) => g.number === '80')?.match).toBeNull();
   });
 

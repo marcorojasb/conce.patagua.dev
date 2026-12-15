@@ -60,7 +60,7 @@ const MIN = 60_000;
 /** Las líneas que pasan por todo Paicaví de Paredes a General Cruz, hacia el centro. */
 const PAICAVI_ROUTES = [
   '10AN', '10BO', '10CP', '10DM', '10JL', '10TK', '11EQ', '11FR', '11M', '13GS', '14HT', '16HK', '16IV', '20JL', '20NF', '20TM', '20VA',
-  '20ZW', '30NC', '40GN', '41QV', '42FW', '50S-Y', '50SU', '50YP', '60XL', '60YK', '70H-Y', '70KH', '80H', '80Q', '80Z', 'B02',
+  '20ZW', '30NC', '40GN', '41QV', '42FW', '50S-Y', '50SU', '50YP', '60XL', '60YK', '70H-Y', '70KH', '80JQ', '80KH', '80LZ', 'B02',
 ];
 
 /** Las que pasan por 21 de Mayo de Argomedo a Magallanes. */
@@ -130,9 +130,9 @@ type ReplayTaco = Omit<AnomaliesFixtureTaco, 'since'> & { sinceMin: number };
 /** Los 10 trechos del viernes 11-12-2026 a las 18:15, como los dejó el recolector (ver arriba). */
 const FRIDAY_PEAK: readonly ReplayTaco[] = [
   { segments: ['8921285>38532', '38532>38533'], from: '8921285', to: '38533', meters: 847, kmh: 18.2, typicalKmh: 42.2, micros: 46, of: 48, sinceMin: 65, days: 2,
-    routes: ['02LH', '10AN', '10BO', '10CP', '10DM', '10JL', '10TK', '11C', '11EQ', '11FR', '13GS', '14HT', '16HK', '16IV', '20JL', '20NF', '20TM', '20VA', '20ZW', '30QE', '30ZH', '50SU', '70KH', '80J', '80J-Y', '80K', '80L'] },
+    routes: ['02LH', '10AN', '10BO', '10CP', '10DM', '10JL', '10TK', '11C', '11EQ', '11FR', '13GS', '14HT', '16HK', '16IV', '20JL', '20NF', '20TM', '20VA', '20ZW', '30QE', '30ZH', '50SU', '70KH', '80J-Y', '80JQ', '80KH', '80LZ'] },
   { segments: ['42210>42215', '42215>42216'], from: '42210', to: '42216', meters: 1107, kmh: 18.3, typicalKmh: 51.6, micros: 28, of: 28, sinceMin: 15, days: 2,
-    routes: ['10AN', '10CP', '10DM', '10JL', '10TK', '11EQ', '11M', '12QA', '13GS', '14HT', '16HK', '16IV', '17OX', '80H', '80Q', '81SC'] },
+    routes: ['10AN', '10CP', '10DM', '10JL', '10TK', '11EQ', '11M', '12QA', '13GS', '14HT', '16HK', '16IV', '17OX', '80JQ', '80KH', '81SC'] },
   { segments: ['49346>49347', '49347>49348'], from: '49346', to: '49348', meters: 1375, kmh: 4, typicalKmh: 55.7, micros: 6, of: 6, sinceMin: 10, days: 2,
     routes: ['12QA', '12RB', '30MB', '30NC', '81SC'] },
   { segments: ['42247>42248'], from: '42247', to: '42248', meters: 235, kmh: 11.1, typicalKmh: 24.9, micros: 9, of: 12, sinceMin: 5, days: 2,
@@ -140,7 +140,7 @@ const FRIDAY_PEAK: readonly ReplayTaco[] = [
   { segments: ['42249>42250'], from: '42249', to: '42250', meters: 808, kmh: 11.3, typicalKmh: 28.4, micros: 9, of: 9, sinceMin: 65, days: 2,
     routes: ['02C-Y', '11FR', '32JK', '50YP', '62HM', '62ON'] },
   { segments: ['44897>40993'], from: '44897', to: '40993', meters: 1249, kmh: 15.8, typicalKmh: 37.5, micros: 45, of: 59, sinceMin: 25, days: 2,
-    routes: ['02LH', '10AN', '10BO', '10CP', '10DM', '10JL', '10TK', '11EQ', '11FR', '11M', '13GS', '14HT', '16HK', '16IV', '20JL', '20NF', '20TM', '20VA', '20ZW', '30NC', '50S-Y', '50SU', '50YP', '70H-Y', '70KH', '80H', '80Q', '80Z'] },
+    routes: ['02LH', '10AN', '10BO', '10CP', '10DM', '10JL', '10TK', '11EQ', '11FR', '11M', '13GS', '14HT', '16HK', '16IV', '20JL', '20NF', '20TM', '20VA', '20ZW', '30NC', '50S-Y', '50SU', '50YP', '70H-Y', '70KH', '80JQ', '80KH', '80LZ'] },
   { segments: ['51099>51100'], from: '51099', to: '51100', meters: 992, kmh: 21.7, typicalKmh: 35.6, micros: 20, of: 33, sinceMin: 10, days: 2,
     routes: ['17AW', '17MC', '30MB', '30NC', '30QE', '30RD', '30ZH', '31DF', '32EG', '32JK', '401', '411', '421', '62HM'] },
   { segments: ['35783>31013'], from: '35783', to: '31013', meters: 174, kmh: 1.1, typicalKmh: 7.9, micros: 7, of: 7, sinceMin: 5, days: 2,
