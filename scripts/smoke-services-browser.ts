@@ -725,7 +725,7 @@ step('S5e ficha del paradero: con la medición del error de la app, los minutos 
     await visible(row, 'the 30Q row');
     if ((await row.getAttribute('data-corrected')) !== 'true') fail('The 30Q row should go with the app’s minutes corrected.');
     if ((await row.getAttribute('data-realtime')) !== 'gps') fail('The corrected 30Q row should still be live.');
-    const time = row.locator('[title^="En vivo: la hora de la app, corregida"]');
+    const time = row.locator('[title^="En vivo: hora de la app, ajustada"]');
     await visible(time, 'the corrected time says so in its title');
     const minutes = Number(/(\d+) min/.exec(await time.innerText())?.[1] ?? NaN);
     if (!(minutes >= 7 && minutes <= 9)) fail(`The 4 min announced by the app were not corrected with the measured error: ${await time.innerText()}`);
