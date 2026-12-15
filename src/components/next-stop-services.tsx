@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
-import { RouteAccessSymbol, useRouteAccessLabel, useRouteAccessLabelOf } from '@/components/route-access-mark';
+import { routeSymbolsNode, useRouteSymbols, useRouteSymbolsOf } from '@/components/route-access-mark';
 import { useStopDetouredDirections } from '@/components/service-notice';
 import { LINE_COLUMNS, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -317,11 +317,11 @@ function ScheduleLineRow({
 }) {
   const { service } = entry;
   // Del recorrido, no de una micro: tras el destino, no junto a la hora.
-  const accessLabel = useRouteAccessLabel(route);
+  const symbols = useRouteSymbols(route);
   const identity = {
     code: entry.variant ?? route?.code ?? entry.routeId,
     color: route?.color ?? '#71717a',
-    routeMarks: accessLabel && <RouteAccessSymbol label={accessLabel} />,
+    routeMarks: routeSymbolsNode(symbols),
     // Sin el destino de la pasada, el de la línea: «a X» si va en un solo sentido, sus puntas si no.
     destination: entry.ends ? undefined : (entry.destination ?? (route ? routeRowText(route).destination : undefined)),
     name: entry.destination == null && route ? routeRowText(route).name : undefined,
@@ -438,7 +438,7 @@ function LastServicesSection({
   routeById: ReadonlyMap<string, Route>;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const accessOf = useRouteAccessLabelOf();
+  const symbolsOf = useRouteSymbolsOf();
   const rows = showAll ? lasts.pending : lasts.pending.slice(0, LAST_ROWS);
   return (
     <section aria-label="Últimas de hoy">
@@ -451,7 +451,7 @@ function LastServicesSection({
         <List lines className="-mt-1">
           {rows.map((service) => {
             const route = routeById.get(service.routeId);
-            const accessLabel = accessOf(route);
+            const symbols = symbolsOf(route);
             return (
               <LineRow
                 key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
@@ -460,7 +460,7 @@ function LastServicesSection({
                 destination={service.destination}
                 livery={route ? routeLiveryName(route) : undefined}
                 // Del recorrido, como en «Más tarde»: al lado de la insignia.
-                routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} />}
+                routeMarks={routeSymbolsNode(symbols)}
                 detail={lastServiceDetail(service) || undefined}
                 time={<PassClock service={service} />}
                 timeNote={formatWait(service.minutesUntil)}

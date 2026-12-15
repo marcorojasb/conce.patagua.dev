@@ -9,7 +9,7 @@ import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'luci
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
-import { RouteAccessSymbol, useRouteAccessLabel } from '@/components/route-access-mark';
+import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { cn } from '@/lib/utils';
 import { StopRowContent } from '@/components/stop-row';
 import {
@@ -71,11 +71,10 @@ function kindLabel(route: Route): string {
  * («302 Lota»), no que es interurbano. De una micro o del Biotrén la insignia
  * ya lo dice: el pictograma lo repetía en cada fila.
  */
-/** La fila de un recorrido, con el símbolo de acceso universal si lo lleva (src/lib/universal-access.ts). */
+/** La fila de un recorrido, con los símbolos de eléctrica y acceso universal si los lleva (src/lib/universal-access.ts). */
 function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
-  const accessLabel = useRouteAccessLabel(route);
   // A 14 px, como en las otras listas (el buscador pone sus íconos a 16 px).
-  return <LineLabel {...props} routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} className="!size-3.5" />} />;
+  return <LineLabel {...props} routeMarks={routeSymbolsNode(useRouteSymbols(route), '!size-3.5')} />;
 }
 
 function RouteKind({ route }: { route: Route }) {

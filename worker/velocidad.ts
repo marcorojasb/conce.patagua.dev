@@ -21,8 +21,11 @@
 //                            comuna, calles, desde y hasta, dónde y el
 //                            enlace a su ficha
 //   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
-//                            y cuántas con acceso universal (lib/fleet.ts del
-//                            recolector, rehecha una vez al día)
+//                            y cuántas con acceso universal o eléctricas
+//                            (lib/fleet.ts del recolector, rehecha una vez al
+//                            día), y las patentes de las micros eléctricas que
+//                            andan (lib/registry.ts: el modelo de cada micro en
+//                            el Registro Nacional del MTT)
 //   GET /api/travel-times?day=0|1|2
 //                            para el planificador: segundos entre paraderos
 //                            seguidos y espera media por sentido y franja
@@ -54,7 +57,10 @@
 //                            que se aparta cada línea y cada paradero
 //
 // De lo que responde el recolector salen solo esos campos, validados: nunca
-// patentes ni posiciones. Sin el binding (npm run dev, pruebas) es 503.
+// posiciones, y ninguna patente salvo las de las micros eléctricas de
+// /api/fleet (van pintadas en la micro, el visor ya las muestra en su globo y
+// la lista no dice dónde ni cuándo anduvieron). Sin el binding (npm run dev,
+// pruebas) es 503.
 
 import { sourceId } from '../api/_transapp.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
@@ -125,6 +131,12 @@ const CHILE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isChileDay = (value: unknown): value is string => typeof value === 'string' && CHILE_DAY.test(value) && Number.isFinite(Date.parse(value));
 /** El recolector rehace la cuenta de la flota una vez al día. */
 const FLEET_SECONDS = 3_600;
+/** Sin la lista de eléctricas (el recolector recién partió), la cuenta se guarda menos rato. */
+const FLEET_WARMING_SECONDS = 300;
+/** Patentes de eléctricas que se aceptan: la flota entera del Gran Concepción tiene ~1.800 micros. */
+const MAX_ELECTRIC_PLATES = 2_000;
+/** Patente de la fuente en vivo: 4 letras y 2 números (o el formato viejo, 2 y 4). */
+const PLATE = /^(?:[B-DF-HJ-LPR-TV-Z]{4}\d{2}|[A-Z]{2}\d{4})$/;
 /** Una cuenta sin rehacer en tres días se da por vencida: sale sin líneas ni recorridos. */
 const FLEET_STALE_MS = 3 * 86_400_000;
 /** El recolector rehace los tiempos de viaje una vez al día. */
@@ -785,9 +797,36 @@ export interface FleetBody {
    * alguna]. Vacío si el recolector aún no lo manda.
    */
   access: Record<string, [AccessCountsBody, AccessCountsBody, AccessCountsBody]>;
+  /** Lo mismo con alguna micro eléctrica (según el modelo de cada micro en el registro del MTT). */
+  power: Record<string, [AccessCountsBody, AccessCountsBody, AccessCountsBody]>;
+  /**
+   * Patentes de las micros eléctricas vistas en las últimas horas, para
+   * marcarlas en el mapa y en las llegadas; null si el recolector todavía no
+   * lo sabe (recién partido) o no lo manda.
+   */
+  electricPlates: string[] | null;
 }
 
 export type AccessCountsBody = [number, number, number, number];
+
+/** Por recorrido y tipo de día, las cuentas que calzan (access o power). */
+function accessByRoute(raw: unknown, days: number): FleetBody['access'] {
+  const out: FleetBody['access'] = {};
+  if (!isRecord(raw)) return out;
+  for (const [code, value] of Object.entries(raw)) {
+    if (!ROUTE_CODE.test(code) || !Array.isArray(value) || value.length !== 3) continue;
+    const byType = value.map((v) => accessCounts(v, days));
+    if (byType.some((c) => c === null)) continue;
+    out[code] = byType as FleetBody['access'][string];
+  }
+  return out;
+}
+
+/** Las patentes que tienen forma de patente, sin repetir y en orden; null si no vino la lista. */
+function electricPlatesOf(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  return [...new Set(raw.filter((p): p is string => typeof p === 'string' && PLATE.test(p)))].sort().slice(0, MAX_ELECTRIC_PLATES);
+}
 
 /** Las cuentas de un tipo de día, si calzan: días y bloques con acceso universal no pasan de los con GPS. */
 function accessCounts(value: unknown, days: number): AccessCountsBody | null {
@@ -802,12 +841,26 @@ function countOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-/** Solo cifras por línea y recorrido: ni ids de micros ni servicios internos. */
+/** Cifras por línea y recorrido y las patentes de las eléctricas: ni ids de micros ni servicios internos. */
 export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
   if (!isRecord(raw) || typeof raw.network !== 'string' || !VERSION.test(raw.network) || !Array.isArray(raw.lines)) return null;
   const generatedAt = isoOrNull(raw.generatedAt);
   const days = count(raw.days);
-  const empty: FleetBody = { network: raw.network, generatedAt, days, vehicles: 0, universal: 0, electric: null, lines: [], routes: {}, access: {} };
+  // Las eléctricas que andan no dependen de la cuenta: van también si está vencida.
+  const electricPlates = electricPlatesOf(raw.electricPlates);
+  const empty: FleetBody = {
+    network: raw.network,
+    generatedAt,
+    days,
+    vehicles: 0,
+    universal: 0,
+    electric: null,
+    lines: [],
+    routes: {},
+    access: {},
+    power: {},
+    electricPlates,
+  };
   if (!generatedAt || now - Date.parse(generatedAt) > FLEET_STALE_MS) return empty;
   const body: FleetBody = { ...empty, vehicles: count(raw.vehicles), universal: count(raw.universal), electric: countOrNull(raw.electric) };
   for (const l of raw.lines) {
@@ -827,14 +880,8 @@ export function readFleet(raw: unknown, now = Date.now()): FleetBody | null {
       body.routes[code] = [vehicles, universal];
     }
   }
-  if (isRecord(raw.access)) {
-    for (const [code, value] of Object.entries(raw.access)) {
-      if (!ROUTE_CODE.test(code) || !Array.isArray(value) || value.length !== 3) continue;
-      const byType = value.map((v) => accessCounts(v, days));
-      if (byType.some((c) => c === null)) continue;
-      body.access[code] = byType as FleetBody['access'][string];
-    }
-  }
+  body.access = accessByRoute(raw.access, days);
+  body.power = accessByRoute(raw.power, days);
   return body;
 }
 
@@ -1564,7 +1611,7 @@ async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
   read: (raw: unknown) => T | null | Promise<T | null>,
-  seconds: number,
+  seconds: number | ((body: T) => number),
 ): Promise<Response> {
   if (!binding) return fail('unconfigured', 503);
   let raw: unknown;
@@ -1576,7 +1623,8 @@ async function fromCollector<T>(
     return fail('upstream', 502);
   }
   const body = await read(raw);
-  return body ? json(body, 200, `public, max-age=0, s-maxage=${seconds}`) : fail('upstream', 502);
+  if (!body) return fail('upstream', 502);
+  return json(body, 200, `public, max-age=0, s-maxage=${typeof seconds === 'number' ? seconds : seconds(body)}`);
 }
 
 /** Rutas que necesitan el binding: se arman en cada llamada con el `env` del Worker. */
@@ -1589,7 +1637,10 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/official-notices': {
       GET: async () => fromCollector(binding, '/official-notices', (raw) => readOfficialNotices(raw), OFFICIAL_NOTICES_SECONDS),
     },
-    '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
+    '/api/fleet': {
+      GET: async () =>
+        fromCollector(binding, '/fleet', (raw) => readFleet(raw), (body) => (body.electricPlates ? FLEET_SECONDS : FLEET_WARMING_SECONDS)),
+    },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },

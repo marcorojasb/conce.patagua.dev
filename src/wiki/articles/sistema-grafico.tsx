@@ -21,6 +21,7 @@ import {
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
 import { StreetStretch } from '@/components/street-stretch';
+import { SymbolStack } from '@/components/symbol-stack';
 import { ToDestination } from '@/components/to-destination';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
@@ -809,13 +810,27 @@ export default function SistemaGrafico() {
             Del color del texto: tinta en el tema claro, papel en el oscuro.
           </SampleRow>
           <SampleRow title="Atributos de la micro: tinta" sample={<ElectricSymbol className="size-10" />}>
-            Lo que tiene un bus en particular según la fuente en vivo, como la micro eléctrica. Nunca en una
-            estimación de horario.
+            Lo que tiene un bus en particular, como la micro eléctrica: según el modelo de esa micro en el
+            Registro Nacional del MTT o la fuente en vivo. Va junto a la micro que lo es y junto a un recorrido
+            que las tiene de forma recurrente. Nunca en una estimación de horario.
           </SampleRow>
           <SampleRow title="Acceso universal: azul 294C" sample={<AccessSymbol className="size-10 rounded-[22%]" />}>
             El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea. Va
             junto a la micro que lo tiene y, tras el nombre o el destino, junto a un recorrido que lo tiene de
             forma recurrente.
+          </SampleRow>
+          <SampleRow
+            title="Los dos juntos: uno sobre otro"
+            sample={
+              <SymbolStack>
+                <ElectricSymbol className="size-5" />
+                <AccessSymbol className="size-5" />
+              </SymbolStack>
+            }
+          >
+            Si una micro o un recorrido lleva los dos, van en una columna del mismo ancho, la eléctrica arriba y el
+            acceso universal abajo, en el lugar donde iría uno solo: junto a la insignia, a la hora o al destino.
+            En el mapa, el rayo va sobre el símbolo de accesibilidad, en la misma esquina de la insignia.
           </SampleRow>
           <SampleRow
             title="Pago: verde de recarga"
@@ -915,11 +930,11 @@ export default function SistemaGrafico() {
           </SampleRow>
         </ul>
         <p>
-          Los atributos de una micro con GPS van en las esquinas de arriba de su insignia: el acceso
-          universal a la derecha (a todo zoom) y el rayo de micro eléctrica a la izquierda (cuando la micro se
+          Los atributos de una micro con GPS van en la esquina de arriba a la derecha de su insignia, uno sobre
+          otro: el acceso universal (a todo zoom) y, encima, el rayo de micro eléctrica (cuando la micro se
           dibuja como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
-          ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, siempre con su
-          nombre para lectores de pantalla.
+          ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, la eléctrica
+          arriba y siempre con su nombre para lectores de pantalla.
         </p>
       </Section>
 
@@ -940,6 +955,12 @@ export default function SistemaGrafico() {
             marca con acceso universal, y junto a un recorrido solo cuando el GPS vio andar en él alguna así la
             mayoría de los días de las últimas dos semanas o si es del Biotrén, cuyos trenes lo tienen todos. Nunca en una estimación de horario, nunca por la
             marca o el modelo del bus ni por la empresa.
+          </li>
+          <li>
+            El rayo de micro eléctrica sale junto a una micro cuando su modelo en el Registro Nacional del MTT es
+            eléctrico (o la fuente en vivo la marca así), y junto a un recorrido con la misma regla de los días que
+            el acceso universal o si es del Biotrén, cuyos trenes son todos eléctricos. Nunca en una estimación de
+            horario ni por la empresa. Con el de acceso universal, va arriba.
           </li>
         </ul>
       </Section>

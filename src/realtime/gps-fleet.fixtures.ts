@@ -5,6 +5,11 @@
 // recorrido y tipo de día, es el de la consulta `acceso-universal` del
 // recolector del 14-12-2026 (8 días con datos: 4 hábiles, un sábado y 3
 // domingos o festivos), con todos los recorridos que anduvieron con GPS.
+// `power` (los mismos datos para las eléctricas, del modelo de cada micro en
+// el Registro Nacional) trae la 30Z/H, con eléctricas todos los días, y la
+// 10J/L, con su única eléctrica 3 de 8 días (no basta para el símbolo).
+// `electricPlates` marca eléctricas dos micros de mentira con acceso
+// universal: PRUE10 (llegadas) y PRUE56 (GPS de la 24M).
 // `generatedAt` va una hora antes del reloj de la prueba.
 
 export function gpsFleetFixture(nowMs: number) {
@@ -189,5 +194,10 @@ export function gpsFleetFixture(nowMs: number) {
       '90YX': [[4, 0, 282, 0], [1, 0, 64, 0], [3, 0, 156, 0]],
       'B02': [[4, 4, 264, 259], [1, 1, 61, 61], [3, 3, 140, 117]],
     },
+    power: {
+      '10JL': [[4, 2, 276, 31], [1, 0, 75, 0], [3, 1, 168, 12]],
+      '30ZH': [[3, 3, 210, 204], [1, 1, 70, 66], [2, 2, 112, 104]],
+    },
+    electricPlates: ['PRUE10', 'PRUE56'],
   };
 }

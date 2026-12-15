@@ -29,6 +29,7 @@ import {
   type LiveFailure,
 } from '@/realtime/live-arrivals';
 import type { Route } from '@/types/transport';
+import { isElectricPlate } from './gps-fleet';
 
 export const GPS_STALE_AFTER_MS = 2 * 60_000;
 export const GPS_MAX_AGE_MS = 5 * 60_000;
@@ -59,7 +60,7 @@ export interface GpsVehicle {
   reportedAt: number | null;
   /** Bus con acceso universal según la fuente (isUniversalAccessVehicle). */
   universalAccess: boolean;
-  /** Bus eléctrico según la fuente (`isElectric: true`). */
+  /** Bus eléctrico: según el modelo de la micro en el registro del MTT (isElectricPlate) o la fuente (`isElectric: true`). */
   electric: boolean;
 }
 
@@ -162,16 +163,17 @@ function parseVehicle(
   if (lat == null || lng == null) return null;
   if (lat < REGION.minLat || lat > REGION.maxLat || lng < REGION.minLng || lng > REGION.maxLng) return null;
   const reportedAt = readTimestamp(v.reportedAt);
+  const plate = readPlate(v.plate);
   return {
     service,
     direction,
-    plate: readPlate(v.plate),
+    plate,
     lat,
     lng,
     bearing: readBearing(v.bearing),
     reportedAt: reportedAt != null && reportedAt <= fetchedAt + FUTURE_TOLERANCE_MS ? reportedAt : null,
     universalAccess: isUniversalAccessVehicle(service, v.resourceId, v.isElectric),
-    electric: v.isElectric === true,
+    electric: v.isElectric === true || isElectricPlate(plate),
   };
 }
 
@@ -442,6 +444,21 @@ export function keepMissingVehicles(
     out[pair] = { ...service, vehicles: [...service.vehicles, ...missing] };
   }
   return out ?? next;
+}
+
+/**
+ * Cuando llega la lista de eléctricas (/api/fleet, isElectricPlate), marca
+ * las micros que ya están en el mapa, sin esperar la consulta siguiente. El
+ * mismo estado si no cambia nada.
+ */
+export function markElectricVehicles(state: RouteVehiclesState): RouteVehiclesState {
+  let byService: Record<string, ServiceGps> | null = null;
+  for (const [pair, service] of Object.entries(state.byService)) {
+    if (service.status !== 'ok' || !service.vehicles.some((v) => !v.electric && isElectricPlate(v.plate))) continue;
+    byService ??= { ...state.byService };
+    byService[pair] = { ...service, vehicles: service.vehicles.map((v) => (!v.electric && isElectricPlate(v.plate) ? { ...v, electric: true } : v)) };
+  }
+  return byService ? { ...state, byService } : state;
 }
 
 /**

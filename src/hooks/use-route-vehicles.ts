@@ -14,11 +14,13 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { nextPollDelay } from '@/realtime/live-arrivals';
+import { loadGpsFleet, onGpsFleetLoaded } from '@/realtime/gps-fleet';
 import {
   INITIAL_ROUTE_VEHICLES_STATE,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
   fetchRouteVehicles,
+  markElectricVehicles,
   normalizeGpsPairs,
   retainGpsPairs,
   type RouteVehiclesState,
@@ -52,6 +54,12 @@ function setSnapshot(next: RouteVehiclesStoreSnapshot): void {
   snapshot = next;
   for (const listener of listeners) listener();
 }
+
+// La lista de eléctricas (/api/fleet) puede llegar después de la primera consulta: marca las micros ya dibujadas.
+onGpsFleetLoaded(() => {
+  const state = markElectricVehicles(snapshot.view.state);
+  if (state !== snapshot.view.state) setSnapshot({ ...snapshot, view: { ...snapshot.view, state } });
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -162,6 +170,8 @@ export function useRouteVehicles(pairs: string[] | null): RouteVehiclesView {
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- El fetch vive en el store externo (watchRouteVehicles → poll) con AbortController, timeout y ritmo variable; el proyecto no usa librería de data fetching.
   useEffect(() => {
     if (!key) return;
+    // La lista de eléctricas (src/realtime/gps-fleet.ts) marca las micros: una vez por visita.
+    loadGpsFleet();
     return watchRouteVehicles(key);
   }, [key]);
 

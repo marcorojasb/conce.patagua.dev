@@ -398,7 +398,7 @@ describe('worker/velocidad', () => {
     expect(readDetours({ network: NETWORK })).toBeNull();
   });
 
-  it('sirve la cuenta de la flota por línea y recorrido, sin ids de micros ni servicios, con una hora de caché', async () => {
+  it('sirve la cuenta de la flota por línea y recorrido, sin ids de micros ni servicios; sin la lista de eléctricas, con 5 min de caché', async () => {
     const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
     const binding = collector({
       '/fleet': {
@@ -424,7 +424,8 @@ describe('worker/velocidad', () => {
     });
     const res = await speedRoutes(binding)['/api/fleet'].GET!(new Request('https://x.test/api/fleet'));
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    // El recolector de antes (o recién partido) no trae la lista de eléctricas: se vuelve a pedir pronto.
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
     expect(await res.json()).toEqual({
       network: NETWORK,
       generatedAt,
@@ -439,8 +440,38 @@ describe('worker/velocidad', () => {
       ],
       routes: { '22XE': [20, 6], '30ZH': [40, 5] },
       access: { '22XE': [[10, 10, 700, 700], [2, 2, 120, 120], [2, 2, 100, 100]] },
+      power: {},
+      electricPlates: null,
     });
     expect(binding.paths).toEqual(['/fleet']);
+  });
+
+  it('sirve las eléctricas: días por recorrido (`power`) y las patentes de las que andan, con una hora de caché', async () => {
+    const generatedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const fleet = {
+      v: 1,
+      network: NETWORK,
+      generatedAt,
+      days: 14,
+      vehicles: 1588,
+      universal: 60,
+      electric: 21,
+      lines: [{ line: '30', operator: 'Ruta Las Playas', vehicles: 94, universal: 11, electric: 20 }],
+      routes: { '30ZH': [40, 5] },
+      access: {},
+      power: { '30ZH': [[10, 9, 700, 650], [2, 2, 120, 110], [2, 2, 100, 90]], '10JL': [[10, 11, 700, 0], [2, 0, 120, 0], [2, 0, 100, 0]] },
+      // Solo patentes: ni las de vocales (no se usan desde 2007), ni modelos, ni repetidas.
+      electricPlates: ['VPRL54', 'KXFT12', 'VPRL54', 'PRUE10', 'LCK6850', 'kxft13', 7],
+    };
+    const res = await speedRoutes(collector({ '/fleet': fleet }))['/api/fleet'].GET!(new Request('https://x.test/api/fleet'));
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    const body = (await res.json()) as { power: unknown; electricPlates: unknown; lines: unknown };
+    expect(body.power).toEqual({ '30ZH': [[10, 9, 700, 650], [2, 2, 120, 110], [2, 2, 100, 90]] });
+    expect(body.electricPlates).toEqual(['KXFT12', 'VPRL54']);
+    expect(body.lines).toEqual([{ line: '30', operator: 'Ruta Las Playas', vehicles: 94, universal: 11, electric: 20 }]);
+    // Con la cuenta vencida, las que andan siguen sirviendo para marcar cada micro.
+    const stale = readFleet({ ...fleet, generatedAt: new Date(Date.now() - 4 * 86_400_000).toISOString() });
+    expect(stale).toMatchObject({ lines: [], routes: {}, power: {}, electricPlates: ['KXFT12', 'VPRL54'] });
   });
 
   it('sirve los sentidos sin GPS según la app: líneas, sentidos y cuántos paraderos y micros, con 60 s de caché', async () => {

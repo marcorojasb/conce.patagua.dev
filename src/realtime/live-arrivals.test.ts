@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setElectricPlatesForTests } from './gps-fleet';
 import {
   INITIAL_LIVE_STATE,
   GPS_ONLY_MAX_AGE_MS,
@@ -16,6 +17,7 @@ import {
   isGone,
   isUnannounced,
   liveView,
+  markElectricArrivals,
   minutesCorrection,
   minutesFromLabel,
   minutesUntil,
@@ -85,6 +87,22 @@ describe('parseStopInfo', () => {
     // PRUE20 (62H) trae isElectric: true; el resto, false. Las eléctricas del Gran Concepción son de acceso universal.
     expect(snap.arrivals.filter((a) => a.electric).map((a) => a.plate)).toEqual(['PRUE20']);
     expect(snap.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE20', 'PRUE10']);
+    // También es eléctrica la de una patente de la lista del recolector (Registro Nacional, /api/fleet);
+    // el acceso universal no se deduce de eso.
+    setElectricPlatesForTests(['PRUE10', 'PRUE30']);
+    try {
+      const withPlates = snapshotOf(fixtures.withBuses);
+      expect(withPlates.arrivals.filter((a) => a.electric).map((a) => a.plate)).toEqual(['PRUE20', 'PRUE10', 'PRUE30']);
+      expect(withPlates.arrivals.filter((a) => a.universalAccess).map((a) => a.plate)).toEqual(['PRUE20', 'PRUE10']);
+      // Si la lista llega después de la consulta, marca las llegadas ya a la vista; sin cambios, el mismo estado.
+      setElectricPlatesForTests(null);
+      const state = applySnapshot(INITIAL_LIVE_STATE, snapshotOf(fixtures.withBuses));
+      expect(markElectricArrivals(state)).toBe(state);
+      setElectricPlatesForTests(['PRUE30']);
+      expect(markElectricArrivals(state).snapshot!.arrivals.filter((a) => a.electric).map((a) => a.plate)).toEqual(['PRUE20', 'PRUE30']);
+    } finally {
+      setElectricPlatesForTests(null);
+    }
     expect(isUniversalAccessVehicle('30Q', 31)).toBe(true);
     expect(isUniversalAccessVehicle('201AUI', -1)).toBe(true);
     expect(isUniversalAccessVehicle('30Q', -1)).toBe(false);

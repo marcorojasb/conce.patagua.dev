@@ -26,6 +26,14 @@
 // (MODE_ACCESS): el Biotrén, cuyos trenes lo tienen todos (pedido del
 // 15-12-2026). Sus líneas lo llevan siempre, como dato del medio; el GPS no ve
 // los trenes, así que no hay días que contar.
+//
+// Recorridos con micros eléctricas (pedido del 15-12-2026): la misma regla,
+// con los días en que anduvo alguna micro eléctrica (`power` de /api/fleet;
+// eléctrica = el modelo de su chasis en el Registro Nacional del MTT es
+// eléctrico, lo pregunta el recolector por cada micro). Llevan el símbolo de
+// eléctrica junto a la insignia, sobre el de acceso universal si tienen los
+// dos (RouteSymbols). El Biotrén es eléctrico entero (MODE_ELECTRIC: sus
+// trenes son eléctricos, EMU de CRRC Sifang; Railway Gazette, 2019).
 
 import type { AccessDays, GpsFleet, RouteAccessDays } from '@/realtime/gps-fleet';
 import { routeMode, type RouteMode } from '@/lib/route-labels';
@@ -59,18 +67,19 @@ export function isRecurrentAccess({ days, withAccess }: Pick<AccessDays, 'days' 
   return withAccess >= RECURRENT_ACCESS.minDays && 2 * withAccess > days;
 }
 
-const cache = new WeakMap<GpsFleet, Map<string, RouteAccess>>();
+const caches = { access: new WeakMap<GpsFleet, Map<string, RouteAccess>>(), power: new WeakMap<GpsFleet, Map<string, RouteAccess>>() };
 
-function accessOfFleet(fleet: GpsFleet): Map<string, RouteAccess> {
-  let out = cache.get(fleet);
+/** Los días por recorrido de la cuenta: con acceso universal (`access`) o con eléctricas (`power`; `withAccess` = días con alguna eléctrica). */
+function accessOfFleet(fleet: GpsFleet, field: 'access' | 'power' = 'access'): Map<string, RouteAccess> {
+  let out = caches[field].get(fleet);
   if (!out) {
     out = new Map();
-    for (const [code, byDayType] of fleet.access) {
+    for (const [code, byDayType] of fleet[field] ?? []) {
       const sum = total(byDayType);
       if (sum.days === 0) continue;
       out.set(code, { ...sum, byDayType, recurrent: isRecurrentAccess(sum) });
     }
-    cache.set(fleet, out);
+    caches[field].set(fleet, out);
   }
   return out;
 }
@@ -129,4 +138,31 @@ export function routeAccessLabel(fleet: GpsFleet | null, route: Pick<Route, 'cod
   if (byMode) return byMode;
   const access = routeAccessOf(fleet, route.code);
   return access?.recurrent ? recurrentAccessLabel(access) : null;
+}
+
+/** Los días con micros eléctricas del recorrido (`withAccess` = días con alguna eléctrica); null sin cuenta. */
+export function routeElectricOf(fleet: GpsFleet | null, code: string): RouteAccess | null {
+  return fleet ? (accessOfFleet(fleet, 'power').get(code) ?? null) : null;
+}
+
+/** El nombre del símbolo de eléctrica junto a un recorrido: qué dice y con qué cifra. */
+export function recurrentElectricLabel(power: Pick<AccessDays, 'days' | 'withAccess'>): string {
+  return `Con micros eléctricas: alguna anduvo ${accessDaysLabel(power)}`;
+}
+
+/** Medios eléctricos enteros, con el nombre del símbolo junto a sus líneas: lo llevan siempre. */
+export const MODE_ELECTRIC: Partial<Record<RouteMode, string>> = {
+  biotren: 'Eléctrico: todos los trenes del Biotrén',
+};
+
+/**
+ * El nombre del símbolo de eléctrica junto a un recorrido: el de su medio si
+ * es eléctrico entero; si no, el de la regla de los días con `power`. null si
+ * no lo lleva (o no hay cuenta del GPS).
+ */
+export function routeElectricLabel(fleet: GpsFleet | null, route: Pick<Route, 'code' | 'type' | 'network'>): string | null {
+  const byMode = MODE_ELECTRIC[routeMode(route)];
+  if (byMode) return byMode;
+  const power = routeElectricOf(fleet, route.code);
+  return power?.recurrent ? recurrentElectricLabel(power) : null;
 }

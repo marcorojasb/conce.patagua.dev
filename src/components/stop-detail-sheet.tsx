@@ -16,7 +16,7 @@ import { SHEET_TOOL } from '@/components/sheet-context';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
-import { RouteAccessSymbol, useRouteAccessLabel } from '@/components/route-access-mark';
+import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { stopCode } from '@/lib/stop-lines';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -445,7 +445,7 @@ function RouteRow({
   // interurbano, que lo es. «Micro» en cada fila no distinguía nada.
   const operator = routeOperatorNote(route);
   const note = operator ?? (mode === 'interurbano' ? ROUTE_MODE_LABEL[mode] : null);
-  const accessLabel = useRouteAccessLabel(route);
+  const symbols = useRouteSymbols(route);
   return (
     <LineRow
       code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
@@ -454,7 +454,7 @@ function RouteRow({
       name={direction ? undefined : routeRowText(route).name}
       ends={ends}
       livery={routeLiveryName(route)}
-      routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} />}
+      routeMarks={routeSymbolsNode(symbols)}
       detail={
         note ? (
           <>

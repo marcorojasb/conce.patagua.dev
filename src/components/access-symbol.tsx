@@ -1,6 +1,6 @@
 // Símbolo de accesibilidad junto a una pasada o una micro con acceso
 // universal según la fuente en vivo, o junto a un recorrido que las tiene de
-// forma recurrente (RouteAccessMark). Misma geometría que el del mapa
+// forma recurrente (RouteSymbols). Misma geometría que el del mapa
 // (src/lib/access-symbol.ts). Lleva su nombre para lectores de pantalla y el
 // título para quien pasa el puntero; `label` lo cambia por uno que diga más.
 

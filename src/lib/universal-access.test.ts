@@ -11,6 +11,8 @@ import {
   recurrentAccessLabel,
   routeAccessLabel,
   routeAccessOf,
+  routeElectricLabel,
+  routeElectricOf,
 } from './universal-access';
 import { ROUTES } from '@/data/routes';
 
@@ -83,5 +85,33 @@ describe('routeAccessLabel', () => {
     expect(routeAccessLabel(fleet, micro('201', 'Interurbano Santa Juana'))).toBe('Con micros de acceso universal: alguna anduvo 8 de 8 días');
     expect(routeAccessLabel(fleet, micro('22JO'))).toBeNull();
     expect(routeAccessLabel(null, micro('22XE'))).toBeNull();
+  });
+});
+
+describe('routeElectricLabel', () => {
+  const micro = (code: string, network?: string) => ({ code, type: 'micro' as const, network });
+
+  it('el Biotrén es eléctrico entero, con o sin la cuenta del GPS', () => {
+    for (const r of ROUTES.filter((route) => route.type === 'biotren')) {
+      expect(routeElectricLabel(fleet, r)).toBe('Eléctrico: todos los trenes del Biotrén');
+      expect(routeElectricLabel(null, r)).toBe('Eléctrico: todos los trenes del Biotrén');
+    }
+  });
+
+  it('una micro, por la misma regla de los días que el acceso universal, con `power`', () => {
+    expect(routeElectricLabel(fleet, micro('30ZH'))).toBe('Con micros eléctricas: alguna anduvo 6 de 6 días');
+    // Su única eléctrica anduvo 3 de 8 días: no es la mayoría.
+    expect(routeElectricOf(fleet, '10JL')).toMatchObject({ days: 8, withAccess: 3, recurrent: false });
+    expect(routeElectricLabel(fleet, micro('10JL'))).toBeNull();
+    // Con acceso universal recurrente no basta: la 22X/E no tiene eléctricas.
+    expect(routeElectricLabel(fleet, micro('22XE'))).toBeNull();
+    expect(routeElectricLabel(null, micro('30ZH'))).toBeNull();
+  });
+
+  it('sin `power` (el recolector de antes), ninguna micro lo lleva', () => {
+    const { power: _, ...old } = gpsFleetFixture(Date.parse('2026-12-14T19:00:00Z'));
+    const before = parseGpsFleet(old)!;
+    expect(routeElectricLabel(before, micro('30ZH'))).toBeNull();
+    expect(routeAccessLabel(before, micro('30ZH'))).toBe('Con micros de acceso universal: alguna anduvo 6 de 6 días');
   });
 });

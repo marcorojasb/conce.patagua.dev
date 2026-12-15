@@ -50,6 +50,7 @@ import type { MicrosMode } from '@/types/ui-contracts';
 import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
+import { SymbolStack } from '@/components/symbol-stack';
 
 interface Props {
   live: LiveArrivalsSnapshot;
@@ -495,8 +496,11 @@ export function ArrivalRow({
           <>
             {compact && detour && <span className="text-detalle font-normal text-stale">{DETOUR_MARK[detour]}</span>}
             {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
-            {arrival.universalAccess && <AccessSymbol />}
-            {arrival.electric && <ElectricSymbol />}
+            {/* Los atributos de la micro, uno sobre otro y la eléctrica arriba (SymbolStack). */}
+            <SymbolStack>
+              {arrival.electric && <ElectricSymbol className={arrival.universalAccess ? 'size-3.5' : undefined} />}
+              {arrival.universalAccess && <AccessSymbol className={arrival.electric ? 'size-3.5' : undefined} />}
+            </SymbolStack>
           </>
         ) : undefined
       }

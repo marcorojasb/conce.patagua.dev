@@ -269,11 +269,14 @@ function accessSprite(diameter: number): Sprite {
   );
 }
 
-/** Rayo de micro eléctrica, un sprite por diámetro y tema (clave `e|D|tema`), como el de accesibilidad. */
-function electricSprite(diameter: number, theme: Theme): Sprite {
-  const { x, y, size } = electricBadgeOrigin(0, 0, diameter);
+/**
+ * Rayo de micro eléctrica, un sprite por diámetro, tema y si va sobre el de
+ * accesibilidad (clave `e|D|tema|a`), como el de accesibilidad.
+ */
+function electricSprite(diameter: number, theme: Theme, withAccess: boolean): Sprite {
+  const { x, y, size } = electricBadgeOrigin(0, 0, diameter, withAccess);
   const pad = 1;
-  return sprite(`e|${diameter}|${theme}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
+  return sprite(`e|${diameter}|${theme}|${withAccess ? 'a' : ''}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
     paintElectricSymbol(ctx, pad, pad, size, theme),
   );
 }
@@ -447,7 +450,7 @@ function drawBadges(
       ctx.drawImage(a.image, Math.round(item.x) - a.ax, Math.round(item.y) - a.ay, a.w, a.h);
     }
     if (item.vehicle.electric) {
-      const e = electricSprite(diameter, theme);
+      const e = electricSprite(diameter, theme, item.vehicle.universalAccess === true);
       ctx.drawImage(e.image, Math.round(item.x) - e.ax, Math.round(item.y) - e.ay, e.w, e.h);
     }
     hits.insert(item.x, item.y, item.vehicle, shapes[item.vehicle.kind], tabEnd);

@@ -1,49 +1,81 @@
-// El Símbolo Internacional de Accesibilidad junto a un recorrido que tiene
-// micros con acceso universal de forma recurrente, o de un medio en que todos
-// sus vehículos lo tienen (el Biotrén; src/lib/universal-access.ts): en la
-// barra, la ficha del recorrido, la del paradero, el buscador y el
-// planificador, al lado de la insignia (`routeMarks` de LineRow). Su nombre
-// dice por qué. Si el recorrido no lo lleva (o no hay cuenta del GPS), no se
-// dibuja nada y la fila no guarda su espacio.
+// Los símbolos de un recorrido junto a su insignia (`routeMarks` de LineRow):
+// el de eléctrica si tiene micros eléctricas de forma recurrente y el
+// Símbolo Internacional de Accesibilidad si las tiene con acceso universal,
+// o los de su medio si todos sus vehículos lo son (el Biotrén;
+// src/lib/universal-access.ts). Si lleva los dos, van uno sobre otro, la
+// eléctrica arriba (SymbolStack, pedido del 15-12-2026). Van en la barra, la
+// ficha del recorrido, la del paradero, el buscador, el aeropuerto y el
+// planificador. Su nombre dice por qué. Si el recorrido no lleva ninguno (o
+// no hay cuenta del GPS), no se dibuja nada y la fila no guarda su espacio.
 
 import { AccessSymbol } from '@/components/access-symbol';
-import { routeAccessLabel } from '@/lib/universal-access';
+import { ElectricSymbol } from '@/components/brand/pictogram';
+import { SymbolStack } from '@/components/symbol-stack';
+import { routeAccessLabel, routeElectricLabel } from '@/lib/universal-access';
 import { cn } from '@/lib/utils';
-import { useGpsFleet } from '@/realtime/gps-fleet';
+import { useGpsFleet, type GpsFleet } from '@/realtime/gps-fleet';
 import type { Route } from '@/types/transport';
 
 type AccessRoute = Pick<Route, 'code' | 'type' | 'network'>;
 
-/** El nombre del símbolo junto al recorrido si lo lleva; null si no. */
-export function useRouteAccessLabel(route: AccessRoute | null | undefined): string | null {
+/** Los nombres de los símbolos que lleva un recorrido (null el que no lleva). */
+export interface RouteSymbolLabels {
+  electric: string | null;
+  access: string | null;
+}
+
+/** Los símbolos de un recorrido; null si no lleva ninguno. */
+export function routeSymbolLabels(fleet: GpsFleet | null, route: AccessRoute): RouteSymbolLabels | null {
+  const electric = routeElectricLabel(fleet, route);
+  const access = routeAccessLabel(fleet, route);
+  return electric || access ? { electric, access } : null;
+}
+
+/** Los símbolos junto al recorrido si lleva alguno; null si no. */
+export function useRouteSymbols(route: AccessRoute | null | undefined): RouteSymbolLabels | null {
   const fleet = useGpsFleet();
-  return route ? routeAccessLabel(fleet, route) : null;
+  return route ? routeSymbolLabels(fleet, route) : null;
 }
 
-/** En una lista: el nombre del símbolo de cada recorrido, sin un hook por fila. */
-export function useRouteAccessLabelOf(): (route: AccessRoute | null | undefined) => string | null {
+/** En una lista: los símbolos de cada recorrido, sin un hook por fila. */
+export function useRouteSymbolsOf(): (route: AccessRoute | null | undefined) => RouteSymbolLabels | null {
   const fleet = useGpsFleet();
-  return (route) => (route ? routeAccessLabel(fleet, route) : null);
+  return (route) => (route ? routeSymbolLabels(fleet, route) : null);
 }
 
-export function RouteAccessSymbol({ label, className }: { label: string; className?: string }) {
-  return <AccessSymbol className={cn('size-3.5', className)} label={label} />;
+/** Los símbolos del recorrido, la eléctrica sobre el de acceso universal. */
+export function RouteSymbols({ labels, className }: { labels: RouteSymbolLabels; className?: string }) {
+  return (
+    <SymbolStack>
+      {labels.electric && <ElectricSymbol className={cn('size-3.5', className)} label={labels.electric} />}
+      {labels.access && <AccessSymbol className={cn('size-3.5', className)} label={labels.access} />}
+    </SymbolStack>
+  );
 }
 
-/** El símbolo de un recorrido si lo lleva; nada si no. */
-export function RouteAccessMark({ route, className }: { route: AccessRoute; className?: string }) {
-  const label = useRouteAccessLabel(route);
-  return label ? <RouteAccessSymbol label={label} className={className} /> : null;
+/** Para `routeMarks`: los símbolos si lleva alguno; null si no (la fila no guarda su espacio). */
+export function routeSymbolsNode(labels: RouteSymbolLabels | null, className?: string) {
+  return labels ? <RouteSymbols labels={labels} className={className} /> : null;
+}
+
+/** Los símbolos de un recorrido si lleva alguno; nada si no. */
+export function RouteSymbolsMark({ route, className }: { route: AccessRoute; className?: string }) {
+  return routeSymbolsNode(useRouteSymbols(route), className);
 }
 
 /**
  * Junto a una línea entera (encabezado de la barra): cuántos de sus recorridos
- * lo llevan, con su nombre; null si ninguno.
+ * llevan cada símbolo, con su nombre; null si ninguno lleva ninguno.
  */
-export function useLineAccessLabel(routes: readonly AccessRoute[]): string | null {
+export function useLineSymbols(routes: readonly AccessRoute[]): RouteSymbolLabels | null {
   const fleet = useGpsFleet();
-  const labels = routes.map((route) => routeAccessLabel(fleet, route)).filter((l): l is string => l != null);
-  if (labels.length === 0) return null;
-  if (routes.length === 1) return labels[0];
-  return `Con micros de acceso universal en ${labels.length} de sus ${routes.length} recorridos`;
+  const of = (label: (fleet: GpsFleet | null, route: AccessRoute) => string | null, what: string) => {
+    const labels = routes.map((route) => label(fleet, route)).filter((l): l is string => l != null);
+    if (labels.length === 0) return null;
+    if (routes.length === 1) return labels[0];
+    return `Con micros ${what} en ${labels.length} de sus ${routes.length} recorridos`;
+  };
+  const electric = of(routeElectricLabel, 'eléctricas');
+  const access = of(routeAccessLabel, 'de acceso universal');
+  return electric || access ? { electric, access } : null;
 }
