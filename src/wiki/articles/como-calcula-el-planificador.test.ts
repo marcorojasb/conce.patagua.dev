@@ -15,8 +15,8 @@ import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
 import { DEFAULT_WALK_FACTOR } from '@/lib/street-walk';
 import { WALK_RINGS_M } from '@/lib/walk-codec';
-import { RIDE_ALERT } from '@/lib/ride-alert';
 import { RIDE } from '@/lib/ride-progress';
+import { GUIDE } from '@/lib/trip-guide';
 import { TODAY_FACTOR_MAX, TODAY_FACTOR_MIN, TODAY_MAX_AGE_MS, TODAY_MIN_BUSES } from '@/lib/today-traffic';
 import { MAX_SCHEDULE_WAIT_MIN, MIN_MEASURED_SHARE, UNKNOWN_WAIT_MIN } from '@/lib/trip-times';
 import { APP_ERROR_MIN_ANNOUNCEMENTS } from '@/realtime/app-error';
@@ -102,12 +102,14 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`$${adult.amount} adulto, $${student.amount} estudiante con TNE, $${senior.amount} persona mayor`);
   });
 
-  it('dice cuándo avisa antes de bajar como el aviso', () => {
+  it('dice cuándo «Ir» cambia de etapa y avisa antes de bajar, como trip-guide.ts', () => {
+    expect(text).toContain(`a ${GUIDE.atStopM} m del paradero empiezas a esperar`);
+    expect(text).toContain(`cuando avanzas ${GUIDE.boardedM} m por el recorrido más allá de la subida`);
     expect(text).toContain(`queda a ${RIDE.warnM} m o menos por el recorrido`);
     expect(text).toContain(`A ${RIDE.arrivedM} m de la parada dice que llegaste`);
     expect(text).toContain(`menos precisa que ${RIDE.maxAccuracyM} m`);
     expect(text).toContain(`a más de ${RIDE.maxOffsetM} m del recorrido`);
-    expect(text).toContain(`Se apaga solo a las ${RIDE_ALERT.maxMs / 3_600_000} horas`);
+    expect(text).toContain(`Se apaga solo a las ${GUIDE.maxMs / 3_600_000} horas`);
   });
 
   it('dibuja las mismas cifras que dice', () => {
@@ -115,6 +117,7 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`{ key: 'reach', value: '${walkLimitLabel(WALK_REACH_M)}', label: 'de A o B al paradero' }`);
     expect(text).toContain(`{ key: 'transfer', value: '${TRANSFER_REACH_M} m', label: 'a pie en un cambio' }`);
     expect(text).toContain(`<RideAlertRule warnM={${RIDE.warnM}} arrivedM={${RIDE.arrivedM}} />`);
+    expect(text).toContain(`<GuideStagesRule atStopM={${GUIDE.atStopM}} boardedM={${GUIDE.boardedM}} arrivedM={${RIDE.arrivedM}} />`);
   });
 
   it('el ejemplo del costo suma lo mismo que journey-cost y la recomendada no es la más rápida', () => {

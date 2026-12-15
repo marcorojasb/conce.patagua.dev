@@ -5,7 +5,7 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Radio } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Navigation2, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
 import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
@@ -511,6 +511,10 @@ export default function SistemaGraficoInterfaz() {
             <a href="/wiki/sistema-grafico-piezas" className={LINK}>
               Sistema gráfico · piezas para compartir
             </a>
+            , y «Ir», la guía paso a paso del planificador, en la cuarta,{' '}
+            <a href="/wiki/sistema-grafico-ir" className={LINK}>
+              Sistema gráfico · Ir paso a paso
+            </a>
             .
           </>,
         ]}
@@ -831,7 +835,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Botones"
-            rule="En la fila de acciones de una ficha, hasta tres con borde, del mismo ancho y en una fila, con textos de una o dos palabras («Centrar», «Desde aquí»): el nombre accesible dice el resto («Centrar en el mapa»). Relleno, a lo más uno por herramienta, para la acción que la completa. Sin fondo, para ir a otra parte de la misma ficha. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            rule="En la fila de acciones de una ficha, hasta tres con borde, del mismo ancho y en una fila, con textos de una o dos palabras («Centrar», «Desde aquí»): el nombre accesible dice el resto («Centrar en el mapa»). Relleno, a lo más uno por herramienta, para la acción que la completa («Ir» en el planificador, «Consultar saldo» en la tarjeta). Sin fondo, para ir a otra parte de la misma ficha. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
             className="flex-col items-stretch"
           >
             <div className="w-[21rem] max-w-full">
@@ -851,6 +855,10 @@ export default function SistemaGraficoInterfaz() {
               </SheetActions>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm">
+                <Navigation2 className="size-3.5 shrink-0 fill-current" />
+                Ir
+              </Button>
               <Button type="button" size="sm">
                 Consultar saldo
               </Button>
@@ -1314,6 +1322,13 @@ export default function SistemaGraficoInterfaz() {
             «Camina …» lleva el mapa a ese trecho.
           </li>
           <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
+          <li>
+            Con «Ir», el viaje sigue dibujado con el planificador cerrado y, en el teléfono, el mapa te sigue: ver{' '}
+            <a href="/wiki/sistema-grafico-ir" className="underline underline-offset-2">
+              Ir paso a paso
+            </a>
+            .
+          </li>
         </ul>
       </Section>
 
