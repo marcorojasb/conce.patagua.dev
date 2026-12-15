@@ -130,9 +130,9 @@ export function LineLabel({
   );
 }
 
-const BY_VISOR_TITLE = 'En vivo: la estima el visor con el GPS de la micro y la velocidad medida en la última hora';
-const BY_VISOR_CORRECTED_TITLE = `${BY_VISOR_TITLE}, ajustada con lo que suele errar a esta hora`;
-const CORRECTED_TITLE = 'En vivo: la hora de la app, corregida con lo que suele errar a esta hora, en esta línea y en este paradero';
+const BY_VISOR_TITLE = 'En vivo: minutos del visor con el GPS y la velocidad de la última hora';
+const BY_VISOR_CORRECTED_TITLE = 'En vivo: minutos del visor con el GPS, ajustados a su error habitual';
+const CORRECTED_TITLE = 'En vivo: hora de la app, ajustada a lo que suele errar aquí a esta hora';
 
 /**
  * Minutos de una llegada, alineados a la derecha. En vivo (con el GPS de la

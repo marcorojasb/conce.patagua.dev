@@ -410,8 +410,7 @@ function gpsDistanceNow(meters: number): string {
 }
 
 /** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
-const UNLISTED_TITLE =
-  'La app no trae esta micro en la lista del paradero, pero su GPS la muestra viniendo. Los minutos los estima el visor con la velocidad medida en la última hora.';
+const UNLISTED_TITLE = 'La app no la anuncia; su GPS la ve venir y el visor estima los minutos.';
 
 /**
  * La próxima micro de una línea y sentido: arriba la insignia, el destino y

@@ -212,13 +212,21 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
     return { ...state.lasts, pending, show: state.lasts.show && pending.length > 0 };
   }, [state, later, live, stopId, routes, now]);
   const empty = later && list != null && list.soon.length + list.detoured.length + list.later.length === 0;
+  const program = list != null && [...list.soon, ...list.later].some((entry) => programHeadway(entry, measuredOf(entry), noPass.get(entry.key)));
 
   return (
     <>
       {!empty && (
         <section aria-label={title} data-stop-schedule={later ? 'later' : 'next'}>
           <SectionLabel
-            aside={clock ? <span title="Hora de Chile">{clock}</span> : undefined}
+            aside={
+              program || clock ? (
+                <span className="inline-flex items-center gap-2" data-program-headway={program || undefined}>
+                  {program && <StatusChip tone="dashed">frecuencia programada</StatusChip>}
+                  {clock && <span title="Hora de Chile">{clock}</span>}
+                </span>
+              ) : undefined
+            }
           >
             {title}
           </SectionLabel>
@@ -361,7 +369,8 @@ function ScheduleLineRow({
   // (primera + k × intervalo): se muestra el intervalo, no una hora inventada.
   // El del GPS si lo midió a esta hora, con la espera media; si no, el del
   // programa, rotulado «programada».
-  const projected = service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
+  // «programada» va una vez, en la cabecera de la sección (programHeadway), no en cada fila.
+  const projected = isProjected(service);
   const headway = projected ? (measured?.headwayMin ?? service.headwayMin) : null;
   const detail = !projected
     ? nextServiceDetail(service)
@@ -369,7 +378,7 @@ function ScheduleLineRow({
       ? measured.waitMin != null
         ? `con GPS · espera ~${measured.waitMin} min`
         : 'con GPS'
-      : 'programada';
+      : '';
   return (
     <LineRow
       {...identity}
@@ -382,6 +391,19 @@ function ScheduleLineRow({
       data-stalled={noPass ? noPass.minutes : undefined}
     />
   );
+}
+
+/** Dentro de una ventana del horario: la fila dice cada cuánto pasa, no una hora. */
+function isProjected(service: NextStopService): boolean {
+  return service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
+}
+
+/**
+ * Una fila que dirá cada cuánto pasa según el programa (sin medición del GPS a
+ * esta hora): la sección lo dice una vez en su cabecera, «frecuencia programada».
+ */
+function programHeadway(entry: StopLineEntry, measured: MeasuredHeadway | null, noPass: LineAnomaly | undefined): boolean {
+  return entry.service != null && !entry.detour && !entry.ends && !entry.live && !noPass && measured == null && isProjected(entry.service);
 }
 
 /** La hora de la fila; la que calcula el visor, con «aprox.» en gris delante. */

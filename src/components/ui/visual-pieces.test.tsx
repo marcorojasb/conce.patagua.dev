@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { barWidths, CompareBars } from './compare-bars';
+import { FigureRow } from './figure-row';
 import { ScheduleGrid } from './schedule-grid';
 import { StageSteps } from './stage-steps';
 import { StopStrip } from './stop-strip';
@@ -118,5 +119,24 @@ describe('ScheduleGrid', () => {
     expect(rows.map((tr) => tr.textContent)).toEqual(['Díadesde Lotadesde Santa Juana', 'L a Vhoy06:4013:0008:30', 'Dom14:00·']);
     expect(rows[1].hasAttribute('data-today')).toBe(true);
     expect(rows[2].hasAttribute('data-today')).toBe(false);
+  });
+});
+
+describe('FigureRow', () => {
+  it('cada cifra con su rótulo, en una lista de definiciones que el lector de pantalla lee rótulo y cifra', () => {
+    const { container } = render(
+      <FigureRow
+        figures={[
+          { key: 'micros', value: '43', label: 'micros por otra calle' },
+          { key: 'pasaron', value: '0', label: 'pasaron por aquí', tone: 'stale' },
+        ]}
+      />,
+    );
+    const figures = [...container.querySelectorAll('[data-figure]')];
+    expect(figures.map((f) => [f.querySelector('dt')?.textContent, f.querySelector('dd')?.textContent])).toEqual([
+      ['micros por otra calle', '43'],
+      ['pasaron por aquí', '0'],
+    ]);
+    expect(figures[1].querySelector('dd')?.className).toContain('text-stale');
   });
 });

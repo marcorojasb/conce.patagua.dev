@@ -3,7 +3,7 @@ import * as routes from '@/data/routes';
 import {
   bypassDetoursToDraw,
   bypassedSkippedStops,
-  bypassEvidenceSentence,
+  bypassEvidenceFigures,
   evidenceAcrossLines,
   evidenceAcrossStops,
   resolveBypassedStops,
@@ -143,26 +143,32 @@ describe('paraderos por donde las micros van por otra calle', () => {
     expect(groups).toEqual([[[a, b]], [[d]]]);
   });
 
-  it('dice la evidencia en una frase: micros, días y si alguna pasó', () => {
+  it('dice la evidencia en cifras: micros, días y cuántas pasaron', () => {
     const resolved = resolveBypassedStops(list().lines, routes.ROUTES);
     const at = (id: string) => stopBypasses(stop(id), resolved).map(({ stop: s }) => s);
-    expect(bypassEvidenceSentence(evidenceAcrossLines(at('42315')), 'aquí', NOW)).toBe(
-      'El GPS vio 43 micros ir por otra calle en 2 días y ninguna pasar por aquí.',
-    );
-    expect(bypassEvidenceSentence(evidenceAcrossLines(at('49281')), 'aquí', NOW)).toBe(
-      'El GPS vio 68 micros ir por otra calle en 2 días; 3 pasaron por aquí.',
-    );
+    const read = (e: ReturnType<typeof bypassEvidenceFigures>) => [e.figures.map((f) => `${f.value} ${f.label}${f.tone ? '!' : ''}`), e.lastDay];
+    expect(read(bypassEvidenceFigures(evidenceAcrossLines(at('42315')), 'aquí', NOW))).toEqual([
+      ['43 micros por otra calle', '2 días', '0 pasaron por aquí!'],
+      null,
+    ]);
+    expect(read(bypassEvidenceFigures(evidenceAcrossLines(at('49281')), 'aquí', NOW))).toEqual([
+      ['68 micros por otra calle', '2 días', '3 pasaron por aquí'],
+      null,
+    ]);
     const line17W = resolved.find((d) => d.code === '17W')!;
-    expect(bypassEvidenceSentence(evidenceAcrossStops(line17W.stops), 'esos paraderos', NOW)).toBe(
-      'El GPS vio 13 micros ir por otra calle en 2 días; una pasó por esos paraderos.',
-    );
+    expect(read(bypassEvidenceFigures(evidenceAcrossStops(line17W.stops), 'esos paraderos', NOW))[0]).toEqual([
+      '13 micros por otra calle',
+      '2 días',
+      '1 pasó por esos paraderos',
+    ]);
     // Días distintos entre líneas, una sola micro y la última vez antes de ayer.
     const odd = [
       { stopId: stop('1'), days: 2, of: 2, micros: 1, passed: 0, last: '2026-12-07' },
       { stopId: stop('2'), days: 3, of: 4, micros: 0, passed: 0, last: '2026-12-06' },
     ];
-    expect(bypassEvidenceSentence(evidenceAcrossLines(odd), 'aquí', NOW)).toBe(
-      'El GPS vio una micro ir por otra calle en 2 a 3 días y ninguna pasar por aquí. La última vez fue el lunes 7.',
-    );
+    expect(read(bypassEvidenceFigures(evidenceAcrossLines(odd), 'aquí', NOW))).toEqual([
+      ['1 micro por otra calle', '2–3 días', '0 pasaron por aquí!'],
+      'el lunes 7',
+    ]);
   });
 });
