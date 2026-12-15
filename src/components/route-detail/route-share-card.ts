@@ -12,6 +12,7 @@ import { formatKm, routeDirections } from '@/components/route-detail/schedule-da
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
 import { routeCodeKey, routeLiveryName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeOfVariant } from '@/lib/route-code-key';
 import { pillRouteColor } from '@/lib/route-colors';
 import type { Route } from '@/types/transport';
 
@@ -116,7 +117,12 @@ export function routeLinkAliases(routes: readonly Route[]): Record<string, strin
   for (const route of routes) aliases[routeCodeKey(route.code)] ??= routeCodeKey(route.code);
   for (const route of routes) {
     aliases[route.id] = routeCodeKey(route.code);
-    for (const d of route.directions ?? []) if (d.variant) aliases[routeCodeKey(d.variant)] ??= routeCodeKey(route.code);
+  }
+  for (const route of routes) {
+    for (const d of route.directions ?? []) {
+      const key = d.variant ? routeCodeKey(d.variant) : '';
+      if (key && !(key in aliases)) aliases[key] = routeCodeKey(routeOfVariant(routes, key)!.route.code);
+    }
   }
   return aliases;
 }
