@@ -4,7 +4,7 @@ import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
-import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
+import { RouteAccessSymbol, useRouteAccessLabel } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
@@ -105,14 +105,12 @@ export function RouteDetailSheet({
   const lineName = routeLineName(route);
   const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
-  const access = useRecurrentAccess(route.code);
+  const accessLabel = useRouteAccessLabel(route);
 
   return (
     <FloatingInfoPanel
       chrome={chrome}
       title={capitalize(routeShortName(route))}
-      // Como en las filas: el símbolo tras el nombre del recorrido, si cumple la regla.
-      titleMarks={access && <RouteAccessSymbol access={access} className="size-4" />}
       // Sin empresa que decir ni filtro que la oculte, no hay renglón: la ficha sube.
       description={
         operator || membership.hiddenByFilter ? (
@@ -132,6 +130,8 @@ export function RouteDetailSheet({
         // (color, «Biotrén», la red del interurbano) y el lector de pantalla lo lee.
         <div className="flex h-[30px] flex-wrap items-center gap-x-1.5 gap-y-4 overflow-hidden">
           <RouteBadge code={routePillCode(route)} color={route.color} livery={routeLiveryName(route)} />
+          {/* Como en las filas: el símbolo al lado de la insignia, si el recorrido lo lleva; antes que el medio, que se oculta si no cabe. */}
+          {accessLabel && <RouteAccessSymbol label={accessLabel} />}
           {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
           {modeLabel && (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
