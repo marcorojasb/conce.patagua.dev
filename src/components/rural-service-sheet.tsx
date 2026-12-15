@@ -1,40 +1,54 @@
-// Ficha de un bus rural subsidiado (src/data/rural-services.ts). Lo primero
-// es qué se sabe de hoy; después las salidas de hoy y de la semana una por una
-// (nunca una frecuencia: son de una a seis al día), las tarifas por tramo y el
-// contrato. De dónde sale el dibujo y los documentos de la DTPR van al pie, en
-// «Sobre estos datos». De los operadores que son personas naturales solo se
-// dice eso y el decreto.
+// Ficha de un bus rural subsidiado (src/data/rural-services.ts), con piezas en
+// vez de frases: arriba el estado en chips; después, por recorrido, la tabla
+// de salidas de la semana con hoy marcado (nunca una frecuencia: son de una a
+// seis al día) y la tira de localidades con la tarifa a cada punta; al final
+// el contrato en cifras y su historia en una línea de tiempo con los actos de
+// la DTPR. De dónde sale el dibujo va al pie, en «Sobre estos datos». De los
+// operadores que son personas naturales solo se dice eso y el decreto.
 
-import type { ReactNode } from 'react';
-import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Check, ExternalLink, MapPin } from 'lucide-react';
 import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import { Pictogram } from '@/components/brand/pictogram';
+import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
+import { SourceChip } from '@/components/ui/data-rows';
+import { FigureRow } from '@/components/ui/figure-row';
 import { Notice } from '@/components/ui/notice';
+import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { SectionLabel } from '@/components/ui/section-label';
+import { StatusChip, type StatusChipTone } from '@/components/ui/status-chip';
+import { StopStrip } from '@/components/ui/stop-strip';
+import { Timeline } from '@/components/ui/timeline';
+import { WeekDays } from '@/components/ui/week-days';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import {
   DTPR_TENDERS_URL,
   dtprDocumentUrl,
+  RURAL_DAYS,
   RURAL_PLACES,
   RURAL_SERVICE_BY_CODE,
   RURAL_WIKI_SLUG,
-  type RuralDocument,
   type RuralRoute,
   type RuralService,
+  type RuralTag,
 } from '@/data/rural-services';
+import { findRoute, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { formatIsoDate } from '@/lib/chile-time';
+import { RURAL_COLOR } from '@/lib/map-theme';
 import {
-  departuresOn,
   formatClp,
   formatRuralDays,
   nextDeparture,
   RURAL_DAY_NAME,
   ruralNow,
+  ruralStateChips,
+  ruralTimeline,
   weeklyRows,
+  type RuralStateChip,
 } from '@/lib/rural-schedule';
 import type { RuralServiceSheetProps } from '@/types/ui-contracts';
 
@@ -47,141 +61,221 @@ const EYEBROW = (
 
 const placeName = (id: string) => RURAL_PLACES[id]?.name ?? id;
 
-const LINK_CLASS =
-  'rounded-sm text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground focus-ring';
+const STATE_TONE: Record<RuralStateChip['tone'], StatusChipTone> = { ok: 'live', pending: 'dashed', warn: 'stale', info: 'muted' };
 
-function ExternalAnchor({ href, children }: { href: string; children: ReactNode }) {
+function StateIcon({ tone }: { tone: RuralStateChip['tone'] }) {
+  if (tone === 'ok') return <Check aria-hidden />;
+  if (tone === 'warn') return <AlertTriangle aria-hidden />;
+  if (tone === 'pending') return <Pictogram kind="horario" />;
+  return null;
+}
+
+/** El terminal que las bases no nombran en un chip punteado; una línea del visor que para ahí, en su insignia. */
+function PlaceTag({ tag }: { tag: RuralTag }) {
+  useRoutesVersion();
+  if ('text' in tag) return <StatusChip tone="dashed">{tag.text}</StatusChip>;
+  const route = findRoute(tag.route)?.route;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-      {children}
-      <ExternalLink aria-hidden className="ml-1 inline size-3 align-[-1px] text-muted-foreground" />
-    </a>
+    <span title={tag.title} className="inline-flex items-center gap-0.5 text-muted-foreground" data-rural-tag-route={tag.route}>
+      <MapPin aria-hidden className="size-3" />
+      <span className="sr-only">{tag.title}: </span>
+      <RouteBadge code={tag.route} color={route?.color ?? ''} neutral={!route} size="sm" />
+    </span>
   );
 }
 
-function DocumentLink({ doc }: { doc: RuralDocument }) {
+/** «festivos incluidos» va junto a las salidas si hay un solo recorrido; con varios, una vez arriba. */
+function Departures({ route, now, holidaysChip }: { route: RuralRoute; now: number; holidaysChip: boolean }) {
+  const date = new Date(now);
+  const { day } = ruralNow(date);
+  const todayIndex = RURAL_DAYS.indexOf(day);
+  const first = placeName(route.places[0]);
+  const last = placeName(route.places[route.places.length - 1]);
+  const rows = weeklyRows(route.outbound, route.inbound);
+  const runsToday = rows.some((row) => row.days.includes(day));
+  const next = runsToday ? null : nextDeparture(route.outbound, date);
   return (
-    <>
-      <ExternalAnchor href={dtprDocumentUrl(doc.documentId)}>{doc.label}</ExternalAnchor>
-      <span className="whitespace-nowrap text-muted-foreground"> · {formatIsoDate(doc.date)}</span>
-    </>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="py-2">
-      <dt className="text-nota text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-cuerpo leading-snug">{children}</dd>
+    <div data-rural-departures>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+        <p className="text-detalle text-muted-foreground">Salidas</p>
+        {holidaysChip && <StatusChip tone="muted">festivos incluidos</StatusChip>}
+      </div>
+      {!runsToday && (
+        <p className="mb-1.5 flex flex-wrap gap-1" data-rural-not-today>
+          <StatusChip tone="dashed">hoy no sale</StatusChip>
+          {next && (
+            <StatusChip tone="muted">
+              vuelve {next.inDays === 1 ? 'mañana' : `el ${RURAL_DAY_NAME[next.day]}`} · <span className="tabular-nums">{next.time}</span>
+            </StatusChip>
+          )}
+        </p>
+      )}
+      <ScheduleGrid
+        label={`Salidas de ${route.name}`}
+        columns={[`desde ${first}`, `desde ${last}`]}
+        rows={rows.map((row) => {
+          const today = row.days.includes(day);
+          return {
+            key: row.days.join(),
+            label: (
+              <WeekDays days={row.days.map((d) => RURAL_DAYS.indexOf(d))} label={formatRuralDays(row.days)} today={today ? todayIndex : undefined} />
+            ),
+            cells: [row.outbound, row.inbound],
+            today,
+          };
+        })}
+      />
+      {route.scheduleChips && (
+        <p className="mt-1.5 flex flex-wrap gap-1">
+          {route.scheduleChips.map((chip) => (
+            <StatusChip key={chip} tone="muted">
+              {chip}
+            </StatusChip>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
 
-function Times({ times }: { times: readonly string[] }) {
-  return times.length > 0 ? <span className="tabular-nums">{times.join(' · ')}</span> : <span className="text-muted-foreground">no sale</span>;
-}
-
-function Today({ route, now }: { route: RuralRoute; now: number }) {
-  const date = new Date(now);
-  const { day } = ruralNow(date);
-  const first = placeName(route.places[0]);
-  const last = placeName(route.places[route.places.length - 1]);
-  const out = departuresOn(route.outbound, day);
-  const back = departuresOn(route.inbound, day);
-  if (out.length === 0 && back.length === 0) {
-    const next = nextDeparture(route.outbound, date);
-    return (
-      <p className="text-cuerpo">
-        Hoy {RURAL_DAY_NAME[day]} no corre.
-        {next && (
-          <span className="text-muted-foreground">
-            {' '}
-            Vuelve {next.inDays === 1 ? 'mañana' : `el ${RURAL_DAY_NAME[next.day]}`}, a las{' '}
-            <span className="tabular-nums">{next.time}</span> desde {first}.
-          </span>
-        )}
-      </p>
-    );
-  }
+function PlacesAndFares({ route, color }: { route: RuralRoute; color: string }) {
+  const destinations = [...new Set(route.fares.map((f) => f.to))];
+  const seen = new Set<string>();
+  const stops = route.places.map((id, i) => {
+    const repeated = seen.has(id);
+    seen.add(id);
+    const unplaced = !RURAL_PLACES[id]?.at;
+    const tag = route.tags?.[id];
+    return {
+      key: `${i}-${id}`,
+      name: placeName(id),
+      unplaced,
+      tag:
+        tag || unplaced ? (
+          <>
+            {tag && <PlaceTag tag={tag} />}
+            {unplaced && <StatusChip tone="dashed">sin ubicar</StatusChip>}
+          </>
+        ) : undefined,
+      // Un recorrido en lazo pasa dos veces por el mismo lugar: la tarifa va en la primera.
+      cells: destinations.map((to) => {
+        const fare = repeated ? undefined : route.fares.find((f) => f.from === id && f.to === to);
+        return fare ? formatClp(fare.clp) : undefined;
+      }),
+    };
+  });
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-cuerpo">
-      <dt className="text-muted-foreground">Desde {first}</dt>
-      <dd>
-        <Times times={out} />
-      </dd>
-      <dt className="text-muted-foreground">Desde {last}</dt>
-      <dd>
-        <Times times={back} />
-      </dd>
-    </dl>
+    <div data-rural-places>
+      <p className="mb-1 text-detalle text-muted-foreground">Recorrido y tarifa adulto máxima</p>
+      <StopStrip color={color} label={`Localidades y tarifas de ${route.name}`} columns={destinations.map((to) => `a ${placeName(to)}`)} stops={stops} />
+      {route.otherFares && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1">
+          <span className="text-nota text-muted-foreground">también</span>
+          {route.otherFares.map((fare) => (
+            <StatusChip key={fare} tone="muted">
+              {fare}
+            </StatusChip>
+          ))}
+        </p>
+      )}
+    </div>
   );
 }
 
-function RouteBlock({ route, now, titled }: { route: RuralRoute; now: number; titled: boolean }) {
-  const first = placeName(route.places[0]);
-  const last = placeName(route.places[route.places.length - 1]);
-  const rows = weeklyRows(route.outbound, route.inbound);
-  const unlocated = [...new Set(route.places.filter((id) => !RURAL_PLACES[id]?.at))].map(placeName);
-  const destinations = [...new Set(route.fares.map((f) => f.to))];
-  const { day } = ruralNow(new Date(now));
+function RouteBlock({ route, now, titled, color }: { route: RuralRoute; now: number; titled: boolean; color: string }) {
   return (
     <section aria-label={route.name} className="space-y-3" data-rural-route={route.id}>
       {titled && <SectionLabel aside={`${route.km} km`}>{route.name}</SectionLabel>}
-      <div>
-        <p className="mb-1 text-detalle text-muted-foreground">Hoy, {RURAL_DAY_NAME[day]}</p>
-        <Today route={route} now={now} />
-      </div>
-      <div>
-        <p className="mb-1 text-detalle text-muted-foreground">En la semana (festivos incluidos)</p>
-        <ul className="divide-y border-y text-cuerpo leading-snug">
-          {rows.map((row) => (
-            <li key={row.days.join()} className="py-1.5">
-              <p className="first-letter:uppercase">{formatRuralDays(row.days)}</p>
-              <p className="text-muted-foreground">
-                Desde {first}: <Times times={row.outbound} />
-              </p>
-              <p className="text-muted-foreground">
-                Desde {last}: <Times times={row.inbound} />
-              </p>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="mb-1 text-detalle text-muted-foreground">Pasa por</p>
-        <p className="text-cuerpo leading-snug">{route.places.map(placeName).join(' – ')}</p>
-        {unlocated.length > 0 && (
-          <p className="mt-1 text-detalle text-muted-foreground">
-            Sin ubicar en el mapa: {unlocated.join(', ')}.
-          </p>
-        )}
-      </div>
-      <div>
-        <p className="mb-1 text-detalle text-muted-foreground">Tarifa adulto máxima</p>
-        <ul className="divide-y border-y text-cuerpo leading-snug">
-          {destinations.map((to) => (
-            <li key={to} className="py-1.5">
-              <span>A {placeName(to)}: </span>
-              <span className="text-muted-foreground">
-                {route.fares
-                  .filter((f) => f.to === to)
-                  .map((f) => `${placeName(f.from)} ${formatClp(f.clp)}`)
-                  .join(' · ')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      {route.note && <p className="text-detalle leading-snug text-muted-foreground">{route.note}</p>}
+      <Departures route={route} now={now} holidaysChip={!titled} />
+      <PlacesAndFares route={route} color={color} />
     </section>
   );
 }
 
-function operatorText(service: RuralService): string {
-  return service.operator.kind === 'company' ? service.operator.name : 'Persona natural';
+function Discounts() {
+  return (
+    <ul className="space-y-1 text-detalle leading-snug" aria-label="Pasajes con descuento" data-rural-discounts>
+      <li className="flex items-baseline gap-2">
+        <StatusChip tone="muted" className="tabular-nums">
+          $0
+        </StatusChip>
+        <span>básica · menores de 7 · adultos mayores · discapacidad</span>
+      </li>
+      <li className="flex items-baseline gap-2">
+        <StatusChip tone="muted" className="tabular-nums">
+          33 %
+        </StatusChip>
+        <span>media y superior</span>
+      </li>
+    </ul>
+  );
 }
 
-function traceText(service: RuralService): string {
+function Contract({ service, now }: { service: RuralService; now: number }) {
+  const { contract } = service;
+  const figures = [
+    { key: 'subsidio', value: formatClp(contract.monthlyClp), label: 'subsidio al mes' },
+    ...(contract.months
+      ? [
+          { key: 'plazo', value: `${contract.months}`, label: 'meses' },
+          { key: 'total', value: formatClp(contract.monthlyClp * contract.months), label: 'en total' },
+        ]
+      : contract.until
+        ? [{ key: 'hasta', value: formatIsoDate(contract.until), label: 'hasta' }]
+        : []),
+    { key: 'operador', value: service.operator.kind === 'company' ? service.operator.name : 'Persona natural', label: 'operador' },
+  ];
+  const events = ruralTimeline(service, new Date(now));
+  return (
+    <section aria-label="Contrato" data-rural-contract>
+      <SectionLabel>Contrato</SectionLabel>
+      <FigureRow figures={figures} />
+      {contract.chips && (
+        <p className="mt-2 flex flex-wrap gap-1">
+          {contract.chips.map((chip) => (
+            <StatusChip key={chip} tone="muted">
+              {chip}
+            </StatusChip>
+          ))}
+        </p>
+      )}
+      <Timeline
+        className="mt-3"
+        events={events.map((event) => ({
+          key: event.key,
+          when: event.when,
+          title: event.title,
+          state: event.state,
+          detail:
+            event.chips.length > 0 || event.doc || event.link ? (
+              <>
+                {event.chips.map((chip) => (
+                  <StatusChip key={chip} tone="muted">
+                    {chip}
+                  </StatusChip>
+                ))}
+                {event.doc && (
+                  <SourceChip href={dtprDocumentUrl(event.doc.documentId)}>
+                    <ExternalLink aria-hidden className="size-3" />
+                    {event.doc.label}
+                  </SourceChip>
+                )}
+                {event.link && (
+                  <SourceChip href={event.link.href}>
+                    <ExternalLink aria-hidden className="size-3" />
+                    {event.link.label}
+                  </SourceChip>
+                )}
+              </>
+            ) : undefined,
+        }))}
+      />
+    </section>
+  );
+}
+
+/** De dónde sale el trazado del mapa, para «Sobre estos datos». */
+function ruralTraceAbout(service: RuralService): string {
   return service.routes.every((r) => r.osmRelation != null)
     ? 'El trazado es la ruta de bus que colaboradores de OpenStreetMap mapearon con este código. Las bases no dicen dónde para: los puntos son las localidades que nombran, no paraderos.'
     : 'Trazado aproximado: une las localidades de las bases por los caminos de OpenStreetMap. Las bases no dicen por qué calles va, dónde para ni cuál es su terminal.';
@@ -189,9 +283,11 @@ function traceText(service: RuralService): string {
 
 export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTrace }: RuralServiceSheetProps) {
   const now = useClock(60_000);
+  const theme = useCurrentTheme();
   const service = RURAL_SERVICE_BY_CODE.get(code);
   if (!service) return null;
   const { contract } = service;
+  const states = ruralStateChips(service, new Date(now));
 
   return (
     <FloatingInfoPanel
@@ -207,10 +303,17 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
       }
     >
       <div data-rural-service={service.code} className="space-y-4">
-        <Notice tone={service.status === 'unknown' ? 'warning' : 'muted'} icon={service.status === 'unknown' ? <AlertTriangle /> : undefined}>
-          <p className="font-medium text-foreground">{service.statusText}</p>
-          <p className="mt-1">Horario y tarifas de las bases: la SEREMI puede haberlos cambiado.</p>
-        </Notice>
+        <p className="flex flex-wrap gap-1" data-rural-state>
+          {states.map((state) => (
+            <StatusChip key={state.text} tone={STATE_TONE[state.tone]} icon={<StateIcon tone={state.tone} />}>
+              {state.text}
+            </StatusChip>
+          ))}
+          <StatusChip tone="muted" icon={<Pictogram kind="horario" />} title="La SEREMI puede haberlos cambiado">
+            horario y tarifas de las bases
+          </StatusChip>
+          {service.routes.length > 1 && <StatusChip tone="muted">festivos incluidos</StatusChip>}
+        </p>
 
         {traceError && (
           <Notice tone="danger" icon={<AlertTriangle />}>
@@ -224,43 +327,16 @@ export function RuralServiceSheet({ chrome, code, onFocus, traceError, onRetryTr
         )}
 
         {service.routes.map((route) => (
-          <RouteBlock key={route.id} route={route} now={now} titled={service.routes.length > 1} />
+          <RouteBlock key={route.id} route={route} now={now} titled={service.routes.length > 1} color={RURAL_COLOR[theme]} />
         ))}
 
-        <p className="text-detalle leading-snug text-muted-foreground">
-          Gratis: estudiantes de básica, menores de 7 años, adultos mayores y personas con discapacidad. Media y superior
-          pagan el 33 % del adulto.
-        </p>
+        <Discounts />
 
-        <section aria-label="Contrato">
-          <SectionLabel>Contrato</SectionLabel>
-          <dl className="divide-y border-y">
-            <Fact label="Operador">
-              {operatorText(service)}
-              <span className="text-muted-foreground"> · </span>
-              <DocumentLink doc={contract.award} />
-            </Fact>
-            <Fact label="Subsidio mensual">
-              <span className="tabular-nums">{formatClp(contract.monthlyClp)}</span>
-              {contract.months && <span className="text-muted-foreground"> · {contract.months} meses</span>}
-              {contract.until && <span className="whitespace-nowrap text-muted-foreground"> · hasta el {formatIsoDate(contract.until)}</span>}
-            </Fact>
-            <Fact label="Bases">
-              <DocumentLink doc={contract.bases} />
-            </Fact>
-          </dl>
-          {service.notes.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-detalle leading-snug text-muted-foreground">
-              {service.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <Contract service={service} now={now} />
 
         <AboutDataFold source={['Bases de licitación', 'DTPR', 'leídas el 7 dic 2026']}>
           <p>
-            Horario y tarifas de las bases de licitación ({contract.bases.label}). {traceText(service)}
+            Horario y tarifas de las bases ({contract.bases.label}): la SEREMI puede haberlos cambiado. {ruralTraceAbout(service)}
           </p>
           <SourceList
             items={[

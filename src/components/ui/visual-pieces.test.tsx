@@ -7,6 +7,7 @@ import { ScheduleGrid } from './schedule-grid';
 import { StageSteps } from './stage-steps';
 import { StopStrip } from './stop-strip';
 import { Timeline } from './timeline';
+import { WeekDays } from './week-days';
 
 // Piezas de «Mostrar antes que escribir» (AGENTS.md): lo que dibujan también
 // queda dicho para el lector de pantalla.
@@ -138,5 +139,18 @@ describe('FigureRow', () => {
       ['pasaron por aquí', '0'],
     ]);
     expect(figures[1].querySelector('dd')?.className).toContain('text-stale');
+  });
+});
+
+describe('WeekDays', () => {
+  it('el lector de pantalla lee los días dichos, no las letras; hoy va marcado', () => {
+    const { container } = render(<WeekDays days={[1, 4, 5]} label="martes, viernes y sábado" today={4} />);
+    const strip = screen.getByRole('img', { name: 'martes, viernes y sábado' });
+    expect(strip.getAttribute('data-week-days')).toBe('145');
+    const letters = [...container.querySelectorAll('[aria-hidden]')];
+    expect(letters.map((l) => l.textContent).join('')).toBe('LMMJVSD');
+    expect(letters.map((l) => (l.hasAttribute('data-on') ? 1 : 0)).join('')).toBe('0100110');
+    expect(letters[4].className).toContain('shadow-');
+    expect(letters[1].className).not.toContain('shadow-');
   });
 });

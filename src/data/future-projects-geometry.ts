@@ -2,7 +2,7 @@
 // módulo: la capa la pide con import() recién al encenderse o al abrir un
 // proyecto, así no pesa en la carga del visor. Cada proyecto cita de dónde sale
 // su dibujo. Solo van al mapa las estaciones con una ubicación respaldada; las
-// que solo tienen nombre anunciado quedan en FutureProject.stations.
+// que solo tienen nombre anunciado quedan en FutureProject.line.
 
 import type { LatLngTuple } from '@/types/transport';
 

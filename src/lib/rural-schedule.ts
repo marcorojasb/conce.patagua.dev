@@ -3,8 +3,8 @@
 // de operación «incluyen los días festivos»: un festivo corre como el día de
 // la semana que es, así que aquí no se mira CHILE_HOLIDAYS.
 
-import { RURAL_DAYS, type RuralDay, type RuralDepartures } from '@/data/rural-services';
-import { chileClock } from '@/lib/chile-time';
+import { RURAL_DAYS, type RuralDay, type RuralDepartures, type RuralDocument, type RuralService } from '@/data/rural-services';
+import { chileClock, chileDate, formatIsoDate } from '@/lib/chile-time';
 
 export const RURAL_DAY_NAME: Record<RuralDay, string> = {
   mon: 'lunes',
@@ -96,4 +96,71 @@ export function weeklyRows(
 /** «$1.000». */
 export function formatClp(clp: number): string {
   return `$${clp.toLocaleString('es-CL')}`;
+}
+
+/** Un hito de la línea de tiempo de la ficha, ya con su estado. */
+export interface RuralTimelineEvent {
+  key: string;
+  /** «30 oct 2025», «oct 2025», «2024» o «sin fecha». */
+  when: string;
+  title: string;
+  chips: readonly string[];
+  doc?: RuralDocument;
+  link?: { label: string; href: string };
+  state: 'done' | 'next';
+}
+
+/** «30 oct 2025», «oct 2025», «2024». */
+function whenLabel(when: string): string {
+  return /^\d{4}$/.test(when) ? when : formatIsoDate(when);
+}
+
+/**
+ * La historia de un servicio en orden: los hitos con fuente (`history`) más
+ * las bases y la adjudicación del contrato vigente, su inicio (o «sin fecha»
+ * si está adjudicado y no se publicó) y su fin si las bases lo fijan. Lo que
+ * todavía no pasa va al final, punteado.
+ */
+export function ruralTimeline(service: RuralService, now: Date): RuralTimelineEvent[] {
+  const { contract } = service;
+  const today = chileDate(now);
+  const operator = service.operator.kind === 'company' ? service.operator.name : 'persona natural';
+  const events: Array<Omit<RuralTimelineEvent, 'when' | 'state' | 'key'> & { when: string | null }> = [
+    ...service.history.map((event) => ({ ...event, chips: event.chips ?? [] })),
+    { when: contract.bases.date, title: 'Bases', chips: [], doc: contract.bases },
+    { when: contract.award.date, title: 'Adjudicado', chips: [operator], doc: contract.award },
+    ...(service.since ? [{ when: service.since, title: 'Inicio', chips: [] }] : service.status === 'awarded' ? [{ when: null, title: 'Inicio', chips: [] }] : []),
+    ...(contract.until ? [{ when: contract.until, title: 'Fin del contrato', chips: [] }] : []),
+  ];
+  // Por fecha (AAAA, AAAA-MM y AAAA-MM-DD se ordenan como texto); lo sin fecha, al final y en su orden.
+  const dated = events.filter((event) => event.when != null).sort((a, b) => a.when!.localeCompare(b.when!));
+  const undated = events.filter((event) => event.when == null);
+  return [...dated, ...undated].map((event, i) => ({
+    ...event,
+    key: `${i}-${event.title}`,
+    when: event.when ? whenLabel(event.when) : 'sin fecha',
+    state: event.when != null && event.when.slice(0, today.length) <= today ? 'done' : 'next',
+  }));
+}
+
+/** Lo que se sabe de hoy, en chips: el estado del contrato y lo demás de la ficha. */
+export interface RuralStateChip {
+  text: string;
+  tone: 'ok' | 'pending' | 'warn' | 'info';
+}
+
+export function ruralStateChips(service: RuralService, now: Date): RuralStateChip[] {
+  const { contract } = service;
+  const ended = contract.until != null && contract.until < chileDate(now);
+  const head: RuralStateChip[] =
+    service.status === 'running'
+      ? [{ text: service.since ? `En servicio · desde ${formatIsoDate(service.since)}` : 'En servicio', tone: 'ok' }]
+      : service.status === 'awarded'
+        ? [
+            { text: `Adjudicado · ${formatIsoDate(contract.award.date)}`, tone: 'ok' },
+            ...(service.since ? [] : [{ text: 'inicio sin fecha', tone: 'pending' as const }]),
+          ]
+        : [{ text: ended ? `Contrato terminado · ${formatIsoDate(contract.until!)}` : 'Sin confirmar', tone: 'warn' }];
+  const rest = (service.stateChips ?? []).map((text) => ({ text, tone: service.status === 'unknown' ? ('warn' as const) : ('info' as const) }));
+  return [...head, ...rest];
 }

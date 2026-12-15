@@ -35,7 +35,7 @@ describe('FUTURE_PROJECTS', () => {
     expect(project.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const dated = project.sources.filter((s) => isHttps(s.href) && DATE.test(s.date));
     expect(dated.length).toBeGreaterThan(0);
-    const all = project.investment ? [...project.sources, project.investment.source] : project.sources;
+    const all = [...project.sources, ...(project.investment ? [project.investment.source] : []), ...project.milestones.flatMap((m) => m.sources)];
     for (const source of all) {
       expect(isHttps(source.href), source.href).toBe(true);
       expect(source.date, source.href).toMatch(DATE);
@@ -44,9 +44,18 @@ describe('FUTURE_PROJECTS', () => {
       if (source.accessed) expect(source.date, source.href).toBe(project.checkedAt);
     }
     expect(project.act.date <= project.checkedAt).toBe(true);
-    expect(project.summary.length).toBeLessThanOrEqual(200);
     expect(project.statusLabel.trim()).not.toBe('');
-    expect(project.precisionNote.trim()).not.toBe('');
+    expect(project.backingAbout.trim()).not.toBe('');
+    expect(project.precisionAbout.trim()).not.toBe('');
+    // La ficha: etapas hasta el servicio, una sola en curso, y la tira con al menos sus dos puntas.
+    expect(project.stages.length).toBeGreaterThanOrEqual(2);
+    expect(project.stages.length).toBeLessThanOrEqual(5);
+    expect(project.stages.filter((stage) => stage.state === 'now')).toHaveLength(1);
+    expect(project.line.stops.length).toBeGreaterThanOrEqual(2);
+    for (const milestone of project.milestones) {
+      expect(milestone.when, milestone.title).toMatch(/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/);
+      expect(milestone.sources.length, milestone.title).toBeGreaterThan(0);
+    }
   });
 
   it.each(FUTURE_PROJECTS.map((p) => [p.id, p] as const))('%s: geometría en el Gran Concepción y dentro de su encuadre', (_, project) => {
