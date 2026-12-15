@@ -22,7 +22,10 @@
 // recolector no lo sepa, vale lo mismo para uno que «se repite» (sus
 // paraderos ya tuvieron aviso otros días a la misma hora). Y para uno junto a
 // una feria libre de hoy en esa calle (src/lib/ferias.ts): las fichas llevan
-// la etiqueta de la feria y no la de que puede no haber aviso oficial.
+// la etiqueta de la feria y no la de que puede no haber aviso oficial. Si la
+// autoridad avisó un corte o un evento ahí (src/lib/official-notices.ts, de
+// Transporte Informa Biobío), sigue siendo novedad, pero las fichas llevan la
+// etiqueta del aviso, con su calle, su horario y el enlace a su ficha.
 //
 // Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
@@ -42,8 +45,8 @@
 // paradero ya tiene aviso curado o desvío del GPS no se repite.
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, MapPinned, Store } from 'lucide-react';
-import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip, TenthsMeter } from '@/components/detour-parts';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, MapPinned, Megaphone, Store } from 'lucide-react';
+import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip, OfficialChip, TenthsMeter } from '@/components/detour-parts';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
@@ -102,6 +105,7 @@ import { ANOMALIES_IDLE_REFRESH_MS } from '@/realtime/anomalies';
 import { useBypassedStops } from '@/realtime/bypassed-stops';
 import { useGpsDetourSections } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
+import { useOfficialNotices } from '@/realtime/official-notices';
 import type { Route } from '@/types/transport';
 
 export const CLOCK_MS = 60_000;
@@ -134,19 +138,20 @@ export type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
 /**
  * Los desvíos que ve el GPS (los que siguen y los que terminaron hace poco),
  * ya llevados a las líneas del visor, sin los que tienen aviso curado y con
- * la feria libre de hoy junto a cada uno (las ferias bajan solo si hay
- * desvíos).
+ * la feria libre de hoy y el aviso oficial junto a cada uno (las ferias y los
+ * avisos oficiales bajan solo si hay desvíos).
  */
 function useGpsDetours(now: number): GpsDetourSection[] {
   const items = useGpsDetourSections();
   const ferias = useFerias(items.length > 0);
+  const official = useOfficialNotices(items.length > 0);
   const routesVersion = useRoutesVersion();
   // La hora solo cambia qué avisos curados rigen, qué desvíos terminados se siguen mostrando y qué ferias están en la calle: basta con el minuto.
   const minute = Math.floor(now / 60_000);
   return useMemo(() => {
     void routesVersion;
-    return resolveGpsDetours(items, ROUTES, minute * 60_000, SERVICE_NOTICES, ferias);
-  }, [items, routesVersion, minute, ferias]);
+    return resolveGpsDetours(items, ROUTES, minute * 60_000, SERVICE_NOTICES, ferias, official);
+  }, [items, routesVersion, minute, ferias, official]);
 }
 
 /** Lo que se puede dibujar en el mapa: los desvíos del GPS (detourDrawings deja fuera los que terminaron) y los de los avisos curados vigentes. */
@@ -432,16 +437,17 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** Por qué un tramo no es novedad, o «nuevo» si lo es: cada etiqueta del resumen de la ficha de avisos. */
-export type GpsSummaryCause = 'feria' | 'habitual' | 'repite' | 'nuevo';
+/** Por qué hay un tramo (un aviso oficial, o por qué no es novedad), o «nuevo» si no se sabe: cada etiqueta del resumen de la ficha de avisos. */
+export type GpsSummaryCause = 'aviso' | 'feria' | 'habitual' | 'repite' | 'nuevo';
 
 /**
  * El resumen de los desvíos del GPS en la ficha de avisos: cuántas líneas
  * dejan su recorrido (`lead`) y por qué, en etiquetas (`causes`): con uno
- * solo, o todos por la misma feria, las del tramo (`section`); con varios,
- * cuántos por ferias libres, cuántos lo de siempre, cuántos se repiten y
- * cuántos son nuevos. Que de un nuevo puede no haber aviso oficial lo dice su
- * tramo. Si terminaron todos, en vez de etiquetas una frase (`detail`): cuándo.
+ * solo, o todos por el mismo aviso oficial o la misma feria, las del tramo
+ * (`section`); con varios, cuántos con aviso oficial, cuántos por ferias
+ * libres, cuántos lo de siempre, cuántos se repiten y cuántos son nuevos. Que
+ * de un nuevo puede no haber aviso oficial lo dice su tramo. Si terminaron
+ * todos, en vez de etiquetas una frase (`detail`): cuándo.
  */
 export function gpsSummary(
   sections: readonly GpsDetourSection[],
@@ -463,12 +469,17 @@ export function gpsSummary(
   const lead = partial
     ? `Micros de ${lines === 1 ? 'una línea' : `${lines} líneas`} dejan su recorrido${where}.`
     : `${lines === 1 ? 'Una línea deja' : `${lines} líneas dejan`} su recorrido${where}.`;
-  const kindOf = (s: GpsDetourSection): GpsSummaryCause => gpsDetourRoutine(s) ?? 'nuevo';
-  const kinds: GpsSummaryCause[] = ['feria', 'habitual', 'repite', 'nuevo'];
+  // El aviso oficial primero: dice por qué, aunque además haya feria o sea lo de siempre.
+  const kindOf = (s: GpsDetourSection): GpsSummaryCause => (s.notice ? 'aviso' : (gpsDetourRoutine(s) ?? 'nuevo'));
+  const kinds: GpsSummaryCause[] = ['aviso', 'feria', 'habitual', 'repite', 'nuevo'];
   const counts = kinds.map((kind) => ({ kind, count: active.filter((s) => kindOf(s) === kind).length })).filter((c) => c.count > 0);
-  // Uno solo, o todos por la misma feria: la etiqueta del tramo, con sus datos.
-  const ferias = new Set(active.map((s) => s.feria?.id ?? null));
-  if (active.length === 1 || (counts.length === 1 && counts[0].kind === 'feria' && ferias.size === 1)) {
+  // Uno solo, o todos por el mismo aviso o la misma feria: la etiqueta del tramo, con sus datos.
+  const same = (key: (s: GpsDetourSection) => string | number | null) => new Set(active.map(key)).size === 1;
+  const oneCause =
+    counts.length === 1 &&
+    ((counts[0].kind === 'aviso' && same((s) => s.notice?.id ?? null) && same((s) => s.feria?.id ?? null)) ||
+      (counts[0].kind === 'feria' && same((s) => s.feria?.id ?? null)));
+  if (active.length === 1 || oneCause) {
     return { lead, detail: null, causes: [{ kind: kindOf(active[0]), count: active.length, section: active[0] }] };
   }
   return { lead, detail: null, causes: counts };
@@ -505,32 +516,40 @@ const stripNames = (d: Pick<GpsDetourSection, 'fromStopId' | 'toStopId'>, stopId
 });
 
 /**
- * Por qué hay desvío, en etiquetas: la feria libre de hoy en esa calle
- * («Feria libre · Av. Central · 07:00–16:00»); lo de siempre a esta hora,
- * según lo normal por hora y tipo de día del recolector («Lo de siempre · días
- * hábiles · 07:00–09:00»), o, si no, que sus paraderos ya tuvieron aviso otros
- * días a la misma hora («Se repite · ayer»). La feria y lo de otros días
- * pueden ir juntos. Si es novedad, «Puede no haber aviso oficial» (con lo de
- * otros días, si lo hay: que pasó ayer no lo hace lo de siempre).
+ * Por qué hay desvío, en etiquetas: el aviso oficial de un corte o un evento
+ * ahí («Aviso oficial · Abdón Cifuentes · 09:00–16:00»; con `link`, lleva a su
+ * ficha); la feria libre de hoy en esa calle («Feria libre · Av. Central ·
+ * 07:00–16:00»); lo de siempre a esta hora, según lo normal por hora y tipo de
+ * día del recolector («Lo de siempre · días hábiles · 07:00–09:00»), o, si no,
+ * que sus paraderos ya tuvieron aviso otros días a la misma hora («Se repite ·
+ * ayer»). Pueden ir juntas. Si es novedad y no hay aviso oficial, «Puede no
+ * haber aviso oficial» (con lo de otros días, si lo hay: que pasó ayer no lo
+ * hace lo de siempre).
  */
 function GpsCauses({
   section,
   now,
+  link = false,
   className,
 }: {
-  section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria' | 'endedAt'>;
+  section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria' | 'notice' | 'endedAt'>;
   now: number;
+  /** El aviso oficial como enlace a su ficha: no dentro del resumen plegable (es un botón). */
+  link?: boolean;
   className?: string;
 }) {
   const habit = section.habit ? gpsHabitParts(section.habit) : null;
   const chips: ReactNode[] = [];
+  if (section.notice) {
+    chips.push(<OfficialChip key="notice" notice={section.notice} now={now} link={link} data-gps-notice={section.notice.id} />);
+  }
   if (section.feria) chips.push(<FeriaChip key="feria" feria={section.feria} data-gps-feria={section.feria.id} />);
   if (habit && section.habit?.hours) {
     chips.push(<HistoryChip key="habit" label="Lo de siempre" details={[habit.days, { hours: habit.hours }]} data-gps-habit={section.habit.hours.join('-')} />);
   } else if (section.repeats.length > 0) {
     chips.push(<HistoryChip key="repeats" label="Se repite" details={[gpsRepeatsLabel(section.repeats, now)]} data-gps-repeats={section.repeats.length} />);
   }
-  if (isNewGpsDetour(section)) chips.push(<NoNoticeChip key="new" data-gps-new />);
+  if (isNewGpsDetour(section) && !section.notice) chips.push(<NoNoticeChip key="new" data-gps-new />);
   if (chips.length === 0) return null;
   // Un span: también va dentro del resumen plegable (<summary>, solo texto).
   return <span className={cn('flex flex-wrap gap-1.5', className)}>{chips}</span>;
@@ -544,6 +563,9 @@ export function GpsSummaryCauses({ causes, now }: { causes: ReturnType<typeof gp
   return (
     <span className="flex flex-wrap gap-1.5">
       {causes.map(({ kind, count }) => {
+        if (kind === 'aviso') {
+          return <CauseChip key={kind} tone="official" icon={<Megaphone aria-hidden />} label={`${count} con aviso oficial`} details={[]} data-gps-cause={kind} />;
+        }
         if (kind === 'feria') {
           return <CauseChip key={kind} tone="feria" icon={<Store aria-hidden />} label={plural(count, 'por feria libre', 'por ferias libres')} details={[]} data-gps-cause={kind} />;
         }
@@ -580,9 +602,9 @@ export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.
 
 /**
  * El detalle de los desvíos que ve el GPS: por tramo, desde cuándo, por qué
- * hay desvío en etiquetas (la feria, lo de siempre, se repite o, si es
- * novedad, que puede no haber aviso oficial), el tramo dibujado, qué líneas y
- * por qué paraderos no pasan.
+ * hay desvío en etiquetas (el aviso oficial, la feria, lo de siempre, se
+ * repite o, si es novedad, que puede no haber aviso oficial), el tramo
+ * dibujado, qué líneas y por qué paraderos no pasan.
  */
 export function GpsDetourDetails({
   sections,
@@ -624,7 +646,7 @@ export function GpsDetourDetails({
               </p>
             ) : (
               <>
-                <GpsCauses className="mb-2" section={section} now={now} />
+                <GpsCauses className="mb-2" section={section} now={now} link />
                 {/* La lista de paraderos va debajo: en el tramo, solo cuántos. */}
                 <DetourStrip className="mb-2" {...strip} countOnly partial={tenths != null} plural={plural || tenths != null} />
                 {tenths != null && (
@@ -715,7 +737,7 @@ export function RouteDetourNotice({
                 </strong>
                 <span className="text-muted-foreground">{gpsSinceLabel(d.since, now)}</span>
               </p>
-              <GpsCauses className="mt-2" section={section} now={now} />
+              <GpsCauses className="mt-2" section={section} now={now} link />
               <DetourStrip className="mt-2" {...strip} partial={tenths != null} plural={tenths != null} />
               <p className="mt-2 flex items-start gap-2 text-muted-foreground">
                 {tenths != null && <TenthsMeter leaving={10 - tenths} />}
@@ -895,7 +917,7 @@ export function StopDetourNotice({
               <div className="mt-1.5">
                 <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
               </div>
-              <GpsCauses className="mt-2" section={section} now={now} />
+              <GpsCauses className="mt-2" section={section} now={now} link />
               <DetourStrip
                 className="mt-2"
                 {...stripNames(section, section.stopIds)}

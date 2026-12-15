@@ -17,7 +17,9 @@
 // repite»: si sus paraderos ya tuvieron aviso otros días a la misma hora.
 // Tampoco es novedad si hoy hay feria libre en esa calle (src/lib/ferias.ts):
 // las ferias de ODEPA son de un día de la semana, y lo normal del recolector
-// junta los días hábiles.
+// junta los días hábiles. Si la autoridad avisó un corte o un evento ahí
+// (src/lib/official-notices.ts, de Transporte Informa Biobío), el tramo lleva
+// el aviso: sigue siendo novedad, pero ya se sabe por qué.
 //
 // Los avisos curados (src/data/service-notices.ts) mandan: traen motivo,
 // calles y fuentes. Un sentido que ya tiene aviso curado vigente no repite el
@@ -28,9 +30,11 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { SERVICE_NOTICES, type ServiceNotice } from '@/data/service-notices';
 import { decodePolyline } from '@/lib/bus-speeds';
 import { feriasAt } from '@/lib/ferias';
+import { officialNoticesAt } from '@/lib/official-notices';
 import { directionCode } from '@/lib/route-labels';
 import { clockLabel, dayLabel, directionDetour } from '@/lib/service-notices';
 import type { GpsDetourHabitItem, GpsDetourRecent, GpsDetourSectionItem } from '@/realtime/gps-detours';
+import type { OfficialNoticeItem } from '@/realtime/official-notices';
 import type { LatLngTuple, Route } from '@/types/transport';
 
 /** Cuánto se muestra un desvío que terminó (el recolector lo deja en la lista lo mismo). */
@@ -109,6 +113,12 @@ export interface GpsDetourSection {
    * por ella y no es novedad. Null si no hay.
    */
   feria: Feria | null;
+  /**
+   * El aviso oficial de un corte o un evento junto al tramo (officialNoticesAt):
+   * el desvío es por él. Sigue siendo novedad, pero las fichas nombran el
+   * aviso en vez de decir que puede no haberlo. Null si no hay.
+   */
+  notice: OfficialNoticeItem | null;
 }
 
 const STOP_PREFIX = 'gtfs-stop-';
@@ -125,8 +135,9 @@ const visorStop = (id: string | null) => (id == null ? null : STOP_PREFIX + id);
  * Los desvíos del GPS que el visor puede mostrar: líneas y paraderos que
  * existen, sin los sentidos que tienen aviso curado y sin los que terminaron
  * hace más de GPS_ENDED_KEEP_MS, cada uno con la feria libre de hoy junto a
- * él si la hay (de `ferias`, las de ODEPA). Los que siguen van primero; entre
- * ellos, los de más líneas.
+ * él si la hay (de `ferias`, las de ODEPA) y el aviso oficial que lo explica
+ * (de `official`, los de Transporte Informa Biobío). Los que siguen van
+ * primero; entre ellos, los de más líneas.
  */
 export function resolveGpsDetours(
   items: readonly GpsDetourSectionItem[],
@@ -134,6 +145,7 @@ export function resolveGpsDetours(
   now: number,
   notices: readonly ServiceNotice[] = SERVICE_NOTICES,
   ferias: readonly Feria[] = [],
+  official: readonly OfficialNoticeItem[] = [],
 ): GpsDetourSection[] {
   if (items.length === 0) return [];
   const byCode = new Map(routes.map((r) => [r.code, r] as const));
@@ -204,6 +216,7 @@ export function resolveGpsDetours(
       return point ? [point] : [];
     });
     const feria = feriasAt(points, since, backAt ?? endedAt ?? now, ferias, { onStreetOnly: true })[0] ?? null;
+    const notice = officialNoticesAt(points, since, backAt ?? endedAt ?? now, official)[0] ?? null;
     out.push({
       id: item.id,
       kind: item.kind,
@@ -222,6 +235,7 @@ export function resolveGpsDetours(
       repeats: [...new Set(item.repeats.map((at) => Date.parse(at)))].filter((at) => at < Date.parse(item.since)).sort((x, y) => y - x),
       habit: item.habit,
       feria,
+      notice,
     });
   }
   // Los que siguen primero, los nuevos antes de los de siempre; entre ellos, los de más líneas.

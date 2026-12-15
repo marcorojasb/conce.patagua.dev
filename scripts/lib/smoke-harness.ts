@@ -12,6 +12,7 @@ import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixture
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture, speedsWithTacosFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
 import { gpsFeriaDetoursFixture } from '../../src/realtime/gps-detours-feria.fixtures.ts';
+import { gpsPodaDetoursFixture, officialNoticesFixture } from '../../src/realtime/official-notices.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
 import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture, replayAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
 import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fixtures.ts';
@@ -151,9 +152,14 @@ export interface OpenOptions {
    * el que pasan unas 2 de cada 10 (Juan Antonio Ríos) y uno que terminó (La
    * Reconquista). `ferias`: la lista real del domingo 13-12-2026 a las 11:00
    * (src/realtime/gps-detours-feria.fixtures.ts), con cuatro tramos junto a
-   * ferias libres de ese día; va con `clock: FERIA_SUNDAY`.
+   * ferias libres de ese día; va con `clock: FERIA_SUNDAY`. `poda`: la lista
+   * real del sábado 12-12-2026 a las 12:00 (src/realtime/official-notices.fixtures.ts),
+   * con dos tramos por la poda de Abdón Cifuentes; va con `clock: PODA_SATURDAY`
+   * y `officialNotices: 'fixtures'`.
    */
-  detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual' | 'partial' | 'ferias';
+  detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual' | 'partial' | 'ferias' | 'poda';
+  /** /api/official-notices: sin avisos (por omisión) o la poda de Abdón Cifuentes del sábado 12-12-2026 (src/realtime/official-notices.fixtures.ts). */
+  officialNotices?: 'empty' | 'fixtures';
   /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
   fleet?: 'empty' | 'fixtures';
   /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
@@ -316,11 +322,17 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       if (options.detours === 'partial') body = gpsPartialDetoursFixture(nowMs);
       // Las horas son las del domingo 13-12-2026: van con `clock: FERIA_SUNDAY`.
       if (options.detours === 'ferias') body = gpsFeriaDetoursFixture();
+      // Las del sábado 12-12-2026: van con `clock: PODA_SATURDAY`.
+      if (options.detours === 'poda') body = gpsPodaDetoursFixture();
       if (options.detours === 'repeating' || options.detours === 'habitual') {
         const sections = (options.detours === 'habitual' ? withHabit(fixture) : fixture).sections.filter((s) => s.repeats?.length);
         const detours = sections.flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
         body = { ...fixture, sections, detours };
       }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/official-notices') {
+      const body = options.officialNotices === 'fixtures' ? officialNoticesFixture() : { fetchedAt: null, notices: [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/fleet') {

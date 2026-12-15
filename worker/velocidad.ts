@@ -20,7 +20,7 @@
 //                            que mira el sitio cada hora): título, tipo,
 //                            comuna, calles, desde y hasta, dónde y el
 //                            enlace a su ficha
-//   GET /api/fleet          micros vistas en 14 días por línea y recorrido,
+//   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal (lib/fleet.ts del
 //                            recolector, rehecha una vez al día)
 //   GET /api/travel-times?day=0|1|2
