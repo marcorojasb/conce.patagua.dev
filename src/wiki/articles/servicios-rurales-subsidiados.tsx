@@ -4,16 +4,21 @@
 // artículo y el mapa no se separen. Leído en las bases y decretos de la
 // Consulta de licitaciones de la DTPR el 2026-12-07.
 
-import { Fragment } from 'react';
+import { useState } from 'react';
+import { RuralContract, RuralDiscounts, RuralRouteBlock, RuralStateChips } from '@/components/rural-pieces';
+import { StatusChip } from '@/components/ui/status-chip';
+import { WeekDays } from '@/components/ui/week-days';
 import {
   DTPR_TENDERS_URL,
   dtprDocumentUrl,
-  RURAL_PLACES,
+  RURAL_DAYS,
   RURAL_SERVICES,
   type RuralService,
 } from '@/data/rural-services';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
-import { formatClp, formatRuralDays, weeklyRows } from '@/lib/rural-schedule';
+import { RURAL_COLOR } from '@/lib/map-theme';
+import { formatClp, formatRuralDays, ruralStateChips } from '@/lib/rural-schedule';
 import { DiagramCard } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 import {
@@ -29,8 +34,6 @@ import {
   VerifiedBanner,
 } from './_components';
 
-const placeName = (id: string) => RURAL_PLACES[id]?.name ?? id;
-
 function readableDate(iso: string): string {
   const [year, month, day] = iso.split('-');
   return `${Number(day)} ${MONTH_ABBREVIATIONS[Number(month) - 1]} ${year}`;
@@ -40,71 +43,33 @@ function maxFare(service: RuralService): number {
   return Math.max(...service.routes.flatMap((r) => r.fares.map((f) => f.clp)));
 }
 
-function daysSummary(service: RuralService): string {
+function serviceDays(service: RuralService) {
   const days = new Set(service.routes.flatMap((r) => [...r.outbound, ...r.inbound].flatMap((d) => d.days)));
-  return formatRuralDays([...days]);
+  return RURAL_DAYS.filter((day) => days.has(day));
 }
 
-function ServiceFicha({ service }: { service: RuralService }) {
+/**
+ * La ficha de un servicio con las piezas de la ficha del visor: estado en
+ * chips, salidas de la semana, localidades con su tarifa y el contrato con su
+ * historia. Sin hoy marcado: el artículo es de consulta.
+ */
+function ServiceFicha({ service, now, color }: { service: RuralService; now: number; color: string }) {
   const { contract } = service;
   return (
-    <section className="space-y-2" aria-label={`${service.code} ${service.name}`} id={service.code.toLowerCase()}>
-      <h3 className="mt-3 flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-tight">
+    <section className="space-y-3 border-t pt-3" aria-label={`${service.code} ${service.name}`} id={service.code.toLowerCase()}>
+      <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-tight">
         <ServiceCode>{service.code}</ServiceCode>
         {service.name}
       </h3>
-      <p className="text-[13px]">
-        {service.statusText} Comuna de {service.commune} en la ficha de la DTPR.{' '}
+      <div className="flex flex-wrap items-center gap-1">
+        <RuralStateChips service={service} now={now} />
+        <StatusChip tone="muted">comuna de {service.commune}</StatusChip>
         <MapLink rural={service.code}>Ver en el mapa</MapLink>
-      </p>
-      {service.routes.map((route) => {
-        const first = placeName(route.places[0]);
-        const last = placeName(route.places[route.places.length - 1]);
-        const destinations = [...new Set(route.fares.map((f) => f.to))];
-        return (
-          <div key={route.id} className="space-y-1.5">
-            {service.routes.length > 1 && (
-              <p className="text-[13px] font-medium">
-                {route.name} <span className="font-normal text-muted-foreground">· {route.km} km</span>
-              </p>
-            )}
-            <p className="text-[13px] text-muted-foreground">
-              {route.places.map(placeName).join(' – ')}
-              {service.routes.length === 1 && ` (${route.km} km)`}.
-            </p>
-            <DataTable columns={['Días', `Desde ${first}`, `Desde ${last}`]} fitsPhone>
-              {weeklyRows(route.outbound, route.inbound).map((row) => (
-                <tr key={row.days.join()}>
-                  <td className="px-3 py-1.5 first-letter:uppercase">{formatRuralDays(row.days)}</td>
-                  <td className="px-3 py-1.5 tabular-nums">{row.outbound.join(' · ') || '—'}</td>
-                  <td className="px-3 py-1.5 tabular-nums">{row.inbound.join(' · ') || '—'}</td>
-                </tr>
-              ))}
-            </DataTable>
-            <p className="text-[13px]">
-              <span className="text-muted-foreground">Tarifa adulto máxima. </span>
-              {destinations.map((to, i) => (
-                <Fragment key={to}>
-                  {i > 0 && ' '}A {placeName(to)}:{' '}
-                  {route.fares
-                    .filter((f) => f.to === to)
-                    .map((f) => `${placeName(f.from)} ${formatClp(f.clp)}`)
-                    .join(', ')}
-                  .
-                </Fragment>
-              ))}
-            </p>
-            {route.note && <p className="text-[13px] text-muted-foreground">{route.note}</p>}
-          </div>
-        );
-      })}
-      <p className="text-[13px]">
-        <span className="text-muted-foreground">Contrato. </span>
-        {service.operator.kind === 'company' ? service.operator.name : 'Persona natural'}, {formatClp(contract.monthlyClp)} al
-        mes{contract.months ? `, ${contract.months} meses` : ''}
-        {contract.until ? `, hasta el ${readableDate(contract.until)}` : ''}.{' '}
-        {service.notes.join(' ')}
-      </p>
+      </div>
+      {service.routes.map((route) => (
+        <RuralRouteBlock key={route.id} route={route} titled={service.routes.length > 1} color={color} />
+      ))}
+      <RuralContract service={service} now={now} />
       <Sources>
         <SourceLink href={dtprDocumentUrl(contract.bases.documentId)}>
           Bases · {contract.bases.label} ({readableDate(contract.bases.date)})
@@ -129,6 +94,9 @@ function ServiceFicha({ service }: { service: RuralService }) {
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function ServiciosRuralesSubsidiados() {
+  const theme = useCurrentTheme();
+  // Estado de los contratos a la hora de abrir el artículo (uno terminado, otro que ya partió).
+  const [now] = useState(() => Date.now());
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
       <VerifiedBanner>
@@ -180,20 +148,20 @@ export default function ServiciosRuralesSubsidiados() {
         <DataTable columns={['Servicio', 'Días', { label: 'Tarifa máx.', numeric: true }, 'Operador', 'Estado']}>
           {RURAL_SERVICES.map((service) => (
             <tr key={service.code}>
-              <td className="px-3 py-2">
+              <td className="min-w-[10rem] px-3 py-2">
                 <a href={`#${service.code.toLowerCase()}`} className="underline underline-offset-2">
                   {service.code}
                 </a>{' '}
                 {service.name}
               </td>
-              <td className="px-3 py-2 text-muted-foreground first-letter:uppercase">{daysSummary(service)}</td>
+              <td className="px-3 py-2">
+                <WeekDays days={serviceDays(service).map((day) => RURAL_DAYS.indexOf(day))} label={formatRuralDays(serviceDays(service))} />
+              </td>
               <td className="px-3 py-2 text-right tabular-nums">{formatClp(maxFare(service))}</td>
               <td className="px-3 py-2 text-muted-foreground">
                 {service.operator.kind === 'company' ? service.operator.name : 'Persona natural'}
               </td>
-              <td className="px-3 py-2 text-muted-foreground">
-                {service.status === 'unknown' ? 'Sin contrato publicado' : service.status === 'running' ? 'Corre' : 'Adjudicado'}
-              </td>
+              <td className="px-3 py-2 text-muted-foreground">{ruralStateChips(service, new Date(now))[0].text}</td>
             </tr>
           ))}
         </DataTable>
@@ -230,8 +198,9 @@ export default function ServiciosRuralesSubsidiados() {
           SEREMI puede cambiarlos por resolución; las bases obligan a llevar en
           el bus un letrero con el recorrido y las tarifas.
         </p>
+        <RuralDiscounts />
         {RURAL_SERVICES.map((service) => (
-          <ServiceFicha key={service.code} service={service} />
+          <ServiceFicha key={service.code} service={service} now={now} color={RURAL_COLOR[theme]} />
         ))}
       </Section>
 

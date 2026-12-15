@@ -416,14 +416,23 @@ export default function MicrosAltoEstandar() {
           urbanas operan bajo el{' '}
           <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>Perímetro de Exclusión</a>,
           que fija la tarifa y exigencias a la flota pero no licita los recorridos: cada empresa compra
-          sus micros. Para las nuevas, el programa Renueva tu Micro, que financia el Gobierno Regional
-          y ejecuta la Seremi de Transportes, paga parte de la compra y el retiro de las viejas (
-          <Cite source={SRC.gore} />, <Cite source={SRC.cpi} />). La excepción es la 201 de Santa
-          Juana, licitada por la DTPR: sus buses de alto estándar llegaron con el contrato, en julio
-          de 2024. La primera licitación de micros urbanas será la de{' '}
-          <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50
-          eléctricas y 30 diésel.
+          sus micros.
         </p>
+        <ul className="ml-5 list-disc space-y-1 marker:text-muted-foreground">
+          <li>
+            Renueva tu Micro, que financia el Gobierno Regional y ejecuta la Seremi de Transportes, paga parte de la compra y
+            el retiro de las viejas (<Cite source={SRC.gore} />, <Cite source={SRC.cpi} />).
+          </li>
+          <li>
+            La 201 de Santa Juana, licitada por la DTPR, es la excepción: sus buses de alto estándar llegaron con el contrato,
+            en julio de 2024.
+          </li>
+          <li>
+            La primera licitación de micros urbanas será la de{' '}
+            <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50 eléctricas y 30
+            diésel.
+          </li>
+        </ul>
       </Section>
 
       <Section title="Cuántas hay, línea por línea">

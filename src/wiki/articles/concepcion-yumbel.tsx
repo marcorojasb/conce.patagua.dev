@@ -6,6 +6,7 @@
 // Hechos cotejados el 2026-11-25. Evento distintivo: Fiesta de San
 // Sebastián (20-ene y 20-mar).
 
+import { FigureRow } from '@/components/ui/figure-row';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -230,16 +231,20 @@ export default function ConcepcionYumbel() {
 
       <CollapsibleSection title="Peregrinación de San Sebastián (20-ene y 20-mar)">
         <p>
-          Es un dato de demanda: dos jornadas al año concentran la fiesta, el
-          20 de enero y el 20 de marzo. La cifra de peregrinos varía por
-          fuente: 250.000 en enero y 350.000 en marzo (Wikipedia, desde prensa),
-          &quot;hasta 500 mil&quot; (prensa 2025 y alerta temprana de Senapred),
-          sin metodología publicada. En 2025 hubo 400 carabineros y misa
-          principal a las 09:00; el culto se remonta a ~1663. Los operadores
-          suman buses extraordinarios sin cifra oficial, y la Ruta 146 se
-          congestiona en el enlace a Yumbel y el peaje Huinanco. No encontré
-          en fuente abierta cifras ni plan de contingencia de la jornada del
-          20-ene-2026.
+          Es un dato de demanda: dos jornadas al año concentran la fiesta, el 20 de enero y el 20 de marzo. La cifra de
+          peregrinos varía por fuente y ninguna publica su metodología:
+        </p>
+        <FigureRow
+          figures={[
+            { key: 'ene', value: '250.000', label: 'en enero (Wikipedia, desde prensa)' },
+            { key: 'mar', value: '350.000', label: 'en marzo (Wikipedia, desde prensa)' },
+            { key: 'max', value: 'hasta 500.000', label: 'prensa 2025 y Senapred' },
+          ]}
+        />
+        <p>
+          En 2025 hubo 400 carabineros y misa principal a las 09:00; el culto se remonta a ~1663. Los operadores suman
+          buses extraordinarios sin cifra oficial, y la Ruta 146 se congestiona en el enlace a Yumbel y el peaje Huinanco.
+          No encontré en fuente abierta cifras ni plan de contingencia de la jornada del 20-ene-2026.
         </p>
         <Sources>
           <SourceLink href="https://www.latribuna.cl/nuestra-gente/2025/01/20/tierra-de-fe-y-devocion-yumbel-recibe-a-miles-de-peregrinos-en-conmemoracion-de-san-sebastian.html">La Tribuna · 20-ene-2025, Yumbel recibe peregrinos, 400 carabineros</SourceLink>

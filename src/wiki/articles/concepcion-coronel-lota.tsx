@@ -13,6 +13,7 @@
 // En el visor: 302 y 304 (Lota ↔ Concepción) desde el GTFS oficial DTPR
 // (versión 20250228, cotejado el 24-nov-2026); el resto de los troncales no.
 
+import { FigureRow } from '@/components/ui/figure-row';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -182,16 +183,19 @@ export default function ConcepcionCoronelLota() {
             <td className="px-3 py-2">5 por hora</td>
           </tr>
         </DataTable>
-        <p className="text-[12px] text-muted-foreground">
-          Salidas por día, ida (desde Lota) / regreso, sumando el programa
-          hora a hora; la flota incluye un 10 % de reserva. La punta es de 6 a
-          8 h hacia Concepción y Talcahuano y de 17 a 19 h hacia Lota. Primeras
-          salidas a las 5 h desde Lota y a las 6 h desde Concepción y
-          Talcahuano; las últimas, entre las 22 y las 23 h. El S03 es el que
-          la prensa llama Colcura–Concepción. Las bases dibujan los trazados solo como figuras
-          sobre una foto satelital (por la Ruta 160), sin lista de calles ni
-          paraderos, así que el visor todavía no los pone en el mapa.
-        </p>
+        <ul className="ml-5 list-disc space-y-0.5 text-[12px] text-muted-foreground">
+          <li>Salidas por día, ida (desde Lota) / regreso, sumando el programa hora a hora; la flota incluye un 10 % de reserva.</li>
+          <li>Punta: de 6 a 8 h hacia Concepción y Talcahuano, y de 17 a 19 h hacia Lota.</li>
+          <li>
+            Primeras salidas a las 5 h desde Lota y a las 6 h desde Concepción y Talcahuano; las últimas, entre las 22 y las
+            23 h.
+          </li>
+          <li>El S03 es el que la prensa llama Colcura–Concepción.</li>
+          <li>
+            Las bases dibujan los trazados solo como figuras sobre una foto satelital (por la Ruta 160), sin calles ni
+            paraderos: el visor todavía no los pone en el mapa.
+          </li>
+        </ul>
         <Sources>
           <SourceLink href="https://apps.dtpr.cl/ConsultaLicitaciones/Descargar?documentoId=22502237">
             MTT · Res. N° 39/2024, condiciones de operación (Anexo N° 1, programa de operación), tomada de razón el 1-sep-2025
@@ -313,19 +317,30 @@ export default function ConcepcionCoronelLota() {
 
       <Section title="Electrocorredor MOP Ruta 160">
         <p>
-          Proyecto de calzada central para buses en la Ruta 160, de Daniel
-          Belmar (San Pedro de la Paz) al acceso al Parque Industrial
-          Escuadrón I, en el norte de Coronel (14,2 km; presupuesto oficial
-          de la concesión, UF 4.414.000). La licitación de concesión tuvo una
-          oferta única, de Electro-Cointer (5-nov-2025). Un oficio de
-          Hacienda del 24-jul-2026, conocido el 4-ago, frenó el decreto de
-          adjudicación; el 6-ago el MOP anunció que lo hará como obra
-          pública de Vialidad. El 30-nov-2026 Vialidad licitó el «Estudio de
-          ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío»; el aviso no menciona buses, y que es el diseño del
-          corredor lo dice el seremi MOP. No
-          entra al centro de Coronel ni llega a Lota: desde Escuadrón las
-          micros siguen en tráfico mixto. No hay fecha de obra verificada.
-          Detalle en{' '}
+          Proyecto de calzada central para buses en la Ruta 160, de Daniel Belmar (San Pedro de la Paz) al acceso al Parque
+          Industrial Escuadrón I, en el norte de Coronel:
+        </p>
+        <FigureRow
+          figures={[
+            { key: 'km', value: '14,2 km', label: 'de calzada para buses' },
+            { key: 'uf', value: 'UF 4.414.000', label: 'presupuesto de la concesión' },
+          ]}
+        />
+        <Timeline
+          items={[
+            { date: '5-nov-2025', event: 'La licitación de concesión recibe una oferta única, de Electro-Cointer.' },
+            { date: '24-jul-2026', event: 'Un oficio de Hacienda, conocido el 4-ago, frena el decreto de adjudicación.' },
+            { date: '6-ago-2026', event: 'El MOP anuncia que lo hará como obra pública de Vialidad.' },
+            {
+              date: '30-nov-2026',
+              event:
+                'Vialidad licita el «Estudio de ingeniería de detalle Ampliación Ruta 160, sector: San Pedro de la Paz - Coronel, Región del Biobío»: el aviso no menciona buses, y que es el diseño del corredor lo dice el seremi MOP.',
+            },
+          ]}
+        />
+        <p>
+          No entra al centro de Coronel ni llega a Lota: desde Escuadrón las micros siguen en tráfico mixto. No hay fecha de
+          obra verificada. Detalle en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
             Corredores de Transporte Público MOP del Biobío
           </a>

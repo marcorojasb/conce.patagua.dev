@@ -67,12 +67,29 @@ const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
 /** Muestra viva con su nombre y la regla de uso. */
-function Specimen({ name, rule, children, className }: { name: string; rule: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * El componente real y su regla debajo. Una regla de varias partes va como
+ * lista, una por renglón, y no como un párrafo que las encadena.
+ */
+function Specimen({ name, rule, children, className }: { name: string; rule: ReactNode | readonly ReactNode[]; children: ReactNode; className?: string }) {
   return (
     <div className="overflow-hidden rounded-md border">
       <div className={cn('flex min-h-16 flex-wrap items-center gap-2 bg-card px-3 py-3', className)}>{children}</div>
       <div className="border-t bg-muted/40 px-3 py-2 text-[12px] leading-snug">
-        <span className="font-medium text-foreground">{name}.</span> <span className="text-muted-foreground">{rule}</span>
+        {Array.isArray(rule) ? (
+          <>
+            <span className="font-medium text-foreground">{name}</span>
+            <ul className="mt-1 ml-4 list-disc space-y-0.5 text-muted-foreground marker:text-muted-foreground">
+              {rule.map((part, i) => (
+                <li key={i}>{part}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-foreground">{name}.</span> <span className="text-muted-foreground">{rule}</span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -618,7 +635,14 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, con texto negro o blanco según el fondo, y al lado el nombre de la línea en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante y nunca cortado. Con nombre, el contenido va a la izquierda como la placa de la micro; en una lista, todas del ancho de la más ancha, así el destino de cada fila queda en la misma columna. Sin nombre, la misma letra centrada: un sentido dentro de la ficha de su línea. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La chica (13 px) va en filas densas, solo con el código."
+            rule={[
+              '«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, en negro o blanco según el fondo.',
+              'Al lado, el nombre en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro»), sin «Buses» y nunca cortado.',
+              'Con nombre, a la izquierda como la placa; en una lista, todas del ancho de la más ancha, así el destino queda en la misma columna.',
+              'Sin nombre, centrada: un sentido dentro de la ficha de su línea.',
+              'La línea entera (encabezado en la barra), en gris y con borde: sus recorridos tienen colores distintos.',
+              'La chica (13 px), en filas densas y solo con el código.',
+            ]}
           >
             <RouteBadge code="22X" color="#0071ca" livery={['San', 'Pedro']} />
             <RouteBadge code="30Q" color="#0d7215" livery={['Ruta', 'Las Playas']} />
@@ -635,17 +659,16 @@ export default function SistemaGraficoInterfaz() {
           <Specimen
             name="Globo del mapa"
             className="items-start gap-3"
-            rule={
+            rule={[
+              'Lo que se toca o se señala en el mapa, en tres niveles.',
+              'Arriba, la línea principal en negrita con su marca delante: la insignia, la muestra del tramo o el pictograma del paradero.',
+              'Al medio, a 12 px, el estado del dato con su pictograma; abajo, a 11 px y en el color secundario, lo demás.',
               <>
-                Lo que se toca o se señala en el mapa. Tres niveles, de lo más a lo menos importante: la línea
-                principal en negrita con su marca delante (la insignia de la línea, la muestra del tramo o el
-                pictograma del paradero), una fila del medio a 12 px (el estado del dato, con su pictograma) y una
-                última a 11 px en el color secundario. En una micro, el destino va como «a Concepción», con la «a»
-                liviana y en gris, y sus atributos como símbolos con nombre. En un paradero, la fila del medio son
-                las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N». No pasa
-                de 18 rem de ancho y, en una micro, de tres filas: si algo no cabe, se acorta el texto.
-              </>
-            }
+                En una micro, el destino como «a Concepción» (la «a» liviana y en gris) y sus atributos como símbolos con nombre.
+              </>,
+              'En un paradero, al medio las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N».',
+              'Hasta 18 rem de ancho y, en una micro, tres filas: si algo no cabe, se acorta el texto.',
+            ]}
           >
             <MapGlobe
               content={{
@@ -783,7 +806,15 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Barra de tiempo"
-            rule="Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos. Cada trecho es una pieza de 8 px de alto con las puntas redondas, separada de la siguiente por 2 px: a pie son puntos, la espera va en gris y cada micro o tren en el color de su insignia. Al final, una línea delgada con tope llega hasta donde termina el viaje un día lento (desde 2 min, como el rango del total). Todas las barras de una lista van en la misma escala: la más larga, con su día lento, ocupa el ancho. Una espera que no se sabe no se dibuja, y una opción sin minutos del GPS no lleva barra. Es solo para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee. El paso a paso de la opción abierta repite los mismos trazos de arriba abajo, con lo que dura cada trecho en una columna a la derecha y el total debajo, y el mapa dibuja el viaje con ellos."
+            rule={[
+              'Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos.',
+              'Piezas de 8 px de alto, con las puntas redondas y 2 px entre ellas: a pie en puntos, la espera en gris y cada micro o tren en el color de su insignia.',
+              'Al final, una línea delgada con tope hasta donde termina el viaje un día lento (desde 2 min, como el rango del total).',
+              'Todas las barras de una lista en la misma escala: la más larga, con su día lento, ocupa el ancho.',
+              'Una espera que no se sabe no se dibuja; una opción sin minutos del GPS va sin barra.',
+              'Es para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee.',
+              'El paso a paso de la opción abierta repite los trazos de arriba abajo, con los minutos a la derecha; el mapa dibuja el viaje con ellos.',
+            ]}
             className="block"
           >
             <JourneyBarSample />
@@ -1074,10 +1105,12 @@ export default function SistemaGraficoInterfaz() {
           <li>
             Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
             línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
-            línea, reportar. Todos
-            miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
-            otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
-            el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
+            línea, reportar.
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>Miden lo mismo que la «×»: 40 px en el teléfono, 36 en el computador y 44 con el dedo.</li>
+              <li>Van uno junto al otro, centrados en la primera línea de la cabecera: el eyebrow, la insignia o «Volver».</li>
+              <li>Si el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.</li>
+            </ul>
           </li>
           <li>
             Arriba del contenido, a lo más una nota de una línea, y solo si cambia el viaje: «Todavía no existe.», «Sin
@@ -1112,12 +1145,15 @@ export default function SistemaGraficoInterfaz() {
             del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
           </li>
           <li>
-            Un renglón con lo que está dibujado: «9 en el mapa» y, a la derecha, «Quitar todo». «9 en el mapa» es un
-            filtro, como «Ahora»: apretado, el catálogo muestra solo esas líneas, cada una en su fila con la casilla
-            marcada (también las que «Ahora» saca del dibujo, y las micros sin abrir su grupo). Las líneas dibujadas
-            no se repiten en insignias aparte: antes salían dos veces, como insignias con «x» y otra vez en su fila. Si
-            hay líneas fuera de horario, debajo dice cuántas no se dibujan. El visor abre sin líneas: entonces dice
-            cómo agregar una.
+            Un renglón con lo que está dibujado: «9 en el mapa» y, a la derecha, «Quitar todo».
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>
+                «9 en el mapa» es un filtro, como «Ahora»: apretado, el catálogo muestra solo esas líneas, cada una en su
+                fila con la casilla marcada (también las que «Ahora» saca del dibujo).
+              </li>
+              <li>Las líneas dibujadas no se repiten en insignias aparte: antes salían dos veces.</li>
+              <li>Si hay líneas fuera de horario, debajo dice cuántas no se dibujan; sin líneas, dice cómo agregar una.</li>
+            </ul>
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
@@ -1169,13 +1205,20 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>Pie: Visor, Planificador y Fuentes de datos; Contacto y Código abierto, como el de la barra.</li>
         </ol>
-        <p>
-          Desde 1024 px va acoplado a la izquierda, con 288 px, y el botón de la cabecera, en el mismo lugar que el
-          de la barra en el visor, lo oculta y lo vuelve a mostrar. Antes, el mismo botón lo abre en un panel que
-          entra desde la izquierda, sobre el artículo, que así usa todo el ancho: elegir un artículo lo cierra, y
-          Atrás también. Abierto con ese botón, el foco va a la «×» y no al buscador, para que el teléfono no saque
-          el teclado; la lupa de la cabecera lo abre con el foco en el buscador, como la del visor abre el suyo.
-        </p>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>
+            Desde 1024 px, acoplado a la izquierda con 288 px; el botón de la cabecera, donde está el de la barra en el
+            visor, lo oculta y lo vuelve a mostrar.
+          </li>
+          <li>
+            Antes, el mismo botón lo abre en un panel desde la izquierda, sobre el artículo: elegir un artículo lo cierra,
+            y Atrás también.
+          </li>
+          <li>
+            Abierto con ese botón, el foco va a la «×» y no al buscador, para que el teléfono no saque el teclado; la lupa
+            de la cabecera lo abre con el foco en el buscador.
+          </li>
+        </ul>
 
         <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
         <p>
@@ -1256,16 +1299,22 @@ export default function SistemaGraficoInterfaz() {
         </div>
         <h3 className="pt-2 text-[14px] font-semibold">El viaje abierto del planificador</h3>
         <p>
-          Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre
-          los recorridos y bajo las micros y los pines. Cada micro o tren va en su color y con borde, solo entre donde
-          se sube y donde se baja. Lo que se camina va punteado en el color del texto y en línea recta entre sus
-          puntas: los metros por calles los dice el paso a paso, y A y B no salen a ningún servicio para trazarlo. Si
-          se aprieta «Trazar la caminata por calles» en el pase, el mismo punteado sigue las calles y el mapa se acerca
-          al trecho más largo; tocar un «Camina …» del pase lleva el mapa a ese trecho.
-          Donde se sube y se baja hay un punto en el color de la línea, y donde se cambia, un anillo en el color del
-          texto. El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la
-          opción.
+          Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre los
+          recorridos y bajo las micros y los pines:
         </p>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Cada micro o tren en su color y con borde, solo entre donde se sube y donde se baja.</li>
+          <li>Donde se sube y se baja, un punto en el color de la línea; donde se cambia, un anillo en el color del texto.</li>
+          <li>
+            Lo que se camina, punteado en el color del texto y en línea recta entre sus puntas: los metros por calles los dice
+            el paso a paso, y A y B no salen a ningún servicio para trazarlo.
+          </li>
+          <li>
+            «Trazar la caminata por calles» en el pase hace que el punteado siga las calles y acerca el mapa al trecho más
+            largo; tocar un «Camina …» lleva el mapa a ese trecho.
+          </li>
+          <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
+        </ul>
       </Section>
 
       <Section title="Escalas de datos">
@@ -1353,11 +1402,13 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="text-[14px] font-semibold">La excepción: calidad del aire</h3>
         <AirQualityScale />
         <p>
-          Sus cinco categorías (de Buena a Emergencia, por PM2,5) se quedan con los colores de semáforo con que se
-          avisan los episodios, de verde a morado: la gente ya los conoce y cambiarlos confundiría. Como el rojo y el
-          verde están en la misma escala, el color nunca va solo: cada estación lleva su valor de PM2,5 en el mapa y la
-          leyenda nombra las cinco categorías con su rango. Simuladas con daltonismo quedan a 0,04 o más entre sí, menos
-          que la escala de severidad: por eso el nombre es obligatorio.
+          Sus cinco categorías (de Buena a Emergencia, por PM2,5) se quedan con los colores de semáforo con que se avisan
+          los episodios, de verde a morado: la gente ya los conoce y cambiarlos confundiría.
+        </p>
+        <p>
+          Como el rojo y el verde están en la misma escala, el color nunca va solo: cada estación lleva su valor de PM2,5
+          en el mapa y la leyenda nombra las cinco categorías con su rango. Simuladas con daltonismo quedan a 0,04 o más
+          entre sí, menos que la escala de severidad: por eso el nombre es obligatorio.
         </p>
       </Section>
 

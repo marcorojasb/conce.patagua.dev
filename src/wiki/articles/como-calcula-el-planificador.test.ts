@@ -9,7 +9,7 @@ import { formatClp, URBAN_FARES } from '@/lib/fares';
 import { APP_ERROR, LIVE_OPTIONS } from '@/lib/journey-live';
 import { JOURNEY_LABEL_TEXT, JOURNEY_ORDER_TEXT } from '@/lib/journey-order';
 import { WHEN_DAYS, WHEN_STEP_MIN } from '@/lib/journey-when';
-import { COST_WEIGHTS, FARE_SHARES, OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
+import { CENTRAL_WEIGHTS, COST_WEIGHTS, FARE_SHARES, OUTSIDE_WEIGHTS, TRANSFER_PENALTIES_MIN, VALUE_OF_TIME_CLP_PER_HOUR } from '@/lib/journey-cost';
 import { ALTERNATIVE_MIN, ALTERNATIVE_SHARE, MAX_JOURNEYS, MAX_RIDES, TRANSFER_REACH_M, WAIT_WEIGHT, WALK_REACH_M } from '@/lib/journeys';
 import { WALK_M_PER_MIN } from '@/lib/nearby';
 import { walkLimitLabel } from '@/lib/planner';
@@ -23,6 +23,7 @@ import { APP_ERROR_MIN_ANNOUNCEMENTS } from '@/realtime/app-error';
 import { SNAPSHOT_MAX_AGE_MS } from '@/realtime/live-arrivals';
 import { findArticle } from '@/wiki/articles';
 import { PLANNER_ARTICLE } from '@/components/planner-about';
+import { EXAMPLE, EXAMPLE_COSTS, EXAMPLE_WINNERS, examplePieces } from './_planificador';
 
 const source = readFileSync(new URL('./como-calcula-el-planificador.tsx', import.meta.url), 'utf8');
 // El texto de JSX parte renglones donde quiere: se compara con los espacios juntos.
@@ -107,5 +108,26 @@ describe('artículo «Cómo calcula el planificador»', () => {
     expect(text).toContain(`menos precisa que ${RIDE.maxAccuracyM} m`);
     expect(text).toContain(`a más de ${RIDE.maxOffsetM} m del recorrido`);
     expect(text).toContain(`Se apaga solo a las ${RIDE_ALERT.maxMs / 3_600_000} horas`);
+  });
+
+  it('dibuja las mismas cifras que dice', () => {
+    expect(text).toContain(`{ key: 'speed', value: '${WALK_M_PER_MIN} m', label: 'por minuto a pie' }`);
+    expect(text).toContain(`{ key: 'reach', value: '${walkLimitLabel(WALK_REACH_M)}', label: 'de A o B al paradero' }`);
+    expect(text).toContain(`{ key: 'transfer', value: '${TRANSFER_REACH_M} m', label: 'a pie en un cambio' }`);
+    expect(text).toContain(`<RideAlertRule warnM={${RIDE.warnM}} arrivedM={${RIDE.arrivedM}} />`);
+  });
+
+  it('el ejemplo del costo suma lo mismo que journey-cost y la recomendada no es la más rápida', () => {
+    EXAMPLE.forEach((option, i) => {
+      const sum = examplePieces(option).reduce((total, piece) => total + piece.minutes, 0);
+      expect(sum).toBeCloseTo(EXAMPLE_COSTS[i], 6);
+    });
+    // Con los pesos del medio, el costo de la primera opción es menor (si no, el ejemplo no enseña nada).
+    expect(EXAMPLE_COSTS[0]).toBeLessThan(EXAMPLE_COSTS[1]);
+    expect(text).toContain(`con los pesos del medio (× ${num(CENTRAL_WEIGHTS.outside)} y ${CENTRAL_WEIGHTS.transfer} minutos por cambio)`);
+    // Cada opción gana con algún juego de pesos y la directa con más: los cuadros muestran las dos.
+    const wins = EXAMPLE.map((_, i) => EXAMPLE_WINNERS.filter((w) => w === i).length);
+    expect(Math.min(...wins)).toBeGreaterThan(0);
+    expect(wins[0]).toBeGreaterThan(wins[1]);
   });
 });

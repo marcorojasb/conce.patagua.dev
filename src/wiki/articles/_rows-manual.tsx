@@ -181,7 +181,16 @@ export function RowsSection() {
           ['1. Arriba', 'Lo que se busca de un vistazo: la insignia, «a destino» (hasta dos renglones antes de cortarse) y la hora a la derecha.'],
           [
             '2. La hora',
-            'En vivo, en verde. Si el GPS de su línea ve venir a la micro, los minutos los estima el visor con ese GPS y la velocidad medida en la última hora, ajustados con lo que esos minutos suelen errar a esa hora, la anuncie o no la app (los de la app son optimistas cerca del paradero); si no, son los de la app, corregidos con lo que suele errar a esa hora, en esa línea y en ese paradero. Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»). Una micro que la app no anuncia y va por un trecho sin velocidad medida lleva la distancia por el recorrido («4,2 km»). Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.',
+            <ul className="ml-4 list-disc space-y-0.5">
+              <li>
+                En vivo, en verde. Si el GPS de su línea ve venir a la micro, los minutos los estima el visor con ese GPS y la
+                velocidad de la última hora, ajustados con lo que suelen errar a esa hora, la anuncie o no la app.
+              </li>
+              <li>Si no, los de la app, corregidos con lo que suele errar a esa hora, en esa línea y en ese paradero.</li>
+              <li>Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»).</li>
+              <li>Una que la app no anuncia y va por un trecho sin velocidad medida, con la distancia por el recorrido («4,2 km»).</li>
+              <li>Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.</li>
+            </ul>,
           ],
           [
             '3. Símbolos de la micro',
@@ -410,27 +419,48 @@ export function RowsSection() {
 
       <h3 className="pt-2 text-[14px] font-semibold">Dónde va cada una</h3>
       <DataTable columns={['Lugar', 'Fila']}>
-        {[
+        {(
+          [
           [
             'Ficha del paradero',
             'Recorridos que pasan: línea con nombre y sentido (o «termina aquí»), tipo (u operador, si no es el nombre) y chevron. Llegadas en vivo, próximas pasadas y últimas de hoy: fila con hora, en dos pisos (insignia, sentido y hora arriba; el detalle y lo que sigue a la hora abajo, a todo el ancho).',
           ],
           [
             'Ficha del recorrido',
-            'La cabecera y Sentidos llevan la insignia con el nombre de la línea; el sobretítulo no repite el medio si la insignia ya lo dice («Biotrén») ni la empresa si es el nombre de la insignia. El selector, la lista de paraderos y los horarios, el sentido como insignia (solo el código) y «a destino»; si los dos sentidos tienen el mismo código, el selector dice solo «a destino». La lista de paraderos es un trazado propio, sin insignias: casi todos combinan con otras líneas y las insignias en cada uno tapaban el orden.',
+            <ul key="ficha" className="ml-4 list-disc space-y-0.5">
+              <li>
+                La cabecera y Sentidos, con la insignia con el nombre de la línea; el sobretítulo no repite el medio ni la
+                empresa si la insignia ya los dice.
+              </li>
+              <li>
+                El selector, la lista de paraderos y los horarios: el sentido como insignia (solo el código) y «a destino»; con
+                el mismo código en los dos sentidos, el selector dice solo «a destino».
+              </li>
+              <li>La lista de paraderos, un trazado propio sin insignias: en cada paradero tapaban el orden.</li>
+            </ul>,
           ],
           ['Ficha de un lugar', 'Paradero compacto con distancia; después, los recorridos que pasan cerca, agrupados bajo su paradero más cercano (nombre y distancia a pie, una vez): línea con nombre y sus dos puntas o «a destino», sin tipo ni distancia en cada fila.'],
           ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo como filas con hora de un renglón: hasta tres líneas y sentidos, con la insignia chica, «a destino» y la hora («sin GPS» a su lado si es estimada); sin distancia, patente ni las que siguen.'],
           [
             'Barra de recorridos',
-            'La insignia «como en la micro»: el código grande y el nombre al lado, en sus renglones. Cada recorrido, una fila de línea con esa insignia, su nombre corto (o «a destino» si va en un solo sentido) en hasta tres renglones, sin «…», el punto de «Operando ahora» y la casilla del mapa; un interurbano, con su operador debajo solo si la insignia no lo dice («Transportes Tomé» bajo la 411 «Tomé – Dichato») y se sabe quién es. Cada línea de micros, su insignia en gris con el número y el nombre, y bajo ella sus recorridos solo con el código (la línea ya está nombrada). Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna. Lo dibujado no se repite en insignias aparte: «9 en el mapa» filtra la lista a esas filas.',
+            <ul key="barra" className="ml-4 list-disc space-y-0.5">
+              <li>
+                Cada recorrido, una fila con la insignia «como en la micro», su nombre corto (o «a destino») en hasta tres
+                renglones, el punto de «Operando ahora» y la casilla del mapa.
+              </li>
+              <li>Un interurbano, con su operador debajo solo si la insignia no lo dice y se sabe quién es.</li>
+              <li>Cada línea de micros, su insignia en gris con número y nombre; bajo ella, sus recorridos solo con el código.</li>
+              <li>Las insignias de una lista miden lo que la más ancha, así el texto empieza en la misma columna.</li>
+              <li>Lo dibujado no se repite en insignias aparte: «9 en el mapa» filtra la lista a esas filas.</li>
+            </ul>,
           ],
           ['Buscador', 'Línea en un renglón (insignia con nombre y «a destino» si va en un solo sentido o si se buscó un destino; si no, sus dos puntas); el medio, solo en los interurbanos. Paradero compacto con código e insignias, sin distancia.'],
           ['Planificador', 'Cada viaje es una fila de línea: insignia con nombre, «a destino», dónde sube y baja, y la tarifa. La subida dice la distancia a pie como el paradero.'],
           ['Globo del mapa', 'Micro: insignia (solo el código: el globo no crece) y «a destino». Paradero: pictograma y nombre, y debajo las insignias de sus líneas, hasta 6 y «+N».'],
           ['Imágenes para compartir', 'La misma anatomía dibujada: insignia y «a destino» o «termina aquí», una línea por renglón.'],
           ['Wiki', 'Los códigos con la insignia del visor; un sentido, con insignia y «a destino» (Micros urbanas, «Cómo se nombran»).'],
-        ].map(([place, row]) => (
+        ] as [string, ReactNode][]
+        ).map(([place, row]) => (
           <tr key={place}>
             <td className="px-3 py-2 font-medium">{place}</td>
             <td className="px-3 py-2">{row}</td>

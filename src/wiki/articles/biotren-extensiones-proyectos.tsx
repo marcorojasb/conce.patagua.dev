@@ -9,6 +9,7 @@ import {
   CollapsibleSection,
   DataTable,
   FactStrip,
+  KeyValueList,
   NewsPulse,
   PendingBanner,
   Section,
@@ -191,23 +192,34 @@ export default function BiotrenExtensionesProyectos() {
       </Section>
 
       <Section title="Tensión con el electrocorredor Ruta 150">
+        <Timeline
+          items={[
+            {
+              date: 'nov-2022',
+              event: (
+                <>
+                  El alcalde de Penco, Víctor Hugo Figueroa, advierte que con buenos buses por la Ruta 150 "la gran mayoría
+                  va a utilizar los buses" y duda de que Penco sola dé la rentabilidad para un tren con frecuencia razonable.
+                </>
+              ),
+              source: {
+                href: 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html',
+                label: 'Diario Concepción · 1-nov-2022',
+              },
+            },
+            { date: 'ago-2026', event: 'La concesión del corredor no se adjudica: pasa a obra pública del MOP, vía Vialidad.' },
+            {
+              date: '25-nov-2026',
+              event: 'Según Radio UdeC, su ingeniería de detalle tiene RS del MDSF y el seremi MOP anuncia su licitación para diciembre.',
+              source: {
+                href: 'https://www.radioudec.cl/obras-podrian-comenzar-en-2030-ruta-150-obtiene-rs-y-avanza-hacia-su-ingenieria-de-detalles/',
+                label: 'Radio UdeC · 25-nov-2026',
+              },
+            },
+          ]}
+        />
         <p>
-          En nov-2022 el alcalde de Penco, Víctor Hugo Figueroa, advirtió que
-          con buenos buses por la Ruta 150 "la gran mayoría va a utilizar los
-          buses" y dudó de que Penco sola diera la rentabilidad para un tren
-          con frecuencia razonable (
-          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html">
-            Diario Concepción · 1-nov-2022
-          </SourceLink>
-          ). La licitación de concesión del corredor no se adjudicó, y desde
-          ago-2026 es obra pública del MOP, vía Vialidad. Según Radio UdeC, su
-          ingeniería de detalle tiene RS del MDSF y el seremi MOP anunció su
-          licitación para diciembre de 2026 (
-          <SourceLink href="https://www.radioudec.cl/obras-podrian-comenzar-en-2030-ruta-150-obtiene-rs-y-avanza-hacia-su-ingenieria-de-detalles/">
-            Radio UdeC · 25-nov-2026
-          </SourceLink>
-          ). No hay licitación de obras. La extensión Penco-Lirquén avanza en
-          estudios. El detalle del corredor está en{' '}
+          No hay licitación de obras, y la extensión Penco-Lirquén avanza en estudios. El detalle del corredor está en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">
             Corredores de Transporte Público MOP
           </a>
@@ -216,24 +228,37 @@ export default function BiotrenExtensionesProyectos() {
       </Section>
 
       <Section title="Cobertura del visor">
-        <p className="text-[13px]">
-          La extensión a Lota se ve en la capa «Tramos futuros» del mapa, con
-          un trazado de referencia: la vía del ramal de carga en
-          OpenStreetMap, porque EFE no ha publicado el trazado ni la ubicación
-          de las estaciones. Penco-Lirquén no se dibuja todavía: EFE la
-          describe como 19,5 km por la vía de carga actual hasta Lirquén, con
-          7 estaciones nuevas, pero aún no tiene un acto adjudicado (anuncia
-          la licitación de factibilidad para el segundo semestre de 2026).{' '}
-          <SourceLink href="https://www.efe.cl/proyectos/otros-desarrollos/">
-            EFE · Otros desarrollos, consultado 3-dic-2026
-          </SourceLink>{' '}
-          Tomé y Carriel Sur son ideas sin proyecto. Las líneas operativas son
-          L1 y L2 (ver{' '}
-          <a href="/wiki/biotren" className="underline underline-offset-2">
-            Biotrén
-          </a>
-          ).
-        </p>
+        <KeyValueList
+          items={[
+            [
+              'Coronel–Lota',
+              <>
+                En la capa «Tramos futuros», con un trazado de referencia: la vía del ramal de carga en OpenStreetMap, porque
+                EFE no ha publicado el trazado ni las estaciones.
+              </>,
+            ],
+            [
+              'Penco-Lirquén',
+              <>
+                No se dibuja: EFE la describe como 19,5 km por la vía de carga hasta Lirquén, con 7 estaciones nuevas, pero
+                no tiene un acto adjudicado (licitación de factibilidad anunciada para el segundo semestre de 2026;{' '}
+                <SourceLink href="https://www.efe.cl/proyectos/otros-desarrollos/">EFE · Otros desarrollos, consultado 3-dic-2026</SourceLink>
+                ).
+              </>,
+            ],
+            ['Tomé y Carriel Sur', 'Ideas sin proyecto.'],
+            [
+              'En servicio',
+              <>
+                L1 y L2 (ver{' '}
+                <a href="/wiki/biotren" className="underline underline-offset-2">
+                  Biotrén
+                </a>
+                ).
+              </>,
+            ],
+          ]}
+        />
         <TraceFigure project="biotren-extension-coronel-lota" ends={['Estación Coronel', 'Antigua estación Lota']} />
       </Section>
 
