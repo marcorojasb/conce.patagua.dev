@@ -163,7 +163,7 @@ function gtfsNote(
   const expired = Date.parse(`${PROGRAM_END}T23:59:59-03:00`) < now.getTime();
   const fleet = knownFleetOfRoute(route.id);
   const measuredAt = measured ? formatIsoDate(chileDate(new Date(measured.generatedAt))) : null;
-  const programSource = PROGRAM_DATE ? `programa DTPR del ${PROGRAM_DATE}` : 'programa DTPR';
+  const programSource = PROGRAM_DATE ? `programa DTPR ${PROGRAM_DATE}` : 'programa DTPR';
   const programChip = (prefix = '') => (
     <SourceChip href={PROGRAM_URL}>
       {prefix}programa DTPR{PROGRAM_DATE ? ` · ${PROGRAM_DATE}` : ''}
@@ -209,12 +209,13 @@ function gtfsNote(
   }
   const operator = operatorTimetables.length > 0;
   return {
+    // Cada fuente con su fecha, en un renglón; cuántos días midió el GPS va en las filas de abajo.
     source: [
-      ...(operator ? [`kupos.cl (${operatorDays(operatorTimetables).short})`] : []),
-      ...(measured ? [`frecuencia: GPS de ${measuredDaysLabel(measured)}, al ${measuredAt}`] : []),
-      `GTFS de Transapp del ${NETWORK_COPY_DATE}`,
+      ...(operator ? ['kupos.cl'] : []),
+      ...(measured ? [`frecuencia: GPS al ${measuredAt}`] : []),
+      `GTFS Transapp ${NETWORK_COPY_DATE}`,
       // Con la frecuencia del GPS, el programa queda de respaldo: se nombra sin repetir «frecuencia».
-      ...(program ? [measured ? programSource : `frecuencia: ${programSource}`] : measured ? [] : ['sin frecuencia']),
+      ...(program ? [measured ? 'programa DTPR' : `frecuencia: ${programSource}`] : measured ? [] : ['sin frecuencia']),
     ],
     rows: [
       {
