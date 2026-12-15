@@ -4609,12 +4609,22 @@ step('G5b treinta líneas sin micros: la barra dice que ninguna trae GPS, sin l�
   }),
 );
 
-step('G4b móvil con una ficha abierta: el GPS que falta se dice igual', async () => {
-  await withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
-    await visible(page.locator('[data-micros-status][data-state="compact"]').filter({ hasText: '401: sin GPS ahora' }), 'compact 401 notice');
+step('G4b móvil con una ficha abierta: el GPS que falta se dice una vez', async () => {
+  const compactRow = (page: Page) => page.locator(DATA.microsControl).locator('[data-micros-status][data-state="compact"]');
+  // Con otras líneas con GPS, la línea de la ficha sin GPS se nombra abajo, como en el detalle por línea.
+  await withSession({ mobile: true, url: '/?lineas=24MF&route=401' }, async ({ page }) => {
+    await visible(compactRow(page).and(page.locator('[data-gps-selected-line="401"]')).filter({ hasText: 'sin GPS ahora' }), 'compact 401 row');
   });
+  // Lo que ya dice la fila de arriba no se repite debajo: sin GPS en la fuente, sin líneas en el mapa.
   await withSession({ mobile: true, url: '/?route=24MF', vehicles: 'unconfigured' }, async ({ page }) => {
-    await visible(page.locator('[data-micros-status][data-state="compact"]').filter({ hasText: 'Sin GPS ahora · micros estimadas' }), 'compact notice without the GPS source');
+    await visible(page.locator(DATA.microsControl).locator('[data-micros-status][data-state="down"]').filter({ hasText: 'Sin GPS ahora' }), 'headline without the GPS source');
+    if ((await compactRow(page).count()) > 0) fail(`The compact row repeats the headline: ${await compactRow(page).innerText()}`);
+  });
+  await withSession({ mobile: true, url: '/?panel=avisos', detours: 'ferias', clock: FERIA_SUNDAY }, async ({ page }) => {
+    const control = page.locator(DATA.microsControl);
+    await visible(control.locator('[data-micros-status][data-state="no-lines"]'), '«Sin líneas en el mapa» headline');
+    const said = (await control.innerText()).split('Sin líneas en el mapa').length - 1;
+    if (said !== 1 || (await compactRow(page).count()) > 0) fail(`«Sin líneas en el mapa» said ${said} times on the phone with a sheet open.`);
   });
 });
 
