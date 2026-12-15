@@ -39,7 +39,7 @@ export function feriaTooltip(feria: Feria, today: boolean, theme: Theme): MapToo
   return {
     primary: feriaName(feria),
     mark: { kind: 'swatch', color: today ? FERIA_COLOR[theme] : MAP_THEME[theme].muted },
-    middle: { text: [when, hours].filter(Boolean).join(', ') },
+    middle: { text: [when, hours].filter(Boolean).join(' · ') },
     secondary: [feriaPlace(feria), feria.commune].filter(Boolean).join(' · '),
   };
 }

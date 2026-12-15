@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Feria } from '@/data/ferias.generated';
-import { feriaDay, feriaDays, feriaHours, feriaInStreet, feriaMeters, feriaName, feriaPlace, feriasAt, feriasOfDay, feriaTodayText } from '@/lib/ferias';
+import { feriaDay, feriaDays, feriaHours, feriaInStreet, feriaMeters, feriaName, feriaPlace, feriasAt, feriasOfDay, feriaStreets } from '@/lib/ferias';
 
 // La Feria Libre Hualpén 2 como la trae ODEPA (los viernes de 09:30 a 15:30, en
 // La Reconquista de Bremen a Curanilahue) con su tramo de calle de OSM.
@@ -119,15 +119,21 @@ describe('cómo se nombra una feria', () => {
     expect(feriaDays({ days: [0, 1, 2, 3, 4, 5, 6], daysText: 'Lunes a Domingo', monthWeek: null })).toBe('Todos los días');
     expect(feriaDays({ days: [], daysText: 'Una vez al mes (Primera Semana)', monthWeek: 1 })).toBe('Una vez al mes (primera semana)');
     expect(feriaDays({ days: [0], daysText: 'Segundo lunes de cada mes', monthWeek: 2 })).toBe('Segundo lunes de cada mes');
-    expect(feriaTodayText(HUALPEN_2)).toBe('Hoy hay feria libre en Reconquista, de Bremen a Curanilahue, 09:30–15:30.');
+    // Los avisos dicen solo sus calles: de qué esquina a cuál lo dibuja el mapa.
+    expect(feriaStreets(HUALPEN_2)).toBe('Reconquista');
+    expect(feriaStreets({ street: 'Reconquista / Grecia / Suecia' })).toBe('Reconquista, Grecia y Suecia');
+    expect(feriaStreets({ street: 'Avenida Central (Costanera)' })).toBe('Av. Central');
   });
 
-  it('el nombre lleva «Feria» delante y mayúscula en cada palabra que no es de enlace', () => {
-    expect(feriaName(HUALPEN_2)).toBe('Feria Libre Hualpén 2');
+  it('el nombre lleva «Feria» delante, «libre» en minúscula y mayúscula en cada palabra que no es de enlace, sin paréntesis', () => {
+    expect(feriaName(HUALPEN_2)).toBe('Feria libre Hualpén 2');
     expect(feriaName({ name: 'Barrio Norte' })).toBe('Feria Barrio Norte');
     expect(feriaName({ name: 'Estadio Municipal Ester roa Rebolledo' })).toBe('Feria Estadio Municipal Ester Roa Rebolledo');
-    expect(feriaName({ name: 'Feria Libre de Lota' })).toBe('Feria Libre de Lota');
-    expect(feriaName({ name: 'Feria San Pedro de la Costa (Avenida Central)' })).toBe('Feria San Pedro de la Costa (Avenida Central)');
+    expect(feriaName({ name: 'Feria Libre de Lota' })).toBe('Feria libre de Lota');
+    // Lo que aclara el paréntesis es la calle, que el globo y el wiki dicen al lado.
+    expect(feriaName({ name: 'Feria San Pedro de la Costa (Avenida Central)' })).toBe('Feria San Pedro de la Costa');
+    expect(feriaName({ name: 'Feria Arenal (Malaquias Concha)' })).toBe('Feria Arenal');
+    expect(feriaName({ name: 'Libre del Estadio' })).toBe('Feria libre del Estadio');
   });
 });
 

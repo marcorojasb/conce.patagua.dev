@@ -123,7 +123,8 @@ export const RECHARGE_COLOR = '#017652';
 // displayRouteColor en cada tema, fuera de los ámbar de los desvíos, del rojo
 // de los tacos y del verde azulado del GPS en vivo; ≥ 4,5:1 contra la tierra
 // en los dos temas, y el blanco se lee encima del de claro (el pin, igual en
-// los dos temas, como los de lugares).
+// los dos temas, como los de lugares). Es --feria de index.css: el ícono de la
+// feria en las fichas va del mismo verde que el mapa.
 export const FERIA_COLOR: Record<Theme, string> = { light: '#487706', dark: '#94c765' };
 
 /**
