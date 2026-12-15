@@ -65,7 +65,10 @@
 import { sourceId } from '../api/_transapp.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
 import { UNIVERSAL_ACCESS_SERVICE } from '../src/realtime/source-names.js';
+import { readAppGtfs } from './app-gtfs.js';
 import type { HandlerModule } from './index.js';
+
+export { readAppGtfs, type AppGtfsBody } from './app-gtfs.js';
 
 export interface ServiceBinding {
   fetch(request: Request): Promise<Response>;
@@ -1607,16 +1610,22 @@ export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | nul
   return body;
 }
 
+/** El recolector guarda una versión nueva del GTFS de la app como mucho una vez al día. */
+const APP_GTFS_SECONDS = 3_600;
+/** Tres lecturas de Neon de ~2 MB: más que las fotos que el recolector tiene en memoria. */
+const APP_GTFS_TIMEOUT_MS = 30_000;
+
 async function fromCollector<T>(
   binding: ServiceBinding | undefined,
   path: string,
   read: (raw: unknown) => T | null | Promise<T | null>,
   seconds: number | ((body: T) => number),
+  timeoutMs = TIMEOUT_MS,
 ): Promise<Response> {
   if (!binding) return fail('unconfigured', 503);
   let raw: unknown;
   try {
-    const res = await binding.fetch(new Request(`https://velocidad${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }));
+    const res = await binding.fetch(new Request(`https://velocidad${path}`, { signal: AbortSignal.timeout(timeoutMs) }));
     if (!res.ok) return fail('upstream', 502);
     raw = await res.json();
   } catch {
@@ -1645,6 +1654,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
     '/api/app-error': { GET: async () => fromCollector(binding, '/app-error', (raw) => readAppError(raw), APP_ERROR_SECONDS) },
+    '/api/app-gtfs': { GET: async () => fromCollector(binding, '/app-gtfs', readAppGtfs, APP_GTFS_SECONDS, APP_GTFS_TIMEOUT_MS) },
     '/api/travel-times': {
       GET: async (request) => {
         const day = new URL(request.url).searchParams.get('day');

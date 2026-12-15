@@ -14,6 +14,7 @@ import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useOnline } from '@/hooks/use-online';
 import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
+import { useLiveLines } from '@/hooks/use-live-lines';
 import { retryLiveArrivals, type LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import {
   DIRECTION_LABEL,
@@ -28,6 +29,7 @@ import {
   isUnannounced,
   isUniversalAccessService,
   liveServiceLabel,
+  liveServiceLook,
   liveView,
   minutesUntil,
   onlyUntrackedLines,
@@ -47,7 +49,6 @@ import { formatServiceClock } from '@/lib/stop-services';
 import type { LiveDirections, StopDetourKind } from '@/lib/stop-schedule-list';
 import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
-import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { SymbolStack } from '@/components/symbol-stack';
@@ -182,6 +183,7 @@ function TrackedLiveArrivals({
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  const lines = useLiveLines();
   // Los minutos de la app que quedan y los del visor con el GPS van corregidos con lo medido.
   const correct = useAppMinutesCorrection(live.stopId, services);
   // Sin paradero en consulta todavía (App espera a conocer sus recorridos): se
@@ -361,7 +363,7 @@ function TrackedLiveArrivals({
                 <li key={note.route} className="flex items-center gap-2 text-detalle leading-snug">
                   <RouteBadge
                     code={liveServiceLabel(note.route, match)}
-                    color={match?.route.color ?? NEUTRAL_COLOR}
+                    color={liveServiceLook(note.route, match, lines)?.color ?? NEUTRAL_COLOR}
                   />
                   <span className="min-w-0 text-muted-foreground">
                     {match?.direction.destination
@@ -451,6 +453,7 @@ export function ArrivalRow({
   compact?: boolean;
 }) {
   const arrival = group.next;
+  const lines = useLiveLines();
   const minutes = minutesUntil(arrival, now);
   // La fuente da minutos también a las que esperan en la cabecera: se muestra
   // su hora de salida, no esos minutos (ver tripDeparture).
@@ -480,16 +483,17 @@ export function ArrivalRow({
         ]
   ).filter((text): text is string => text != null);
   const destination = match?.direction.destination;
+  const look = liveServiceLook(arrival.route, match, lines);
   // Sin chips, marca del mapa, distancia ni patente, la fila queda en un renglón (una que no pasa por aquí lo dice).
   const bare = !detour && arrival.realtime && !arrival.unlisted && !departure && !onShowOnMap && details.length === 0;
   return (
     <LineRow
       onClick={onShowOnMap}
       code={liveServiceLabel(arrival.route, match)}
-      color={match?.route.color ?? NEUTRAL_COLOR}
+      color={look?.color ?? NEUTRAL_COLOR}
       destination={destination}
       name={destination ? undefined : directionFallback(arrival.direction)}
-      livery={match ? routeLiveryName(match.route) : undefined}
+      livery={look?.livery}
       badgeSize={compact ? 'sm' : undefined}
       marks={
         arrival.universalAccess || arrival.electric || (compact && (!arrival.realtime || detour)) ? (

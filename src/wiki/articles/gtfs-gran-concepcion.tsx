@@ -316,14 +316,15 @@ export default function GtfsGranConcepcion() {
           La app Transapp de la DTPR, la que muestra las llegadas en vivo, publica su propio GTFS con la red vigente desde
           el 1-sep-2026. No es el formato estándar: trae, por servicio y sentido (el nombre de la fuente en vivo, como
           02A o 201I), la lista de paraderos, el trazado y el horario de servicio por tipo de día (hábil, sábado y domingo
-          o festivo), sin salidas ni frecuencias. El visor guarda una copia fija en{' '}
+          o festivo), sin salidas ni frecuencias. El visor guarda una copia en{' '}
           <SourceLink href={`${REPO}/data/transapp/gtfs.json`}>data/transapp/gtfs.json</SourceLink> y no consulta la app.
         </p>
         <KeyValueList
           items={[
-            ['Copia', '8-dic-2026, calendario del 1-sep-2026 al 1-ene-2028. Se cambia a mano cuando Transapp publica otra.'],
+            ['Copia', 'La primera, del 8-dic-2026, con calendario del 1-sep-2026 al 1-ene-2028. Desde el 16-dic-2026 se pone al día sola cada noche con la versión que guarda el recolector, después de revisarla; si algo no cuadra, queda la anterior.'],
             ['Red', '194 servicio-sentido y 2.249 paraderos; el visor arma 102 recorridos (más la 302 y la 304 de la DTPR) y usa los 2.208 paraderos que tienen alguna línea.'],
-            ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y.</>],
+            ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y. Una línea nueva de la app entra sola, como la{' '}
+              <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a> cuando la publique.</>],
             ['Paraderos', 'Trae las 330 paradas que el visor sumaba a mano al GTFS de la DTPR tras comprobarlas con la fuente en vivo y el GPS de las micros. En 108 de 180 sentidos la lista de paraderos cambió.'],
             ['Destinos', 'A veces le pone a un sentido el letrero del otro (las 80 de regreso dicen «San Vicente» y terminan en Hualqui): donde el sentido termina en el mismo lugar que en la DTPR, el visor deja el destino de la DTPR.'],
             ['Sentidos sueltos', 'Trae cada sentido de la 80 como una línea aparte (80J, 80K y 80L a San Vicente; 80Q, 80H y 80Z de regreso). El visor los junta en 80J/Q, 80K/H y 80L/Z, los recorridos de la ficha del programa de la DTPR: misma línea, empresa y color, uno termina donde parte el otro y, entre las parejas posibles, la que comparte más calles.'],

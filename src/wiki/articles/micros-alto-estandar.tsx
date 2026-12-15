@@ -42,8 +42,8 @@ const SRC = {
   udecOct: { href: 'https://www.radioudec.cl/continua-la-llegada-de-buses-electricos-al-gran-concepcion-18-nuevas-maquinas-entraran-al-transporte-publico-en-2026/', label: 'Radio UdeC · 17-oct-2025' },
   udecNov: { href: 'https://www.radioudec.cl/operadores-proyectan-la-llegada-de-33-buses-electricos-para-el-gran-concepcion-durante-2026/', label: 'Radio UdeC · 27-nov-2025' },
   dtprFicha: { href: 'https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf', label: 'DTPR · jun-2026' },
-  dtprUn80: { href: 'https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf', label: 'DTPR · ficha UN80, sep-2026' },
   sabes: { href: 'https://sabes.cl/2026/12/05/confirman-fecha-para-nuevo-recorrido-de-micros-en-concepcion/', label: 'Sabes · 5-dic-2026' },
+  sabes15: { href: 'https://sabes.cl/2026/12/15/como-funcionara-el-nuevo-recorrido-de-buses-las-galaxias-en-concepcion', label: 'Sabes · 15-dic-2026' },
   dcElectricos: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/12/13/biobio-red-carga-electrica-electromovilidad.html', label: 'Diario Concepción · 13-dic-2026' },
   conceahora: { href: 'https://www.conceahora.cl/2026/09/11/concepcion/gran-concepcion-renovara-su-transporte-publico-con-casi-200-buses-electricos-y-diesel/', label: 'ConceAhora · 11-sep-2026' },
   wikipedia: { href: 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' },
@@ -341,7 +341,7 @@ export default function MicrosAltoEstandar() {
           { label: 'Líneas con alguna', value: count.linesWithUniversal },
           { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
           { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
-          { label: 'Próxima tanda', value: '80 TC, 9 eléctricas, anunciada para el 14-dic-2026' },
+          { label: 'Próxima tanda', value: <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC, 8 eléctricas, desde el 16-dic-2026</a> },
           { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
         ]}
       />
@@ -378,8 +378,9 @@ export default function MicrosAltoEstandar() {
             Gobierno Regional. La 201 de Santa Juana sí es licitada.
           </>,
           <>
-            Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la 80 TC con 9
-            eléctricas anunciada para el lunes 14-dic-2026, 94 eléctricas de Renueva tu Micro en 2027 y
+            Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la{' '}
+            <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a> con 8
+            eléctricas desde el miércoles 16-dic-2026, 94 eléctricas de Renueva tu Micro en 2027 y
             diésel estándar Red en al menos 6 líneas en 2027.
           </>,
           <>
@@ -590,8 +591,8 @@ export default function MicrosAltoEstandar() {
       <Section title="Lo que viene">
         <Timeline
           items={[
-            { date: '14-dic-2026', event: 'Recorrido nuevo 80 TC de Las Galaxias, Valle La Piedra–San Guillermo, con 9 eléctricas; la fecha la dio Sabes el 5-dic. Ese día a las 14 h la fuente en vivo todavía no lo traía.', source: SRC.dtprUn80 },
-            { date: 'Semanas siguientes', event: '7 eléctricas más de Las Galaxias, que compró 22.', source: SRC.gore },
+            { date: '16-dic-2026', event: 'Parte la 80 TC de Las Galaxias, Valle La Piedra–San Guillermo, con 8 eléctricas Yutong cada 20 min; se había anunciado para el lunes 14.', source: SRC.sabes15 },
+            { date: 'Tras Contraloría', event: 'Las otras 14 eléctricas de Las Galaxias, que compró 22.', source: SRC.sabes15 },
             { date: 'Desde fines de 2026', event: 'Cerca de 200 micros nuevas, eléctricas y diésel, con acceso universal; primero las diésel.', source: SRC.conceahora },
             { date: 'Sin fecha', event: 'Más eléctricas para Ruta Las Playas y 8 nuevas de Buses Campanil para la 50 SU.', source: SRC.sabes },
             { date: '2027', event: 'Renueva tu Micro con una línea solo para buses eléctricos: 94 en 2027, según el Gobierno Regional; las empresas deben tener carga en sus terminales para recibir el subsidio.', source: SRC.dcElectricos },

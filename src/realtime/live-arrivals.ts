@@ -37,6 +37,8 @@
 //   «Minutos de la app corregidos», más abajo).
 
 import { chileClock } from '@/lib/chile-time';
+import { lineFamily, routeLiveryName, routeMode, type LiveryName } from '@/lib/route-labels';
+import { operatorColor } from '@/lib/operator-color';
 import { appErrorLineKey, measuredAppError, visorMinutesShift, type AppErrorTable } from './app-error';
 import { isElectricPlate } from './gps-fleet';
 import type { Route, RouteDirection } from '@/types/transport';
@@ -1087,6 +1089,61 @@ export function indexLiveServices(routes: readonly Route[]): Map<string, LiveSer
     }
   }
   return index;
+}
+
+/** Cómo se pinta la fila de un servicio en vivo: el color y el nombre en la insignia. */
+export interface LiveLineLook {
+  color: string;
+  livery?: LiveryName;
+}
+
+/**
+ * Cómo se pinta un servicio en vivo que el visor no tiene (un recorrido nuevo
+ * que la app ya anuncia y su GTFS todavía no trae), por número de línea
+ * (`lineFamily`): con el nombre de su línea en la insignia y el color que
+ * tendrá cuando entre, el de sus recorridos si todos tienen el mismo o, si
+ * no, el de las líneas sin color oficial de esa empresa (`operatorColor`).
+ * Entra solo la línea urbana con una sola empresa y un solo nombre; en una
+ * con empresa por recorrido (la 50) no se sabe cuál, y el servicio queda en gris.
+ */
+export function indexLiveLines(routes: readonly Route[]): Map<string, LiveLineLook> {
+  const families = new Map<string, Route[]>();
+  for (const route of routes) {
+    if (routeMode(route) !== 'micro') continue;
+    const family = lineFamily(route.code);
+    (families.get(family) ?? families.set(family, []).get(family)!).push(route);
+  }
+  const lines = new Map<string, LiveLineLook>();
+  for (const [family, members] of families) {
+    const operators = new Set(members.map((route) => route.operator));
+    const liveries = new Set(members.map((route) => routeLiveryName(route)?.join('\n') ?? ''));
+    if (operators.size !== 1 || liveries.size !== 1) continue;
+    const colors = new Set(members.map((route) => route.color.toLowerCase()));
+    const operator = members[0].operator;
+    const livery = routeLiveryName(members[0]);
+    lines.set(family, {
+      color: colors.size === 1 ? members[0].color : operatorColor(operator, family),
+      ...(livery ? { livery } : {}),
+    });
+  }
+  return lines;
+}
+
+/**
+ * Cómo se pinta la fila de un servicio en vivo: como su recorrido o, si el
+ * visor no lo tiene, como su línea (indexLiveLines). Solo el color y el
+ * nombre: destino, sentido y trazado se leen del calce, nunca de aquí.
+ */
+export function liveServiceLook(
+  service: string,
+  match: LiveServiceMatch | undefined,
+  lines: ReadonlyMap<string, LiveLineLook>,
+): LiveLineLook | undefined {
+  if (match) {
+    const livery = routeLiveryName(match.route);
+    return { color: match.route.color, ...(livery ? { livery } : {}) };
+  }
+  return lines.get(lineFamily(service));
 }
 
 /** Código para mostrar: el nombre de la fuente ("20A", "23B") o el de la línea ("401", "201" también para "201AUI", "02C-Y"). */
