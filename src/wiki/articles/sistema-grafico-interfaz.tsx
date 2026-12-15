@@ -812,7 +812,7 @@ export default function SistemaGraficoInterfaz() {
               'Al final, una línea delgada con tope hasta donde termina el viaje un día lento (desde 2 min, como el rango del total).',
               'Todas las barras de una lista en la misma escala: la más larga, con su día lento, ocupa el ancho.',
               'Una espera que no se sabe no se dibuja; una opción sin minutos del GPS va sin barra.',
-              'Es para el ojo: lo mismo va escrito debajo («990 m a pie · espera ~1 · micro 39») y el lector de pantalla no la lee.',
+              'Es para el ojo: debajo van las cifras con su pictograma (peatón 990 m, reloj de arena ~1 min, micro 39 min); el lector de pantalla oye las cifras y no la barra.',
               'El paso a paso de la opción abierta repite los trazos de arriba abajo, con los minutos a la derecha; el mapa dibuja el viaje con ellos.',
             ]}
             className="block"
@@ -1310,8 +1310,8 @@ export default function SistemaGraficoInterfaz() {
             el paso a paso, y A y B no salen a ningún servicio para trazarlo.
           </li>
           <li>
-            «Trazar la caminata por calles» en el pase hace que el punteado siga las calles y acerca el mapa al trecho más
-            largo; tocar un «Camina …» lleva el mapa a ese trecho.
+            «Por calles» en el pase hace que el punteado siga las calles y acerca el mapa al trecho más largo; tocar un
+            «Camina …» lleva el mapa a ese trecho.
           </li>
           <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
         </ul>

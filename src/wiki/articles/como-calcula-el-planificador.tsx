@@ -303,7 +303,7 @@ export default function ComoCalculaElPlanificador() {
         <p>
           Cada opción se compara también con ir todo a pie, con los mismos pesos: una que con ninguno le gana a caminar no se
           muestra (subirse para volver caminando, o caminar casi todo y subirse una parada), y si caminar conviene tanto como
-          alguna, el panel dice cuánto es todo a pie («Todo a pie: 17 min»). En esa cuenta, una espera sin medir no suma.
+          alguna, el panel dice cuánto es todo a pie («Todo a pie 17 min»). En esa cuenta, una espera sin medir no suma.
         </p>
         <p>Los metros son por calles y veredas de OpenStreetMap, calculados antes con la red peatonal entera:</p>
         <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
@@ -531,7 +531,7 @@ export default function ComoCalculaElPlanificador() {
 
       <Section title="Avisarme antes de bajar">
         <p>
-          Con una opción abierta, «Avisarme antes de bajar» sigue tu ubicación sobre el recorrido de la micro o el tren (y de
+          Con una opción abierta, el botón «Avisarme» sigue tu ubicación sobre el recorrido de la micro o el tren (y de
           las líneas que hacen el mismo tramo, así da igual en cuál subes) y, sobre el mapa, dice dónde te bajas y cuántas
           paradas quedan.
         </p>
@@ -561,7 +561,7 @@ export default function ComoCalculaElPlanificador() {
           <li>No se puede pedir un viaje sin escaleras ni con acceso universal: el GTFS no lo trae por paradero.</li>
           <li>
             La caminata no cuenta las pendientes. En el mapa se dibuja en recta punteada entre sus puntas; por calles solo si
-            aprietas «Trazar la caminata por calles» en la opción abierta. Tocar un «Camina …» lleva el mapa a ese trecho.
+            aprietas «Por calles» en la opción abierta. Tocar un «Camina …» lleva el mapa a ese trecho; un paradero, a su ficha; una micro, a su recorrido.
           </li>
           <li>
             Cada minuto a pie pesa lo mismo, sea el primero o el vigésimo: no sabe cuánto le cuesta caminar a cada uno. En
