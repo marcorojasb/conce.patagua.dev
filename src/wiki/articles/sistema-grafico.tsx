@@ -931,8 +931,8 @@ export default function SistemaGrafico() {
         </ul>
         <p>
           Los atributos de una micro con GPS van en la esquina de arriba a la derecha de su insignia, uno sobre
-          otro: el acceso universal (a todo zoom) y, encima, el rayo de micro eléctrica (cuando la micro se
-          dibuja como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
+          otro: el acceso universal (a todo zoom) y, encima, el rayo de micro eléctrica (cuando se dibuja
+          como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
           ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, la eléctrica
           arriba y siempre con su nombre para lectores de pantalla.
         </p>

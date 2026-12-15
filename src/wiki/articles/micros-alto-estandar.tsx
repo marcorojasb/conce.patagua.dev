@@ -628,13 +628,11 @@ export default function MicrosAltoEstandar() {
             menos el 7-dic-2026 la fuente ya no dice qué micros son eléctricas.
           </li>
           <li>
-            <strong>Cómo reconoce las eléctricas.</strong> Desde el 15-dic-2026 el recolector busca
-            en la consulta del Registro Nacional el modelo de cada micro que sale a la calle, empezando
-            por las de acceso universal, y la marca eléctrica si su modelo lo es (como el LCK6850 EVG
-            de Zhongtong en la 30Z/H o el XMQ6900G E-Tech de King Long en la 10J/L). El visor pone el
-            rayo en esa micro y, con la misma regla de los días que el acceso universal, junto al
-            recorrido. Una micro con inscripción provisoria todavía no sale en la consulta: se reconoce
-            cuando la inscripción queda firme.
+            <strong>Cómo reconoce las eléctricas.</strong> Desde el 15-dic-2026 el recolector busca el
+            modelo de cada micro en la consulta del Registro Nacional y la marca eléctrica si su modelo
+            lo es, como el LCK6850 EVG de Zhongtong (30Z/H) o el XMQ6900G E-Tech de King Long (10J/L).
+            El visor pone el rayo en esa micro y junto al recorrido que las tiene la mayoría de los
+            días. Una micro con inscripción provisoria aparece cuando la inscripción queda firme.
           </li>
           <li>
             <strong>Lo que no puede saber.</strong> Wifi, aire y cargadores: ninguna fuente pública los
