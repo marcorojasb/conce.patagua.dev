@@ -96,7 +96,7 @@ export default function Recorrido80TcLasGalaxias() {
 
       <Section title="Recorrido">
         <p>Las calles, en orden, según la ficha de la DTPR. Pasa por el centro de Concepción y sube por Collao.</p>
-        <DataTable columns={['Ida, a San Guillermo', 'Regreso, a Valle La Piedra']} bodyClassName="divide-y align-top text-[13px]">
+        <DataTable columns={['Ida, a San Guillermo', 'Regreso, a Valle La Piedra']} fitsPhone>
           {Array.from({ length: Math.max(OUTBOUND.length, INBOUND.length) }, (_, i) => (
             <tr key={i}>
               <td className="px-3 py-1.5">{OUTBOUND[i] ?? ''}</td>
