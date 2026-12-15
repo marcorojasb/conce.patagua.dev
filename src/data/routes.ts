@@ -35,6 +35,7 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { BIOTREN_HOLIDAY, STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';
+import { operatorColor } from '@/lib/operator-color';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
 import { lineOperatorName, routeCodeKey, UNKNOWN_OPERATOR } from '@/lib/route-labels';
 import { routeOfVariant } from '@/lib/route-code-key';
@@ -133,14 +134,6 @@ function withOperatorSpans(
 }
 
 // Hash operator name → stable hue so the same operator's routes share a color.
-function operatorColor(operator: string | undefined, fallbackSeed: string): string {
-  const key = operator ?? fallbackSeed;
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-  const hue = Math.abs(h) % 360;
-  return `hsl(${hue} 70% 45%)`;
-}
-
 // `color` es la identidad en tema claro (route-identity.ts); route-colors.ts
 // da la de cada tema.
 const BIOTREN_ROUTES: Route[] = [

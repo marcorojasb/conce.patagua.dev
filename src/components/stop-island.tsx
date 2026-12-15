@@ -13,6 +13,7 @@ import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
+import { useLiveLines } from '@/hooks/use-live-lines';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import { touchFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ import {
   indexLiveServices,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
+  liveServiceLook,
   liveStopCode,
   liveView,
   minutesUntil,
@@ -62,6 +64,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  const lines = useLiveLines();
 
   // El dato en vivo es de este paradero solo si App lo está consultando.
   const ours = !paused && live.stopCode != null && live.stopCode === liveStopCode(stop.id);
@@ -84,7 +87,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
             const match = services.get(arrival.route);
             return {
               code: liveServiceLabel(arrival.route, match),
-              color: match?.route.color ?? NEUTRAL_COLOR,
+              color: liveServiceLook(arrival.route, match, lines)?.color ?? NEUTRAL_COLOR,
               arrival,
               minutes: minutesUntil(arrival, now),
               departure: departureLabel(arrival, now),

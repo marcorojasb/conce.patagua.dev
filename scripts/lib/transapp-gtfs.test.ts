@@ -10,6 +10,7 @@ import {
   stopSourceId,
   synthesizeTrips,
   TRANSAPP_NEW_LINES,
+  newLineOfService,
   type HourlyProgram,
 } from './transapp-gtfs.ts';
 import type { ScheduledTrip } from '../../src/types/transport.ts';
@@ -241,5 +242,24 @@ describe('TRANSAPP_NEW_LINES', () => {
         expect(line.directions, line.ref).toContain(direction);
       }
     }
+  });
+});
+
+describe('newLineOfService', () => {
+  it('da el recorrido del visor de un servicio nuevo de la app, el inverso del nombre en vivo', () => {
+    expect(newLineOfService('80T', 'I')).toEqual({ ref: '80T', directionId: 0 });
+    expect(newLineOfService('80C', 'R')).toEqual({ ref: '80C', directionId: 1 });
+    expect(newLineOfService('305I', 'I')).toEqual({ ref: '305', directionId: 0 });
+    expect(newLineOfService('305R', 'R')).toEqual({ ref: '305', directionId: 1 });
+    expect(newLineOfService('B03R', 'R')).toEqual({ ref: 'B03', directionId: 1 });
+    expect(newLineOfService('02CY', 'I')).toEqual({ ref: '02C-Y', directionId: 0 });
+    expect(newLineOfService('401Y', 'R')).toEqual({ ref: '401Y', directionId: 1 });
+  });
+
+  it('null si el nombre no tiene la forma de uno en vivo', () => {
+    expect(newLineOfService('80TC', 'I')).toBeNull();
+    expect(newLineOfService('302', 'I')).toBeNull();
+    expect(newLineOfService('L1', 'I')).toBeNull();
+    expect(newLineOfService('', 'R')).toBeNull();
   });
 });

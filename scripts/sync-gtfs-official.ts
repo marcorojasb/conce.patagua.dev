@@ -2,10 +2,11 @@
 // fuentes, cada una para lo suyo:
 //
 // - Red vigente (líneas, recorridos, paraderos, trazados y horario de
-//   servicio): la copia fija del GTFS que publica la app Transapp, en
+//   servicio): la copia del GTFS que publica la app Transapp, en
 //   data/transapp/gtfs.json (ver scripts/lib/transapp-gtfs.ts). Se lee del
-//   repo: el sync nunca consulta Transapp. La copia se cambia a mano cuando
-//   Transapp publica otra versión (data/transapp/README.md).
+//   repo: el sync nunca consulta Transapp. La copia la pone al día antes
+//   `npm run sync:transapp` con la versión que guarda el recolector
+//   (data/transapp/README.md); un servicio nuevo entra solo como línea.
 // - Frecuencia: el programa a intervalo fijo del GTFS oficial de la DTPR
 //   (GTFS_URL, por defecto el de dtpr.gob.cl, con caché en .cache/gtfs/;
 //   GTFS_ZIP_PATH lee un zip local), versión "Gran Concepción20250228", que es
@@ -71,6 +72,7 @@ import {
   DAY_TYPE_OF_DAY,
   decodePolyline,
   hourlyProgram,
+  newLineOfService,
   parseTransappCopy,
   pathLength,
   serviceWindows,
@@ -78,6 +80,8 @@ import {
   stopSourceId,
   synthesizeTrips,
   TRANSAPP_NEW_LINES,
+  type TransappDirection,
+  type TransappNewLine,
   type TransappRoute,
 } from './lib/transapp-gtfs.ts';
 import { serviceSpansFromTrips } from '../src/lib/operating-hours.ts';
@@ -648,7 +652,7 @@ for (const route of dtprRoutes) {
   const number = route.info.ref.slice(0, 2);
   (operatorsByNumber.get(number) ?? operatorsByNumber.set(number, new Set()).get(number)!).add(route.operator);
 }
-for (const spec of TRANSAPP_NEW_LINES) {
+function pushNewLine(spec: TransappNewLine): void {
   const dtprByRef = (ref: string | undefined) => dtprRoutes.find((route) => route.info.ref === ref);
   const sameNumber = [...(operatorsByNumber.get(spec.ref.slice(0, 2)) ?? [])];
   const operator =
@@ -692,6 +696,24 @@ for (const spec of TRANSAPP_NEW_LINES) {
     directions,
   });
 }
+for (const spec of TRANSAPP_NEW_LINES) pushNewLine(spec);
+// Servicios nuevos de la app que ninguna línea usa todavía: entran solos, sin
+// escribirlos a mano, con el código que les da newLineOfService (el inverso
+// del nombre en vivo) y el operador de su número si es uno solo; sus sentidos
+// sueltos se juntan abajo con la regla de one-way-pairs. Quedan sin programa
+// de la DTPR: solo su horario de servicio, como las de TRANSAPP_NEW_LINES. Uno
+// con un nombre de otra forma, o cuyo código ya es de otra línea, queda sin
+// línea y el sync sale con error para revisarlo.
+const autoLines = new Map<string, { ref: string; directions: (0 | 1)[] }>();
+for (const key of transappRows.keys()) {
+  if (usedServices.has(key)) continue;
+  const [name, suffix] = key.split(':') as [string, TransappDirection];
+  const line = newLineOfService(name, suffix);
+  if (!line || lines.some((known) => known.route.ref === line.ref)) continue;
+  const spec = autoLines.get(line.ref) ?? autoLines.set(line.ref, { ref: line.ref, directions: [] }).get(line.ref)!;
+  if (!spec.directions.includes(line.directionId)) spec.directions.push(line.directionId);
+}
+for (const spec of autoLines.values()) pushNewLine(spec);
 // Sentidos sueltos que son la ida y el regreso de un mismo servicio (la 80 de
 // Las Galaxias viene así en el GTFS: 80J a San Vicente, 80Q de vuelta…): un
 // recorrido con los dos, con el código del par («80JQ», como lo nombra la
@@ -715,16 +737,21 @@ for (const pair of linePairs) {
   const inbound = pair.inbound.line;
   lines.splice(lines.indexOf(outbound), 1);
   lines.splice(lines.indexOf(inbound), 1);
+  const directions = [...outbound.directions, ...inbound.directions];
+  // Dos sentidos que la DTPR no tiene (los nombra su código, no un route_id):
+  // el par se nombra por su código, como una línea nueva de dos sentidos.
+  const newPair = outbound.route.sourceId === outbound.route.ref && inbound.route.sourceId === inbound.route.ref;
   lines.push({
     source: 'transapp',
     route: {
       ...outbound.route,
+      ...(newPair ? { id: routeKey(pair.ref), sourceId: pair.ref } : {}),
       ref: pair.ref,
       network: routeNetwork(pair.ref),
       // Los dos nombres oficiales (route_long_name): el buscador encuentra el par por las cabeceras de cada uno.
-      name: `${outbound.route.name} / ${inbound.route.name}`,
+      name: newPair ? lineName(directions) : `${outbound.route.name} / ${inbound.route.name}`,
     },
-    directions: [...outbound.directions, ...inbound.directions],
+    directions,
   });
   pairedLines.push(`${pair.ref} (${outbound.route.ref} + ${inbound.route.ref}, ${(pair.sharedMeters / 1000).toFixed(1)} km por las mismas calles)`);
 }
@@ -1008,6 +1035,7 @@ console.log(
   }`,
 );
 console.log(`  líneas nuevas: ${TRANSAPP_NEW_LINES.map((line) => line.ref).join(', ')}`);
+console.log(`  líneas nuevas de la app, sumadas solas: ${[...autoLines.keys()].join(', ') || '—'}`);
 console.log(`  sentidos sueltos juntados en un recorrido: ${pairedLines.join(', ') || '—'}`);
 console.log(`  sentidos sin programa de la DTPR (solo horario de servicio): ${directionsWithoutProgram.join(', ') || '—'}`);
 console.log(`  paraderos: ${stops.length} (de ${transapp.stops.length} en Transapp y ${dtprStops.size} en la DTPR)`);
@@ -1022,7 +1050,7 @@ for (const [ref, reasons] of Array.from(droppedByRoute.entries()).sort((a, b) =>
   console.log(`    ${ref}: ${Array.from(reasons.entries()).map(([reason, n]) => `${n} ${reason}`).join(', ')}`);
 }
 if (unusedServices.length > 0) {
-  console.log(`  ! servicios de Transapp que ninguna línea usa (revisar TRANSAPP_NEW_LINES): ${unusedServices.join(', ')}`);
+  console.log(`  ! servicios de Transapp que ninguna línea usa (su nombre no tiene la forma de uno en vivo o su código ya es de otra línea): ${unusedServices.join(', ')}`);
 }
 if (farStops.length > 0) {
   console.log(`  ! paraderos a más de ${FAR_STOP_METERS} m del trazado de su sentido:`);

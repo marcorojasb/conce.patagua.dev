@@ -80,13 +80,14 @@ function buildSources(): Source[] {
       facts: [
         { text: `vigente desde el ${NETWORK_SINCE}`, icon: 'date' },
         { text: `copia del ${NETWORK_COPY_DATE}` },
+        { text: 'se revisa cada noche', icon: 'cadence' },
       ],
       figures: [
         { key: 'recorridos', value: count(microCount), label: 'recorridos' },
         { key: 'paraderos', value: count(GTFS_STOPS.length), label: 'paraderos' },
       ],
       detail: [
-        'Es el archivo de la red (GTFS) que publica la app Transapp de la DTPR. Trae el horario de servicio de cada sentido en día hábil, sábado y domingo o festivo, sin salidas ni frecuencias. La copia se cambia cuando Transapp publica otra.',
+        'Es el archivo de la red (GTFS) que publica la app Transapp de la DTPR. Trae el horario de servicio de cada sentido en día hábil, sábado y domingo o festivo, sin salidas ni frecuencias. La copia cambia sola, con sus líneas nuevas, cuando Transapp publica otra y pasa la revisión.',
         <>
           Trae también las líneas que el programa de 2025 de la DTPR no tiene:{' '}
           {gtfs.withoutProgram.map((code) => (

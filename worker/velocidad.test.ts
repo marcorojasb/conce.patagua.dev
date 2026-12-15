@@ -3,6 +3,7 @@ import worker, { type WorkerContext } from './index';
 import {
   readAnomalies,
   readAppError,
+  readAppGtfs,
   readBypassedStops,
   readDetours,
   readFleet,
@@ -1296,5 +1297,73 @@ describe('worker/velocidad', () => {
     expect(fetchSpy).toHaveBeenCalledOnce();
     const without = await worker.fetch(new Request('https://conce.patagua.dev/api/speeds'), { ASSETS: assets }, context());
     expect(without.status).toBe(503);
+  });
+});
+
+describe('GTFS de la app para el sync de la copia (/api/app-gtfs)', () => {
+  const shape = encodePolyline([
+    [-36.86, -73.0],
+    [-36.83, -73.05],
+  ]);
+  const body = {
+    v: 1,
+    version: 'e2d8b1f2',
+    fetchedAt: '2026-12-08T13:30:15.909Z',
+    calendar: [{ service_id: 'L', monday: '1', start_date: '20260901', end_date: '20280101' }],
+    calendarDates: [{ date: '20260918', service_id: 'L', exception_type: '2' }],
+    routes: [
+      { name: '80T', direction: 'I', variant: '-', dayType: 'L', headsign: 'San Guillermo', shape: '80T_I', schedule: '05:30:00-20:30:00', stops: ['P1', 'P2'], extra: 'x' },
+    ],
+    stops: [
+      { code: 'P1', name: 'Valle La Piedra', lat: -36.86, lon: -73.0, wheelchair: '1', resource_id: 'no' },
+      { code: 'P2', name: null, lat: -36.83, lon: -73.05, wheelchair: null },
+    ],
+    shapes: { '80T_I': shape },
+  };
+
+  it('deja pasar solo los campos de la copia, con una hora de caché compartida', async () => {
+    const binding = collector({ '/app-gtfs': body });
+    const res = await speedRoutes(binding)['/api/app-gtfs'].GET!(new Request('https://x.test/api/app-gtfs'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
+    expect(await res.json()).toEqual({
+      v: 1,
+      version: 'e2d8b1f2',
+      fetchedAt: '2026-12-08T13:30:15.909Z',
+      calendar: body.calendar,
+      calendarDates: body.calendarDates,
+      routes: [{ name: '80T', direction: 'I', dayType: 'L', headsign: 'San Guillermo', shape: '80T_I', schedule: '05:30:00-20:30:00', stops: ['P1', 'P2'] }],
+      stops: [
+        { code: 'P1', name: 'Valle La Piedra', lat: -36.86, lon: -73.0, wheelchair: '1' },
+        { code: 'P2', name: null, lat: -36.83, lon: -73.05, wheelchair: null },
+      ],
+      shapes: { '80T_I': shape },
+      dropped: 0,
+    });
+    expect(binding.paths).toEqual(['/app-gtfs']);
+  });
+
+  it('una fila que no calza queda fuera y se cuenta', () => {
+    const read = readAppGtfs({
+      ...body,
+      calendar: [...body.calendar, { service_id: '<script>' }],
+      routes: [...body.routes, { name: '80T', direction: 'X', stops: [] }, { name: '80C', direction: 'R', stops: ['P1 P2'] }],
+      stops: [...body.stops, { code: 'P3', lat: null, lon: -73 }],
+      shapes: { ...body.shapes, 'mal id': shape, '80C_R': 'con espacios' },
+    })!;
+    expect(read.routes.map((r) => r.name)).toEqual(['80T']);
+    expect(read.stops.map((s) => s.code)).toEqual(['P1', 'P2']);
+    expect(Object.keys(read.shapes)).toEqual(['80T_I']);
+    expect(read.calendar).toHaveLength(1);
+    expect(read.dropped).toBe(6);
+  });
+
+  it('sin versión, fecha o listas no hay nada que entregar', async () => {
+    expect(readAppGtfs({ ...body, v: 2 })).toBeNull();
+    expect(readAppGtfs({ ...body, version: 'no es/una versión' })).toBeNull();
+    expect(readAppGtfs({ ...body, fetchedAt: 'ayer' })).toBeNull();
+    expect(readAppGtfs({ ...body, shapes: [] })).toBeNull();
+    const res = await speedRoutes(collector({ '/app-gtfs': { error: 'empty' } }, 404))['/api/app-gtfs'].GET!(new Request('https://x.test/api/app-gtfs'));
+    expect(res.status).toBe(502);
   });
 });

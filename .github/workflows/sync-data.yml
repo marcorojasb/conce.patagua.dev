@@ -100,6 +100,19 @@ jobs:
         continue-on-error: true
         run: npm run sync:kindergartens
 
+      - name: Sync the app GTFS copy (from the collector)
+        id: transapp
+        # La copia data/transapp/gtfs.json del GTFS que publica la app: el
+        # recolector guarda cada versión nueva y la entrega por /api/app-gtfs
+        # (nunca se consulta Transapp). El script la revisa (que no falten de
+        # golpe servicios, días ni paraderos, que cada recorrido tenga trazado
+        # y paraderos conocidos, calendario vigente) y solo entonces reemplaza
+        # la copia; con eso el paso del GTFS arma solas las líneas nuevas. Si no
+        # responde o algo no cuadra, la copia queda como estaba, lo demás sigue
+        # y la corrida termina en rojo (paso "Report the app GTFS copy").
+        continue-on-error: true
+        run: npm run sync:transapp
+
       - name: Restore GTFS zip cache
         # El script reutiliza .cache/gtfs/ si dtpr.gob.cl informa el mismo
         # ETag/Last-Modified y tamaño: evita bajar ~37 MB cada noche.
@@ -115,14 +128,23 @@ jobs:
         # la grilla de cobertura y las caminatas del planificador. Si el feed no cambió, ninguno de esos
         # archivos cambia. Un problema de dtpr.gob.cl (404, 5xx, zip inválido)
         # deja este paso en rojo pero no frena los datos OSM.
+        # Si falla con una copia nueva de la app (un servicio que no queda en
+        # ninguna línea, por ejemplo), se vuelve a la copia de antes y se
+        # repite: la red sigue como estaba y la corrida avisa al final.
         continue-on-error: true
-        run: npm run sync:gtfs
+        run: |
+          if npm run sync:gtfs; then exit 0; fi
+          if git diff --quiet -- data/transapp/gtfs.json; then exit 1; fi
+          echo "::warning title=GTFS de la app::Con la copia nueva no se arman las líneas (ver el log); se sigue con la anterior."
+          echo "transapp_reverted=true" >> "$GITHUB_OUTPUT"
+          git checkout -- data/transapp/gtfs.json 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts src/data/walk-links.generated.ts
+          npm run sync:gtfs
 
       - name: Discard GTFS output after a failed sync
         if: steps.gtfs.outcome == 'failure'
         run: |
           echo "::warning title=GTFS DTPR::Falló el sync del GTFS oficial; solo se suben los demás datos."
-          git checkout -- 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts src/data/walk-links.generated.ts
+          git checkout -- data/transapp/gtfs.json 'src/data/gtfs-*.generated.ts' src/data/coverage.generated.ts src/data/walk-links.generated.ts
 
       - name: Rebuild the network diagram
         # El plano esquemático (/wiki/plano-red-gran-concepcion) cuenta sus tramos
@@ -161,12 +183,12 @@ jobs:
               git checkout -- "$f"
             fi
           done
-          if [ -z "$(git status --porcelain -- src/data public/plano)" ]; then
+          if [ -z "$(git status --porcelain -- src/data public/plano data/transapp)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Sin cambios en los datos." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git add -A -- src/data public/plano
+            git add -A -- src/data public/plano data/transapp
             {
               echo '```'
               git diff --cached --stat
@@ -185,6 +207,8 @@ jobs:
           SCHOOLS_OUTCOME: ${{ steps.schools.outcome }}
           KINDERGARTENS_OUTCOME: ${{ steps.kindergartens.outcome }}
           GTFS_OUTCOME: ${{ steps.gtfs.outcome }}
+          TRANSAPP_OUTCOME: ${{ steps.transapp.outcome }}
+          TRANSAPP_REVERTED: ${{ steps.gtfs.outputs.transapp_reverted }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -203,6 +227,12 @@ jobs:
           Falló el sync de jardines de la JUNJI y de Integra; el archivo quedó como estaba."
           [ "$GTFS_OUTCOME" = failure ] && body="$body
           Falló el sync del GTFS oficial; los archivos GTFS quedaron como estaban."
+          [ "$TRANSAPP_OUTCOME" = failure ] && body="$body
+          La copia del GTFS de la app quedó como estaba (no respondió o no pasó la revisión)."
+          [ "$TRANSAPP_REVERTED" = true ] && body="$body
+          Con la copia nueva del GTFS de la app no se armaban las líneas; quedó la anterior."
+          git diff --cached --quiet -- data/transapp/gtfs.json || body="$body
+          Copia nueva del GTFS de la app (data/transapp/gtfs.json)."
           git commit -q -m 'data: refresh OSM and GTFS datasets (automated sync)' -m "$body" -m "$(git diff --cached --stat)"
           git log -1 --stat
 
@@ -241,4 +271,13 @@ jobs:
         if: steps.osm.outcome == 'failure'
         run: |
           echo "::error title=OSM::Falló al menos un dataset de OSM (ver el paso 'Sync OSM-backed datasets')."
+          exit 1
+
+      - name: Report the app GTFS copy
+        # La copia del GTFS de la app quedó como estaba (no respondió, no pasó
+        # la revisión o con ella no se armaban las líneas). Lo demás ya está en
+        # main; esto deja la corrida en rojo para que alguien lo mire.
+        if: steps.transapp.outcome == 'failure' || steps.gtfs.outputs.transapp_reverted == 'true'
+        run: |
+          echo "::error title=GTFS de la app::La copia del GTFS de la app quedó como estaba (ver el paso 'Sync the app GTFS copy' o 'Sync official GTFS (DTPR)')."
           exit 1
