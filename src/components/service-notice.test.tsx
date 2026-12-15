@@ -22,6 +22,8 @@ import { bypassedStopsFixture } from '@/realtime/bypassed-stops.fixtures';
 import { parseGpsDetours, resetGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '@/realtime/gps-detours.fixtures';
 import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
+import { parseOfficialNotices, resetOfficialNotices } from '@/realtime/official-notices';
+import { gpsPodaDetoursFixture, officialNoticesFixture, PODA_NOTICE, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
 import type { Feria } from '@/data/ferias.generated';
 
 // Las ferias que ven las fichas: ninguna, salvo en las pruebas de ferias (así no cambian con el día en que corren).
@@ -216,6 +218,89 @@ describe('desvíos del GPS junto a una feria libre de hoy', () => {
     expect(penco.querySelector('[data-gps-feria]')).toBeNull();
     // Dos paraderos: van con su nombre, entre las puntas.
     expect([...penco.querySelectorAll('[data-strip-row]')].map((r) => r.getAttribute('data-strip-row'))).toEqual(['end', 'skipped', 'skipped', 'end']);
+  });
+});
+
+describe('desvíos del GPS con aviso oficial de un corte', () => {
+  // El sábado 12-12-2026 a las 12:00: dos de los cuatro tramos que siguen son por la poda de Abdón Cifuentes.
+  const SATURDAY = Date.parse(PODA_SATURDAY);
+  const podaSections = () =>
+    resolveGpsDetours(parseGpsDetours(gpsPodaDetoursFixture())!, routes.ROUTES, SATURDAY, [], [], parseOfficialNotices(officialNoticesFixture())!);
+  const CHIP = 'Aviso oficial · Abdón Cifuentes · 09:00–16:00';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    resetGpsDetours();
+    resetOfficialNotices();
+  });
+
+  it('el resumen de la ficha de avisos cuenta los que tienen aviso oficial; con uno solo, su etiqueta sin enlace', () => {
+    const all = podaSections();
+    const withNotice = all.filter((s) => s.notice);
+    expect(withNotice).toHaveLength(2);
+    expect(causesOf(gpsSummary(all, SATURDAY))).toBe('aviso:2 nuevo:2');
+    render(<GpsSummaryCauses causes={gpsSummary(all, SATURDAY).causes} now={SATURDAY} />);
+    expect([...document.querySelectorAll('[data-gps-cause]')].map((c) => c.textContent)).toEqual(['2 con aviso oficial', '2 nuevos']);
+    cleanup();
+    // Todos por el mismo aviso: su etiqueta, con su calle y su horario. En el resumen plegable (un botón) no va un enlace.
+    const one = gpsSummary(withNotice, SATURDAY);
+    expect(one.causes).toEqual([{ kind: 'aviso', count: 2, section: withNotice[0] }]);
+    render(<GpsSummaryCauses causes={one.causes} now={SATURDAY} />);
+    const chip = document.querySelector('[data-gps-notice]')!;
+    expect(chip.textContent).toBe(CHIP);
+    expect(chip.closest('a')).toBeNull();
+    expect(document.querySelector('[data-gps-new]')).toBeNull();
+    cleanup();
+    // El aviso manda sobre la feria en el resumen: es lo que dice por qué.
+    const feria = { ...FERIAS_FIXTURE[0], days: [5] };
+    expect(causesOf(gpsSummary([{ ...withNotice[0], feria }, all[1]], SATURDAY))).toBe('aviso:1 nuevo:1');
+  });
+
+  it('el detalle nombra el aviso en un enlace a su ficha, y no dice que puede no haberlo', () => {
+    render(<GpsDetourDetails sections={podaSections()} now={SATURDAY} onSelectRoute={() => {}} onSelectStop={() => {}} />);
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('a[data-gps-notice]')];
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toBe(PODA_NOTICE.url);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.textContent).toBe(`${CHIP} (abre en otra pestaña)`);
+      expect(link.closest('[data-gps-detour]')?.querySelector('[data-gps-new]')).toBeNull();
+    }
+    // Los otros dos que siguen sí pueden no tenerlo; el que terminó no dice nada.
+    expect(document.querySelectorAll('[data-gps-new]')).toHaveLength(2);
+  });
+
+  it('las fichas del paradero y de la línea nombran el aviso', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SATURDAY);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const body =
+          url === '/api/detours'
+            ? gpsPodaDetoursFixture()
+            : url === '/api/official-notices'
+              ? officialNoticesFixture()
+              : { network: 'fixture', generatedAt: null, days: [], lines: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    const stopId = 'gtfs-stop-39537';
+    render(<StopDetourNotice stopId={stopId} routes={routes.ROUTES.filter((r) => r.directions?.some((d) => d.stops.some((x) => x.id === stopId)))} onSelectRoute={() => {}} />);
+    const link = await vi.waitFor(() => {
+      const el = document.querySelector('[data-stop-detour] a[data-gps-notice]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(link.textContent).toBe(`${CHIP} (abre en otra pestaña)`);
+    expect(link.closest('[data-gps-detour]')?.textContent).not.toMatch(/puede no haber aviso oficial/i);
+    cleanup();
+    const route = routes.ROUTES.find((r) => r.code === '60XL')!;
+    render(<RouteDetourNotice route={route} />);
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-route-detour] a[data-gps-notice]')).toHaveLength(2));
+    expect(document.querySelector('[data-route-detour] [data-gps-new]')).toBeNull();
   });
 });
 

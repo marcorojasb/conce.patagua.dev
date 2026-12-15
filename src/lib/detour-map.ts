@@ -9,6 +9,9 @@
 //
 // Un desvío del GPS junto a una feria libre de hoy (GpsDetourSection.feria)
 // dibuja también la feria: el tramo de calle que ocupa o, sin tramo, su punto.
+// Y uno con aviso oficial (GpsDetourSection.notice), el aviso: sus calles y
+// sus lugares, como los da su ficha o, sin mapa, las calles que nombra. El
+// aviso no entra al encuadre: una corrida puede cruzar media ciudad.
 //
 // Qué se mira decide qué se dibuja: con la ficha de avisos abierta, todos los
 // desvíos que siguen; con la de una línea, los de esa línea (y ese sentido, si
@@ -59,6 +62,8 @@ export interface DetourToDraw {
   endedAt: number | null;
   /** La feria libre de hoy por la que es el desvío, si la hay (solo los del GPS). */
   feria?: { id: number; lat: number; lng: number; path: readonly (readonly [number, number])[] | null } | null;
+  /** El aviso oficial por el que es, si lo hay (solo los del GPS): sus lugares y sus calles. */
+  notice?: { id: string; points: readonly (readonly [number, number])[]; lines: readonly (readonly (readonly [number, number])[])[] } | null;
 }
 
 /** Una feria libre junto a su desvío: el tramo de calle que ocupa (null si no se sabe) y su punto. */
@@ -66,6 +71,13 @@ export interface DetourFeria {
   id: number;
   path: LatLngTuple[] | null;
   point: LatLngTuple;
+}
+
+/** Un aviso oficial junto a su desvío: sus lugares sueltos y sus calles. */
+export interface DetourNotice {
+  id: string;
+  points: LatLngTuple[];
+  lines: LatLngTuple[][];
 }
 
 export interface DetourDrawing {
@@ -80,7 +92,9 @@ export interface DetourDrawing {
   ends: LatLngTuple[];
   /** La feria libre de hoy por la que es, si la hay. */
   feria: DetourFeria | null;
-  /** Todos los puntos, para encuadrar el desvío. */
+  /** El aviso oficial por el que es, si lo hay. */
+  notice: DetourNotice | null;
+  /** Los puntos del desvío y de su feria, para encuadrarlo (el aviso no). */
   bounds: LatLngTuple[];
 }
 
@@ -182,6 +196,10 @@ export function detourDrawings(detours: readonly DetourToDraw[], routes: readonl
           point: [detour.feria.lat, detour.feria.lng],
         }
       : null;
+    const noticeLines = (detour.notice?.lines ?? []).filter((line) => line.length > 1).map((line) => line.map(([lat, lng]): LatLngTuple => [lat, lng]));
+    const noticePoints = (detour.notice?.points ?? []).map(([lat, lng]): LatLngTuple => [lat, lng]);
+    const notice: DetourNotice | null =
+      detour.notice && (noticeLines.length > 0 || noticePoints.length > 0) ? { id: detour.notice.id, points: noticePoints, lines: noticeLines } : null;
     out.push({
       id: detour.id,
       skipped,
@@ -189,6 +207,7 @@ export function detourDrawings(detours: readonly DetourToDraw[], routes: readonl
       stops: [...stops.values()],
       ends: endPoints,
       feria,
+      notice,
       bounds: [
         ...ordered.flatMap((s) => s.path),
         ...streets.flat(),

@@ -19,6 +19,8 @@ import {
 import { activeGpsDetourItems, parseGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, LIENTUR_STREET, withHabit } from '@/realtime/gps-detours.fixtures';
 import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
+import { parseOfficialNotices } from '@/realtime/official-notices';
+import { gpsPodaDetoursFixture, officialNoticesFixture, PODA_NOTICE, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
 
 beforeAll(async () => {
   await vi.waitFor(() => expect(routes.microRoutesReady).toBe(true), { timeout: 10_000 });
@@ -289,6 +291,34 @@ describe('desvíos junto a una feria libre de hoy', () => {
     const [ended] = resolve(Date.parse('2026-12-13T20:40:00-03:00'), FERIAS_FIXTURE, raw).filter((s) => s.endedAt != null);
     expect(ended.feria?.id).toBe(985);
     expect(isNewGpsDetour(ended)).toBe(false);
+  });
+});
+
+describe('desvíos con aviso oficial de un corte o un evento', () => {
+  const SATURDAY = Date.parse(PODA_SATURDAY);
+  const official = parseOfficialNotices(officialNoticesFixture())!;
+  const resolve = (now = SATURDAY, notices = official) => resolveGpsDetours(parseGpsDetours(gpsPodaDetoursFixture())!, routes.ROUTES, now, [], [], notices);
+  const noticeOf = (sections: ReturnType<typeof resolve>) => sections.map((s) => [s.stopIds[0], s.notice?.id ?? null]);
+
+  it('el sábado 12 a las 12:00, los dos tramos de Abdón Cifuentes son por la poda: siguen siendo novedad', () => {
+    const sections = resolve();
+    expect(noticeOf(sections)).toEqual([
+      [stop('39537'), PODA_NOTICE.id],
+      [stop('91033'), null],
+      [stop('40193'), PODA_NOTICE.id],
+      [stop('39763'), null],
+      [stop('40947'), null],
+    ]);
+    // No es una rutina: el chip los cuenta, como a los otros dos que siguen.
+    expect(sections.map((s) => gpsDetourRoutine(s))).toEqual([null, null, null, null, null]);
+    expect(sections.map(isNewGpsDetour)).toEqual([true, true, true, true, false]);
+  });
+
+  it('sin avisos, o cuando el corte ya terminó hace más de dos horas, no hay aviso', () => {
+    expect(resolve(SATURDAY, []).every((s) => s.notice === null)).toBe(true);
+    // A las 18:01 el desvío de Sady Zañartu seguiría, pero la poda terminó a las 16:00.
+    expect(noticeOf(resolve(Date.parse('2026-12-12T18:01:00-03:00'))).filter(([, id]) => id != null)).toEqual([]);
+    expect(noticeOf(resolve(Date.parse('2026-12-12T17:59:00-03:00'))).filter(([, id]) => id != null)).toHaveLength(2);
   });
 });
 

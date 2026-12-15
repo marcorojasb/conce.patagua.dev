@@ -18,6 +18,8 @@ import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergarten
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
+import { OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
+import { OFFICIAL_NOTICE_PAGE } from '@/realtime/official-notices';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
@@ -378,6 +380,29 @@ function buildSources(): Source[] {
       license: 'Información pública de ODEPA · sin licencia de datos declarada en el informe · calles de OpenStreetMap bajo ODbL',
     },
     {
+      title: 'Transporte Informa Biobío · cortes y eventos',
+      gives: ['Etiqueta de desvíos y tacos'],
+      facts: [
+        { text: 'se revisa cada hora', icon: 'cadence' },
+        { text: 'lugar aproximado si no trae mapa', tone: 'dashed' },
+      ],
+      detail: [
+        'Los cortes de tránsito y eventos que avisan la Seremi de Transportes y la UOCT del Biobío, con su horario, sus calles y el mapa de su ficha.',
+        'Si un aviso no trae mapa, su lugar sale de las esquinas de OpenStreetMap de las calles que nombra.',
+        'Un desvío del GPS o un taco es por un aviso si ocurre en su horario, con este margen, y algún paradero queda cerca de un punto o una calle del aviso:',
+        <FigureRow
+          figures={[
+            { key: 'antes', value: `${OFFICIAL_BEFORE_MIN / 60} h`, label: 'antes de empezar' },
+            { key: 'despues', value: `${OFFICIAL_AFTER_MIN / 60} h`, label: 'después de terminar' },
+            { key: 'cerca', value: `${OFFICIAL_NEAR_M} m`, label: 'del aviso' },
+          ]}
+        />,
+        'Ese desvío o taco lleva la etiqueta del aviso, con el enlace a su ficha, y el mapa dibuja el aviso junto al desvío. Sigue contando como novedad.',
+      ],
+      link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
+      license: 'Información pública del Ministerio de Transportes y Telecomunicaciones · sin licencia de datos declarada en el sitio · calles de OpenStreetMap bajo ODbL',
+    },
+    {
       title: 'Buses rurales subsidiados · licitaciones de la DTPR',
       gives: ['Capa «Buses rurales subsidiados»'],
       facts: [
@@ -489,7 +514,7 @@ function buildSources(): Source[] {
       ],
       detail: [
         'Compara el GPS de las micros con su recorrido y arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap.',
-        'Si no se sabe por qué hay desvío, su etiqueta dice que puede no haber aviso oficial.',
+        'Si hay un aviso oficial de un corte ahí, su etiqueta lo nombra; si no se sabe por qué hay desvío, dice que puede no haber aviso oficial.',
         'Uno que es lo de siempre a esa hora, que se repite otros días a la misma hora o que está junto a una feria libre de ese día lleva una etiqueta que lo dice y el aviso del mapa no lo cuenta como novedad, pero se sigue mostrando.',
         'En las fichas, el tramo va dibujado como en el mapa: en ámbar los paraderos donde dejan y retoman el recorrido y, entre ellos, en gris, los paraderos por donde no pasan. Se publican solo paraderos, líneas, sentidos y esa calle.',
       ],

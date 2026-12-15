@@ -62,6 +62,8 @@ import {
   FUTURE_LINE,
   futureLineColor,
   MAP_THEME,
+  OFFICIAL_COLOR,
+  OFFICIAL_STYLE,
   RURAL_COLOR,
   RURAL_LINE,
   SEVERITY_COLOR,
@@ -264,6 +266,28 @@ function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; t
           data-legend-symbol="detour-feria"
         >
           Feria libre de hoy
+        </Row>
+      )}
+      {drawings.some((d) => d.notice) && (
+        <Row
+          swatch={
+            drawings.some((d) => d.notice && d.notice.lines.length > 0) ? (
+              <LineSwatch
+                color={OFFICIAL_COLOR[theme]}
+                dash={OFFICIAL_STYLE.line.dash}
+                weight={OFFICIAL_STYLE.line.weight}
+                width={LINE_SWATCH_PX}
+                height={10}
+              />
+            ) : (
+              <CircleMarkerSwatch
+                style={{ ...OFFICIAL_STYLE.point, color: colors.casing, fillColor: OFFICIAL_COLOR[theme], fillOpacity: 1 }}
+              />
+            )
+          }
+          data-legend-symbol="detour-notice"
+        >
+          Aviso oficial
         </Row>
       )}
     </>

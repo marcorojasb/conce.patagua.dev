@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CauseChip, DetourStrip, NoNoticeChip, TenthsMeter } from '@/components/detour-parts';
+import { CauseChip, DetourStrip, NoNoticeChip, OfficialChip, TenthsMeter } from '@/components/detour-parts';
+import { PODA_NOTICE, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
 
 afterEach(cleanup);
 
@@ -59,6 +60,27 @@ describe('las etiquetas de un desvío', () => {
     expect(chip.querySelector('.whitespace-nowrap')?.textContent).toBe('07:00–09:00');
     // Un span: va también dentro de un <summary>.
     expect(chip.tagName).toBe('SPAN');
+  });
+
+  it('el aviso oficial dice su calle y su horario; con enlace, lleva a su ficha en otra pestaña', () => {
+    const saturday = Date.parse(PODA_SATURDAY);
+    render(<OfficialChip notice={PODA_NOTICE} now={saturday} data-gps-notice="poda" />);
+    const chip = document.querySelector('[data-gps-notice]')!;
+    expect(chip.tagName).toBe('SPAN');
+    expect(chip.textContent).toBe('Aviso oficial · Abdón Cifuentes · 09:00–16:00');
+    cleanup();
+    render(<OfficialChip notice={PODA_NOTICE} now={saturday} link data-gps-notice="poda" />);
+    const link = document.querySelector('[data-gps-notice]')!;
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('href')).toBe(PODA_NOTICE.url);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.textContent).toBe('Aviso oficial · Abdón Cifuentes · 09:00–16:00 (abre en otra pestaña)');
+    expect(link.querySelector('.sr-only')?.textContent).toBe(' (abre en otra pestaña)');
+    // Otro día, con el día; si no tiene hora, sin ella.
+    cleanup();
+    render(<OfficialChip notice={{ ...PODA_NOTICE, from: null, to: null }} now={saturday} data-gps-notice="poda" />);
+    expect(document.querySelector('[data-gps-notice]')?.textContent).toBe('Aviso oficial · Abdón Cifuentes');
   });
 
   it('si no se sabe por qué, dice que puede no haber aviso oficial', () => {

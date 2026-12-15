@@ -7,6 +7,8 @@ import { resolveGpsDetours } from '@/lib/gps-detours';
 import { parseGpsDetours } from '@/realtime/gps-detours';
 import { gpsDetoursFixture } from '@/realtime/gps-detours.fixtures';
 import { FERIA_SUNDAY, FERIAS_FIXTURE, gpsFeriaDetoursFixture } from '@/realtime/gps-detours-feria.fixtures';
+import { parseOfficialNotices } from '@/realtime/official-notices';
+import { gpsPodaDetoursFixture, officialNoticesFixture, PODA_NOTICE, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import type { LatLngTuple } from '@/types/transport';
 
@@ -84,6 +86,26 @@ describe('desvíos en el mapa', () => {
     // Sin ferias, ningún desvío trae una.
     const plain = detourDrawings(resolveGpsDetours(parseGpsDetours(gpsFeriaDetoursFixture())!, routes.ROUTES, sunday), routes.ROUTES, ALL);
     expect(plain.every((d) => d.feria === null)).toBe(true);
+  });
+
+  it('un desvío con aviso oficial dibuja el aviso, sus lugares y sus calles, sin encuadrarlo', () => {
+    const saturday = Date.parse(PODA_SATURDAY);
+    const [poda] = parseOfficialNotices(officialNoticesFixture())!;
+    const found = resolveGpsDetours(parseGpsDetours(gpsPodaDetoursFixture())!, routes.ROUTES, saturday, SERVICE_NOTICES, [], [poda]);
+    const drawings = detourDrawings(found, routes.ROUTES, ALL);
+    const withNotice = drawings.filter((d) => d.notice);
+    // Los dos de Abdón Cifuentes, con los dos puntos del mapa de su ficha; el de Brasil esq. Talcahuano terminó y no se dibuja.
+    expect(withNotice.map((d) => d.id.split('@')[0])).toEqual(['39537', '40193']);
+    for (const d of withNotice) expect(d.notice).toEqual({ id: PODA_NOTICE.id, points: PODA_NOTICE.points, lines: [] });
+    expect(drawings.filter((d) => !d.notice)).toHaveLength(2);
+    // Un aviso por sus calles: sus líneas, sin las de un punto. Una corrida puede cruzar media ciudad: el encuadre es el del desvío.
+    const far: LatLngTuple[] = [[-36.75, -73.0], [-36.7, -72.95]];
+    const [lined] = detourDrawings([{ ...found[0], notice: { ...poda, points: [], lines: [far, [far[0]]] } }], routes.ROUTES, ALL);
+    expect(lined.notice).toEqual({ id: poda.id, points: [], lines: [far] });
+    expect(lined.bounds).toEqual(withNotice[0].bounds);
+    expect(lined.bounds).not.toEqual(expect.arrayContaining([far[1]]));
+    // Un aviso sin lugar no se dibuja.
+    expect(detourDrawings([{ ...found[0], notice: { ...poda, points: [], lines: [] } }], routes.ROUTES, ALL)[0].notice).toBeNull();
   });
 
   it('con la ficha de una línea, solo sus desvíos y, con un sentido elegido, solo ese', () => {

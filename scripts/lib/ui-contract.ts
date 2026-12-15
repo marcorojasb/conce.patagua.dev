@@ -149,8 +149,9 @@ export const DATA = {
   keepInView: '[data-keep-in-view]',
   /**
    * Los desvíos dibujados en el mapa (detour-layer.tsx): cuántos en el valor;
-   * calles, paraderos saltados y ferias libres de hoy junto a ellos en
-   * data-detour-streets, data-detour-stops y data-detour-ferias.
+   * calles, paraderos saltados, ferias libres de hoy y avisos oficiales junto
+   * a ellos en data-detour-streets, data-detour-stops, data-detour-ferias y
+   * data-detour-notices.
    */
   detourMap: '[data-detour-map]',
   /** «Ver en el mapa» de un desvío o de un taco fuera de lo común, en la ficha de avisos y en las de línea y paradero. */
@@ -167,17 +168,24 @@ export const DATA = {
   /** Desvío del GPS junto a una feria libre de hoy (service-notice.tsx): el id de la feria en el valor. */
   gpsFeria: '[data-gps-feria]',
   /**
+   * Desvío del GPS con aviso oficial de un corte o un evento (service-notice.tsx):
+   * el id del aviso en el valor; fuera del resumen plegable es el enlace a su ficha.
+   */
+  gpsNotice: '[data-gps-notice]',
+  /**
    * El tramo de un desvío dibujado en su aviso (detour-parts.tsx): cuántos
    * paraderos se salta en el valor; una fila por paradero (data-strip-row
    * "end" o "skipped") con lo que oye un lector de pantalla en `.sr-only`.
    */
   detourStrip: '[data-detour-strip]',
-  /** Etiqueta del resumen de los desvíos del GPS en la ficha de avisos: «feria», «habitual», «repite» o «nuevo» en el valor. */
+  /** Etiqueta del resumen de los desvíos del GPS en la ficha de avisos: «aviso», «feria», «habitual», «repite» o «nuevo» en el valor. */
   gpsCause: '[data-gps-cause]',
   /** Diez marcas junto a «N de cada 10 micros se desvían» (detour-parts.tsx): N en el valor, N marcas en ámbar. */
   tenthsMeter: '[data-tenths-meter]',
   /** Taco fuera de lo común junto a una feria libre de hoy (anomaly-notice.tsx). */
   tacoFeria: '[data-taco-feria]',
+  /** Taco fuera de lo común junto a un corte o un evento con aviso oficial (anomaly-notice.tsx): el enlace a su ficha, con su id en el valor. */
+  tacoNotice: '[data-taco-notice]',
   /** Pin de una feria libre de hoy en la capa «Ferias libres» (ferias-layer.tsx); la leyenda lleva el mismo. */
   feriaPin: '[data-feria-pin]',
   /** Nota «Ninguna micro con GPS ahora» de la ficha de una línea (gps-alert-note.tsx): sus sentidos en el valor («0 1»). */

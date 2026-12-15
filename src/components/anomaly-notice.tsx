@@ -10,15 +10,18 @@
 // datos. La línea sin GPS no va aquí: la dice la nota de la ficha de la
 // línea (gps-alert-note.tsx) cuando la app también lo dice. Un taco junto a
 // una feria libre de hoy (src/lib/ferias.ts) lo dice en cada nota con la
-// etiqueta de la feria («Feria libre · Av. Central · 07:00–16:00», FeriaChip).
-// Sigue siendo un taco y el chip lo cuenta. Lo que se compara va en barras
+// etiqueta de la feria («Feria libre · Av. Central · 07:00–16:00», FeriaChip),
+// y uno junto a un corte o un evento que avisó la autoridad
+// (src/lib/official-notices.ts), con la del aviso («Aviso oficial · Freire ·
+// 08:00–14:00», OfficialChip), que lleva a su ficha. Sigue siendo un taco y
+// el chip lo cuenta. Lo que se compara va en barras
 // (CompareBars: minutos de hoy contra los de lo común; cuánto lleva sin pasar
 // contra cada cuánto suele pasar) y los datos sueltos en chips con ícono, no
 // en oraciones («Mostrar antes que escribir»).
 
 import { useMemo } from 'react';
 import { AlertTriangle, BusFront, CalendarDays, Clock, Gauge, Ruler } from 'lucide-react';
-import { FeriaChip } from '@/components/detour-parts';
+import { FeriaChip, OfficialChip } from '@/components/detour-parts';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import {
@@ -70,9 +73,11 @@ import {
 import type { DetourView } from '@/lib/detour-map';
 import { feriasAt } from '@/lib/ferias';
 import { gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
+import { officialNoticesAt } from '@/lib/official-notices';
 import { directionCode, directionName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { formatDistance } from '@/realtime/live-arrivals';
+import { useOfficialNotices, type OfficialNoticeItem } from '@/realtime/official-notices';
 import type { Route } from '@/types/transport';
 
 const CLOCK_MS = 60_000;
@@ -216,33 +221,46 @@ function tacoDetail(taco: Taco, now: number): string {
   return fewDays(taco) ? `${text} · ${FEW_DAYS_LABEL}` : text;
 }
 
+/** Lo que hay junto a un taco: el aviso oficial de un corte o un evento y la feria libre de hoy. */
+interface TacoCauses {
+  notice: OfficialNoticeItem | null;
+  feria: Feria | null;
+}
+
 /**
- * La feria libre de hoy junto a cada taco, por sus paraderos (cualquiera, en
- * la calle o en un estacionamiento: las dos juntan autos y gente). Las ferias
- * bajan solo si hay tacos.
+ * El aviso oficial y la feria libre de hoy junto a cada taco, por sus
+ * paraderos (la feria, en la calle o en un estacionamiento: las dos juntan
+ * autos y gente). Los avisos y las ferias bajan solo si hay tacos.
  */
-function useTacoFerias(tacos: readonly Taco[], now: number): ReadonlyMap<string, Feria> {
+function useTacoCauses(tacos: readonly Taco[], now: number): ReadonlyMap<string, TacoCauses> {
   const ferias = useFerias(tacos.length > 0);
+  const official = useOfficialNotices(tacos.length > 0);
   const minute = Math.floor(now / 60_000);
   return useMemo(() => {
-    const out = new Map<string, Feria>();
-    if (ferias.length === 0) return out;
+    const out = new Map<string, TacoCauses>();
+    if (ferias.length === 0 && official.length === 0) return out;
     for (const taco of tacos) {
       const points = taco.stopIds.flatMap((id) => {
         const point = stopPoint(id);
         return point ? [point] : [];
       });
-      const [feria] = feriasAt(points, taco.since, minute * 60_000, ferias);
-      if (feria) out.set(taco.id, feria);
+      const [feria = null] = feriasAt(points, taco.since, minute * 60_000, ferias);
+      const [notice = null] = officialNoticesAt(points, taco.since, minute * 60_000, official);
+      if (feria || notice) out.set(taco.id, { notice, feria });
     }
     return out;
-  }, [tacos, ferias, minute]);
+  }, [tacos, ferias, official, minute]);
 }
 
-/** La feria libre de hoy junto a un taco, en su etiqueta. */
-function TacoFeria({ feria, className }: { feria: Feria | undefined; className?: string }) {
-  if (!feria) return null;
-  return <FeriaChip className={className} feria={feria} data-taco-feria={feria.id} />;
+/** El aviso oficial (enlace a su ficha) y la feria libre de hoy junto a un taco, en sus etiquetas. */
+function TacoCauseChips({ causes, now, className }: { causes: TacoCauses | undefined; now: number; className?: string }) {
+  if (!causes) return null;
+  return (
+    <div className={cn('flex flex-wrap gap-1.5', className)}>
+      {causes.notice && <OfficialChip notice={causes.notice} now={now} link data-taco-notice={causes.notice.id} />}
+      {causes.feria && <FeriaChip feria={causes.feria} data-taco-feria={causes.feria.id} />}
+    </div>
+  );
 }
 
 /** Cuántas filas suma a la ficha de avisos lo que no anda como lo común (la nota de la fuente sin GPS no es una fila). */
@@ -281,7 +299,7 @@ export function AnomalyRows({
   onSelectRoute: SelectRoute;
 }) {
   const { tacos } = anomalies;
-  const ferias = useTacoFerias(tacos, now);
+  const causes = useTacoCauses(tacos, now);
   const noPass = noPassFor(anomalies.lines, ALL, ROUTES);
   const first = tacos.length > 0 ? Math.min(...tacos.map((t) => t.since)) : 0;
   const codes = [...new Set(noPass.map((l) => l.code))];
@@ -309,7 +327,7 @@ export function AnomalyRows({
                 </h3>
                 <TacoBars taco={taco} className="my-1.5" />
                 <TacoChips taco={taco} now={now} since={false} details few={fewDays(taco) && !allFew} className="mb-1.5" />
-                <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
+                <TacoCauseChips className="mb-1.5" causes={causes.get(taco.id)} now={now} />
                 <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
                 <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
               </section>
@@ -397,7 +415,7 @@ export function RouteAnomalyNote({
 }) {
   const now = useClock(CLOCK_MS);
   const { tacos, noPass } = useRouteAnomalies(route);
-  const ferias = useTacoFerias(tacos, now);
+  const causes = useTacoCauses(tacos, now);
   if (tacos.length === 0 && noPass.length === 0) return null;
   const twoWay = (route.directions?.length ?? 0) > 1;
   // Cada taco va en el sentido de esta línea que lo cruza (el que dibuja el mapa, si es uno de ellos).
@@ -442,7 +460,7 @@ export function RouteAnomalyNote({
               </p>
               <TacoBars taco={taco} className="mt-1.5" />
               <TacoChips taco={taco} now={now} className="mt-1.5" />
-              <TacoFeria className="mt-1.5" feria={ferias.get(taco.id)} />
+              <TacoCauseChips className="mt-1.5" causes={causes.get(taco.id)} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
             </Notice>
           );
@@ -462,7 +480,7 @@ export function RouteAnomalyNote({
                   <p className="font-medium">{tacoHeading(taco)}</p>
                   <TacoBars taco={taco} className="mt-1" />
                   <TacoChips taco={taco} now={now} few={fewDays(taco) && !allFew} className="mt-1" />
-                  <TacoFeria className="mt-1" feria={ferias.get(taco.id)} />
+                  <TacoCauseChips className="mt-1" causes={causes.get(taco.id)} now={now} />
                   <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
                 </li>
               ))}
@@ -492,7 +510,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
   const anomalies = useResolvedAnomalies();
   const view: DetourView = { kind: 'stop', stopId };
   const tacos = tacosFor(anomalies.tacos, view);
-  const ferias = useTacoFerias(tacos, now);
+  const causes = useTacoCauses(tacos, now);
   const noPass = noPassFor(anomalies.lines, view, ROUTES);
   if (tacos.length === 0 && noPass.length === 0) return null;
   /** Los sentidos del taco que paran aquí. */
@@ -518,7 +536,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
             </p>
             <TacoBars taco={taco} className="mb-1.5" />
             <TacoChips taco={taco} now={now} className="mb-1.5" />
-            <TacoFeria className="mb-1.5" feria={ferias.get(taco.id)} />
+            <TacoCauseChips className="mb-1.5" causes={causes.get(taco.id)} now={now} />
             {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
           </Notice>
