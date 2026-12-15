@@ -2019,6 +2019,37 @@ step('D15 Recorrido con las micros del mapa sobre la línea, entre los paraderos
   });
 });
 
+// Con el taco de ejemplo de Paicaví (anomalies.fixtures.ts) y la última hora de
+// sus tramos a esa velocidad (speeds: 'taco'), los minutos de «Recorrido» llevan
+// el taco de hoy y la línea de la lista marca el trecho del detector.
+step('D16 Recorrido con el taco de hoy en los minutos y los tacos del detector sobre la línea', async () => {
+  const url = '/?route=30NC&tab=recorrido&dir=1';
+  await withSession({ url, clock: MEASURED_CLOCK, travelTimes: 'fixtures', anomalies: 'fixtures', speeds: 'taco' }, async ({ page }) => {
+    const list = surface(page).first();
+    const tag = list.locator('[data-stops-taco-tag="39615>39618"]');
+    await visible(tag, 'Paicaví taco at the start of its stretch on the 30C list');
+    const text = await tag.innerText();
+    if (!/^Taco · \+\d+ min$/.test(text)) fail(`The taco tag should be «Taco · +N min»: «${text}»`);
+    const at = await tag.evaluate((el) => el.closest('button')?.textContent ?? '');
+    if (!at.includes('Paicaví esq. Paredes')) fail(`The Paicaví taco should start at «Paicaví esq. Paredes»: «${at}»`);
+    const rows = await list.locator('li[data-stops-taco="39615>39618"]').count();
+    if (rows !== 3) fail(`The Paicaví taco has 3 segments on the list, not ${rows}.`);
+    const today = list.locator('[data-stops-today]').first();
+    await visible(today, '«hoy +N min» over the 30C list');
+    const diff = Number(await today.getAttribute('data-stops-today'));
+    if (!(diff >= 2)) fail(`Paicaví at 6,8 km/h should add 2 min or more end to end: ${diff}`);
+    const line = await today.evaluate((el) => el.closest('p')?.textContent ?? '');
+    if (!/^\d+ min de punta a punta/.test(line)) fail(`The line over the list should start with the end-to-end minutes: «${line}»`);
+  });
+  // Sin tacos del detector ni la última hora de esos tramos: ni trecho marcado ni «hoy».
+  await withSession({ url, clock: MEASURED_CLOCK, travelTimes: 'fixtures' }, async ({ page }) => {
+    await visible(surface(page).first().locator('[data-stop-minutes]').first(), '30C stop minutes');
+    await wait(1_500);
+    if ((await surface(page).locator('[data-stops-taco], [data-stops-taco-tag]').count()) > 0) fail('Without tacos, the list marks a stretch.');
+    if ((await surface(page).locator('[data-stops-today]').count()) > 0) fail('Without today\'s speeds on the route, the list says «hoy».');
+  });
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -6327,7 +6358,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D15, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D16, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

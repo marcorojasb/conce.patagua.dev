@@ -43,6 +43,7 @@ import { directionCode, routeLiveryName } from '@/lib/route-labels';
 import { formatDistanceMeters, formatDurationSeconds, type RoutingResult } from '@/lib/routing';
 import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
+import { TODAY_SHOWN_DELTA_S } from '@/lib/today-traffic';
 import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
@@ -472,7 +473,7 @@ function rideSource(leg: LegTime): StepChip | null {
 /** Lo que cambia el taco de hoy (ya va en los minutos), si es de 2 min o más: «taco de hoy +4 min» o «hoy −3 min». */
 function todayChip(leg: LegTime): StepChip | null {
   const delta = leg.todayDeltaS;
-  if (delta == null || Math.abs(delta) < 120) return null;
+  if (delta == null || Math.abs(delta) < TODAY_SHOWN_DELTA_S) return null;
   const minutes = Math.round(Math.abs(delta) / 60);
   return delta > 0
     ? { key: 'today', text: `taco de hoy +${minutes} min`, tone: 'stale', icon: 'today' }

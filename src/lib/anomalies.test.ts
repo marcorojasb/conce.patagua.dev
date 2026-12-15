@@ -14,6 +14,7 @@ import {
   tacosFor,
   tacosLead,
   tacosOnLeg,
+  tacoSpans,
   tacosTitle,
   tacoSpeedLabel,
   tacoWhere,
@@ -160,6 +161,23 @@ describe('lo que no anda como lo común', () => {
       const b = other.stops[other.stops.length - 1].id;
       expect(tacosOnLeg(resolved.tacos, route.id, other, a, b).map((t) => t.id)).not.toContain('49346>49348');
     }
+  });
+
+  it('la lista de paraderos de un sentido sabe dónde cae cada taco suyo, en el orden del recorrido', () => {
+    const resolved = resolveAnomalies(parseAnomalies(replayAnomaliesFixture(NOW))!, routes.ROUTES);
+    const taco = resolved.tacos.find((t) => t.id === '49346>49348')!;
+    const line = taco.lines[0];
+    const route = routes.ROUTES_BY_ID.get(line.routeId)!;
+    const direction = route.directions!.find((d) => d.directionId === line.directionId)!;
+    const spans = tacoSpans(resolved.tacos, route.id, direction);
+    const span = spans.find((s) => s.taco.id === taco.id)!;
+    expect(direction.stops[span.from].id).toBe(taco.fromStopId);
+    expect(direction.stops[span.to].id).toBe(taco.toStopId);
+    expect(spans.map((s) => s.from)).toEqual([...spans.map((s) => s.from)].sort((a, b) => a - b));
+    // Solo los de ese sentido de esa línea.
+    for (const s of spans) expect(s.taco.lines.some((l) => l.routeId === route.id && l.directionId === direction.directionId)).toBe(true);
+    const other = route.directions!.find((d) => d.directionId !== line.directionId);
+    if (other) expect(tacoSpans(resolved.tacos, route.id, other).map((s) => s.taco.id)).not.toContain(taco.id);
   });
 
   it('un trecho sin ninguna línea del visor que pase por sus dos puntas no sale', () => {
