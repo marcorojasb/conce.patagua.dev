@@ -1,5 +1,5 @@
 import { ChevronRight, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { AboutData, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
 import { FareCard } from '@/components/route-detail/fare-card';
+import { ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import {
   DAY_NAMES,
   fleetDetail,
@@ -17,7 +18,6 @@ import {
   formatProgramHeadway,
   formatRange,
   formatWaitRange,
-  formatWindows,
   groupOfDay,
   measuredDeparturesOf,
   measuredRouteDepartures,
@@ -44,7 +44,7 @@ import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { useGpsFleet } from '@/realtime/gps-fleet';
-import type { Route } from '@/types/transport';
+import type { Route, ServiceSpan } from '@/types/transport';
 
 export function InfoTab({
   route,
@@ -165,8 +165,8 @@ export function InfoTab({
               const range = day ? formatRange(day.first, day.last) : null;
               // Sin frecuencia: a qué horas sale hoy, según Transapp (en festivo, como el domingo).
               const windows = direction.serviceWindows
-                ? formatWindows(direction.serviceWindows[programDayOf(route, today, holidayToday)])
-                : null;
+                ? windowRanges(direction.serviceWindows[programDayOf(route, today, holidayToday)])
+                : [];
               // Ahora, mientras la línea corre y dentro del horario de hoy del sentido: cada cuánto pasa según el GPS.
               const key = direction.directionId != null ? directionKey(route.code, direction.directionId) : null;
               const todayWindow = direction.serviceWindows
@@ -175,30 +175,30 @@ export function InfoTab({
                   ? ([day.first, day.last] as const)
                   : null;
               const measured = departures.get(direction.key);
-              const measuredRange = measured ? `${formatRange(measured.first, measured.last)} con GPS` : null;
               const measuredNow =
                 key && isRouteOperatingAt(route, now) && keysMeasuredAt(frequency, [{ key, window: todayWindow }], moment.hour).length > 0
                   ? headwayRange(frequency, [key], [moment.hour])
                   : null;
-              const details = [
+              // Cuándo corre hoy y cada cuánto ahora en un renglón; lo que es el recorrido, en otro. Antes iba
+              // todo en una cadena con « · » que se cortaba al medio de «05:00–21:00».
+              const when: DirectionWhen | null = direction.serviceWindows
+                ? measured
+                  ? { lead: 'sale hoy', hours: [formatRange(measured.first, measured.last)!], gps: true }
+                  : windows.length > 0
+                    ? { lead: 'sale hoy', hours: windows }
+                    : { none: 'hoy sin servicio' }
+                : measured
+                  ? { lead: 'hoy', hours: [formatRange(measured.first, measured.last)!], gps: true }
+                  : data
+                    ? range
+                      ? { lead: 'hoy', hours: [range] }
+                      : { none: 'hoy sin salidas' }
+                    : null;
+              const size = [
                 direction.origin ? `desde ${direction.origin}` : null,
                 `${direction.stops.length} ${stopsNoun(route, direction.stops.length)}`,
                 formatKm(direction.km),
-                direction.serviceWindows
-                  ? measuredRange
-                    ? `sale hoy ${measuredRange}`
-                    : windows
-                      ? `sale hoy ${windows}`
-                      : 'hoy sin servicio'
-                  : measuredRange
-                    ? `hoy ${measuredRange}`
-                    : data
-                      ? range
-                        ? `hoy ${range}`
-                        : 'hoy sin salidas'
-                      : null,
-                measuredNow ? `ahora ${formatHeadwayRange(measuredNow.min, measuredNow.max)}` : null,
-              ].filter(Boolean);
+              ].filter((piece): piece is string => piece !== null);
               const active = direction.key === activeKey;
               return (
                 <li key={direction.key}>
@@ -216,8 +216,27 @@ export function InfoTab({
                         destination={direction.destination}
                         className={cn('block text-cuerpo leading-5', active ? 'font-semibold' : 'font-medium')}
                       />
-                      <div className="mt-0.5 text-nota text-muted-foreground tabular-nums">
-                        {details.join(' · ')}
+                      {when && (
+                        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 text-nota tabular-nums" data-direction-when>
+                          {'none' in when ? (
+                            <span className="text-muted-foreground">{when.none}</span>
+                          ) : (
+                            <span>
+                              <span className="text-muted-foreground">{when.lead}</span>{' '}
+                              <Pieces items={when.hours} separator=" y " className="font-medium text-foreground" />
+                              {when.gps && <span className="text-muted-foreground"> con GPS</span>}
+                            </span>
+                          )}
+                          {measuredNow && (
+                            <span className="whitespace-nowrap">
+                              <span className="text-muted-foreground">ahora</span>{' '}
+                              <span className="font-medium text-foreground">{formatHeadwayRange(measuredNow.min, measuredNow.max)}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="text-nota text-muted-foreground tabular-nums" data-direction-size>
+                        <Pieces items={size} separator=" · " />
                       </div>
                     </div>
                     <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
@@ -295,17 +314,9 @@ function NoFrequencyCards({
       <StatTile
         label="Horario"
         value={formatRange(first, last) ?? 'Sin servicio'}
-        detail={
-          measured
-            ? 'con GPS'
-            : first === null
-              ? holidayToday
-                ? 'no sale en festivo'
-                : 'no sale hoy'
-              : gaps.length > 0
-                ? `sin salidas de ${gaps.join(' y de ')}`
-                : undefined
-        }
+        // Las pausas del día («sin salidas de 09:00 a 16:00») las dibuja la tira.
+        chart={first !== null ? <TodayStrip route={route} spans={windows} now={now} gaps={gaps} /> : undefined}
+        detail={measured ? 'con GPS' : first === null ? (holidayToday ? 'no sale en festivo' : 'no sale hoy') : undefined}
       />
       {/* Sin programa: solo lo que midió el GPS; sin medición, «Sin dato», nunca un intervalo inventado. */}
       <MeasuredFrequencyTile
@@ -390,7 +401,12 @@ function TodayCards({
   if (program) {
     return (
       <div className="grid grid-cols-2 gap-2">
-        <StatTile label="Horario" value={range} detail={measured ? 'con GPS' : undefined} />
+        <StatTile
+          label="Horario"
+          value={range}
+          chart={<TodayStrip route={route} spans={measured ? spanOf(measured.first, measured.last) : spanOf(program.first, program.last)} now={now} />}
+          detail={measured ? 'con GPS' : undefined}
+        />
         <MeasuredFrequencyTile
           route={route}
           directions={directions}
@@ -429,6 +445,7 @@ function TodayCards({
       <StatTile
         label="Horario"
         value={range ?? 'Sin servicio'}
+        chart={range ? <TodayStrip route={route} spans={spanOf(summary.first, summary.last)} now={now} /> : undefined}
         detail={range ? undefined : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
       />
       <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
@@ -437,6 +454,50 @@ function TodayCards({
       {fleetTiles}
     </div>
   );
+}
+
+/** Cuándo corre hoy un sentido: sus horas (una por ventana) o por qué no hay. */
+type DirectionWhen = { lead: string; hours: string[]; gps?: boolean } | { none: string };
+
+/** Cada ventana del día como «07:00–09:00», juntas las que se tocan. */
+function windowRanges(spans: readonly ServiceSpan[]): string[] {
+  return mergeWindows(spans).map(([start, end]) => formatRange(start, end)!);
+}
+
+/**
+ * Datos cortos uno tras otro, cada uno sin cortes adentro: el renglón se
+ * corta entre ellos y nunca al medio de «34,2 km» o «05:00–21:00».
+ */
+function Pieces({ items, separator, className }: { items: readonly string[]; separator: string; className?: string }) {
+  return (
+    <>
+      {items.map((item, i) => (
+        <Fragment key={item}>
+          {i > 0 && separator}
+          <span className={cn('whitespace-nowrap', className)}>{item}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * La jornada de hoy en la tira de Horarios (de las 04:00 a las 02:00, con la
+ * hora de ahora): se ve de un vistazo si corre todo el día o solo en las
+ * puntas. Las pausas, que la tira dibuja, se dicen al lector de pantalla.
+ */
+function TodayStrip({ route, spans, now, gaps = [] }: { route: Route; spans: readonly ServiceSpan[]; now: Date; gaps?: readonly string[] }) {
+  return (
+    <>
+      <ServiceDayStrip color={route.color} spans={spans} nowMinutes={chileClock(now).minutes} />
+      {gaps.length > 0 && <span className="sr-only">sin salidas de {gaps.join(' y de ')}</span>}
+    </>
+  );
+}
+
+/** La primera y la última salida como tramo de la tira; ninguno si falta una. */
+function spanOf(first: number | null | undefined, last: number | null | undefined): ServiceSpan[] {
+  return first != null && last != null && Number.isFinite(first) && Number.isFinite(last) ? [[first, last]] : [];
 }
 
 /** De la primera a la última salida de unas ventanas del día; null sin ninguna. */
@@ -518,14 +579,15 @@ function FleetTiles({ route }: { route: Route }) {
       : null;
   if (!total) return null;
   const knownDetail = known ? fleetDetail(known, route.id, routeCodeOf) : '';
-  let detail = knownDetail;
-  if (gps && counts) {
-    const percent = `${Math.round((100 * counts.universal) / counts.vehicles)}\u00a0%`;
-    const seen = known
-      ? `${percent} de las ${counts.vehicles} ${counts.vehicles === 1 ? 'micro vista' : 'micros vistas'} por GPS en ${gps.days} días`
-      : `${percent} de ${counts.vehicles === 1 ? 'la micro vista' : 'las micros vistas'} por GPS en ${gps.days} días`;
-    detail = [seen, knownDetail].filter(Boolean).join(' · ');
-  }
+  // Cuántas traen el símbolo, en una barra con su porcentaje: antes, «93 % de las micros vistas por GPS en 14 días».
+  const share = gps && counts ? counts.universal / counts.vehicles : null;
+  const seen =
+    gps && counts
+      ? known
+        ? `de ${counts.vehicles} ${counts.vehicles === 1 ? 'micro' : 'micros'} con GPS · ${gps.days} días`
+        : `con GPS · ${gps.days} días`
+      : null;
+  const detail = [seen, knownDetail].filter(Boolean).join(' · ');
   return (
     <StatTile
       className="col-span-2"
@@ -541,7 +603,21 @@ function FleetTiles({ route }: { route: Route }) {
           )}
         </>
       }
+      chart={share != null ? <ShareBar share={share} /> : undefined}
       detail={detail || undefined}
     />
+  );
+}
+
+/** Una proporción en una barra con su porcentaje al lado; el lector de pantalla oye el porcentaje. */
+function ShareBar({ share }: { share: number }) {
+  const percent = Math.round(share * 100);
+  return (
+    <div className="mt-1.5 flex items-center gap-2" data-fleet-share>
+      <span aria-hidden className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/15">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-foreground/70" style={{ width: `${percent}%` }} />
+      </span>
+      <span className="text-nota font-medium tabular-nums text-foreground">{`${percent}\u00a0%`}</span>
+    </div>
   );
 }
