@@ -8,6 +8,7 @@ import type { PictogramId } from '@/brand/pictograms';
 export const ARTICLE_PICTOGRAM: Partial<Record<string, PictogramId>> = {
   'micros-urbanas-gran-concepcion': 'micro',
   'micros-alto-estandar': 'micro',
+  'recorrido-80tc-las-galaxias': 'micro',
   'corredores-transporte-publico-mop-biobio': 'micro',
   'plano-red-gran-concepcion': 'paradero',
   'recorridos-interurbanos': 'interurbano',

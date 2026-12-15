@@ -223,7 +223,7 @@ function gtfsNote(
         icon: <Pictogram kind="paradero" />,
         what: 'Recorrido y paraderos',
         value: <SourceChip>GTFS Transapp · {NETWORK_COPY_DATE}</SourceChip>,
-        note: `Red vigente desde el ${NETWORK_SINCE}, en una copia fija: no se consulta en vivo.`,
+        note: `Red vigente desde el ${NETWORK_SINCE}, en una copia que se revisa cada noche: no se consulta en vivo.`,
       },
       {
         key: 'horario',

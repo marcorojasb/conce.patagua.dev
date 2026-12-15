@@ -23,10 +23,12 @@ import {
   notDepartedYet,
   parseStopInfo,
   visorMinutesCorrection,
+  indexLiveLines,
   indexLiveServices,
   isUniversalAccessService,
   isUniversalAccessVehicle,
   liveServiceLabel,
+  liveServiceLook,
   liveServiceName,
   liveStopCode,
   onlyUntrackedLines,
@@ -45,6 +47,7 @@ import {
 import type { AppErrorTable } from '@/realtime/app-error';
 import { stopInfoFixtures } from '@/realtime/live-arrivals.fixtures';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
+import { operatorColor } from '@/lib/operator-color';
 import type { Route, RouteDirection } from '@/types/transport';
 
 const NOW = Date.UTC(2026, 10, 24, 12, 0, 0);
@@ -1007,5 +1010,42 @@ describe('micros que todavía no salen de la cabecera', () => {
     state = applySnapshot(state, snapshotOf({ predictions: [] }, at('1833')));
     expect(state.ignoredEmpty).toBe(1);
     expect(state.snapshot?.fetchedAt).toBe(before);
+  });
+});
+
+describe('servicio en vivo que el visor no tiene', () => {
+  const bus = (code: string, color: string, operator: string, network?: string): Route =>
+    ({ id: `r-${code}`, code, type: 'bus', color, operator, ...(network ? { network } : {}) }) as unknown as Route;
+  const routes = [
+    bus('80JQ', '#1e3a8a', 'Las Galaxias'),
+    bus('80KH', '#0071ca', 'Las Galaxias'),
+    bus('80LZ', '#0d7215', 'Las Galaxias'),
+    bus('22KN', '#7a1f5c', 'San Pedro'),
+    bus('22XC', '#7A1F5C', 'San Pedro'),
+    bus('50SU', '#b91c1c', 'Buses Campanil'),
+    bus('50DS', '#b91c1c', 'Denavi Sur'),
+    bus('401', '#7c3aed', 'Transportes Tomé', 'Interurbano Tomé'),
+  ];
+  const lines = indexLiveLines(routes);
+
+  it('va con el nombre de su línea y el color que tendrá al entrar', () => {
+    // Recorridos de un solo color: ese color.
+    expect(liveServiceLook('22Z', undefined, lines)).toEqual({ color: '#7a1f5c', livery: ['San', 'Pedro'] });
+    // De varios colores: el de las líneas sin color oficial de su empresa.
+    expect(liveServiceLook('80T', undefined, lines)).toEqual({ color: operatorColor('Las Galaxias', '80'), livery: ['Las', 'Galaxias'] });
+    expect(liveServiceLook('80C', undefined, lines)).toEqual(liveServiceLook('80T', undefined, lines));
+    expect(liveServiceLabel('80T', undefined)).toBe('80T');
+  });
+
+  it('queda en gris si la línea tiene más de una empresa, o no es urbana, o no existe', () => {
+    expect(liveServiceLook('50X', undefined, lines)).toBeUndefined();
+    expect(liveServiceLook('401X', undefined, lines)).toBeUndefined();
+    expect(liveServiceLook('99A', undefined, lines)).toBeUndefined();
+  });
+
+  it('un servicio que el visor tiene va como su propio recorrido', () => {
+    const own = bus('80BV', '#ffffff', 'Las Galaxias');
+    const match = { route: own, direction: { directionId: 0 } as RouteDirection };
+    expect(liveServiceLook('80B', match, lines)).toEqual({ color: '#ffffff', livery: ['Las', 'Galaxias'] });
   });
 });

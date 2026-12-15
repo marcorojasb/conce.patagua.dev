@@ -13,6 +13,7 @@ import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
+import { useLiveLines } from '@/hooks/use-live-lines';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import { touchFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
@@ -22,10 +23,12 @@ import {
   indexLiveServices,
   LIVE_CLOCK_TICK_MS,
   liveServiceLabel,
+  liveServiceLook,
   liveStopCode,
   liveView,
   minutesUntil,
   type LiveArrival,
+  type LiveLineLook,
   type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
 import type { StopWithRoutes } from '@/types/transport';
@@ -64,6 +67,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
     void routesVersion;
     return indexLiveServices(ROUTES);
   }, [routesVersion]);
+  const lines = useLiveLines();
 
   // El dato en vivo es de este paradero solo si App lo está consultando.
   const ours = !paused && live.stopCode != null && live.stopCode === liveStopCode(stop.id);
@@ -76,7 +80,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   else if (view.kind === 'down' || view.kind === 'unconfigured') state = 'down';
   else state = 'empty';
 
-  const passes = view && (state === 'live' || state === 'stale') ? islandPasses(view.arrivals, services, now, PASSES_SHOWN) : [];
+  const passes = view && (state === 'live' || state === 'stale') ? islandPasses(view.arrivals, services, now, PASSES_SHOWN, lines) : [];
 
   // Lo que se anuncia: la línea de la primera micro, y sus minutos solo
   // cuando está a 3 o menos. Así el lector de pantalla no repite cada tic.
@@ -140,17 +144,22 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
  * en la cabecera va según su salida, no según sus minutos de llegada, que no
  * valen hasta que sale.
  */
+/** Sin líneas que pintar: las micros del viaje del planificador son siempre de recorridos conocidos. */
+const NO_LINES: ReadonlyMap<string, LiveLineLook> = new Map();
+
 export function islandPasses(
   arrivals: readonly LiveArrival[],
   services: ReadonlyMap<string, LiveServiceMatch>,
   now: number,
   limit: number,
+  lines: ReadonlyMap<string, LiveLineLook> = NO_LINES,
 ): IslandPass[] {
   return arrivals.slice(0, limit).map((arrival) => {
     const match = services.get(arrival.route);
     return {
       code: liveServiceLabel(arrival.route, match),
-      color: match?.route.color ?? NEUTRAL_COLOR,
+      // Una línea que el visor aún no tiene va con el color de su línea o su empresa, no en gris.
+      color: liveServiceLook(arrival.route, match, lines)?.color ?? NEUTRAL_COLOR,
       arrival,
       minutes: minutesUntil(arrival, now),
       departure: departureLabel(arrival, now),
