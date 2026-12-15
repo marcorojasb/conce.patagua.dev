@@ -148,7 +148,7 @@ describe('recommendationReason', () => {
   it('dice qué gana la recomendada contra la más rápida', () => {
     const fast = journey({ key: 'rapida', rides: [20, 10], walk: 600, fare: urban(2) });
     const direct = journey({ key: 'directa', rides: [40], walk: 900, fare: urban() });
-    expect(recommendationReason([direct, fast], 'adult')).toBe('10 min más que la más rápida, pero sin cambios y $580 menos');
+    expect(recommendationReason([direct, fast], 'adult')).toEqual({ extra: '+10 min', gains: ['sin cambios', '−$580'] });
   });
 
   it('nada si la recomendada es la más rápida', () => {
@@ -160,7 +160,7 @@ describe('recommendationReason', () => {
   it('a los mismos minutos, lo dice; un ahorro de pasaje, desde lo que valen 2 min', () => {
     const train = journey({ key: 'tren', rides: [30], walk: 100, fare: { adult: 700, student: 150, senior: 700 } });
     const bus = journey({ key: 'micro', rides: [30], walk: 400, fare: urban() });
-    expect(recommendationReason([train, bus], 'adult')).toBe('Llega a la par de la más rápida, pero $120 menos');
+    expect(recommendationReason([train, bus], 'adult')).toEqual({ extra: 'mismo tiempo', gains: ['−$120'] });
     const close = journey({ key: 'tren', rides: [30], walk: 100, fare: { adult: 600, student: 150, senior: 600 } });
     expect(recommendationReason([close, bus], 'adult')).toBeNull();
   });
@@ -168,6 +168,6 @@ describe('recommendationReason', () => {
   it('a lo más tres razones, de lo que más pesa a lo que menos', () => {
     const fast = journey({ key: 'rapida', rides: [10, 10, 10], walk: 900, fare: urban(3) });
     const direct = journey({ key: 'directa', rides: [36], walk: 300, fare: urban() });
-    expect(recommendationReason([fast, direct], 'adult')).toBe('6 min más que la más rápida, pero sin cambios, $1.160 menos y 600 m menos a pie');
+    expect(recommendationReason([fast, direct], 'adult')).toEqual({ extra: '+6 min', gains: ['sin cambios', '−$1.160', '−600 m a pie'] });
   });
 });

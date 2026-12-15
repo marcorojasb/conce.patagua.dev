@@ -142,11 +142,6 @@ export function journeyLabels(journeys: readonly Journey[], kind: FareKind): Map
   return labels;
 }
 
-/** «a», «a y b», «a, b y c». */
-function listText(items: readonly string[]): string {
-  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`;
-}
-
 /** La espera en minutos, contando como desconocidas las que no se saben (como rankMin). */
 const waitMinOf = (journey: Journey) =>
   journey.time ? journey.time.legs.reduce((sum, leg) => sum + (leg.waitS ?? 0) / 60, 0) + (journey.time.rankMin - journey.time.totalMin) : 0;
@@ -156,14 +151,22 @@ const REASON_CLP = (LABEL_MIN * VALUE_OF_TIME_CLP_PER_HOUR) / 60;
 /** La razón dice a lo más esto, de lo que más pesa a lo que menos. */
 const REASON_GAINS = 3;
 
+/** Por qué la recomendada, en diferencias con signo contra la más rápida: «+3 min», y lo que gana, «sin cambios», «−$580». */
+export interface RecommendationReason {
+  /** Lo que tarda de más: «+3 min» o, a los mismos minutos, «mismo tiempo». */
+  extra: string;
+  /** Lo que gana, de lo que más pesa a lo que menos (a lo más REASON_GAINS). */
+  gains: string[];
+}
+
 /**
  * Por qué la recomendada, si no es la más rápida: lo que gana contra ella, con
  * los umbrales de los rótulos (el pasaje, desde lo que valen 2 min), de lo que
  * más pesa a lo que menos: cambios, pasaje, caminata, espera y un día lento.
- * «3 min más que la más rápida, pero sin cambios y $580 menos». Null si es la
- * más rápida o no gana en nada que se diga.
+ * Diferencias con signo y no una oración: «+3 min» contra «sin cambios» y
+ * «−$580». Null si es la más rápida o no gana en nada que se diga.
  */
-export function recommendationReason(journeys: readonly Journey[], kind: FareKind): string | null {
+export function recommendationReason(journeys: readonly Journey[], kind: FareKind): RecommendationReason | null {
   const ranked = journeys.filter((journey) => journey.time != null).sort(byTime);
   const key = recommendJourneys(ranked, kind).key;
   const fastest = ranked[0];
@@ -171,17 +174,16 @@ export function recommendationReason(journeys: readonly Journey[], kind: FareKin
   if (!fastest?.time || !chosen?.time || chosen === fastest) return null;
   const gains: string[] = [];
   const fewer = changes(fastest) - changes(chosen);
-  if (fewer > 0) gains.push(changes(chosen) === 0 ? 'sin cambios' : fewer === 1 ? 'un cambio menos' : `${fewer} cambios menos`);
+  if (fewer > 0) gains.push(changes(chosen) === 0 ? 'sin cambios' : fewer === 1 ? '−1 cambio' : `−${fewer} cambios`);
   const [fare, chosenFare] = [journeyFare(fastest, kind), journeyFare(chosen, kind)];
-  if (fare != null && chosenFare != null && fare - chosenFare >= REASON_CLP) gains.push(`${formatClp(fare - chosenFare)} menos`);
+  if (fare != null && chosenFare != null && fare - chosenFare >= REASON_CLP) gains.push(`−${formatClp(fare - chosenFare)}`);
   const walk = fastest.walkMeters - chosen.walkMeters;
-  if (walk >= LABEL_M) gains.push(`${formatWalkMeters(walk)} menos a pie`);
+  if (walk >= LABEL_M) gains.push(`−${formatWalkMeters(walk)} a pie`);
   const wait = Math.round(waitMinOf(fastest) - waitMinOf(chosen));
-  if (wait >= LABEL_MIN) gains.push(`${wait} min menos de espera`);
+  if (wait >= LABEL_MIN) gains.push(`−${wait} min de espera`);
   const slow = fastest.time.slowTotalMin - chosen.time.slowTotalMin;
-  if (slow >= LABEL_MIN) gains.push(`un día lento llega ${slow} min antes`);
+  if (slow >= LABEL_MIN) gains.push(`día lento −${slow} min`);
   if (gains.length === 0) return null;
-  const said = listText(gains.slice(0, REASON_GAINS));
   const extra = chosen.time.totalMin - fastest.time.totalMin;
-  return extra >= 1 ? `${extra} min más que la más rápida, pero ${said}` : `Llega a la par de la más rápida, pero ${said}`;
+  return { extra: extra >= 1 ? `+${extra} min` : 'mismo tiempo', gains: gains.slice(0, REASON_GAINS) };
 }
