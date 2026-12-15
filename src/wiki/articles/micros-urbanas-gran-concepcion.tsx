@@ -218,25 +218,34 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             <strong>Micros en el mapa.</strong> Un solo mapa: las micros con GPS real
             y, solo en los sentidos donde el GPS no está, micros estimadas con la
-            frecuencia que midió el GPS o, sin ella, con el programa. Un mismo sentido
-            nunca lleva las dos. Un sentido que suele tener GPS y ahora no muestra
-            micros no se rellena: es una pausa entre micros o ya no opera. La barra
-            «Ahora en el mapa» cuenta cuántas van con GPS y cuántas son estimadas, y
-            el globo de cada estimada lo dice. Donde se conoce la flota, no se
-            estiman más micros que buses tiene la línea.
+            frecuencia que midió el GPS o, sin ella, con el programa.
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>Un mismo sentido nunca lleva las dos.</li>
+              <li>Un sentido que suele tener GPS y ahora no muestra micros no se rellena: es una pausa o ya no opera.</li>
+              <li>La barra «Ahora en el mapa» cuenta las que van con GPS y las estimadas; el globo de cada estimada lo dice.</li>
+              <li>Donde se conoce la flota, no se estiman más micros que buses tiene la línea.</li>
+            </ul>
           </li>
           <li>
-            <strong>Ficha del paradero.</strong> Arriba, las llegadas en vivo: las
-            micros que vienen, con minutos y distancia. Los minutos de una micro que el GPS de su línea ve
-            venir los estima el visor con ese GPS y la velocidad medida en la última
-            hora: los de la app son optimistas cerca del paradero. Si la app deja fuera
-            una micro que su GPS ve venir (pasa en todas las líneas, 6 % de las veces),
-            la ficha la suma marcada «no la anuncia la app». Debajo, «Más tarde»:
-            las demás líneas del paradero, con cada cuánto pasan según el GPS, las
-            salidas de hora fija y la primera y la última; sin nada en vivo, la lista
-            se llama «Próximas pasadas». La fuente es la app de
-            Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso.
-            Si no está activada en el servidor, el visor lo dice.
+            <strong>Ficha del paradero.</strong>
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>
+                Arriba, las llegadas en vivo, con minutos y distancia. Los de una micro que el GPS de su línea ve venir los
+                estima el visor con ese GPS y la velocidad de la última hora: los de la app son optimistas cerca del paradero.
+              </li>
+              <li>
+                Si la app deja fuera una micro que su GPS ve venir (6 % de las veces, en todas las líneas), la ficha la suma
+                marcada «no la anuncia la app».
+              </li>
+              <li>
+                Debajo, «Más tarde»: las demás líneas del paradero, con cada cuánto pasan según el GPS, las salidas de hora
+                fija y la primera y la última; sin nada en vivo, «Próximas pasadas».
+              </li>
+              <li>
+                La fuente es la app de Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso, y si no está
+                activada en el servidor, el visor lo dice.
+              </li>
+            </ul>
           </li>
           <li>
             Ejemplos para abrir: <MapLink route="10AN">10AN</MapLink>,{' '}

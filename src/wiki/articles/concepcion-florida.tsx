@@ -182,17 +182,20 @@ export default function ConcepcionFlorida() {
             (D.Ex. 96/2026); la fecha de inicio no está publicada.
           </li>
           <li>
-            <strong>Zona norte: Rahuil Alto ↔ Florida</strong> (CTA0691):
-            corre desde octubre de 2025, de lunes a viernes, con salida de
-            Rahuil Alto a las 07:00 y vuelta desde Florida a las 17:00 (los 10
-            servicios a la semana del anuncio). Pasa por Granerillo, Roa,
-            Trecacura y Manco; tarifa máxima de $400 a $1.500 según el tramo.
-            Lo opera Transportes Hugo Loyola Valderrama EIRL (D.Ex.
-            3491/2025), por $1.770.000 al mes durante 36 meses: los
-            $63.720.000 que anunció la municipalidad. El servicio Rahuil
-            anunciado en marzo de 2025 calza con este contrato (bases de enero
-            de 2025).{' '}
+            <strong>Zona norte: Rahuil Alto ↔ Florida</strong> (CTA0691), desde octubre de 2025.{' '}
             <MapLink rural="CTA0691">Ver en el mapa →</MapLink>
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>
+                Lunes a viernes: sale de Rahuil Alto a las 07:00 y vuelve desde Florida a las 17:00 (los 10 servicios a la
+                semana del anuncio).
+              </li>
+              <li>Pasa por Granerillo, Roa, Trecacura y Manco; tarifa máxima de $400 a $1.500 según el tramo.</li>
+              <li>
+                Lo opera Transportes Hugo Loyola Valderrama EIRL (D.Ex. 3491/2025), por $1.770.000 al mes durante 36 meses:
+                los $63.720.000 que anunció la municipalidad.
+              </li>
+              <li>El servicio Rahuil anunciado en marzo de 2025 calza con este contrato (bases de enero de 2025).</li>
+            </ul>
           </li>
         </ul>
         <p className="text-[12px] text-muted-foreground">

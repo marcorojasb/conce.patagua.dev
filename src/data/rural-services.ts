@@ -72,8 +72,6 @@ export interface RuralRoute {
   /** Salidas desde la última. */
   inbound: readonly RuralDepartures[];
   fares: readonly RuralFare[];
-  /** Algo del horario o del recorrido que la ficha tiene que decir. */
-  note?: string;
   /** Relación route=bus de ida en OSM con este código: el trazado sale de ahí y no es aproximado. */
   osmRelation?: number;
   /** Un chip junto a una localidad en la ficha: el terminal que las bases no nombran, el paradero de la 201. */
@@ -135,17 +133,13 @@ export interface RuralService {
     chips?: readonly string[];
   };
   status: RuralStatus;
-  /** Una frase: qué se sabe de hoy (el wiki la lee entera). */
-  statusText: string;
   /** Desde cuándo corre el contrato vigente (AAAA-MM), si se sabe; sin esto y adjudicado, «inicio sin fecha». */
   since?: string;
   /** Lo demás que se sabe de hoy, en chips, junto al estado («relicitación en evaluación»). */
   stateChips?: readonly string[];
   /** Hitos con fuente fuera del contrato vigente, para la línea de tiempo de la ficha. */
   history: readonly RuralEvent[];
-  /** Hechos con fuente que no caben en los campos (contratos anteriores, relicitaciones). */
-  notes: readonly string[];
-  /** Otros actos citados en las notas. */
+  /** Otros actos citados en la historia o en las fuentes de la ficha. */
   documents: readonly RuralDocument[];
   /** Fuentes fuera del portal de la DTPR (municipalidad, prensa oficial). */
   links?: ReadonlyArray<{ label: string; href: string }>;
@@ -285,7 +279,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
           ...faresTo('santa-juana', { quetra: 1000, 'san-ricardo': 900, 'santa-rosa': 900, 'el-patagual': 900, pileo: 900, colcura: 900 }),
           ...faresTo('coronel', { quetra: 500, 'san-ricardo': 600, 'santa-rosa': 600, 'el-patagual': 700, pileo: 800, colcura: 800 }),
         ],
-        note: 'Parte de un terminal en Lota que las bases no nombran. Las tarifas de 2025 no traen tramos hasta Lota.',
         tags: {
           lota: { text: 'terminal sin nombre' },
           'el-patagual': { route: '201', title: 'Paradero «Camino el Patagual» de la 201 (P20317 y P20318)' },
@@ -300,11 +293,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       months: 36,
     },
     status: 'awarded',
-    statusText: 'Adjudicado el 30 oct 2025 a una persona natural; la fecha de inicio no está publicada.',
-    notes: [
-      'El primer contrato (D.Ex. 3770/2023, Transportes MG SpA) partió el 22 ene 2024 con 2 salidas por sentido de lunes a viernes y 1 el sábado.',
-      'En El Patagual pasa junto al paradero «Camino el Patagual» de la 201 (P20317 y P20318).',
-    ],
     history: [
       { when: '2023-10-19', title: 'Primer contrato', chips: ['Transportes MG SpA'], doc: { label: 'D.Ex. 3770/2023', documentId: 21424747, date: '2023-10-19' } },
       {
@@ -365,7 +353,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
           florida: 1030, 'el-sauco': 1030, 'campo-lindo': 1030, 'san-miguel': 1030, villamavida: 1030,
           constanza: 830, 'santa-pilar': 830, 'san-ignacio': 830, 'el-laurel': 830, 'san-valentin': 830, 'el-triangulo': 830,
         }),
-        note: 'Es el «nocturno» a Florida: corre desde el 26 sep 2022 como ruta 2 de este contrato. Las tarifas también nombran San Juan ($1.030) y Aguas de la Gloria ($830).',
         tags: { concepcion: { text: 'terminal' } },
         otherFares: ['San Juan $1.030', 'Aguas de la Gloria $830'],
       },
@@ -379,11 +366,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       chips: ['dos buses: 23 y 28 asientos'],
     },
     status: 'awarded',
-    statusText: 'Adjudicado el 27 ene 2026 a una persona natural; la fecha de inicio no está publicada.',
-    notes: [
-      'Contratos anteriores: D.Ex. 1381/2021 (36 meses; el nocturno se sumó el 26 sep 2022) y D.Ex. 2482/2024 (18 meses), ambos de personas naturales.',
-      'Las bases piden dos buses, de 23 y 28 asientos, con terminal en Concepción.',
-    ],
     history: [
       { when: '2021-04-19', title: 'Contrato', chips: ['persona natural', '36 meses'], doc: { label: 'D.Ex. 1381/2021', documentId: 18985373, date: '2021-04-19' } },
       { when: '2022-09-26', title: 'Se suma el nocturno', chips: ['Florida – Concepción'] },
@@ -421,11 +403,9 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       months: 36,
     },
     status: 'running',
-    statusText: 'Corre desde octubre de 2025: es el servicio «zona norte» que inauguró la Municipalidad de Florida.',
     since: '2025-10',
     stateChips: ['«zona norte» de la Municipalidad de Florida'],
     history: [],
-    notes: ['36 meses a $1.770.000 suman $63.720.000, la inversión que anunció la municipalidad para la zona norte.'],
     documents: [],
     links: [
       {
@@ -455,7 +435,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
         ],
         fares: faresTo('hualqui', { talcamavida: 760, chanco: 650, unihue: 650, quilacoya: 430 }),
         osmRelation: 18354823,
-        note: 'Horario de la etapa 1, mientras las obras cambian el itinerario del Corto Laja. En la etapa 2 se quitan las 17:45 desde Talcamávida y las 17:00 desde Hualqui.',
         scheduleChips: ['etapa 1: obras del Corto Laja', 'etapa 2: sin 17:45 desde Talcamávida', 'etapa 2: sin 17:00 desde Hualqui'],
       },
     ],
@@ -468,11 +447,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       chips: ['etapa 2: 86,94 % del subsidio'],
     },
     status: 'awarded',
-    statusText: 'Adjudicado el 20 ago 2025 a una persona natural; la fecha de inicio no está publicada.',
-    notes: [
-      'En la etapa 2 el subsidio baja al 86,94 % del de la etapa 1.',
-      'El contrato anterior (D.Ex. 1150/2021) era de otra persona natural; la licitación de 2024 quedó desierta.',
-    ],
     history: [
       { when: '2021-04-01', title: 'Contrato anterior', chips: ['otra persona natural'], doc: { label: 'D.Ex. 1150/2021', documentId: 18985381, date: '2021-04-01' } },
       { when: '2024', title: 'Licitación desierta' },
@@ -502,7 +476,6 @@ export const RURAL_SERVICES: readonly RuralService[] = [
             'caleta-chome': 550, 'las-escaleras': 450, 'lomas-de-hualpen': 400, 'hualpen-penuelas': 400, 'santa-eloisa': 350, gualpen: 350,
           }),
         ],
-        note: 'Tiene terminal en Talcahuano o en Hualpén, que las bases no nombran.',
         tags: { hualpen: { text: 'terminal aquí o en Talcahuano' } },
         osmRelation: 18354872,
       },
@@ -515,9 +488,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       months: 36,
     },
     status: 'awarded',
-    statusText: 'Adjudicado el 19 ago 2025 a la misma persona natural que lo opera desde 2021.',
     stateChips: ['mismo operador desde 2021'],
-    notes: ['Las licitaciones de 2017, 2019 y 2024 quedaron desiertas. El contrato de 2021 es el D.Ex. 2536/2021.'],
     history: [
       { when: '2017', title: 'Licitación desierta' },
       { when: '2019', title: 'Licitación desierta' },
@@ -587,13 +558,8 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       months: 36,
     },
     status: 'running',
-    statusText: 'Corre con el contrato de diciembre de 2023; su relicitación está en evaluación.',
     since: '2023-12',
     stateChips: ['relicitación en evaluación'],
-    notes: [
-      'Las bases de la relicitación (D.Ex. 4211/2026) mueven la cabecera a Curamávida y dejan dos rutas y 8 viajes por semana.',
-      'El primer llamado quedó desierto (D.Ex. 3652/2026). El segundo abrió el 29 oct 2026 con dos ofertas y sigue en evaluación.',
-    ],
     history: [
       { when: '2026-09-24', title: 'Relicitación: primer llamado desierto', doc: { label: 'D.Ex. 3652/2026', documentId: 23272491, date: '2026-09-24' } },
       {
@@ -707,12 +673,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       until: '2026-04-30',
     },
     status: 'unknown',
-    statusText: 'El contrato terminó el 30 abr 2026 y los dos llamados de 2026 no tuvieron ofertas: no hay acto publicado que diga quién lo opera hoy.',
     stateChips: ['operador de hoy sin acto publicado'],
-    notes: [
-      'Las bases de 2026 (D.Ex. 734/2026) repiten estas rutas y horarios con un tope de $6.700.000 al mes.',
-      'Los dos llamados de 2026 se declararon desiertos (D.Ex. 457/2026 y D.Ex. 1865/2026).',
-    ],
     history: [
       { when: '2026-02-11', title: 'Primer llamado desierto', doc: { label: 'D.Ex. 457/2026', documentId: 22797151, date: '2026-02-11' } },
       {

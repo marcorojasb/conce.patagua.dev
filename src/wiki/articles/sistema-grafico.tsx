@@ -1030,7 +1030,7 @@ export default function SistemaGrafico() {
         />
         <p className={CAPTION}>
           Dos pruebas lo miden en cada cambio: los textos del código y cada pantalla ya armada en un teléfono. Lo que pasaba
-          del tope el 14 dic 2026 quedó anotado, y esa lista solo baja.
+          del tope el 14 dic 2026 se rehízo en piezas hasta el 15 dic 2026: hoy ningún texto pasa del tope.
         </p>
       </Section>
 

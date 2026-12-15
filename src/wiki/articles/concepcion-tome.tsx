@@ -6,6 +6,7 @@
 //   - Allá: régimen (decreto MTT, operador, tarifa con polinomio, BusPay
 //     institucional, sanciones DTPR). Todo dato regulatorio aquí enlaza a esa ficha.
 
+import { FigureRow } from '@/components/ui/figure-row';
 import { ArticleSummary, CollapsibleSection, DataTable, FactStrip, IssueNotice, KeyValueList, NewsPulse, PendingBanner, Section, ServiceCode, SourceLink, Sources, Timeline, VerifiedBanner } from './_components';
 import { MapLink } from '@/wiki/map-link';
 
@@ -167,17 +168,15 @@ export default function ConcepcionTome() {
 
       <Section title="Programa del GTFS oficial">
         <p>
-          Salidas del programa de la DTPR (28-feb-2025; su calendario venció
-          el 31-dic-2025, pero es la última publicación). Es un programa a
-          intervalo fijo: reparte las salidas cada 10 min de la primera a la
-          última, así que las cifras de la tabla son las que reparte el
-          programa, no las reales. La prensa habla de una cada 3 a 4 min en la
-          punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). La
-          ficha de cada recorrido dice cada cuánto pasan según el GPS y, sin
-          medición, esta frecuencia del programa, dentro de la ventana de
-          servicio que publica Transapp (desde el 8-dic-2026). Donde el GPS no
-          está, el mapa estima con ellas dónde debería ir cada bus y lo rotula
-          «estimada»: no es GPS.
+          Salidas del programa de la DTPR (28-feb-2025; su calendario venció el 31-dic-2025, pero es la última
+          publicación). Es un programa a intervalo fijo: reparte las salidas cada 10 min de la primera a la última, así que
+          las cifras de la tabla son las del programa, no las reales.
+        </p>
+        <p>
+          La prensa habla de una cada 3 a 4 min en la punta de la tarde (ver «Frecuencias y refuerzo de mayo de 2025»). La
+          ficha de cada recorrido dice cada cuánto pasan según el GPS y, sin medición, esta frecuencia del programa, dentro de
+          la ventana de servicio que publica Transapp (desde el 8-dic-2026). Donde el GPS no está, el mapa estima con ellas
+          dónde debería ir cada bus y lo rotula «estimada».
         </p>
         <DataTable columns={['Servicio', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>
@@ -384,15 +383,20 @@ export default function ConcepcionTome() {
       </Section>
 
       <Section title="Corredor MOP Ruta 150">
+        <FigureRow
+          figures={[
+            { key: 'corredor', value: '6,7 km', label: 'Rotonda Bonilla ↔ Enlace Penco' },
+            { key: 'tramo2', value: '+2,6 km', label: 'del Tramo II, mismo contrato' },
+            { key: 'bypass', value: '~20 km', label: 'Penco-Lirquén-Tomé, sin pista', tone: 'stale' },
+          ]}
+        />
         <p>
-          El corredor exclusivo de buses Rotonda Bonilla ↔ Enlace Penco (6,7
-          km; el mismo contrato sumaba 2,6 km del Tramo II de la Autopista
-          Concepción-Talcahuano) recibió una oferta única el 10-dic-2025. Un
-          oficio de Hacienda del 24-jul-2026, conocido el 4-ago, frenó el
-          decreto de adjudicación, y el 6-ago el MOP anunció que lo hará como
-          obra pública; no hay licitación de obras. Aun así, solo
-          aliviaría el tramo inicial: el bypass Penco-Lirquén-Tomé (~20 km)
-          seguiría sin pista exclusiva. Estado, inversión y calendario en{' '}
+          El corredor exclusivo de buses recibió una oferta única el 10-dic-2025. Un oficio de Hacienda del 24-jul-2026,
+          conocido el 4-ago, frenó el decreto de adjudicación, y el 6-ago el MOP anunció que lo hará como obra pública; no
+          hay licitación de obras. Aun así, solo aliviaría el tramo inicial.
+        </p>
+        <p>
+          Estado, inversión y calendario en{' '}
           <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
             Corredores de Transporte Público MOP del Biobío
           </a>

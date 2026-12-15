@@ -103,11 +103,19 @@ export default function Privacidad() {
         </ul>
         <p>
           Tu ubicación se usa en el navegador para Cerca de ti, para elegir un punto en el planificador y para avisarte antes de
-          bajar de la micro. No se guarda ni se envía al servidor del visor. El aviso antes de bajar (la micro, dónde te bajas
-          y tu ubicación) vive solo en la memoria de la pestaña y se pierde al recargarla. Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la
-          página (por ejemplo <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien
-          reciba ese enlace lo verá.
+          bajar de la micro. No se guarda ni se envía al servidor del visor.
         </p>
+        <ul className="ml-5 list-disc space-y-1 marker:text-muted-foreground">
+          <li>
+            El aviso antes de bajar (la micro, dónde te bajas y tu ubicación) vive solo en la memoria de la pestaña y se pierde
+            al recargarla.
+          </li>
+          <li>
+            Si usas tu ubicación como origen del planificador, el punto queda en la dirección de la página (por ejemplo{' '}
+            <code className="font-mono">a=-36.82,-73.05</code>), como cualquier punto que elijas: quien reciba ese enlace lo
+            verá.
+          </li>
+        </ul>
         <p>
           Los recorridos y paraderos que abriste hace poco salen en el buscador como «Recientes», antes de escribir. Viven solo en
           la memoria de la pestaña y se pierden al recargarla: no se guardan en tu equipo ni van a la dirección de la página.

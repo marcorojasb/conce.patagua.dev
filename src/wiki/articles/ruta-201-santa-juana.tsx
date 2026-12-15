@@ -123,22 +123,28 @@ export default function Ruta201SantaJuana() {
 
       <Section title="En el visor">
         <p>
-          La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa
-          del 28-feb-2025; su calendario venció el 31-dic-2025, pero es la
-          última publicación) como dos recorridos con el mismo trazado. Los
-          paraderos no son los mismos: la 201 AU tiene algunos que la 201 no
-          (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de
-          Lautaro), y al revés. El visor las junta en uno, la 201, porque la
-          201 AU son los buses de la 201 con acceso universal, y le da los
-          paraderos de las dos que quedan sobre el trazado. La rotula
-          «Interurbano Santa Juana» y toma del GTFS el trazado y los
-          paraderos por sentido. Las salidas no:
-          el GTFS trae un programa a intervalo fijo, no un itinerario. Todos los
-          días, festivos incluidos, la ficha de la 201 usa la lista que vende el
-          operador. Donde el GPS de la 201 no está, el mapa estima dónde
-          debería ir cada bus según esas salidas, sin pasar de los 23 buses de
-          la flota, y lo rotula «estimada»: no es GPS.
+          La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa del 28-feb-2025; su calendario venció el
+          31-dic-2025, pero es la última publicación) como dos recorridos con el mismo trazado y paraderos distintos: la 201
+          AU tiene algunos que la 201 no (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de Lautaro), y al
+          revés.
         </p>
+        <KeyValueList
+          items={[
+            [
+              'Un recorrido',
+              'El visor las junta en la 201, porque la 201 AU son los buses de la 201 con acceso universal, con los paraderos de las dos que quedan sobre el trazado.',
+            ],
+            ['Del GTFS', 'El trazado y los paraderos por sentido, rotulada «Interurbano Santa Juana».'],
+            [
+              'Salidas',
+              'Todos los días, festivos incluidos, la lista que vende el operador: el GTFS trae un programa a intervalo fijo, no un itinerario.',
+            ],
+            [
+              'En el mapa',
+              'Donde el GPS de la 201 no está, estima dónde debería ir cada bus según esas salidas, sin pasar de los 23 buses de la flota, y lo rotula «estimada».',
+            ],
+          ]}
+        />
         <KeyValueList
           items={[
             ['201, lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no dice qué salidas hacen los buses con acceso universal.'],

@@ -25,6 +25,7 @@
 // Ámbar: licencia de datos (la página no declara ninguna) y cadencia de
 // republicación (solo hay una versión publicada).
 
+import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -45,6 +46,24 @@ const DTPR_GTFS_PAGE = 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/';
 const DTPR_GTFS_ZIP = 'https://dtpr.gob.cl/wp-content/uploads/2025/12/granconcepcion.zip';
 const DTPR_TOME_PAGE = 'https://dtpr.gob.cl/pe/tome/gtfs/';
 const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
+
+// Error típico de los minutos, el visor con el GPS contra los de la fuente.
+const MINUTES_ERROR: { label: string; bars: CompareBar[] }[] = [
+  {
+    label: 'Micros a 5–10 min (9-dic-2026)',
+    bars: [
+      { key: 'visor', label: 'visor', value: 1.6, display: '1,6 min', tone: 'foreground', emphasis: true },
+      { key: 'fuente', label: 'fuente', value: 3, display: '3,0 min', tone: 'muted' },
+    ],
+  },
+  {
+    label: 'A 20–30 min (11-dic-2026, tarde-noche)',
+    bars: [
+      { key: 'visor', label: 'visor', value: 2.5, display: '2,5 min', tone: 'foreground', emphasis: true },
+      { key: 'fuente', label: 'fuente', value: 5, display: '5,0 min', tone: 'muted' },
+    ],
+  },
+];
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function GtfsGranConcepcion() {
@@ -418,7 +437,39 @@ export default function GtfsGranConcepcion() {
             ['Ubicación de paraderos', 'Las coordenadas de la fuente coinciden con las oficiales: mediana de 3 m y 97% a menos de 20 m.'],
             ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026). Si su GPS la ve venir, sigue con los minutos del GPS hasta que pasa (9-dic-2026).'],
             ['Micros que la fuente no trae', 'La lista de un paradero a veces deja fuera una micro que viene, aunque su GPS siga transmitiendo, en cualquier línea: en un día de toda la red, el 6 % de las veces que el GPS veía venir una micro, la fuente no la traía (9-dic-2026). El visor pide en cada consulta el GPS de todas las líneas del paradero y suma esas micros marcadas «no la anuncia la app».'],
-            ['Minutos de la fuente', 'Son optimistas cerca del paradero: en hora punta, en 8 paraderos, cuando la fuente decía «Llegando» la micro estaba a más de 2 min en el 53 % de los casos (9-dic-2026). Por eso los minutos de toda micro que el GPS de su línea ve venir los estima el visor, con ese GPS y la velocidad medida en la última hora en cada tramo, esté o no en la lista: con micros a 5–10 min, su error típico fue de 1,6 min, contra 3,0 de la fuente. Una micro que el GPS ya ve pasada sale de la lista. Los minutos de la fuente que quedan, de una micro con GPS sin la velocidad medida de su camino, van corregidos con lo que la fuente suele errar a esa hora, en esa línea y en ese paradero, medido cada día contra el paso real de cada micro (10-dic-2026); no los de una micro sin GPS ni la hora de salida de una que espera en la cabecera. Desde el 11-dic-2026 se miden igual los minutos del visor: esa tarde-noche se equivocaron la mitad que la fuente (error típico a 20–30 min: 2,5 min contra 5,0) y algo pesimistas a más de 10 min; el sábado 12, casi sin sesgo. La ficha los ajusta con lo medido en al menos dos días del mismo tipo.'],
+            [
+              'Minutos de la fuente',
+              <div key="minutos" className="space-y-1.5">
+                <p>
+                  Son optimistas cerca del paradero: en hora punta, en 8 paraderos, cuando la fuente decía «Llegando» la micro
+                  estaba a más de 2 min en el 53 % de los casos (9-dic-2026).
+                </p>
+                <ul className="ml-4 list-disc space-y-0.5">
+                  <li>
+                    Los minutos de toda micro que el GPS de su línea ve venir los estima el visor, con ese GPS y la velocidad
+                    medida en la última hora en cada tramo, esté o no en la lista; una que el GPS ve pasada sale de la lista.
+                  </li>
+                  <li>
+                    Los de la fuente que quedan, de una micro con GPS sin la velocidad medida de su camino, van corregidos con
+                    lo que la fuente suele errar a esa hora, en esa línea y en ese paradero (10-dic-2026); no los de una micro
+                    sin GPS ni la salida de una que espera en la cabecera.
+                  </li>
+                  <li>
+                    Desde el 11-dic-2026 se miden igual los minutos del visor, y la ficha los ajusta con lo medido en al menos
+                    dos días del mismo tipo: algo pesimistas a más de 10 min, y el sábado 12, casi sin sesgo.
+                  </li>
+                </ul>
+                <span className="block text-[13px] text-muted-foreground">Error típico, el visor contra la fuente:</span>
+                <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                  {MINUTES_ERROR.map((group) => (
+                    <div key={group.label} className="space-y-1">
+                      <span className="block text-[13px] font-medium">{group.label}</span>
+                      <CompareBars bars={group.bars} max={5} />
+                    </div>
+                  ))}
+                </div>
+              </div>,
+            ],
             ['GPS que falta', 'La consulta del GPS de una línea también deja fuera, cada vez, a cerca del 17 % de las micros que siguen transmitiendo, y vuelven en la siguiente (9-dic-2026). El visor conserva la última posición de esa micro hasta 5 min, en el mapa y en el paradero.'],
             ['Comprobado', 'Respuestas reales del 24-nov-2026 en Concepción, Tomé, San Pedro de la Paz, Talcahuano y Coronel.'],
           ]}

@@ -87,6 +87,11 @@ const EXAMPLE_LINE: LineShareCard = {
   source: 'datos de ejemplo. En una pieza real: GTFS de Transapp y su fecha.',
 };
 
+/** El texto alternativo, una frase por renglón: se ve qué dato de la pieza dice cada una. */
+function altSentences(alt: string): string[] {
+  return alt.split(/(?<=\.)\s+(?=\S)/);
+}
+
 const EXAMPLE_NOTICE: NoticeShareCard = {
   kind: 'aviso',
   date: '5 dic 2026',
@@ -790,11 +795,18 @@ export default function SistemaGraficoPiezas() {
               cambian.
             </li>
             <li>
-              El mapa: cada micro es un cuadrado verde con borde blanco, como las micros con GPS en el mapa del visor,
-              con su rastro de los últimos 3 minutos por su calle; debajo, los recorridos del rato en verde muy claro, y
-              encima, los nombres de las ciudades, las localidades y las bahías. Una micro avanza por su recorrido
-              entre dos posiciones del GPS a menos de 5 minutos una de otra; después de la última, queda quieta 2
-              minutos y deja de verse. «En la calle» cuenta las que se ven.
+              El mapa:
+              <ul className="mt-1 ml-4 list-disc space-y-0.5">
+                <li>
+                  Cada micro, un cuadrado verde con borde blanco, como las micros con GPS del visor, con su rastro de los
+                  últimos 3 minutos por su calle.
+                </li>
+                <li>Debajo, los recorridos del rato en verde muy claro; encima, los nombres de ciudades, localidades y bahías.</li>
+                <li>
+                  Una micro avanza por su recorrido entre dos posiciones del GPS a menos de 5 minutos; después de la última,
+                  queda quieta 2 minutos y deja de verse. «En la calle» cuenta las que se ven.
+                </li>
+              </ul>
             </li>
             <li>
               Una frase, siempre entera en dos renglones (el código no dibuja una que no cabe): cómo empieza el rato,
@@ -808,13 +820,17 @@ export default function SistemaGraficoPiezas() {
             <li>Al pie, el enlace al visor y la fuente: «GPS de las micros» y el mapa.</li>
           </ol>
         </div>
-        <p>
-          Un nombre no tapa las micros: va centrado en su lugar si ahí tapa a lo más 1 de cada 200; si no, al lado
-          (a la derecha, a la izquierda, arriba o abajo), con un punto en el lugar y, si pegado también tapa, más
-          lejos, con una raya delgada hasta el punto. Tampoco queda más cerca del punto de otra ciudad que del suyo,
-          y si no cabe en ninguna parte, no va. Las bahías van solo centradas, en cursiva del agua. En el video se
-          eligen una vez, con la red entera y las micros de todo el rato, así no saltan de un cuadro a otro.
-        </p>
+        <p>Un nombre no tapa las micros:</p>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Va centrado en su lugar si ahí tapa a lo más 1 de cada 200.</li>
+          <li>
+            Si no, al lado (a la derecha, a la izquierda, arriba o abajo) con un punto en el lugar y, si pegado también tapa,
+            más lejos, con una raya delgada hasta el punto.
+          </li>
+          <li>Nunca más cerca del punto de otra ciudad que del suyo; si no cabe en ninguna parte, no va.</li>
+          <li>Las bahías, solo centradas y en cursiva del agua.</li>
+          <li>En el video se eligen una vez, con la red entera y las micros de todo el rato: no saltan de un cuadro a otro.</li>
+        </ul>
         <p>
           La cámara empieza con la red entera, se acerca a donde más micros se juntan mientras se llenan las calles y
           vuelve a alejarse al final. El primer cuadro se queda quieto un segundo y el último tres, con lo más que hubo
@@ -860,11 +876,13 @@ export default function SistemaGraficoPiezas() {
           </li>
         </ol>
         <p>
-          El antetítulo, el título y el pie quedan en el mismo lugar en las cuatro, así no saltan al pasar de una a
-          otra, aunque la fuente de las láminas con mapa ocupe dos renglones. Los textos van en tinta, nunca en el
-          color de un día (salvo la cifra grande de la portada), y cada lámina con dos días lleva su leyenda. El gris
-          del otro día (<code className="font-mono">#8e8e96</code>) se distingue del verde también con daltonismo y
-          tiene 3:1 sobre el papel; el gris del logotipo quedaba muy cerca del verde para quien no ve el rojo.
+          El antetítulo, el título y el pie quedan en el mismo lugar en las cuatro, así no saltan al pasar de una a otra,
+          aunque la fuente de las láminas con mapa ocupe dos renglones. Los textos van en tinta, nunca en el color de un
+          día (salvo la cifra grande de la portada), y cada lámina con dos días lleva su leyenda.
+        </p>
+        <p>
+          El gris del otro día (<code className="font-mono">#8e8e96</code>) se distingue del verde también con
+          daltonismo y tiene 3:1 sobre el papel; el gris del logotipo quedaba muy cerca del verde para quien no ve el rojo.
         </p>
         <p>
           Sale con su texto para X (las cuatro imágenes y el enlace al visor al final; si no cabe, primero queda fuera
@@ -932,11 +950,13 @@ export default function SistemaGraficoPiezas() {
         <p>
           Al publicar, la imagen va con su descripción para lectores de pantalla.{' '}
           <code className="font-mono">shareCardAlt</code> la arma con los mismos datos de la pieza. La del aviso de
-          ejemplo:
+          ejemplo, frase por frase:
         </p>
-        <blockquote className="rounded-md border bg-muted/40 px-3 py-2 text-[13px] leading-relaxed">
-          {shareCardAlt(EXAMPLE_NOTICE)}
-        </blockquote>
+        <ol className="ml-5 list-decimal space-y-0.5 rounded-md border bg-muted/40 py-2 pl-8 pr-3 text-[13px] leading-relaxed">
+          {altSentences(shareCardAlt(EXAMPLE_NOTICE)).map((sentence, i) => (
+            <li key={i}>{sentence}</li>
+          ))}
+        </ol>
       </Section>
 
       <CollapsibleSection title="Cómo se arma una pieza en el código" printable={false}>
