@@ -22,7 +22,7 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { useFavorites } from '@/components/favorite-button';
 import { LineRowContent, RouteMarks } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
-import { RouteAccessSymbol, useLineAccessLabel, useRecurrentAccess } from '@/components/route-access-mark';
+import { RouteAccessSymbol, useLineAccessLabel, useRouteAccessLabel } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
@@ -602,7 +602,7 @@ interface RouteItemProps {
 const RouteItem = memo(function RouteItem({ route, visible, selected, detail, inLine, onSelect, onToggleVisible }: RouteItemProps) {
   useMeasuredServiceToday();
   const operating = isRouteOperatingNow(route);
-  const access = useRecurrentAccess(route.code);
+  const accessLabel = useRouteAccessLabel(route);
   return (
     <li className={ROW_ITEM}>
       <button
@@ -620,7 +620,7 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           destination={routeOneWayDestination(route) ?? undefined}
           name={routeOneWayDestination(route) ? undefined : shortName(route)}
           livery={inLine ? [] : routeLiveryName(route)}
-          routeMarks={access && <RouteAccessSymbol access={access} />}
+          routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} />}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
           detail={detail && <span className={cn('min-w-0 text-balance', selected && 'text-foreground/70')}>{detail}</span>}
           trailing={<StatusDot on={operating} label={operating ? 'Operando ahora' : 'Fuera de horario ahora'} />}
@@ -657,7 +657,7 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const detail = groupDetail(group);
-  const accessLabel = useLineAccessLabel(group.routes.map((r) => r.code));
+  const accessLabel = useLineAccessLabel(group.routes);
   return (
     <li className={ROW_ITEM}>
       <div className={ROW_ITEM}>
@@ -674,7 +674,7 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
           <span className="sr-only">Línea </span>
           <RouteBadge code={group.number ?? group.key} color="" livery={lineLiveryName(group)} neutral />
           {/* Al lado de la insignia, como en las filas de sus recorridos (RouteMarks). */}
-          <span data-line-text className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-1.5">
             {accessLabel && (
               <RouteMarks>
                 <AccessSymbol className="size-3.5" label={accessLabel} />

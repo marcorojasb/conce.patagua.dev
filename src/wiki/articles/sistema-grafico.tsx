@@ -919,7 +919,7 @@ export default function SistemaGrafico() {
           <li>
             El Símbolo Internacional de Accesibilidad sale junto a una micro solo cuando la fuente en vivo la
             marca con acceso universal, y junto a un recorrido solo cuando el GPS vio andar en él alguna así la
-            mayoría de los días de las últimas dos semanas. Nunca en una estimación de horario, nunca por la
+            mayoría de los días de las últimas dos semanas o si es del Biotrén, cuyos trenes lo tienen todos. Nunca en una estimación de horario, nunca por la
             marca o el modelo del bus ni por la empresa.
           </li>
         </ul>

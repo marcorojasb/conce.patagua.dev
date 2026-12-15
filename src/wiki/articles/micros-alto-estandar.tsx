@@ -385,7 +385,8 @@ export default function MicrosAltoEstandar() {
             En el visor, cada micro con acceso universal lleva el símbolo azul en el paradero y en el
             mapa; un recorrido lo lleva junto a su insignia en la barra, su ficha, el paradero, el buscador
             y el planificador si el GPS ve andar en él alguna así la mayoría de los días. Su ficha dice
-            cuántas de sus micros lo traen; en cuántos días y cuánto rato, la tabla de abajo.
+            cuántas de sus micros lo traen; en cuántos días y cuánto rato, la tabla de abajo. Las dos
+            líneas del Biotrén lo llevan siempre: todos sus trenes lo tienen.
           </>,
         ]}
       />

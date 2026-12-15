@@ -9,7 +9,7 @@ import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'luci
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
-import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
+import { RouteAccessSymbol, useRouteAccessLabel } from '@/components/route-access-mark';
 import { cn } from '@/lib/utils';
 import { StopRowContent } from '@/components/stop-row';
 import {
@@ -71,11 +71,11 @@ function kindLabel(route: Route): string {
  * («302 Lota»), no que es interurbano. De una micro o del Biotrén la insignia
  * ya lo dice: el pictograma lo repetía en cada fila.
  */
-/** La fila de un recorrido, con el símbolo de acceso universal si sus micros lo tienen de forma recurrente. */
+/** La fila de un recorrido, con el símbolo de acceso universal si lo lleva (src/lib/universal-access.ts). */
 function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
-  const access = useRecurrentAccess(route.code);
-  // A 14 px como en las otras listas (el buscador pone sus íconos a 16 px): el sentido de las filas sin él empieza a la misma altura.
-  return <LineLabel {...props} routeMarks={access && <RouteAccessSymbol access={access} className="!size-3.5" />} />;
+  const accessLabel = useRouteAccessLabel(route);
+  // A 14 px, como en las otras listas (el buscador pone sus íconos a 16 px).
+  return <LineLabel {...props} routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} className="!size-3.5" />} />;
 }
 
 function RouteKind({ route }: { route: Route }) {

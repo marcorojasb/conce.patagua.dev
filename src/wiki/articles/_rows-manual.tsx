@@ -68,7 +68,7 @@ export function RowsSection() {
         items={[
           [
             '1. Insignia',
-            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Al lado, el nombre de la línea (ver «Nombre de la línea en la insignia»). Junto a la insignia, el símbolo de acceso universal si el recorrido lo tiene de forma recurrente, también en una fila con hora (junto a la hora, el símbolo es de esa micro); en la lista, el sentido de las otras filas empieza a la misma altura.',
+            'El código del sentido si se habla de un sentido (10A); el de la línea si no (10A/N). Al lado, el nombre de la línea (ver «Nombre de la línea en la insignia»). Junto a la insignia, el símbolo de acceso universal si el recorrido lo tiene de forma recurrente o es del Biotrén (todos sus trenes lo tienen), también en una fila con hora (junto a la hora, el símbolo es de esa micro). Una fila sin él no guarda su espacio.',
           ],
           [
             '2. Sentido',

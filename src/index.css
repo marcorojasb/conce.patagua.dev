@@ -188,13 +188,6 @@
     @apply rounded-md border bg-popover px-2 py-1 text-[12px] text-popover-foreground shadow-md;
   }
 
-  /* Los símbolos de un recorrido van al lado de su insignia (RouteMarks,
-     line-row.tsx). En una lista donde alguna fila los lleva, el texto de las
-     otras empieza a la misma altura: el del símbolo (14 px) más su espacio. */
-  :is(ul, [cmdk-group-items]):has([data-route-mark]) [data-line-text]:not(:has(> [data-route-mark])) {
-    padding-left: 1.25rem;
-  }
-
   /* La «a» de «a Santa Juana» (ToDestination): peso normal y gris secundario.
      muted-foreground cumple AA sobre la ficha, no sobre un gris: en un
      segmento no elegido (sobre el riel) y en la fila elegida de la paleta toma

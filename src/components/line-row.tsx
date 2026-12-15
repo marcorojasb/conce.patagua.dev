@@ -58,9 +58,8 @@ export interface LineArrival {
 
 /**
  * Los símbolos del recorrido (`routeMarks`), al lado de la insignia: al
- * comienzo de la columna del texto. En una lista donde alguna fila los lleva,
- * el texto de las otras empieza a la misma altura (`[data-line-text]` en
- * index.css), así el destino sigue alineado.
+ * comienzo de la columna del texto. Una fila sin ellos no guarda su espacio:
+ * su texto empieza junto a la insignia.
  */
 export function RouteMarks({ children }: { children: ReactNode }) {
   return (
@@ -73,7 +72,7 @@ export function RouteMarks({ children }: { children: ReactNode }) {
 /** La columna del texto de una fila de línea: los símbolos del recorrido, si hay, y después el texto. */
 function LineText({ routeMarks, className, children }: { routeMarks?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <span data-line-text className={cn('flex min-w-0 items-center gap-1.5', className)}>
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {routeMarks && <RouteMarks>{routeMarks}</RouteMarks>}
       {children}
     </span>

@@ -2196,11 +2196,15 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
   });
 });
 
-step('D5b barra y buscador: el símbolo de acceso universal en los recorridos que lo tienen de forma recurrente y en el encabezado de su línea', () =>
+step('D5b barra y buscador: el símbolo de acceso universal al lado de la insignia de los recorridos que lo tienen de forma recurrente, del Biotrén y del encabezado de su línea', () =>
   withSession({ url: '/', viewport: { width: 1440, height: 900 }, fleet: 'fixtures' }, async ({ page }) => {
     const sidebar = page.getByRole('complementary', { name: UI.sidebar });
     // La 201, interurbano de un recorrido: en su fila.
     await visible(sidebar.getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }).first(), '201 universal access mark');
+    // El Biotrén: sus dos líneas, por el medio (todos sus trenes lo tienen), sin la cuenta del GPS.
+    const trainMarks = sidebar.locator('section[aria-label="Biotrén"]').getByRole('img', { name: 'Con acceso universal: todos los trenes del Biotrén' });
+    await visible(trainMarks.first(), 'Biotrén universal access mark');
+    if ((await trainMarks.count()) !== 2) fail(`Expected the universal access mark on L1 and L2, found ${await trainMarks.count()}.`);
     // La 22: el encabezado de la línea dice cuántos de sus recorridos; abierta, solo la 22X/E lo lleva.
     const line22 = sidebar.locator('button[aria-expanded]').filter({ hasText: /Línea\s*22(?!\d)/ });
     await visible(line22.getByRole('img', { name: 'Con micros de acceso universal en 1 de sus 5 recorridos' }), 'line 22 universal access mark');
@@ -2211,15 +2215,15 @@ step('D5b barra y buscador: el símbolo de acceso universal en los recorridos qu
     // Una micro con acceso universal un solo día (22JO) no basta.
     await visible(row('22JO'), '22JO row');
     if (await row('22JO').locator('[data-access-symbol]').count()) fail('22JO shows the universal access mark for one day.');
-    // Al lado de la insignia, no del texto; el destino de la 22J/O empieza a la misma altura que el de la 22X/E.
-    const [badgeBox, markBox, textXE, textJO] = await Promise.all([
+    // Al lado de la insignia, no del texto; la 22J/O, sin él, no guarda su espacio: su texto empieza junto a su insignia.
+    const [badgeXE, markBox, badgeJO, textJO] = await Promise.all([
       row('22XE').locator('[data-livery]').first().boundingBox(),
       row('22XE').locator('[data-route-mark]').first().boundingBox(),
-      row('22XE').locator('[data-line-text] > [data-route-mark] + *').first().boundingBox(),
-      row('22JO').locator('[data-line-text] > *').first().boundingBox(),
+      row('22JO').locator('[data-livery]').first().boundingBox(),
+      row('22JO').locator('[data-livery] + span').first().boundingBox(),
     ]);
-    if (!badgeBox || !markBox || markBox.x - (badgeBox.x + badgeBox.width) > 12) fail('22XE universal access mark is not next to its badge.');
-    if (!textXE || !textJO || Math.abs(textXE.x - textJO.x) > 1) fail(`22XE and 22JO text start apart: ${textXE?.x} and ${textJO?.x}.`);
+    if (!badgeXE || !markBox || markBox.x - (badgeXE.x + badgeXE.width) > 12) fail('22XE universal access mark is not next to its badge.');
+    if (!badgeJO || !textJO || textJO.x - (badgeJO.x + badgeJO.width) > 12) fail(`22JO text leaves a gap after its badge: ${textJO && badgeJO ? textJO.x - badgeJO.x - badgeJO.width : '?'} px.`);
     // Sin la marca, la fila no cambia: ninguna fila sin la regla lleva el símbolo.
     const marks = await sidebar.locator('[data-access-symbol]').count();
     if (marks < 3) fail(`Expected the universal access mark in the sidebar, found ${marks}.`);

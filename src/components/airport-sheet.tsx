@@ -10,6 +10,7 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LineRow } from '@/components/line-row';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { RouteAccessSymbol, useRouteAccessLabelOf } from '@/components/route-access-mark';
 import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
 import { StopRow } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -40,6 +41,7 @@ export function AirportSheet({
   onPlanTo,
 }: Omit<PoiDetailSheetProps, 'placeId'>) {
   const routesVersion = useRoutesVersion();
+  const accessOf = useRouteAccessLabelOf();
   const lines = useMemo(() => {
     void routesVersion;
     const services = indexLiveServices(ROUTES);
@@ -52,6 +54,7 @@ export function AirportSheet({
         destination: match?.direction.destination,
         name: match?.direction.destination ? undefined : `Sentido ${DIRECTION_LABEL[direction]}`,
         routeId: match?.route.id,
+        route: match?.route,
         livery: match ? routeLiveryName(match.route) : undefined,
       };
     });
@@ -100,17 +103,21 @@ export function AirportSheet({
           Micros que pasan
         </SectionLabel>
         <List lines className="-mt-1">
-          {lines.map(({ service, code, color, destination, name, routeId, livery }) => (
-            <LineRow
-              key={service}
-              code={code}
-              color={color}
-              destination={destination}
-              name={name}
-              livery={livery}
-              onClick={routeId ? () => onSelectRoute(routeId) : undefined}
-            />
-          ))}
+          {lines.map(({ service, code, color, destination, name, routeId, route, livery }) => {
+            const accessLabel = accessOf(route);
+            return (
+              <LineRow
+                key={service}
+                code={code}
+                color={color}
+                destination={destination}
+                name={name}
+                livery={livery}
+                routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} />}
+                  onClick={routeId ? () => onSelectRoute(routeId) : undefined}
+              />
+            );
+          })}
         </List>
       </section>
     </FloatingInfoPanel>
