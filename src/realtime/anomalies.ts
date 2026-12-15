@@ -16,7 +16,8 @@
 // El Worker la guarda 60 s. Se pide al abrir el visor (la lee el chip de
 // avisos del mapa) y de nuevo pasados ANOMALIES_IDLE_REFRESH_MS con la
 // pestaña a la vista; con la ficha de avisos, la de una línea o un paradero, o
-// la capa de velocidad prendidas, pasados ANOMALIES_REFRESH_MS. Todos los que
+// la capa de velocidad prendidas, o mientras haya algo que decir (un taco, una
+// línea que no pasa, la fuente sin GPS), pasados ANOMALIES_REFRESH_MS. Todos los que
 // la leen comparten una sola copia y una sola consulta. Si falla, no hay nada
 // que decir: nunca se inventa un taco ni una línea que no pasa.
 
@@ -188,7 +189,18 @@ const wanted = new Map<number, number>();
 let timer: number | undefined;
 
 function refreshMs(): number {
-  return Math.min(...wanted.keys());
+  return anomaliesRefreshMs(Math.min(...wanted.keys()), anomalies);
+}
+
+/**
+ * Cada cuánto releerla: lo que pide el más apurado y, mientras la última
+ * evaluación dice algo que el visor muestra (un taco, una línea que no pasa o
+ * la fuente sin GPS), cada vez que evalúa el recolector, para saber antes si
+ * crece o termina.
+ */
+export function anomaliesRefreshMs(wanted: number, last: Anomalies | null): number {
+  const speaking = last != null && (last.outage || last.tacos.length > 0 || last.lines.some((l) => l.kind === 'no-pasa' && !l.universal));
+  return speaking ? Math.min(wanted, ANOMALIES_REFRESH_MS) : wanted;
 }
 
 function refreshIfOld(): void {
