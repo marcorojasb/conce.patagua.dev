@@ -1781,7 +1781,7 @@ step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos
     // La red es la copia de Transapp; la frecuencia, el programa de 2025 de la DTPR, con su fecha a la vista.
     const about = sheet.locator('[data-about-data]');
     await visible(
-      about.locator('> summary').filter({ hasText: /GTFS de Transapp del .*frecuencia: programa DTPR del \d{1,2} [a-z]{3} \d{4}/ }),
+      about.locator('> summary').filter({ hasText: /GTFS Transapp .*frecuencia: programa DTPR \d{1,2} [a-z]{3} \d{4}/ }),
       'both sources, with the program date, in the summary',
     );
     // Cerrado, la frase del programa no está a la vista; al abrirlo, una vez.
@@ -1864,7 +1864,7 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     const info = await sheet.innerText();
     if (/programada|cada 5 min/.test(info)) fail(`30QE Info shows the program with a measurement: ${info}`);
     const about = sheet.locator('[data-about-data]');
-    await visible(about.locator('> summary').filter({ hasText: /frecuencia: GPS de 3 días hábiles, al \d{1,2} [a-z]{3} \d{4}/ }), 'the measurement as a source');
+    await visible(about.locator('> summary').filter({ hasText: /frecuencia: GPS al \d{1,2} [a-z]{3} \d{4}/ }), 'the measurement as a source');
     if ((await about.locator('> summary').innerText()).match(/frecuencia:/g)?.length !== 1) fail('«frecuencia:» named twice in the sources.');
     await about.locator('> summary').click();
     await visible(about.locator('[data-row="frecuencia"]').filter({ hasText: /GPS · 3 días hábiles · \d{1,2} [a-z]{3} \d{4}\s*donde no midió: programa DTPR/ }), 'the measured frequency row, with the program where it did not measure');
