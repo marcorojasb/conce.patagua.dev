@@ -6,7 +6,8 @@
 // de desvíos del recolector del 9 al 14 de diciembre de 2026, repasadas con
 // la regla del visor (src/lib/ferias.ts).
 
-import { FERIAS, FERIAS_SOURCE, type Feria } from '@/data/ferias.generated';
+import { DetourStrip, FeriaChip, TenthsMeter } from '@/components/detour-parts';
+import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import {
   FERIA_AFTER_MIN,
   FERIA_BEFORE_MIN,
@@ -17,51 +18,257 @@ import {
   feriaHours,
   feriaName,
   feriaPlace,
+  feriaStreets,
 } from '@/lib/ferias';
+import { cn } from '@/lib/utils';
 import { ArticleSummary, DataTable, FactStrip, PendingBanner, Section, SourceLink, Sources } from './_components';
 
 const LINK = 'underline underline-offset-2';
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 /** Las de cada semana por día (una de varios días va en cada uno); las del mes, aparte. */
 const BY_DAY = WEEKDAYS.map((label, day) => ({
   label,
   ferias: FERIAS.filter((f) => f.monthWeek == null && f.days.includes(day)),
 }));
-const MONTHLY = FERIAS.filter((f) => f.monthWeek != null || f.days.length === 0);
 const COMMUNES = new Set(FERIAS.map((f) => f.commune)).size;
 const ON_STREET = FERIAS.filter((f) => f.onStreet).length;
 const PLACED = FERIAS.filter((f) => f.path).length;
 const BUSIEST = [...BY_DAY].sort((a, b) => b.ferias.length - a.ferias.length)[0];
+/** Por comuna, en orden alfabético, y en cada una por nombre. */
+const BY_COMMUNE = [...new Set(FERIAS.map((f) => f.commune))]
+  .sort((a, b) => a.localeCompare(b, 'es'))
+  .map((commune) => ({
+    commune,
+    ferias: FERIAS.filter((f) => f.commune === commune).sort((a, b) => feriaName(a).localeCompare(feriaName(b), 'es')),
+  }));
 
 const hours = (minutes: number) => `${minutes / 60} h`;
+const FERIA_BY_ID = new Map(FERIAS.map((f) => [f.id, f]));
 
 /**
  * Lo que vio el GPS del 9 al 14 de diciembre de 2026: los tramos de desvío
  * junto a una feria de ese día, juntos por feria y día. Servicios: los
- * distintos (línea, letra y sentido) que se desviaron; horas: desde que el
- * GPS vio el primero hasta que volvieron a pasar.
+ * distintos (línea, letra y sentido) que se desviaron; de `from` a `to`:
+ * desde que el GPS vio el primero hasta que volvieron a pasar. La feria (su
+ * nombre, calles y horario) sale de la lista de ODEPA por su id.
  */
-const SEEN: ReadonlyArray<{ day: string; feria: string; commune: string; street: string; services: number; hours: string }> = [
-  { day: 'Jueves 10', feria: 'Chillancito', commune: 'Concepción', street: 'Santa María', services: 1, hours: '07:03–18:01' },
-  { day: 'Viernes 11', feria: 'Feria Libre Hualpén 2', commune: 'Hualpén', street: 'Reconquista', services: 10, hours: '06:38–16:46' },
-  { day: 'Sábado 12', feria: 'Villa CAP', commune: 'Concepción', street: 'Quinchamalí', services: 1, hours: '07:04–17:02' },
-  { day: 'Sábado 12', feria: 'Feria Arenal', commune: 'Talcahuano', street: 'Malaquias Concha', services: 10, hours: '07:49–11:16' },
-  { day: 'Sábado 12', feria: 'Feria Libre Michaihue', commune: 'San Pedro de la Paz', street: 'Nueva Uno', services: 1, hours: '10:38–12:19' },
-  { day: 'Domingo 13', feria: 'Feria San Pedro de la Costa', commune: 'San Pedro de la Paz', street: 'Av. Central', services: 6, hours: '06:48–19:36' },
-  { day: 'Domingo 13', feria: 'Feria Libre Hualpén 3', commune: 'Hualpén', street: 'Reconquista, Grecia y Suecia', services: 20, hours: '06:49–19:32' },
-  { day: 'Domingo 13', feria: 'Leonera', commune: 'Chiguayante', street: 'Los Andes y Escocia', services: 5, hours: '08:43–16:45' },
+const SEEN: ReadonlyArray<{ day: string; feria: number; services: number; from: string; to: string }> = [
+  { day: 'Jueves 10', feria: 936, services: 1, from: '07:03', to: '18:01' },
+  { day: 'Viernes 11', feria: 984, services: 10, from: '06:38', to: '16:46' },
+  { day: 'Sábado 12', feria: 939, services: 1, from: '07:04', to: '17:02' },
+  { day: 'Sábado 12', feria: 973, services: 10, from: '07:49', to: '11:16' },
+  { day: 'Sábado 12', feria: 959, services: 1, from: '10:38', to: '12:19' },
+  { day: 'Domingo 13', feria: 961, services: 6, from: '06:48', to: '19:36' },
+  { day: 'Domingo 13', feria: 985, services: 20, from: '06:49', to: '19:32' },
+  { day: 'Domingo 13', feria: 948, services: 5, from: '08:43', to: '16:45' },
 ];
+const SEEN_ROWS = SEEN.flatMap((row) => {
+  const feria = FERIA_BY_ID.get(row.feria);
+  return feria ? [{ ...row, feria }] : [];
+});
 
-function FeriaRows({ ferias }: { ferias: readonly Feria[] }) {
-  return ferias.map((f) => (
-    <tr key={f.id}>
-      <td className="px-3 py-2 font-medium">{feriaName(f)}</td>
-      <td className="px-3 py-2">{f.commune}</td>
-      <td className="px-3 py-2">{feriaPlace(f)}</td>
-      <td className="whitespace-nowrap px-3 py-2">{feriaHours(f) || 'Sin horario'}</td>
-    </tr>
-  ));
+/** La línea de tiempo va de las 06:00 a las 21:00. */
+const AXIS_FROM = 6 * 60;
+const AXIS_TO = 21 * 60;
+const AXIS_TICKS = [6, 9, 12, 15, 18, 21];
+const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+const axisPct = (minutes: number) => `${((Math.min(AXIS_TO, Math.max(AXIS_FROM, minutes)) - AXIS_FROM) / (AXIS_TO - AXIS_FROM)) * 100}%`;
+const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/**
+ * Cada feria que desvió micros: su horario, una banda verde (el verde con
+ * que el mapa dibuja la feria, con borde para que se lea sobre el fondo), y
+ * el desvío que vio el GPS, una barra ámbar (el color de los desvíos en el
+ * mapa) encima. Se ve que el desvío empieza antes de abrir y termina después
+ * de cerrar. La tabla con las mismas cifras va plegada debajo.
+ */
+function DetourTimeline() {
+  return (
+    <figure className="space-y-3" data-feria-timeline={SEEN_ROWS.length}>
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground" aria-hidden>
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-3.5 w-6 rounded-[4px] border border-feria bg-feria/20" />
+          Horario de la feria
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-2 w-6 rounded-full bg-stale" />
+          Desvío que vio el GPS
+        </span>
+      </div>
+      <ul className="space-y-2.5">
+        {SEEN_ROWS.map(({ day, feria, services, from, to }) => {
+          const opens = feria.opens ?? 0;
+          const closes = feria.closes ?? 24 * 60;
+          const start = minutesOf(from);
+          const end = minutesOf(to);
+          return (
+            <li key={`${day}-${feria.id}`} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[15rem_1fr]">
+              <span className="sr-only">
+                {day}, {feriaName(feria)}: abre de {clockOf(opens)} a {clockOf(closes)}; el GPS vio el desvío de {from} a {to}, en {services}{' '}
+                {services === 1 ? 'servicio' : 'servicios'}.
+              </span>
+              <span aria-hidden className="text-[13px] leading-snug">
+                {/* La calle va en la tabla: en el renglón partía la fila y dejaba el «·» colgando. */}
+                <span className="block font-medium">{feriaName(feria)}</span>
+                <span className="block text-muted-foreground">
+                  <span className="text-foreground">{day}</span> · {services} {services === 1 ? 'servicio' : 'servicios'}
+                </span>
+              </span>
+              <span aria-hidden className="relative block h-7">
+                {AXIS_TICKS.map((h) => (
+                  <span key={h} className="absolute inset-y-0 w-px bg-border" style={{ left: axisPct(h * 60) }} />
+                ))}
+                <span
+                  className="absolute inset-y-0.5 rounded-[4px] border border-feria bg-feria/20"
+                  style={{ left: axisPct(opens), width: `calc(${axisPct(closes)} - ${axisPct(opens)})` }}
+                  title={`${feriaName(feria)} · ${feriaStreets(feria)} · ${clockOf(opens)}–${clockOf(closes)}`}
+                />
+                <span
+                  className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-stale ring-2 ring-background"
+                  style={{ left: axisPct(start), width: `calc(${axisPct(end)} - ${axisPct(start)})` }}
+                  title={`Desvío: ${from}–${to}`}
+                />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <div aria-hidden className="grid gap-x-4 sm:grid-cols-[15rem_1fr]">
+        <span className="max-sm:hidden" />
+        <span className="relative block h-4 text-[12px] tabular-nums text-muted-foreground">
+          {AXIS_TICKS.map((h, i) => (
+            // La primera y la última hora, hacia adentro: centradas en su raya se salen del ancho en un teléfono.
+            <span
+              key={h}
+              className={cn('absolute', i === 0 ? '' : i === AXIS_TICKS.length - 1 ? '-translate-x-full' : '-translate-x-1/2')}
+              style={{ left: axisPct(h * 60) }}
+            >
+              {String(h).padStart(2, '0')}:00
+            </span>
+          ))}
+        </span>
+      </div>
+      <details className="text-[13px]">
+        <summary className="cursor-pointer text-muted-foreground underline underline-offset-2">Las mismas cifras en una tabla</summary>
+        <div className="pt-2">
+          <DataTable columns={['Día', 'Feria', 'Calle', 'Horario', { label: 'Servicios', numeric: true }, 'Desvío']}>
+            {SEEN_ROWS.map(({ day, feria, services, from, to }) => (
+              <tr key={`${day}-${feria.id}`}>
+                <td className="whitespace-nowrap px-3 py-2">{day}</td>
+                <td className="px-3 py-2">
+                  <span className="font-medium">{feriaName(feria)}</span>
+                  <span className="text-muted-foreground"> · {feria.commune}</span>
+                </td>
+                <td className="px-3 py-2">{feriaStreets(feria)}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">{feriaHours(feria)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{services}</td>
+                <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                  {from}–{to}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        </div>
+      </details>
+    </figure>
+  );
+}
+
+/** El día de una feria en la semana: un punto verde si se pone; hueco si es solo una semana del mes. */
+function DayDot({ on, monthly }: { on: boolean; monthly: boolean }) {
+  if (!on) return <span aria-hidden className="inline-block size-1.5 rounded-full bg-border" />;
+  return <span aria-hidden className={cn('inline-block size-2.5 rounded-full', monthly ? 'border-2 border-feria' : 'bg-feria')} />;
+}
+
+/**
+ * Todas las ferias en una tabla, por comuna, con la semana en puntos: se ve
+ * de un vistazo qué días se ponen, qué día hay más y cuáles se ponen varios
+ * días. Arriba de cada día, cuántas se ponen.
+ */
+function FeriasWeek() {
+  const counts = WEEKDAYS.map((_, day) => FERIAS.filter((f) => f.days.includes(day)).length);
+  return (
+    <div className="overflow-x-auto rounded-md border" data-ferias-week={FERIAS.length}>
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="border-b bg-muted/40 text-[12px] text-muted-foreground">
+            <th className="px-3 py-2 text-left font-medium">Feria</th>
+            {DAY_LETTERS.map((letter, day) => (
+              <th key={day} className="w-7 px-0 py-2 text-center font-medium">
+                <abbr title={WEEKDAYS[day]} className="no-underline">
+                  {letter}
+                </abbr>
+                <span className="block font-normal tabular-nums">{counts[day]}</span>
+              </th>
+            ))}
+            <th className="px-3 py-2 text-left font-medium max-sm:hidden">Horario</th>
+          </tr>
+        </thead>
+        {BY_COMMUNE.map(({ commune, ferias }) => (
+          <tbody key={commune} className="divide-y border-b last:border-b-0">
+            <tr className="bg-muted/20">
+              <th colSpan={9} scope="colgroup" className="px-3 py-1.5 text-left text-[12px] font-semibold">
+                {commune} <span className="font-normal text-muted-foreground">· {ferias.length}</span>
+              </th>
+            </tr>
+            {ferias.map((f) => {
+              const monthly = f.monthWeek != null || f.days.length === 0;
+              return (
+                <tr key={f.id}>
+                  <td className="px-3 py-2 align-top">
+                    <span className="font-medium">{feriaName(f)}</span>
+                    <span className="block text-[12px] text-muted-foreground">
+                      {feriaPlace(f)}
+                      {monthly && ` · ${feriaDays(f)}`}
+                      <span className="sm:hidden"> · {feriaHours(f) || 'sin horario'}</span>
+                    </span>
+                    <span className="sr-only">
+                      {feriaDays(f)}, {feriaHours(f) || 'sin horario'}
+                    </span>
+                  </td>
+                  {WEEKDAYS.map((_, day) => (
+                    <td key={day} className="px-0 py-2 text-center align-top">
+                      <DayDot on={f.days.includes(day)} monthly={monthly} />
+                    </td>
+                  ))}
+                  <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums max-sm:hidden">{feriaHours(f) || 'Sin horario'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Cómo se ve en la ficha: la etiqueta de la feria y el tramo dibujado, con
+ * las mismas piezas del visor (src/components/detour-parts.tsx) y el desvío
+ * del domingo 13 en La Reconquista.
+ */
+function FeriaExample() {
+  const feria = FERIA_BY_ID.get(985);
+  if (!feria) return null;
+  return (
+    <figure className="space-y-2 rounded-md border bg-muted/20 p-3" data-feria-example>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
+        <span className="font-semibold">Pasan menos micros por estos 12 paraderos</span>
+        <span className="text-muted-foreground">desde las 06:35</span>
+      </p>
+      <FeriaChip feria={feria} />
+      <DetourStrip from="Grecia esq. Atenas Sur" to="Grecia esq. Atenas Norte" skipped={Array.from({ length: 12 }, () => '')} countOnly partial plural />
+      <p className="flex items-start gap-2 text-[12px]">
+        <TenthsMeter leaving={9} />
+        <span>9 de cada 10 micros se desvían.</span>
+      </p>
+      <figcaption className="text-[12px] text-muted-foreground">
+        La ficha de avisos el domingo 13 de diciembre de 2026, en La Reconquista.
+      </figcaption>
+    </figure>
+  );
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
@@ -96,8 +303,8 @@ export default function FeriasLibres() {
             día, desde unas tres horas antes de abrir hasta casi cuatro horas después de cerrar.
           </>,
           <>
-            En el visor, un desvío junto a una feria de hoy dice «Hoy hay feria libre en…», no cuenta como desvío nuevo y se dibuja
-            con la feria. La{' '}
+            En el visor, un desvío junto a una feria de hoy lleva la etiqueta de la feria, con su calle y su horario, no cuenta como
+            desvío nuevo y se dibuja con la feria. La{' '}
             <a href="/?ferias=1" className={LINK}>
               capa Ferias libres
             </a>{' '}
@@ -122,26 +329,10 @@ export default function FeriasLibres() {
       <Section title="Lo que vio el GPS">
         <p>
           Del 9 al 14 de diciembre de 2026 el recolector del visor encontró 37 tramos de desvío en toda la red. Dieciséis estaban
-          junto a una feria libre de ese día; agrupados por feria:
+          junto a una feria libre de ese día. Por feria, su horario y el desvío que vio el GPS, contando cada línea y sentido que
+          se desvió como un servicio:
         </p>
-        <DataTable columns={['Día', 'Feria', 'Calle', { label: 'Servicios', numeric: true }, 'Horas']}>
-          {SEEN.map((row) => (
-            <tr key={`${row.day}-${row.feria}`}>
-              <td className="whitespace-nowrap px-3 py-2">{row.day}</td>
-              <td className="px-3 py-2">
-                <span className="font-medium">{row.feria}</span>
-                <span className="text-muted-foreground"> · {row.commune}</span>
-              </td>
-              <td className="px-3 py-2">{row.street}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{row.services}</td>
-              <td className="whitespace-nowrap px-3 py-2 tabular-nums">{row.hours}</td>
-            </tr>
-          ))}
-        </DataTable>
-        <p className="text-[13px] text-muted-foreground">
-          Servicios: los que se desviaron, contando cada sentido. Horas: desde que el GPS vio el primer desvío hasta que las micros
-          volvieron a pasar.
-        </p>
+        <DetourTimeline />
         <p>
           Los domingos son los días más marcados: tres ferias juntas desviaron micros de 31 servicios. Las ferias en la calle de
           Talcahuano, Coronel, Penco y Tomé no se notan en esa semana, ya sea porque ninguna micro pasa por su calle o porque las
@@ -156,13 +347,16 @@ export default function FeriasLibres() {
       <Section title="Cómo lo muestra el visor">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            En la ficha de avisos y en la de cada línea o paradero, un desvío junto a una feria de hoy dice, por ejemplo, «Hoy hay
-            feria libre en Reconquista, Grecia y Suecia, 09:30–16:30». No suma al número de avisos del mapa ni sale en las redes
-            como desvío nuevo.
+            En la ficha de avisos y en la de cada línea o paradero, un desvío junto a una feria de hoy lleva la etiqueta de la feria,
+            con sus calles y su horario. No suma al número de avisos del mapa ni sale en las redes como desvío nuevo.
+          </li>
+          <li>
+            En la ficha, el tramo del desvío va dibujado como en el mapa: en ámbar los paraderos donde las micros dejan y retoman el
+            recorrido y, entre ellos, en gris, por donde no pasan.
           </li>
           <li>Al ver ese desvío en el mapa, la feria va dibujada en verde: el tramo de calle que ocupa o, si no se sabe, su punto.</li>
           <li>
-            Un taco fuera de lo común junto a una feria de hoy también la nombra. Para los tacos cuentan además las ferias en
+            Un taco fuera de lo común junto a una feria de hoy también lleva su etiqueta. Para los tacos cuentan además las ferias en
             estacionamientos y plazas.
           </li>
           <li>
@@ -174,6 +368,7 @@ export default function FeriasLibres() {
             tocar una dice cuándo se pone y dónde.
           </li>
         </ul>
+        <FeriaExample />
       </Section>
 
       <Section title="Cómo se decide que un desvío es por una feria">
@@ -202,37 +397,16 @@ export default function FeriasLibres() {
         </p>
       </Section>
 
-      <Section title="Ferias por día">
+      <Section title="Ferias de la semana">
         <p>
-          Según ODEPA. Una feria de varios días aparece en cada uno. En el mapa, con la{' '}
+          Según ODEPA, por comuna. Cada punto es un día en que se pone la feria; arriba, cuántas hay ese día. Un punto hueco es una
+          feria de una sola semana del mes. En el mapa, con la{' '}
           <a href="/?ferias=1" className={LINK}>
             capa Ferias libres
           </a>
           .
         </p>
-        {BY_DAY.filter((d) => d.ferias.length > 0).map((d) => (
-          <div key={d.label} className="space-y-2">
-            <h3 className="pt-2 text-[15px] font-semibold tracking-tight">
-              {d.label} <span className="font-normal text-muted-foreground">· {d.ferias.length}</span>
-            </h3>
-            <DataTable columns={['Feria', 'Comuna', 'Dónde', 'Horario']}>
-              <FeriaRows ferias={d.ferias} />
-            </DataTable>
-          </div>
-        ))}
-        {MONTHLY.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="pt-2 text-[15px] font-semibold tracking-tight">Una vez al mes</h3>
-            <ul className="ml-5 list-disc space-y-1">
-              {MONTHLY.map((f) => (
-                <li key={f.id}>
-                  <span className="font-medium">{feriaName(f)}</span> ({f.commune}): {feriaDays(f).toLowerCase()}
-                  {feriaHours(f) ? `, ${feriaHours(f)}` : ''}, en {feriaPlace(f)}.
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <FeriasWeek />
       </Section>
 
       <Section title="Lo que todavía no sabe">

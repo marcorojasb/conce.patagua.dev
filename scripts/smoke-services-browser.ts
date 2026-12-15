@@ -52,7 +52,7 @@ register(
 );
 const { displayRouteColor } = await import('../src/lib/route-colors.ts');
 const { FUTURE_PROJECT_COLOR, SCHOOL_COLOR } = await import('../src/lib/map-theme.ts');
-const { feriaDay, feriaTodayText } = await import('../src/lib/ferias.ts');
+const { feriaDay, feriaHours, feriaStreets } = await import('../src/lib/ferias.ts');
 
 const ROUTE_30QE = byRef('30QE');
 /** El visor abre sin líneas: estas (Biotrén e interurbanos) son las con que abría antes, para los pasos que necesitan micros de «mis líneas». */
@@ -247,6 +247,19 @@ async function detourMap(page: Page): Promise<DetourMap> {
       ferias: count(pane?.dataset.detourFerias),
     };
   }, DATA.detourMap);
+}
+
+/**
+ * Que el tramo dibujado de un desvío (DetourStrip, detour-parts.tsx) diga lo
+ * esperado como lo oye un lector de pantalla: sus filas en orden, separadas
+ * por « / ». Espera a que se vea.
+ */
+async function stripSays(strip: Locator, pattern: RegExp, label: string): Promise<void> {
+  await visible(strip, `drawn detour of ${label}`);
+  const spoken = await strip
+    .first()
+    .evaluate((ol) => [...ol.querySelectorAll('li')].map((li) => li.querySelector('.sr-only')?.textContent?.trim() ?? '').join(' / '));
+  if (!pattern.test(spoken)) fail(`The drawn detour of ${label} says «${spoken}», expected ${pattern}.`);
 }
 
 /** Cuántos tacos fuera de lo común dibuja el mapa (anomaly-layer.tsx). */
@@ -1786,14 +1799,14 @@ step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos
 );
 
 // En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea,
-// y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
+// y la flota de la UN80 cuenta sus recorridos en vez de nombrarlos.
 step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
   withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
-    for (const code of ['30QE', '80H', '63FH', '401', '201', 'L2']) {
+    for (const code of ['30QE', '80KH', '63FH', '401', '201', 'L2']) {
       if (code !== '30QE') await goto(page, `/?route=${code}`);
       await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
-      if (code === '80H') {
-        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
+      if (code === '80KH') {
+        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 3 recorridos y la 80BV/, '80KH fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
       // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.
@@ -1961,7 +1974,12 @@ step('D12 Recorrido con los minutos del GPS desde el origen', async () => {
     await goto(page, '/?route=30QE&tab=recorrido');
     const summary = surface(page).locator('[data-stops-direction="30Q"] > summary');
     await visible(summary, '30Q direction summary');
-    if (!new RegExp(`· ${minutes[minutes.length - 1]} min$`).test((await summary.innerText()).trim())) fail(`The 30Q summary should end with its total: ${await summary.innerText()}`);
+    // El total llega con los tiempos de viaje, un momento después del resumen: se espera, no se lee de una vez.
+    const total = new RegExp(`· ${minutes[minutes.length - 1]} min$`);
+    await summary
+      .filter({ hasText: total })
+      .waitFor({ timeout: 10_000 })
+      .catch(async () => fail(`The 30Q summary should end with its total (${minutes[minutes.length - 1]} min): ${await summary.innerText()}`));
   });
   await withSession({ url: '/?route=30QE&tab=recorrido&dir=0', clock: MEASURED_CLOCK }, async ({ page }) => {
     await visible(surface(page).getByText('Paraderos hacia Higueras'), '30Q stops without minutes');
@@ -2215,7 +2233,12 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
     const active = await gps.locator('[data-gps-detour="active"]').count();
     const ended = await gps.locator('[data-gps-detour="ended"]').count();
     if (active !== 4 || ended !== 1) fail(`Expected 4 GPS detours going on and 1 ended, found ${active} and ${ended}.`);
-    await surfaceWith(page, /41 líneas dejan su recorrido en 4 lugares\.\s*Uno se repite otros días a esta hora\./, 'GPS detours summary');
+    // El resumen cuenta en etiquetas: uno se repite otros días a esta hora y 3 son nuevos.
+    await surfaceWith(page, /41 líneas dejan su recorrido en 4 lugares\.\s*1 se repite\s+3 nuevos/, 'GPS detours summary');
+    const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')).join(' '));
+    if (causes !== 'repite nuevo') fail(`Expected the summary labels «repite nuevo», found «${causes}».`);
+    // Cada nuevo dice, en su etiqueta, que puede no haber aviso oficial.
+    if ((await gps.locator('[data-gps-new]').count()) !== 3) fail(`Expected 3 sections that may have no official notice, found ${await gps.locator('[data-gps-new]').count()}.`);
     // El de Víctor Lamas se repite otros días a la misma hora: lo dice su bloque, el último de los que siguen, y ningún otro.
     const repeats = gps.locator('[data-gps-repeats]');
     if ((await repeats.count()) !== 1) fail(`Expected one GPS detour that repeats, found ${await repeats.count()}.`);
@@ -2225,15 +2248,18 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
         .nth(3)
         .filter({ hasText: 'Serrano esq. Chacabuco' })
         .locator('[data-gps-repeats]')
-        .filter({ hasText: 'Se repite: ayer, a la misma hora, las micros tampoco pasaban por ahí.' }),
+        .filter({ hasText: 'Se repite · ayer' }),
       'Víctor Lamas section, after the new ones, says it repeats',
     );
-    await surfaceWith(
-      page,
-      /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+Dejan el recorrido después de Lientur esq\. Freire y lo retoman en O.Higgins esq\. Orompello\./,
-      'Lientur section with where the micros leave and rejoin their route',
+    // Cada tramo, dibujado: dónde dejan y retoman el recorrido y, entre medio, cuántos paraderos (la lista va debajo).
+    await surfaceWith(page, /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d/, 'Lientur section');
+    await stripSays(
+      gps.locator('[data-gps-detour="active"]').filter({ hasText: 'Lientur esq. Freire' }).locator(DATA.detourStrip),
+      /^Dejan el recorrido después de Lientur esq\. Freire \/ No pasan por 6 paraderos \/ Lo retoman en O.Higgins esq\. Orompello$/,
+      'the Lientur section',
     );
     await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+a las \d\d:\d\d/, 'section that ended');
+    if ((await gps.locator(`[data-gps-detour="ended"] ${DATA.detourStrip}`).count()) > 0) fail('A section that ended still draws its detour.');
     // En el mapa van los que siguen (el que terminó, no), y el de Lientur con la calle por donde van.
     await waitForDetourMap(page, (map) => map.drawings >= 3 && map.streets === 1, 'GPS detours on the map with the notices sheet');
     // «Ver en el mapa» acerca el mapa al tramo y lo deja a la vista, fuera de la ficha.
@@ -2244,21 +2270,33 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
     if (seenAfter < Math.max(1_000, seenBefore)) fail(`After «Ver en el mapa» the detour shows ${seenAfter} sampled pixels outside the sheet (before: ${seenBefore}).`);
     // La ficha del paradero: el desvío que sigue, con sus puntas; donde terminó, a qué hora volvieron a pasar.
     await goto(page, '/?stop=gtfs-stop-37496');
-    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Lientur esq\. Freire/, 'stop with a GPS detour');
+    await surfaceWith(page, /No pasan por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a GPS detour');
+    // Este paradero va con su nombre; los otros 5, contados.
+    await stripSays(
+      page.locator(`[data-stop-detour] ${DATA.detourStrip}`),
+      /^Dejan el recorrido después de Lientur esq\. Freire \/ No pasan por un paradero \/ No pasan por O.Higgins esq\. Galvarino, aquí \/ No pasan por 4 paraderos \/ Lo retoman en O.Higgins esq\. Orompello$/,
+      'the stop sheet',
+    );
     // Hay desvíos nuevos: el chip del mapa los cuenta.
     await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with new GPS detours');
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops > 0, 'the stop sheet draws its detour');
     await goto(page, '/?stop=gtfs-stop-49137');
-    await surfaceWith(page, /Volvieron a pasar por aquí a las \d\d:\d\d\./, 'stop where the micros came back');
+    await surfaceWith(page, /Volvieron a pasar por aquí\s+a las \d\d:\d\d/, 'stop where the micros came back');
     const afterEnd = await detourMap(page);
     if (afterEnd.drawings !== 0) fail(`A detour that ended is still drawn on the map: ${JSON.stringify(afterEnd)}.`);
     // La ficha de la línea: solo su desvío, con la calle por donde va y sus 3 paraderos saltados.
     await goto(page, '/?route=14ZU');
-    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido después de Lientur esq\. Freire y lo retoma en O.Higgins esq\. Orompello/, '14ZU with its GPS detour');
+    await surfaceWith(page, /14U a [^:]+: no pasa por 3 paraderos\s+desde [^\n]*\d\d:\d\d/, '14ZU with its GPS detour');
+    // Con 3 paraderos saltados, el dibujo los nombra.
+    await stripSays(
+      page.locator(`[data-route-detour] ${DATA.detourStrip}`),
+      /^Deja el recorrido después de Lientur esq\. Freire \/ No pasa por [^/]+ \/ No pasa por [^/]+ \/ No pasa por [^/]+ \/ Lo retoma en O.Higgins esq\. Orompello$/,
+      'the 14ZU sheet',
+    );
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.streets === 1 && map.stops === 3, 'the 14ZU sheet draws its detour');
     // Con el otro sentido en el mapa no se dibuja; «Ver en el mapa» pasa al sentido desviado y lo encuadra.
     await goto(page, '/?route=14ZU&dir=0');
-    await surfaceWith(page, /14U a [^:]+: el GPS ve que deja el recorrido/, '14ZU sheet showing the other direction');
+    await surfaceWith(page, /14U a [^:]+: no pasa por 3 paraderos/, '14ZU sheet showing the other direction');
     const otherDirection = await detourMap(page);
     if (otherDirection.drawings !== 0) fail(`The 14Z direction draws the 14U detour: ${JSON.stringify(otherDirection)}.`);
     const turn = await showDetourOnMap(page, page.locator('[data-route-detour]').locator(DATA.detourShow).first());
@@ -2315,21 +2353,20 @@ step('D7 ficha de recorrido: «Ninguna micro con GPS ahora» solo si la app lo d
 
 step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas lo dicen, se dibuja y el chip no lo cuenta como novedad', () =>
   withSession({ url: '/?stop=gtfs-stop-39547', detours: 'repeating' }, async ({ page }) => {
-    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Serrano esq\. Chacabuco/, 'stop with a GPS detour that repeats');
-    await visible(
-      page.locator('[data-stop-detour] [data-gps-repeats]').filter({ hasText: 'Se repite: ayer, a la misma hora, las micros tampoco pasaban por aquí.' }),
-      'the stop sheet says the detour repeats',
-    );
+    await surfaceWith(page, /No pasan por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a GPS detour that repeats');
+    await stripSays(page.locator(`[data-stop-detour] ${DATA.detourStrip}`), /^Dejan el recorrido después de Serrano esq\. Chacabuco \/ /, 'the stop sheet');
+    await visible(page.locator('[data-stop-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the stop sheet says the detour repeats');
+    if (/puede no haber aviso oficial/i.test(await page.locator('[data-stop-detour]').innerText())) fail('The stop sheet of a detour that repeats says there may be no official notice.');
     // Esas micros igual no pasan: se dibuja como cualquier otro.
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops > 0, 'the stop sheet draws the detour that repeats');
     // Los desvíos ya cargaron (la ficha los muestra): sin uno nuevo, no hay chip.
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a GPS detour that repeats as news.');
     await goto(page, '/?route=20VA');
-    await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite: ayer, a la misma hora/ }), 'the 20VA sheet says its detour repeats');
-    // La ficha de avisos lo tiene como vigente, con su resumen.
+    await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the 20VA sheet says its detour repeats');
+    // La ficha de avisos lo tiene como vigente, con su resumen: la etiqueta del tramo, no una cuenta.
     await goto(page, '/?panel=avisos');
     await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite: ayer pasó lo mismo a esta hora\./, 'summary of a GPS detour that repeats');
+    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite · ayer/, 'summary of a GPS detour that repeats');
   }),
 );
 
@@ -2507,9 +2544,10 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
 
 step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen desde qué hora hasta qué hora, se dibuja y el chip no lo cuenta como novedad', () =>
   withSession({ url: '/?stop=gtfs-stop-39547', detours: 'habitual' }, async ({ page }) => {
-    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\. Dejan el recorrido después de Serrano esq\. Chacabuco/, 'stop with a usual GPS detour');
+    await surfaceWith(page, /No pasan por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a usual GPS detour');
+    await stripSays(page.locator(`[data-stop-detour] ${DATA.detourStrip}`), /^Dejan el recorrido después de Serrano esq\. Chacabuco \/ /, 'the stop sheet');
     await visible(
-      page.locator('[data-stop-detour] [data-gps-habit="7-9"]').filter({ hasText: 'Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por aquí.' }),
+      page.locator('[data-stop-detour] [data-gps-habit="7-9"]').filter({ hasText: /^Lo de siempre · días hábiles · 07:00–09:00$/ }),
       'the stop sheet says the detour is the usual one at this hour',
     );
     if ((await page.locator('[data-stop-detour] [data-gps-repeats]').count()) > 0) fail('The stop sheet still says the usual detour repeats.');
@@ -2518,12 +2556,12 @@ step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen des
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a usual GPS detour as news.');
     await goto(page, '/?route=20VA');
     await visible(
-      page.locator('[data-route-detour] [data-gps-habit]').filter({ hasText: /^Lo de siempre: los días hábiles de 07:00 a 09:00, las micros no pasan por ahí\.$/ }),
+      page.locator('[data-route-detour] [data-gps-habit]').filter({ hasText: /^Lo de siempre · días hábiles · 07:00–09:00$/ }),
       'the 20VA sheet says its detour is the usual one',
     );
     await goto(page, '/?panel=avisos');
     await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre: los días hábiles de 07:00 a 09:00\./, 'summary of a usual GPS detour');
+    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre · días hábiles · 07:00–09:00/, 'summary of a usual GPS detour');
   }),
 );
 
@@ -2533,26 +2571,34 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
     const gps = page.locator('[data-service-notice="gps"]');
     await visible(gps.locator('[data-gps-detour="active"][data-gps-passing="2"]'), 'partial GPS detour in the notices sheet');
     await surfaceWith(page, /Micros de 7 líneas dejan su recorrido\./, 'summary that does not say the lines leave their route');
-    await surfaceWith(
-      page,
-      /Pasan menos micros por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d\s+8 de cada 10 dejan el recorrido después de Alto Horno esq\. Gran Bretaña Oriente y lo retoman en España esq\. Malaquías Concha; las demás siguen pasando\./,
-      'partial section with how many of every 10 leave',
+    await surfaceWith(page, /Pasan menos micros por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d/, 'partial section');
+    await stripSays(
+      gps.locator(`[data-gps-detour="active"][data-gps-passing="2"] ${DATA.detourStrip}`),
+      /^Dejan el recorrido después de Alto Horno esq\. Gran Bretaña Oriente \/ Pasan menos micros por 6 paraderos \/ Lo retoman en España esq\. Malaquías Concha$/,
+      'the partial section',
     );
+    await surfaceWith(page, /8 de cada 10 micros se desvían\./, 'partial section with how many of every 10 leave');
+    // Junto a la cifra, diez marcas: 8 en ámbar.
+    await visible(gps.locator(`[data-gps-detour="active"][data-gps-passing="2"] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the partial section');
     if (/No pasan por estos 6 paraderos/.test(await gps.innerText())) fail('The notices sheet still says no micro goes by a partial detour.');
     await surfaceWith(page, /Volvieron a pasar por este paradero\s+a las \d\d:\d\d/, 'section that ended, with when they came back');
     // Se dibuja como cualquier otro: la mayoría igual no pasa.
     await waitForDetourMap(page, (map) => map.drawings >= 1, 'the partial detour is drawn with the notices sheet');
     await goto(page, '/?stop=gtfs-stop-49349');
-    await surfaceWith(page, /El GPS ve que pasan menos micros por aquí desde [^\n]*\d\d:\d\d\. 8 de cada 10 dejan el recorrido/, 'stop with a partial GPS detour');
+    await surfaceWith(page, /Pasan menos micros por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a partial GPS detour');
+    await surfaceWith(page, /8 de cada 10 micros con GPS se desvían\./, 'stop with how many of every 10 leave');
+    await visible(page.locator(`[data-stop-detour] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the stop sheet');
     // La lista del paradero dice lo mismo que el aviso: pasan menos, no que no pasan.
     await surfaceWith(page, /7 líneas desviadas hoy según el GPS: pasan menos por aquí\./, 'stop list heading for a partial detour');
     await visible(page.locator('[data-detoured="fewer"]').filter({ hasText: 'pasa menos hoy' }).first(), 'stop list row of a line that passes less');
     if ((await page.locator('[data-detoured="gps"]').count()) > 0) fail('The stop list says a line of a partial detour does not pass.');
     await goto(page, '/?route=62ON');
-    await surfaceWith(page, /62N a [^:]+: el GPS ve que 9 de cada 10 micros dejan el recorrido después de Alto Horno/, '62ON with its partial GPS detour');
+    await surfaceWith(page, /62N a [^:]+: pasan menos micros por \d+ paraderos\s+desde [^\n]*\d\d:\d\d/, '62ON with its partial GPS detour');
+    await stripSays(page.locator(`[data-route-detour] ${DATA.detourStrip}`), /^Dejan el recorrido después de Alto Horno[^/]* \/ Pasan menos micros por /, 'the 62ON sheet');
+    await surfaceWith(page, /9 de cada 10 micros con GPS se desvían/, '62ON with how many of every 10 leave');
     // El que terminó: la hora de la primera micro que volvió a pasar, no la de cuándo se supo; los nombres, sin «958esq976».
     await goto(page, '/?route=41QV');
-    await surfaceWith(page, /41Q a [^:]+: volvió a su recorrido a las \d\d:\d\d\.[^\n]*Corral 958 esq\. 976/, '41QV after its detour, with the stop name tidied');
+    await surfaceWith(page, /41Q a [^:]+: volvió a su recorrido\s+a las \d\d:\d\d\s+[^\n]*Corral 958 esq\. 976/, '41QV after its detour, with the stop name tidied');
   }),
 );
 
@@ -2567,8 +2613,17 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
     await visible(gps.locator(DATA.gpsFeria).first(), 'GPS detours next to a feria');
     const ids = await gps.locator(DATA.gpsFeria).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-feria')).join(' '));
     if (ids !== '985 948 961 961') fail(`Expected the ferias 985 948 961 961 next to the GPS detours, found «${ids}».`);
-    await surfaceWith(page, /dejan su recorrido en 5 lugares\.\s*4 son por ferias libres de hoy\. Puede no haber aviso oficial\./, 'summary that says 4 detours are for ferias');
-    await visible(gps.locator('[data-gps-feria="985"]').filter({ hasText: feriaTodayText(feria(985)) }), 'the Hualpén section says the feria of today');
+    /** La etiqueta de la feria (FeriaChip): solo sus calles y su horario. */
+    const feriaChip = (id: number) => `Feria libre · ${feriaStreets(feria(id))} · ${feriaHours(feria(id))}`;
+    // El resumen cuenta en etiquetas; que puede no haber aviso oficial lo dice el detalle, una vez, por el de Penco.
+    await surfaceWith(page, /dejan su recorrido en 5 lugares\.\s*4 por ferias libres\s+1 nuevo/, 'summary that says 4 detours are for ferias');
+    const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')).join(' '));
+    if (causes !== 'feria nuevo') fail(`Expected the summary labels «feria nuevo», found «${causes}».`);
+    // Que puede no haber aviso oficial lo dice solo el de Penco, en su etiqueta.
+    const caveats = gps.locator('[data-gps-new]');
+    await visible(gps.locator('[data-gps-detour="active"]').first().locator('[data-gps-new]').filter({ hasText: /^Puede no haber aviso oficial$/ }), 'the Penco section says there may be no official notice');
+    if ((await caveats.count()) !== 1) fail(`Expected the caveat only in the Penco section, found it ${await caveats.count()} times.`);
+    await visible(gps.locator('[data-gps-feria="985"]').filter({ hasText: feriaChip(985) }), 'the Hualpén section says the feria of today');
     // El de Penco es el nuevo: va primero y sin feria.
     if ((await gps.locator('[data-gps-detour="active"]').first().locator(DATA.gpsFeria).count()) > 0) fail('The first section (Penco, no feria today) says a feria.');
     // El mapa dibuja cada feria junto a su desvío, una vez aunque dos tramos estén junto a la misma.
@@ -2579,15 +2634,16 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
 
     // La ficha del paradero: la feria en vez de «Puede no haber aviso oficial».
     await goto(page, '/?stop=gtfs-stop-91066');
-    await surfaceWith(page, /El GPS ve que estas líneas no pasan por aquí desde [^\n]*\d\d:\d\d\./, 'stop with a GPS detour next to a feria');
+    await surfaceWith(page, /No pasan por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a GPS detour next to a feria');
     const stopDetour = page.locator('[data-stop-detour]');
-    await visible(stopDetour.locator('[data-gps-feria="961"]').filter({ hasText: feriaTodayText(feria(961)) }), 'the stop sheet says the feria of today');
-    if ((await stopDetour.innerText()).includes('Puede no haber aviso oficial')) fail('The stop sheet of a detour next to a feria says there may be no official notice.');
+    await visible(stopDetour.locator('[data-gps-feria="961"]').filter({ hasText: feriaChip(961) }), 'the stop sheet says the feria of today');
+    await visible(stopDetour.locator(DATA.detourStrip), 'the stop sheet draws the detour next to the feria');
+    if (/puede no haber aviso oficial/i.test(await stopDetour.innerText())) fail('The stop sheet of a detour next to a feria says there may be no official notice.');
     await waitForDetourMap(page, (map) => map.drawings >= 1 && map.ferias === 1, 'the stop sheet draws its detour with the feria');
     // El de Penco sí es novedad: el chip lo cuenta.
     await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with the new Penco detour');
     await goto(page, '/?route=30NC');
-    await visible(page.locator('[data-route-detour]').filter({ hasText: 'Puede no haber aviso oficial.' }).first(), 'the 30NC sheet keeps the caveat');
+    await visible(page.locator('[data-route-detour] [data-gps-new]').filter({ hasText: /^Puede no haber aviso oficial$/ }), 'the 30NC sheet keeps the caveat');
     if ((await page.locator(`[data-route-detour] ${DATA.gpsFeria}`).count()) > 0) fail('The 30NC sheet says a feria.');
 
     // La capa «Ferias libres»: las de hoy con su pin (y su calle si se sabe), las de otro día en un punto chico.
@@ -2626,7 +2682,7 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
     );
     if (index < 0) fail('No feria pin in the middle of the map.');
     await pins.nth(index).hover();
-    await visible(page.locator('.leaflet-tooltip.map-tooltip-wrap').filter({ hasText: /Hoy, \d\d:\d\d–\d\d:\d\d/ }), 'globo of a feria of today with its hours');
+    await visible(page.locator('.leaflet-tooltip.map-tooltip-wrap').filter({ hasText: /Hoy · \d\d:\d\d–\d\d:\d\d/ }), 'globo of a feria of today with its hours');
     dialog = await capas(page);
     await dialog.getByRole('switch', { name: UI.layerFerias }).click();
     await waitForUrl(page, (u) => !u.searchParams.has('ferias'), 'Expected no ferias after turning it off');

@@ -12,13 +12,13 @@ describe('parseGpsFleet', () => {
     expect(fleet.universal).toBe(60);
     expect(fleet.lines[0]).toEqual({ line: '22', operator: 'Buses San Pedro', vehicles: 50, universal: 14 });
     expect(fleet.routes.get('22XE')).toEqual({ vehicles: 15, universal: 14 });
-    expect(fleet.routes.get('80J')).toBeUndefined();
+    expect(fleet.routes.get('80KH')).toBeUndefined();
     expect(fleet.access.get('18PY')).toEqual([
       { days: 4, withAccess: 4, blocks: 281, blocksWithAccess: 224 },
       { days: 1, withAccess: 0, blocks: 70, blocksWithAccess: 0 },
       { days: 3, withAccess: 0, blocks: 173, blocksWithAccess: 0 },
     ]);
-    expect(fleet.access.get('80J')?.[0]).toEqual({ days: 4, withAccess: 0, blocks: 292, blocksWithAccess: 0 });
+    expect(fleet.access.get('80JQ')?.[0]).toEqual({ days: 4, withAccess: 0, blocks: 585, blocksWithAccess: 0 });
   });
 
   it('sin `access` (el recolector de antes) no hay días, y los que no calzan quedan fuera', () => {

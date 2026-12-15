@@ -51,6 +51,11 @@ describe('MAP_THEME', () => {
     const actual = hexChannels(MAP_THEME[theme][key]);
     actual.forEach((channel, i) => expect(Math.abs(channel - expected[i]), `${MAP_THEME[theme][key]} canal ${i}`).toBeLessThanOrEqual(1));
   });
+
+  it.each(['light', 'dark'] as const)('FERIA_COLOR de %s es --feria de index.css (la ficha y el mapa, el mismo verde)', (theme) => {
+    const expected = cssChannels(theme, '--feria');
+    hexChannels(FERIA_COLOR[theme]).forEach((channel, i) => expect(Math.abs(channel - expected[i]), `canal ${i}`).toBeLessThanOrEqual(1));
+  });
 });
 
 describe('colores de lugares y educación', () => {
