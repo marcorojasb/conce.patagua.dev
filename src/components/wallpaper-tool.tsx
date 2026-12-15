@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, ImageDown, RefreshCw } from 'lucide-react';
+import { Eye, ImageDown, RefreshCw, Scale } from 'lucide-react';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -506,7 +506,8 @@ export default function WallpaperTool({
 
       {progress && !busy && <Notice tone="danger">{progress}</Notice>}
 
-      <Notice>La imagen lleva la atribución de sus fuentes: al publicarla, esa franja debe quedar visible.</Notice>
+      {/* La atribución de las fuentes va en una franja de la imagen: es la condición de sus licencias. */}
+      <Notice icon={<Scale />}>Franja de fuentes: visible al publicar</Notice>
     </div>
   );
 }
