@@ -28,16 +28,25 @@ export interface Fare {
   others: { label: string; amount: string }[];
   /** Datos sueltos para chips: desde cuándo rige, zonas, que no es la urbana. */
   facts: string[];
-  /** Una oración corta, si las cifras y los chips no bastan. */
-  note: string | null;
   /** Servicio del pago electrónico BusApp: la tarjeta dice cómo pagar y dónde recargar. */
   busapp: boolean;
   /**
-   * Cómo validar cuando de eso depende lo que se cobra (Tomé, por tramo): va a
-   * la vista y no en la nota. La segunda validación es para que se cobre el
-   * tramo del viaje (El Conquistador, 1-12-2026; docs/research/buspay-2026-12-02.md).
+   * Cómo se cobra el tramo, en dos pasos dibujados: en el Biotrén, de la zona
+   * de subida a la de bajada; en Tomé, validar al subir y otra vez al bajar
+   * (El Conquistador, 1-12-2026; docs/research/buspay-2026-12-02.md).
    */
-  validation: string | null;
+  steps: FareSteps | null;
+}
+
+/** Dos pasos de un cobro, unidos por una flecha («al subir» → «al bajar»), en vez de la oración. */
+export interface FareSteps {
+  /** El verbo de los dos pasos: «valida», «cobra». */
+  lead: string;
+  steps: readonly [string, string];
+  /** Lo que vale para los dos: «cualquier validador». */
+  aside?: string;
+  /** La oración entera, para el lector de pantalla. */
+  sentence: string;
 }
 
 const BUSAPP_CHIP: Record<BusPaymentPhase, string> = {
@@ -59,9 +68,12 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       payment: 'Tarjeta Conecta',
       others: [],
       facts: ['10 zonas', 'desde 2 ene 2026', 'sin BusApp'],
-      note: 'De la zona de subida a la de bajada, con la tarjeta Conecta.',
       busapp: false,
-      validation: null,
+      steps: {
+        lead: 'cobra',
+        steps: ['zona de subida', 'zona de bajada'],
+        sentence: 'Cobra de la zona de subida a la de bajada, con la tarjeta Conecta.',
+      },
     };
   }
   if (route.network === 'Interurbano Santa Juana') {
@@ -75,9 +87,8 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
         { label: 'Con discapacidad', amount: 'gratis' },
       ],
       facts: ['licitada · DTPR ELC0007', 'no es la urbana'],
-      note: null,
       busapp: true,
-      validation: null,
+      steps: null,
     };
   }
   if (route.network === 'Interurbano Tomé') {
@@ -90,12 +101,16 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
         { label: 'Hasta Dichato', amount: '$830' },
       ],
       facts: ['reajuste del 23 feb 2025', 'no es la urbana'],
-      note: null,
       busapp: true,
-      validation:
+      steps:
         phase === 'cash-only'
           ? null
-          : 'Por tramo: valida al subir y otra vez al bajar, en cualquier validador.',
+          : {
+              lead: 'valida',
+              steps: ['al subir', 'al bajar'],
+              aside: 'cualquier validador',
+              sentence: 'Por tramo: valida al subir y otra vez al bajar, en cualquier validador.',
+            },
     };
   }
   if (route.network === 'Interurbano Lota') {
@@ -104,10 +119,10 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       unit: 'interurbano',
       payment: null,
       others: [],
-      facts: ['por operador y tramo', 'BusApp sin confirmar'],
-      note: 'Las comunas anunciadas para el pago electrónico no incluyen Coronel ni Lota.',
+      // Las comunas anunciadas para el pago electrónico no incluyen Coronel ni Lota.
+      facts: ['por operador y tramo', 'BusApp sin confirmar en Coronel y Lota'],
       busapp: false,
-      validation: null,
+      steps: null,
     };
   }
   if (isInterurban(route)) {
@@ -117,9 +132,8 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       payment: null,
       others: [],
       facts: ['no es la urbana'],
-      note: null,
       busapp: false,
-      validation: null,
+      steps: null,
     };
   }
   return {
@@ -131,8 +145,7 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       { label: 'Estudiante (TNE)', amount: formatClp(URBAN_FARES.student.amount) },
     ],
     facts: ['tarifa urbana', 'desde 23 feb 2025', 'igual con pago electrónico'],
-    note: null,
     busapp: true,
-    validation: null,
+    steps: null,
   };
 }

@@ -1,3 +1,4 @@
+import { ArrowRight } from 'lucide-react';
 import { PaymentTimeline } from '@/components/payment-timeline';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -15,7 +16,7 @@ import {
   type BusPaymentPhase,
 } from '@/lib/bus-payment';
 import { formatIsoDate, VISOR_DATE_IN_TEXT } from '@/lib/chile-time';
-import { routeFare, type Fare } from '@/lib/fares';
+import { routeFare, type FareSteps } from '@/lib/fares';
 import type { Route } from '@/types/transport';
 import { Pictogram } from '@/components/brand/pictogram';
 
@@ -23,9 +24,9 @@ const START = formatIsoDate(BUS_PAYMENT_START);
 const CASH_LAST_DAY = formatIsoDate(BUS_CASH_LAST_DAY);
 const ELECTRONIC_ONLY = formatIsoDate(BUS_ELECTRONIC_ONLY_FROM);
 
-/** Antes y después de la marcha blanca, una línea; durante, el calendario (PaymentTimeline). */
-function phaseLine(phase: Exclude<BusPaymentPhase, 'mixed'>): string {
-  return phase === 'electronic' ? 'Solo pago electrónico: ya no se recibe efectivo.' : `Pago electrónico desde el ${START}.`;
+/** Antes y después de la marcha blanca, un chip con la fecha; durante, el calendario (PaymentTimeline). */
+function phaseChip(phase: Exclude<BusPaymentPhase, 'mixed'>): string {
+  return phase === 'electronic' ? `sin efectivo desde el ${ELECTRONIC_ONLY}` : `pago electrónico desde el ${START}`;
 }
 
 /**
@@ -52,14 +53,32 @@ function FareNote({ note }: { note: string }) {
 const linkClass =
   'inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10';
 
+/**
+ * Cómo se cobra el tramo, en dos pasos unidos por una flecha: «valida [al
+ * subir] → [al bajar] cualquier validador». El lector de pantalla oye la
+ * oración entera.
+ */
+function FareStepsRow({ steps }: { steps: FareSteps }) {
+  return (
+    <div className="mt-1.5 text-detalle" data-fare-steps>
+      <span className="sr-only">{steps.sentence}</span>
+      <span aria-hidden className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="text-muted-foreground">{steps.lead}</span>
+        <StatusChip tone="muted">{steps.steps[0]}</StatusChip>
+        <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+        <StatusChip tone="muted">{steps.steps[1]}</StatusChip>
+        {steps.aside && <span className="text-nota text-muted-foreground">{steps.aside}</span>}
+      </span>
+    </div>
+  );
+}
+
 /** Cómo se paga hoy en un servicio BusApp, según la etapa del cronograma. */
 function BusappHowToPay({
-  fare,
   phase,
   now,
   onShowRecharge,
 }: {
-  fare: Fare;
   phase: BusPaymentPhase;
   now: Date;
   onShowRecharge: () => void;
@@ -101,11 +120,12 @@ function BusappHowToPay({
           <PaymentTimeline now={now} />
         </div>
       ) : (
-        <p>
-          <FareNote note={phaseLine(phase)} />
-        </p>
+        <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />} className="mt-1.5">
+          <span>
+            <FareNote note={phaseChip(phase)} />
+          </span>
+        </StatusChip>
       )}
-      {fare.validation && <p className="mt-1">{fare.validation}</p>}
       <div className="flex flex-wrap items-center gap-x-4">
         <button type="button" onClick={() => onShowRecharge()} className={linkClass}>
           <Pictogram kind="recarga" className="size-3" />
@@ -161,20 +181,16 @@ export function FareCard({ route, now, onShowRecharge }: { route: Route; now: Da
         <div className="mt-1.5 flex flex-wrap gap-1" data-fare-facts>
           {fare.facts.map((fact) => (
             <StatusChip key={fact} tone="muted">
-              <FareNote note={fact} />
+              {/* Un solo hijo: el chip es flex y separaría «desde» de su fecha. */}
+              <span>
+                <FareNote note={fact} />
+              </span>
             </StatusChip>
           ))}
         </div>
       )}
-      {fare.busapp ? (
-        <BusappHowToPay fare={fare} phase={phase} now={now} onShowRecharge={onShowRecharge} />
-      ) : (
-        fare.note && (
-          <p className="mt-1 text-detalle leading-snug text-muted-foreground">
-            <FareNote note={fare.note} />
-          </p>
-        )
-      )}
+      {fare.steps && <FareStepsRow steps={fare.steps} />}
+      {fare.busapp && <BusappHowToPay phase={phase} now={now} onShowRecharge={onShowRecharge} />}
     </section>
   );
 }

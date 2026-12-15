@@ -97,6 +97,16 @@ const SHOW_DONT_WRITE: Array<[string, string, ReactNode]> = [
       <StreetStretch names={['Gran Bretaña esq. Edyce Oriente', 'Gran Bretaña esq. Bb Oriente']} className="mt-1" />
     </>,
   ],
+  [
+    'Un cobro o un trámite en pasos',
+    '«Valida al subir y otra vez al bajar, en cualquier validador.»',
+    'Los pasos en chips unidos por una flecha: «valida [al subir] → [al bajar]».',
+  ],
+  [
+    'Un plazo que cambia algo',
+    '«Desde el 1 mar 2027, solo pago electrónico; quedan 82 días.»',
+    'Una barra en dos tramos: lo de ahora, con hoy marcado y lo que queda; lo que viene, punteado.',
+  ],
   ['Una comparación', '«A 4 km/h; lo común a esta hora, 56 km/h.»', 'Una barra o la diferencia con signo: «+20 min», «4 km/h · lo común 56».'],
   ['La cifra que importa', '«Micros de 30 líneas dejan su recorrido en 5 lugares.»', 'La cifra grande y su rótulo chico: «5 lugares · 30 líneas».'],
 ];

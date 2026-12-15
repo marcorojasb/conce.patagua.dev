@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
+import { PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
 import { gotoApp, launchBrowser, openSession, startDevServer, wait, type OpenOptions } from './lib/smoke-harness.ts';
 import { textExcess, textKey, TEXT_LIMITS, type TextZone } from './lib/text-budget.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
@@ -46,6 +47,7 @@ const PLAZA = { latitude: -36.8268, longitude: -73.0497 };
 const TRIP = '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670';
 const TRIP_LIVE = '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989';
 const FERIA: OpenOptions = { clock: FERIA_SUNDAY, detours: 'ferias' };
+const PODA: OpenOptions = { clock: PODA_SATURDAY, detours: 'poda', officialNotices: 'fixtures' };
 
 /** Abre la primera opción en vivo del viaje y aprieta «Ir». */
 async function startGuide(page: Page): Promise<void> {
@@ -90,10 +92,12 @@ const STATES: State[] = [
   { id: 'paradero-desvio-habitual', url: '/?stop=gtfs-stop-39547', options: { detours: 'habitual' }, ready: surfaceShows(/GPS/) },
   { id: 'paradero-otra-calle', url: '/?stop=gtfs-stop-42315', options: { bypassed: 'fixtures', live: 'bypassed' }, ready: surfaceShows(/otra calle/) },
   { id: 'paradero-feria', url: '/?stop=gtfs-stop-49137', options: FERIA, ready: surfaceShows(/feria/i) },
+  { id: 'paradero-aviso-oficial', url: '/?stop=gtfs-stop-39537', options: PODA, ready: surfaceShows(/Aviso oficial/) },
   { id: 'estacion-biotren', url: '/?stop=osm-4593412639', ready: surfaceShows(/Biotrén|L1|L2/) },
   { id: 'avisos-desvios', url: '/?panel=avisos', options: { detours: 'fixtures' }, ready: surfaceShows(/GPS/) },
   { id: 'avisos-parciales', url: '/?panel=avisos', options: { detours: 'partial' }, ready: surfaceShows(/GPS/) },
   { id: 'avisos-ferias', url: '/?panel=avisos', options: FERIA, ready: surfaceShows(/feria/i) },
+  { id: 'avisos-oficiales', url: '/?panel=avisos', options: PODA, ready: surfaceShows(/aviso oficial/i) },
   { id: 'avisos-tacos', url: '/?panel=avisos', options: { anomalies: 'replay' }, ready: surfaceShows(/taco/i) },
   { id: 'avisos-sin-gps', url: '/?panel=avisos', options: { anomalies: 'outage' }, ready: surfaceShows(/GPS/) },
   {

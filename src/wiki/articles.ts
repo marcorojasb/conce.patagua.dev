@@ -224,8 +224,8 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Dónde y qué días se ponen las ferias libres del Gran Concepción, qué desvíos y tacos les ve el GPS de las micros y cómo lo muestra el visor.',
     section: 'urbanos',
-    updated: '2026-12-14',
-    keywords: ['feria', 'feria libre', 'desvío', 'taco', 'odepa', 'domingo', 'sábado', 'puestos', 'eventos'],
+    updated: '2026-12-15',
+    keywords: ['feria', 'feria libre', 'desvío', 'taco', 'odepa', 'domingo', 'sábado', 'puestos', 'eventos', 'aviso oficial', 'corte', 'transporte informa'],
     Component: lazy(() => import('./articles/ferias-libres')),
   },
   {

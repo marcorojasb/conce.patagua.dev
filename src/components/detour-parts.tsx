@@ -1,11 +1,14 @@
 // Piezas de los avisos de desvío y de taco que se ven en vez de decirse en una
 // frase (pedido del 14-12-2026: menos texto y más dibujo).
 //
-// CauseChip: por qué un desvío no es novedad, en una etiqueta corta. La feria
-// libre de hoy (FeriaChip) va con el puesto del verde con que el mapa dibuja
-// la feria (--feria, FERIA_COLOR) y solo sus calles: de qué esquina a cuál lo
-// dibuja el mapa. «Lo de siempre» y «Se repite», en gris. Si no se sabe por
-// qué, «Puede no haber aviso oficial» (NoNoticeChip), en el ámbar del desvío.
+// CauseChip: por qué hay desvío, en una etiqueta corta. El aviso oficial de
+// un corte o un evento ahí (OfficialChip, de Transporte Informa Biobío) va con
+// el índigo con que el mapa lo dibuja (--official, OFFICIAL_COLOR), su calle y
+// su horario, y lleva a su ficha. La feria libre de hoy (FeriaChip) va con el
+// puesto del verde con que el mapa dibuja la feria (--feria, FERIA_COLOR) y
+// solo sus calles: de qué esquina a cuál lo dibuja el mapa. «Lo de siempre» y
+// «Se repite», en gris. Si no se sabe por qué, «Puede no haber aviso oficial»
+// (NoNoticeChip), en el ámbar del desvío.
 //
 // DetourStrip: el tramo del desvío como lo dibuja el mapa (detour-layer.tsx),
 // de arriba abajo en el sentido del recorrido: los dos paraderos donde las
@@ -15,14 +18,17 @@
 // nombre y la etiqueta «aquí»). Un lector de pantalla oye cada fila con lo que es.
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, History, Store } from 'lucide-react';
+import { AlertTriangle, Construction, ExternalLink, Flag, History, Megaphone, Store } from 'lucide-react';
 import type { Feria } from '@/data/ferias.generated';
 import { feriaHours, feriaStreets } from '@/lib/ferias';
+import { noticeHours, noticeKind, noticeStreet } from '@/lib/official-notices';
 import { cn } from '@/lib/utils';
+import type { OfficialNoticeItem } from '@/realtime/official-notices';
 
 type DataAttributes = { [data: `data-${string}`]: string | number | boolean | undefined };
 
 const CHIP_TONES = {
+  official: 'border-official/30 bg-official/10 [&_svg]:!text-official',
   feria: 'border-feria/30 bg-feria/10 [&_svg]:!text-feria',
   stale: 'border-stale/30 bg-stale/10 [&_svg]:!text-stale',
   muted: 'border-border bg-muted/60 [&_svg]:!text-muted-foreground',
@@ -34,6 +40,7 @@ export function CauseChip({
   icon,
   label,
   details,
+  trailing,
   className,
   ...data
 }: {
@@ -42,9 +49,13 @@ export function CauseChip({
   label: string;
   /** Datos cortos; las horas no se cortan entre renglones. */
   details: readonly (string | { hours: string })[];
+  /** Al final, tras los datos: la flecha de un enlace que abre otra pestaña. */
+  trailing?: ReactNode;
   className?: string;
 } & DataAttributes) {
   const parts = details.filter((d) => (typeof d === 'string' ? d : d.hours));
+  // La flecha va pegada al último dato: en el teléfono, si la etiqueta cae en dos renglones, sigue a las horas.
+  const tail = trailing ? <span className="ml-1 inline-block align-[-0.125em] [&_svg]:!mt-0">{trailing}</span> : null;
   // Un span y no un <p>: también va dentro del resumen plegable de la ficha de avisos (<summary>, solo texto).
   return (
     <span
@@ -57,15 +68,75 @@ export function CauseChip({
     >
       {icon}
       <span className="min-w-0">
-        <span className="font-medium">{label}</span>
-        {parts.map((part, i) => (
-          <span key={i}>
-            {' · '}
-            {typeof part === 'string' ? part : <span className="whitespace-nowrap tabular-nums">{part.hours}</span>}
-          </span>
-        ))}
+        <span className={cn('font-medium', parts.length === 0 && tail && 'whitespace-nowrap')}>
+          {label}
+          {parts.length === 0 && tail}
+        </span>
+        {parts.map((part, i) => {
+          const last = i === parts.length - 1 ? tail : null;
+          if (typeof part === 'string')
+            return (
+              <span key={i}>
+                {' · '}
+                {last ? <span className="whitespace-nowrap">{part}{last}</span> : part}
+              </span>
+            );
+          return (
+            <span key={i}>
+              {' · '}
+              <span className="whitespace-nowrap tabular-nums">{part.hours}{last}</span>
+            </span>
+          );
+        })}
       </span>
     </span>
+  );
+}
+
+const NOTICE_ICONS = { obra: Construction, evento: Flag, otro: Megaphone } as const;
+
+/**
+ * «Aviso oficial · Abdón Cifuentes · 09:00–16:00», con el ícono de lo que es
+ * (obras, un evento u otro corte). Con `link`, es el enlace a su ficha en
+ * Transporte Informa Biobío, que abre otra pestaña; sin él, solo la etiqueta
+ * (dentro del resumen plegable, que es un botón, no va un enlace).
+ */
+export function OfficialChip({
+  notice,
+  now,
+  link = false,
+  className,
+  ...data
+}: {
+  notice: Pick<OfficialNoticeItem, 'url' | 'kind' | 'streets' | 'comuna' | 'from' | 'to'>;
+  now: number;
+  link?: boolean;
+  className?: string;
+} & DataAttributes) {
+  const Icon = NOTICE_ICONS[noticeKind(notice)];
+  const chip = (
+    <CauseChip
+      {...(link ? {} : data)}
+      tone="official"
+      icon={<Icon aria-hidden />}
+      label="Aviso oficial"
+      details={[noticeStreet(notice), { hours: noticeHours(notice, now) }]}
+      trailing={link ? <ExternalLink aria-hidden /> : undefined}
+      className={link ? 'transition-colors group-hover:bg-official/20' : className}
+    />
+  );
+  if (!link) return chip;
+  return (
+    <a
+      {...data}
+      href={notice.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn('group block w-fit max-w-full rounded-md focus-ring', className)}
+    >
+      {chip}
+      <span className="sr-only"> (abre en otra pestaña)</span>
+    </a>
   );
 }
 

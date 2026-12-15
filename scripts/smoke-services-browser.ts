@@ -18,6 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { FERIAS } from '../src/data/ferias.generated.ts';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
+import { PODA_NOTICE, PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { routeReportMailto } from '../src/lib/contact.ts';
@@ -233,6 +234,8 @@ interface DetourMap {
   stops: number;
   /** Ferias libres de hoy dibujadas junto a los desvíos (distintas). */
   ferias: number;
+  /** Avisos oficiales dibujados junto a los desvíos (distintos). */
+  notices: number;
 }
 
 /** Lo que dibuja la capa de desvíos (detour-layer.tsx), de los data-* de su panel; sin nada dibujado, ceros. */
@@ -245,6 +248,7 @@ async function detourMap(page: Page): Promise<DetourMap> {
       streets: count(pane?.dataset.detourStreets),
       stops: count(pane?.dataset.detourStops),
       ferias: count(pane?.dataset.detourFerias),
+      notices: count(pane?.dataset.detourNotices),
     };
   }, DATA.detourMap);
 }
@@ -1837,7 +1841,11 @@ step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin sali
   withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
     const sheet = surface(page).first();
     await surfaceWith(page, /Frecuencia\s+Sin dato/, '20NF says its frequency is not known');
-    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
+    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}/, '20NF "Horario" tile');
+    // La pausa del mediodía la dibuja la tira del día (dos tramos); en palabras, solo para el lector de pantalla.
+    const spans = await sheet.locator('[data-no-frequency] [data-service-strip] [data-strip-span]').count();
+    if (spans !== 2) fail(`20NF "Horario" tile should draw its two windows of the day, got ${spans}.`);
+    await visible(sheet.locator('[data-no-frequency] .sr-only', { hasText: 'sin salidas de 09:00 a 16:00' }), '20NF midday break for screen readers');
     await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
     const info = await sheet.innerText();
     if (/Sin horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
@@ -1879,8 +1887,9 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
   await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /Frecuencia por sentido\s+cada 31 min\s+espera ~17 min/, '20NF counts only the direction departing now');
     await surfaceWith(page, /a Lomas Coloradas[\s\S]*ahora cada 31 min/, '20F measured frequency now');
-    const north = (await surface(page).first().innerText()).match(/Pta\. Los Leones\s+\d+ paraderos[^\n]*/)?.[0];
-    if (!north) fail('20N direction row not found.');
+    const northRow = surface(page).first().locator('section[aria-label="Sentidos"] li', { hasText: 'Pta. Los Leones' });
+    if ((await northRow.count()) !== 1) fail('20N direction row not found.');
+    const north = await northRow.innerText();
     if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
@@ -2229,7 +2238,8 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
 
 step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal según el GPS, solo si hay cuenta', async () => {
   await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
-    await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s% de las micros vistas por GPS en 14 días/, '22XE fleet with its universal access count');
+    await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s%\s+con GPS · 14 días/, '22XE fleet with its universal access count');
+    if ((await surface(page).locator('[data-fleet-share]').count()) !== 1) fail('22XE fleet share is not drawn as a bar.');
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
     // Acceso universal de forma recurrente (src/lib/universal-access.ts), 8 de 8 días: el símbolo al lado de la insignia, a la vista (antes que el medio, que se oculta si no cabe) y sobre el título.
     const headerMark = surface(page).first().getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }).first();
@@ -2246,7 +2256,7 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
     }
     // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.
     await goto(page, '/?route=201');
-    await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s% de las 23 micros vistas por GPS en 14 días/, '201 official fleet with its universal access count');
+    await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s%\s+de 23 micros con GPS · 14 días/, '201 official fleet with its universal access count');
     // Un recorrido que no está en la cuenta no lleva la cifra.
     await goto(page, '/?route=80BV');
     await surfaceWith(page, /hoy, /, '80BV Info');
@@ -2766,6 +2776,54 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
     await page.keyboard.press('Escape');
     await gone(pins.first(), 'feria pins gone with the layer off');
     await gone(page.locator('[data-legend-symbol="feria-today"]'), 'legend rows gone with the layer off');
+  }),
+);
+
+step('D17 desvíos con aviso oficial de un corte: las fichas nombran el aviso con su calle y su horario y llevan a su ficha, el mapa lo dibuja junto al desvío y la leyenda lo dice', () =>
+  withSession({ url: '/?panel=avisos', detours: 'poda', officialNotices: 'fixtures', clock: PODA_SATURDAY }, async ({ page }) => {
+    // El sábado 12-12-2026 a las 12:00 (official-notices.fixtures.ts): la poda de Abdón Cifuentes, de 09:00
+    // a 16:00. Dos de los cuatro tramos que siguen son por ella (Sady Zañartu y la 60XL en Benjamín
+    // Subercasseaux); O'Carrol y Andalién no (con las ferias de ODEPA de hoy, son por ferias de ese sábado),
+    // y el de Brasil esq. Talcahuano ya terminó.
+    const gps = page.locator('[data-service-notice="gps"]');
+    await surfaceWith(page, /dejan su recorrido en 4 lugares\.\s*2 con aviso oficial\s/, 'summary that counts the detours with an official notice');
+    const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')));
+    if (causes[0] !== 'aviso' || causes.filter((c) => c === 'aviso').length !== 1) fail(`Expected the summary to start with the label «aviso», found «${causes.join(' ')}».`);
+    // En el detalle, cada uno con el aviso lo nombra en un enlace a su ficha, que abre otra pestaña.
+    const links = gps.locator(`a${DATA.gpsNotice}`);
+    await visible(links.first(), 'link to the official notice next to a GPS detour');
+    if ((await links.count()) !== 2) fail(`Expected 2 detours with the official notice, found ${await links.count()}.`);
+    for (const link of await links.all()) {
+      const [href, target, rel, text] = await Promise.all([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel'), link.innerText()]);
+      if (href !== PODA_NOTICE.url) fail(`The official notice links to ${href}, expected its page ${PODA_NOTICE.url}.`);
+      if (target !== '_blank' || !/\bnoopener\b/.test(rel ?? '') || !/\bnoreferrer\b/.test(rel ?? '')) fail(`The official notice link opens with target=${target} rel=${rel}.`);
+      if (!/^Aviso oficial · Abdón Cifuentes · 09:00–16:00/.test(text.trim())) fail(`The official notice says «${text.trim()}».`);
+    }
+    await visible(gps.getByRole('link', { name: /^Aviso oficial · Abdón Cifuentes · 09:00–16:00 \(abre en otra pestaña\)$/ }).first(), 'the link says it opens another tab');
+    // «Puede no haber aviso oficial» nunca junto al aviso.
+    const both = await gps.locator('[data-gps-detour="active"]').evaluateAll((sections) =>
+      sections.filter((el) => el.querySelector('[data-gps-notice]') && el.querySelector('[data-gps-new]')).length,
+    );
+    if (both > 0) fail(`${both} detours say both the official notice and that there may be none.`);
+    // El mapa dibuja el aviso una vez, aunque sea de dos tramos, y la leyenda lo dice.
+    await waitForDetourMap(page, (map) => map.drawings >= 4 && map.notices === 1, 'GPS detours with their official notice on the map');
+    const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
+    if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
+    await visible(page.locator('[data-legend-symbol="detour-notice"]').filter({ hasText: 'Aviso oficial' }), 'legend row for the official notice next to a detour');
+
+    // La ficha del paradero: el aviso en vez de «Puede no haber aviso oficial».
+    await goto(page, '/?stop=gtfs-stop-39537');
+    await surfaceWith(page, /(No pasan|Pasan menos micros) por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a GPS detour by the official notice');
+    const stopDetour = page.locator('[data-stop-detour]');
+    await visible(stopDetour.locator(`a${DATA.gpsNotice}`).filter({ hasText: 'Aviso oficial · Abdón Cifuentes · 09:00–16:00' }), 'the stop sheet links the official notice');
+    if (/puede no haber aviso oficial/i.test(await stopDetour.innerText())) fail('The stop sheet of a detour with an official notice says there may be none.');
+    await waitForDetourMap(page, (map) => map.drawings >= 1 && map.notices === 1, 'the stop sheet draws its detour with the official notice');
+    // Siguen siendo novedad: el chip los cuenta.
+    await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with the detours by the official notice');
+    // La de la línea: la 60XL deja su recorrido por la poda en los dos sentidos.
+    await goto(page, '/?route=60XL');
+    await visible(page.locator(`[data-route-detour] a${DATA.gpsNotice}`).first(), 'the 60XL sheet links the official notice');
+    if (/puede no haber aviso oficial/i.test(await page.locator('[data-route-detour]').innerText())) fail('The 60XL sheet says there may be no official notice.');
   }),
 );
 
@@ -4992,9 +5050,12 @@ step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tar
     await goto(page, '/?route=401');
     const tome = page.locator('[data-fare-busapp="mixed"]');
     await visible(tome.getByRole('img', { name: label, exact: true }), '401 payment timeline');
-    const validation = tome.getByText(/valida al subir y otra vez al bajar/);
-    await visible(validation, '401 validation line');
-    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation line is folded inside «Cómo pagar».');
+    // En dos pasos dibujados («valida [al subir] → [al bajar]»); la oración, para el lector de pantalla.
+    const validation = surface(page).locator('[data-fare-steps]');
+    await visible(validation.getByText('al subir', { exact: true }), '401 validation steps');
+    await visible(validation.getByText('al bajar', { exact: true }), '401 validation steps');
+    if (!/valida al subir y otra vez al bajar/.test(await validation.innerText())) fail('The 401 validation steps lack their sentence.');
+    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation steps are folded inside «Cómo pagar».');
     for (const code of ['L1', '302']) {
       await goto(page, `/?route=${code}`);
       await visible(surface(page).getByText('Tarifa', { exact: true }), `${code} fare card`);
@@ -5015,7 +5076,7 @@ step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-
   });
   await withSession({ url: '/?route=30QE', clock: '2027-03-01T10:30:00-03:00' }, async ({ page }) => {
     const fare = page.locator('[data-fare-busapp="electronic"]');
-    await visible(fare.getByText('Solo pago electrónico: ya no se recibe efectivo.', { exact: true }), 'electronic-only phase line');
+    await visible(fare.getByText('sin efectivo desde el 1 mar 2027', { exact: true }), 'electronic-only phase chip');
     if ((await page.locator('[data-payment-timeline]').count()) > 0) fail('The payment timeline is still shown after the cash period.');
   });
   // Tarjeta BusApp abierta al pasar la medianoche del último día: la barra sigue al reloj.
@@ -6369,7 +6430,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D16, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D17, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

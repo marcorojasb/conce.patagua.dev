@@ -5,14 +5,22 @@ import { AnomalyRows } from '@/components/anomaly-notice';
 import type { Feria } from '@/data/ferias.generated';
 import type { ResolvedAnomalies, Taco } from '@/lib/anomalies';
 import { FERIA_SUNDAY, FERIAS_FIXTURE } from '@/realtime/gps-detours-feria.fixtures';
+import { parseOfficialNotices, type OfficialNoticeItem } from '@/realtime/official-notices';
+import { officialNoticesFixture, PODA_NOTICE, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
 
-// Las ferias que ven las notas: las de ejemplo de ese domingo, sin bajar el chunk.
+// Las ferias y los avisos oficiales que ven las notas: los de ejemplo, sin bajarlos.
 const ferias = vi.hoisted(() => ({ list: [] as Feria[] }));
 vi.mock('@/hooks/use-ferias', () => ({ useFerias: () => ferias.list, loadFerias: async () => ferias.list }));
+const official = vi.hoisted(() => ({ list: [] as OfficialNoticeItem[] }));
+vi.mock('@/realtime/official-notices', async (actual) => ({
+  ...(await actual<typeof import('@/realtime/official-notices')>()),
+  useOfficialNotices: () => official.list,
+}));
 
 afterEach(() => {
   cleanup();
   ferias.list = [];
+  official.list = [];
 });
 
 const SUNDAY = Date.parse(FERIA_SUNDAY);
@@ -58,6 +66,30 @@ describe('tacos junto a una feria libre de hoy', () => {
     ferias.list = [];
     render(<AnomalyRows anomalies={anomalies([reconquista])} now={SUNDAY} open onSelectRoute={() => {}} />);
     expect(document.querySelector('[data-taco-feria]')).toBeNull();
+  });
+});
+
+describe('tacos junto a un corte con aviso oficial', () => {
+  // Abdón Cifuentes de Benjamín Subercasseaux a Sady Zañartu, junto a la poda del sábado 12-12-2026 (09:00–16:00).
+  const SATURDAY = Date.parse(PODA_SATURDAY);
+  const abdon = taco('40193>39537', ['40193', '39537'], SATURDAY - 30 * MIN);
+
+  it('la nota nombra el aviso en un enlace a su ficha; lejos, otro día o sin avisos, nada', () => {
+    official.list = parseOfficialNotices(officialNoticesFixture())!;
+    render(<AnomalyRows anomalies={{ ...anomalies([abdon, paicavi]), at: SATURDAY - 2 * MIN }} now={SATURDAY} open onSelectRoute={() => {}} />);
+    const links = [...document.querySelectorAll('a[data-taco-notice]')];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe(PODA_NOTICE.url);
+    expect(links[0].textContent).toBe('Aviso oficial · Abdón Cifuentes · 09:00–16:00 (abre en otra pestaña)');
+    expect(links[0].closest('[data-taco]')?.getAttribute('data-taco')).toBe('40193>39537');
+    cleanup();
+    const sunday = SATURDAY + 1440 * MIN;
+    render(<AnomalyRows anomalies={anomalies([{ ...abdon, since: sunday - 30 * MIN }])} now={sunday} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('[data-taco-notice]')).toBeNull();
+    cleanup();
+    official.list = [];
+    render(<AnomalyRows anomalies={anomalies([abdon])} now={SATURDAY} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('[data-taco-notice]')).toBeNull();
   });
 });
 

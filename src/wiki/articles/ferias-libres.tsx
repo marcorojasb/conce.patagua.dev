@@ -360,6 +360,10 @@ export default function FeriasLibres() {
             estacionamientos y plazas.
           </li>
           <li>
+            Un desvío o un taco junto a un corte que avisó la autoridad en Transporte Informa Biobío lleva la etiqueta «Aviso
+            oficial», con su calle, su horario y el enlace al aviso, y el mapa lo dibuja en índigo. Ese sí cuenta como desvío nuevo.
+          </li>
+          <li>
             La{' '}
             <a href="/?ferias=1" className={LINK}>
               capa Ferias libres
@@ -412,20 +416,25 @@ export default function FeriasLibres() {
       <Section title="Lo que todavía no sabe">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            Si la lista de ODEPA cambió. Esa semana hubo dos desvíos en la calle de una feria pero otro día: el sábado 12 en Abdón
-            Cifuentes esquina Sady Zañartu, la calle de la feria Santa Sabina, que ODEPA da los viernes, y el domingo 13 en Maipú
-            esquina Cruz, junto a la feria de Penco, que ODEPA da los sábados. Con más semanas de datos se sabrá si se repiten.
+            Si la lista de ODEPA cambió. Esa semana hubo un desvío en la calle de una feria pero otro día: el domingo 13 en Maipú
+            esquina Cruz, junto a la feria de Penco, que ODEPA da los sábados. Con más semanas de datos se sabrá si se repite. El del
+            sábado 12 en Abdón Cifuentes esquina Sady Zañartu, la calle de la feria Santa Sabina, no era la feria: ese día la
+            autoridad avisó una poda ahí de 09:00 a 16:00.
           </li>
           <li>
-            Otros eventos: partidos, conciertos, procesiones y ferias de temporada no tienen una lista pública con calles y horas
-            como la de ODEPA. Los que se repiten a la misma hora los reconoce el visor por lo que ya vio otros días: el desvío dice
-            «Lo de siempre» o «Se repite» y tampoco cuenta como nuevo.
+            Otros eventos: los cortes por obras, corridas y desfiles que avisa la autoridad en Transporte Informa Biobío sí los
+            nombra el visor. Partidos, conciertos y procesiones sin aviso no tienen una lista pública con calles y horas. Los que se
+            repiten a la misma hora los reconoce el visor por lo que ya vio otros días: el desvío dice «Lo de siempre» o «Se
+            repite» y tampoco cuenta como nuevo.
           </li>
         </ul>
       </Section>
 
       <Sources>
         <SourceLink href={FERIAS_SOURCE.page}>ODEPA · Localizador Nacional de Ferias Libres</SourceLink>
+        <SourceLink href="https://biobio.transporteinforma.cl/estado-de-la-movilidad/">
+          Transporte Informa Biobío · Estado de la movilidad
+        </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">OpenStreetMap · calles (ODbL)</SourceLink>
       </Sources>
     </div>
