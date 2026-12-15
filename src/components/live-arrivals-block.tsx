@@ -612,10 +612,14 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
               {estimate && <span className="sr-only"> sin GPS</span>}
               {minutes != null && byVisor && <span className="sr-only"> según su GPS</span>}
               {arrival.unlisted && arrival.gps && !arrival.gps.timed && <span className="sr-only"> por el recorrido, según su GPS</span>}
-              {arrival.universalAccess && (
+              {(arrival.universalAccess || arrival.electric) && (
                 <>
                   {' '}
-                  <AccessSymbol className="inline-block size-3 align-[-2px]" />
+                  {/* Como junto a la hora: uno sobre otro, la eléctrica arriba (SymbolStack), más chicos si van los dos. */}
+                  <SymbolStack className="gap-px align-middle">
+                    {arrival.electric && <ElectricSymbol className={cn('inline-block align-[-2px]', arrival.universalAccess ? 'size-2.5' : 'size-3')} />}
+                    {arrival.universalAccess && <AccessSymbol className={cn('inline-block align-[-2px]', arrival.electric ? 'size-2.5' : 'size-3')} />}
+                  </SymbolStack>
                 </>
               )}
             </span>
