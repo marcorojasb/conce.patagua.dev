@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
-import { holidayNoteOf, holidayServiceOf, stopHolidayNoteOf } from '@/data/holiday-service';
+import { holidayNoteOf, holidayServiceOf, stopHolidayGroupsOf } from '@/data/holiday-service';
 
 describe('cómo corre cada línea en un festivo', () => {
   beforeAll(async () => {
@@ -19,20 +19,19 @@ describe('cómo corre cada línea en un festivo', () => {
 
   it('la ficha de la línea lo dice solo donde la etiqueta «festivo» no basta', () => {
     expect(holidayNoteOf(route('30QE'), 'martes')).toBeNull();
-    expect(holidayNoteOf(route('L2'), 'martes')).toBe('Hoy es festivo: la L2 no corre (EFE Sur no hace servicio en feriados).');
-    expect(holidayNoteOf(route('L1'), 'martes')).toMatch(/solo salen los Tren Laja–Talcahuano, como el domingo/);
-    expect(holidayNoteOf(route('302'), 'martes')).toBe(
-      'Hoy es festivo y ninguna fuente dice cómo corre la 302 en festivo: se muestra su horario de un martes.',
-    );
+    expect(holidayNoteOf(route('L2'), 'martes')).toBe('Festivo: no corre, EFE Sur no hace servicio en feriados.');
+    expect(holidayNoteOf(route('L1'), 'martes')).toBe('Festivo: como el domingo, solo los Tren Laja–Talcahuano.');
+    expect(holidayNoteOf(route('302'), 'martes')).toBe('Festivo sin dato de la fuente: va su horario de un martes.');
   });
 
-  it('la de un paradero junta las líneas en una oración', () => {
-    expect(stopHolidayNoteOf([route('30QE')], 'martes')).toBeNull();
-    expect(stopHolidayNoteOf([route('L1'), route('L2')], 'martes')).toBe(
-      'Hoy es festivo: la L2 no corre; en la L1 solo salen los Tren Laja–Talcahuano, como el domingo.',
-    );
-    expect(stopHolidayNoteOf([route('30QE'), route('302'), route('304')], 'martes')).toBe(
-      'Hoy es festivo: no hay dato de cómo corre la 302 y la 304: va su horario de un martes.',
-    );
+  it('la de un paradero junta las líneas por lo que les pasa', () => {
+    const groups = (codes: string[]) =>
+      stopHolidayGroupsOf(codes.map(route), 'martes').map((g) => [g.routes.map((r) => r.code), g.text]);
+    expect(groups(['30QE'])).toEqual([]);
+    expect(groups(['L1', 'L2'])).toEqual([
+      [['L2'], 'no corre'],
+      [['L1'], 'solo Tren Laja–Talcahuano, como el domingo'],
+    ]);
+    expect(groups(['30QE', '302', '304'])).toEqual([[['302', '304'], 'sin dato: horario de un martes']]);
   });
 });

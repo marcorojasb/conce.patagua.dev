@@ -72,20 +72,10 @@ export const ROUTE_TYPES: Record<RouteTypeId, RouteType> = {
   },
 };
 
-// Resumen de los itinerarios EFE vigentes desde el 15-07-2026 (salida por
+// Horas de los itinerarios EFE vigentes desde el 15-07-2026 (salida por
 // salida en static-service-patterns.ts). Cuenta solo trenes de cabecera a
 // cabecera; los horarios van de la primera salida a la última llegada.
-const BIOTREN_L1_FREQUENCY = {
-  'Lun – Vie': '19 trenes desde Hualqui y 18 desde Mercado · cada 30 min en punta, 45–60 min fuera de punta · sin trenes 13:15–15:00',
-  Sábado: '8 trenes por sentido · cada 60 min de 16:00 a 20:00, cada 1,5–4 h antes',
-  Domingo: '4 trenes por sentido (Tren Laja–Talcahuano) · cada 3–4 h',
-};
 const BIOTREN_L1_HOURS = '06:20 — 22:48 (Lun-Vie) · 08:30 — 21:26 (Sáb-Dom)';
-const BIOTREN_L2_FREQUENCY = {
-  'Lun – Vie': '52 trenes por sentido · cada ~12 min en punta (7–23 min), 15–80 min al mediodía',
-  Sábado: '26 trenes desde Coronel y 27 desde Concepción · cada 30 min en mañana y tarde, 15–80 min al mediodía',
-  Domingo: '16 trenes por sentido · cada 15–80 min (típico ~55 min)',
-};
 const BIOTREN_L2_HOURS = '05:55 — 23:32 (Lun-Vie) · 06:30 — 22:12 (Sáb) · 08:30 — 21:42 (Dom)';
 const RAIL_MAX_SEGMENT_METERS = 300;
 const ROAD_MAX_SEGMENT_METERS = 300;
@@ -163,7 +153,6 @@ const BIOTREN_ROUTES: Route[] = [
     operator: 'EFE Sur · Biotrén',
     headway: '30 min en punta',
     hours: BIOTREN_L1_HOURS,
-    frequencyByDay: BIOTREN_L1_FREQUENCY,
     stops: BIOTREN_L1_STOPS,
     path: densifyPath(BIOTREN_L1_TRACK, RAIL_MAX_SEGMENT_METERS),
     ...staticServiceSpans('bt-l1'),
@@ -177,7 +166,6 @@ const BIOTREN_ROUTES: Route[] = [
     operator: 'EFE Sur · Biotrén',
     headway: '12 min en punta',
     hours: BIOTREN_L2_HOURS,
-    frequencyByDay: BIOTREN_L2_FREQUENCY,
     stops: BIOTREN_L2_STOPS,
     path: densifyPath(BIOTREN_L2_TRACK, RAIL_MAX_SEGMENT_METERS),
     ...staticServiceSpans('bt-l2'),
@@ -227,7 +215,6 @@ function busRouteToRoute(b: BusRoute): Route {
     operator: lineOperatorName(b.ref, b.operator) ?? interurbanOperator(b.network) ?? UNKNOWN_OPERATOR,
     headway: 'Programado GTFS',
     hours: 'Según calendario GTFS',
-    frequencyByDay: {},
     stops: Array.from(stopById.values()),
     // Ida y regreso se tocan en las cabeceras (< 100 m en todo el feed), así
     // que seguidos forman el circuito completo sin saltos visibles.

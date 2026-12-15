@@ -125,7 +125,6 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
       operator: 'EFE',
       headway: '',
       hours: '',
-      frequencyByDay: {},
       stops: L2_STOPS,
       path: [],
     };

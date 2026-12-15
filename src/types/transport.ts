@@ -79,7 +79,6 @@ export interface Route {
   operator: string;
   headway: string;
   hours: string;
-  frequencyByDay: Record<string, string>;
   /**
    * Paraderos que atiende el recorrido en cualquier sentido: primero los del
    * primer sentido en orden, luego los que solo toca el otro. El orden por
@@ -190,7 +189,6 @@ export interface SimulatedVehicle {
   measured?: boolean;
   sourceLabel?: string;
   sourceUrl?: string;
-  note?: string;
 }
 
 export interface BusRoute {

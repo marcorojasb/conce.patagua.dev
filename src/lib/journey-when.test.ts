@@ -47,7 +47,6 @@ const r77: Route = {
   operator: 'Test',
   headway: '',
   hours: '',
-  frequencyByDay: {},
   stops: [],
   path: [],
   directions: [

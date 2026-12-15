@@ -13,7 +13,6 @@ function route(over: Partial<Route>): Route {
     operator: 'Op',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     ...over,

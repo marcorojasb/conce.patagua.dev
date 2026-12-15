@@ -28,7 +28,6 @@ function busRoute(id: string): Route {
     operator: 'Vía Láctea',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     directions: [

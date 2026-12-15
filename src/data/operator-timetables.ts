@@ -42,7 +42,11 @@ export interface OperatorTimetable {
   /** Pie del tablero de salidas de la ficha: fuente, fecha y lo que la lista no asegura, en una línea. */
   boardSourceLabel: string;
   sourceUrl: string;
-  note: string;
+  /** Día en que se leyó la lista (ISO) y otros días que trajeron las mismas salidas. */
+  readOn: string;
+  sameOn?: readonly string[];
+  /** La página se generó con salidas ya fuera de la venta: pueden faltar las primeras. */
+  firstMayBeMissing?: true;
 }
 
 function min(hhmm: string): number {
@@ -64,15 +68,11 @@ const KUPOS_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kup
 // resto (el 05:30 de la empresa, que no distingue el acceso universal y qué
 // días vale) lo dice la nota de «Sobre estos datos».
 const KUPOS_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 25 nov 2026 · pueden faltar las primeras desde Santa Juana';
-const KUPOS_NOTE =
-  'Lista de venta del operador del miércoles 25 nov 2026, igual el jueves 3 dic 2026: el visor la usa de lunes a viernes. No dice qué salidas hacen los buses con acceso universal (201 AU). La página de la empresa en kupos.cl (/es/pasajes/bus/transportes-santa-juana) dice que desde Santa Juana la primera sale a las 05:30, pero la lista del día empieza a las 06:30: puede que falten las primeras.';
 
 // La página desde Santa Juana se generó a las 06:12, con la de 06:30 ya agotada:
 // pueden faltar salidas anteriores. La de Concepción, a las 03:59, está completa.
 const KUPOS_SATURDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (5 dic 2026)';
 const KUPOS_SATURDAY_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 5 dic 2026 · pueden faltar las primeras desde Santa Juana';
-const KUPOS_SATURDAY_NOTE =
-  'Lista de venta del operador del sábado 5 dic 2026: el visor la usa los sábados. No dice qué salidas hacen los buses con acceso universal (201 AU). La página desde Santa Juana se generó a las 06:12, así que puede que falten salidas antes de las 06:30.';
 
 // Igual que el sábado: la página desde Santa Juana se generó a las 06:12 y la de
 // Concepción, a las 03:57. La del martes festivo 8-12-2026 trajo las mismas
@@ -81,8 +81,6 @@ const KUPOS_SATURDAY_NOTE =
 // salido de la venta): vale también los festivos.
 const KUPOS_SUNDAY_SOURCE_LABEL = 'Transportes Santa Juana · salidas a la venta en kupos.cl (6 dic 2026 y 8 dic 2026)';
 const KUPOS_SUNDAY_BOARD_SOURCE_LABEL = 'Transportes Santa Juana · kupos.cl · 6 dic 2026 · pueden faltar las primeras desde Santa Juana';
-const KUPOS_SUNDAY_NOTE =
-  'Lista de venta del operador del domingo 6 dic 2026, igual el martes festivo 8 dic 2026: el visor la usa los domingos y los festivos. No dice qué salidas hacen los buses con acceso universal (201 AU). La página desde Santa Juana se generó a las 06:12 (el festivo, a las 06:19, ya sin la de 06:30), así que puede que falten salidas antes de las 06:30.';
 
 export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
   {
@@ -102,7 +100,9 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SOURCE_LABEL,
     boardSourceLabel: KUPOS_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
-    note: KUPOS_NOTE,
+    readOn: '2026-11-25',
+    sameOn: ['2026-12-03'],
+    firstMayBeMissing: true,
   },
   {
     scheduleKey: 'gtfs-route-949#1',
@@ -121,7 +121,8 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SOURCE_LABEL,
     boardSourceLabel: KUPOS_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
-    note: KUPOS_NOTE,
+    readOn: '2026-11-25',
+    sameOn: ['2026-12-03'],
   },
   {
     scheduleKey: 'gtfs-route-949#0',
@@ -137,7 +138,8 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SATURDAY_SOURCE_LABEL,
     boardSourceLabel: KUPOS_SATURDAY_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
-    note: KUPOS_SATURDAY_NOTE,
+    readOn: '2026-12-05',
+    firstMayBeMissing: true,
   },
   {
     scheduleKey: 'gtfs-route-949#1',
@@ -153,7 +155,7 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SATURDAY_SOURCE_LABEL,
     boardSourceLabel: KUPOS_SATURDAY_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
-    note: KUPOS_SATURDAY_NOTE,
+    readOn: '2026-12-05',
   },
   {
     scheduleKey: 'gtfs-route-949#0',
@@ -170,7 +172,9 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SUNDAY_SOURCE_LABEL,
     boardSourceLabel: KUPOS_SUNDAY_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
-    note: KUPOS_SUNDAY_NOTE,
+    readOn: '2026-12-06',
+    sameOn: ['2026-12-08'],
+    firstMayBeMissing: true,
   },
   {
     scheduleKey: 'gtfs-route-949#1',
@@ -187,7 +191,8 @@ export const OPERATOR_TIMETABLES: readonly OperatorTimetable[] = [
     sourceLabel: KUPOS_SUNDAY_SOURCE_LABEL,
     boardSourceLabel: KUPOS_SUNDAY_BOARD_SOURCE_LABEL,
     sourceUrl: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana',
-    note: KUPOS_SUNDAY_NOTE,
+    readOn: '2026-12-06',
+    sameOn: ['2026-12-08'],
   },
 ];
 

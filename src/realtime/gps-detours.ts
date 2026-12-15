@@ -7,7 +7,8 @@
 // por una hora, los que ya terminaron, con desde cuándo volvieron a pasar. El
 // recolector los rehace al cerrar cada ciclo de 15 min y el Worker los guarda
 // 5 min: se piden al abrir el visor y de nuevo pasados GPS_DETOURS_REFRESH_MS
-// con la pestaña a la vista. Todos los que los leen (chip y ficha de avisos,
+// con la pestaña a la vista, o GPS_DETOURS_ACTIVE_REFRESH_MS mientras algún
+// desvío sigue (para saber antes cuándo vuelven a pasar o si crece). Todos los que los leen (chip y ficha de avisos,
 // fichas de línea y de paradero, mapa y planificador) comparten una sola
 // copia y una sola consulta. Si falla, no hay desvíos del GPS: quedan los
 // avisos curados.
@@ -15,6 +16,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 export const GPS_DETOURS_REFRESH_MS = 15 * 60_000;
+/** Mientras algún desvío sigue: lo que el Worker guarda cada respuesta. */
+export const GPS_DETOURS_ACTIVE_REFRESH_MS = 5 * 60_000;
+
+/** Cada cuánto releerlos: más seguido mientras algún desvío sigue. */
+export function gpsDetoursRefreshMs(active: readonly unknown[]): number {
+  return active.length > 0 ? GPS_DETOURS_ACTIVE_REFRESH_MS : GPS_DETOURS_REFRESH_MS;
+}
 
 /**
  * Lo que hicieron las últimas micros que vio el GPS en los paraderos del
@@ -260,7 +268,7 @@ function load(): Promise<void> {
 }
 
 function refreshIfOld(): void {
-  if (!document.hidden && Date.now() - loadedAt >= GPS_DETOURS_REFRESH_MS) void load();
+  if (!document.hidden && Date.now() - loadedAt >= gpsDetoursRefreshMs(items)) void load();
 }
 
 let users = 0;

@@ -33,7 +33,6 @@ function route(id: string, fields: Partial<Route>): Route {
     operator: 'Test',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     ...fields,

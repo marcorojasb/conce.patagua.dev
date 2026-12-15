@@ -15,6 +15,7 @@ import { SheetActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { CompareBars } from '@/components/ui/compare-bars';
+import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
 import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
 import { StopStrip } from '@/components/ui/stop-strip';
@@ -984,6 +985,37 @@ export default function SistemaGraficoInterfaz() {
                 { key: 'dom', label: 'Dom', cells: [['14:00'], ['15:45']] },
               ]}
             />
+          </Specimen>
+
+          <Specimen
+            name="Filas de datos"
+            rule="«Sobre estos datos» y «Cómo pagar»: una fila por dato con su pictograma, la fuente o el valor en chips y, si hace falta, una nota corta debajo. Un chip con enlace lleva a la fuente; uno punteado marca un dato aproximado o viejo. Los rótulos de la ficha se explican aparte, término y significado en una línea."
+          >
+            <div className="w-full max-w-sm space-y-2 text-detalle text-muted-foreground">
+              <DataRows
+                rows={[
+                  {
+                    key: 'red',
+                    icon: <Pictogram kind="paradero" />,
+                    what: 'Trazado y paraderos',
+                    value: <SourceChip href="#">Transapp · 30 nov 2026</SourceChip>,
+                  },
+                  {
+                    key: 'frecuencia',
+                    icon: <Pictogram kind="en-vivo" />,
+                    what: 'Frecuencia',
+                    value: (
+                      <>
+                        <SourceChip>GPS · 6 días hábiles</SourceChip>
+                        <SourceChip tone="stale">donde no midió: programa 2025</SourceChip>
+                      </>
+                    ),
+                    note: 'Cada cuánto pasa, medido con las micros en la calle.',
+                  },
+                ]}
+              />
+              <TermList terms={[{ term: 'cada 9 min', meaning: 'lo que midió el GPS en esa hora' }]} />
+            </div>
           </Specimen>
         </div>
 
