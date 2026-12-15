@@ -1837,7 +1837,11 @@ step('S24 línea nueva sin frecuencia: horario de servicio de Transapp, sin sali
   withSession({ url: '/?route=20NF', clock: '2026-12-09T07:00:00-03:00' }, async ({ page }) => {
     const sheet = surface(page).first();
     await surfaceWith(page, /Frecuencia\s+Sin dato/, '20NF says its frequency is not known');
-    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}\s+sin salidas de 09:00 a 16:00/, '20NF "Horario" tile with its midday break');
+    await surfaceWith(page, /Horario\s+06:00–\d{2}:\d{2}/, '20NF "Horario" tile');
+    // La pausa del mediodía la dibuja la tira del día (dos tramos); en palabras, solo para el lector de pantalla.
+    const spans = await sheet.locator('[data-no-frequency] [data-service-strip] [data-strip-span]').count();
+    if (spans !== 2) fail(`20NF "Horario" tile should draw its two windows of the day, got ${spans}.`);
+    await visible(sheet.locator('[data-no-frequency] .sr-only', { hasText: 'sin salidas de 09:00 a 16:00' }), '20NF midday break for screen readers');
     await surfaceWith(page, /Ahora\s+En servicio\s+sale hasta las 09:00/, '20NF "Ahora" while it departs');
     const info = await sheet.innerText();
     if (/Sin horario publicado/.test(info)) fail('20NF Info still says it has no published schedule.');
@@ -1879,8 +1883,9 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
   await withSession({ url: '/?route=20NF', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /Frecuencia por sentido\s+cada 31 min\s+espera ~17 min/, '20NF counts only the direction departing now');
     await surfaceWith(page, /a Lomas Coloradas[\s\S]*ahora cada 31 min/, '20F measured frequency now');
-    const north = (await surface(page).first().innerText()).match(/Pta\. Los Leones\s+\d+ paraderos[^\n]*/)?.[0];
-    if (!north) fail('20N direction row not found.');
+    const northRow = surface(page).first().locator('section[aria-label="Sentidos"] li', { hasText: 'Pta. Los Leones' });
+    if ((await northRow.count()) !== 1) fail('20N direction row not found.');
+    const north = await northRow.innerText();
     if (/ahora cada/.test(north)) fail(`20N, which does not depart at 18:00, shows a frequency «ahora»: ${north}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
@@ -2229,7 +2234,8 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
 
 step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal según el GPS, solo si hay cuenta', async () => {
   await withSession({ url: '/?route=22XE', fleet: 'fixtures' }, async ({ page }) => {
-    await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s% de las micros vistas por GPS en 14 días/, '22XE fleet with its universal access count');
+    await surfaceWith(page, /Flota\s+15 micros ·\s+14 con acceso universal\s+93\s%\s+con GPS · 14 días/, '22XE fleet with its universal access count');
+    if ((await surface(page).locator('[data-fleet-share]').count()) !== 1) fail('22XE fleet share is not drawn as a bar.');
     if ((await surface(page).first().locator('[data-access-symbol]').count()) < 1) fail('The universal access count has no access symbol.');
     // Acceso universal de forma recurrente (src/lib/universal-access.ts), 8 de 8 días: el símbolo al lado de la insignia, a la vista (antes que el medio, que se oculta si no cabe) y sobre el título.
     const headerMark = surface(page).first().getByRole('img', { name: 'Con micros de acceso universal: alguna anduvo 8 de 8 días' }).first();
@@ -2246,7 +2252,7 @@ step('D5 ficha de recorrido: cuántas de sus micros traen acceso universal segú
     }
     // Con flota oficial (la 201): los buses de la DTPR y, en la misma fila, los de acceso universal.
     await goto(page, '/?route=201');
-    await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s% de las 23 micros vistas por GPS en 14 días/, '201 official fleet with its universal access count');
+    await surfaceWith(page, /Flota\s+23 buses ·\s+6 con acceso universal\s+26\s%\s+de 23 micros con GPS · 14 días/, '201 official fleet with its universal access count');
     // Un recorrido que no está en la cuenta no lleva la cifra.
     await goto(page, '/?route=80BV');
     await surfaceWith(page, /hoy, /, '80BV Info');
@@ -4982,9 +4988,12 @@ step('M1 marcha blanca el 4-12-2026: barra con hoy en las micros BusApp y en Tar
     await goto(page, '/?route=401');
     const tome = page.locator('[data-fare-busapp="mixed"]');
     await visible(tome.getByRole('img', { name: label, exact: true }), '401 payment timeline');
-    const validation = tome.getByText(/valida al subir y otra vez al bajar/);
-    await visible(validation, '401 validation line');
-    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation line is folded inside «Cómo pagar».');
+    // En dos pasos dibujados («valida [al subir] → [al bajar]»); la oración, para el lector de pantalla.
+    const validation = surface(page).locator('[data-fare-steps]');
+    await visible(validation.getByText('al subir', { exact: true }), '401 validation steps');
+    await visible(validation.getByText('al bajar', { exact: true }), '401 validation steps');
+    if (!/valida al subir y otra vez al bajar/.test(await validation.innerText())) fail('The 401 validation steps lack their sentence.');
+    if ((await validation.evaluate((el) => el.closest('details') !== null))) fail('The 401 validation steps are folded inside «Cómo pagar».');
     for (const code of ['L1', '302']) {
       await goto(page, `/?route=${code}`);
       await visible(surface(page).getByText('Tarifa', { exact: true }), `${code} fare card`);
@@ -5005,7 +5014,7 @@ step('M2 marcha blanca: los últimos días se avisan en la barra; desde el 1-03-
   });
   await withSession({ url: '/?route=30QE', clock: '2027-03-01T10:30:00-03:00' }, async ({ page }) => {
     const fare = page.locator('[data-fare-busapp="electronic"]');
-    await visible(fare.getByText('Solo pago electrónico: ya no se recibe efectivo.', { exact: true }), 'electronic-only phase line');
+    await visible(fare.getByText('sin efectivo desde el 1 mar 2027', { exact: true }), 'electronic-only phase chip');
     if ((await page.locator('[data-payment-timeline]').count()) > 0) fail('The payment timeline is still shown after the cash period.');
   });
   // Tarjeta BusApp abierta al pasar la medianoche del último día: la barra sigue al reloj.
