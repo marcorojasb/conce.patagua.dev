@@ -30,13 +30,16 @@ describe('routeFare', () => {
     });
   });
 
-  it('Tomé: validar al subir y al bajar, a la vista solo con pago electrónico', () => {
+  it('Tomé: validar al subir y al bajar, en dos pasos y solo con pago electrónico', () => {
     const tome = { type: 'micro', network: 'Interurbano Tomé' } as const;
-    expect(routeFare(tome, 'mixed').validation).toMatch(/valida al subir y otra vez al bajar/);
-    expect(routeFare(tome, 'electronic').validation).toMatch(/valida al subir y otra vez al bajar/);
-    expect(routeFare(tome, 'cash-only').validation).toBeNull();
-    expect(routeFare(tome, 'mixed').note ?? '').not.toMatch(/valida/);
-    expect(routeFare({ type: 'micro', network: 'Urbano' }, 'mixed').validation).toBeNull();
+    expect(routeFare(tome, 'mixed').steps).toMatchObject({ lead: 'valida', steps: ['al subir', 'al bajar'], aside: 'cualquier validador' });
+    expect(routeFare(tome, 'electronic').steps?.sentence).toMatch(/valida al subir y otra vez al bajar/);
+    expect(routeFare(tome, 'cash-only').steps).toBeNull();
+    expect(routeFare({ type: 'micro', network: 'Urbano' }, 'mixed').steps).toBeNull();
+  });
+
+  it('Biotrén: cobra de la zona de subida a la de bajada, en dos pasos', () => {
+    expect(routeFare({ type: 'biotren', network: 'Biotrén' }, 'mixed').steps).toMatchObject({ lead: 'cobra', steps: ['zona de subida', 'zona de bajada'] });
   });
 
   it('las fechas de las notas y los chips van como en todo el visor, «23 feb 2025», con espacios comunes (se buscan y se copian tal cual)', () => {
@@ -50,7 +53,7 @@ describe('routeFare', () => {
     ] as const;
     for (const route of networks) {
       const fare = routeFare(route, 'mixed');
-      for (const text of [fare.note ?? '', ...fare.facts]) expect(text).not.toMatch(/[\u2011\u00a0]|\d-\d{2}-\d{4}/);
+      for (const text of fare.facts) expect(text).not.toMatch(/[\u2011\u00a0]|\d-\d{2}-\d{4}/);
     }
     expect(routeFare(networks[0], 'mixed').facts).toContain('desde 23 feb 2025');
     expect(routeFare(networks[1], 'mixed').facts).toContain('desde 2 ene 2026');
