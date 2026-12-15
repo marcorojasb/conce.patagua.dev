@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { CompareBars } from '@/components/ui/compare-bars';
 import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
+import { FigureRow } from '@/components/ui/figure-row';
 import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
 import { StopStrip } from '@/components/ui/stop-strip';
@@ -1016,6 +1017,19 @@ export default function SistemaGraficoInterfaz() {
               />
               <TermList terms={[{ term: 'cada 9 min', meaning: 'lo que midió el GPS en esa hora' }]} />
             </div>
+          </Specimen>
+
+          <Specimen
+            name="Fila de cifras"
+            rule="Dos a cuatro números que cuentan un hecho, cada uno con su rótulo chico debajo, en vez de la oración que los encadena. La cifra que avisa va en ámbar. Un dato que no es cifra, como el último día, va en un chip al lado."
+          >
+            <FigureRow
+              figures={[
+                { key: 'micros', value: '43', label: 'micros por otra calle' },
+                { key: 'dias', value: '2', label: 'días' },
+                { key: 'pasaron', value: '0', label: 'pasaron por aquí', tone: 'stale' },
+              ]}
+            />
           </Specimen>
         </div>
 

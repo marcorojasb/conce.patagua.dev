@@ -90,7 +90,7 @@ export const SERVICE_NOTICES: readonly ServiceNotice[] = [
         ],
         skippedStops: ['gtfs-stop-39600', 'gtfs-stop-37496', 'gtfs-stop-45064'],
         evidence:
-          "Hasta las 10:00 de hoy ninguna micro de estas líneas pasó por Lientur esq. Barros Arana ni por O'Higgins esq. Janequeo (el lunes, de 9 a 51 por línea); en vivo bajaban por Freire hacia Paicaví.",
+          'Hasta las 10:00, ninguna por esos paraderos; el lunes, de 9 a 51 por línea.',
       },
     ],
     announcedDetours: [

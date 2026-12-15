@@ -1,6 +1,6 @@
 // Calendario de la marcha blanca del pago electrónico: una barra del primer
-// al último día con efectivo a bordo, con hoy marcado, y la frase de lo que
-// cambia. Va a la vista en la tarifa de las micros BusApp y arriba de «Tarjeta
+// al último día con efectivo a bordo, con hoy marcado, y lo que cambia en
+// chips. Va a la vista en la tarifa de las micros BusApp y arriba de «Tarjeta
 // BusApp»: el fin del efectivo es el cambio más grande del año para quien paga
 // la micro, y antes solo se avisaba en las dos últimas semanas.
 
@@ -13,7 +13,7 @@ import {
   cashPeriodProgress,
 } from '@/lib/bus-payment';
 import { MONTH_ABBREVIATIONS, formatIsoDate } from '@/lib/chile-time';
-import { cn } from '@/lib/utils';
+import { StatusChip } from '@/components/ui/status-chip';
 
 /** "2026-12-01" → "1 dic", el rótulo corto de los extremos de la barra. */
 function dayMonth(iso: string): string {
@@ -57,14 +57,16 @@ export function PaymentTimeline({ now }: { now: Date }) {
         </svg>
         <span aria-hidden>{dayMonth(BUS_CASH_LAST_DAY)}</span>
       </div>
-      <p>
-        Efectivo o pago electrónico hasta el <span className="whitespace-nowrap">{CASH_LAST_DAY}</span> · desde el{' '}
-        <span className="whitespace-nowrap">{ELECTRONIC_ONLY}</span>, solo electrónico ·{' '}
-        <span className={cn('whitespace-nowrap tabular-nums', warn && 'font-medium')}>
-          {warn && <Clock className="mr-1 inline size-3 -translate-y-px text-stale" aria-hidden />}
+      {/* Lo que cambia, en chips: la barra ya dice hasta cuándo hay efectivo. */}
+      <div className="flex flex-wrap items-center gap-1">
+        <StatusChip tone="muted">efectivo o electrónico</StatusChip>
+        <StatusChip tone="muted" className="whitespace-nowrap">
+          desde el {ELECTRONIC_ONLY}: solo electrónico
+        </StatusChip>
+        <StatusChip tone={warn ? 'stale' : 'muted'} icon={warn ? <Clock aria-hidden /> : undefined} className="whitespace-nowrap tabular-nums">
           {daysLeft === 1 ? 'hoy es el último día' : `quedan ${daysLeft} días`}
-        </span>
-      </p>
+        </StatusChip>
+      </div>
     </div>
   );
 }

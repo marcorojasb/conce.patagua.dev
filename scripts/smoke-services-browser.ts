@@ -2390,10 +2390,12 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
   await withSession({ url: '/?stop=gtfs-stop-42315', bypassed: 'fixtures', live: 'bypassed' }, async ({ page }) => {
     const notice = page.locator('[data-stop-bypass]');
     await visible(notice.filter({ hasText: 'Estas líneas no pasan por aquí: van por otra calle.' }), 'stop whose lines go by another street');
-    await visible(
-      notice.filter({ hasText: 'El GPS vio 43 micros de estas líneas ir por otra calle en 2 días y ninguna pasar por aquí.' }),
-      'the stop says how many micros and days',
-    );
+    // La evidencia en cifras: micros, días y cuántas pasaron.
+    const figures = (where: Locator) =>
+      where.locator('[data-bypass-evidence] [data-figure]').evaluateAll((els) => els.map((f) => `${f.querySelector('dd')?.textContent} ${f.querySelector('dt')?.textContent}`).join(' · '));
+    await visible(notice.locator('[data-bypass-evidence]'), 'the stop says how many micros and days');
+    const evidence = await figures(notice);
+    if (evidence !== '43 micros por otra calle · 2 días · 0 pasaron por aquí') fail(`Unexpected evidence at San Martín esq. Serrano: ${evidence}`);
     // Se dibuja el recorrido oficial por donde no pasan, con sus 3 paraderos y sin calle (no se sabe por dónde van).
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3 && map.streets === 0, 'the stop sheet draws where they do not pass');
     // No es un aviso del día: sin chip.
@@ -2408,14 +2410,15 @@ step('D9 paraderos por donde las micros van por otra calle: las fichas lo dicen 
     if (await page.locator('[data-stop-schedule] [data-detoured="bypass"]').count()) fail('The live 401 and 411 are repeated below as lines that do not pass.');
     // La ficha de la línea: por sentido, sus paraderos y la evidencia; se dibuja con esa ficha.
     await goto(page, '/?route=401&dir=1');
-    await visible(
-      page.locator('[data-route-bypass="1"]').filter({ hasText: /^401 a [^:]+: va por otra calle y no pasa por 3 paraderos\./ }),
-      '401 sheet with the stops where it does not pass',
-    );
+    const routeBypass = page.locator('[data-route-bypass="1"]');
+    await visible(routeBypass.filter({ hasText: /401\s*a [^:]+: va por otra calle/ }), '401 sheet with the direction that goes by another street');
+    await visible(routeBypass.locator('[data-detour-strip="3"]'), '401 sheet with the 3 stops where it does not pass, drawn');
     await waitForDetourMap(page, (map) => map.drawings === 1 && map.stops === 3, 'the 401 sheet draws where it does not pass');
     // Un paradero suelto (Diego Portales, siete líneas): la nota, sin «Ver en el mapa» (el mapa ya está ahí).
     await goto(page, '/?stop=gtfs-stop-49281');
-    await visible(notice.filter({ hasText: 'El GPS vio 68 micros de estas líneas ir por otra calle en 2 días; 3 pasaron por aquí.' }), 'Diego Portales with seven lines');
+    await visible(notice.locator('[data-bypass-evidence]'), 'Diego Portales with seven lines');
+    const portales = await figures(notice);
+    if (portales !== '68 micros por otra calle · 2 días · 3 pasaron por aquí') fail(`Unexpected evidence at Diego Portales: ${portales}`);
     if ((await notice.locator(DATA.detourShow).count()) > 0) fail('A single stop offers «Ver en el mapa».');
   });
 });

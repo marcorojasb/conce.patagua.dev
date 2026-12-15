@@ -42,14 +42,16 @@
 // paradero ya tiene aviso curado o desvío del GPS no se repite.
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronRight, MapPinned, Store } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, MapPinned, Store } from 'lucide-react';
 import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip, TenthsMeter } from '@/components/detour-parts';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
+import { FigureRow } from '@/components/ui/figure-row';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
+import { StatusChip } from '@/components/ui/status-chip';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { SERVICE_NOTICES, type ServiceDetour, type ServiceNotice } from '@/data/service-notices';
@@ -59,7 +61,7 @@ import { useFerias } from '@/hooks/use-ferias';
 import { flyMapTo } from '@/hooks/use-view-state';
 import {
   bypassDetoursToDraw,
-  bypassEvidenceSentence,
+  bypassEvidenceFigures,
   evidenceAcrossLines,
   evidenceAcrossStops,
   resolveBypassedStops,
@@ -772,21 +774,21 @@ function RouteBypassNotice({
   onShow: (toDraw: DetourToDraw) => void;
 }) {
   const names = direction.stops.map((s) => stopName(s.stopId));
-  const n = names.length;
+  const destination = route.directions?.find((d) => d.directionId === direction.directionId)?.destination;
   const runs = bypassDetoursToDraw([direction], ROUTES).flatMap((group) => group.lines);
   const toDraw: DetourToDraw = { id: `otra-calle:${direction.routeId}#${direction.directionId}`, lines: runs, paths: [], endedAt: null };
   return (
     <div data-route-bypass={direction.directionId}>
       <Notice tone="warning" icon={<AlertTriangle />}>
-        <p>
-          <strong className="font-semibold">
-            {directionName(route, direction.directionId)}: va por otra calle y no pasa por {n === 1 ? 'un paradero' : `${n} paraderos`}.
-          </strong>{' '}
-          {capitalize(listJoin(names))}.
+        {/* El sentido en su insignia y los paraderos dibujados como en un desvío (DetourStrip), sin oraciones. */}
+        <p className="font-semibold">
+          <span className="mr-1.5 inline-flex align-middle">
+            <RouteBadge code={directionCode(route, direction.directionId)} color={route.color} size="sm" />
+          </span>
+          {destination ? `a ${destination}: va por otra calle` : 'Va por otra calle'}
         </p>
-        <p className="mt-1 text-muted-foreground">
-          {bypassEvidenceSentence(evidenceAcrossStops(direction.stops), n === 1 ? 'ese paradero' : 'esos paraderos', now)}
-        </p>
+        <DetourStrip className="mt-1.5" from={null} to={null} skipped={names} plural={false} />
+        <BypassEvidence className="mt-1.5" {...bypassEvidenceFigures(evidenceAcrossStops(direction.stops), 'ahí', now)} />
         {runs.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => onShow(toDraw)} />}
       </Notice>
     </div>
@@ -970,11 +972,26 @@ function StopBypassNotice({
           </strong>
         </p>
         <LineBadges lines={gpsLines(entries.map(({ direction }) => direction))} onSelectRoute={onSelectRoute} />
-        <p className="mt-1.5 text-muted-foreground">
-          {bypassEvidenceSentence(evidenceAcrossLines(entries.map(({ stop }) => stop)), 'aquí', now, plural ? ' de estas líneas' : '')}
-        </p>
+        <BypassEvidence className="mt-1.5" {...bypassEvidenceFigures(evidenceAcrossLines(entries.map(({ stop }) => stop)), 'aquí', now)} />
         {drawing && drawing.bounds.length > 1 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(toDraw, view)} />}
       </Notice>
+    </div>
+  );
+}
+
+/**
+ * La evidencia de «va por otra calle» en cifras (FigureRow) y, si la última
+ * vez no fue ayer, el día en un chip.
+ */
+function BypassEvidence({ figures, lastDay, className }: ReturnType<typeof bypassEvidenceFigures> & { className?: string }) {
+  return (
+    <div className={cn('flex flex-wrap items-end gap-x-4 gap-y-1.5', className)} data-bypass-evidence>
+      <FigureRow figures={figures} />
+      {lastDay && (
+        <StatusChip tone="muted" icon={<CalendarDays aria-hidden />}>
+          última vez {lastDay}
+        </StatusChip>
+      )}
     </div>
   );
 }

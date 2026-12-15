@@ -169,23 +169,42 @@ export function evidenceAcrossStops(stops: readonly BypassedStop[]): BypassEvide
   };
 }
 
-const micros = (n: number) => (n === 1 ? 'una micro' : `${n} micros`);
-
 /** Mediodía de ese día de Chile (para dayLabel). */
 const chileNoon = (day: string) => Date.parse(`${day}T16:00:00Z`);
 
+/** Una cifra de la evidencia, con su rótulo chico (FigureRow). */
+export interface BypassFigure {
+  key: 'micros' | 'dias' | 'pasaron';
+  value: string;
+  label: string;
+  tone?: 'stale';
+}
+
 /**
- * La evidencia en una frase: «El GPS vio 37 micros ir por otra calle en 2
- * días y ninguna pasar por aquí.», «…en 2 a 3 días; 2 pasaron por aquí.».
- * Si la última vez no fue ayer (no hubo datos después), lo dice. `where` es
- * por dónde no pasan: «aquí», «ese paradero», «esos paraderos».
+ * La evidencia en cifras: cuántas micros fueron por otra calle, en cuántos
+ * días y cuántas pasaron por donde no pasan («43 micros por otra calle · 2
+ * días · 0 pasaron por aquí»), y la última vez si no fue ayer ni hoy (no hubo
+ * datos después). `where` es por dónde no pasan: «aquí» en el paradero y
+ * «ahí» bajo la tira de paraderos del recorrido.
  */
-export function bypassEvidenceSentence(evidence: BypassEvidence, where: string, now: number, of = ''): string {
-  const days = evidence.minDays === evidence.maxDays ? `${evidence.maxDays}` : `${evidence.minDays} a ${evidence.maxDays}`;
-  const lead = `El GPS vio ${micros(evidence.micros)}${of} ir por otra calle en ${days} ${evidence.maxDays === 1 ? 'día' : 'días'}`;
-  const passed =
-    evidence.passed === 0 ? ` y ninguna pasar por ${where}` : `; ${evidence.passed === 1 ? 'una pasó' : `${evidence.passed} pasaron`} por ${where}`;
+export function bypassEvidenceFigures(
+  evidence: BypassEvidence,
+  where: string,
+  now: number,
+): { figures: BypassFigure[]; lastDay: string | null } {
+  const days = evidence.minDays === evidence.maxDays ? `${evidence.maxDays}` : `${evidence.minDays}–${evidence.maxDays}`;
   const lastDay = evidence.last ? dayLabel(chileNoon(evidence.last), now) : '';
-  const last = lastDay && lastDay !== 'ayer' && lastDay !== 'hoy' ? ` La última vez fue ${lastDay}.` : '';
-  return `${lead}${passed}.${last}`;
+  return {
+    figures: [
+      { key: 'micros', value: `${evidence.micros}`, label: evidence.micros === 1 ? 'micro por otra calle' : 'micros por otra calle' },
+      { key: 'dias', value: days, label: evidence.maxDays === 1 ? 'día' : 'días' },
+      {
+        key: 'pasaron',
+        value: `${evidence.passed}`,
+        label: `${evidence.passed === 1 ? 'pasó' : 'pasaron'} por ${where}`,
+        ...(evidence.passed === 0 ? { tone: 'stale' as const } : {}),
+      },
+    ],
+    lastDay: lastDay && lastDay !== 'ayer' && lastDay !== 'hoy' ? lastDay : null,
+  };
 }

@@ -119,7 +119,7 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     expect(el.textContent).not.toContain('por el recorrido');
     expect(el.textContent).toContain('patente PRUE71');
     // «4 min» en verde: son minutos en vivo, con su GPS.
-    const time = container.querySelector('[title^="En vivo: la estima el visor"]')!;
+    const time = container.querySelector('[title^="En vivo: minutos del visor"]')!;
     expect(time.textContent).toBe('4 min, en vivo, según su GPS');
     expect(time.className).toContain('text-live');
     expect(container.querySelector('[data-access-symbol]')).not.toBeNull();
@@ -134,7 +134,7 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     // 900 m hace 30 s y llega en 6 min: le faltan unos 830 m.
     expect(el.textContent).toContain('a unos 830 m');
     expect(el.textContent).not.toContain('3,1 km');
-    expect(container.querySelector('[title^="En vivo: la estima el visor"]')!.textContent).toBe('6 min, en vivo, según su GPS');
+    expect(container.querySelector('[title^="En vivo: minutos del visor"]')!.textContent).toBe('6 min, en vivo, según su GPS');
   });
 
   it('con los minutos del visor corridos con lo medido, se ve igual: solo lo dice el título', () => {
@@ -143,8 +143,8 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     const container = row({ next: shifted, later: [] });
     const el = container.querySelector('[data-by-gps]')!;
     expect(el.getAttribute('data-visor-shift')).toBe('-30');
-    const time = container.querySelector('[title^="En vivo: la estima el visor"]')!;
-    expect(time.getAttribute('title')).toMatch(/, ajustada con lo que suele errar a esta hora$/);
+    const time = container.querySelector('[title^="En vivo: minutos del visor"]')!;
+    expect(time.getAttribute('title')).toMatch(/, ajustados a su error habitual$/);
     expect(time.textContent).toBe('4 min, en vivo, según su GPS');
     expect(time.className).toContain('text-live');
     cleanup();
@@ -152,7 +152,7 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     for (const gps of [{}, { shiftMs: 0 }]) {
       const plain = row({ next: seen({}, gps), later: [] });
       expect(plain.querySelector('[data-by-gps]')!.hasAttribute('data-visor-shift')).toBe(false);
-      expect(plain.querySelector('[title^="En vivo: la estima el visor"]')!.getAttribute('title')).not.toContain('ajustada');
+      expect(plain.querySelector('[title^="En vivo: minutos del visor"]')!.getAttribute('title')).not.toContain('ajustados');
       cleanup();
     }
   });
@@ -186,7 +186,7 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     // A 676 m hace 50 s y llega en 20 s: ya no está a 676 m.
     const due = row({ next: arrival({ arrivalAt: NOW + 20_000, gps: { alongM: 676, positionAt: NOW - 50_000, bearing: 90, timed: true } }), later: [] });
     const el = due.querySelector('[data-by-gps]')!;
-    expect(due.querySelector('[title^="En vivo: la estima el visor"]')!.textContent).toBe('llegando, en vivo, según su GPS');
+    expect(due.querySelector('[title^="En vivo: minutos del visor"]')!.textContent).toBe('llegando, en vivo, según su GPS');
     expect(el.textContent).toContain('a unos 190 m');
     expect(el.textContent).not.toContain('676 m');
     cleanup();
