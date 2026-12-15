@@ -9,13 +9,15 @@
 // El pago siempre se hace allá: el visor no arma formularios de pago.
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { ExternalLink, Loader2, ShieldCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, Clock, ExternalLink, Loader2, Phone, ShieldCheck, Wallet } from 'lucide-react';
 import { PaymentTimeline } from '@/components/payment-timeline';
 import { Button } from '@/components/ui/button';
+import { FigureRow } from '@/components/ui/figure-row';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
+import { StatusChip } from '@/components/ui/status-chip';
 import { Switch } from '@/components/ui/switch';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { useClock } from '@/hooks/use-clock';
@@ -54,14 +56,21 @@ type Lookup =
   | { status: 'ok'; balance: number; at: Date }
   | { status: 'error'; error: LookupError };
 
-const LOOKUP_ERROR_TEXT: Record<LookupError, string> = {
-  disabled: 'La consulta dentro del visor no está activada: ábrela en mibusapp.cl.',
-  not_found: 'mibusapp.cl no encuentra esa tarjeta. Revisa el número impreso en el frente.',
-  blocked: 'La tarjeta está bloqueada. Llama al 600 600 0701 o ve a un centro de atención.',
-  not_enabled: 'mibusapp.cl dice que esa tarjeta no está habilitada para consultarla o recargarla en línea.',
-  rate_limited: 'Demasiadas consultas seguidas. Prueba en un minuto o ábrela en mibusapp.cl.',
-  failed: 'No se pudo consultar el saldo ahora. Ábrelo en mibusapp.cl.',
+/**
+ * Qué pasó con la consulta, en un chip, y qué hacer: abrir el sitio oficial,
+ * revisar el número, llamar o esperar. Sin oraciones: la acción es un enlace.
+ */
+const LOOKUP_ERROR: Record<LookupError, { chip: string; tone: 'stale' | 'muted'; next?: 'site' | 'number' | 'call' | 'wait' }> = {
+  disabled: { chip: 'consulta no activada aquí', tone: 'muted', next: 'site' },
+  not_found: { chip: 'mibusapp.cl no la encuentra', tone: 'stale', next: 'number' },
+  blocked: { chip: 'tarjeta bloqueada', tone: 'stale', next: 'call' },
+  not_enabled: { chip: 'no habilitada en línea', tone: 'stale' },
+  rate_limited: { chip: 'demasiadas consultas', tone: 'muted', next: 'wait' },
+  failed: { chip: 'sin respuesta', tone: 'muted', next: 'site' },
 };
+
+/** Atención al cliente de BusApp, para una tarjeta bloqueada. */
+const BUSAPP_PHONE = { display: '600 600 0701', href: 'tel:6006000701' };
 
 const KNOWN_ERRORS = new Set<LookupError>(['disabled', 'not_found', 'blocked', 'not_enabled', 'rate_limited']);
 
@@ -185,7 +194,13 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
             </div>
 
             {canLookup && (
-              <BalanceBlock lookup={lookup} fareAmount={fareAmount} fareLabel={URBAN_FARES[fare].label} onLookup={onLookup} />
+              <BalanceBlock
+                lookup={lookup}
+                fareAmount={fareAmount}
+                fareLabel={URBAN_FARES[fare].label}
+                siteHref={rechargeUrl(card)}
+                onLookup={onLookup}
+              />
             )}
 
             <a
@@ -199,9 +214,12 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
               {canLookup ? 'Recargar en mibusapp.cl' : 'Ver saldo y recargar en mibusapp.cl'}
               <ExternalLink className="size-3.5" aria-hidden />
             </a>
-            <p className="text-nota leading-snug text-muted-foreground">
-              Recargas de {formatClp(RULES.min)} a {formatClp(RULES.max)}, con transferencia bancaria.
-            </p>
+            <div className="flex flex-wrap gap-1.5" data-busapp-recharge-rules>
+              <StatusChip tone="muted">
+                recarga de {formatClp(RULES.min)} a {formatClp(RULES.max)}
+              </StatusChip>
+              <StatusChip tone="muted">transferencia bancaria</StatusChip>
+            </div>
           </div>
         )}
         {/* Sin escribir el número aquí: la consulta del sitio oficial. Fuera de un párrafo, con su zona de toque. */}
@@ -246,18 +264,22 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
             ))}
           </tbody>
         </table>
-        <p className="mt-1.5 text-nota leading-snug text-muted-foreground">
-          Tarifa urbana, sin transbordo entre micros. Saldo máximo en la tarjeta: {formatClp(RULES.maxBalance)}.
-        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5" data-busapp-fare-rules>
+          <StatusChip tone="muted">tarifa urbana</StatusChip>
+          <StatusChip tone="muted">sin transbordo entre micros</StatusChip>
+          <StatusChip tone="muted">saldo máximo {formatClp(RULES.maxBalance)}</StatusChip>
+        </div>
       </section>
 
       <section>
         <SectionLabel>Recargar en persona</SectionLabel>
-        <p className="leading-snug">
-          {BUSAPP_SERVICE_CENTERS.length} centros de atención y {BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')}{' '}
-          comercios del Gran Concepción.
-        </p>
-        <Button type="button" variant="outline" size="sm" className="mt-1.5" onClick={onShowRecharge}>
+        <FigureRow
+          figures={[
+            { key: 'centros', value: BUSAPP_SERVICE_CENTERS.length, label: 'centros de atención' },
+            { key: 'comercios', value: BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL'), label: 'comercios' },
+          ]}
+        />
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onShowRecharge}>
           <Pictogram kind="recarga" className="size-3.5" />
           Ver dónde recargar en el mapa
         </Button>
@@ -265,7 +287,10 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
       <section>
         <SectionLabel>App BusApp</SectionLabel>
-        <p className="leading-snug">Pago con QR desde el celular y movimientos de la cuenta.</p>
+        <div className="flex flex-wrap gap-1.5">
+          <StatusChip tone="muted">pago con QR</StatusChip>
+          <StatusChip tone="muted">movimientos de la cuenta</StatusChip>
+        </div>
         <div className="mt-1 flex gap-4">
           <a href={BUSAPP_APP_LINKS.android} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
             Android
@@ -281,8 +306,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
       {/* Dónde queda el número y hacia dónde sale; el detalle, en el artículo de privacidad. */}
       <Notice icon={<ShieldCheck />} data-busapp-privacy>
         <p>
-          El número queda en esta pestaña{remembered ? ' y en este equipo' : ''}. Sale solo hacia mibusapp.cl, al abrir sus
-          enlaces{canLookup ? ' o consultar el saldo' : ''}.{' '}
+          El número queda en {remembered ? 'este equipo' : 'esta pestaña'} y solo sale hacia mibusapp.cl.{' '}
           <a href={wikiUrl('privacidad')} className="underline underline-offset-2 hover:text-foreground">
             Privacidad
           </a>
@@ -362,11 +386,13 @@ function BalanceBlock({
   lookup,
   fareAmount,
   fareLabel,
+  siteHref,
   onLookup,
 }: {
   lookup: Lookup;
   fareAmount: number;
   fareLabel: string;
+  siteHref: string;
   onLookup: () => void;
 }) {
   return (
@@ -390,8 +416,40 @@ function BalanceBlock({
             {lookup.status === 'loading' && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
             {lookup.status === 'loading' ? 'Consultando…' : 'Consultar saldo'}
           </Button>
-          {lookup.status === 'error' && <p className="text-nota leading-snug">{LOOKUP_ERROR_TEXT[lookup.error]}</p>}
+          {lookup.status === 'error' && <LookupErrorRow error={lookup.error} siteHref={siteHref} />}
         </div>
+      )}
+    </div>
+  );
+}
+
+function LookupErrorRow({ error, siteHref }: { error: LookupError; siteHref: string }) {
+  const { chip, tone, next } = LOOKUP_ERROR[error];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-busapp-lookup-error={error}>
+      <StatusChip tone={tone} icon={<AlertTriangle />}>
+        {chip}
+      </StatusChip>
+      {next === 'site' && (
+        <a href={siteHref} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+          Ver en mibusapp.cl
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+      )}
+      {next === 'number' && <StatusChip tone="dashed">revisa el número del frente</StatusChip>}
+      {next === 'call' && (
+        <>
+          <a href={BUSAPP_PHONE.href} className={LINK_CLASS}>
+            <Phone className="size-3" aria-hidden />
+            {BUSAPP_PHONE.display}
+          </a>
+          <StatusChip tone="dashed">o un centro de atención</StatusChip>
+        </>
+      )}
+      {next === 'wait' && (
+        <StatusChip tone="dashed" icon={<Clock />}>
+          prueba en 1 min
+        </StatusChip>
       )}
     </div>
   );

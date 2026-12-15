@@ -18,14 +18,54 @@ export const MISSING_SCHEDULE_TITLE = 'Sentido sin horario';
 export type DataQualitySeverity = 'error' | 'warning' | 'info';
 export type DataQualityCategory = 'routes' | 'stops' | 'schedules' | 'geometry' | 'simulation';
 
+/** Lo que toca un hallazgo: recorridos (en insignias) o la red entera. */
+export interface DataQualitySubject {
+  /** Cómo se nombra en la consola: «la 201», «Biotrén L2», «02LH». */
+  label: string;
+  kind: 'micro' | 'biotren' | 'red';
+  /** Recorridos que la herramienta dibuja en insignias, con su código. */
+  routes?: Array<{ id: string; code: string }>;
+  /** El sentido del GTFS, cuando el hallazgo es de uno («0», «1»). */
+  direction?: string;
+  /** Lo que las insignias no dicen: el nombre de la línea («Vía Futuro»). */
+  name?: string;
+}
+
+/** Una cifra contra su referencia: el programa contra la flota real. */
+export interface DataQualityBar {
+  key: string;
+  label: string;
+  value: number;
+  /** La cifra que avisa (el programa pide más micros que las que hay). */
+  over?: boolean;
+  /** La referencia (la flota real): la barra oscura. */
+  reference?: boolean;
+}
+
+/**
+ * Un hallazgo se cuenta en piezas (insignias, chips, cifras, barras) y no en
+ * una oración: la herramienta las dibuja y `detail` las pone en una línea
+ * para la consola (data:validate). Los que solo salen con datos rotos pueden
+ * traer `detail` escrito, corto.
+ */
 export interface DataQualityIssue {
   severity: DataQualitySeverity;
   category: DataQualityCategory;
   title: string;
   detail: string;
+  subject?: DataQualitySubject;
+  /** Datos sueltos, cada uno un chip: «día hábil», «recta de 8.110 m». */
+  facts?: string[];
+  figures?: Array<{ key: string; value: string; label: string }>;
+  bars?: DataQualityBar[];
+  /** Lo que ya hace el visor al respecto, en pocas palabras: «se completa al cargar». */
+  handled?: string;
+  source?: { label: string; url: string };
   routeId?: string;
   stopId?: string;
 }
+
+type IssueParts = Pick<DataQualityIssue, 'subject' | 'facts' | 'figures' | 'bars' | 'handled' | 'source'>;
 
 export interface FixedIntervalRouteRow {
   routeId: string;
@@ -55,7 +95,9 @@ export interface DataQualityReport {
 }
 
 const PROGRAM_DAYS = { weekday: 0, saturday: 5, sunday: 6 } as const;
-const OPERATOR_DAY_PHRASES = { weekday: 'de lunes a viernes', saturday: 'el sábado', sunday: 'el domingo' } as const;
+const OPERATOR_DAYS = { weekday: 'lunes a viernes', saturday: 'sábado', sunday: 'domingo' } as const;
+/** Qué cuenta la flota real, cuando la ficha lo dice (como en la ficha del recorrido). */
+const FLEET_MEASURE = { total: 'flota con reserva', minimum: 'flota mínima' } as const;
 
 function clock(minutes: number): string {
   const m = ((minutes % 1440) + 1440) % 1440;
@@ -71,15 +113,44 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+function number(value: number): string {
+  return value.toLocaleString('es-CL');
+}
+
+function subjectText({ label, direction, name }: DataQualitySubject): string {
+  return [label, direction !== undefined && `sentido ${direction}`, name && !label.includes(name) && `(${name})`]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Las piezas en una línea, para la consola: «la 201 · día hábil · programa 85 · flota real 23 · …». */
+export function issuePartsText(parts: IssueParts): string {
+  return [
+    parts.subject && subjectText(parts.subject),
+    ...(parts.facts ?? []),
+    ...(parts.figures ?? []).map((figure) => `${figure.value} ${figure.label}`),
+    ...(parts.bars ?? []).map((bar) => `${bar.label} ${number(bar.value)}`),
+    parts.handled,
+    parts.source?.label,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function issue(
   issues: DataQualityIssue[],
   severity: DataQualitySeverity,
   category: DataQualityCategory,
   title: string,
-  detail: string,
+  detail: string | IssueParts,
   refs: Pick<DataQualityIssue, 'routeId' | 'stopId'> = {},
 ) {
-  issues.push({ severity, category, title, detail, ...refs });
+  if (typeof detail === 'string') issues.push({ severity, category, title, detail, ...refs });
+  else issues.push({ severity, category, title, detail: issuePartsText(detail), ...detail, ...refs });
+}
+
+function routeSubject(route: { id: string; ref: string }, direction?: string): DataQualitySubject {
+  return { label: route.ref, kind: 'micro', routes: [{ id: route.id, code: route.ref }], direction };
 }
 
 export function summarizeIssues(issues: readonly DataQualityIssue[]): Record<DataQualitySeverity, number> {
@@ -88,6 +159,39 @@ export function summarizeIssues(issues: readonly DataQualityIssue[]): Record<Dat
     warning: issues.filter((i) => i.severity === 'warning').length,
     info: issues.filter((i) => i.severity === 'info').length,
   };
+}
+
+export interface DataQualityEntry {
+  category: DataQualityCategory;
+  title: string;
+  issues: DataQualityIssue[];
+}
+
+/** Solo dice qué recorrido toca (y su sentido o un dato suelto): va junto a los del mismo título. */
+function onlyNamesARoute(issue: DataQualityIssue): boolean {
+  return issue.subject?.routes?.length === 1 && !issue.figures && !issue.bars && !issue.handled && !issue.source;
+}
+
+/**
+ * Los hallazgos del mismo título que solo nombran un recorrido (diez sentidos
+ * sin horario) van en una fila, con una insignia por recorrido, en vez de diez
+ * filas iguales. Quedan donde salía el primero.
+ */
+export function groupIssues(issues: readonly DataQualityIssue[]): DataQualityEntry[] {
+  const entries: DataQualityEntry[] = [];
+  const groups = new Map<string, DataQualityEntry>();
+  for (const issue of issues) {
+    const key = `${issue.severity}|${issue.category}|${issue.title}`;
+    const group = onlyNamesARoute(issue) ? groups.get(key) : undefined;
+    if (group) {
+      group.issues.push(issue);
+      continue;
+    }
+    const entry = { category: issue.category, title: issue.title, issues: [issue] };
+    entries.push(entry);
+    if (onlyNamesARoute(issue)) groups.set(key, entry);
+  }
+  return entries;
 }
 
 export function buildDataQualityReport(): DataQualityReport {
@@ -116,16 +220,14 @@ export function buildDataQualityReport(): DataQualityReport {
   for (const route of GTFS_BUS_ROUTES) {
     const directions = route.directions ?? [];
     if (directions.length === 0) {
-      issue(issues, 'error', 'routes', 'Recorrido sin sentidos', `${route.ref} no trae ningún sentido en el GTFS.`, {
-        routeId: route.id,
-      });
+      issue(issues, 'error', 'routes', 'Recorrido sin sentidos', { subject: routeSubject(route) }, { routeId: route.id });
     }
     for (const direction of directions) {
-      const label = `${route.ref} sentido ${direction.directionId}`;
+      const subject = routeSubject(route, String(direction.directionId));
       const scheduleId = `${route.id}#${direction.directionId}`;
       directionIds.add(scheduleId);
       if (direction.path.length < 2) {
-        issue(issues, 'error', 'geometry', 'Sentido sin trazado para dibujar', `${label} no trae puntos suficientes para dibujarse en el mapa.`, {
+        issue(issues, 'error', 'geometry', 'Sentido sin trazado para dibujar', { subject, facts: [`${direction.path.length} puntos`] }, {
           routeId: route.id,
         });
       }
@@ -136,7 +238,7 @@ export function buildDataQualityReport(): DataQualityReport {
             'error',
             'stops',
             'Paradero que no está en el mapa',
-            `${label} pasa por el paradero ${stopId}, que no está entre los paraderos cargados.`,
+            { subject, facts: [`paradero ${stopId}`] },
             { routeId: route.id, stopId },
           );
         }
@@ -147,7 +249,7 @@ export function buildDataQualityReport(): DataQualityReport {
           'warning',
           'schedules',
           MISSING_SCHEDULE_TITLE,
-          `${label} es un sentido del recorrido, pero no tiene horario cargado.`,
+          { subject },
           { routeId: route.id },
         );
       }
@@ -158,7 +260,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'warning',
         'schedules',
         'Recorrido sin horas de servicio',
-        `${route.ref} no trae a qué horas opera: «Operando ahora» lo mostrará siempre fuera de horario.`,
+        { subject: routeSubject(route), facts: ['siempre «fuera de horario»'] },
         { routeId: route.id },
       );
     }
@@ -180,7 +282,7 @@ export function buildDataQualityReport(): DataQualityReport {
 
   const routeQualityInputs: Array<{
     id: string;
-    label: string;
+    subject: DataQualitySubject;
     path: LatLngTuple[];
     stops: Array<Pick<Stop, 'id' | 'lat' | 'lng'>>;
     rawMaxSegmentMeters: number;
@@ -188,7 +290,7 @@ export function buildDataQualityReport(): DataQualityReport {
   }> = [
     {
       id: 'bt-l1',
-      label: 'Biotrén L1',
+      subject: { label: 'Biotrén L1', kind: 'biotren', routes: [{ id: 'bt-l1', code: 'L1' }] },
       path: BIOTREN_L1_TRACK,
       stops: BIOTREN_L1_STOPS,
       rawMaxSegmentMeters: 4_000,
@@ -196,7 +298,7 @@ export function buildDataQualityReport(): DataQualityReport {
     },
     {
       id: 'bt-l2',
-      label: 'Biotrén L2',
+      subject: { label: 'Biotrén L2', kind: 'biotren', routes: [{ id: 'bt-l2', code: 'L2' }] },
       path: BIOTREN_L2_TRACK,
       stops: BIOTREN_L2_STOPS,
       rawMaxSegmentMeters: 4_000,
@@ -206,7 +308,7 @@ export function buildDataQualityReport(): DataQualityReport {
 
   for (const route of routeQualityInputs) {
     if (route.path.length < 2) {
-      issue(issues, 'error', 'geometry', 'Recorrido sin trazado para dibujar', `${route.label} no trae puntos suficientes para dibujarse en el mapa.`, {
+      issue(issues, 'error', 'geometry', 'Recorrido sin trazado para dibujar', { subject: route.subject, facts: [`${route.path.length} puntos`] }, {
         routeId: route.id,
       });
       continue;
@@ -218,7 +320,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'warning',
         'geometry',
         'Tramo largo en el trazado de la fuente',
-        `${route.label} trae un tramo recto de ${meters(rawMax)} entre dos puntos; el visor le agrega puntos al cargar.`,
+        { subject: route.subject, facts: [`recta de ${meters(rawMax)}`], handled: 'se completa al cargar' },
         { routeId: route.id },
       );
     }
@@ -229,7 +331,7 @@ export function buildDataQualityReport(): DataQualityReport {
         'error',
         'geometry',
         'Tramo largo aun con puntos agregados',
-        `${route.label} sigue con un tramo recto de ${meters(normalizedMax)} después de agregarle puntos.`,
+        { subject: route.subject, facts: [`recta de ${meters(normalizedMax)}`] },
         { routeId: route.id },
       );
     }
@@ -241,7 +343,7 @@ export function buildDataQualityReport(): DataQualityReport {
           'error',
           'geometry',
           'Paradero lejos del trazado',
-          `${stop.id} está a ${meters(distance)} de ${route.label}.`,
+          { subject: route.subject, facts: [`paradero ${stop.id}`, `a ${meters(distance)}`] },
           { routeId: route.id, stopId: stop.id },
         );
       }
@@ -261,14 +363,8 @@ export function buildDataQualityReport(): DataQualityReport {
       );
     }
   }
+  // Cuántos tienen programa o itinerario lo dice la casilla «Con horario» de la herramienta.
   const simulatedRouteCount = new Set([...scheduleRouteIds, ...staticRouteIds]).size;
-  issue(
-    issues,
-    'info',
-    'simulation',
-    'Recorridos con horario',
-    `${simulatedRouteCount} recorridos tienen programa o itinerario: con él se estima en el mapa dónde van sus micros y trenes.`,
-  );
 
   const programs = checkFixedIntervalPrograms(issues, gtfsRouteIds, directionScheduleIds);
 
@@ -322,13 +418,14 @@ function checkFixedIntervalPrograms(
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     });
-    issue(
-      issues,
-      'warning',
-      'schedules',
-      'Programa a intervalo fijo',
-      `${programDirections} de ${weekdayDirections} sentidos de día hábil salen a intervalo fijo de la primera a la última salida (${pct} % de los viajes). El GTFS es un programa, no un itinerario: las fichas muestran su frecuencia y su ventana, no cuentan salidas.`,
-    );
+    // De la primera a la última salida: es un programa, no un itinerario.
+    issue(issues, 'warning', 'schedules', 'Programa a intervalo fijo', {
+      figures: [
+        { key: 'sentidos', value: `${programDirections} de ${weekdayDirections}`, label: 'sentidos de día hábil' },
+        { key: 'viajes', value: `${pct} %`, label: 'de los viajes' },
+      ],
+      handled: 'las fichas dan frecuencia, no salidas',
+    });
   }
 
   const urbanRouteIds = GTFS_BUS_ROUTES.filter((route) => route.network === URBAN_PERIMETER_FLEET.network).map(
@@ -336,13 +433,15 @@ function checkFixedIntervalPrograms(
   );
   const urban = peakInTransit(tripsOf(urbanRouteIds, PROGRAM_DAYS.weekday));
   const urbanOver = urban.peak > URBAN_PERIMETER_FLEET.buses;
-  issue(
-    issues,
-    urbanOver ? 'warning' : 'info',
-    'simulation',
-    'Flota implícita de la red urbana',
-    `En día hábil el programa pone ${urban.peak.toLocaleString('es-CL')} micros urbanas en ruta a la vez (${clock(urban.at ?? 0)}); la flota inscrita del perímetro es ${URBAN_PERIMETER_FLEET.buses.toLocaleString('es-CL')} (${URBAN_PERIMETER_FLEET.sourceLabel}).`,
-  );
+  issue(issues, urbanOver ? 'warning' : 'info', 'simulation', 'Flota implícita de la red urbana', {
+    subject: { label: 'red urbana', kind: 'red' },
+    facts: ['día hábil', `a las ${clock(urban.at ?? 0)}`],
+    bars: [
+      { key: 'programa', label: 'programa', value: urban.peak, over: urbanOver },
+      { key: 'flota', label: 'flota inscrita', value: URBAN_PERIMETER_FLEET.buses, reference: true },
+    ],
+    source: { label: URBAN_PERIMETER_FLEET.sourceLabel, url: URBAN_PERIMETER_FLEET.sourceUrl },
+  });
 
   const groupPeaks = new Map<string, number>();
   for (const fleet of KNOWN_FLEETS) {
@@ -357,18 +456,32 @@ function checkFixedIntervalPrograms(
         );
       }
     }
-    const [weekday, saturday, sunday] = [PROGRAM_DAYS.weekday, PROGRAM_DAYS.saturday, PROGRAM_DAYS.sunday].map(
-      (day) => peakInTransit(tripsOf(fleet.routeIds, day)).peak,
-    );
+    const weekday = peakInTransit(tripsOf(fleet.routeIds, PROGRAM_DAYS.weekday)).peak;
     groupPeaks.set(fleet.id, weekday);
     const over = weekday > fleet.buses;
+    const routes = fleet.routeIds.flatMap((id) => {
+      const route = GTFS_BUS_ROUTES.find((r) => r.id === id);
+      return route ? [{ id, code: route.ref }] : [];
+    });
     issue(
       issues,
       over ? 'warning' : 'info',
       'simulation',
       over ? 'Flota implícita sobre la real' : 'Flota implícita dentro de la real',
-      `${capitalize(fleet.label)}: el GTFS pone ${weekday} micros en ruta a la vez en día hábil (sábado ${saturday}, domingo ${sunday}); flota real ${fleet.buses} (${fleet.sourceLabel}).` +
-        (over ? ' En el mapa se ralean sus salidas de programa hasta caber.' : ''),
+      {
+        subject: { label: capitalize(fleet.label), kind: 'micro', routes, name: fleet.name },
+        facts: [
+          'día hábil',
+          ...(fleet.measure ? [FLEET_MEASURE[fleet.measure]] : []),
+          ...(fleet.sharedOutsideGtfs ?? []).map((code) => `comparte con la ${code}`),
+        ],
+        bars: [
+          { key: 'programa', label: 'programa', value: weekday, over },
+          { key: 'flota', label: 'flota real', value: fleet.buses, reference: true },
+        ],
+        handled: over ? 'el mapa ralea sus salidas' : undefined,
+        source: { label: fleet.sourceLabel, url: fleet.sourceUrl },
+      },
       { routeId: fleet.routeIds[0] },
     );
   }
@@ -410,17 +523,26 @@ function checkFixedIntervalPrograms(
       if (ofDay.length === 0) continue;
       const operatorTrips = ofDay.reduce((sum, t) => sum + t.trips.length, 0);
       const gtfsTrips = ofDay.reduce((sum, t) => sum + ROUTE_DIRECTION_SCHEDULES[t.scheduleKey][day].length, 0);
-      // «kupos.cl, 25 nov 2026»: sitio de la lista y fecha en que se leyó.
+      // «kupos.cl · 25 nov 2026»: sitio de la lista y fecha en que se leyó.
       const [{ sourceUrl, sourceLabel }] = ofDay;
       const readOn = [new URL(sourceUrl).hostname.replace(/^www\./, ''), sourceLabel.match(VISOR_DATE_IN_TEXT)?.[0]]
         .filter(Boolean)
-        .join(', ');
+        .join(' · ');
       issue(
         issues,
         'info',
         'schedules',
         'Itinerario del operador',
-        `${code}: ${OPERATOR_DAY_PHRASES[kind]}${ofDay.every((t) => t.holidays) ? ' y los festivos' : ''} el visor usa la lista de venta del operador (${operatorTrips} salidas, ${readOn}) en vez de las ${gtfsTrips} del programa GTFS.`,
+        {
+          subject: { label: code, kind: 'micro', routes: [{ id: routeId, code }] },
+          facts: [`${OPERATOR_DAYS[kind]}${ofDay.every((t) => t.holidays) ? ' y festivos' : ''}`],
+          bars: [
+            { key: 'operador', label: 'lista del operador', value: operatorTrips, reference: true },
+            { key: 'programa', label: 'programa', value: gtfsTrips },
+          ],
+          handled: 'el visor usa la del operador',
+          source: { label: readOn, url: sourceUrl },
+        },
         { routeId },
       );
     }

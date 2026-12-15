@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildDataQualityReport, summarizeIssues } from './data-quality';
+import { buildDataQualityReport, groupIssues, MISSING_SCHEDULE_TITLE, summarizeIssues } from './data-quality';
 
 describe('data quality report', () => {
   it('summarizes severities', () => {
@@ -32,6 +32,31 @@ describe('data quality report', () => {
     expect(jargon).toEqual([]);
   });
 
+  it('cuenta los hallazgos en piezas, no en oraciones: la consola las junta con «·»', () => {
+    const report = buildDataQualityReport();
+    // Lo que muestra la casilla «Con horario» no se repite como hallazgo.
+    expect(report.issues.some((i) => i.title === 'Recorridos con horario')).toBe(false);
+    const program = report.issues.find((i) => i.title === 'Programa a intervalo fijo');
+    expect(program?.figures?.map((f) => f.label)).toEqual(['sentidos de día hábil', 'de los viajes']);
+    expect(program?.detail).toMatch(/^\d+ de \d+ sentidos de día hábil · \d+,\d % de los viajes · /);
+    const missing = report.issues.filter((i) => i.title === MISSING_SCHEDULE_TITLE);
+    expect(missing.length).toBeGreaterThan(1);
+    expect(missing[0].detail).toMatch(/^\S+ sentido [01]$/);
+    // Ningún hallazgo con los datos de hoy queda como oración: todos traen piezas.
+    expect(report.issues.filter((i) => !i.subject && !i.facts && !i.figures && !i.bars).map((i) => i.title)).toEqual([]);
+  });
+
+  it('junta en una fila los del mismo título que solo nombran su recorrido', () => {
+    const report = buildDataQualityReport();
+    const entries = groupIssues(report.issues);
+    const missing = entries.filter((e) => e.title === MISSING_SCHEDULE_TITLE);
+    expect(missing).toHaveLength(1);
+    expect(missing[0].issues).toHaveLength(report.issues.filter((i) => i.title === MISSING_SCHEDULE_TITLE).length);
+    // Los que traen cifras o barras siguen en su fila: cada flota es una.
+    const fleets = report.issues.filter((i) => i.title.startsWith('Flota implícita') && i.routeId);
+    expect(entries.filter((e) => e.title.startsWith('Flota implícita') && e.issues[0].routeId)).toHaveLength(fleets.length);
+  });
+
   it('escribe los metros con punto de miles, como las demás cifras («8.110 m»)', () => {
     const details = buildDataQualityReport().issues.map((issue) => issue.detail);
     expect(details.filter((detail) => /\d{4,} m\b/.test(detail))).toEqual([]);
@@ -46,12 +71,25 @@ describe('data quality report', () => {
       severity: 'warning',
       category: 'simulation',
     });
+    // La lista del operador contra el programa, en barras, con el día y de dónde se leyó.
     const operatorLists = report.issues.filter((i) => i.title === 'Itinerario del operador' && i.routeId === 'gtfs-route-949');
-    expect(operatorLists.map((i) => i.detail)).toEqual([
-      expect.stringMatching(/de lunes a viernes .*\(113 salidas, kupos\.cl, 25 nov 2026\) en vez de las 486 del programa/),
-      expect.stringMatching(/el sábado .*\(67 salidas, kupos\.cl, 5 dic 2026\) en vez de las 206 del programa/),
-      expect.stringMatching(/el domingo y los festivos .*\(41 salidas, kupos\.cl, 6 dic 2026\) en vez de las 185 del programa/),
+    expect(
+      operatorLists.map((i) => [i.facts, i.bars?.map((bar) => [bar.label, bar.value]), i.source?.label]),
+    ).toEqual([
+      [['lunes a viernes'], [['lista del operador', 113], ['programa', 486]], 'kupos.cl · 25 nov 2026'],
+      [['sábado'], [['lista del operador', 67], ['programa', 206]], 'kupos.cl · 5 dic 2026'],
+      [['domingo y festivos'], [['lista del operador', 41], ['programa', 185]], 'kupos.cl · 6 dic 2026'],
     ]);
+    // La flota: el programa contra la real, la que avisa en su tono, y qué hace el mapa.
+    expect(find('Flota implícita sobre la real', 'gtfs-route-949')).toMatchObject({
+      subject: { routes: [{ id: 'gtfs-route-949', code: '201' }] },
+      bars: [
+        { label: 'programa', value: 85, over: true },
+        { label: 'flota real', value: 23, reference: true },
+      ],
+      handled: 'el mapa ralea sus salidas',
+    });
+    expect(find('Flota implícita sobre la real', 'gtfs-route-817')?.facts).toEqual(['día hábil', 'flota mínima', 'comparte con la 80BV']);
     expect(find('Flota curada con recorrido inexistente')).toBeUndefined();
     expect(find('Itinerario del operador sin sentido GTFS')).toBeUndefined();
     expect(find('Dos listas del operador para los festivos')).toBeUndefined();
