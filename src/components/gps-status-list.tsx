@@ -48,14 +48,23 @@ function statusText(line: GpsLineStatus): string {
   }
 }
 
-function LineRow({ line }: { line: GpsLineStatus }) {
+/** La línea y lo que el mapa dibuja de ella: la fila del detalle, y la línea elegida en la barra. */
+export function GpsLineSummary({ line }: { line: GpsLineStatus }) {
   const route = ROUTES_BY_ID.get(line.routeId);
   return (
-    <li data-gps-line={line.code} data-status={line.status} className="flex min-h-5 items-center gap-2">
+    <>
       <RouteBadge code={route ? routePillCode(route) : line.code} color={line.color} size="sm" />
       <StatusChip tone={STATUS_TONE[line.status]} className="min-w-0">
         <span className="truncate">{statusText(line)}</span>
       </StatusChip>
+    </>
+  );
+}
+
+function LineRow({ line }: { line: GpsLineStatus }) {
+  return (
+    <li data-gps-line={line.code} data-status={line.status} className="flex min-h-5 items-center gap-2">
+      <GpsLineSummary line={line} />
     </li>
   );
 }

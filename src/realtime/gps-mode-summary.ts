@@ -132,41 +132,22 @@ export function gpsHeadline(view: Pick<GpsModeView, 'failure' | 'lines' | 'vehic
   return { state: 'empty', paused: queried.some((l) => l.status === 'no-gps'), ...counts };
 }
 
-const COMPACT_ROW_TEXT: Partial<Record<GpsLineStatus['status'], string>> = {
-  'no-gps': 'sin GPS ahora',
-  estimated: 'sin GPS ahora · estimadas',
-  unavailable: 'no se pudo consultar · estimadas',
-  untracked: 'sin GPS · estimadas',
-  off: 'sin micros a esta hora',
-};
-
-/** "401: sin GPS ahora · estimadas" si la línea elegida no tiene micros con GPS por una razón que se puede decir. */
-export function selectedLineNotice(
-  lines: readonly GpsLineStatus[],
-  selectedRouteId: string | null,
-  labelOf: (line: GpsLineStatus) => string,
-): string | null {
-  const selected = selectedRouteId ? lines.find((l) => l.routeId === selectedRouteId) : undefined;
-  const text = selected?.status === 'no-gps' ? noGpsText(selected) : selected ? COMPACT_ROW_TEXT[selected.status] : undefined;
-  return selected && text ? `${labelOf(selected)}: ${text}` : null;
-}
-
 /**
- * Una línea para la barra compacta (teléfono con una ficha abierta): solo
- * cuando el GPS no está simplemente funcionando, para que el mapa nunca
- * quede sin explicación. Primero lo que afecta a todo, después la línea
- * elegida, después el resto. null si no hay nada que decir.
+ * La línea elegida (su ficha está abierta), para nombrarla aunque el detalle
+ * por línea esté plegado, cuando no tiene micros con GPS por una razón que se
+ * puede decir y que la barra no dice ya. La barra dice «Sin GPS ahora» para
+ * todas, y con el mapa vacío «Ninguna micro con GPS ahora» o «Sin micros a
+ * esta hora»: en esos casos la fila repetiría lo mismo. null si no hay nada
+ * que agregar (en vivo, consultándose, o ya dicho arriba).
  */
-export function compactGpsNotice(
+export function selectedLineToName(
   view: Pick<GpsModeView, 'failure' | 'lines' | 'vehicles' | 'estimated' | 'sourceDown'>,
   selectedRouteId: string | null,
-  labelOf: (line: GpsLineStatus) => string,
-): string | null {
+): GpsLineStatus | null {
+  const selected = selectedRouteId ? view.lines.find((l) => l.routeId === selectedRouteId) : undefined;
+  if (!selected || selected.status === 'live' || selected.status === 'pending') return null;
   const headline = gpsHeadline(view);
-  if (headline.state === 'down') return 'Sin GPS ahora · micros estimadas';
-  const selected = selectedLineNotice(view.lines, selectedRouteId, labelOf);
-  if (selected) return selected;
-  if (headline.state === 'no-lines') return 'Sin líneas en el mapa';
-  if (headline.state === 'empty') return headline.paused ? 'Ninguna micro con GPS ahora' : 'Sin micros a esta hora';
-  return null;
+  if (headline.state === 'down') return null;
+  if (headline.state === 'empty' && selected.status === (headline.paused ? 'no-gps' : 'off')) return null;
+  return selected;
 }

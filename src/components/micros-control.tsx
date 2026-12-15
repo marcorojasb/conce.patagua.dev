@@ -18,21 +18,19 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, EyeOff, Loader2 } from 'lucide-react';
-import { GpsStatusList } from '@/components/gps-status-list';
+import { GpsLineSummary, GpsStatusList } from '@/components/gps-status-list';
 import { VehicleSwatch } from '@/components/map/map-swatches';
 import { ServiceNoticeRow } from '@/components/service-notice';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
-import { ROUTES_BY_ID } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { DESKTOP_QUERY, matchesMedia } from '@/lib/breakpoints';
 import { plural } from '@/lib/micros-meta';
-import { routePillCode } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
-import { compactGpsNotice, gpsHeadline, selectedLineNotice, type GpsHeadline } from '@/realtime/gps-mode-summary';
+import { gpsHeadline, selectedLineToName, type GpsHeadline } from '@/realtime/gps-mode-summary';
 import { formatAge } from '@/realtime/live-arrivals';
 import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
-import type { GpsLineStatus, GpsModeView, MicrosControlProps, SimulationScope } from '@/types/ui-contracts';
+import type { GpsModeView, MicrosControlProps, SimulationScope } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
 
@@ -62,12 +60,6 @@ function ActionLink({ onClick, children }: { onClick: () => void; children: Reac
       {children}
     </button>
   );
-}
-
-/** Píldora de la línea tal como la muestran la lista y el detalle ("30Q/E"). */
-function lineLabel(line: GpsLineStatus): string {
-  const route = ROUTES_BY_ID.get(line.routeId);
-  return route ? routePillCode(route) : line.code;
 }
 
 type BarState = GpsHeadline['state'] | 'off';
@@ -197,7 +189,7 @@ function StatusDetail({
     setDetailOpen(!detailOpen);
   };
   // Con el detalle plegado, la línea elegida sin GPS igual se nombra.
-  const selectedNotice = open ? null : selectedLineNotice(gps.lines, selectedRouteId, lineLabel);
+  const selectedLine = open ? null : selectedLineToName(gps, selectedRouteId);
   const notes: ReactNode[] = [];
   if (gps.stale > 0) notes.push(`${gps.stale.toLocaleString('es-CL')} con dato viejo`);
   if (gps.failure && gps.failure !== 'unconfigured') notes.push('No se pudo actualizar el GPS · reintentando');
@@ -225,9 +217,9 @@ function StatusDetail({
           </span>
         </div>
       )}
-      {selectedNotice && (
-        <p data-gps-selected-line className="font-medium text-foreground">
-          {selectedNotice}
+      {selectedLine && (
+        <p data-gps-selected-line={selectedLine.code} className="flex min-w-0 items-center gap-2">
+          <GpsLineSummary line={selectedLine} />
         </p>
       )}
       {gps.lines.length > 0 && (
@@ -250,21 +242,22 @@ function StatusDetail({
 }
 
 /**
- * Con una ficha abierta en un teléfono la barra queda en su fila, pero si el
- * GPS no está simplemente funcionando lo dice en una línea: un mapa sin
- * micros, o solo con estimadas, nunca queda sin explicación.
+ * Con una ficha abierta en un teléfono la barra queda en su fila de arriba,
+ * que ya dice por qué el mapa no tiene micros o solo estimadas. Abajo, solo
+ * la línea de la ficha si no tiene GPS por algo que arriba no se dice, como
+ * en el detalle por línea: «401 · sin GPS ahora».
  */
 function CompactNotice({ gps, selectedRouteId }: { gps: GpsModeView; selectedRouteId: string | null }) {
-  const text = compactGpsNotice(gps, selectedRouteId, lineLabel);
-  if (!text) return null;
+  const line = selectedLineToName(gps, selectedRouteId);
+  if (!line) return null;
   return (
     <p
       data-micros-status
       data-state="compact"
-      className="flex items-start gap-1.5 border-t px-2.5 py-1.5 text-nota leading-snug text-muted-foreground"
+      data-gps-selected-line={line.code}
+      className="flex min-w-0 items-center gap-2 border-t px-2.5 py-1.5 text-nota"
     >
-      <AlertTriangle className="mt-px size-3.5 shrink-0 text-stale" aria-hidden />
-      <span className="min-w-0">{text}</span>
+      <GpsLineSummary line={line} />
     </p>
   );
 }
