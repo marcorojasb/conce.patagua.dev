@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { stopMinutes, travelKey } from './stop-minutes';
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import type { TravelTimes } from '@/realtime/travel-times';
-import type { Stop } from '@/types/transport';
+import type { LatLngTuple, Stop } from '@/types/transport';
 
 const BANDS = [
   [0, 6],
@@ -35,7 +36,13 @@ describe('stopMinutes', () => {
       [120, 120, 120, 120],
       [90, 150, 120, 180],
     ]);
-    expect(stopMinutes(measured, ROUTE, 0, STOPS, EVENING)).toEqual({ minutes: [0, 2, 4, 6, 9], totalMin: 9, band: [12, 24] });
+    expect(stopMinutes(measured, ROUTE, 0, STOPS, EVENING)).toEqual({
+      minutes: [0, 2, 4, 6, 9],
+      totalMin: 9,
+      band: [12, 24],
+      typicalTotalMin: 9,
+      todayDeltaS: null,
+    });
     expect(stopMinutes(measured, ROUTE, 0, STOPS, MORNING)?.minutes).toEqual([0, 2, 4, 6, 8]);
   });
 
@@ -65,5 +72,53 @@ describe('stopMinutes', () => {
     // 102 → 104 se salta el 103: ese tramo del visor queda sin dato, igual que 103 → 104.
     const result = stopMinutes(measured, ROUTE, 0, STOPS, EVENING);
     expect(result).toBeNull();
+  });
+
+  describe('con el taco de hoy', () => {
+    // Lo típico de la tarde: 2 min por tramo de ~1 km (30 km/h).
+    const measured = travel([[60, 60, 60, 60], [60, 60, 60, 60], [120, 120, 120, 120]]);
+    // El trazado pasa justo por los paraderos: cada tramo mide ~1.000 m por la calle.
+    const PATH: LatLngTuple[] = STOPS.map((s) => [s.lat, s.lng]);
+    const speeds = (segments: Array<[string, number, number]>, generatedAt = EVENING.getTime() - 5 * 60_000): BusSpeeds => ({
+      network: 'GTFS Gran Concepción',
+      generatedAt,
+      windowMinutes: 60,
+      segments: new Map(segments.map(([key, kmh, micros]) => [key, [kmh, micros] as const])),
+    });
+
+    it('un tramo lento de la última hora suma sus minutos desde ahí hasta el destino', () => {
+      // 102 → 103 a 15 km/h: 4 min en vez de 2.
+      const result = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: speeds([['102>103', 15, 4]]), path: PATH })!;
+      expect(result.minutes).toEqual([0, 2, 4, 8, 10]);
+      expect(result.totalMin).toBe(10);
+      expect(result.typicalTotalMin).toBe(8);
+      expect(result.todayDeltaS! / 60).toBeCloseTo(2, 1);
+      // A 10 km/h serían 6 min: un tramo cambia a lo más 2,5 veces lo típico (5 min).
+      const capped = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: speeds([['102>103', 10, 4]]), path: PATH })!;
+      expect(capped.minutes).toEqual([0, 2, 4, 9, 11]);
+    });
+
+    it('un tramo más rápido que lo típico resta, con el tope de lo que cambia un tramo', () => {
+      // A 300 km/h sería casi nada: queda en 0,6 veces lo típico.
+      const result = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: speeds([['100>101', 300, 3]]), path: PATH })!;
+      expect(result.todayDeltaS).toBeCloseTo(-0.4 * 120, 0);
+    });
+
+    it('con una sola micro en la última hora, con la foto vieja o sin trazado medido, lo típico', () => {
+      const one = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: speeds([['102>103', 10, 1]]), path: PATH })!;
+      expect(one.todayDeltaS).toBeNull();
+      expect(one.minutes).toEqual([0, 2, 4, 6, 8]);
+      const old = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, {
+        speeds: speeds([['102>103', 10, 4]], EVENING.getTime() - 16 * 60_000),
+        path: PATH,
+      })!;
+      expect(old.todayDeltaS).toBeNull();
+      expect(stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: null, path: PATH })!.todayDeltaS).toBeNull();
+    });
+
+    it('sin trazado, el largo de cada tramo en línea recta entre paraderos', () => {
+      const result = stopMinutes(measured, ROUTE, 0, STOPS, EVENING, { speeds: speeds([['102>103', 15, 4]]), path: [] })!;
+      expect(result.minutes).toEqual([0, 2, 4, 8, 10]);
+    });
   });
 });
