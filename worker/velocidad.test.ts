@@ -7,6 +7,7 @@ import {
   readDetours,
   readFleet,
   readGpsAlerts,
+  readOfficialNotices,
   readSegments,
   readSpeeds,
   readStatus,
@@ -14,6 +15,7 @@ import {
   readTravelTimes,
   sourceIdFingerprint,
   speedRoutes,
+  type OfficialNoticesBody,
   type ServiceBinding,
 } from './velocidad';
 
@@ -1162,6 +1164,113 @@ describe('worker/velocidad', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('sirve los avisos oficiales de cortes y eventos validados, con la dirección de su ficha armada con su id', async () => {
+    const slug = 'este-sabado-12-12-se-restringe-el-transito-vehicular-por-la-calle-abdon-cifuentes-por-trabajos-de-poda';
+    const poda = {
+      id: slug,
+      url: `https://biobio.transporteinforma.cl/estado-de-la-movilidad/${slug}/`,
+      title: 'Este sábado 12/12 se restringe el tránsito vehicular por la calle Abdón Cifuentes,\n por trabajos de poda',
+      kind: 'Trabajos',
+      comuna: 'Concepción',
+      streets: ['Abdón Cifuentes', 'Jerónimo de Quiroga'],
+      level: 'Alto',
+      publishedAt: '2026-12-11T22:09:05.000Z',
+      modifiedAt: '2026-12-11T22:09:05.000Z',
+      closes: true,
+      from: '2026-12-12T12:00:00.000Z',
+      to: '2026-12-12T19:00:00.000Z',
+      points: [
+        [-36.7908839208851, -73.04583191871643],
+        [-36.79030248612166, -73.04528474807739],
+        [-33.45, -70.66], // Santiago: fuera del Biobío
+      ],
+      lines: [],
+    };
+    const now = Date.parse('2026-12-12T15:00:00Z');
+    const binding = collector({
+      '/official-notices': {
+        fetchedAt: '2026-12-12T14:45:00.000Z',
+        notices: [
+          poda,
+          // Sin mapa, ubicado por sus calles; desde y hasta al revés: sin ellos.
+          {
+            ...poda,
+            id: 'corrida-familiar',
+            url: 'https://otro.example/phishing',
+            title: 'Corrida familiar',
+            kind: 'Evento',
+            from: '2026-12-13T14:00:00.000Z',
+            to: '2026-12-13T11:00:00.000Z',
+            points: [[-36.82, -73.05]],
+            lines: [
+              [
+                [-36.82, -73.05],
+                [-36.821, -73.051],
+              ],
+              [[-36.82, -73.05]],
+            ],
+            placed: 'calles',
+          },
+          // Sin dónde: va igual, sin `placed`.
+          { ...poda, id: 'retorna-el-transito', closes: false, from: null, to: null, points: [], placed: 'mapa' },
+          // Repetido, con un id que no es el final de una dirección, sin título o terminado hace días: fuera.
+          { ...poda, title: 'otra vez' },
+          { ...poda, id: '../../admin' },
+          { ...poda, id: 'sin-titulo', title: '   ' },
+          { ...poda, id: 'vieja', from: '2026-12-01T12:00:00.000Z', to: '2026-12-01T19:00:00.000Z' },
+        ],
+      },
+    });
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    let res: Response;
+    try {
+      res = await speedRoutes(binding)['/api/official-notices'].GET!(new Request('https://x.test/api/official-notices'));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+    const body = (await res.json()) as OfficialNoticesBody;
+    expect(body.fetchedAt).toBe('2026-12-12T14:45:00.000Z');
+    expect(body.notices.map((n) => n.id)).toEqual([slug, 'corrida-familiar', 'retorna-el-transito']);
+    expect(body.notices[0]).toEqual({
+      id: slug,
+      url: poda.url,
+      title: 'Este sábado 12/12 se restringe el tránsito vehicular por la calle Abdón Cifuentes, por trabajos de poda',
+      kind: 'Trabajos',
+      comuna: 'Concepción',
+      streets: ['Abdón Cifuentes', 'Jerónimo de Quiroga'],
+      publishedAt: '2026-12-11T22:09:05.000Z',
+      modifiedAt: '2026-12-11T22:09:05.000Z',
+      closes: true,
+      from: '2026-12-12T12:00:00.000Z',
+      to: '2026-12-12T19:00:00.000Z',
+      points: poda.points.slice(0, 2),
+      lines: [],
+      placed: 'mapa',
+    });
+    expect(body.notices[1]).toMatchObject({
+      url: 'https://biobio.transporteinforma.cl/estado-de-la-movilidad/corrida-familiar/',
+      from: null,
+      to: null,
+      lines: [
+        [
+          [-36.82, -73.05],
+          [-36.821, -73.051],
+        ],
+      ],
+      placed: 'calles',
+    });
+    expect(body.notices[2]).toMatchObject({ closes: false, points: [], lines: [], placed: null });
+    expect(binding.paths).toEqual(['/official-notices']);
+    // Uno que terminó sigue en la lista hasta un día después.
+    const end = Date.parse(poda.to);
+    expect(readOfficialNotices({ fetchedAt: null, notices: [poda] }, end + 86_400_000)?.notices).toHaveLength(1);
+    expect(readOfficialNotices({ fetchedAt: null, notices: [poda] }, end + 86_400_000 + 60_000)?.notices).toEqual([]);
+    expect(readOfficialNotices({ fetchedAt: 'ayer', notices: [] }, now)).toEqual({ fetchedAt: null, notices: [] });
+    expect(readOfficialNotices({ fetchedAt: null }, now)).toBeNull();
   });
 
   it('sin el binding responde 503 y si el recolector falla, 502 sin guardar', async () => {

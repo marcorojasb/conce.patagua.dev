@@ -13,7 +13,14 @@
 //                            pasaron, dónde dejan y retoman el recorrido, sus
 //                            líneas y si ya terminó y desde cuándo volvieron
 //                            a pasar) y, como antes, por línea y sentido
-//   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
+//   GET /api/official-notices
+//                            cortes y eventos que avisan la Seremi de
+//                            Transportes y la UOCT en Transporte Informa
+//                            Biobío (lib/official-notices.ts del recolector,
+//                            que mira el sitio cada hora): título, tipo,
+//                            comuna, calles, desde y hasta, dónde y el
+//                            enlace a su ficha
+//   GET /api/fleet          micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal (lib/fleet.ts del
 //                            recolector, rehecha una vez al día)
 //   GET /api/travel-times?day=0|1|2
@@ -615,6 +622,138 @@ export function readDetours(raw: unknown, now = Date.now()): DetoursBody | null 
   }
   if (Array.isArray(raw.sections)) body.sections = raw.sections.flatMap((s) => readSection(s) ?? []);
   return body;
+}
+
+/** Las fichas de cortes y eventos de Transporte Informa Biobío (Seremi de Transportes y UOCT). */
+export const OFFICIAL_NOTICE_PAGE = 'https://biobio.transporteinforma.cl/estado-de-la-movilidad/';
+/** El final de la dirección de una ficha, como lo arma WordPress. */
+const OFFICIAL_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_OFFICIAL_SLUG = 240;
+/** El recolector mira el sitio una vez por hora; un aviso nuevo no tiene apuro de minutos. */
+const OFFICIAL_NOTICES_SECONDS = 300;
+/** Lo que se guarda de la lista: el recolector manda las de 14 días, unas pocas por semana. */
+const MAX_OFFICIAL_NOTICES = 100;
+const MAX_NOTICE_POINTS = 100;
+const MAX_NOTICE_LINES = 30;
+const MAX_NOTICE_LINE_POINTS = 500;
+/** Un aviso de más días que esto no se entendió bien: queda sin desde ni hasta. */
+const MAX_NOTICE_SPAN_MS = 32 * 86_400_000;
+/** Uno que terminó hace más de esto ya no se muestra (el recolector manda los de hasta un día). */
+const OFFICIAL_ENDED_KEEP_MS = 86_400_000;
+
+export interface OfficialNoticeBody {
+  /** El final de su dirección en Transporte Informa, único. */
+  id: string;
+  /** Su ficha, armada aquí con el id: nunca otra dirección. */
+  url: string;
+  title: string;
+  /** Como lo clasifica la fuente («Evento», «Trabajos»); vacío si no lo dice. */
+  kind: string;
+  comuna: string;
+  /** Las calles que nombra su ficha. */
+  streets: string[];
+  publishedAt: string;
+  modifiedAt: string;
+  /** Si corta o cambia el tránsito; false si avisa que vuelve a la normalidad. */
+  closes: boolean;
+  /** Desde y hasta, según su texto; null si el recolector no lo entendió. */
+  from: string | null;
+  to: string | null;
+  /** Dónde: puntos [lat, lng] y líneas, del mapa de la ficha o, sin mapa, de las esquinas que nombra (`placed`). */
+  points: [number, number][];
+  lines: [number, number][][];
+  /** De dónde salen los puntos: el mapa de la ficha o las calles que nombra; null si no se sabe dónde es. */
+  placed: 'mapa' | 'calles' | null;
+}
+
+export interface OfficialNoticesBody {
+  /** Cuándo miró el recolector el sitio por última vez con éxito; null si nunca. */
+  fetchedAt: string | null;
+  notices: OfficialNoticeBody[];
+}
+
+/** Un texto de la fuente en una línea, sin caracteres de control; null si queda vacío o pasa de `max`. */
+function plainText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const text = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > 0 && text.length <= max ? text : null;
+}
+
+/** Un punto [lat, lng] dentro del Biobío. */
+function noticePoint(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [lat, lng] = value as unknown[];
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < PATH_BOX.south || lat > PATH_BOX.north || lng < PATH_BOX.west || lng > PATH_BOX.east) return null;
+  return [lat, lng];
+}
+
+function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id.length > MAX_OFFICIAL_SLUG || !OFFICIAL_SLUG.test(raw.id)) return null;
+  const title = plainText(raw.title, 400);
+  const publishedAt = isoOrNull(raw.publishedAt);
+  if (!title || !publishedAt || typeof raw.closes !== 'boolean') return null;
+  let from = raw.from == null ? null : isoOrNull(raw.from);
+  let to = raw.to == null ? null : isoOrNull(raw.to);
+  // Los dos o ninguno, en orden y de no más de un mes.
+  if (!from || !to || Date.parse(to) <= Date.parse(from) || Date.parse(to) - Date.parse(from) > MAX_NOTICE_SPAN_MS) {
+    from = null;
+    to = null;
+  }
+  const points = Array.isArray(raw.points)
+    ? raw.points.slice(0, MAX_NOTICE_POINTS).flatMap((p) => {
+        const at = noticePoint(p);
+        return at ? [at] : [];
+      })
+    : [];
+  const lines = Array.isArray(raw.lines)
+    ? raw.lines.slice(0, MAX_NOTICE_LINES).flatMap((line) => {
+        if (!Array.isArray(line) || line.length > MAX_NOTICE_LINE_POINTS) return [];
+        const at = line.map(noticePoint);
+        return at.length >= 2 && at.every((p) => p != null) ? [at as [number, number][]] : [];
+      })
+    : [];
+  const somewhere = points.length > 0 || lines.length > 0;
+  return {
+    id: raw.id,
+    url: `${OFFICIAL_NOTICE_PAGE}${raw.id}/`,
+    title,
+    kind: plainText(raw.kind, 40) ?? '',
+    comuna: plainText(raw.comuna, 60) ?? '',
+    streets: Array.isArray(raw.streets) ? raw.streets.slice(0, 8).flatMap((s) => plainText(s, 80) ?? []) : [],
+    publishedAt,
+    modifiedAt: isoOrNull(raw.modifiedAt) ?? publishedAt,
+    closes: raw.closes,
+    from,
+    to,
+    points,
+    lines,
+    // Sin la marca (el recolector de antes): con puntos, del mapa de la ficha.
+    placed: !somewhere ? null : raw.placed === 'calles' ? 'calles' : 'mapa',
+  };
+}
+
+/**
+ * Los avisos oficiales de cortes y eventos que baja el recolector de
+ * Transporte Informa Biobío: título, tipo, comuna, calles, desde y hasta y
+ * dónde, validados; nunca otra dirección que la de su ficha. Los que
+ * terminaron hace más de un día no van.
+ */
+export function readOfficialNotices(raw: unknown, now = Date.now()): OfficialNoticesBody | null {
+  if (!isRecord(raw) || !Array.isArray(raw.notices)) return null;
+  const notices: OfficialNoticeBody[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.notices) {
+    if (notices.length >= MAX_OFFICIAL_NOTICES) break;
+    const notice = readOfficialNotice(item);
+    if (!notice || seen.has(notice.id)) continue;
+    const end = notice.to ? Date.parse(notice.to) : Date.parse(notice.publishedAt) + 86_400_000;
+    if (now - end > OFFICIAL_ENDED_KEEP_MS) continue;
+    seen.add(notice.id);
+    notices.push(notice);
+  }
+  return { fetchedAt: raw.fetchedAt == null ? null : isoOrNull(raw.fetchedAt), notices };
 }
 
 export interface FleetLineBody {
@@ -1447,6 +1586,9 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
+    '/api/official-notices': {
+      GET: async () => fromCollector(binding, '/official-notices', (raw) => readOfficialNotices(raw), OFFICIAL_NOTICES_SECONDS),
+    },
     '/api/fleet': { GET: async () => fromCollector(binding, '/fleet', (raw) => readFleet(raw), FLEET_SECONDS) },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
