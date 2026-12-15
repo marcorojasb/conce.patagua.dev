@@ -7,7 +7,7 @@
   "description": "Visor de transporte público de Concepción, Chile",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run previews:build && npm run ferias:build",
+    "build": "tsc -b && vite build && npm run previews:build && npm run ferias:build && npm run corners:build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
@@ -52,6 +52,7 @@
     "manual:pdf": "node --experimental-strip-types --no-warnings scripts/build-manual-pdf.ts",
     "previews:build": "node --experimental-strip-types --no-warnings scripts/build-link-previews.ts",
     "ferias:build": "node --experimental-strip-types --no-warnings scripts/build-ferias-json.ts",
+    "corners:build": "node --experimental-strip-types --no-warnings scripts/build-corners-json.ts",
     "doctor": "react-doctor",
     "sync:rural-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-rural-routes.ts",
     "sync:corridor-routes": "node --experimental-strip-types --no-warnings --dns-result-order=ipv4first scripts/fetch-corridor-routes.ts",
