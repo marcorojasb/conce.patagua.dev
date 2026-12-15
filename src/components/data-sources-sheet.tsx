@@ -18,7 +18,7 @@ import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergarten
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
-import { OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
+import { CORTE_ALONG_M, CORTE_POINT_M, CORTE_STREET_M, OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
 import { OFFICIAL_NOTICE_PAGE } from '@/realtime/official-notices';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
@@ -381,7 +381,7 @@ function buildSources(): Source[] {
     },
     {
       title: 'Transporte Informa Biobío · cortes y eventos',
-      gives: ['Etiqueta de desvíos y tacos'],
+      gives: ['Cortes avisados de hoy', 'Etiqueta de desvíos y tacos'],
       facts: [
         { text: 'se revisa cada hora', icon: 'cadence' },
         { text: 'lugar aproximado si no trae mapa', tone: 'dashed' },
@@ -398,6 +398,14 @@ function buildSources(): Source[] {
           ]}
         />,
         'Ese desvío o taco lleva la etiqueta del aviso, con el enlace a su ficha, y el mapa dibuja el aviso junto al desvío. Sigue contando como novedad.',
+        `Los cortes de hoy salen también solos, en la ficha de avisos y en las de las líneas que pasan por ellos y sus paraderos a ${OFFICIAL_NEAR_M} m o menos. El chip los cuenta desde ${OFFICIAL_BEFORE_MIN / 60} h antes.`,
+        'Una línea pasa por un corte si recorre la calle cortada o pasa cerca de un lugar suelto del aviso:',
+        <FigureRow
+          figures={[
+            { key: 'calle', value: `${CORTE_STREET_M} m`, label: `de la calle, por ${CORTE_ALONG_M} m o más` },
+            { key: 'lugar', value: `${CORTE_POINT_M} m`, label: 'de un lugar' },
+          ]}
+        />,
       ],
       link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
       license: 'Información pública del Ministerio de Transportes y Telecomunicaciones · sin licencia de datos declarada en el sitio · calles de OpenStreetMap bajo ODbL',

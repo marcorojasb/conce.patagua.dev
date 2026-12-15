@@ -214,34 +214,43 @@ function SpeedsLegend({ theme, title }: { theme: Theme; title: string }) {
   );
 }
 
-/** Las claves de los desvíos dibujados (detour-layer.tsx): por dónde van solo si alguno trae la calle, las puntas si se saben. */
+/**
+ * Las claves de los desvíos dibujados (detour-layer.tsx): cada una si hay algo
+ * así dibujado (por dónde van solo si alguno trae la calle, las puntas si se
+ * saben). Con solo cortes avisados, sin desvío, el grupo es el de los cortes.
+ */
 function DetourRows({ drawings, theme }: { drawings: readonly DetourDrawing[]; theme: Theme }) {
   const colors = MAP_THEME[theme];
   const { skipped, street, stop, end } = DETOUR_STYLE;
+  const detours = drawings.some((d) => d.skipped.length > 0 || d.streets.length > 0 || d.stops.length > 0);
   return (
     <>
-      <GroupTitle>Desvíos</GroupTitle>
-      <Row
-        swatch={<LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={LINE_SWATCH_PX} height={10} />}
-        data-legend-symbol="detour-skipped"
-      >
-        Recorrido por donde no están pasando
-      </Row>
+      <GroupTitle>{detours ? 'Desvíos' : 'Cortes avisados'}</GroupTitle>
+      {drawings.some((d) => d.skipped.length > 0) && (
+        <Row
+          swatch={<LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={LINE_SWATCH_PX} height={10} />}
+          data-legend-symbol="detour-skipped"
+        >
+          Recorrido por donde no están pasando
+        </Row>
+      )}
       {drawings.some((d) => d.streets.length > 0) && (
         <Row swatch={<LineSwatch color={colors.stale} weight={street.weight} width={LINE_SWATCH_PX} height={10} />} data-legend-symbol="detour-street">
           Por dónde van
         </Row>
       )}
-      <Row
-        swatch={
-          <CircleMarkerSwatch
-            style={{ radius: stop.radius, weight: stop.weight, color: colors.casing, fillColor: colors.muted, fillOpacity: 1 }}
-          />
-        }
-        data-legend-symbol="detour-stop"
-      >
-        Paradero por donde no pasan
-      </Row>
+      {drawings.some((d) => d.stops.length > 0) && (
+        <Row
+          swatch={
+            <CircleMarkerSwatch
+              style={{ radius: stop.radius, weight: stop.weight, color: colors.casing, fillColor: colors.muted, fillOpacity: 1 }}
+            />
+          }
+          data-legend-symbol="detour-stop"
+        >
+          Paradero por donde no pasan
+        </Row>
+      )}
       {drawings.some((d) => d.ends.length > 0) && (
         <Row
           swatch={

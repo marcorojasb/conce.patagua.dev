@@ -4,13 +4,14 @@
 // «Trabajos»), comuna, calles, desde y hasta, dónde (los puntos y líneas del
 // mapa de su ficha o, sin mapa, los de las calles que nombra) y el enlace a
 // su ficha. Los leen las fichas de avisos, de línea y de paradero para decir
-// junto a un desvío o un taco que hay un aviso oficial (src/lib/official-notices.ts).
+// junto a un desvío o un taco que hay un aviso oficial (src/lib/official-notices.ts),
+// y para mostrar solos los cortes de hoy, con el chip del mapa que los cuenta.
 //
 // Como los desvíos del GPS (src/realtime/gps-detours.ts), todos los que los
-// leen comparten una sola copia y una sola consulta, y solo se piden si hay
-// algo con qué cruzarlos (`enabled`): un desvío, un taco o la ficha de avisos
-// abierta. Se vuelven a pedir pasados OFFICIAL_NOTICES_REFRESH_MS con la
-// pestaña a la vista. Si falla, no hay avisos oficiales: todo se ve como antes.
+// leen comparten una sola copia y una sola consulta (`enabled` en false: no
+// los pide ese lector). Por los cortes de hoy se piden siempre, una vez al
+// abrir y de nuevo pasados OFFICIAL_NOTICES_REFRESH_MS con la pestaña a la
+// vista. Si falla, no hay avisos oficiales: todo se ve como antes.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -170,8 +171,7 @@ const current = () => notices;
 
 /**
  * Los avisos oficiales, vacío mientras no llegan o si falla. Con `enabled`
- * en false no se piden (queda lo que ya llegó): solo hacen falta si hay algo
- * con qué cruzarlos.
+ * en false este lector no los pide (queda lo que ya llegó).
  */
 export function useOfficialNotices(enabled = true): readonly OfficialNoticeItem[] {
   useEffect(() => (enabled ? startRefreshing() : undefined), [enabled]);
