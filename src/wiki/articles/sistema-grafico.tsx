@@ -20,6 +20,7 @@ import {
   terminalPinHtml,
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
+import { StreetStretch } from '@/components/street-stretch';
 import { ToDestination } from '@/components/to-destination';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
@@ -87,6 +88,14 @@ const SHOW_DONT_WRITE: Array<[string, string, ReactNode]> = [
     'Un tramo o una calle',
     '«dejan el recorrido después de X y lo retoman en Y»',
     'El tramo dibujado: dos puntos donde dejan y retoman, la raya cortada con «3 paraderos sin micros» y «Ver en el mapa».',
+  ],
+  [
+    'El tramo de un taco',
+    '«Taco fuera de lo común en Gran Bretaña, de Edyce a Bb.»',
+    <>
+      La calle y, debajo, sus esquinas unidas por la marca del tramo:
+      <StreetStretch names={['Gran Bretaña esq. Edyce Oriente', 'Gran Bretaña esq. Bb Oriente']} className="mt-1" />
+    </>,
   ],
   ['Una comparación', '«A 4 km/h; lo común a esta hora, 56 km/h.»', 'Una barra o la diferencia con signo: «+20 min», «4 km/h · lo común 56».'],
   ['La cifra que importa', '«Micros de 30 líneas dejan su recorrido en 5 lugares.»', 'La cifra grande y su rótulo chico: «5 lugares · 30 líneas».'],

@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useId, useRef } from 'react';
 import { DirectionSign } from '@/components/route-detail/direction-group';
+import { SourceChip } from '@/components/ui/data-rows';
+import { StatusChip } from '@/components/ui/status-chip';
 import { formatHeadway, type DayDepartures, type DirectionView } from '@/components/route-detail/schedule-data';
 import { formatServiceClock } from '@/lib/stop-services';
 import { matchesMedia, REDUCED_MOTION_QUERY, SM_QUERY } from '@/lib/breakpoints';
@@ -78,7 +80,9 @@ export function DeparturesBoard({
         today !== null && departures.minutes.some((m) => m >= today) ? [direction.key] : [],
       )
       .join(' ') || null;
-  const sources = [...new Set(blocks.map(({ departures }) => departures.sourceLabel))];
+  // Una fuente y una salvedad por tablero, aunque los dos sentidos las repitan.
+  const sources = [...new Map(blocks.map(({ departures: { citation } }) => [`${citation.label} ${citation.date}`, citation])).values()];
+  const caveats = [...new Set(blocks.flatMap(({ departures }) => (departures.caveat ? [departures.caveat] : [])))];
 
   // Al abrir, al cambiar de sentido o al volver a hoy, no con cada minuto.
   useEffect(() => {
@@ -174,8 +178,13 @@ export function DeparturesBoard({
                   </span>
                 )}
               </div>
-              <p id={noteId} className="pb-2 text-detalle leading-snug text-muted-foreground">
-                Sale de {departures.origin}
+              <p id={noteId} className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2 text-detalle leading-snug text-muted-foreground">
+                <span>Sale de {departures.origin}</span>
+                {departures.firstMayBeMissing && (
+                  <StatusChip tone="dashed">
+                    pueden faltar las primeras
+                  </StatusChip>
+                )}
               </p>
               <table
                 aria-labelledby={headId}
@@ -237,11 +246,21 @@ export function DeparturesBoard({
           );
         })}
       </div>
-      {sources.map((source) => (
-        <p key={source} className="mt-3 text-detalle leading-snug text-muted-foreground">
-          {source}
-        </p>
-      ))}
+      <div className="mt-3 flex flex-wrap items-center gap-1" data-board-sources>
+        {sources.map((source) => (
+          <SourceChip key={`${source.label} ${source.date}`} href={source.href}>
+            {/* Un solo hijo: el chip es flex y partiría el texto en dos piezas separadas. */}
+            <span>
+              {source.label} · <span className="whitespace-nowrap">{source.date}</span>
+            </span>
+          </SourceChip>
+        ))}
+        {caveats.map((caveat) => (
+          <StatusChip key={caveat} tone="dashed">
+            {caveat}
+          </StatusChip>
+        ))}
+      </div>
     </div>
   );
 }

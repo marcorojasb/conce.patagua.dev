@@ -72,7 +72,7 @@ describe('salidas del operador de la 201 (kupos.cl, 25 nov 2026, 5 dic 2026, 6 d
     expect([saturdayToSantaJuana.trips[0][0], saturdayToSantaJuana.trips.at(-1)![0]]).toEqual([450, 1382]);
     expect(new Set(saturdayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(saturdayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(saturdayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl · 5 dic 2026/);
+    expect(saturdayToConcepcion.boardSource).toBe('Transportes Santa Juana · kupos.cl');
     expect([saturdayToConcepcion.readOn, saturdayToConcepcion.sameOn]).toEqual(['2026-12-05', undefined]);
     expect([saturdayToConcepcion.firstMayBeMissing, saturdayToSantaJuana.firstMayBeMissing]).toEqual([true, undefined]);
   });
@@ -84,7 +84,6 @@ describe('salidas del operador de la 201 (kupos.cl, 25 nov 2026, 5 dic 2026, 6 d
     expect([sundayToSantaJuana.trips[0][0], sundayToSantaJuana.trips.at(-1)![0]]).toEqual([465, 1350]);
     expect(new Set(sundayToConcepcion.trips.map(([, d]) => d))).toEqual(new Set([114]));
     expect(new Set(sundayToSantaJuana.trips.map(([, d]) => d))).toEqual(new Set([117]));
-    expect(sundayToConcepcion.boardSourceLabel).toMatch(/kupos\.cl · 6 dic 2026/);
     expect([sundayToConcepcion.readOn, sundayToConcepcion.sameOn]).toEqual(['2026-12-06', ['2026-12-08']]);
     expect(sundayToConcepcion.holidays).toBe(true);
   });

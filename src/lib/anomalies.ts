@@ -323,17 +323,7 @@ export function trechoShortName(stopNames: readonly string[]): string {
 /** El nombre de un paradero del visor (`gtfs-stop-…`): lo pone quien llama, para que esto siga puro. */
 export type StopNameOf = (stopId: string) => string;
 
-const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const joinNames = (items: readonly string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
-
-/** «en Paicaví, de Paredes a Gral. Cruz» o, si los nombres de sus paraderos no lo dicen, «entre Autopista Concepción esq. … y …». */
-export function tacoWhere(taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string {
-  const names = taco.stopIds.map(nameOf);
-  return trechoPlace(names) ? `en ${trechoLabel(names)}` : trechoLabel(names);
-}
-
-/** «Paicaví, de Paredes a Gral. Cruz» o «Entre … y …», como título. */
-export const tacoHeading = (taco: Pick<Taco, 'stopIds'>, nameOf: StopNameOf): string => upperFirst(trechoLabel(taco.stopIds.map(nameOf)));
 
 /**
  * Varios tacos en pocas palabras, en el orden en que vienen: «Gran Bretaña,

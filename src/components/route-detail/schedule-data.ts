@@ -6,6 +6,7 @@ import {
   staticPatternRuns,
   type StaticServicePattern,
 } from '@/data/static-service-patterns';
+import { formatIsoDate } from '@/lib/chile-time';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
 import { measuredDirectionWindow } from '@/lib/measured-edges';
 import { directionKey } from '@/lib/measured-frequency';
@@ -193,11 +194,24 @@ export interface DayDepartures {
   origin: string;
   /** Minutos desde la medianoche, en orden. */
   minutes: number[];
-  /** Pie del tablero: fuente, fecha y lo que no cubre. */
-  sourceLabel: string;
+  /** Pie del tablero, en un chip con su enlace: quién publica la lista y de cuándo. */
+  citation: BoardCitation;
+  /** Lo que la lista no trae, en un chip al pie: «solo cabecera a cabecera». */
+  caveat?: string;
+  /** La lista se leyó con salidas ya fuera de la venta: pueden faltar las primeras (chip en su bloque). */
+  firstMayBeMissing?: true;
 }
 
-const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM} · solo corridas de cabecera a cabecera`;
+export interface BoardCitation {
+  /** «Transportes Santa Juana · kupos.cl», «EFE · itinerario». */
+  label: string;
+  /** «25 nov 2026», «desde 15 jul 2026». */
+  date: string;
+  href: string;
+}
+
+/** El itinerario de EFE trae solo los trenes que van de una punta a la otra de la línea. */
+const EFE_BOARD_CAVEAT = 'solo cabecera a cabecera';
 
 /**
  * Salidas que la ficha puede listar hora por hora. Un sentido del GTFS da null
@@ -221,7 +235,8 @@ export function departuresForDay(
       source: 'operator',
       origin: timetable.origin,
       minutes: timetable.trips.map(([start]) => start),
-      sourceLabel: timetable.boardSourceLabel,
+      citation: { label: timetable.boardSource, date: formatIsoDate(timetable.readOn), href: timetable.sourceUrl },
+      firstMayBeMissing: timetable.firstMayBeMissing,
     };
   }
   if (route.type !== 'biotren') return null;
@@ -235,7 +250,8 @@ export function departuresForDay(
     // Todos los patrones de un sentido salen de la misma estación (la de routeDirections).
     origin: direction.origin ?? pattern.directionLabel,
     minutes: pattern.trips.map(([start]) => start),
-    sourceLabel: EFE_BOARD_SOURCE_LABEL,
+    citation: { label: 'EFE · itinerario', date: `desde ${EFE_VALID_FROM}`, href: pattern.sourceUrl },
+    caveat: EFE_BOARD_CAVEAT,
   };
 }
 

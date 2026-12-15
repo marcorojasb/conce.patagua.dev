@@ -47,7 +47,7 @@ import { TODAY_SHOWN_DELTA_S } from '@/lib/today-traffic';
 import { PlannerAboutData } from '@/components/planner-about';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
-import { tacoHeading, tacosLead, tacosOnLeg, tacosTitle, type Taco } from '@/lib/anomalies';
+import { tacosLead, tacosOnLeg, tacosTitle, type Taco } from '@/lib/anomalies';
 import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
@@ -57,6 +57,7 @@ import type { LatLng, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-con
 import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
 import { SheetActions } from '@/components/sheet-actions';
+import { StreetStretch } from '@/components/street-stretch';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
 import { PlannerWhenControls } from '@/components/planner-when';
@@ -497,16 +498,18 @@ function StepChips({ chips, ...data }: { chips: readonly (StepChip | null)[]; [d
   );
 }
 
-/** Los tacos fuera de lo común que cruza la micro: el chip y dónde («Gran Bretaña, de Edyce a Bb»; con varios, los lugares). */
+/** Los tacos fuera de lo común que cruza la micro: el chip y dónde (uno, su tramo dibujado; varios, los lugares). */
 function LegTacos({ tacos }: { tacos: readonly Taco[] }) {
   if (tacos.length === 0) return null;
-  const where = tacos.length === 1 ? tacoHeading(tacos[0], gtfsStopName) : tacosLead(tacos, gtfsStopName);
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-detalle" data-planner-taco={tacos.length}>
-      <StatusChip tone="stale" icon={<AlertTriangle aria-hidden />} className="whitespace-nowrap">
-        {tacosTitle(tacos.length)}
-      </StatusChip>
-      <span className="text-muted-foreground">{where}</span>
+    <span className="mt-1 block text-detalle" data-planner-taco={tacos.length}>
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <StatusChip tone="stale" icon={<AlertTriangle aria-hidden />} className="whitespace-nowrap">
+          {tacosTitle(tacos.length)}
+        </StatusChip>
+        {tacos.length > 1 && <span className="text-muted-foreground">{tacosLead(tacos, gtfsStopName)}</span>}
+      </span>
+      {tacos.length === 1 && <StreetStretch names={tacos[0].stopIds.map(gtfsStopName)} className="mt-1" />}
     </span>
   );
 }
