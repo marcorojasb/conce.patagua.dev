@@ -37,6 +37,7 @@ import { BIOTREN_HOLIDAY, STATIC_SERVICE_PATTERNS } from '@/data/static-service-
 import { densifyPath } from '@/lib/geo';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
 import { lineOperatorName, routeCodeKey, UNKNOWN_OPERATOR } from '@/lib/route-labels';
+import { routeOfVariant } from '@/lib/route-code-key';
 import { buildStaticHolidaySchedules, buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
 import type {
   BusRoute,
@@ -239,7 +240,7 @@ function busRouteToRoute(b: BusRoute): Route {
 }
 
 // Mutable arrays/Maps: arrancamos con Biotrén (chico, se prerenderea
-// eagerly). Las 107 líneas GTFS llegan después vía dynamic import. La
+// eagerly). Las 104 líneas GTFS llegan después vía dynamic import. La
 // identidad del array NO cambia — los consumidores que mantienen una
 // referencia ven los nuevos elementos cuando aparecen; el contador de
 // versión + subscripción debajo dispara los re-renders.
@@ -284,11 +285,7 @@ export function findRoute(ref: string): RouteMatch | null {
   if (!key) return null;
   const byCode = ROUTES.find((r) => routeCodeKey(r.code) === key);
   if (byCode) return { route: byCode };
-  for (const route of ROUTES) {
-    const direction = route.directions?.find((d) => d.variant && routeCodeKey(d.variant) === key);
-    if (direction) return { route, directionId: direction.directionId };
-  }
-  return null;
+  return routeOfVariant(ROUTES, key);
 }
 
 // Tiny subscription store: bump a counter and notify so consumers

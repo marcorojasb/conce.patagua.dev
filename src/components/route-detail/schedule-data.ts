@@ -373,7 +373,7 @@ const FLEET_MEASURE = {
   minimum: { tile: 'mínima', note: 'mínima, sin reserva' },
 } as const;
 
-/** Con más recorridos que estos, el tile los cuenta y la lista va a las notas. */
+/** Con más nombres que estos (recorridos y servicios fuera del GTFS), el tile cuenta los recorridos y la lista va a las notas. */
 const FLEET_TILE_MAX_CODES = 3;
 
 /**
@@ -388,9 +388,10 @@ export function fleetDetail(
 ): string {
   const measure = fleet.measure ? FLEET_MEASURE[fleet.measure].tile : null;
   const partners = fleet.routeIds.flatMap((id) => (id === routeId ? [] : (codeOf(id) ?? [])));
+  const outside = (fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`);
   const others = [
-    ...(partners.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
-    ...(fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`),
+    ...(partners.length + outside.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
+    ...outside,
   ];
   const shared = others.length > 0 ? `compartida con ${LIST.format(others)}` : null;
   return [measure, shared].filter(Boolean).join(' · ');

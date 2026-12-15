@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { distanceMeters, pointToSegmentMeters, type LatLng } from './lib/geo.ts';
+import { pairOneWayDirections } from './lib/one-way-pairs.ts';
 import { simplifyMeters } from './lib/simplify.ts';
 import { writeGeneratedFiles } from './lib/write-generated.ts';
 import {
@@ -691,6 +692,42 @@ for (const spec of TRANSAPP_NEW_LINES) {
     directions,
   });
 }
+// Sentidos sueltos que son la ida y el regreso de un mismo servicio (la 80 de
+// Las Galaxias viene así en el GTFS: 80J a San Vicente, 80Q de vuelta…): un
+// recorrido con los dos, con el código del par («80JQ», como lo nombra la
+// DTPR). La regla está en scripts/lib/one-way-pairs.ts; cada sentido conserva
+// su programa y su nombre en la fuente en vivo.
+const pairedLines: string[] = [];
+const oneWayLines = lines.filter((line) => line.source === 'transapp' && line.directions.length === 1);
+const linePairs = pairOneWayDirections(
+  oneWayLines.map((line) => ({
+    ref: line.route.ref,
+    directionId: line.directions[0].direction.directionId,
+    operator: line.route.operator,
+    colour: line.route.colour,
+    path: line.directions[0].rawPath,
+    line,
+  })),
+  new Set(lines.map((line) => line.route.ref)),
+);
+for (const pair of linePairs) {
+  const outbound = pair.outbound.line;
+  const inbound = pair.inbound.line;
+  lines.splice(lines.indexOf(outbound), 1);
+  lines.splice(lines.indexOf(inbound), 1);
+  lines.push({
+    source: 'transapp',
+    route: {
+      ...outbound.route,
+      ref: pair.ref,
+      network: routeNetwork(pair.ref),
+      // Los dos nombres oficiales (route_long_name): el buscador encuentra el par por las cabeceras de cada uno.
+      name: `${outbound.route.name} / ${inbound.route.name}`,
+    },
+    directions: [...outbound.directions, ...inbound.directions],
+  });
+  pairedLines.push(`${pair.ref} (${outbound.route.ref} + ${inbound.route.ref}, ${(pair.sharedMeters / 1000).toFixed(1)} km por las mismas calles)`);
+}
 lines.sort((a, b) => byText(a.route.ref.toLowerCase(), b.route.ref.toLowerCase()));
 const unusedServices = [...transappRows.keys()].filter((key) => !usedServices.has(key)).sort(byText);
 
@@ -971,6 +1008,7 @@ console.log(
   }`,
 );
 console.log(`  líneas nuevas: ${TRANSAPP_NEW_LINES.map((line) => line.ref).join(', ')}`);
+console.log(`  sentidos sueltos juntados en un recorrido: ${pairedLines.join(', ') || '—'}`);
 console.log(`  sentidos sin programa de la DTPR (solo horario de servicio): ${directionsWithoutProgram.join(', ') || '—'}`);
 console.log(`  paraderos: ${stops.length} (de ${transapp.stops.length} en Transapp y ${dtprStops.size} en la DTPR)`);
 console.log(`  velocidad típica del programa: ${((programSpeedMPerMin * 60) / 1000).toFixed(1)} km/h`);

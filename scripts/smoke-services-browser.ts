@@ -1786,14 +1786,14 @@ step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos
 );
 
 // En un teléfono de 360 px cada subtítulo de los tiles de Info va en una línea,
-// y la flota de la UN80 cuenta sus recorridos en vez de nombrar los siete.
+// y la flota de la UN80 cuenta sus recorridos en vez de nombrarlos.
 step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles en una línea', () =>
   withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE' }, async ({ page }) => {
-    for (const code of ['30QE', '80H', '63FH', '401', '201', 'L2']) {
+    for (const code of ['30QE', '80KH', '63FH', '401', '201', 'L2']) {
       if (code !== '30QE') await goto(page, `/?route=${code}`);
       await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
-      if (code === '80H') {
-        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 6 recorridos y la 80BV/, '80H fleet tile');
+      if (code === '80KH') {
+        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 3 recorridos y la 80BV/, '80KH fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
       // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.
@@ -1961,7 +1961,12 @@ step('D12 Recorrido con los minutos del GPS desde el origen', async () => {
     await goto(page, '/?route=30QE&tab=recorrido');
     const summary = surface(page).locator('[data-stops-direction="30Q"] > summary');
     await visible(summary, '30Q direction summary');
-    if (!new RegExp(`· ${minutes[minutes.length - 1]} min$`).test((await summary.innerText()).trim())) fail(`The 30Q summary should end with its total: ${await summary.innerText()}`);
+    // El total llega con los tiempos de viaje, un momento después del resumen: se espera, no se lee de una vez.
+    const total = new RegExp(`· ${minutes[minutes.length - 1]} min$`);
+    await summary
+      .filter({ hasText: total })
+      .waitFor({ timeout: 10_000 })
+      .catch(async () => fail(`The 30Q summary should end with its total (${minutes[minutes.length - 1]} min): ${await summary.innerText()}`));
   });
   await withSession({ url: '/?route=30QE&tab=recorrido&dir=0', clock: MEASURED_CLOCK }, async ({ page }) => {
     await visible(surface(page).getByText('Paraderos hacia Higueras'), '30Q stops without minutes');
