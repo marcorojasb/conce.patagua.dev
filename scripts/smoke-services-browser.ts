@@ -1993,6 +1993,32 @@ step('D12 Recorrido con los minutos del GPS desde el origen', async () => {
   });
 });
 
+step('D15 Recorrido con las micros del mapa sobre la línea, entre los paraderos donde van', async () => {
+  // 24M a Los Fresnos (route-vehicles.fixtures.ts): PRUE55 va sobre su trazado; PRUE56 queda a más de 300 m y no se ubica.
+  await withSession({ url: '/?route=24MF&tab=recorrido&dir=0' }, async ({ page }) => {
+    const markers = surface(page).first().locator('[data-stops-vehicle]');
+    await visible(markers.first(), 'GPS micro on the 24M stop list');
+    const symbols = await markers.evaluateAll((els) => els.map((el) => el.getAttribute('data-stops-vehicle')));
+    if (symbols.join(',') !== 'gps') fail(`24M a Los Fresnos should show one micro with GPS on its stops: ${symbols.join(',')}`);
+    await visible(surface(page).first().locator('[data-stops-micros="1"]'), 'micro count next to the list title');
+    // Entre «Llacolén esq. Av. Michimalongo» y «Puente Llacolén Sur», donde la dibuja el mapa.
+    const at = await markers.first().evaluate((el) => el.parentElement?.querySelector('button')?.textContent ?? '');
+    if (!at.includes('Llacolén esq. Av. Michimalongo')) fail(`The 24M micro should sit after «Llacolén esq. Av. Michimalongo»: «${at}»`);
+  });
+  // Sin GPS en la fuente el mapa estima: la lista las dibuja como estimadas.
+  await withSession({ url: '/?route=24MF&tab=recorrido&dir=0', vehicles: 'unconfigured' }, async ({ page }) => {
+    const estimated = surface(page).first().locator('[data-stops-vehicle="estimate"]');
+    await visible(estimated.first(), 'estimated micros on the 24M stop list');
+    if ((await surface(page).first().locator('[data-stops-vehicle="gps"]').count()) > 0) fail('Without the GPS source, the list shows micros with GPS.');
+  });
+  // Con las micros ocultas, la lista tampoco las dibuja.
+  await withSession({ url: '/?route=24MF&tab=recorrido&dir=0&micros=off' }, async ({ page }) => {
+    await visible(surface(page).getByText('Paraderos hacia Los Fresnos'), '24M stops with micros hidden');
+    await wait(1_500);
+    if ((await surface(page).locator('[data-stops-vehicle]').count()) > 0) fail('With micros hidden, the stop list still draws them.');
+  });
+});
+
 step('D1 ficha de recorrido: «Ambos» cuenta paraderos, sin región «Sentido», el tablero se llama «Salidas» y el día una vez', async () => {
   // En el teléfono (390 px), con la hoja expandida.
   await withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
@@ -6301,7 +6327,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D14, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D15, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
