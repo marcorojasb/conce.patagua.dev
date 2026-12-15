@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
-import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
+import { SPEED_SEGMENTS_FIXTURE, speedsFixture, speedsWithTacosFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
 import { gpsFeriaDetoursFixture } from '../../src/realtime/gps-detours-feria.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
@@ -136,8 +136,12 @@ export interface OpenOptions {
    * por otra calle en San Martín esq. Serrano, y una 11F).
    */
   live?: 'withBuses' | 'onlyGps' | 'empty' | 'bypassed';
-  /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
-  speeds?: 'fixtures' | 'unconfigured';
+  /**
+   * /api/speeds y /api/speed-segments: cinco tramos de ejemplo, esos más los
+   * tacos de anomaliesFixture a su velocidad (`taco`) o el recolector sin
+   * conectar (503).
+   */
+  speeds?: 'fixtures' | 'taco' | 'unconfigured';
   /**
    * /api/detours: sin desvíos (por omisión), los de ejemplo de
    * src/realtime/gps-detours.fixtures.ts o, de ellos, solo el que se repite
@@ -301,7 +305,8 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       if (options.speeds === 'unconfigured') {
         return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unconfigured' }) });
       }
-      const body = url.pathname === '/api/speeds' ? speedsFixture(nowMs) : SPEED_SEGMENTS_FIXTURE;
+      const speeds = options.speeds === 'taco' ? speedsWithTacosFixture(nowMs, anomaliesFixture(nowMs).tacos) : speedsFixture(nowMs);
+      const body = url.pathname === '/api/speeds' ? speeds : SPEED_SEGMENTS_FIXTURE;
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/detours') {

@@ -62,6 +62,7 @@ import { chileClock, isChileHoliday } from '@/lib/chile-time';
 import { isRouteOperatingAt, isRouteOperatingAtClock } from '@/lib/operating-hours';
 import { DEFAULT_WALK_FACTOR, ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import { WALK_LINK_MAX_M, WALK_RINGS_M } from '@/lib/walk-codec';
+import { metersAlongPath } from '@/lib/path-meters';
 import { freshSpeeds, todayPatternTimes } from '@/lib/today-traffic';
 import {
   FARE_INTEGRATIONS,
@@ -804,51 +805,10 @@ function pathShares(pattern: Pattern): Float64Array {
   return meters.map((m) => m / total);
 }
 
-/**
- * Metros por el trazado hasta cada paradero, proyectado sobre el tramo del
- * trazado más cercano (al vértice más cercano, en una calle recta con pocos
- * vértices, un tramo entre dos paraderos podía salir de largo cero); sin
- * trazado, en línea recta. Así medidos calzan con los del recolector (±2 % en
- * 9 de cada 10 tramos, 9 dic 2026).
- */
+/** Metros por el trazado hasta cada paradero; sin trazado, los km en línea recta del patrón. */
 function pathMeters(pattern: Pattern): Float64Array {
-  const { path, stops } = pattern;
-  const meters = new Float64Array(stops.length);
-  if (path.length < 2) {
-    for (let i = 0; i < stops.length; i++) meters[i] = pattern.km[i] * 1000;
-    return meters;
-  }
-  const cum = new Float64Array(path.length);
-  for (let v = 1; v < path.length; v++) cum[v] = cum[v - 1] + distanceMeters([path[v - 1][0], path[v - 1][1]], [path[v][0], path[v][1]]);
-  // Plano local: la longitud achicada por el coseno de la latitud.
-  const kx = Math.cos((path[0][0] * Math.PI) / 180);
-  let from = 0;
-  for (let i = 0; i < stops.length; i++) {
-    const px = stops[i].lng * kx;
-    const py = stops[i].lat;
-    let best = cum[from];
-    let bestD = Infinity;
-    let bestV = from;
-    for (let v = from; v < path.length - 1; v++) {
-      const ax = path[v][1] * kx;
-      const ay = path[v][0];
-      const dx = path[v + 1][1] * kx - ax;
-      const dy = path[v + 1][0] - ay;
-      const len2 = dx * dx + dy * dy;
-      const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
-      const qx = ax + t * dx - px;
-      const qy = ay + t * dy - py;
-      const d = qx * qx + qy * qy;
-      if (d < bestD) {
-        bestD = d;
-        best = cum[v] + t * (cum[v + 1] - cum[v]);
-        bestV = v;
-      }
-    }
-    meters[i] = i > 0 ? Math.max(best, meters[i - 1]) : best;
-    from = bestV;
-  }
-  return meters;
+  if (pattern.path.length < 2) return pattern.km.map((km) => km * 1000);
+  return metersAlongPath(pattern.path, pattern.stops);
 }
 
 const sharesCache = new WeakMap<readonly LatLngTuple[], Float64Array>();
