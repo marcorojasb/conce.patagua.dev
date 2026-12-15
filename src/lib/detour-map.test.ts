@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as routes from '@/data/routes';
 import { SERVICE_NOTICES } from '@/data/service-notices';
-import { cutBetween, detourDrawings, noticeDetoursToDraw, SAME_STREET_M, withoutOverlap, type DetourView } from '@/lib/detour-map';
+import { cutBetween, detourDrawings, noticeDetoursToDraw, noticeDrawing, SAME_STREET_M, withoutOverlap, type DetourView } from '@/lib/detour-map';
 import { distanceMeters, distanceToPathMeters } from '@/lib/geo';
 import { resolveGpsDetours } from '@/lib/gps-detours';
 import { parseGpsDetours } from '@/realtime/gps-detours';
@@ -106,6 +106,24 @@ describe('desvíos en el mapa', () => {
     expect(lined.bounds).not.toEqual(expect.arrayContaining([far[1]]));
     // Un aviso sin lugar no se dibuja.
     expect(detourDrawings([{ ...found[0], notice: { ...poda, points: [], lines: [] } }], routes.ROUTES, ALL)[0].notice).toBeNull();
+  });
+
+  it('un corte avisado solo, sin desvío: el aviso y el encuadre en él', () => {
+    const [poda] = parseOfficialNotices(officialNoticesFixture())!;
+    expect(noticeDrawing(poda)).toEqual({
+      id: `aviso:${poda.id}`,
+      skipped: [],
+      streets: [],
+      stops: [],
+      ends: [],
+      feria: null,
+      notice: { id: poda.id, points: PODA_NOTICE.points, lines: [] },
+      bounds: PODA_NOTICE.points,
+    });
+    // Con su calle: la calle entra al encuadre; una línea de un punto no.
+    const street: LatLngTuple[] = [[-36.79, -73.05], [-36.791, -73.049]];
+    expect(noticeDrawing({ id: 'calle', points: [], lines: [street, [street[0]]] })).toMatchObject({ notice: { lines: [street] }, bounds: street });
+    expect(noticeDrawing({ id: 'nada', points: [], lines: [[street[0]]] })).toBeNull();
   });
 
   it('con la ficha de una línea, solo sus desvíos y, con un sentido elegido, solo ese', () => {

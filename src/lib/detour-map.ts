@@ -11,7 +11,9 @@
 // dibuja también la feria: el tramo de calle que ocupa o, sin tramo, su punto.
 // Y uno con aviso oficial (GpsDetourSection.notice), el aviso: sus calles y
 // sus lugares, como los da su ficha o, sin mapa, las calles que nombra. El
-// aviso no entra al encuadre: una corrida puede cruzar media ciudad.
+// aviso no entra al encuadre: una corrida puede cruzar media ciudad. Un corte
+// avisado de hoy también se dibuja solo, sin desvío (noticeDrawing), y ahí sí
+// se encuadra en él.
 //
 // Qué se mira decide qué se dibuja: con la ficha de avisos abierta, todos los
 // desvíos que siguen; con la de una línea, los de esa línea (y ese sentido, si
@@ -218,6 +220,27 @@ export function detourDrawings(detours: readonly DetourToDraw[], routes: readonl
     });
   }
   return out;
+}
+
+/**
+ * Un corte avisado dibujado solo, sin un desvío del GPS junto a él (con la
+ * ficha de avisos, la de una línea que pasa por él o la de un paradero
+ * cerca): sus calles y sus lugares, y el encuadre en ellos. Sin lugar, nada.
+ */
+export function noticeDrawing(notice: NonNullable<DetourToDraw['notice']>): DetourDrawing | null {
+  const lines = notice.lines.filter((line) => line.length > 1).map((line) => line.map(([lat, lng]): LatLngTuple => [lat, lng]));
+  const points = notice.points.map(([lat, lng]): LatLngTuple => [lat, lng]);
+  if (lines.length === 0 && points.length === 0) return null;
+  return {
+    id: `aviso:${notice.id}`,
+    skipped: [],
+    streets: [],
+    stops: [],
+    ends: [],
+    feria: null,
+    notice: { id: notice.id, points, lines },
+    bounds: [...lines.flat(), ...points],
+  };
 }
 
 /**

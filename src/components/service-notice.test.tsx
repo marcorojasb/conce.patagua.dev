@@ -4,11 +4,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as routes from '@/data/routes';
 import {
   chipLabel,
+  cortesLead,
   GPS_ID,
   GPS_TITLE,
   GpsDetourDetails,
   gpsSummary,
   GpsSummaryCauses,
+  OFFICIAL_ID,
   RouteDetourNotice,
   StopDetourNotice,
   useStopDetouredDirections,
@@ -304,6 +306,97 @@ describe('desvíos del GPS con aviso oficial de un corte', () => {
   });
 });
 
+describe('cortes avisados de hoy, vea o no el GPS un desvío', () => {
+  // El sábado 12-12-2026 a las 12:00, con la poda de Abdón Cifuentes (de 09:00 a 16:00).
+  const SATURDAY = Date.parse(PODA_SATURDAY);
+  const CHIP = 'Aviso oficial · Abdón Cifuentes · 09:00–16:00';
+  const NO_DETOURS = { ...gpsPodaDetoursFixture(), sections: [], detours: [] };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    resetGpsDetours();
+    resetOfficialNotices();
+  });
+
+  const serve = (detours: unknown) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SATURDAY);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const body =
+          url === '/api/detours'
+            ? detours
+            : url === '/api/official-notices'
+              ? officialNoticesFixture()
+              : { network: 'fixture', generatedAt: null, days: [], lines: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+  };
+  const routesAt = (stopId: string) => routes.ROUTES.filter((r) => r.directions?.some((d) => d.stops.some((s) => s.id === stopId)));
+  const badges = (el: Element) => [...el.querySelectorAll('[aria-label^="Abrir la línea "]')].map((b) => b.getAttribute('aria-label')!.slice('Abrir la línea '.length));
+
+  it('la ficha de una línea que pasa por el corte lo dice, con la etiqueta que lleva a su ficha', async () => {
+    serve(NO_DETOURS);
+    render(<RouteDetourNotice route={routes.ROUTES.find((r) => r.code === '43JT')!} />);
+    const note = await vi.waitFor(() => {
+      const el = document.querySelector('[data-route-detour] [data-official-corte]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(note.getAttribute('data-official-corte')).toBe('soon');
+    expect(note.querySelector('strong')?.textContent).toBe('Corte avisado en su recorrido');
+    const link = note.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe(PODA_NOTICE.url);
+    expect(link.textContent).toBe(`${CHIP} (abre en otra pestaña)`);
+    expect(note.querySelector('[data-detour-show]')).not.toBeNull();
+  });
+
+  it('la ficha de un paradero cerca dice qué líneas de aquí pasan por el corte; uno lejos, nada', async () => {
+    serve(NO_DETOURS);
+    const stopId = 'gtfs-stop-39537';
+    render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
+    const note = await vi.waitFor(() => {
+      const el = document.querySelector('[data-stop-detour] [data-official-corte]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(note.querySelector('strong')?.textContent).toBe('Corte avisado cerca');
+    // Las seis que el GPS vio saltarse este paradero ese sábado, en el sentido que para aquí.
+    expect(badges(note)).toEqual(['43T', '60X', '60Y', '65Q', '65R', '65S']);
+    expect(note.querySelector('a')?.textContent).toBe(`${CHIP} (abre en otra pestaña)`);
+    cleanup();
+    const far = 'gtfs-stop-91066';
+    render(<StopDetourNotice stopId={far} routes={routesAt(far)} onSelectRoute={() => {}} />);
+    await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/official-notices')).toBe(true));
+    expect(document.querySelector('[data-official-corte]')).toBeNull();
+  });
+
+  it('donde un desvío del GPS ya lleva la etiqueta del aviso, la nota del corte no se repite', async () => {
+    serve(gpsPodaDetoursFixture());
+    const stopId = 'gtfs-stop-39537';
+    render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
+    await vi.waitFor(() => expect(document.querySelector('[data-stop-detour] a[data-gps-notice]')).not.toBeNull());
+    expect(document.querySelector('[data-official-corte]')).toBeNull();
+    cleanup();
+    render(<RouteDetourNotice route={routes.ROUTES.find((r) => r.code === '60XL')!} />);
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-route-detour] a[data-gps-notice]')).toHaveLength(2));
+    expect(document.querySelector('[data-official-corte]')).toBeNull();
+    // Una línea del corte sin desvío del GPS lo sigue diciendo.
+    cleanup();
+    render(<RouteDetourNotice route={routes.ROUTES.find((r) => r.code === '60ZM')!} />);
+    await vi.waitFor(() => expect(document.querySelector('[data-route-detour] [data-official-corte]')).not.toBeNull());
+  });
+
+  it('el resumen de la ficha de avisos dice cuántas líneas pasan', () => {
+    const directions = (...routeIds: string[]) => routeIds.map((routeId) => ({ routeId, directionId: 0 as const }));
+    expect(cortesLead([{ directions: directions('a', 'b', 'a') }])).toBe('2 líneas pasan por el corte.');
+    expect(cortesLead([{ directions: directions('a') }, { directions: directions('a') }])).toBe('Una línea pasa por los cortes.');
+  });
+});
+
 describe('paraderos por donde las micros van por otra calle', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -555,6 +648,12 @@ describe('lo que dice el chip de avisos del mapa', () => {
     const lines = ids('no-pasa:');
     expect(lines.length).toBeGreaterThan(0);
     expect(chipLabel(lines, [], anomalies())).toBe(noPassTitle(anomalies().lines.filter((l) => l.kind === 'no-pasa')));
+  });
+
+  it('con cortes avisados, cuántos rigen o empiezan pronto; con más avisos, cuántos son', () => {
+    expect(chipLabel([OFFICIAL_ID], [], anomalies(), [{ soon: true }])).toBe('Corte avisado');
+    expect(chipLabel([OFFICIAL_ID], [], anomalies(), [{ soon: true }, { soon: true }, { soon: false }])).toBe('2 cortes avisados');
+    expect(chipLabel([OFFICIAL_ID, GPS_ID], [], anomalies(), [{ soon: true }])).toBe('2 avisos');
   });
 
   it('sin GPS en la mayoría, eso; con tacos y desvíos, cuántos avisos', () => {

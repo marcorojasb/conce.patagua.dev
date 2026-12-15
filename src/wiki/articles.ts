@@ -36,7 +36,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Quién decide el transporte público en el Biobío: qué hace la SEREMITT, qué hace la DTPR y por qué casi toda resolución, licitación y subsidio del wiki pasa por una de las dos.',
     section: 'estructural',
-    updated: '2026-12-04',
+    updated: '2026-12-15',
     Component: lazy(() => import('./articles/seremitt-dtpr-biobio')),
   },
   {

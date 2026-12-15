@@ -27,7 +27,14 @@
 // Transporte Informa Biobío), sigue siendo novedad, pero las fichas llevan la
 // etiqueta del aviso, con su calle, su horario y el enlace a su ficha.
 //
-// Los dos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
+// Los cortes que avisa la autoridad para hoy se muestran también solos, vea o
+// no el GPS un desvío ahí (useCortes): una fila en la ficha de avisos con las
+// líneas que pasan por cada uno, una nota en la ficha de esas líneas y en la
+// de sus paraderos que quedan cerca, y el chip los cuenta desde dos horas
+// antes de que empiecen (las calles se cortan antes). Donde un desvío del GPS
+// ya lleva la etiqueta de ese aviso, la nota no se repite.
+//
+// Todos se dibujan en el mapa mientras se mira su ficha (useDetourDrawings,
 // src/lib/detour-map.ts, src/components/map/detour-layer.tsx): con la de avisos
 // todos, con la de una línea o un paradero los suyos; «Ver en el mapa» lleva
 // el mapa a cada uno.
@@ -46,7 +53,7 @@
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, MapPinned, Megaphone, Store } from 'lucide-react';
-import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NoNoticeChip, OfficialChip, TenthsMeter } from '@/components/detour-parts';
+import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NOTICE_ICONS, NoNoticeChip, OfficialChip, TenthsMeter } from '@/components/detour-parts';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
@@ -72,7 +79,16 @@ import {
   type BypassedDirection,
   type BypassedStop,
 } from '@/lib/bypassed-stops';
-import { detourDrawings, noticeDetoursToDraw, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
+import { detourDrawings, noticeDetoursToDraw, noticeDrawing, type DetourDrawing, type DetourToDraw, type DetourView } from '@/lib/detour-map';
+import {
+  corteSoon,
+  cortesOfDay,
+  noticeDirections,
+  noticeKind,
+  noticeMeters,
+  OFFICIAL_NEAR_M,
+  type CorteDirection,
+} from '@/lib/official-notices';
 import { directionCode, directionName } from '@/lib/route-labels';
 import {
   activeServiceNotices,
@@ -105,7 +121,7 @@ import { ANOMALIES_IDLE_REFRESH_MS } from '@/realtime/anomalies';
 import { useBypassedStops } from '@/realtime/bypassed-stops';
 import { useGpsDetourSections } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
-import { useOfficialNotices } from '@/realtime/official-notices';
+import { useOfficialNotices, type OfficialNoticeItem } from '@/realtime/official-notices';
 import type { Route } from '@/types/transport';
 
 export const CLOCK_MS = 60_000;
@@ -185,13 +201,142 @@ function useBypassToDraw(enabled: boolean): DetourToDraw[] {
  * Los desvíos dibujados en el mapa para lo que se está mirando; sin nada que
  * mirar (null), ninguno y sin reloj. Los paraderos por donde las micros van
  * por otra calle, solo en la ficha de una línea o de un paradero: la de
- * avisos no los lista.
+ * avisos no los lista. Y los cortes avisados de hoy que la ficha muestra:
+ * todos con la de avisos, los de la línea con la suya y los de cerca con la
+ * de un paradero (corteShows).
  */
 export function useDetourDrawings(view: DetourView | null): DetourDrawing[] {
   const now = useClock(CLOCK_MS, view != null);
   const detours = useDetoursToDraw(now);
   const bypass = useBypassToDraw(view != null && view.kind !== 'all');
-  return useMemo(() => (view ? detourDrawings([...detours, ...bypass], ROUTES, view) : []), [detours, bypass, view]);
+  const cortes = useCortes(now);
+  const routesVersion = useRoutesVersion();
+  return useMemo(() => {
+    void routesVersion;
+    if (!view) return [];
+    const alone = cortes.filter((corte) => corteShows(corte, view, ROUTES)).flatMap((corte) => noticeDrawing(corte.notice) ?? []);
+    return [...detourDrawings([...detours, ...bypass], ROUTES, view), ...alone];
+  }, [detours, bypass, cortes, view, routesVersion]);
+}
+
+export const OFFICIAL_ID = 'cortes-avisados';
+
+/** «Corte avisado» o «3 cortes avisados». */
+export const cortesTitle = (count: number): string => (count === 1 ? 'Corte avisado' : `${count} cortes avisados`);
+
+/** Un corte avisado de hoy, con los sentidos de las micros que pasan por él. */
+export interface CorteOfDay {
+  notice: OfficialNoticeItem;
+  directions: readonly CorteDirection[];
+  /** Si rige ahora o empieza dentro de dos horas: lo cuenta el chip del mapa. */
+  soon: boolean;
+}
+
+// Por dónde pasa cada corte: una vez por aviso (cada lista que llega trae avisos nuevos) y versión de las líneas, para todas las fichas.
+const corteDirectionsCache = new WeakMap<OfficialNoticeItem, { version: number; directions: CorteDirection[] }>();
+
+function corteDirections(notice: OfficialNoticeItem, version: number): CorteDirection[] {
+  const known = corteDirectionsCache.get(notice);
+  if (known && known.version === version) return known.directions;
+  const directions = noticeDirections(notice, ROUTES);
+  corteDirectionsCache.set(notice, { version, directions });
+  return directions;
+}
+
+/**
+ * Los cortes avisados de hoy que no terminaron y por donde pasan micros del
+ * visor (los demás no se muestran), con sus sentidos. Los avisos se piden
+ * siempre: el chip del mapa los cuenta.
+ */
+function useCortes(now: number): CorteOfDay[] {
+  const notices = useOfficialNotices(true);
+  const routesVersion = useRoutesVersion();
+  const minute = Math.floor(now / 60_000);
+  return useMemo(() => {
+    const at = minute * 60_000;
+    return cortesOfDay(notices, at).flatMap((notice) => {
+      const directions = corteDirections(notice, routesVersion);
+      return directions.length > 0 ? [{ notice, directions, soon: corteSoon(notice, at) }] : [];
+    });
+  }, [notices, routesVersion, minute]);
+}
+
+/** Los sentidos del corte que paran en este paradero, si queda a OFFICIAL_NEAR_M o menos del corte; si no, ninguno. */
+function corteDirectionsAtStop(corte: CorteOfDay, stopId: string, routes: readonly Route[]): CorteDirection[] {
+  const stop = GTFS_STOPS.find((s) => s.id === stopId);
+  if (!stop || noticeMeters([stop.lat, stop.lng], corte.notice) > OFFICIAL_NEAR_M) return [];
+  return corte.directions.filter((d) =>
+    routes
+      .find((r) => r.id === d.routeId)
+      ?.directions?.find((x) => x.directionId === d.directionId)
+      ?.stops.some((s) => s.id === stopId),
+  );
+}
+
+/** Si la ficha que se mira muestra el corte: la de avisos, la de una línea que pasa por él o la de un paradero cerca donde para una. */
+function corteShows(corte: CorteOfDay, view: DetourView, routes: readonly Route[]): boolean {
+  if (view.kind === 'all') return true;
+  if (view.kind === 'route') {
+    return corte.directions.some((d) => d.routeId === view.routeId && (view.directionId == null || d.directionId === view.directionId));
+  }
+  return corteDirectionsAtStop(corte, view.stopId, routes).length > 0;
+}
+
+/** Lleva el mapa al corte. */
+function showCorteOnMap(notice: OfficialNoticeItem): void {
+  const drawing = noticeDrawing(notice);
+  if (drawing && drawing.bounds.length > 0) flyMapTo({ kind: 'bounds', path: drawing.bounds });
+}
+
+/** Una línea en insignia: un sentido, o la línea entera (null) si pasan los dos. */
+type BadgeLine = Omit<DetourLine, 'directionId'> & { directionId: 0 | 1 | null };
+
+/** Las líneas de un corte como insignias: con el código de la línea si pasan sus dos sentidos («43J/T») y el del sentido si pasa uno. */
+function corteLines(directions: readonly CorteDirection[], routes: readonly Route[]): BadgeLine[] {
+  const byRoute = new Map<string, Set<0 | 1>>();
+  for (const d of directions) byRoute.set(d.routeId, (byRoute.get(d.routeId) ?? new Set<0 | 1>()).add(d.directionId));
+  return [...byRoute].flatMap(([routeId, dirs]) => {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return [];
+    const directionId = dirs.size > 1 ? null : [...dirs][0];
+    return [{ service: routeId, code: directionCode(route, directionId), color: route.color, routeId, directionId }];
+  });
+}
+
+/** «7 líneas pasan por el corte.» */
+export function cortesLead(cortes: readonly Pick<CorteOfDay, 'directions'>[]): string {
+  const lines = new Set(cortes.flatMap((c) => c.directions.map((d) => d.routeId))).size;
+  const where = cortes.length === 1 ? 'el corte' : 'los cortes';
+  return lines === 1 ? `Una línea pasa por ${where}.` : `${lines} líneas pasan por ${where}.`;
+}
+
+/** Las insignias de un corte en la ficha de avisos: uno en el centro puede tener decenas de líneas. */
+const CORTE_BADGES_MAX = 12;
+
+/** Qué es el corte, como encabezado de su detalle. */
+const CORTE_HEADINGS = { obra: 'Trabajos en la calle', evento: 'Evento en la calle', otro: 'Corte de tránsito' } as const;
+
+/**
+ * El detalle de los cortes avisados de hoy en la ficha de avisos: por corte,
+ * qué es y en qué comuna, la etiqueta del aviso (su calle y su horario, con
+ * el enlace a su ficha), las líneas que pasan por él y «Ver en el mapa».
+ */
+export function CortesDetails({ cortes, now, onSelectRoute }: { cortes: readonly CorteOfDay[]; now: number; onSelectRoute: SelectRoute }) {
+  return (
+    <div className={DETAILS} data-service-notice-details>
+      {cortes.map(({ notice, directions, soon }) => (
+        <section key={notice.id} data-official-corte={soon ? 'soon' : 'later'}>
+          <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
+            <span>{CORTE_HEADINGS[noticeKind(notice)]}</span>
+            {notice.comuna && <span className="shrink-0 font-normal text-muted-foreground">{notice.comuna}</span>}
+          </h3>
+          <OfficialChip className="mb-2" notice={notice} now={now} link />
+          <LineBadges lines={corteLines(directions, ROUTES)} onSelectRoute={onSelectRoute} max={CORTE_BADGES_MAX} />
+          <ShowOnMapButton className="mt-2" onClick={() => showCorteOnMap(notice)} />
+        </section>
+      ))}
+    </div>
+  );
 }
 
 const ALL: DetourView = { kind: 'all' };
@@ -236,8 +381,8 @@ function useDetourLines(detour: ServiceDetour): DetourLine[] {
   }, [detour, routesVersion]);
 }
 
-/** Las insignias de las líneas, cada una abre su ficha; con `max`, las primeras y «+N» (como StopLineBadges). */
-export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly DetourLine[]; onSelectRoute: SelectRoute; max?: number }) {
+/** Las insignias de las líneas, cada una abre su ficha (en su sentido, o la línea entera sin él); con `max`, las primeras y «+N» (como StopLineBadges). */
+export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly BadgeLine[]; onSelectRoute: SelectRoute; max?: number }) {
   const shown = max == null ? lines : lines.slice(0, max);
   const more = lines.length - shown.length;
   return (
@@ -247,7 +392,7 @@ export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly Deto
           <button
             type="button"
             className="rounded focus-ring"
-            onClick={() => onSelectRoute(line.routeId, line.directionId)}
+            onClick={() => onSelectRoute(line.routeId, line.directionId ?? undefined)}
             aria-label={`Abrir la línea ${line.code}`}
           >
             <RouteBadge code={line.code} color={line.color} size="sm" />
@@ -371,33 +516,49 @@ export const GPS_ID = 'gps';
 export const GPS_TITLE = 'Desvíos que ve el GPS';
 
 /**
- * Avisos vigentes: los curados y, si alguno es novedad, el de los desvíos que
- * ve el GPS (`ids`, lo que cuenta el chip del mapa). Uno que a esta hora es lo
- * de siempre (o se repite) no hace salir el chip. `gps` los trae todos, también
- * los que terminaron hace poco, para la ficha de avisos. `anomalies` es lo que
- * no anda como lo común: cada taco y cada línea que no pasa va en `ids`, pero
- * el chip los cuenta como un aviso por tipo (anomalyGroup). `every`: cada
- * cuánto se quiere al día eso último (con el chip solo, menos seguido).
+ * Avisos vigentes: los curados, los cortes avisados de hoy y, si alguno es
+ * novedad, el de los desvíos que ve el GPS (`ids`, lo que cuenta el chip del
+ * mapa). Uno que a esta hora es lo de siempre (o se repite) no hace salir el
+ * chip. `gps` los trae todos, también los que terminaron hace poco, para la
+ * ficha de avisos. `cortes`, los de hoy que no terminaron; el chip los cuenta
+ * desde dos horas antes de que empiecen. `anomalies` es lo que no anda como
+ * lo común: cada taco y cada línea que no pasa va en `ids`, pero el chip los
+ * cuenta como un aviso por tipo (anomalyGroup). `every`: cada cuánto se
+ * quiere al día eso último (con el chip solo, menos seguido).
  */
 export function useActiveNotices(
   now: number,
   every = ANOMALIES_IDLE_REFRESH_MS,
-): { notices: ServiceNotice[]; gps: GpsDetourSection[]; anomalies: ResolvedAnomalies; ids: string[] } {
+): { notices: ServiceNotice[]; cortes: CorteOfDay[]; gps: GpsDetourSection[]; anomalies: ResolvedAnomalies; ids: string[] } {
   const notices = activeServiceNotices(now);
+  const cortes = useCortes(now);
   const gps = useGpsDetours(now);
   const anomalies = useResolvedAnomalies(true, every);
   const fresh = gps.some(isNewGpsDetour);
-  return { notices, gps, anomalies, ids: [...notices.map((n) => n.id), ...(fresh ? [GPS_ID] : []), ...anomalyNoticeIds(anomalies)] };
+  const soon = cortes.some((c) => c.soon);
+  return {
+    notices,
+    cortes,
+    gps,
+    anomalies,
+    ids: [...notices.map((n) => n.id), ...(soon ? [OFFICIAL_ID] : []), ...(fresh ? [GPS_ID] : []), ...anomalyNoticeIds(anomalies)],
+  };
 }
 
 /** El aviso del chip de cada id: un aviso curado, los desvíos del GPS o un tipo de lo que no anda como lo común. */
 const noticeGroup = (id: string): string => anomalyGroup(id) ?? id;
 
 /**
- * Lo que dice el chip: con un aviso, su título; con más, cuántos son («N
- * avisos de desvío» si todos son desvíos).
+ * Lo que dice el chip: con un aviso, su título (con los cortes avisados,
+ * cuántos rigen o empiezan pronto); con más, cuántos son («N avisos de
+ * desvío» si todos son desvíos).
  */
-export function chipLabel(shown: readonly string[], notices: readonly ServiceNotice[], anomalies: ResolvedAnomalies): string | null {
+export function chipLabel(
+  shown: readonly string[],
+  notices: readonly ServiceNotice[],
+  anomalies: ResolvedAnomalies,
+  cortes: readonly Pick<CorteOfDay, 'soon'>[] = [],
+): string | null {
   const groups = [...new Set(shown.map(noticeGroup))];
   if (groups.length === 0) return null;
   if (groups.length > 1) {
@@ -407,6 +568,7 @@ export function chipLabel(shown: readonly string[], notices: readonly ServiceNot
   // El grupo ya es el aviso («tacos»), no el id de un taco: con solo tacos, el chip dice cuántos.
   const [group] = groups;
   if (isAnomalyGroup(group)) return anomalyTitle(group, anomalies);
+  if (group === OFFICIAL_ID) return cortesTitle(cortes.filter((c) => c.soon).length);
   return notices.find((n) => n.id === group)?.title ?? GPS_TITLE;
 }
 
@@ -419,9 +581,9 @@ export function chipLabel(shown: readonly string[], notices: readonly ServiceNot
 export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, anomalies, ids } = useActiveNotices(now);
+  const { notices, cortes, anomalies, ids } = useActiveNotices(now);
   const shown = ids.filter((id) => !closed.has(id));
-  const label = chipLabel(shown, notices, anomalies);
+  const label = chipLabel(shown, notices, anomalies, cortes);
   if (label == null) return null;
   return (
     <button
@@ -702,9 +864,36 @@ export function RouteDetourNotice({
     section.lines.filter((d) => d.routeId === route.id).map((detour) => ({ section, detour })),
   );
   const bypass = useBypassedDirections().filter((d) => d.routeId === route.id);
-  if (hits.length === 0 && gps.length === 0 && bypass.length === 0) return null;
+  // Un corte que ya va como etiqueta de un desvío del GPS de esta línea no se repite.
+  const tagged = new Set(gps.flatMap(({ section }) => (section.endedAt == null && section.notice ? [section.notice.id] : [])));
+  const cortes = useCortes(now).flatMap((corte) => {
+    if (tagged.has(corte.notice.id)) return [];
+    const dirs = [...new Set(corte.directions.filter((d) => d.routeId === route.id).map((d) => d.directionId))];
+    return dirs.length > 0 ? [{ corte, dirs }] : [];
+  });
+  if (hits.length === 0 && gps.length === 0 && bypass.length === 0 && cortes.length === 0) return null;
+  const showCorte = (notice: OfficialNoticeItem, dirs: readonly (0 | 1)[]) => {
+    if (directionId != null && !dirs.includes(directionId)) onDirectionChange?.(dirs[0]);
+    showCorteOnMap(notice);
+  };
   return (
     <div className={cn('space-y-1.5', className)} data-route-detour>
+      {cortes.map(({ corte: { notice, soon }, dirs }) => {
+        const Icon = NOTICE_ICONS[noticeKind(notice)];
+        // Si pasa por un solo sentido de los dos, cuál.
+        const one = dirs.length === 1 && (route.directions?.length ?? 0) > 1;
+        return (
+          <Notice key={`corte-${notice.id}`} tone="official" icon={<Icon />} data-official-corte={soon ? 'soon' : 'later'}>
+            <p>
+              <strong className="font-semibold">
+                {one ? `${directionName(route, dirs[0])}: corte avisado en su recorrido` : 'Corte avisado en su recorrido'}
+              </strong>
+            </p>
+            <OfficialChip className="mt-1.5" notice={notice} now={now} link />
+            <ShowOnMapButton className="mt-2" onClick={() => showCorte(notice, dirs)} />
+          </Notice>
+        );
+      })}
       {gps.map(({ section, detour: d }) => {
         const stops = d.stopIds.map(stopName);
         if (d.endedAt != null) {
@@ -876,9 +1065,29 @@ export function StopDetourNotice({
     ...matches.flatMap(({ detour }) => detourLinesAtStop(stopId, routes, detour).map((l) => `${l.routeId}#${l.directionId}`)),
   ]);
   const bypass = stopBypasses(stopId, useBypassedDirections()).filter(({ direction: d }) => !told.has(`${d.routeId}#${d.directionId}`));
-  if (matches.length === 0 && gps.length === 0 && bypass.length === 0) return null;
+  // Los cortes de hoy cerca donde para alguna línea que pasa por ellos, salvo los que ya van como etiqueta de un desvío de aquí.
+  const tagged = new Set(gps.flatMap(({ section }) => (section.endedAt == null && section.notice ? [section.notice.id] : [])));
+  const cortes = useCortes(now).flatMap((corte) => {
+    if (tagged.has(corte.notice.id)) return [];
+    const directions = corteDirectionsAtStop(corte, stopId, routes);
+    return directions.length > 0 ? [{ corte, lines: corteLines(directions, routes) }] : [];
+  });
+  if (matches.length === 0 && gps.length === 0 && bypass.length === 0 && cortes.length === 0) return null;
   return (
     <div className="space-y-1.5" data-stop-detour>
+      {cortes.map(({ corte: { notice, soon }, lines }) => {
+        const Icon = NOTICE_ICONS[noticeKind(notice)];
+        return (
+          <Notice key={`corte-${notice.id}`} tone="official" icon={<Icon />} data-official-corte={soon ? 'soon' : 'later'}>
+            <p className="mb-1.5">
+              <strong className="font-semibold">Corte avisado cerca</strong>
+            </p>
+            <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
+            <OfficialChip className="mt-2" notice={notice} now={now} link />
+            <ShowOnMapButton className="mt-2" onClick={() => showCorteOnMap(notice)} />
+          </Notice>
+        );
+      })}
       {gps.map(({ section, lines }) => {
         // La misma hora que la ficha de avisos: desde cuándo no pasan por el tramo.
         const since = section.since;

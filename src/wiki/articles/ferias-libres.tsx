@@ -20,6 +20,7 @@ import {
   feriaPlace,
   feriaStreets,
 } from '@/lib/ferias';
+import { OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
 import { cn } from '@/lib/utils';
 import { ArticleSummary, DataTable, FactStrip, PendingBanner, Section, SourceLink, Sources } from './_components';
 
@@ -362,6 +363,11 @@ export default function FeriasLibres() {
           <li>
             Un desvío o un taco junto a un corte que avisó la autoridad en Transporte Informa Biobío lleva la etiqueta «Aviso
             oficial», con su calle, su horario y el enlace al aviso, y el mapa lo dibuja en índigo. Ese sí cuenta como desvío nuevo.
+          </li>
+          <li>
+            Los cortes avisados para hoy salen aunque el GPS no vea un desvío: en la ficha de avisos, con las líneas que pasan por la
+            calle cortada; en la de cada una de esas líneas y de los paraderos a {OFFICIAL_NEAR_M} m o menos, y en el mapa. Desde{' '}
+            {hours(OFFICIAL_BEFORE_MIN)} antes del corte cuentan en el número de avisos del mapa.
           </li>
           <li>
             La{' '}

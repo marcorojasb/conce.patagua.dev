@@ -1,6 +1,8 @@
 // Ficha de avisos de servicio (`?panel=avisos`): la abre la fila de avisos de
 // la barra «Ahora en el mapa» (ServiceNoticeRow). Una fila por aviso vigente,
-// con su detalle al tocarla;
+// con su detalle al tocarla. Los cortes que avisa la autoridad para hoy
+// (Transporte Informa Biobío) van en una fila, con las líneas que pasan por
+// cada uno;
 // los desvíos que ve el GPS van en una sola fila, también los que se repiten
 // otros días a la misma hora (el chip no los cuenta) y los que terminaron
 // hace poco. Después, lo que no anda como lo común a esta hora
@@ -11,9 +13,13 @@
 import { useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { AnomalyRows, anomalyRowCount, OutageNotice } from '@/components/anomaly-notice';
+import { OfficialChip } from '@/components/detour-parts';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import {
   CLOCK_MS,
+  CortesDetails,
+  cortesLead,
+  cortesTitle,
   DetourDetails,
   dismissNotices,
   getDismissed,
@@ -23,6 +29,7 @@ import {
   gpsSummary,
   GpsSummaryCauses,
   NoticeSummary,
+  OFFICIAL_ID,
   subscribeDismissed,
   useActiveNotices,
   type SelectRoute,
@@ -44,9 +51,9 @@ export function ServiceNoticesSheet({
 }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
+  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
   // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
-  const rows = notices.length + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
+  const rows = notices.length + (cortes.length > 0 ? 1 : 0) + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
   const single = rows === 1;
   const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
   // Sin filas ni la nota de la fuente sin GPS, lo dice; con algo, las filas hablan solas.
@@ -73,6 +80,16 @@ export function ServiceNoticesSheet({
               <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           ))}
+          {cortes.length > 0 && (
+            <details className="group py-2" open={single} data-service-notice={OFFICIAL_ID}>
+              <NoticeSummary
+                title={cortesTitle(cortes.length)}
+                lead={cortesLead(cortes)}
+                causes={cortes.length === 1 ? <OfficialChip notice={cortes[0].notice} now={now} /> : undefined}
+              />
+              <CortesDetails cortes={cortes} now={now} onSelectRoute={onSelectRoute} />
+            </details>
+          )}
           {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
               <NoticeSummary

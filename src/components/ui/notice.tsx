@@ -13,6 +13,8 @@ const TONES = {
   warning: cn('border border-stale/30 bg-stale/10 text-foreground [&_svg]:text-stale', TINTED),
   danger: cn('border border-destructive/30 bg-destructive/10 text-foreground [&_svg]:text-destructive', TINTED),
   success: cn('border border-live/30 bg-live/10 text-foreground [&_svg]:text-live', TINTED),
+  // Un corte avisado: el índigo con que el mapa dibuja los avisos oficiales (--official).
+  official: cn('border border-official/30 bg-official/10 text-foreground [&_svg]:text-official', TINTED),
 } as const;
 
 interface Props {

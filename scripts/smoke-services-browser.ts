@@ -2789,6 +2789,9 @@ step('D17 desvíos con aviso oficial de un corte: las fichas nombran el aviso co
     await surfaceWith(page, /dejan su recorrido en 4 lugares\.\s*2 con aviso oficial\s/, 'summary that counts the detours with an official notice');
     const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')));
     if (causes[0] !== 'aviso' || causes.filter((c) => c === 'aviso').length !== 1) fail(`Expected the summary to start with the label «aviso», found «${causes.join(' ')}».`);
+    // El corte va también en su propia fila, antes (D18): las dos filas empiezan cerradas.
+    await visible(page.locator('[data-service-notice="cortes-avisados"]'), 'row of the corte next to the GPS detours');
+    if (!(await gps.evaluate((el) => (el as HTMLDetailsElement).open))) await gps.locator('summary').first().click();
     // En el detalle, cada uno con el aviso lo nombra en un enlace a su ficha, que abre otra pestaña.
     const links = gps.locator(`a${DATA.gpsNotice}`);
     await visible(links.first(), 'link to the official notice next to a GPS detour');
@@ -2818,12 +2821,63 @@ step('D17 desvíos con aviso oficial de un corte: las fichas nombran el aviso co
     await visible(stopDetour.locator(`a${DATA.gpsNotice}`).filter({ hasText: 'Aviso oficial · Abdón Cifuentes · 09:00–16:00' }), 'the stop sheet links the official notice');
     if (/puede no haber aviso oficial/i.test(await stopDetour.innerText())) fail('The stop sheet of a detour with an official notice says there may be none.');
     await waitForDetourMap(page, (map) => map.drawings >= 1 && map.notices === 1, 'the stop sheet draws its detour with the official notice');
-    // Siguen siendo novedad: el chip los cuenta.
-    await visible(page.locator('[data-service-notice-chip]').filter({ hasText: 'Desvíos que ve el GPS' }), 'notices chip with the detours by the official notice');
+    // Siguen siendo novedad: el chip los cuenta, con el corte (dos filas en la ficha de avisos).
+    await visible(page.locator('[data-service-notice-chip="2"]').filter({ hasText: /^2 avisos$/ }), 'notices chip with the corte and the detours by it');
+    // La nota del corte no se repite donde el desvío del GPS ya lleva su etiqueta.
+    if ((await stopDetour.locator('[data-official-corte]').count()) > 0) fail('The stop sheet repeats the corte next to the GPS detour tagged with it.');
     // La de la línea: la 60XL deja su recorrido por la poda en los dos sentidos.
     await goto(page, '/?route=60XL');
     await visible(page.locator(`[data-route-detour] a${DATA.gpsNotice}`).first(), 'the 60XL sheet links the official notice');
     if (/puede no haber aviso oficial/i.test(await page.locator('[data-route-detour]').innerText())) fail('The 60XL sheet says there may be no official notice.');
+    if ((await page.locator('[data-route-detour] [data-official-corte]').count()) > 0) fail('The 60XL sheet repeats the corte next to its GPS detours.');
+  }),
+);
+
+step('D18 cortes avisados de hoy sin desvío del GPS: el chip los cuenta, la ficha de avisos los lista con sus líneas, el mapa los dibuja solos y las fichas de la línea y del paradero los dicen', () =>
+  withSession({ url: '/', officialNotices: 'fixtures', clock: PODA_SATURDAY }, async ({ page }) => {
+    // El sábado 12-12-2026 a las 12:00, la poda de Abdón Cifuentes (de 09:00 a 16:00), sin desvíos del GPS:
+    // pasan por ella 7 líneas (las 6 que el GPS vio desviarse ese día y la 60ZM).
+    const chip = page.locator('[data-service-notice-chip="1"]').filter({ hasText: /^Corte avisado$/ });
+    await visible(chip, 'notices chip counting the corte');
+    await chip.click();
+    const row = page.locator('[data-service-notice="cortes-avisados"]');
+    await surfaceWith(page, /Corte avisado\s+7 líneas pasan por el corte\./, 'cortes row with how many lines pass');
+    // Una sola fila: abierta. La etiqueta del aviso lleva a su ficha.
+    const corte = row.locator('[data-official-corte="soon"]');
+    await visible(corte.filter({ hasText: /^Trabajos en la calle\s*Concepción/ }), 'what the corte is and where');
+    const link = corte.getByRole('link', { name: /^Aviso oficial · Abdón Cifuentes · 09:00–16:00 \(abre en otra pestaña\)$/ });
+    await visible(link, 'link to the official notice of the corte');
+    if ((await link.getAttribute('href')) !== PODA_NOTICE.url) fail(`The corte links to ${await link.getAttribute('href')}, expected ${PODA_NOTICE.url}.`);
+    const lines = await corte.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (lines !== 7) fail(`Expected the 7 lines that pass by the corte, found ${lines}.`);
+    // El mapa lo dibuja solo, sin desvío, y la leyenda dice lo que hay: el aviso, no paraderos por donde no pasan.
+    await waitForDetourMap(page, (map) => map.drawings === 1 && map.notices === 1 && map.stops === 0, 'the corte alone on the map');
+    const legend = page.getByRole('region', { name: UI.legendRegion }).getByRole('button', { name: UI.legendToggle });
+    if ((await legend.getAttribute('aria-expanded')) !== 'true') await legend.click();
+    await visible(page.locator('[data-legend-symbol="detour-notice"]').filter({ hasText: 'Aviso oficial' }), 'legend row for the corte');
+    const detourRows = await page.locator('[data-legend-symbol="detour-stop"], [data-legend-symbol="detour-skipped"]').count();
+    if (detourRows > 0) fail(`The legend shows ${detourRows} detour rows with only a corte on the map.`);
+    if ((await legend.getAttribute('aria-expanded')) === 'true') await legend.click();
+    // «Ver en el mapa» acerca el mapa al corte y lo deja a la vista.
+    const zoom = await showDetourOnMap(page, corte.locator(DATA.detourShow));
+    if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
+    if ((await detourPixelsInView(page)) === 0) fail('After «Ver en el mapa» the corte is not in view.');
+    // La ficha de una línea que pasa por él lo dice y lo dibuja; la de una que no, nada.
+    await goto(page, '/?route=43JT');
+    const routeNote = page.locator('[data-route-detour] [data-official-corte]');
+    await visible(routeNote.filter({ hasText: 'Corte avisado en su recorrido' }), 'the 43JT sheet tells the corte');
+    await visible(routeNote.getByRole('link', { name: /^Aviso oficial · Abdón Cifuentes/ }), 'the 43JT sheet links the official notice');
+    await waitForDetourMap(page, (map) => map.notices === 1, 'the route sheet draws its corte');
+    await goto(page, '/?route=30QE');
+    await surfaceWith(page, /30Q\/E/, 'a route that does not pass by the corte');
+    if ((await page.locator('[data-official-corte]').count()) > 0) fail('The 30QE sheet tells a corte it does not pass by.');
+    // La de un paradero cerca: qué líneas de aquí pasan por el corte.
+    await goto(page, '/?stop=gtfs-stop-39537');
+    const stopNote = page.locator('[data-stop-detour] [data-official-corte]');
+    await visible(stopNote.filter({ hasText: 'Corte avisado cerca' }), 'the stop sheet tells the corte nearby');
+    const stopLines = await stopNote.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (stopLines !== 6) fail(`Expected the 6 lines of this stop that pass by the corte, found ${stopLines}.`);
+    await waitForDetourMap(page, (map) => map.notices === 1, 'the stop sheet draws the corte nearby');
   }),
 );
 
@@ -6430,7 +6484,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D17, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D18, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
