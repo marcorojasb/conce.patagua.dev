@@ -123,7 +123,6 @@ describe('buildSimulationRoutes', () => {
     operator: 'Vía Láctea',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [stop],
     path: [...line, ...[...line].reverse()],
     directions: [

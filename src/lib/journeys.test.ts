@@ -48,7 +48,6 @@ function route(code: string, stops: Stop[], fields: Partial<Route> = {}): Route 
     operator: 'Test',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     directions: [direction],

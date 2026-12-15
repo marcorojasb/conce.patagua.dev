@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { SHEET_TOOL } from '@/components/sheet-context';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
+import { RouteBadge } from '@/components/route-badge';
 import { RouteAccessSymbol, useRecurrentAccess } from '@/components/route-access-mark';
 import { stopCode } from '@/lib/stop-lines';
 import { Notice } from '@/components/ui/notice';
@@ -38,7 +39,7 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
-import { stopHolidayNoteOf } from '@/data/holiday-service';
+import { stopHolidayGroupsOf } from '@/data/holiday-service';
 import { directionCode, ROUTE_MODE_LABEL, routeLiveryName, routeMode, routeOperatorNote, routePillCode, routeRowText } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
@@ -279,10 +280,26 @@ function StopLinesView({
 }: StopLinesViewProps) {
   // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
   const { day, holiday } = serviceDayHour(new Date(now));
-  const holidayNote = holiday ? stopHolidayNoteOf(routes, DAY_NAMES[day]) : null;
+  const holidayGroups = holiday ? stopHolidayGroupsOf(routes, DAY_NAMES[day]) : [];
   return (
     <>
-      {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
+      {holidayGroups.length > 0 && (
+        <Notice icon={<Info />} data-stop-holiday>
+          <p className="font-semibold">Festivo</p>
+          <ul className="mt-1 space-y-1">
+            {holidayGroups.map((group) => (
+              <li key={group.service} className="flex items-start gap-1.5">
+                <span className="flex shrink-0 flex-wrap gap-1">
+                  {group.routes.map((route) => (
+                    <RouteBadge key={route.id} code={routePillCode(route)} color={route.color} size="sm" />
+                  ))}
+                </span>
+                <span className="min-w-0 pt-px">{group.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {hasRoutes ? (
         <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} live={liveLines} />
       ) : (

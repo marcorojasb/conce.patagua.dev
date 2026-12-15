@@ -47,7 +47,6 @@ function routeOf(code: string, extra: Partial<Route> = {}): Route {
     operator: 'Prueba',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: STOPS,
     path: PATH,
     directions: [forward, back],

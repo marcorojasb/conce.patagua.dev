@@ -30,46 +30,45 @@ export function holidayServiceOf(route: HolidayRoute): HolidayService {
 }
 
 /**
- * Frase de un festivo para la ficha de la línea, o null donde la etiqueta
- * «hoy, martes festivo» ya basta (las micros de Transapp, que salen como el
- * domingo y lo dicen en su horario). `dayName`: el día de la semana de hoy.
+ * Frase corta de un festivo para la ficha de la línea (la línea ya va en la
+ * cabecera), o null donde la etiqueta «hoy, martes festivo» ya basta (las
+ * micros de Transapp, que salen como el domingo y lo dicen en su horario).
+ * `dayName`: el día de la semana de hoy.
  */
 export function holidayNoteOf(route: HolidayRoute, dayName: string): string | null {
   const service = holidayServiceOf(route);
   if (route.type === 'biotren') {
-    if (service === 'none') return `Hoy es festivo: la ${route.code} no corre (EFE Sur no hace servicio en feriados).`;
-    if (service === 'sunday')
-      return `Hoy es festivo: el Biotrén no hace servicio y en la ${route.code} solo salen los Tren Laja–Talcahuano, como el domingo.`;
+    if (service === 'none') return 'Festivo: no corre, EFE Sur no hace servicio en feriados.';
+    if (service === 'sunday') return 'Festivo: como el domingo, solo los Tren Laja–Talcahuano.';
   }
-  if (service === 'unknown')
-    return `Hoy es festivo y ninguna fuente dice cómo corre la ${route.code} en festivo: se muestra su horario de un ${dayName}.`;
+  if (service === 'unknown') return `Festivo sin dato de la fuente: va su horario de un ${dayName}.`;
   return null;
 }
 
-/**
- * Frase de un festivo para la ficha de un paradero o estación con estas
- * líneas, o null si ninguna la necesita: una por línea que no corre o que
- * sale distinto, juntas en una sola oración.
- */
-export function stopHolidayNoteOf(routes: readonly HolidayRoute[], dayName: string): string | null {
-  const notes = routes.flatMap((route) => {
-    const note = holidayNoteOf(route, dayName);
-    return note ? [{ route, service: holidayServiceOf(route) }] : [];
-  });
-  if (notes.length === 0) return null;
-  const codes = (service: HolidayService) =>
-    joinCodes(notes.filter((n) => n.service === service).map((n) => n.route.code));
-  const parts: string[] = [];
-  const none = codes('none');
-  const sunday = codes('sunday');
-  const unknown = codes('unknown');
-  if (none) parts.push(`la ${none} no corre`);
-  if (sunday) parts.push(`en la ${sunday} solo salen los Tren Laja–Talcahuano, como el domingo`);
-  if (unknown) parts.push(`no hay dato de cómo corre la ${unknown}: va su horario de un ${dayName}`);
-  return `Hoy es festivo: ${parts.join('; ')}.`;
+/** Líneas de un paradero que un festivo cambian igual, con lo que les pasa. */
+export interface StopHolidayGroup<R extends HolidayRoute> {
+  service: Exclude<HolidayService, 'own-day'>;
+  routes: R[];
+  /** Lo que les pasa, sin nombrarlas: la ficha pone sus insignias delante. */
+  text: string;
 }
 
-function joinCodes(codes: readonly string[]): string {
-  if (codes.length <= 1) return codes[0] ?? '';
-  return `${codes.slice(0, -1).join(', ')} y la ${codes[codes.length - 1]}`;
+/**
+ * Lo que cambia un festivo en un paradero o estación con estas líneas: un
+ * grupo por lo que les pasa (no corre, como el domingo, sin dato), o vacío
+ * si ninguna lo necesita.
+ */
+export function stopHolidayGroupsOf<R extends HolidayRoute>(
+  routes: readonly R[],
+  dayName: string,
+): StopHolidayGroup<R>[] {
+  const texts: Record<StopHolidayGroup<R>['service'], string> = {
+    none: 'no corre',
+    sunday: 'solo Tren Laja–Talcahuano, como el domingo',
+    unknown: `sin dato: horario de un ${dayName}`,
+  };
+  return (['none', 'sunday', 'unknown'] as const).flatMap((service) => {
+    const group = routes.filter((route) => holidayNoteOf(route, dayName) !== null && holidayServiceOf(route) === service);
+    return group.length > 0 ? [{ service, routes: group, text: texts[service] }] : [];
+  });
 }

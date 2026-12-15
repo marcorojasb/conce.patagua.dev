@@ -1785,15 +1785,19 @@ step('S18 ficha de recorrido: el programa se explica solo en «Sobre estos datos
       'both sources, with the program date, in the summary',
     );
     // Cerrado, la frase del programa no está a la vista; al abrirlo, una vez.
-    if (/no un itinerario/.test(info)) fail('30QE Info shows the program sentence outside «Sobre estos datos».');
+    if (/no es un itinerario/.test(info)) fail('30QE Info shows the program sentence outside «Sobre estos datos».');
     await about.locator('> summary').click();
-    await surfaceWith(page, /programa a intervalo fijo de 2025, no un itinerario/, 'the program sentence inside «Sobre estos datos»');
-    await surfaceWith(page, /Las salidas reales pueden ser otras, casi siempre menos/, 'the caveat about real departures inside «Sobre estos datos»');
+    // Cada dato en su fila con su fuente, y el rótulo «programada» con lo que quiere decir.
+    await visible(about.locator('[data-row="frecuencia"]').filter({ hasText: /Frecuencia\s*programa DTPR · \d{1,2} [a-z]{3} \d{4}/ }), 'the frequency row with the program and its date');
+    await visible(
+      about.locator('[data-term-list]').filter({ hasText: /«programada» frecuencia del programa de 2025, a intervalo fijo: no es un itinerario y las salidas reales suelen ser menos/ }),
+      'the program term inside «Sobre estos datos»',
+    );
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /\d{2}:\d{2}–\d{2}:\d{2} · cada 5 min/, '30QE schedule by direction');
     const schedule = await sheet.innerText();
-    if (/programa cada|no un itinerario/.test(schedule)) fail(`30QE Horarios explains the program outside «Sobre estos datos»: ${schedule}`);
+    if (/programa cada|no es un itinerario/.test(schedule)) fail(`30QE Horarios explains the program outside «Sobre estos datos»: ${schedule}`);
     if ((await sheet.locator('[data-schedule-holiday]').count()) > 0) fail('30QE Horarios shows a holiday notice on a working day.');
   }),
 );
@@ -1863,7 +1867,8 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     await visible(about.locator('> summary').filter({ hasText: /frecuencia: GPS de 3 días hábiles, al \d{1,2} [a-z]{3} \d{4}/ }), 'the measurement as a source');
     if ((await about.locator('> summary').innerText()).match(/frecuencia:/g)?.length !== 1) fail('«frecuencia:» named twice in the sources.');
     await about.locator('> summary').click();
-    await visible(sheet.locator('[data-about-measured-frequency]'), 'how the frequency is measured, inside «Sobre estos datos»');
+    await visible(about.locator('[data-row="frecuencia"]').filter({ hasText: /GPS · 3 días hábiles · \d{1,2} [a-z]{3} \d{4}\s*donde no midió: programa DTPR/ }), 'the measured frequency row, with the program where it did not measure');
+    await visible(about.locator('[data-term-list]').filter({ hasText: /«cada N min» intervalo mediano entre una micro y la siguiente/ }), 'what «cada N min» means, inside «Sobre estos datos»');
 
     await page.getByRole('tab', { name: UI.tabSchedule }).click();
     await surfaceWith(page, /05:00–21:00 · cada 10–26 min/, '30Q measured range by direction');
@@ -2330,8 +2335,9 @@ step('D7 ficha de recorrido: «Ninguna micro con GPS ahora» solo si la app lo d
     // De dónde sale va en «Sobre estos datos», no en la nota.
     const fold = surface(page).first().locator('[data-about-data]').first();
     const summary = fold.locator('summary');
-    await visible(summary.filter({ hasText: /alertas GPS de la app, cada 5 min/ }), '«Sobre estos datos» names the app GPS alerts');
+    await visible(summary.filter({ hasText: /alertas GPS de la app/ }), '«Sobre estos datos» names the app GPS alerts');
     await summary.click();
+    await visible(fold.locator('[data-row="sin-gps"]').filter({ hasText: /alertas GPS de la app, cada 5 min/ }), 'the GPS alerts row, every 5 min');
     await visible(fold.locator(DATA.routeNoGpsAbout), 'where the note comes from, in «Sobre estos datos»');
     // También en Recorrido.
     await page.getByRole('tab', { name: UI.tabRoute }).click();
@@ -2475,8 +2481,9 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común en Paicaví, de Paredes a Gral\. Cruz\.\s*hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
     await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
     const fold = surface(page).first().locator('[data-about-data]').first();
-    await visible(fold.locator('summary').filter({ hasText: /GPS de las micros contra lo normal a esta hora, cada 5 min/ }), '«Sobre estos datos» names where the notes come from');
+    await visible(fold.locator('summary').filter({ hasText: /tacos: GPS contra lo normal/ }), '«Sobre estos datos» names where the notes come from');
     await fold.locator('summary').click();
+    await visible(fold.locator('[data-row="anomalias"]').filter({ hasText: /GPS de las micros contra lo normal a esta hora, cada 5 min/ }), 'the row of the notes, with its source');
     await visible(fold.locator(DATA.routeAnomalyAbout), 'how the notes are worked out, in «Sobre estos datos»');
     // La 24F no tiene ni taco ni sentido que no pase (la nota sin GPS es otra).
     await goto(page, '/?route=24MF');
