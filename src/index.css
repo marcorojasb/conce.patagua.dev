@@ -778,6 +778,18 @@
 .map-tooltip-electric rect {
   fill: hsl(var(--foreground));
 }
+/* Eléctrica y acceso universal juntos: uno sobre otro, la eléctrica arriba,
+   un poco más chicos para que la fila crezca lo menos posible. */
+.map-tooltip-symbols {
+  display: inline-flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+}
+.map-tooltip-symbols .map-tooltip-symbol svg {
+  width: 12px;
+  height: 12px;
+}
 .map-tooltip-electric path {
   fill: hsl(var(--popover));
 }

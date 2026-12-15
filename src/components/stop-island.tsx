@@ -1,7 +1,8 @@
 // Isla «próxima micro» del paradero seguido, primera en la columna sobre el
 // mapa: el nombre y hasta dos pasadas según la fuente en vivo (en verde con
 // GPS, con «~» sin GPS, «sale 08:42» si la micro espera en la cabecera y el
-// símbolo de accesibilidad si la fuente la da como bus con acceso universal).
+// símbolo de accesibilidad si la fuente la da como bus con acceso universal;
+// el rayo encima si es eléctrica, SymbolStack).
 // Nunca muestra horas del programa: sin micros en vivo lo dice. Con la ficha
 // de otro paradero abierta queda «En pausa» (App consulta en vivo un
 // paradero a la vez); con la ficha del mismo, App no la muestra.
@@ -9,6 +10,7 @@
 import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { SymbolStack } from '@/components/symbol-stack';
 import { RouteBadge } from '@/components/route-badge';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
@@ -32,7 +34,7 @@ import {
   type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
 import type { StopWithRoutes } from '@/types/transport';
-import { Pictogram } from '@/components/brand/pictogram';
+import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 
 const PASSES_SHOWN = 2;
 const NEUTRAL_COLOR = '#71717a';
@@ -56,6 +58,8 @@ export interface IslandPass {
   departure: string | null;
   /** La fuente la da como bus con acceso universal. */
   universal: boolean;
+  /** Eléctrica (su modelo en el registro o la fuente). */
+  electric: boolean;
 }
 
 export type StopIslandState = 'paused' | 'loading' | 'live' | 'stale' | 'empty' | 'down';
@@ -164,6 +168,7 @@ export function islandPasses(
       minutes: minutesUntil(arrival, now),
       departure: departureLabel(arrival, now),
       universal: arrival.universalAccess,
+      electric: arrival.electric,
     };
   });
 }
@@ -207,7 +212,7 @@ export function IslandPasses({
 }) {
   return (
     <span className={cn('flex flex-wrap items-center gap-x-1.5 text-detalle leading-5', className)} data-island-passes>
-      {passes.map(({ code, color, arrival, minutes, departure, universal }, i) => {
+      {passes.map(({ code, color, arrival, minutes, departure, universal, electric }, i) => {
         // Minutos que estima el visor con su GPS; una que la fuente no anuncia y sin velocidad medida, su distancia.
         const byVisor = arrival.gps?.timed === true;
         const untimed = arrival.unlisted === true && arrival.gps != null && !arrival.gps.timed;
@@ -239,7 +244,10 @@ export function IslandPasses({
               {label}
             </span>
             {missed && <span className="sr-only">, no la alcanzas</span>}
-            {universal && <AccessSymbol className="size-3.5" />}
+            <SymbolStack>
+              {electric && <ElectricSymbol className={universal ? 'size-3' : 'size-3.5'} />}
+              {universal && <AccessSymbol className={electric ? 'size-3' : 'size-3.5'} />}
+            </SymbolStack>
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
             {arrival.unlisted ? (
               <span className="sr-only"> (la app no la anuncia: según su GPS)</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gpsFleetFixture } from './gps-fleet.fixtures';
-import { parseGpsFleet } from './gps-fleet';
+import { parseElectricPlates, parseGpsFleet } from './gps-fleet';
 
 const NOW = Date.parse('2026-12-08T19:00:00Z');
 
@@ -51,5 +51,27 @@ describe('parseGpsFleet', () => {
     })!;
     expect(fleet.lines).toEqual([{ line: '30', operator: '', vehicles: 4, universal: 1 }]);
     expect([...fleet.routes.keys()]).toEqual(['30ZH']);
+  });
+
+  it('lee `power`, los días con alguna eléctrica, igual que `access`', () => {
+    const fleet = parseGpsFleet(gpsFleetFixture(NOW))!;
+    expect([...fleet.power.keys()].sort()).toEqual(['10JL', '30ZH']);
+    expect(fleet.power.get('30ZH')?.[0]).toEqual({ days: 3, withAccess: 3, blocks: 210, blocksWithAccess: 204 });
+    const { power: _, ...old } = gpsFleetFixture(NOW);
+    expect(parseGpsFleet(old)!.power.size).toBe(0);
+  });
+});
+
+describe('parseElectricPlates', () => {
+  it('las patentes de las eléctricas que andan, solo las que parecen patentes', () => {
+    expect([...parseElectricPlates(gpsFleetFixture(NOW))!].sort()).toEqual(['PRUE10', 'PRUE56']);
+    expect([...parseElectricPlates({ electricPlates: ['abcd12', 'LCK6850', '', 42, 'VPRL54'] })!].sort()).toEqual(['ABCD12', 'VPRL54']);
+  });
+
+  it('sin la lista (el recolector recién partió o es el de antes), no se sabe: null', () => {
+    expect(parseElectricPlates({ electricPlates: null })).toBeNull();
+    expect(parseElectricPlates({})).toBeNull();
+    expect(parseElectricPlates(null)).toBeNull();
+    expect(parseElectricPlates({ electricPlates: [] })!.size).toBe(0);
   });
 });

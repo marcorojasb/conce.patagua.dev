@@ -7,6 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Navigation2, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { SymbolStack } from '@/components/symbol-stack';
 import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
 import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
@@ -686,6 +687,17 @@ export default function SistemaGraficoInterfaz() {
             />
             <MapGlobe
               content={{
+                mark: { kind: 'route', code: '30Z', color: '#0d7215' },
+                primary: 'Hospital Higueras',
+                to: true,
+                electric: true,
+                universalAccess: true,
+                middle: { text: 'GPS hace 20 s', tone: 'live' },
+                secondary: 'Patente PRUE56',
+              }}
+            />
+            <MapGlobe
+              content={{
                 mark: { kind: 'route', code: '24F', color: '#1d4ed8' },
                 primary: 'Candelaria',
                 to: true,
@@ -748,13 +760,20 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Atributos de la micro"
-            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Cada uno lleva su nombre para lectores de pantalla."
+            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Si lleva los dos, van uno sobre otro en el lugar de uno: la eléctrica arriba, el acceso universal abajo (SymbolStack). Lo mismo junto a la insignia de un recorrido. Cada uno lleva su nombre para lectores de pantalla."
           >
             <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
               <AccessSymbol /> 4 min
             </span>
             <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
               <ElectricSymbol /> llegando
+            </span>
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <SymbolStack>
+                <ElectricSymbol className="size-3.5" />
+                <AccessSymbol className="size-3.5" />
+              </SymbolStack>{' '}
+              6 min
             </span>
           </Specimen>
 

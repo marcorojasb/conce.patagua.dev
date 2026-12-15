@@ -342,7 +342,7 @@ export default function MicrosAltoEstandar() {
           { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
           { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
           { label: 'Próxima tanda', value: <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC, 8 eléctricas, desde el 16-dic-2026</a> },
-          { label: 'Eléctricas en la fuente en vivo', value: 'sin dato desde dic-2026' },
+          { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
         ]}
       />
 
@@ -363,7 +363,8 @@ export default function MicrosAltoEstandar() {
           </>,
           <>
             La diferencia viene de la fuente en vivo: no marca todas las eléctricas de Ruta Las Playas
-            ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas.
+            ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas. Desde el
+            15-dic-2026 el visor las reconoce por el modelo de cada micro en el Registro Nacional.
           </>,
           <>
             Micro por micro, según el Registro Nacional: de {formatCount(RECORDED.length)} micros que
@@ -626,6 +627,13 @@ export default function MicrosAltoEstandar() {
             <strong>Lo que se le escapa.</strong> De las eléctricas de Ruta Las Playas solo aparecen
             algunas (en la 30H y la 30Z) y las nuevas de Las Galaxias salen sin el ícono. Desde al
             menos el 7-dic-2026 la fuente ya no dice qué micros son eléctricas.
+          </li>
+          <li>
+            <strong>Cómo reconoce las eléctricas.</strong> Desde el 15-dic-2026 el recolector busca el
+            modelo de cada micro en la consulta del Registro Nacional y la marca eléctrica si su modelo
+            lo es, como el LCK6850 EVG de Zhongtong (30Z/H) o el XMQ6900G E-Tech de King Long (10J/L).
+            El visor pone el rayo en esa micro y junto al recorrido que las tiene la mayoría de los
+            días. Una micro con inscripción provisoria aparece cuando la inscripción queda firme.
           </li>
           <li>
             <strong>Lo que no puede saber.</strong> Wifi, aire y cargadores: ninguna fuente pública los

@@ -51,6 +51,7 @@ import type { Route } from '@/types/transport';
 import type { MicrosMode } from '@/types/ui-contracts';
 import { cn } from '@/lib/utils';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
+import { SymbolStack } from '@/components/symbol-stack';
 
 interface Props {
   live: LiveArrivalsSnapshot;
@@ -499,8 +500,11 @@ export function ArrivalRow({
           <>
             {compact && detour && <span className="text-detalle font-normal text-stale">{DETOUR_MARK[detour]}</span>}
             {compact && !arrival.realtime && <span className="text-detalle font-normal text-muted-foreground">sin GPS</span>}
-            {arrival.universalAccess && <AccessSymbol />}
-            {arrival.electric && <ElectricSymbol />}
+            {/* Los atributos de la micro, uno sobre otro y la eléctrica arriba (SymbolStack). */}
+            <SymbolStack>
+              {arrival.electric && <ElectricSymbol className={arrival.universalAccess ? 'size-3.5' : undefined} />}
+              {arrival.universalAccess && <AccessSymbol className={arrival.electric ? 'size-3.5' : undefined} />}
+            </SymbolStack>
           </>
         ) : undefined
       }
@@ -612,10 +616,14 @@ function LaterPasses({ later, now }: { later: readonly LiveArrival[]; now: numbe
               {estimate && <span className="sr-only"> sin GPS</span>}
               {minutes != null && byVisor && <span className="sr-only"> según su GPS</span>}
               {arrival.unlisted && arrival.gps && !arrival.gps.timed && <span className="sr-only"> por el recorrido, según su GPS</span>}
-              {arrival.universalAccess && (
+              {(arrival.universalAccess || arrival.electric) && (
                 <>
                   {' '}
-                  <AccessSymbol className="inline-block size-3 align-[-2px]" />
+                  {/* Como junto a la hora: uno sobre otro, la eléctrica arriba (SymbolStack), más chicos si van los dos. */}
+                  <SymbolStack className="gap-px align-middle">
+                    {arrival.electric && <ElectricSymbol className={cn('inline-block align-[-2px]', arrival.universalAccess ? 'size-2.5' : 'size-3')} />}
+                    {arrival.universalAccess && <AccessSymbol className={cn('inline-block align-[-2px]', arrival.electric ? 'size-2.5' : 'size-3')} />}
+                  </SymbolStack>
                 </>
               )}
             </span>

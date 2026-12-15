@@ -10,6 +10,7 @@ import {
   gpsStatusByRoute,
   gpsVehiclesForMap,
   keepMissingVehicles,
+  markElectricVehicles,
   normalizeGpsPairs,
   parseRouteVehiclesResponse,
   readRouteVehiclesResult,
@@ -23,6 +24,7 @@ import {
   type RouteVehiclesState,
 } from '@/realtime/route-vehicles';
 import { routeVehiclesFixtures } from '@/realtime/route-vehicles.fixtures';
+import { setElectricPlatesForTests } from '@/realtime/gps-fleet';
 import { getRouteVehiclesSnapshot, watchRouteVehicles } from '@/hooks/use-route-vehicles';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
 import type { Route } from '@/types/transport';
@@ -83,6 +85,29 @@ describe('parseRouteVehiclesResponse', () => {
       ['PRUE55', true],
       ['PRUE56', false],
     ]);
+    // La fuente ya no lo manda: también es eléctrica la micro cuya patente trae la lista del recolector
+    // (el modelo en el Registro Nacional, /api/fleet). Su acceso universal sigue siendo el de la fuente.
+    setElectricPlatesForTests(['PRUE56']);
+    try {
+      expect(vehiclesOf(fixtures.ok, '24M:I').map((v) => [v.plate, v.electric, v.universalAccess])).toEqual([
+        ['PRUE55', true, true],
+        ['PRUE56', true, true],
+      ]);
+      // Si la lista llega después de la consulta, marca las micros ya dibujadas; sin cambios, el mismo estado.
+      setElectricPlatesForTests(null);
+      const state = applyRouteVehicles(INITIAL_ROUTE_VEHICLES_STATE, parsed(fixtures.ok), ['24M:I', '24F:R'], NOW);
+      expect(markElectricVehicles(state)).toBe(state);
+      setElectricPlatesForTests(['PRUE56']);
+      const marked = markElectricVehicles(state);
+      const service = marked.byService['24M:I'];
+      expect(service.status === 'ok' && service.vehicles.map((v) => [v.plate, v.electric])).toEqual([
+        ['PRUE55', true],
+        ['PRUE56', true],
+      ]);
+      expect(marked.byService['24F:R']).toBe(state.byService['24F:R']);
+    } finally {
+      setElectricPlatesForTests(null);
+    }
     expect(response.services['401I:I']).toEqual({ status: 'ok', fetchedAt: NOW - 5_000, vehicles: [] });
     expect(response.services['421I:I']).toEqual({ status: 'unavailable' });
     expect(response.services['421R:R']).toEqual({ status: 'rate_limited' });

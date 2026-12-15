@@ -97,8 +97,8 @@ function arrival(route: string, minutes: number): LiveArrival {
 }
 
 const PASSES: IslandPass[] = [
-  { code: '30Q', color: '#0d7215', arrival: arrival('30Q', 2), minutes: 2, departure: null, universal: false },
-  { code: '31K', color: '#1f5fae', arrival: arrival('31K', 7), minutes: 7, departure: null, universal: true },
+  { code: '30Q', color: '#0d7215', arrival: arrival('30Q', 2), minutes: 2, departure: null, universal: false, electric: false },
+  { code: '31K', color: '#1f5fae', arrival: arrival('31K', 7), minutes: 7, departure: null, universal: true, electric: false },
 ];
 
 const STRIP_SAMPLES = [

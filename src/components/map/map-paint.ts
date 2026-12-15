@@ -68,10 +68,15 @@ export function accessBadgeOrigin(cx: number, cy: number, diameter: number): { x
   return { x: Math.round(cx + diameter / 2 - 1 - size / 2), y: Math.round(cy - diameter / 2 + 1 - size / 2), size };
 }
 
-/** Esquina superior izquierda del rayo de micro eléctrica: montado arriba a la izquierda de la insignia (el de accesibilidad va a la derecha). */
-export function electricBadgeOrigin(cx: number, cy: number, diameter: number): { x: number; y: number; size: number } {
-  const size = accessBadgeSize(diameter);
-  return { x: Math.round(cx - diameter / 2 + 1 - size / 2), y: Math.round(cy - diameter / 2 + 1 - size / 2), size };
+/**
+ * Esquina superior izquierda del rayo de micro eléctrica, en la misma esquina
+ * superior derecha de la insignia: solo, donde iría el de accesibilidad; con
+ * él, encima, a 1 px (los atributos de la micro van uno sobre otro, la
+ * eléctrica arriba, como junto a la insignia de las filas: SymbolStack).
+ */
+export function electricBadgeOrigin(cx: number, cy: number, diameter: number, withAccess = false): { x: number; y: number; size: number } {
+  const corner = accessBadgeOrigin(cx, cy, diameter);
+  return withAccess ? { ...corner, y: corner.y - corner.size - 1 } : corner;
 }
 
 let boltPath: Path2D | null = null;
@@ -231,7 +236,7 @@ export interface VehicleSymbolOptions {
   code?: string;
   /** Bus con acceso universal: símbolo de accesibilidad en la esquina. */
   access?: boolean;
-  /** Bus eléctrico: rayo en la otra esquina. */
+  /** Bus eléctrico: rayo en la misma esquina, sobre el de accesibilidad si lo lleva. */
   electric?: boolean;
 }
 
@@ -341,7 +346,7 @@ export function paintVehicleSymbol(ctx: CanvasRenderingContext2D, cx: number, cy
     paintAccessSymbol(ctx, badge.x, badge.y, badge.size);
   }
   if (o.electric) {
-    const badge = electricBadgeOrigin(cx, cy, o.diameter);
+    const badge = electricBadgeOrigin(cx, cy, o.diameter, o.access === true);
     paintElectricSymbol(ctx, badge.x, badge.y, badge.size, o.theme);
   }
   ctx.restore();

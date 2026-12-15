@@ -7,6 +7,13 @@
 // Worker la guarda una hora: se pide una sola vez por visita y la comparten la
 // barra, las fichas y el artículo del wiki. Si falla o todavía no hay cuenta,
 // no se muestra nada.
+//
+// Eléctricas: el recolector pregunta el modelo de cada micro en el Registro
+// Nacional del MTT (la fuente en vivo dejó de decirlo). Con eso cuenta, por
+// recorrido, los días con alguna eléctrica (`power`, como `access`; regla en
+// src/lib/universal-access.ts) y manda las patentes de las eléctricas que
+// andan (`electricPlates`), con que el mapa y las llegadas marcan cada micro
+// (`isElectricPlate`).
 
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -31,6 +38,8 @@ export interface GpsFleet {
   routes: ReadonlyMap<string, { vehicles: number; universal: number }>;
   /** Por recorrido del visor: días y bloques con GPS y con alguna micro con acceso universal, por tipo de día. */
   access: ReadonlyMap<string, RouteAccessDays>;
+  /** Lo mismo con alguna micro eléctrica (`withAccess` = días con alguna eléctrica). */
+  power: ReadonlyMap<string, RouteAccessDays>;
 }
 
 /** Un recorrido en un tipo de día, en los días de servicio completos de la cuenta. */
@@ -92,32 +101,73 @@ export function parseGpsFleet(raw: unknown): GpsFleet | null {
       routes.set(code, { vehicles: routeVehicles, universal: routeUniversal });
     }
   }
-  const access = new Map<string, RouteAccessDays>();
-  if (typeof r.access === 'object' && r.access !== null) {
-    for (const [code, value] of Object.entries(r.access)) {
-      if (!Array.isArray(value) || value.length !== 3) continue;
-      const byType = value.map(accessDays);
-      if (byType.some((d) => d === null)) continue;
-      access.set(code, byType as unknown as RouteAccessDays);
-    }
+  return { generatedAt: r.generatedAt, days, vehicles, universal, lines, routes, access: daysByRoute(r.access), power: daysByRoute(r.power) };
+}
+
+function daysByRoute(raw: unknown): Map<string, RouteAccessDays> {
+  const out = new Map<string, RouteAccessDays>();
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const [code, value] of Object.entries(raw)) {
+    if (!Array.isArray(value) || value.length !== 3) continue;
+    const byType = value.map(accessDays);
+    if (byType.some((d) => d === null)) continue;
+    out.set(code, byType as unknown as RouteAccessDays);
   }
-  return { generatedAt: r.generatedAt, days, vehicles, universal, lines, routes, access };
+  return out;
+}
+
+/** Las patentes de las eléctricas que andan; null si no vinieron (el recolector recién partió o no respondió). */
+export function parseElectricPlates(raw: unknown): ReadonlySet<string> | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const list = (raw as Record<string, unknown>).electricPlates;
+  if (!Array.isArray(list)) return null;
+  // Como lee las patentes la fuente en vivo (route-vehicles.ts, live-arrivals.ts): seis letras y números.
+  const plates = list.map((p) => (typeof p === 'string' ? p.toUpperCase().replace(/[\s.-]+/g, '') : ''));
+  return new Set(plates.filter((p) => /^[A-Z]{2,4}\d{2,4}$/.test(p) && p.length === 6));
 }
 
 let fleet: GpsFleet | null = null;
+let electricPlates: ReadonlySet<string> | null = null;
 let requested = false;
 const listeners = new Set<() => void>();
 
-function load(): void {
+/** Pide la cuenta una vez por visita (también desde el mapa y las llegadas, para marcar las eléctricas). */
+export function loadGpsFleet(): void {
   if (requested) return;
   requested = true;
   void fetch('/api/fleet', { headers: { accept: 'application/json' } })
     .then(async (res) => {
       if (!res.ok) return;
-      fleet = parseGpsFleet(await res.json());
+      const raw: unknown = await res.json();
+      fleet = parseGpsFleet(raw);
+      electricPlates = parseElectricPlates(raw);
       for (const listener of listeners) listener();
     })
     .catch(() => {});
+}
+
+const load = loadGpsFleet;
+
+/**
+ * Si la micro de esa patente es eléctrica según el registro del MTT (lista
+ * del recolector). false mientras la lista no llega: el mapa y las llegadas
+ * se renuevan solos a los pocos segundos.
+ */
+export function isElectricPlate(plate: string | null | undefined): boolean {
+  return plate != null && electricPlates?.has(plate) === true;
+}
+
+/** Para las pruebas: la lista de eléctricas sin pedir /api/fleet. */
+export function setElectricPlatesForTests(plates: readonly string[] | null): void {
+  electricPlates = plates ? new Set(plates) : null;
+}
+
+/**
+ * Avisa cuando llega la cuenta (con la lista de eléctricas): las llegadas y
+ * el mapa marcan entonces las micros que ya muestran.
+ */
+export function onGpsFleetLoaded(listener: () => void): () => void {
+  return subscribe(listener);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -138,5 +188,6 @@ export function useGpsFleet(): GpsFleet | null {
 /** Para las pruebas: olvida la cuenta y deja pedirla de nuevo. */
 export function resetGpsFleetForTests(): void {
   fleet = null;
+  electricPlates = null;
   requested = false;
 }

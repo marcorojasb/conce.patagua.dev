@@ -160,8 +160,14 @@ export function tooltipRows(content: MapTooltipContent): HTMLElement[] {
     parts.push(title);
   }
   if (content.aside) parts.push(span('map-tooltip-aside', content.aside));
-  if (content.universalAccess) parts.push(accessSymbol());
-  if (content.electric) parts.push(electricSymbol());
+  // Los atributos de la micro, uno sobre otro y la eléctrica arriba (SymbolStack de las filas).
+  const symbols = [content.electric && electricSymbol(), content.universalAccess && accessSymbol()].filter((s): s is HTMLSpanElement => !!s);
+  if (symbols.length === 1) parts.push(symbols[0]);
+  else if (symbols.length > 1) {
+    const stack = span('map-tooltip-symbols');
+    stack.append(...symbols);
+    parts.push(stack);
+  }
   parts.forEach((part, i) => {
     if (i > 0) primary.append(' ');
     primary.append(part);

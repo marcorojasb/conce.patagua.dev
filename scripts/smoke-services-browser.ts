@@ -2308,6 +2308,62 @@ step('D5b barra y buscador: el símbolo de acceso universal al lado de la insign
   }),
 );
 
+/** Los dos símbolos de un recorrido o una micro, uno sobre otro: la eléctrica arriba, el de acceso universal abajo (SymbolStack). */
+async function electricAboveAccess(scope: Locator, label: string): Promise<void> {
+  const stack = scope.locator('[data-symbol-stack]').first();
+  await visible(stack, `${label} symbol stack`);
+  const [electric, access] = await Promise.all([
+    stack.locator('[data-electric-symbol]').first().boundingBox(),
+    stack.locator('[data-access-symbol]').first().boundingBox(),
+  ]);
+  if (!electric || !access) fail(`${label}: the stack lacks the electric or the universal access symbol.`);
+  if (electric.y + electric.height > access.y + 0.5) fail(`${label}: the electric symbol is not above the universal access one.`);
+  if (Math.abs(electric.x + electric.width / 2 - (access.x + access.width / 2)) > 1) fail(`${label}: the two symbols are not one above the other.`);
+}
+
+step('D5c eléctricas: el rayo sobre el símbolo de acceso universal, junto a la insignia de los recorridos que las tienen de forma recurrente, del Biotrén y de cada micro', async () => {
+  await withSession({ url: '/', viewport: { width: 1440, height: 900 }, fleet: 'fixtures' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    // El Biotrén: eléctrico entero, sin la cuenta del GPS, y con acceso universal.
+    const trains = sidebar.locator('section[aria-label="Biotrén"]');
+    const trainMarks = trains.getByRole('img', { name: 'Eléctrico: todos los trenes del Biotrén' });
+    await visible(trainMarks.first(), 'Biotrén electric mark');
+    if ((await trainMarks.count()) !== 2) fail(`Expected the electric mark on L1 and L2, found ${await trainMarks.count()}.`);
+    await electricAboveAccess(trains, 'Biotrén');
+    // La 30: el encabezado dice cuántos recorridos; abierta, la 30Z/H con los dos, la eléctrica arriba.
+    const line30 = sidebar.locator('button[aria-expanded]').filter({ hasText: /Línea\s*30(?!\d)/ });
+    await visible(line30.getByRole('img', { name: /^Con micros eléctricas en 1 de sus \d+ recorridos$/ }), 'line 30 electric mark');
+    await line30.click();
+    const row = (code: string) => sidebar.locator('li').filter({ has: page.getByRole('checkbox', { name: `Ver ${code} en el mapa` }) }).last();
+    await visible(row('30ZH').getByRole('img', { name: 'Con micros eléctricas: alguna anduvo 6 de 6 días' }), '30ZH row electric mark');
+    await electricAboveAccess(row('30ZH'), '30ZH row');
+    // Junto a la insignia, como el de acceso universal.
+    const [badge, mark] = await Promise.all([row('30ZH').locator('[data-livery]').first().boundingBox(), row('30ZH').locator('[data-route-mark]').first().boundingBox()]);
+    if (!badge || !mark || mark.x - (badge.x + badge.width) > 12) fail('30ZH symbols are not next to its badge.');
+    // La 10J/L: su única eléctrica anduvo 3 de 8 días, no basta.
+    const line10 = sidebar.locator('button[aria-expanded]').filter({ hasText: /Línea\s*10(?!\d)/ });
+    await line10.click();
+    await visible(row('10JL'), '10JL row');
+    if (await row('10JL').locator('[data-electric-symbol]').count()) fail('10JL shows the electric mark for 3 of 8 days.');
+  });
+  // La ficha del recorrido: junto a la insignia de la cabecera, sobre el título.
+  await withSession({ url: '/?route=30ZH', fleet: 'fixtures' }, async ({ page }) => {
+    const header = surface(page).first();
+    await visible(header.getByRole('img', { name: 'Con micros eléctricas: alguna anduvo 6 de 6 días' }).first(), '30ZH header electric mark');
+    await electricAboveAccess(header, '30ZH header');
+    const [stack, title] = await Promise.all([header.locator('[data-symbol-stack]').first().boundingBox(), header.locator('h2').first().boundingBox()]);
+    if (!stack || !title || stack.y + stack.height > title.y) fail('30ZH symbols are not above the title.');
+  });
+  // Las llegadas: PRUE10 es eléctrica por su patente (la lista del recolector) y tiene acceso universal por la fuente.
+  await withSession({ url: '/?stop=gtfs-stop-37477', live: 'withBuses', fleet: 'fixtures' }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.expandPanel }).click().catch(() => {});
+    const rows = surface(page).locator('[data-electric][data-universal-access]');
+    await visible(rows.first(), 'electric arrival with universal access', 15_000);
+    if ((await rows.count()) < 2) fail(`Expected PRUE20 (source) and PRUE10 (registry) as electric arrivals, found ${await rows.count()}.`);
+    await electricAboveAccess(rows.first(), 'arrival');
+  });
+});
+
 step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman el recorrido y, el que terminó, desde qué hora', () =>
   withSession({ url: '/?panel=avisos', detours: 'fixtures' }, async ({ page }) => {
     const gps = page.locator('[data-service-notice="gps"]');

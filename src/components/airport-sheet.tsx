@@ -10,7 +10,7 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LineRow } from '@/components/line-row';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
-import { RouteAccessSymbol, useRouteAccessLabelOf } from '@/components/route-access-mark';
+import { routeSymbolsNode, useRouteSymbolsOf } from '@/components/route-access-mark';
 import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
 import { StopRow } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -41,7 +41,7 @@ export function AirportSheet({
   onPlanTo,
 }: Omit<PoiDetailSheetProps, 'placeId'>) {
   const routesVersion = useRoutesVersion();
-  const accessOf = useRouteAccessLabelOf();
+  const symbolsOf = useRouteSymbolsOf();
   const lines = useMemo(() => {
     void routesVersion;
     const services = indexLiveServices(ROUTES);
@@ -104,7 +104,7 @@ export function AirportSheet({
         </SectionLabel>
         <List lines className="-mt-1">
           {lines.map(({ service, code, color, destination, name, routeId, route, livery }) => {
-            const accessLabel = accessOf(route);
+            const symbols = symbolsOf(route);
             return (
               <LineRow
                 key={service}
@@ -113,7 +113,7 @@ export function AirportSheet({
                 destination={destination}
                 name={name}
                 livery={livery}
-                routeMarks={accessLabel && <RouteAccessSymbol label={accessLabel} />}
+                routeMarks={routeSymbolsNode(symbols)}
                   onClick={routeId ? () => onSelectRoute(routeId) : undefined}
               />
             );

@@ -40,6 +40,7 @@ import { chileClock } from '@/lib/chile-time';
 import { lineFamily, routeLiveryName, routeMode, type LiveryName } from '@/lib/route-labels';
 import { operatorColor } from '@/lib/operator-color';
 import { appErrorLineKey, measuredAppError, visorMinutesShift, type AppErrorTable } from './app-error';
+import { isElectricPlate } from './gps-fleet';
 import type { Route, RouteDirection } from '@/types/transport';
 import { SUFFIXED_SERVICE, SUFFIXED_WITH_DIRECTION, visorServiceName, visorServiceNames } from './source-names';
 
@@ -69,7 +70,7 @@ export interface LiveArrival {
   realtime: boolean;
   /** Bus con acceso universal según la fuente: ver `isUniversalAccessVehicle`. */
   universalAccess: boolean;
-  /** Bus eléctrico según la fuente (`isElectric: true`). */
+  /** Bus eléctrico: según el modelo de la micro en el registro del MTT (isElectricPlate) o la fuente (`isElectric: true`). */
   electric: boolean;
   /**
    * Consulta (ms Unix) en que la fuente la anunció por última vez: la del
@@ -274,19 +275,20 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
   if (arrivalAt == null) return null;
   const distance = finiteNumber(p.distance);
   const tripId = nonEmptyString(p.tripId);
+  const plate = readPlate(p.licensePlate);
   return {
     route,
     direction: explicitDirection ?? suffixDirection(route),
     arrivalAt,
     timeLabel,
     distanceM: distance != null && distance >= 0 ? distance : null,
-    plate: readPlate(p.licensePlate),
+    plate,
     tripId,
     departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
     universalAccess: isUniversalAccessVehicle(route, p.resourceId, p.isElectric),
-    electric: p.isElectric === true,
+    electric: p.isElectric === true || isElectricPlate(plate),
     seenAt: fetchedAt,
   };
 }
@@ -701,6 +703,33 @@ export function applySnapshot(
     ignoredEmpty: 0,
     // Hasta que llegue el GPS de esta vuelta: liveView no repite las que la lista nueva ya trae.
     gps: state.gps ?? null,
+  };
+}
+
+/** Marca eléctricas las llegadas cuya patente está en la lista del recolector; si ninguna cambia, el mismo arreglo. */
+function markElectric(arrivals: LiveArrival[]): LiveArrival[] {
+  let out: LiveArrival[] | null = null;
+  arrivals.forEach((a, i) => {
+    if (a.electric || !isElectricPlate(a.plate)) return;
+    out ??= [...arrivals];
+    out[i] = { ...a, electric: true };
+  });
+  return out ?? arrivals;
+}
+
+/**
+ * Cuando llega la lista de eléctricas (/api/fleet, isElectricPlate), marca
+ * las llegadas que ya se muestran, sin esperar la consulta siguiente. El
+ * mismo estado si no cambia nada.
+ */
+export function markElectricArrivals(state: LiveArrivalsState): LiveArrivalsState {
+  const arrivals = state.snapshot ? markElectric(state.snapshot.arrivals) : null;
+  const gpsArrivals = state.gps ? markElectric(state.gps.arrivals) : null;
+  if (arrivals === (state.snapshot?.arrivals ?? null) && gpsArrivals === (state.gps?.arrivals ?? null)) return state;
+  return {
+    ...state,
+    snapshot: state.snapshot && arrivals ? { ...state.snapshot, arrivals } : state.snapshot,
+    gps: state.gps && gpsArrivals ? { ...state.gps, arrivals: gpsArrivals } : state.gps,
   };
 }
 

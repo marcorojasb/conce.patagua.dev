@@ -50,21 +50,23 @@ export const TerminalPictogram = (props: PictogramProps) => <Pictogram kind="ter
 export const ELECTRIC_SYMBOL_NAME = 'Micro eléctrica';
 
 /**
- * Atributo «micro eléctrica» junto a una llegada en vivo: placa del color del
- * texto con el rayo al 75 %, como pide el manual para los atributos de la
- * micro. Lleva su nombre para lectores de pantalla y el título para el puntero.
+ * Atributo «micro eléctrica» junto a una llegada en vivo o a un recorrido con
+ * micros eléctricas (RouteSymbols): placa del color del texto con el rayo al
+ * 75 %, como pide el manual para los atributos de la micro. Lleva su nombre
+ * para lectores de pantalla y el título para el puntero; `label` lo cambia
+ * por uno que diga más.
  */
-export function ElectricSymbol({ className }: { className?: string }) {
+export function ElectricSymbol({ className, label = ELECTRIC_SYMBOL_NAME }: { className?: string; label?: string }) {
   const g = PICTOGRAM_GRID;
   return (
     <svg
       role="img"
-      aria-label={ELECTRIC_SYMBOL_NAME}
+      aria-label={label}
       viewBox={`0 0 ${g} ${g}`}
       className={cn('size-4 shrink-0', className)}
       data-electric-symbol
     >
-      <title>{ELECTRIC_SYMBOL_NAME}</title>
+      <title>{label}</title>
       <rect width={g} height={g} rx={4} className="fill-foreground" />
       <path
         transform={`translate(${g / 8} ${g / 8}) scale(0.75)`}
