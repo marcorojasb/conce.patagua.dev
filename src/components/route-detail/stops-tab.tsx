@@ -1,20 +1,32 @@
 import { AlertTriangle, ChevronRight, Info } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pictogram } from '@/components/brand/pictogram';
+import { VehicleSwatch } from '@/components/map/map-swatches';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DirectionSign } from '@/components/route-detail/direction-group';
 import { formatKm, stopsNoun, type DirectionView } from '@/components/route-detail/schedule-data';
+import { useRouteMapVehicles } from '@/hooks/use-route-map-vehicles';
+import { plural } from '@/lib/micros-meta';
 import { routeColorVars } from '@/lib/route-colors';
 import { stopMinutes, type StopMinutes } from '@/lib/stop-minutes';
 import { cn } from '@/lib/utils';
 import { travelDayType, useTravelTimes, type TravelTimes } from '@/realtime/travel-times';
+import { vehiclesOnStops, type VehicleOnStops } from '@/realtime/vehicles-on-stops';
 import type { Route, Stop } from '@/types/transport';
+import type { MapVehicle } from '@/types/ui-contracts';
 
 /** Los minutos del GPS desde el origen de un sentido, a esta hora; null en el Biotrén o sin medición. */
 function minutesOf(travel: TravelTimes | null, route: Route, direction: DirectionView | null, now: Date): StopMinutes | null {
   return direction?.directionId == null ? null : stopMinutes(travel, route, direction.directionId, direction.stops, now);
+}
+
+/** Las micros del mapa de un sentido, sobre sus paraderos; [] en los patrones del Biotrén. */
+function placedOn(route: Route, direction: DirectionView | null, vehicles: readonly MapVehicle[]): VehicleOnStops[] {
+  if (direction?.directionId == null || vehicles.length === 0) return [];
+  const own = route.directions?.find((d) => d.directionId === direction.directionId);
+  return own ? vehiclesOnStops(own, direction.stops, vehicles) : [];
 }
 
 /** «· 52 min» de punta a punta para el resumen de un sentido plegable (la columna de minutos dice «con GPS»). */
@@ -44,6 +56,10 @@ export function StopsTab({
   // Cuánto se tarda hasta cada paradero según el GPS a esta hora: solo las micros, solo con esta pestaña abierta.
   const travel = useTravelTimes(directions.some((d) => d.directionId != null) ? travelDayType(now) : null);
   const minutes = minutesOf(travel, route, direction, now);
+  // Las micros que dibuja el mapa, sobre la línea de la lista donde van.
+  const vehicles = useRouteMapVehicles(directions.some((d) => d.directionId != null) ? route.id : null);
+  const placedByKey = useMemo(() => new Map(directions.map((d) => [d.key, placedOn(route, d, vehicles)])), [route, directions, vehicles]);
+  const placed = (d: DirectionView | null) => (d ? (placedByKey.get(d.key) ?? []) : []);
   // Patrones de Biotrén: se eligen aquí (no cambian el mapa).
   const patterns = directions.filter((d) => d.directionId === null);
   const stops = direction?.stops ?? (directions.length === 0 ? route.stops : []);
@@ -80,6 +96,7 @@ export function StopsTab({
                 route={route}
                 direction={d}
                 minutes={minutesOf(travel, route, d, now)}
+                placed={placed(d)}
                 defaultOpen={i === 0}
                 onSelectStop={onSelectStop}
               />
@@ -94,7 +111,7 @@ export function StopsTab({
         <section>
           <SectionLabel
             icon={<Pictogram kind={route.type === 'biotren' ? 'biotren' : 'paradero'} />}
-            aside={`${stops.length} · ${formatKm(km)}`}
+            aside={<ListAside placed={placed(direction)} text={`${stops.length} · ${formatKm(km)}`} />}
           >
             {direction
               ? `${route.type === 'biotren' ? 'Estaciones' : 'Paraderos'} hacia ${direction.destination}`
@@ -102,7 +119,7 @@ export function StopsTab({
                 ? 'Estaciones en orden'
                 : 'Paraderos en orden'}
           </SectionLabel>
-          <StopList route={route} stops={stops} minutes={minutes} onSelectStop={onSelectStop} />
+          <StopList route={route} stops={stops} minutes={minutes} placed={placed(direction)} onSelectStop={onSelectStop} />
         </section>
       )}
     </div>
@@ -114,12 +131,14 @@ function DirectionStops({
   route,
   direction,
   minutes,
+  placed,
   defaultOpen,
   onSelectStop,
 }: {
   route: Route;
   direction: DirectionView;
   minutes: StopMinutes | null;
+  placed: VehicleOnStops[];
   defaultOpen: boolean;
   onSelectStop: (id: string) => void;
 }) {
@@ -142,27 +161,88 @@ function DirectionStops({
           <span className="mt-0.5 block text-detalle tabular-nums text-muted-foreground">
             {direction.stops.length} {stopsNoun(route, direction.stops.length)} · {formatKm(direction.km)}
             {totalLabel(minutes)}
+            {placed.length > 0 && (
+              <>
+                {' · '}
+                <MicrosCount placed={placed} />
+              </>
+            )}
           </span>
         </span>
       </summary>
-      <StopList route={route} stops={direction.stops} minutes={minutes} onSelectStop={onSelectStop} />
+      <StopList route={route} stops={direction.stops} minutes={minutes} placed={placed} onSelectStop={onSelectStop} />
     </details>
   );
 }
 
-/** Paraderos en orden, unidos por la línea del recorrido; con medición, los minutos desde el origen en vez del número. */
+const VEHICLE_LABEL: Record<VehicleOnStops['symbol'], string> = {
+  gps: 'Micro con GPS',
+  gpsStale: 'Micro con GPS · dato viejo',
+  estimate: 'Micro estimada',
+};
+
+/** Cuántas micros van en el sentido, con el símbolo del mapa: «▣ 2 · ○ 1». */
+function MicrosCount({ placed }: { placed: VehicleOnStops[] }) {
+  const gps = placed.filter((v) => v.symbol !== 'estimate').length;
+  const estimated = placed.length - gps;
+  const label = [gps > 0 ? `${gps} con GPS` : null, estimated > 0 ? plural(estimated, 'estimada', 'estimadas') : null]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <span data-stops-micros={placed.length} role="img" aria-label={label} className="inline-flex items-center gap-1 align-middle">
+      {gps > 0 && (
+        <>
+          <VehicleSwatch kind="gps" size={14} />
+          {gps}
+        </>
+      )}
+      {estimated > 0 && (
+        <>
+          <VehicleSwatch kind="estimate" size={14} className={gps > 0 ? 'ml-1' : undefined} />
+          {estimated}
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Al lado del título de la lista: las micros que van y «54 · 14,3 km». */
+function ListAside({ placed, text }: { placed: VehicleOnStops[]; text: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {placed.length > 0 && (
+        <>
+          <MicrosCount placed={placed} />
+          {' · '}
+        </>
+      )}
+      {text}
+    </span>
+  );
+}
+
+/**
+ * Paraderos en orden, unidos por la línea del recorrido; con medición, los
+ * minutos desde el origen en vez del número. Las micros que dibuja el mapa van
+ * sobre la línea, entre los paraderos donde van y a la altura del tramo que
+ * llevan.
+ */
 function StopList({
   route,
   stops,
   minutes,
+  placed,
   onSelectStop,
 }: {
   route: Route;
   stops: Stop[];
   minutes: StopMinutes | null;
+  placed: VehicleOnStops[];
   onSelectStop: (id: string) => void;
 }) {
   const last = stops.length - 1;
+  const byStop = new Map<number, VehicleOnStops[]>();
+  for (const vehicle of placed) byStop.set(vehicle.stopIndex, [...(byStop.get(vehicle.stopIndex) ?? []), vehicle]);
   return (
     <ol style={routeColorVars(route.color)}>
       {stops.map((stop, i) => {
@@ -207,6 +287,19 @@ function StopList({
                 </span>
               )}
             </button>
+            {byStop.get(i)?.map((vehicle) => (
+              // A la altura del tramo que lleva: del centro de este paradero (1rem) al del siguiente (una fila más abajo).
+              <span
+                key={vehicle.id}
+                role="img"
+                aria-label={VEHICLE_LABEL[vehicle.symbol]}
+                data-stops-vehicle={vehicle.symbol}
+                className="pointer-events-none absolute left-[5px] z-10 -translate-y-1/2"
+                style={{ top: `calc(1rem + ${(vehicle.fraction * 100).toFixed(1)}%)` }}
+              >
+                <VehicleSwatch kind={vehicle.symbol} size={18} />
+              </span>
+            ))}
           </li>
         );
       })}
