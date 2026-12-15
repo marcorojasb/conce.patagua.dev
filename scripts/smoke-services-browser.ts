@@ -3378,11 +3378,17 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
       fail('Back did not return to the same results.');
     }
 
-    // «Seguir este paradero»: al cerrar el planificador queda la isla de la subida.
-    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Seguir este paradero' }).click();
-    await visible(planner.getByRole('button', { name: 'Siguiendo este paradero', pressed: true }), 'following the boarding stop');
+    // «Ir»: en el computador el planificador sigue abierto y el pase marca la subida como lo de ahora.
+    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Ir paso a paso', exact: true }).click();
+    await visible(planner.getByRole('button', { name: 'Terminar el viaje paso a paso' }), '«Terminar» in the pass');
+    await visible(planner.locator(`${DATA.guideStep}[data-step="board"][data-guide-step="now"]`), 'the pass marks the boarding as now');
+    // Al cerrar el planificador queda la isla de la subida y el viaje en el mapa.
     await page.getByRole('button', { name: UI.close }).first().click();
-    await visible(page.locator(DATA.stopIsland).filter({ hasText: trip.board.name }), 'island of the boarding stop');
+    const island = page.locator(DATA.guideIsland);
+    await visible(island.filter({ hasText: `Espera en ${trip.board.name}` }), 'Ir island: wait at the boarding stop');
+    await visible(page.locator('[data-planner-journey-line]').first(), 'the trip stays on the map with the planner closed');
+    await island.getByRole('button', { name: 'Terminar' }).click();
+    await gone(island, 'Ir island after ×');
   });
 
   // Martes 19-05-2026, día hábil: la 201 va por la lista del operador, y la espera dice qué salida se alcanza.
@@ -3399,8 +3405,8 @@ step('N15 planificador: sentido y destino, pase sin minutos si el GPS no midió,
   });
 });
 
-// Un viaje corto de la 30QE (de su cuarto paradero al decimotercero) y la ubicación simulada que va por él.
-step('N15c avisarme antes de bajar: la isla dice dónde subir, cuenta las paradas con tu ubicación, avisa una vez cerca de la bajada y se va al llegar, sin poner nada en la URL', () => {
+// Un viaje corto de la 30QE (de su cuarto paradero al decimotercero) y la ubicación simulada que va por él, en el teléfono.
+step('N15c «Ir» paso a paso: espera en la subida, cuenta las paradas con tu ubicación, avisa una vez cerca de la bajada y termina en B, sin poner nada en la URL', () => {
   const trip = plannerTrip(ROUTE_30QE, 0, 3, 12);
   const ids = ROUTE_30QE.directions?.find((d) => d.directionId === 0)?.stopIds ?? [];
   const stopAt = (index: number) => GTFS_STOPS.find((s) => s.id === ids.at(index))!;
@@ -3410,42 +3416,46 @@ step('N15c avisarme antes de bajar: la isla dice dónde subir, cuenta las parada
     accuracy: 12,
   });
   // Lejos del recorrido: todavía no se sube.
-  return withSession({ geolocation: { latitude: trip.board.lat + 0.004, longitude: trip.board.lng + 0.004 } }, async ({ page }) => {
+  return withSession({ mobile: true, geolocation: { latitude: trip.board.lat + 0.004, longitude: trip.board.lng + 0.004 } }, async ({ page }) => {
     await goto(page, trip.url);
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await planner.locator(DATA.plannerTrip).first().getByRole('button').first().click();
-    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
-    await visible(planner.getByRole('button', { name: 'Avisando antes de bajar', pressed: true }), 'the pass says it is alerting');
-    await page.getByRole('button', { name: UI.close }).first().click();
-    const island = page.locator(DATA.rideIsland);
-    await visible(island.and(page.locator('[data-ride-island="waiting"]')).filter({ hasText: `Bajas en ${trip.alight.name}` }), 'ride island: where you get off');
-    await visible(island.filter({ hasText: `Sube en ${trip.board.name}` }), 'ride island: where you get on');
-    // Sin «Cerca de ti»: la ubicación la encendió el aviso.
-    if ((await page.locator(DATA.nearbyCard).count()) > 0) fail('«Cerca de ti» opened with the ride alert.');
+    await planner.locator(DATA.plannerPass).getByRole('button', { name: 'Ir paso a paso', exact: true }).click();
+    // En el teléfono el planificador se cierra solo y queda el mapa con la isla.
+    await gone(planner, 'planner after «Ir» on the phone');
+    const island = page.locator(DATA.guideIsland);
+    await visible(island.and(page.locator('[data-guide-stage="wait"]')).filter({ hasText: `Espera en ${trip.board.name}` }), 'Ir island: wait at the boarding stop');
+    await visible(island.locator('[data-guide-live]'), 'Ir island: the micros that come (or how often)');
+    // Sin «Cerca de ti»: la ubicación la encendió «Ir».
+    if ((await page.locator(DATA.nearbyCard).count()) > 0) fail('«Cerca de ti» opened with «Ir».');
+    const urlGoing = page.url();
 
     await page.context().setGeolocation(between(5, 6, 0.5));
-    await visible(page.locator('[data-ride-island="riding"]').filter({ hasText: /faltan \d+ paradas · \d/ }), 'ride island counting the stops');
-    const urlRiding = page.url();
+    await visible(
+      page.locator('[data-guide-stage="ride"][data-guide-island="going"]').filter({ hasText: `Bajas en ${trip.alight.name}` }).filter({ hasText: /faltan \d+ paradas · \d/ }),
+      'Ir island counting the stops',
+    );
     await page.context().setGeolocation(between(11, 12, 0.3));
-    await visible(page.locator('[data-ride-island="near"]').filter({ hasText: 'Bájate en la próxima' }), 'ride island: next stop is yours');
-    if ((await island.getByRole('alert').innerText()) !== `Bajas pronto en ${trip.alight.name}`) fail('The ride alert did not announce itself once.');
+    await visible(page.locator('[data-guide-island="near"]').filter({ hasText: 'Bájate en la próxima' }), 'Ir island: next stop is yours');
+    if ((await island.getByRole('alert').innerText()) !== `Bajas pronto en ${trip.alight.name}`) fail('«Ir» did not announce the alighting once.');
     await page.context().setGeolocation({ latitude: trip.alight.lat, longitude: trip.alight.lng, accuracy: 12 });
-    await visible(page.locator('[data-ride-island="arrived"]').filter({ hasText: `Llegaste a ${trip.alight.name}` }), 'ride island: arrived');
-    await gone(island, 'ride island after arriving', 15_000);
-    // Nada del aviso ni de tu posición en la URL ni en el almacenamiento.
-    if (page.url() !== urlRiding) fail(`The ride alert changed the URL: ${urlRiding} → ${page.url()}`);
+    await visible(page.locator('[data-guide-island="arrived"]').filter({ hasText: `Llegaste a ${trip.alight.name}` }), 'Ir island: arrived');
+    // B está en la bajada: después de «Llegaste» viene el fin y se va sola.
+    await visible(page.locator('[data-guide-island="done"]').filter({ hasText: 'Llegaste a B' }), 'Ir island: at B', 15_000);
+    await gone(island, 'Ir island after B', 15_000);
+    // Nada del viaje ni de tu posición en la URL ni en el almacenamiento.
+    if (page.url() !== urlGoing) fail(`«Ir» changed the URL: ${urlGoing} → ${page.url()}`);
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-    if (/bajar|ride|aviso|-36\.|-73\./i.test(stored)) fail(`The ride alert or the position was stored: ${stored}`);
+    if (/guide|ir paso|bajar|-36\.|-73\./i.test(stored)) fail(`The trip or the position was stored: ${stored}`);
 
-    // Otra vez, y la × lo apaga.
+    // Otra vez, y la × lo termina.
     await goto(page, trip.url);
     const again = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await again.locator(DATA.plannerTrip).first().getByRole('button').first().click();
-    await again.locator(DATA.plannerPass).getByRole('button', { name: 'Avisarme antes de bajar' }).click();
-    await visible(island, 'ride island again');
-    await island.getByRole('button', { name: 'Dejar de avisar' }).click();
-    await gone(island, 'ride island after ×');
-    await visible(again.getByRole('button', { name: 'Avisarme antes de bajar', pressed: false }), 'the pass is no longer alerting');
+    await again.locator(DATA.plannerPass).getByRole('button', { name: 'Ir paso a paso', exact: true }).click();
+    await visible(island, 'Ir island again');
+    await island.getByRole('button', { name: 'Terminar' }).click();
+    await gone(island, 'Ir island after ×');
   });
 });
 

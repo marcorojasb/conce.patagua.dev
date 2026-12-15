@@ -617,6 +617,8 @@ export interface PlannerPanelProps {
   onWalkTraceToggle: () => void;
   /** Lleva el mapa al trecho a pie N de la opción abierta (en el orden del pase), por calles si está trazado. */
   onShowWalk: (index: number) => void;
+  /** «Ir»: sigue esa opción paso a paso sobre el mapa, con tu ubicación (src/lib/trip-guide.ts). */
+  onGo: (journey: Journey) => void;
   midpoint: RoutingResult | null;
   midpointLoading: boolean;
   midpointError: string | null;

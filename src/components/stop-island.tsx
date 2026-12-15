@@ -26,6 +26,7 @@ import {
   liveView,
   minutesUntil,
   type LiveArrival,
+  type LiveServiceMatch,
 } from '@/realtime/live-arrivals';
 import type { StopWithRoutes } from '@/types/transport';
 import { Pictogram } from '@/components/brand/pictogram';
@@ -43,7 +44,8 @@ interface Props {
   onOpen: (stopId: string) => void;
 }
 
-interface Pass {
+/** Una micro que viene, como la muestran las islas: su insignia y sus minutos (o «sale 08:42»). */
+export interface IslandPass {
   code: string;
   color: string;
   arrival: LiveArrival;
@@ -74,24 +76,7 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   else if (view.kind === 'down' || view.kind === 'unconfigured') state = 'down';
   else state = 'empty';
 
-  // En el orden del dato: una micro que espera en la cabecera va según su
-  // salida, no según sus minutos de llegada, que no valen hasta que sale.
-  const passes: Pass[] =
-    view && (state === 'live' || state === 'stale')
-      ? view.arrivals
-          .slice(0, PASSES_SHOWN)
-          .map((arrival) => {
-            const match = services.get(arrival.route);
-            return {
-              code: liveServiceLabel(arrival.route, match),
-              color: match?.route.color ?? NEUTRAL_COLOR,
-              arrival,
-              minutes: minutesUntil(arrival, now),
-              departure: departureLabel(arrival, now),
-              universal: arrival.universalAccess,
-            };
-          })
-      : [];
+  const passes = view && (state === 'live' || state === 'stale') ? islandPasses(view.arrivals, services, now, PASSES_SHOWN) : [];
 
   // Lo que se anuncia: la línea de la primera micro, y sus minutos solo
   // cuando está a 3 o menos. Así el lector de pantalla no repite cada tic.
@@ -150,6 +135,30 @@ export function StopIsland({ stop, paused, live, onOpen }: Props) {
   );
 }
 
+/**
+ * Las primeras `limit` micros que vienen, en el orden del dato: una que espera
+ * en la cabecera va según su salida, no según sus minutos de llegada, que no
+ * valen hasta que sale.
+ */
+export function islandPasses(
+  arrivals: readonly LiveArrival[],
+  services: ReadonlyMap<string, LiveServiceMatch>,
+  now: number,
+  limit: number,
+): IslandPass[] {
+  return arrivals.slice(0, limit).map((arrival) => {
+    const match = services.get(arrival.route);
+    return {
+      code: liveServiceLabel(arrival.route, match),
+      color: match?.route.color ?? NEUTRAL_COLOR,
+      arrival,
+      minutes: minutesUntil(arrival, now),
+      departure: departureLabel(arrival, now),
+      universal: arrival.universalAccess,
+    };
+  });
+}
+
 const STATE_TEXT: Partial<Record<StopIslandState, string>> = {
   paused: 'En pausa',
   empty: 'Sin micros con GPS ahora',
@@ -157,7 +166,7 @@ const STATE_TEXT: Partial<Record<StopIslandState, string>> = {
 };
 
 // Todo en <span>: va dentro del botón de la isla, que solo admite texto en línea.
-function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] }) {
+function IslandLine({ state, passes }: { state: StopIslandState; passes: IslandPass[] }) {
   if (state === 'loading') {
     return (
       <span className="mt-1 block h-4 w-36 animate-shimmer rounded-md bg-[linear-gradient(110deg,hsl(var(--muted))_8%,hsl(var(--muted-foreground)/0.15)_18%,hsl(var(--muted))_33%)] bg-[length:200%_100%] motion-reduce:animate-none">
@@ -168,14 +177,33 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
   if (passes.length === 0) {
     return <span className="mt-0.5 block text-detalle text-muted-foreground">{STATE_TEXT[state] ?? STATE_TEXT.empty}</span>;
   }
-  const stale = state === 'stale';
+  return <IslandPasses passes={passes} stale={state === 'stale'} className="mt-0.5" />;
+}
+
+/**
+ * Las micros que vienen, en una fila: insignia y minutos, en verde las con
+ * GPS. Con `reachMin` (lo que te falta a pie hasta el paradero), las que pasan
+ * antes de que llegues van en gris: esa no la alcanzas.
+ */
+export function IslandPasses({
+  passes,
+  stale,
+  reachMin = null,
+  className,
+}: {
+  passes: readonly IslandPass[];
+  stale: boolean;
+  reachMin?: number | null;
+  className?: string;
+}) {
   return (
-    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-detalle leading-5" data-island-passes>
+    <span className={cn('flex flex-wrap items-center gap-x-1.5 text-detalle leading-5', className)} data-island-passes>
       {passes.map(({ code, color, arrival, minutes, departure, universal }, i) => {
         // Minutos que estima el visor con su GPS; una que la fuente no anuncia y sin velocidad medida, su distancia.
         const byVisor = arrival.gps?.timed === true;
         const untimed = arrival.unlisted === true && arrival.gps != null && !arrival.gps.timed;
         const gps = !departure && arrival.realtime && !untimed;
+        const missed = reachMin != null && !departure && !untimed && minutes < reachMin;
         const label =
           departure ??
           (untimed && arrival.gps
@@ -184,7 +212,8 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
         return (
           <span
             key={`${code}-${arrival.arrivalAt}-${arrival.tripId ?? arrival.plate ?? i}`}
-            className="inline-flex items-center gap-1 whitespace-nowrap"
+            className={cn('inline-flex items-center gap-1 whitespace-nowrap', missed && 'opacity-50')}
+            data-missed={missed || undefined}
           >
             {i > 0 && (
               <span aria-hidden className="mr-0.5 text-muted-foreground">
@@ -196,10 +225,11 @@ function IslandLine({ state, passes }: { state: StopIslandState; passes: Pass[] 
               data-realtime={departure ? 'waiting' : untimed ? 'gps-distance' : gps ? 'gps' : 'estimate'}
               data-by-gps={departure ? undefined : byVisor ? 'timed' : untimed ? 'distance' : undefined}
               data-corrected={arrival.corrected || undefined}
-              className={cn('font-semibold tabular-nums', gps && !stale ? 'text-live' : 'text-foreground')}
+              className={cn('font-semibold tabular-nums', gps && !stale && !missed ? 'text-live' : 'text-current')}
             >
               {label}
             </span>
+            {missed && <span className="sr-only">, no la alcanzas</span>}
             {universal && <AccessSymbol className="size-3.5" />}
             {!departure && !arrival.realtime && <span className="sr-only"> (estimado, sin GPS)</span>}
             {arrival.unlisted ? (

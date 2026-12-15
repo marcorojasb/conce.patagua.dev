@@ -47,6 +47,15 @@ const TRIP = '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670';
 const TRIP_LIVE = '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989';
 const FERIA: OpenOptions = { clock: FERIA_SUNDAY, detours: 'ferias' };
 
+/** Abre la primera opción en vivo del viaje y aprieta «Ir». */
+async function startGuide(page: Page): Promise<void> {
+  const row = page.locator('[data-planner-journey]').filter({ has: page.locator(DATA.plannerLive) }).first();
+  await row.waitFor({ timeout: 15_000 });
+  await row.locator('button').first().click();
+  await page.locator(DATA.plannerPass).getByRole('button', { name: 'Ir paso a paso', exact: true }).click();
+  await page.locator(DATA.guideIsland).waitFor({ timeout: 15_000 });
+}
+
 /**
  * Las pantallas que se miden: cada ficha y panel del visor con los estados que
  * más texto ponen (avisos de cada tipo, desvíos, tacos, en vivo) y cada artículo
@@ -117,6 +126,28 @@ const STATES: State[] = [
       await row.waitFor({ timeout: 15_000 });
       await row.locator('button').first().click();
       await page.locator(DATA.plannerPassLive).first().waitFor();
+    },
+  },
+  // «Ir» desde A, caminando a la subida (el planificador se cierra solo en el teléfono) y, con ›› a mano, arriba.
+  {
+    id: 'ir-camina',
+    url: TRIP_LIVE,
+    options: { travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures', geolocation: { latitude: -36.82854, longitude: -73.0589 } },
+    async ready(page) {
+      await startGuide(page);
+      await page.locator(`${DATA.guideIsland}[data-guide-stage="walk"]`).waitFor({ timeout: 15_000 });
+    },
+  },
+  {
+    id: 'ir-arriba',
+    url: TRIP_LIVE,
+    options: { travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures', geolocation: { latitude: -36.82854, longitude: -73.0589 } },
+    async ready(page) {
+      await startGuide(page);
+      const island = page.locator(DATA.guideIsland);
+      await island.getByRole('button', { name: 'Etapa siguiente' }).click();
+      await island.getByRole('button', { name: 'Etapa siguiente' }).click();
+      await page.locator(`${DATA.guideIsland}[data-guide-stage="ride"]`).waitFor({ timeout: 15_000 });
     },
   },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceShows(/Tarjeta BusApp/) },

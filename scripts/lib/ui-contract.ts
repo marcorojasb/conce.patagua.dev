@@ -94,10 +94,12 @@ export const DATA = {
   gpsLine: '[data-gps-line]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',
-  /** Isla de «Avisarme antes de bajar» (ride-island.tsx); la fase en el valor: waiting, riding, near, arrived… */
-  rideIsland: '[data-ride-island]',
-  /** Botón «Avisarme antes de bajar» del pase del planificador. */
-  plannerRideAlert: '[data-planner-ride-alert]',
+  /** Isla de «Ir» (trip-guide-island.tsx); la fase en el valor: locating, going, near, arrived, done…; la etapa en data-guide-stage. */
+  guideIsland: '[data-guide-island]',
+  /** Botón «Ir» del pase del planificador: «on» mientras guía esa opción. */
+  plannerGo: '[data-planner-go]',
+  /** Un paso del pase mientras «Ir» guía esa opción: «now» o «done». */
+  guideStep: '[data-guide-step]',
   plannerTrip: '[data-planner-match]',
   plannerPass: '[data-planner-pass]',
   plannerNext: '[data-planner-next]',
