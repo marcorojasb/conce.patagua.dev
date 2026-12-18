@@ -17,7 +17,7 @@ import { SECTION_LABELS, type ArticleMeta } from './articles';
 import { followArticleLinks, followWikiLink, navigateTo, replaceHash, wikiPath } from './navigation';
 import { relatedArticles, sameSectionArticles } from './related';
 
-export const REPO_BASE = 'https://github.com/marcorojasb/conce.patagua.dev';
+export const REPO_BASE = 'https://github.com/pataguadev/conce.patagua.dev';
 
 interface OutlineItem {
   id: string;

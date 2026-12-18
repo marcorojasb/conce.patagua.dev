@@ -384,7 +384,7 @@ export default function PlanoRedGranConcepcion() {
           OpenStreetMap · estaciones del Biotrén y, en el plano sobre la ciudad, costa, río y calles (© colaboradores
           de OpenStreetMap)
         </SourceLink>
-        <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
+        <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
           Trazado del plano · src/data/network-diagram-layout.ts
         </SourceLink>
         <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-map-layout.ts">

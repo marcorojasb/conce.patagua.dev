@@ -50,7 +50,7 @@ const parts = networkDiagramParts(
 const data = {
   source: {
     label: 'GTFS de la app Transapp',
-    url: `https://github.com/marcorojasb/conce.patagua.dev/blob/main/${GTFS_CONCEPCION_SOURCE.network.copy}`,
+    url: `https://github.com/pataguadev/conce.patagua.dev/blob/main/${GTFS_CONCEPCION_SOURCE.network.copy}`,
     date: GTFS_CONCEPCION_SOURCE.network.fetchedAt.slice(0, 10),
   },
   urbanRoutes: parts.urbanRoutes,

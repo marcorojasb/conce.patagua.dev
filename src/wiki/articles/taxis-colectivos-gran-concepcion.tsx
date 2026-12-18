@@ -317,8 +317,8 @@ export default function TaxisColectivosGranConcepcion() {
         <p className="text-[13px]">
           Si tienes catastro de líneas, fotos de letreros o resoluciones
           tarifarias, abre un PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/taxis-colectivos-gran-concepcion.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/taxis-colectivos-gran-concepcion.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>
