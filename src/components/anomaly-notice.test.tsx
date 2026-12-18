@@ -39,6 +39,7 @@ const taco = (id: string, stops: string[], since: number): Taco => ({
   since,
   lines: [{ routeId: 'gtfs-44AB', directionId: 1, code: '44B', color: '#1d4ed8' }],
   days: 4,
+  repeats: [],
 });
 
 // La Reconquista de Lanco a Badalona, a ~230 m del punto de la Feria Libre Hualpén 3 (los domingos de 09:30 a 16:30), y Paicaví en el centro.
@@ -119,5 +120,36 @@ describe('cada taco en barras y chips', () => {
     render(<AnomalyRows anomalies={anomalies([{ ...paicavi, days: 1 }, { ...reconquista, days: 2 }])} now={SUNDAY} open onSelectRoute={() => {}} />);
     expect(document.querySelector('summary')?.textContent).toMatch(/pocos días medidos/);
     for (const section of document.querySelectorAll('[data-taco]')) expect(chipsOf(section)).not.toContain('pocos días medidos');
+  });
+});
+
+describe('tacos que se repiten otros días a esta hora', () => {
+  // El mediodía de Chile de los días antes del domingo 13-12-2026.
+  const noon = (date: string) => Date.parse(`${date}T12:00:00-03:00`);
+
+  it('la nota dice qué días; el resumen, si es uno solo, lo mismo, y si son varios, cuántos', () => {
+    const repeating = { ...paicavi, repeats: [noon('2026-12-06'), noon('2026-11-29')] };
+    render(<AnomalyRows anomalies={anomalies([repeating])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    const chips = [...document.querySelectorAll('[data-taco] [data-taco-repeats]')];
+    expect(chips.map((c) => c.textContent)).toEqual(['Se repite · el domingo 6 y el domingo 29']);
+    expect(document.querySelector('summary [data-taco-repeats]')?.textContent).toBe('Se repite · el domingo 6 y el domingo 29');
+    cleanup();
+    render(<AnomalyRows anomalies={anomalies([repeating, reconquista])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('summary [data-taco-repeats-count]')?.textContent).toBe('1 se repite');
+    expect(document.querySelectorAll('[data-taco] [data-taco-repeats]')).toHaveLength(1);
+    expect(document.querySelector('[data-taco="39654>39653"] [data-taco-repeats]')).toBeNull();
+  });
+
+  it('ayer y más de tres días se dicen cortos; sin días anteriores, nada', () => {
+    const monday = SUNDAY + 1440 * MIN;
+    const days = ['2026-12-11', '2026-12-10', '2026-12-09', '2026-12-04'].map(noon);
+    render(<AnomalyRows anomalies={anomalies([{ ...paicavi, since: monday - 20 * MIN, repeats: days }])} now={monday} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('[data-taco] [data-taco-repeats]')?.textContent).toBe('Se repite · el viernes 11 y otros 3 días');
+    cleanup();
+    render(<AnomalyRows anomalies={anomalies([{ ...paicavi, repeats: [SUNDAY - 1440 * MIN] }])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('[data-taco] [data-taco-repeats]')?.textContent).toBe('Se repite · ayer');
+    cleanup();
+    render(<AnomalyRows anomalies={anomalies([paicavi])} now={SUNDAY} open onSelectRoute={() => {}} />);
+    expect(document.querySelector('[data-taco-repeats], [data-taco-repeats-count]')).toBeNull();
   });
 });

@@ -7,9 +7,11 @@
 // 33 líneas), y 21 de Mayo en Laguna Redonda (2 tramos); la 62M y la 11Q no
 // pasan (ninguna de las dos va sin GPS en gps-alerts.fixtures.ts); el taco de
 // 21 de Mayo y la 11Q se juzgaron con pocos días de su tipo (1 y 2: «pocos
-// días medidos»), los demás con 4 o 5; la 24F va sin GPS (la app también lo
-// dice), y los buses con acceso universal de la 201, que la fuente sigue
-// aparte, tampoco (el visor no los dice).
+// días medidos»), los demás con 4 o 5; el de Paicaví se repite (el día
+// anterior de su tipo y el tercero antes de hoy: «Se repite · ayer y el
+// jueves 10» un martes); la 24F va sin GPS (la app también lo dice), y los
+// buses con acceso universal de la 201, que la fuente sigue aparte, tampoco
+// (el visor no los dice).
 //
 // replayAnomaliesFixture sí es real: la evaluación con más tacos a la vez de
 // la repetición del viernes 11-12-2026 a las 18:15 (scripts/replay-anomalies.ts
@@ -32,6 +34,8 @@ export interface AnomaliesFixtureTaco {
   routes: string[];
   /** Días de su tipo que respaldan lo normal (desde el 13-12-2026; sin él, una evaluación de antes). */
   days?: number;
+  /** Días anteriores de su tipo con un taco ahí a esta hora (desde el 18-12-2026). */
+  repeats?: string[];
 }
 
 export interface AnomaliesFixtureLine {
@@ -56,6 +60,26 @@ export interface AnomaliesFixture {
 }
 
 const MIN = 60_000;
+const DAY = 1440 * MIN;
+
+const chileDay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
+
+/** La fecha de Chile («2026-12-14») y su tipo de día (0 hábil, 1 sábado, 2 domingo; sin feriados). */
+function chileDayOf(ms: number): { date: string; type: number } {
+  const parts = Object.fromEntries(chileDay.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, type: parts.weekday === 'Sat' ? 1 : parts.weekday === 'Sun' ? 2 : 0 };
+}
+
+/** Los días anteriores del mismo tipo que el de `nowMs` (el primero es el más reciente), los de los lugares `nth` (1 es el anterior). */
+function daysOfTypeBefore(nowMs: number, nth: readonly number[]): string[] {
+  const { type } = chileDayOf(nowMs);
+  const out: string[] = [];
+  for (let back = 1; back <= 21 && out.length < Math.max(...nth); back++) {
+    const day = chileDayOf(nowMs - back * DAY);
+    if (day.type === type) out.push(day.date);
+  }
+  return nth.map((n) => out[n - 1]).filter(Boolean);
+}
 
 /** Las líneas que pasan por todo Paicaví de Paredes a General Cruz, hacia el centro. */
 const PAICAVI_ROUTES = [
@@ -89,6 +113,7 @@ export function anomaliesFixture(nowMs: number): AnomaliesFixture {
         since: ago(24),
         routes: PAICAVI_ROUTES,
         days: 4,
+        repeats: daysOfTypeBefore(nowMs, [1, 3]),
       },
       {
         segments: ['39637>49317', '49317>49318'],

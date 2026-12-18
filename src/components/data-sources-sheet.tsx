@@ -543,6 +543,7 @@ function buildSources(): Source[] {
         'Un taco fuera de lo común es un trecho de tramos seguidos donde al menos tres micros fueron a 70 % o menos de lo común y la mediana de todas queda muy por debajo de lo que cambia ese tramo de un día a otro y de una micro a otra.',
         'Una línea no pasa cuando tiene micros con GPS, pero ninguna cruza la mitad de su recorrido en mucho más que su intervalo común. Si la mayoría de las líneas que a esa hora suelen tener GPS no tiene ninguna, el aviso es que falta el GPS, sin nombrarlas.',
         'Cada cosa se dice solo si ya se cumplía 5 minutos antes y se quita sola cuando deja de cumplirse. Si lo normal tiene a lo más dos días de su tipo, las fichas dicen «pocos días medidos».',
+        'Un taco que ya hubo en alguno de sus tramos otros días de su tipo de las últimas dos semanas, a esa hora (una hora antes o después), lleva la etiqueta «Se repite» con esos días. Igual se dice y el aviso del mapa lo cuenta.',
         'Salen en el aviso del mapa y en las fichas de línea y de paradero; los tacos se dibujan en el mapa con esas fichas abiertas o con la capa Velocidad de las micros, y en «Recorrido», sobre la línea de los paraderos.',
         'A una línea que no pasa, la lista del paradero y el planificador con «Ahora» no le dan su espera de siempre: dicen cuánto lleva sin pasar.',
         'Se publican solo trechos por sus paraderos, líneas por su código y sentido, y cuentas.',

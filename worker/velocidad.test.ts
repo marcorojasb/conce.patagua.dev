@@ -612,9 +612,10 @@ describe('worker/velocidad', () => {
           since,
           routes: ['10AN', '40GN'],
           days: null,
+          repeats: [],
         },
-        { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1 },
-        { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: null },
+        { segments: ['49317>49318'], from: '49317', to: '49318', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: 1, repeats: [] },
+        { segments: ['49320>49321'], from: '49320', to: '49321', meters: 240, kmh: 6, typicalKmh: 22, micros: 3, of: 4, since, routes: ['62HM'], days: null, repeats: [] },
       ],
       lines: [
         { route: '24MF', directionId: 1, universal: false, kind: 'sin-gps', since, expectedMicros: 4.2, gpsNow: 0, minutes: null, typicalMinutes: null, days: null },
@@ -623,6 +624,23 @@ describe('worker/velocidad', () => {
       ],
     });
     expect(binding.paths).toEqual(['/anomalies']);
+  });
+
+  it('un taco dice qué días anteriores se repitió: fechas de Chile antes de la evaluación, sin repetir, la más reciente primero, a lo más 7', () => {
+    // Jueves 17 a las 18:30 de Chile; a las 00:30 UTC del 18 todavía es el 17 en Chile.
+    const taco = (repeats: unknown) => ({ segments: ['38506>38635'], from: '38506', to: '38635', meters: 900, kmh: 6.5, typicalKmh: 29, micros: 12, of: 14, since: '2026-12-17T19:10:00Z', routes: ['10AN'], repeats });
+    const read = (repeats: unknown, at = '2026-12-17T21:30:00Z') =>
+      readAnomalies({ v: 1, at, network: NETWORK, outage: false, tacos: [taco(repeats)], lines: [] }, Date.parse(at) + 60_000)?.tacos[0]?.repeats;
+    expect(read(['2026-12-14', '2026-12-16', '2026-12-14', '2026-12-11'])).toEqual(['2026-12-16', '2026-12-14', '2026-12-11']);
+    // El mismo día o después, una fecha que no existe, de hace más de un mes o que no es fecha: fuera.
+    expect(read(['2026-12-17', '2026-12-18', '2026-02-30', '2026-11-10', '16-12-2026', 20261216, null, '2026-12-16'])).toEqual(['2026-12-16']);
+    expect(read(['2026-12-17', '2026-12-16'], '2026-12-18T00:30:00Z')).toEqual(['2026-12-16']);
+    expect(read(['2026-12-17'], '2026-12-18T03:30:00Z')).toEqual(['2026-12-17']);
+    expect(read(['2026-12-16', '2026-12-15', '2026-12-14', '2026-12-11', '2026-12-10', '2026-12-09', '2026-12-07', '2026-12-04', '2026-12-03'])).toEqual([
+      '2026-12-16', '2026-12-15', '2026-12-14', '2026-12-11', '2026-12-10', '2026-12-09', '2026-12-07',
+    ]);
+    expect(read('2026-12-16')).toEqual([]);
+    expect(read(undefined)).toEqual([]);
   });
 
   it('una evaluación de hace más de 15 min (o sin evaluación) sale vacía; la fuente sin GPS se dice', () => {
@@ -785,7 +803,14 @@ describe('worker/velocidad', () => {
 
   it('sirve el error de los minutos de la app por línea y sentido, sin el nombre del servicio, con una hora de caché', async () => {
     const binding = collector({ '/app-error': appErrorRaw(['2026-12-09', '2026-12-10']) });
-    const res = await speedRoutes(binding)['/api/app-error'].GET!(new Request('https://x.test/api/app-error'));
+    // Con el reloj del día siguiente: pasada una semana del último día, sale vacío (APP_ERROR_STALE_MS).
+    vi.useFakeTimers({ now: Date.parse('2026-12-11T15:00:00Z'), toFake: ['Date'] });
+    let res: Response;
+    try {
+      res = await speedRoutes(binding)['/api/app-error'].GET!(new Request('https://x.test/api/app-error'));
+    } finally {
+      vi.useRealTimers();
+    }
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=3600');
     const body = (await res.json()) as Record<string, unknown>;

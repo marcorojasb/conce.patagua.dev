@@ -54,6 +54,8 @@ export interface TacoItem {
   routes: string[];
   /** Días de su tipo que respaldan lo normal con que se juzgó (el menor de sus tramos); null si no viene. */
   days: number | null;
+  /** Días anteriores de su tipo con un taco en alguno de sus tramos a esta hora («2026-12-16», el más reciente primero). */
+  repeats: string[];
 }
 
 export type LineAnomalyKind = 'sin-gps' | 'no-pasa';
@@ -87,6 +89,7 @@ export interface Anomalies {
 }
 
 const SEGMENT = /^[0-9A-Za-z_-]{1,24}>[0-9A-Za-z_-]{1,24}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 const time = (value: unknown): number => (typeof value === 'string' ? Date.parse(value) : NaN);
@@ -113,6 +116,7 @@ function parseTaco(raw: unknown): TacoItem | null {
     since,
     routes: Array.isArray(r.routes) ? r.routes.filter((x): x is string => typeof x === 'string') : [],
     days: whole(r.days) ? r.days : null,
+    repeats: Array.isArray(r.repeats) ? [...new Set(r.repeats.filter((d): d is string => typeof d === 'string' && ISO_DATE.test(d)))] : [],
   };
 }
 

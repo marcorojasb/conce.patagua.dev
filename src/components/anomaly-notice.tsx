@@ -13,15 +13,16 @@
 // etiqueta de la feria («Feria libre · Av. Central · 07:00–16:00», FeriaChip),
 // y uno junto a un corte o un evento que avisó la autoridad
 // (src/lib/official-notices.ts), con la del aviso («Aviso oficial · Freire ·
-// 08:00–14:00», OfficialChip), que lleva a su ficha. Sigue siendo un taco y
-// el chip lo cuenta. Lo que se compara va en barras
+// 08:00–14:00», OfficialChip), que lleva a su ficha; uno que ya hubo otros
+// días de su tipo a esta hora, con «Se repite · ayer y el martes 15» (como
+// los desvíos que se repiten). Sigue siendo un taco y el chip lo cuenta. Lo que se compara va en barras
 // (CompareBars: minutos de hoy contra los de lo común; cuánto lleva sin pasar
 // contra cada cuánto suele pasar) y los datos sueltos en chips con ícono, no
 // en oraciones («Mostrar antes que escribir»).
 
 import { useMemo } from 'react';
 import { AlertTriangle, BusFront, CalendarDays, Clock, Gauge, Ruler } from 'lucide-react';
-import { FeriaChip, OfficialChip } from '@/components/detour-parts';
+import { FeriaChip, HistoryChip, OfficialChip } from '@/components/detour-parts';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { StreetStretch } from '@/components/street-stretch';
@@ -71,7 +72,7 @@ import {
 } from '@/lib/anomalies';
 import type { DetourView } from '@/lib/detour-map';
 import { feriasAt } from '@/lib/ferias';
-import { gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
+import { gpsRepeatsLabel, gpsSinceLabel, stopPoint } from '@/lib/gps-detours';
 import { officialNoticesAt } from '@/lib/official-notices';
 import { directionCode, directionName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
@@ -252,14 +253,40 @@ function useTacoCauses(tacos: readonly Taco[], now: number): ReadonlyMap<string,
   }, [tacos, ferias, official, minute]);
 }
 
-/** El aviso oficial (enlace a su ficha) y la feria libre de hoy junto a un taco, en sus etiquetas. */
-function TacoCauseChips({ causes, now, className }: { causes: TacoCauses | undefined; now: number; className?: string }) {
-  if (!causes) return null;
+/** «Se repite · ayer y el martes 15»: otros días de su tipo con un taco en el trecho a esta hora. */
+function TacoRepeatsChip({ taco, now }: { taco: Taco; now: number }) {
+  if (taco.repeats.length === 0) return null;
+  return <HistoryChip label="Se repite" details={[gpsRepeatsLabel(taco.repeats, now)]} data-taco-repeats={taco.repeats.length} />;
+}
+
+/**
+ * Lo que hay junto a un taco, en sus etiquetas: el aviso oficial (enlace a su
+ * ficha), la feria libre de hoy y si se repite otros días a esta hora.
+ */
+function TacoCauseChips({ taco, causes, now, className }: { taco: Taco; causes: TacoCauses | undefined; now: number; className?: string }) {
+  if (!causes && taco.repeats.length === 0) return null;
   return (
     <div className={cn('flex flex-wrap gap-1.5', className)}>
-      {causes.notice && <OfficialChip notice={causes.notice} now={now} link data-taco-notice={causes.notice.id} />}
-      {causes.feria && <FeriaChip feria={causes.feria} data-taco-feria={causes.feria.id} />}
+      {causes?.notice && <OfficialChip notice={causes.notice} now={now} link data-taco-notice={causes.notice.id} />}
+      {causes?.feria && <FeriaChip feria={causes.feria} data-taco-feria={causes.feria.id} />}
+      <TacoRepeatsChip taco={taco} now={now} />
     </div>
+  );
+}
+
+/** En el resumen de los tacos: si se repite (uno solo) o cuántos se repiten. */
+function TacosRepeatSummary({ tacos, now }: { tacos: readonly Taco[]; now: number }) {
+  const repeating = tacos.filter((t) => t.repeats.length > 0).length;
+  if (repeating === 0) return null;
+  // Un span: va dentro del resumen plegable (<summary>, solo texto).
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {tacos.length === 1 ? (
+        <TacoRepeatsChip taco={tacos[0]} now={now} />
+      ) : (
+        <HistoryChip label={`${repeating} ${repeating === 1 ? 'se repite' : 'se repiten'}`} details={[]} data-taco-repeats-count={repeating} />
+      )}
+    </span>
   );
 }
 
@@ -317,6 +344,7 @@ export function AnomalyRows({
                 ? tacoDetail(tacos[0], now)
                 : `${capitalize(gpsSinceLabel(first, now))}${allFew ? ` · ${FEW_DAYS_LABEL}` : ''}.`
             }
+            causes={tacos.some((t) => t.repeats.length > 0) ? <TacosRepeatSummary tacos={tacos} now={now} /> : undefined}
           />
           <div className={DETAILS} data-service-notice-details>
             {tacos.map((taco) => (
@@ -327,7 +355,7 @@ export function AnomalyRows({
                 </h3>
                 <TacoBars taco={taco} className="my-1.5" />
                 <TacoChips taco={taco} now={now} since={false} details few={fewDays(taco) && !allFew} className="mb-1.5" />
-                <TacoCauseChips className="mb-1.5" causes={causes.get(taco.id)} now={now} />
+                <TacoCauseChips className="mb-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
                 <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
                 <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
               </section>
@@ -461,7 +489,7 @@ export function RouteAnomalyNote({
               <TacoStretch taco={taco} className="mt-1" />
               <TacoBars taco={taco} className="mt-1.5" />
               <TacoChips taco={taco} now={now} className="mt-1.5" />
-              <TacoCauseChips className="mt-1.5" causes={causes.get(taco.id)} now={now} />
+              <TacoCauseChips className="mt-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
               <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
             </Notice>
           );
@@ -481,7 +509,7 @@ export function RouteAnomalyNote({
                   <TacoStretch taco={taco} />
                   <TacoBars taco={taco} className="mt-1" />
                   <TacoChips taco={taco} now={now} few={fewDays(taco) && !allFew} className="mt-1" />
-                  <TacoCauseChips className="mt-1" causes={causes.get(taco.id)} now={now} />
+                  <TacoCauseChips className="mt-1" taco={taco} causes={causes.get(taco.id)} now={now} />
                   <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
                 </li>
               ))}
@@ -538,7 +566,7 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
             <TacoStretch taco={taco} className="mb-1.5 mt-1" />
             <TacoBars taco={taco} className="mb-1.5" />
             <TacoChips taco={taco} now={now} className="mb-1.5" />
-            <TacoCauseChips className="mb-1.5" causes={causes.get(taco.id)} now={now} />
+            <TacoCauseChips className="mb-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
             {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
             <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
           </Notice>
@@ -556,6 +584,7 @@ export function AnomalyAbout() {
   // Cada nota y cuándo se dice.
   const terms: readonly { term: string; rule: string }[] = [
     { term: 'Taco fuera de lo común', rule: '3 micros o más a 70 % o menos de lo común en tramos seguidos, y la mediana muy por debajo de lo que varía el tramo.' },
+    { term: 'Se repite', rule: 'Alguno de sus tramos tuvo taco a esta hora (±1 h) otro día de su tipo, en las últimas 2 semanas.' },
     { term: 'No pasa', rule: 'Hay micros con GPS, pero ninguna cruza la mitad del recorrido en mucho más que su intervalo común.' },
     { term: capitalize(FEW_DAYS_LABEL), rule: `Lo común tiene ${FEW_NORMAL_DAYS} días o menos de su tipo: hábil, sábado o domingo.` },
   ];

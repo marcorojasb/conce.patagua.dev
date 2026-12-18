@@ -49,6 +49,11 @@ describe('lo que no anda como lo común', () => {
     expect(parsed?.tacos).toHaveLength(2);
     expect(parsed?.tacos[0]).toMatchObject({ from: '39615', to: '39618', kmh: 6.8, typicalKmh: 18.6, micros: 5, of: 6, since: NOW - 24 * MIN, days: 4 });
     expect(parsed?.lines.map((l) => l.days)).toEqual([4, 5, 2, 5]);
+    // Paicaví se repite el lunes 14 y el jueves 10 (los días hábiles 1.º y 3.º antes del martes 15); 21 de Mayo, no.
+    expect(parsed?.tacos.map((t) => t.repeats)).toEqual([['2026-12-14', '2026-12-10'], []]);
+    // Lo que no es una fecha, fuera; una repetida, una vez.
+    expect(parseAnomalies({ ...raw, tacos: [{ ...raw.tacos[0], repeats: ['2026-12-14', '2026-12-14', '14-12-2026', 3, null] }] })?.tacos[0].repeats).toEqual(['2026-12-14']);
+    expect(parseAnomalies({ ...raw, tacos: [{ ...raw.tacos[0], repeats: '2026-12-14' }] })?.tacos[0].repeats).toEqual([]);
     // Sin los días de lo normal (antes del 13-12-2026) o con algo que no es un entero: null.
     const { days: _days, ...older } = raw.tacos[0];
     expect(parseAnomalies({ ...raw, tacos: [older, { ...raw.tacos[1], days: 1.5 }] })?.tacos.map((t) => t.days)).toEqual([null, null]);
@@ -84,6 +89,16 @@ describe('lo que no anda como lo común', () => {
     expect(lines.get('40GN')).toMatchObject({ directionId: 0, code: '40G' });
     expect(paicavi.lines.length).toBeGreaterThanOrEqual(30);
     expect(veintiuno.lines.some((l) => l.code === '62M')).toBe(true);
+    // Los días en que se repite, al mediodía de Chile, el más reciente primero.
+    expect(paicavi.repeats).toEqual([Date.parse('2026-12-14T12:00:00-03:00'), Date.parse('2026-12-10T12:00:00-03:00')]);
+    expect(veintiuno.repeats).toEqual([]);
+  });
+
+  it('un taco se repite solo en días antes del de la evaluación, del más reciente al más viejo', () => {
+    const raw = anomaliesFixture(NOW);
+    const parsed = parseAnomalies({ ...raw, tacos: [{ ...raw.tacos[0], repeats: ['2026-12-09', '2026-12-15', '2026-12-16', '2026-12-11'] }] })!;
+    const [taco] = resolveAnomalies(parsed, routes.ROUTES).tacos;
+    expect(taco.repeats).toEqual([Date.parse('2026-12-11T12:00:00-03:00'), Date.parse('2026-12-09T12:00:00-03:00')]);
   });
 
   it('con la punta de la tarde real del 11-12-2026, primero el que más minutos le suma a quien va en sus micros', () => {

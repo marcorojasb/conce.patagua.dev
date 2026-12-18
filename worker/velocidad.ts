@@ -64,6 +64,7 @@
 
 import { sourceId } from '../api/_transapp.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
+import { chileDate, shiftIsoDate } from '../src/lib/chile-time.js';
 import { UNIVERSAL_ACCESS_SERVICE } from '../src/realtime/source-names.js';
 import { readAppGtfs } from './app-gtfs.js';
 import type { HandlerModule } from './index.js';
@@ -1220,6 +1221,11 @@ export interface TacoBody {
   routes: string[];
   /** Días de su tipo que respaldan lo normal con que se juzgó (el menor de sus tramos); sin él, null. */
   days: number | null;
+  /**
+   * Días anteriores de su tipo en que alguno de sus tramos ya tuvo un taco a
+   * esta hora (fecha de Chile, la más reciente primero); vacío si ninguno.
+   */
+  repeats: string[];
 }
 
 /** Una línea en un sentido que no anda como lo común a esta hora. */
@@ -1267,7 +1273,23 @@ const normalDays = (value: unknown): number | null => {
   return days != null && days <= MAX_NORMAL_DAYS ? days : null;
 };
 
-function readTaco(t: unknown): TacoBody | null {
+/** Días anteriores en que un taco se repite, como mucho (el recolector manda 7). */
+const MAX_TACO_REPEATS = 7;
+/** El recolector mira dos semanas atrás: una fecha más vieja que esto no es suya. */
+const MAX_TACO_REPEAT_DAYS = 31;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Las fechas de Chile en que se repite: de días antes de `today` (y no tan viejos), sin repetir, la más reciente primero. */
+function readTacoRepeats(raw: unknown, today: string): string[] {
+  if (!Array.isArray(raw)) return [];
+  const oldest = shiftIsoDate(today, -MAX_TACO_REPEAT_DAYS);
+  const days = raw.slice(0, MAX_TACO_REPEATS * 4).filter(
+    (d): d is string => typeof d === 'string' && ISO_DATE.test(d) && d < today && d >= oldest && shiftIsoDate(d, 0) === d,
+  );
+  return [...new Set(days)].sort().reverse().slice(0, MAX_TACO_REPEATS);
+}
+
+function readTaco(t: unknown, today: string): TacoBody | null {
   if (!isRecord(t) || !Array.isArray(t.segments) || t.segments.length === 0 || t.segments.length > MAX_TACO_SEGMENTS) return null;
   const segments = t.segments.filter((s): s is string => typeof s === 'string' && SEGMENT_KEY.test(s));
   if (segments.length !== t.segments.length) return null;
@@ -1295,6 +1317,7 @@ function readTaco(t: unknown): TacoBody | null {
     since,
     routes,
     days: normalDays(t.days),
+    repeats: readTacoRepeats(t.repeats, today),
   };
 }
 
@@ -1314,8 +1337,9 @@ export function readAnomalies(raw: unknown, now = Date.now()): AnomaliesBody | n
   if (!at || now - Date.parse(at) > ANOMALIES_STALE_MS) return body;
   body.at = at;
   body.outage = raw.outage === true;
+  const today = chileDate(new Date(at));
   for (const t of raw.tacos) {
-    const taco = readTaco(t);
+    const taco = readTaco(t, today);
     if (taco) body.tacos.push(taco);
   }
   const seen = new Set<string>();
