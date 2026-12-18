@@ -15,7 +15,8 @@
 // (src/lib/official-notices.ts), con la del aviso («Aviso oficial · Freire ·
 // 08:00–14:00», OfficialChip), que lleva a su ficha; uno que ya hubo otros
 // días de su tipo a esta hora, con «Se repite · ayer y el martes 15» (como
-// los desvíos que se repiten). Sigue siendo un taco y el chip lo cuenta. Lo que se compara va en barras
+// los desvíos que se repiten). Sigue siendo un taco y el chip lo cuenta. Lo
+// que se compara va en barras
 // (CompareBars: minutos de hoy contra los de lo común; cuánto lleva sin pasar
 // contra cada cuánto suele pasar) y los datos sueltos en chips con ícono, no
 // en oraciones («Mostrar antes que escribir»).
