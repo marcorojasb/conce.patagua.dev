@@ -2603,6 +2603,10 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     // El de 21 de Mayo se juzgó con un solo día de su tipo: lo dice; el de Paicaví, con 4, no.
     await visible(surface(page).first().locator('[data-taco="39637>49318"][data-few-days]').filter({ hasText: 'pocos días medidos' }), '21 de Mayo taco with few days');
     if ((await surface(page).first().locator('[data-taco="39615>39618"][data-few-days]').count()) > 0) fail('The Paicaví taco says few days with 4.');
+    // El de Paicaví ya hubo otros días de su tipo a esta hora (el anterior y el tercero): lo dice; el de 21 de Mayo, no.
+    const repeats = /^Se repite · (ayer|el \S+ \d+) y el \S+ \d+$/;
+    await visible(surface(page).first().locator('[data-taco="39615>39618"] [data-taco-repeats]').filter({ hasText: repeats }), 'Paicaví taco that repeats on other days');
+    if ((await surface(page).first().locator('[data-taco="39637>49318"] [data-taco-repeats]').count()) > 0) fail('The 21 de Mayo taco says it repeats.');
     const zoom = await showDetourOnMap(page, surface(page).first().locator('[data-taco="39615>39618"]').locator(DATA.detourShow));
     if (!(zoom.after >= zoom.before + 1)) fail(`«Ver en el mapa» of a taco left the map at zoom ${zoom.after} (it was ${zoom.before}).`);
     await surface(page).first().locator('[data-service-notice="no-pasa"] summary').click();
@@ -2615,6 +2619,7 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     await surfaceWith(page, /11Q\s*a Los Bloques no pasa\s*sin pasar\s*27 min\s*lo común\s*cada 8 min\s*pocos días medidos/, '11EQ that does not pass, with few days');
     if ((await surface(page).first().locator('[data-route-no-pass][data-few-days]').count()) !== 1) fail('The 11EQ note does not mark its few days.');
     await surfaceWith(page, /11Q\s*a Los Bloques: taco fuera de lo común\s*Paicaví, de Paredes a Gral\. Cruz[\s\S]*?hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d/, '11EQ taco');
+    await visible(surface(page).first().locator('[data-route-taco] [data-taco-repeats]').filter({ hasText: repeats }), 'the 11EQ taco note says it repeats');
     await waitForTacoMap(page, (n) => n === 1, 'the 11EQ sheet draws its taco');
     const fold = surface(page).first().locator('[data-about-data]').first();
     await visible(fold.locator('summary').filter({ hasText: /tacos: GPS contra lo normal/ }), '«Sobre estos datos» names where the notes come from');

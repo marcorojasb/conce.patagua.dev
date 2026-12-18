@@ -14,6 +14,7 @@
 // sigue aparte, no se dicen: son parte de la 201 y no dicen nada de sus demás
 // buses.
 
+import { chileDate, chileWallTime } from '@/lib/chile-time';
 import { cutBetween, type DetourView } from '@/lib/detour-map';
 import { directionCode } from '@/lib/route-labels';
 import { stopCorner } from '@/lib/stop-name';
@@ -51,6 +52,12 @@ export interface Taco {
   lines: TacoLine[];
   /** Días de su tipo que respaldan lo normal con que se juzgó; null si no se sabe. */
   days: number | null;
+  /**
+   * Días anteriores de su tipo en que alguno de sus tramos ya tuvo un taco a
+   * esta hora: el mediodía de cada uno (ms), el más reciente primero; vacío si
+   * es la primera vez en dos semanas.
+   */
+  repeats: number[];
 }
 
 /** Un sentido de una línea del visor que no anda como lo común a esta hora. */
@@ -84,6 +91,16 @@ export interface ResolvedAnomalies {
 }
 
 export const NO_ANOMALIES: ResolvedAnomalies = { at: 0, outage: false, tacos: [], lines: [] };
+
+/** Las fechas en que se repite, de días antes del de la evaluación: el mediodía de Chile de cada una, la más reciente primero. */
+function tacoRepeatDays(dates: readonly string[], at: number): number[] {
+  const today = chileDate(new Date(at));
+  return [...new Set(dates)]
+    .filter((d) => d < today)
+    .sort()
+    .reverse()
+    .map((d) => chileWallTime(d, 12 * 60).getTime());
+}
 
 /** Los paraderos del trecho en orden: las puntas de sus tramos, sin repetir (un tramo de menos de 5 m no viene). */
 function trechoStops(segments: readonly string[]): string[] {
@@ -144,6 +161,7 @@ export function resolveAnomalies(anomalies: Anomalies, routes: readonly Route[])
       since: item.since,
       lines,
       days: item.days,
+      repeats: tacoRepeatDays(item.repeats, anomalies.at),
     });
   }
   tacos.sort((a, b) => tacoExtraMinutes(b) - tacoExtraMinutes(a) || a.kmh / a.typicalKmh - b.kmh / b.typicalKmh || (a.id < b.id ? -1 : 1));
