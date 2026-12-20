@@ -90,6 +90,16 @@ export function queriedLines(lines: readonly GpsLineStatus[]): GpsLineStatus[] {
 }
 
 /**
+ * El orden del detalle por línea: primero las que tienen micros con GPS en el
+ * mapa, después las que tienen solo estimadas y al final las que no tienen
+ * ninguna; dentro de cada grupo, el orden de las filas (estable).
+ */
+export function linesByMicros<T extends Pick<GpsLineStatus, 'vehicles' | 'estimated'>>(lines: readonly T[]): T[] {
+  const rank = (line: T) => (line.vehicles > 0 ? 0 : (line.estimated ?? 0) > 0 ? 1 : 2);
+  return [...lines].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
  * Clave del resumen: cambia solo si cambia algo que se muestra (estados,
  * conteos, hora de la consulta, carga o falla), no con cada tic del reloj.
  */

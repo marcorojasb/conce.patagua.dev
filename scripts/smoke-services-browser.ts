@@ -1193,7 +1193,7 @@ step('S9 un solo mapa: GPS donde lo hay, estimadas solo donde no; «Toda la red�
     for (const pair of ['201AUI:I', '401I:I', '421I:I']) if (!asked.has(pair)) fail(`The map did not ask the GPS of ${pair}: ${[...asked].join(',')}`);
     // El detalle por línea (abierto en escritorio) dice qué es cada cosa.
     const row = (code: string) => control.locator(`[data-gps-line="${code}"]`);
-    const rowText = (code: string) => row(code).locator('.truncate');
+    const rowText = (code: string) => row(code).locator(DATA.gpsLineStatus);
     await visible(rowText('L1').filter({ hasText: /^sin GPS · \d+ estimadas?$/ }), 'L1 estimated: no GPS in the source');
     await visible(rowText('421').filter({ hasText: /^no se pudo consultar/ }), '421: the source failed');
     if ((await row('401').getAttribute('data-status')) !== 'no-gps') fail(`401 without buses should be «sin GPS ahora», not ${await row('401').getAttribute('data-status')}`);
@@ -4764,6 +4764,8 @@ step('G2 ocultar las micros va en la URL, con replace', () =>
     const control = page.locator(DATA.microsControl);
     const hide = control.getByRole('button', { name: UI.hideMicros });
     await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0, 'GPS vehicles before hiding');
+    // En escritorio el botón lleva la palabra; el nombre accesible la contiene («Ocultar micros»).
+    if ((await hide.innerText()).trim() !== 'Ocultar') fail(`The hide button reads «${(await hide.innerText()).trim()}» on desktop (expected «Ocultar»).`);
     const before = await page.evaluate(() => history.length);
     await hide.click();
     await waitForUrl(page, (u) => param(u, 'micros') === 'off', 'Expected micros=off');
@@ -4804,9 +4806,27 @@ step('G3 un solo mapa con datos: conteos, estimadas solo donde no hay GPS y esta
       ['421', 'unavailable', /^no se pudo consultar$/],
     ] as const) {
       await visible(
-        status.locator(`[data-gps-line="${line}"][data-status="${state}"] .truncate`).filter({ hasText: text }),
+        status.locator(`[data-gps-line="${line}"][data-status="${state}"] ${DATA.gpsLineStatus}`).filter({ hasText: text }),
         `GPS row ${line} ${state}`,
       );
+    }
+    // Filas de una lista, sin pastilla, y primero las líneas con micros en el mapa.
+    const rows = await status.locator(DATA.gpsLine).evaluateAll((els) =>
+      els.map((el) => ({ tag: el.tagName, code: el.getAttribute('data-gps-line'), text: el.textContent ?? '', chip: el.querySelector('.rounded-md:not([data-livery])') != null })),
+    );
+    if (rows.some((r) => r.tag !== 'LI')) fail(`A GPS row is not a list item: ${rows.map((r) => r.tag).join(',')}`);
+    const withMicros = rows.map((r) => /con GPS|estimad/.test(r.text));
+    if (withMicros.indexOf(false) !== -1 && withMicros.lastIndexOf(true) > withMicros.indexOf(false)) {
+      fail(`Lines without micros come before lines with micros: ${rows.map((r) => r.code).join(', ')}`);
+    }
+    if (rows[0]?.code !== '24MF') fail(`The line with GPS buses is not first: ${rows.map((r) => r.code).join(', ')}`);
+    // Lo que dice el detalle, en el botón que lo abre: líneas consultadas con GPS y un punto por cada una (plegado).
+    const toggle = page.locator(DATA.microsControl).getByRole('button', { name: /Detalle por línea/ });
+    await visible(toggle.filter({ hasText: '1 de 3 con GPS' }), '«1 de 3 con GPS» on the detail toggle');
+    await toggle.click();
+    const dots = await toggle.locator('[data-gps-dots] [data-dot]').evaluateAll((els) => els.map((el) => el.getAttribute('data-dot')));
+    if (dots.join(',') !== 'live,no-gps,unavailable' && dots.join(',') !== 'live,unavailable,no-gps') {
+      fail(`Folded detail dots are ${dots.join(',')} (expected one per queried line, the live one first).`);
     }
   }),
 );
