@@ -14,7 +14,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_PATH = resolve(__dirname, '../src/data/wikidata.generated.ts');
 
 const ENDPOINT = 'https://query.wikidata.org/sparql';
-const UA = 'conce-patagua-dev/0.1 (https://github.com/marcorojasb/conce.patagua.dev) — contact via repo issues';
+const UA = 'conce-patagua-dev/0.1 (https://github.com/pataguadev/conce.patagua.dev) — contact via repo issues';
 
 function curlGet(url: string): Promise<string> {
   return new Promise((res, rej) => {

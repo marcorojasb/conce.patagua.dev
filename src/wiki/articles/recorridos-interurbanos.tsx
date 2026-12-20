@@ -119,7 +119,7 @@ export default function RecorridosInterurbanos() {
         ¿Tienes horarios, operador o trazado de un interurbano? Abre un pull
         request al{' '}
         <a
-          href="https://github.com/marcorojasb/conce.patagua.dev/tree/main/src/wiki/articles"
+          href="https://github.com/pataguadev/conce.patagua.dev/tree/main/src/wiki/articles"
           target="_blank"
           rel="noopener noreferrer"
           className="underline underline-offset-2"

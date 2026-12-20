@@ -356,8 +356,8 @@ export default function SubsidioLey20378() {
         <p className="text-[13px]">
           Si tienes el número de la última prórroga o las resoluciones MTT de
           distribución regional, abre un PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/subsidio-ley-20378.tsx">
-            github.com/marcorojasb/conce.patagua.dev
+          <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/edit/main/src/wiki/articles/subsidio-ley-20378.tsx">
+            github.com/pataguadev/conce.patagua.dev
           </SourceLink>
           .
         </p>

@@ -45,7 +45,7 @@ import { MapLink } from '@/wiki/map-link';
 const DTPR_GTFS_PAGE = 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/';
 const DTPR_GTFS_ZIP = 'https://dtpr.gob.cl/wp-content/uploads/2025/12/granconcepcion.zip';
 const DTPR_TOME_PAGE = 'https://dtpr.gob.cl/pe/tome/gtfs/';
-const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
+const REPO = 'https://github.com/pataguadev/conce.patagua.dev/blob/main';
 
 // Error típico de los minutos, el visor con el GPS contra los de la fuente.
 const MINUTES_ERROR: { label: string; bars: CompareBar[] }[] = [
@@ -524,7 +524,7 @@ export default function GtfsGranConcepcion() {
           </li>
           <li>
             <strong>Este wiki</strong>, con información de campo mientras el feed no se corrige. Abre un pull request al{' '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/tree/main/src/wiki/articles">repositorio del wiki</SourceLink>.
+            <SourceLink href="https://github.com/pataguadev/conce.patagua.dev/tree/main/src/wiki/articles">repositorio del wiki</SourceLink>.
           </li>
         </ul>
         <p className="text-[12px] text-muted-foreground">
