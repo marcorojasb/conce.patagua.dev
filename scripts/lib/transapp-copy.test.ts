@@ -1,12 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copyFromExport, formatTransappCopy, MAX_LOST_SHARE, reviewTransappCopy, type AppGtfsExport, type TransappCopyFile } from './transapp-copy.ts';
+import { parseTransappCopy } from './transapp-gtfs.ts';
 
 const copyText = readFileSync(new URL('../../data/transapp/gtfs.json', import.meta.url), 'utf8');
 const copy = JSON.parse(copyText) as TransappCopyFile;
 
+// Las fechas salen de la copia del repo, que el sync diario cambia sola: una
+// fecha fija deja de ser «más nueva» apenas entra una versión de la app.
+const DAY_MS = 86_400_000;
+const NEWER = new Date(Date.parse(copy.fetchedAt) + DAY_MS).toISOString();
+const OLDER = new Date(Date.parse(copy.fetchedAt) - 7 * DAY_MS).toISOString();
+const TODAY = NEWER.slice(0, 10);
+const CALENDAR_END = parseTransappCopy(copy).calendarEnd;
+
+/** Un nombre de servicio que la copia no trae (la línea nueva de la prueba). */
+function freshName(base: string): string {
+  const names = new Set(copy.routes.map((r) => r.name));
+  for (let n = 1; ; n++) if (!names.has(`${base}${n}`)) return `${base}${n}`;
+}
+
 /** La copia del repo como la entrega `/api/app-gtfs`: con versión, variante y desordenada. */
-function exportOf(file: TransappCopyFile, fetchedAt = '2026-12-16T09:00:00.000Z'): AppGtfsExport {
+function exportOf(file: TransappCopyFile, fetchedAt = NEWER): AppGtfsExport {
   return {
     v: 1,
     version: 'f00dcafe',
@@ -20,8 +35,6 @@ function exportOf(file: TransappCopyFile, fetchedAt = '2026-12-16T09:00:00.000Z'
   };
 }
 
-const TODAY = '2026-12-16';
-
 describe('copia del GTFS de la app desde el recolector', () => {
   it('rehace la copia del repo byte a byte: sin versión ni variante, recorridos por servicio, sentido y día', () => {
     expect(formatTransappCopy(copyFromExport(exportOf(copy, copy.fetchedAt)))).toBe(copyText);
@@ -29,19 +42,20 @@ describe('copia del GTFS de la app desde el recolector', () => {
 
   it('la misma versión (o una más vieja) no cambia nada', () => {
     expect(reviewTransappCopy(copy, exportOf(copy, copy.fetchedAt), TODAY).status).toBe('unchanged');
-    expect(reviewTransappCopy(copy, exportOf(copy, '2026-12-01T00:00:00.000Z'), TODAY).status).toBe('unchanged');
+    expect(reviewTransappCopy(copy, exportOf(copy, OLDER), TODAY).status).toBe('unchanged');
   });
 
   it('una línea nueva de la app entra y se nombra', () => {
     const next = exportOf(copy);
-    const outbound = copy.routes.filter((r) => r.name === '80J').map((r) => ({ ...r, name: '80T', shape: '80T_I' }));
-    const inbound = copy.routes.filter((r) => r.name === '80Q').map((r) => ({ ...r, name: '80C', shape: '80C_R' }));
+    const [out, back] = [freshName('99T'), freshName('99C')];
+    const outbound = copy.routes.filter((r) => r.name === '80J').map((r) => ({ ...r, name: out, shape: `${out}_I` }));
+    const inbound = copy.routes.filter((r) => r.name === '80Q').map((r) => ({ ...r, name: back, shape: `${back}_R` }));
     next.routes.push(...outbound, ...inbound);
-    next.shapes = { ...copy.shapes, '80T_I': copy.shapes[copy.routes.find((r) => r.name === '80J')!.shape!], '80C_R': copy.shapes[copy.routes.find((r) => r.name === '80Q')!.shape!] };
+    next.shapes = { ...copy.shapes, [`${out}_I`]: copy.shapes[copy.routes.find((r) => r.name === '80J')!.shape!], [`${back}_R`]: copy.shapes[copy.routes.find((r) => r.name === '80Q')!.shape!] };
     const review = reviewTransappCopy(copy, next, TODAY);
-    expect(review).toMatchObject({ status: 'accepted', problems: [], addedServices: ['80C:R', '80T:I'], removedServices: [] });
+    expect(review).toMatchObject({ status: 'accepted', problems: [], addedServices: [`${back}:R`, `${out}:I`], removedServices: [] });
     const text = formatTransappCopy(copyFromExport(next));
-    expect(text.split('\n').filter((line) => line.startsWith('{"name":"80T"'))).toHaveLength(outbound.length);
+    expect(text.split('\n').filter((line) => line.startsWith(`{"name":"${out}"`))).toHaveLength(outbound.length);
   });
 
   it('si faltan servicios de golpe, sigue la copia de antes', () => {
@@ -91,6 +105,7 @@ describe('copia del GTFS de la app desde el recolector', () => {
     const dropped = { ...exportOf(copy), dropped: 3 };
     expect(reviewTransappCopy(copy, dropped, TODAY)).toMatchObject({ status: 'rejected' });
 
-    expect(reviewTransappCopy(copy, exportOf(copy), '2028-01-02').problems).toEqual(['el calendario terminó el 2028-01-01']);
+    const dayAfterEnd = new Date(Date.parse(`${CALENDAR_END}T12:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+    expect(reviewTransappCopy(copy, exportOf(copy), dayAfterEnd).problems).toEqual([`el calendario terminó el ${CALENDAR_END}`]);
   });
 });
