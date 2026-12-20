@@ -92,6 +92,8 @@ export const DATA = {
   /** El mapa base vectorial (basemap-gl.ts); en el valor, las capas de área que lleva dentro: «coverage», «greenspace». */
   basemapAreas: '.leaflet-gl-layer[data-area-layers]',
   gpsLine: '[data-gps-line]',
+  /** El estado de una fila del detalle por línea («5 con GPS», «no se pudo consultar»), en texto y sin pastilla. */
+  gpsLineStatus: '[data-gps-line-status]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',
   /** Isla de «Ir» (trip-guide-island.tsx); la fase en el valor: locating, going, near, arrived, done…; la etapa en data-guide-stage. */
