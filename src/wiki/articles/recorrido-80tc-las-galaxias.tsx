@@ -3,8 +3,11 @@
 // Recorrido nuevo de Ruta Las Galaxias S.A. (UN80), con micros eléctricas.
 // Trazado, largo y flota: ficha DTPR de modificación del programa UN80
 // (recepción de propuestas, 10-sep-2026). Inicio, frecuencia y horario:
-// prensa del 15-dic-2026 (acto de partida con el seremi). Cotejado el
-// 15-dic-2026; el GTFS de la app (versión del 8-dic) todavía no lo trae.
+// prensa del 15-dic-2026 (acto de partida con el seremi). La app lo publicó
+// en su GTFS el 17-dic-2026 (80T de ida, 80C de regreso) y el visor lo dibuja
+// desde el 20-dic-2026. Micros vistas: llegadas que guardó el recolector del
+// 17-dic (11:45) al 20-dic-2026 (12:40); eléctrica, según el modelo de cada
+// micro en el Registro Nacional, como en el resto del visor.
 
 import {
   ArticleSummary,
@@ -26,7 +29,24 @@ const SRC = {
   sala: { href: 'https://www.saladeprensa.cl/pretenden-aumentar-frecuencias-y-recorridos-las-galaxias-presento-15-nuevos-buses-electricos-para-su-flota/', label: 'Sala de Prensa · 29-oct-2026' },
   gore: { href: 'https://gorebiobio.cl/2026/10/28/transporte-publico-del-gran-concepcion-se-moderniza-con-la-llegada-de-15-buses-electricos/', label: 'GORE Biobío · 28-oct-2026' },
   sabes2025: { href: 'https://sabes.cl/2025/10/10/historico-confirman-que-buses-electricos-de-las-galaxias-conectaran-valle-la-piedra-de-chiguayante-con-el-sector-palomares-de-concepcion/', label: 'Sabes · 10-oct-2025' },
+  rnt: { href: 'https://apps.mtt.cl/consultaweb/', label: 'MTT, consulta del Registro Nacional de Transporte Público' },
 };
+
+// Micros distintas que la app mostró en la 80T o la 80C cada día, y cuántas
+// eléctricas. El 17-dic desde las 11:45 y el 20-dic hasta las 12:40.
+const SEEN = [
+  { day: '17-dic', note: 'desde las 11:45', buses: 24, electric: 3 },
+  { day: '18-dic', buses: 32, electric: 4 },
+  { day: '19-dic', buses: 25, electric: 3 },
+  { day: '20-dic', note: 'hasta las 12:40', buses: 12, electric: 3 },
+];
+const SEEN_TOTAL = { buses: 55, electric: 6 };
+
+// Lo que dibuja el visor con el GTFS de la app, junto a la ficha de la DTPR.
+const DIRECTIONS = [
+  { name: 'Ida', service: '80T', stops: 82, km: '25,9', dtprKm: '25,1' },
+  { name: 'Regreso', service: '80C', stops: 78, km: '26,1', dtprKm: '25,3' },
+];
 
 // Calles en el orden de la ficha DTPR. Calle 1, 2 y 4 son del Valle La Piedra.
 const OUTBOUND = [
@@ -66,20 +86,21 @@ export default function Recorrido80TcLasGalaxias() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
       <PendingBanner>
-        <strong>Recorrido nuevo, recién partido.</strong> El trazado es el de la ficha de la DTPR; el
-        horario y la flota, los del anuncio del 15-dic-2026. El mapa lo dibuja cuando la app de
-        Transapp lo publique en su GTFS.
+        <strong>Recorrido nuevo.</strong> Las calles son las de la ficha de la DTPR; el horario y las
+        micros anunciadas, las del 15-dic-2026. En el mapa desde el 20-dic-2026, con el trazado de la app.
       </PendingBanner>
 
       <FactStrip
-        snapshot="2026-12-15"
+        snapshot="2026-12-20"
         items={[
           { label: 'Servicio', value: '80 TC' },
           { label: 'Operador', value: 'Ruta Las Galaxias S.A. (línea 80)' },
           { label: 'Desde', value: 'miércoles 16-dic-2026, 05:30' },
           { label: 'Cada', value: '20 min' },
           { label: 'Salidas', value: '05:30 a 20:30, desde Valle La Piedra' },
-          { label: 'Micros', value: '8 eléctricas Yutong al partir' },
+          { label: 'Micros anunciadas', value: '8 eléctricas Yutong' },
+          { label: 'Micros vistas, 17 al 20-dic', value: `${SEEN_TOTAL.buses}, de ellas ${SEEN_TOTAL.electric} eléctricas` },
+          { label: 'En el mapa', value: <a href="/?route=80TC" className="underline underline-offset-2">desde el 20-dic-2026</a> },
           { label: 'Largo', value: '25,1 km de ida · 25,3 km de regreso' },
           { label: 'Pasaje adulto', value: <a href="/wiki/buspay" className="underline underline-offset-2">$580, el urbano</a> },
         ]}
@@ -89,7 +110,10 @@ export default function Recorrido80TcLasGalaxias() {
         bullets={[
           <>Une Valle La Piedra, en Chiguayante, con Palomares y San Guillermo, en Concepción.</>,
           <>Es el primer recorrido directo de la zona al Terminal Collao y la UBB.</>,
-          <>Parte con 8 micros eléctricas. Después se suman micros de la flota de siempre.</>,
+          <>
+            Se anunció con 8 eléctricas, pero anda sobre todo con las micros de siempre de la línea 80:
+            del 17 al 20-dic, {SEEN_TOTAL.electric} de {SEEN_TOTAL.buses} micros vistas eran eléctricas.
+          </>,
           <>Es una variante de la línea 80: no anunciaron un pasaje distinto.</>,
         ]}
       />
@@ -115,19 +139,50 @@ export default function Recorrido80TcLasGalaxias() {
           Micro. El recorrido parte con 8. Las otras 14 esperan un trámite en Contraloría, según el seremi.
           La ficha de la DTPR le asigna 9 buses.
         </p>
+        <p>
+          La app la muestra desde el 17-dic. Hasta el 20-dic la hicieron {SEEN_TOTAL.buses} micros
+          distintas: {SEEN_TOTAL.electric} eléctricas y las demás de la flota de
+          siempre. Las eléctricas también hacen los otros recorridos de la 80.
+        </p>
+        <DataTable columns={['Día', 'Micros vistas', 'Eléctricas']} fitsPhone>
+          {SEEN.map((row) => (
+            <tr key={row.day}>
+              <td className="px-3 py-1.5">
+                {row.day}
+                {row.note && <span className="text-muted-foreground"> · {row.note}</span>}
+              </td>
+              <td className="px-3 py-1.5 tabular-nums">{row.buses}</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.electric}</td>
+            </tr>
+          ))}
+        </DataTable>
         <Sources>
           <SourceLink href={SRC.sabes15.href}>{SRC.sabes15.label}</SourceLink>
           <SourceLink href={SRC.sala.href}>{SRC.sala.label}</SourceLink>
           <SourceLink href={SRC.gore.href}>{SRC.gore.label}</SourceLink>
+          <SourceLink href={SRC.rnt.href}>{SRC.rnt.label}</SourceLink>
         </Sources>
       </Section>
 
       <Section title="En el visor">
         <p>
-          La red del mapa sale del GTFS de la app. Cuando la app publique este recorrido, el visor lo
-          suma solo, con su trazado y sus paraderos. Antes de eso, la ficha del paradero ya muestra sus
-          micros en vivo con el color de Las Galaxias.
+          La app lo publicó en su GTFS el 17-dic-2026, como dos servicios: 80T de ida y 80C de regreso.
+          El visor los junta en la{' '}
+          <a href="/?route=80TC" className="underline underline-offset-2">80 TC</a> y la dibuja desde el
+          20-dic-2026.
         </p>
+        <DataTable columns={['Sentido', 'Paraderos', 'Largo en la app', 'En la ficha DTPR']} fitsPhone>
+          {DIRECTIONS.map((row) => (
+            <tr key={row.service}>
+              <td className="px-3 py-1.5">
+                {row.name} <span className="text-muted-foreground">· {row.service}</span>
+              </td>
+              <td className="px-3 py-1.5 tabular-nums">{row.stops}</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.km} km</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.dtprKm} km</td>
+            </tr>
+          ))}
+        </DataTable>
       </Section>
 
       <Section title="Cronología">
@@ -139,6 +194,8 @@ export default function Recorrido80TcLasGalaxias() {
             { date: '27-oct-2026', event: 'Llegan las primeras 15 eléctricas Yutong.', source: SRC.sala },
             { date: '5-dic-2026', event: 'Se anuncia la partida para el lunes 14.', source: SRC.sabes05 },
             { date: '15-dic-2026', event: 'Acto de partida en Chiguayante: parte el miércoles 16.', source: SRC.diario15 },
+            { date: '17-dic-2026', event: 'La app la publica en su GTFS y muestra sus micros en vivo, como 80T y 80C.' },
+            { date: '20-dic-2026', event: 'Entra al mapa del visor.' },
           ]}
         />
       </Section>
@@ -150,6 +207,7 @@ export default function Recorrido80TcLasGalaxias() {
           <SourceLink href={SRC.diario15.href}>{SRC.diario15.label}</SourceLink>
           <SourceLink href={SRC.canal9.href}>{SRC.canal9.label}</SourceLink>
           <SourceLink href={SRC.sabes05.href}>{SRC.sabes05.label}</SourceLink>
+          <SourceLink href={SRC.rnt.href}>{SRC.rnt.label}</SourceLink>
         </Sources>
       </Section>
     </div>

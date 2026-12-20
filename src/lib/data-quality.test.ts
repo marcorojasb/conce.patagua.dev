@@ -89,7 +89,7 @@ describe('data quality report', () => {
       ],
       handled: 'el mapa ralea sus salidas',
     });
-    expect(find('Flota implícita sobre la real', 'gtfs-route-817')?.facts).toEqual(['día hábil', 'flota mínima', 'comparte con la 80BV']);
+    expect(find('Flota implícita sobre la real', 'gtfs-route-817')?.facts).toEqual(['día hábil', 'flota mínima']);
     expect(find('Flota curada con recorrido inexistente')).toBeUndefined();
     expect(find('Itinerario del operador sin sentido GTFS')).toBeUndefined();
     expect(find('Dos listas del operador para los festivos')).toBeUndefined();

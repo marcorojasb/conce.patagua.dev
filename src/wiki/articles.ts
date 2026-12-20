@@ -174,9 +174,9 @@ export const ARTICLES: ArticleMeta[] = [
     title: '80 TC · Valle La Piedra ↔ San Guillermo',
     navTitle: '80 TC · Las Galaxias',
     summary:
-      'El recorrido nuevo de Las Galaxias, con micros eléctricas: de Valle La Piedra, en Chiguayante, a Palomares y San Guillermo por el centro y Collao. Calles, horario, micros y cuándo llega al mapa.',
+      'El recorrido nuevo de Las Galaxias, con micros eléctricas: de Valle La Piedra, en Chiguayante, a Palomares y San Guillermo por el centro y Collao. Calles, horario, en el mapa desde el 20-dic y qué micros la hacen.',
     section: 'urbanos',
-    updated: '2026-12-15',
+    updated: '2026-12-20',
     keywords: ['80TC', '80T', '80C', 'Las Galaxias', 'eléctricas', 'buses eléctricos', 'Yutong', 'Chiguayante', 'Palomares', 'San Guillermo', 'Collao', 'UBB'],
     Component: lazy(() => import('./articles/recorrido-80tc-las-galaxias')),
   },
@@ -186,7 +186,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué recorridos las tienen la mayoría de los días, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
     section: 'urbanos',
-    updated: '2026-12-15',
+    updated: '2026-12-20',
     keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado', 'patente', 'flota', 'modelo', 'año', 'Renueva tu Micro', 'registro nacional'],
     Component: lazy(() => import('./articles/micros-alto-estandar')),
   },
@@ -245,7 +245,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El GTFS oficial de la DTPR que alimenta los buses del visor: qué cubre, qué no, por qué su calendario está vencido y cómo se mantiene al día.',
     section: 'fuentes',
-    updated: '2026-12-15',
+    updated: '2026-12-20',
     Component: lazy(() => import('./articles/gtfs-gran-concepcion')),
   },
   {

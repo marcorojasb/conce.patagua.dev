@@ -307,8 +307,12 @@ describe('tile Flota', () => {
 
   it('dice si la cifra es la total con reserva o la mínima, y lo que comparte fuera del GTFS', () => {
     expect(fleetDetail(fleetOf('11C'), routeOf('11C').id, codeOf)).toMatch(/^con reserva · compartida con \S+, \S+ y \S+$/);
-    // Tres recorridos y la 80BV no caben en una línea: el tile los cuenta.
-    expect(fleetDetail(fleetOf('80KH'), routeOf('80KH').id, codeOf)).toBe('mínima · compartida con 3 recorridos y la 80BV');
+    // Cinco recorridos no caben en una línea: el tile los cuenta.
+    expect(fleetDetail(fleetOf('80KH'), routeOf('80KH').id, codeOf)).toBe('mínima · compartida con 5 recorridos');
+    // Un servicio que comparte la flota y no está en el GTFS se nombra aparte.
+    const outside: KnownFleet = { ...fleetOf('401'), routeIds: ['401', '411'].map((code) => routeOf(code).id), sharedOutsideGtfs: ['99X'] };
+    expect(fleetDetail(outside, routeOf('401').id, codeOf)).toBe('compartida con 411 y la 99X');
+    expect(fleetClause(outside, codeOf)).toMatch(/compartida por 401, 411 y la 99X \(fuera del GTFS\)$/);
   });
 
   it('con más de tres recorridos el tile los cuenta y las notas los nombran', () => {
@@ -321,7 +325,7 @@ describe('tile Flota', () => {
     expect(fleetClause(fleetOf('201'), codeOf)).toBe('Flota real de la 201: 23 buses');
     expect(fleetClause(fleetOf('11C'), codeOf)).toBe('Flota real de la línea 11 (Vía Futuro): 68 buses (total, con reserva)');
     expect(fleetClause(fleetOf('80KH'), codeOf)).toBe(
-      'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80J/Q, 80J-Y, 80K/H, 80L/Z y la 80BV (fuera del GTFS)',
+      'Flota real de la línea 80 (Las Galaxias): 106 buses (mínima, sin reserva), compartida por 80J/Q, 80J-Y, 80K/H, 80L/Z, 80B/V y 80T/C',
     );
   });
 });

@@ -308,7 +308,7 @@ export default function MicrosUrbanasGranConcepcion() {
             <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf">
               DTPR · ficha de modificación del programa UN80 (sep-2026)
             </SourceLink>{' '}
-            (servicios 80JQ, 80KH, 80LZ, 80J-Y y 80BV, con ida y regreso)
+            (servicios 80JQ, 80KH, 80LZ, 80J-Y, 80BV y la nueva 80TC, con ida y regreso)
           </li>
           <li>
             <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2019/11/11/estas-son-las-lineas-de-buses-que-han-llamado-a-paralizar-servicios-en-el-gran-concepcion.shtml">
