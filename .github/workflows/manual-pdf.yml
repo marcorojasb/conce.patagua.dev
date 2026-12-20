@@ -21,6 +21,7 @@ on:
       - 'tailwind.config.js'
       - 'package-lock.json'
       - 'scripts/build-manual-pdf.ts'
+      - 'scripts/lib/pdf-pin.ts'
       - '.github/workflows/manual-pdf.yml'
   pull_request:
     paths:
@@ -33,6 +34,7 @@ on:
       - 'index.html'
       - 'tailwind.config.js'
       - 'scripts/build-manual-pdf.ts'
+      - 'scripts/lib/pdf-pin.ts'
       - '.github/workflows/manual-pdf.yml'
   workflow_dispatch:
 
