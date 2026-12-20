@@ -4,14 +4,15 @@
 //
 // - Solo entran cifras oficiales de la DTPR, leídas en el documento citado. La
 //   planilla pública «Flota P.E. 2024», de autor no identificado, no se usa.
-// - Las ids son las del GTFS «Gran Concepción20250228»: si cambian,
+// - Las ids son las del GTFS «Gran Concepción20250228» o, para las líneas que
+//   trae solo la app, «gtfs-route-<código>»: si cambian,
 //   data:validate falla («Flota curada con recorrido inexistente»).
 // - Para la 201 se usa la cifra oficial de 23, aunque la prensa de jul-2026
 //   habla de 25 en operación.
 // - Las fichas no miden igual: en UN11 y UN63 la cifra es la flota total,
 //   con la sobreflota (reserva) incluida; en UN80 es la flota mínima del
-//   programa normal y la comparte con la 80BV, que no está en el GTFS. Es un
-//   tope, no la cantidad de micros en la calle.
+//   programa normal, más la de la 80TC. Es un tope, no la cantidad de micros
+//   en la calle.
 //
 // Sin imports: data-quality.ts carga este archivo con Node.
 
@@ -105,13 +106,13 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
       'gtfs-route-943', // 80J-Y
       'gtfs-route-819', // 80KH
       'gtfs-route-821', // 80LZ
+      'gtfs-route-80BV', // 80BV, del GTFS de la app (dic-2026)
+      'gtfs-route-80TC', // 80TC, del GTFS de la app (17-dic-2026)
     ],
-    // Flota mínima del programa normal, sin reserva, para 80JQ, 80KH, 80LZ, 80J-Y
-    // y la 80BV, que no está en el GTFS. La 80TC (tampoco en el GTFS) suma 9:
-    // 106 en total.
-    buses: 97,
+    // Flota mínima, sin reserva: 97 del programa normal (80JQ, 80KH, 80LZ, 80J-Y
+    // y 80BV) más 9 de la 80TC. En la calle la 80TC usa las mismas micros.
+    buses: 106,
     measure: 'minimum',
-    sharedOutsideGtfs: ['80BV'],
     sourceLabel: 'DTPR · ficha de modificación del programa UN80 (sep-2026)',
     sourceUrl: 'https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf',
   },

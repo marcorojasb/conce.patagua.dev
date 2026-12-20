@@ -341,7 +341,7 @@ export default function MicrosAltoEstandar() {
           { label: 'Líneas con alguna', value: count.linesWithUniversal },
           { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
           { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
-          { label: 'Próxima tanda', value: <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC, 8 eléctricas, desde el 16-dic-2026</a> },
+          { label: 'Próxima tanda', value: '14 eléctricas de Las Galaxias, tras Contraloría' },
           { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
         ]}
       />
@@ -378,10 +378,11 @@ export default function MicrosAltoEstandar() {
             Gobierno Regional. La 201 de Santa Juana sí es licitada.
           </>,
           <>
-            Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la{' '}
-            <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a> con 8
-            eléctricas desde el miércoles 16-dic-2026, 94 eléctricas de Renueva tu Micro en 2027 y
-            diésel estándar Red en al menos 6 líneas en 2027.
+            La <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a>,
+            anunciada con 8 eléctricas, anda sobre todo con las micros de siempre de la línea 80: 6
+            eléctricas de 55 micros vistas del 17 al 20-dic-2026. Viene mucho más: unas 200 micros nuevas
+            anunciadas desde fines de 2026, 14 eléctricas más de Las Galaxias, 94 eléctricas de Renueva tu
+            Micro en 2027 y diésel estándar Red en al menos 6 líneas en 2027.
           </>,
           <>
             En el visor, cada micro con acceso universal lleva el símbolo azul en el paradero y en el
@@ -591,7 +592,6 @@ export default function MicrosAltoEstandar() {
       <Section title="Lo que viene">
         <Timeline
           items={[
-            { date: '16-dic-2026', event: 'Parte la 80 TC de Las Galaxias, Valle La Piedra–San Guillermo, con 8 eléctricas Yutong cada 20 min; se había anunciado para el lunes 14.', source: SRC.sabes15 },
             { date: 'Tras Contraloría', event: 'Las otras 14 eléctricas de Las Galaxias, que compró 22.', source: SRC.sabes15 },
             { date: 'Desde fines de 2026', event: 'Cerca de 200 micros nuevas, eléctricas y diésel, con acceso universal; primero las diésel.', source: SRC.conceahora },
             { date: 'Sin fecha', event: 'Más eléctricas para Ruta Las Playas y 8 nuevas de Buses Campanil para la 50 SU.', source: SRC.sabes },

@@ -1815,7 +1815,7 @@ step('S19 ficha de recorrido en un teléfono angosto: subtítulos de los tiles e
       if (code !== '30QE') await goto(page, `/?route=${code}`);
       await surfaceWith(page, /Ahora\s+(En servicio|Últimos viajes|Sin servicio)\s/, `${code} "Ahora" tile`);
       if (code === '80KH') {
-        await surfaceWith(page, /Flota\s+97 buses\s+mínima · compartida con 3 recorridos y la 80BV/, '80KH fleet tile');
+        await surfaceWith(page, /Flota\s+106 buses\s+mínima · compartida con 5 recorridos/, '80KH fleet tile');
       }
       const details = surface(page).first().locator('[data-stat-detail]');
       // «Ahora» y «Recorrido» siempre llevan detalle; los demás tiles, solo si dicen algo.
