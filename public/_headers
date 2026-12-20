@@ -1,0 +1,10 @@
+# Cabeceras de los archivos estáticos (Workers Static Assets). No aplican a lo
+# que responde el Worker (/ y /api/*, run_worker_first en wrangler.jsonc).
+#
+# /assets/ es lo que arma Vite, con el hash del contenido en el nombre: un
+# archivo nuevo tiene otro nombre, así que el navegador puede guardarlo un año
+# sin volver a preguntar. Sin esto, cada visita repetida preguntaba por los ~60
+# archivos de /assets/ (304 cada uno). Lo demás (/plano, /brand, /data, /og) no
+# lleva hash y sigue con lo de siempre (max-age=0, must-revalidate).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
