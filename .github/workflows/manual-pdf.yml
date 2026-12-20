@@ -6,7 +6,9 @@
 # cada cambio y, si el PDF cambió, sube el commit directo a main con el
 # GITHUB_TOKEN (como el sync de datos; ese push no vuelve a disparar
 # workflows) y Cloudflare lo despliega. El script fija las fechas del PDF en
-# la de la edición: el mismo manual da el mismo archivo y no hay commit.
+# la de la edición y numera de nuevo las celdas de las tablas
+# (scripts/lib/pdf-pin.ts): el mismo manual da el mismo archivo y no hay
+# commit ni otro despliegue.
 name: Manual en PDF
 on:
   push:
