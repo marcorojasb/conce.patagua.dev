@@ -13,11 +13,12 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { ArrivalRow, groupByLineAndDirection, stopDetourOf } from '@/components/live-arrivals-block';
 import { NearbyStation } from '@/components/nearby-station';
 import { useStopDetouredDirections } from '@/components/service-notice';
 import { StopRow } from '@/components/stop-row';
-import { List } from '@/components/ui/list';
+import { List, ListRow } from '@/components/ui/list';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
@@ -29,7 +30,6 @@ import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { nearestPoints } from '@/lib/nearest-stop';
 import { loadRechargeData, rechargeDataNow, tidyAddress, type RechargeData } from '@/lib/recharge-points';
 import type { LatLng } from '@/types/ui-contracts';
-import { Pictogram } from '@/components/brand/pictogram';
 import { cn } from '@/lib/utils';
 
 const RECHARGE_RADIUS_M = 3_000;
@@ -47,9 +47,6 @@ interface Props {
   onShowRecharge: (point: LatLng) => void;
   onPlanFrom: (point: LatLng) => void;
 }
-
-const ROW =
-  'flex min-h-11 w-full flex-col justify-center rounded-md px-2 py-1 text-left transition-colors hover:bg-accent focus-ring md:min-h-9';
 
 export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: Props) {
   const nearbyState = useSyncExternalStore(subscribeNearby, getNearby, getNearby);
@@ -145,23 +142,25 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
           </List>
         )}
         {rechargeHit && (
-          <div className="mt-1 border-t pt-1">
-            <button
-              type="button"
-              className={ROW}
+          <List className="mt-1 border-t px-2">
+            <ListRow
+              className="items-start"
               data-nearby-recharge
               onClick={() => {
                 setMyLocationFollow(false);
                 onShowRecharge({ lat: rechargeHit.item.lat, lng: rechargeHit.item.lng });
               }}
             >
-              <span className="block w-full truncate font-medium">Recarga BusApp · {rechargeHit.item.label}</span>
-              <span className="block w-full truncate text-detalle tabular-nums text-muted-foreground">
-                {walkLabel(rechargeHit.meters)}
-                {rechargeHit.item.sellsCard ? ' · vende la tarjeta' : ''}
+              <Pictogram kind="recarga" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="break-words text-balance text-cuerpo font-medium leading-5">{rechargeHit.item.label}</span>
+                <span className="text-detalle leading-4 tabular-nums text-muted-foreground">
+                  Recarga BusApp · <span className="whitespace-nowrap">{walkLabel(rechargeHit.meters)}</span>
+                  {rechargeHit.item.sellsCard ? ' · vende la tarjeta' : ''}
+                </span>
               </span>
-            </button>
-          </div>
+            </ListRow>
+          </List>
         )}
       </div>
       <div className="flex items-center justify-between gap-2 border-t py-0.5 pl-3 pr-1">
