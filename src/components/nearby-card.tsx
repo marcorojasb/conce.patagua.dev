@@ -1,6 +1,7 @@
 // "Cerca de ti": con "Mi ubicación" encendida, los paraderos más cercanos (a
-// un toque de sus llegadas en vivo), el punto de recarga BusApp más cercano y
-// planificar desde aquí. Los paraderos salen de src/lib/nearby.ts, el mismo
+// un toque de sus llegadas en vivo), la estación del Biotrén a una caminata
+// con sus próximos trenes (nearby-station.tsx), el punto de recarga BusApp más
+// cercano y planificar desde aquí. Los paraderos salen de src/lib/nearby.ts, el mismo
 // estado con que el mapa los marca y destaca las micros que vienen (la
 // leyenda lo explica); cambia solo al moverse unos 25 m. Las distancias son en
 // línea recta.
@@ -13,6 +14,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { ArrivalRow, groupByLineAndDirection, stopDetourOf } from '@/components/live-arrivals-block';
+import { NearbyStation } from '@/components/nearby-station';
 import { useStopDetouredDirections } from '@/components/service-notice';
 import { StopRow } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -28,6 +30,7 @@ import { nearestPoints } from '@/lib/nearest-stop';
 import { loadRechargeData, rechargeDataNow, tidyAddress, type RechargeData } from '@/lib/recharge-points';
 import type { LatLng } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
+import { cn } from '@/lib/utils';
 
 const RECHARGE_RADIUS_M = 3_000;
 /** Filas (línea y sentido) que caben bajo el paradero más cercano. */
@@ -111,8 +114,8 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
         {nearby.stops.length === 0 ? (
           <p className="px-2 pb-1 text-muted-foreground">No hay paraderos a {NEARBY_RADIUS_M} m o menos.</p>
         ) : (
-          // En el teléfono, dos paraderos: la tarjeta no tapa medio mapa.
-          <List className="px-2 max-sm:[&>li:nth-child(3)]:hidden">
+          // En el teléfono, dos paraderos (uno si va la estación): la tarjeta no tapa medio mapa.
+          <List className={cn('px-2', nearbyState.station ? 'max-sm:[&>li:nth-child(n+2)]:hidden' : 'max-sm:[&>li:nth-child(3)]:hidden')}>
             {nearby.stops.map(({ item, meters }, index) => (
               <StopRow
                 key={item.id}
@@ -128,6 +131,17 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
                 after={index === 0 && liveHere ? <NearbyArrivals live={live} stopId={item.id} /> : undefined}
               />
             ))}
+          </List>
+        )}
+        {nearbyState.station && (
+          <List className="mt-1 border-t px-2">
+            <NearbyStation
+              nearby={nearbyState.station}
+              onSelect={() => {
+                setMyLocationFollow(false);
+                onSelectStop(nearbyState.station!.station.id);
+              }}
+            />
           </List>
         )}
         {rechargeHit && (

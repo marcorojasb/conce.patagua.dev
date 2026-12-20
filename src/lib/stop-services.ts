@@ -84,6 +84,12 @@ export interface NextStopService {
   origin?: { name: string; departureMin: number };
   /** Solo con `windowEdge`: la hora es la primera o la última que midió el GPS por este paradero, no la del programa. */
   measured?: boolean;
+  /**
+   * Solo static-trips: las salidas publicadas que siguen por aquí en ese
+   * sentido (hasta LISTED_AHEAD − 1), en minutos como `scheduledMin`. De un
+   * programa a intervalo fijo no se dan: serían una proyección.
+   */
+  following?: number[];
 }
 
 export interface StopServiceSnapshot {
@@ -422,10 +428,19 @@ export function getLastStopServices(input: StopServicesInput & { now: Date }): L
   };
 }
 
-/** La próxima pasada de cada recorrido y sentido, por la clave de `eachStopPass`. */
+/** De una lista publicada salida por salida (itinerario EFE, lista del operador) se dicen las próximas tres por sentido. */
+export const LISTED_AHEAD = 3;
+
+/**
+ * La próxima pasada de cada recorrido y sentido, por la clave de
+ * `eachStopPass`; si es de una lista publicada, con las que le siguen
+ * (`following`) en el mismo día de servicio: las de mañana no se dicen como
+ * «luego».
+ */
 function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, NextStopService> {
   const { day, minutes: nowMin } = chileClock(input.now);
   const earliest = new Map<string, NextStopService>();
+  const listed = new Map<string, Set<number>>();
   eachStopPass(
     input,
     day,
@@ -437,11 +452,26 @@ function nextPassesByKey(input: StopServicesInput & { now: Date }): Map<string, 
     },
     (key, pass, fields) => {
       if (pass < nowMin) return;
+      if (fields.source === 'static-trips') {
+        const passes = listed.get(key) ?? new Set<number>();
+        passes.add(pass);
+        listed.set(key, passes);
+      }
       const current = earliest.get(key);
       if (current && current.scheduledMin <= pass) return;
       earliest.set(key, { ...fields, scheduledMin: pass, minutesUntil: Math.max(0, Math.round(pass - nowMin)) });
     },
   );
+  // El día de servicio en curso termina a las 04:00 (de hoy si es de madrugada; si no, de mañana).
+  const dayEnd = nowMin < SERVICE_DAY_START_MIN ? SERVICE_DAY_START_MIN : DAY_MIN + SERVICE_DAY_START_MIN;
+  for (const [key, service] of earliest) {
+    if (service.source !== 'static-trips') continue;
+    const following = [...(listed.get(key) ?? [])]
+      .filter((pass) => pass > service.scheduledMin && pass < dayEnd)
+      .sort((a, b) => a - b)
+      .slice(0, LISTED_AHEAD - 1);
+    if (following.length > 0) earliest.set(key, { ...service, following });
+  }
   return earliest;
 }
 

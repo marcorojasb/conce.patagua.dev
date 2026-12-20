@@ -4978,6 +4978,36 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
   }),
 );
 
+// A unos 280 m de la Estación Concepción (L1 y L2), un lunes 08:30 (MORNING).
+const NEAR_STATION = { latitude: -36.8282, longitude: -73.059 };
+
+step('L1b Cerca de ti con la estación del Biotrén a una caminata: próximos trenes de EFE y su ficha', async () => {
+  await withSession({ url: '/', geolocation: NEAR_STATION }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.myLocation }).click();
+    const station = page.locator(`${DATA.nearbyCard} [data-nearby-station="osm-310000768"]`);
+    await visible(station.filter({ hasText: 'Estación Concepción' }).filter({ hasText: /\d+ m · \d+ min a pie/ }), 'the nearest station with its walk');
+    // El próximo tren de cada sentido que sale de aquí, del itinerario EFE del lunes: el L2 a Coronel sale a las 08:31.
+    const trains = page.locator(`${DATA.nearbyCard} [data-nearby-train]`);
+    await visible(trains.filter({ hasText: 'Coronel' }).filter({ hasText: '08:31' }), 'next L2 train to Coronel');
+    if ((await trains.count()) > 3) fail(`"Cerca de ti" lists ${await trains.count()} trains (expected at most 3).`);
+    // Fuera de la cabecera la hora la calcula el visor: «aprox.».
+    await visible(trains.filter({ hasText: 'Hualqui' }).filter({ hasText: /aprox\. \d{2}:\d{2}/ }), 'L1 to Hualqui, approximate');
+    // La fila de la estación es el botón mismo (data-nearby-station va en él).
+    await station.click();
+    await waitForUrl(page, (u) => u.searchParams.get('stop') === 'osm-310000768', 'the station row opens its sheet');
+    // En la ficha, con la próxima van las dos salidas que le siguen en el itinerario.
+    const next = page.getByRole('region', { name: 'Próximas pasadas' });
+    await visible(next.getByText(/sale de aquí · luego \d{2}:\d{2} y \d{2}:\d{2}/), 'the following L2 departures');
+  });
+  // A más de 1.500 m de toda estación, ninguna fila de estación.
+  await withSession({ url: '/', geolocation: { latitude: -36.8432, longitude: -73.0335 } }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.myLocation }).click();
+    await visible(page.locator(DATA.nearbyCard), '"Cerca de ti" card');
+    await wait(500);
+    if ((await page.locator('[data-nearby-station]').count()) > 0) fail('A station more than 1,500 m away shows in "Cerca de ti".');
+  });
+});
+
 step('L2 Mi ubicación sin permiso: aviso y sin tarjeta', () =>
   withSession({ url: '/', geolocation: 'denied' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
