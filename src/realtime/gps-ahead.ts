@@ -48,6 +48,8 @@ function stopSourceId(stop: Pick<Stop, 'id'>): string {
 export class DirectionTrack {
   readonly length: number;
   readonly stopAlong: readonly number[];
+  /** Id del visor de cada paradero ubicado, en el orden de `stopAlong`. */
+  readonly stopIds: readonly string[];
   readonly keys: readonly string[];
   private readonly lat0: number;
   private readonly lng0: number;
@@ -75,6 +77,7 @@ export class DirectionTrack {
     // el primero que quede casi tan cerca como el más cercano (así un paradero
     // por donde el recorrido vuelve a pasar no salta a la vuelta).
     const along: number[] = [];
+    const ids: string[] = [];
     const keys: string[] = [];
     let from = 0;
     let previous: string | null = null;
@@ -85,11 +88,13 @@ export class DirectionTrack {
       const pick = candidates.find((c) => c.d <= best + 25)!;
       from = pick.along;
       along.push(pick.along);
+      ids.push(stop.id);
       const id = stopSourceId(stop);
       if (previous != null) keys.push(`${previous}>${id}`);
       previous = id;
     }
     this.stopAlong = along;
+    this.stopIds = ids;
     this.keys = keys;
   }
 
@@ -101,11 +106,12 @@ export class DirectionTrack {
     return (lat - this.lat0) * M_PER_DEG_LAT;
   }
 
-  /** El punto más cercano de cada tramo del trazado que termina después de `from`, en orden. */
-  private candidates(x: number, y: number, from: number): Array<{ along: number; d: number; i: number }> {
+  /** El punto más cercano de cada tramo del trazado entre `from` y `to` metros, en orden. */
+  private candidates(x: number, y: number, from: number, to = Number.POSITIVE_INFINITY): Array<{ along: number; d: number; i: number }> {
     const out: Array<{ along: number; d: number; i: number }> = [];
     for (let i = 0; i + 1 < this.xs.length; i++) {
       if (this.cum[i + 1] < from) continue;
+      if (this.cum[i] > to) break;
       const ax = this.xs[i];
       const ay = this.ys[i];
       const dx = this.xs[i + 1] - ax;
@@ -114,7 +120,7 @@ export class DirectionTrack {
       let t = len2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0;
       t = Math.max(0, Math.min(1, t));
       const along = this.cum[i] + t * (this.cum[i + 1] - this.cum[i]);
-      if (along < from) continue;
+      if (along < from || along > to) continue;
       out.push({ along, d: Math.hypot(x - (ax + t * dx), y - (ay + t * dy)), i });
     }
     return out;
@@ -124,11 +130,17 @@ export class DirectionTrack {
    * Dónde queda un punto sobre el trazado: metros desde el inicio y distancia
    * al trazado. Con rumbo, se prefiere el pedazo que va en ese sentido (un
    * recorrido que pasa dos veces por la misma calle). `aligned` es false si
-   * ningún pedazo cercano va en ese sentido.
+   * ningún pedazo cercano va en ese sentido. Con `within`, solo entre esos
+   * metros del trazado.
    */
-  project(lat: number, lng: number, bearing: number | null = null): { along: number; offset: number; aligned: boolean } | null {
+  project(
+    lat: number,
+    lng: number,
+    bearing: number | null = null,
+    within: { from: number; to: number } | null = null,
+  ): { along: number; offset: number; aligned: boolean } | null {
     let best: { along: number; offset: number; aligned: boolean; score: number } | null = null;
-    for (const c of this.candidates(this.toX(lng), this.toY(lat), 0)) {
+    for (const c of this.candidates(this.toX(lng), this.toY(lat), within?.from ?? 0, within?.to)) {
       let aligned = true;
       if (bearing != null) {
         const heading = Math.atan2(this.xs[c.i + 1] - this.xs[c.i], this.ys[c.i + 1] - this.ys[c.i]) / DEG;
@@ -138,6 +150,24 @@ export class DirectionTrack {
       if (!best || score < best.score) best = { along: c.along, offset: c.d, aligned, score };
     }
     return best ? { along: best.along, offset: best.offset, aligned: best.aligned } : null;
+  }
+
+  /**
+   * ¿El trazado pasa dos veces a `radiusM` o menos de este punto (la misma
+   * calle a la ida y a la vuelta de una vuelta a la manzana, un cruce consigo
+   * mismo)? Una sola pasada cerca del punto abarca a lo más unos 2 × radiusM
+   * de recorrido; más de 4 × radiusM entre los pedazos cercanos son dos
+   * pasadas. Sin rumbo no se sabe en cuál de las dos va una micro ahí.
+   */
+  passesTwice(lat: number, lng: number, radiusM: number): boolean {
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const c of this.candidates(this.toX(lng), this.toY(lat), 0)) {
+      if (c.d > radiusM) continue;
+      lo = Math.min(lo, c.along);
+      hi = Math.max(hi, c.along);
+    }
+    return hi - lo > 4 * radiusM;
   }
 
   private indexAt(along: number): number {
@@ -235,6 +265,43 @@ export function advanceAlong(track: DirectionTrack, along: number, seconds: numb
   return Math.min(at, end);
 }
 
+/**
+ * Lo contrario de advanceAlong: cuántos segundos tarda en ir de `from` a `to`
+ * metros (from ≤ to), tramo a tramo con la velocidad medida del tramo
+ * (`measured(i)`, m/s) o, si no la tiene, con `fallback`. `measuredM` son los
+ * metros que se recorren con velocidad medida. null si un pedazo no tiene
+ * ninguna velocidad.
+ */
+export function secondsAlong(
+  track: DirectionTrack,
+  from: number,
+  to: number,
+  measured: (segment: number) => number | null,
+  fallback: number | null,
+): { seconds: number; measuredM: number } | null {
+  const end = Math.min(to, track.length);
+  let at = Math.max(0, from);
+  let seconds = 0;
+  let measuredM = 0;
+  for (let guard = 0; at < end && guard < 10_000; guard++) {
+    const i = track.segmentAt(at);
+    const next = i + 1 < track.stopAlong.length ? track.stopAlong[i + 1] : end;
+    const pieceEnd = Math.min(next, end);
+    if (pieceEnd <= at) {
+      // Dos paraderos en el mismo punto: se pasa al siguiente.
+      at = pieceEnd + 1e-6;
+      continue;
+    }
+    const own = i >= 0 && i < track.keys.length ? measured(i) : null;
+    const v = own != null && own > 0 ? own : fallback;
+    if (v == null || !(v > 0)) return null;
+    seconds += (pieceEnd - at) / v;
+    if (own != null && own > 0) measuredM += pieceEnd - at;
+    at = pieceEnd;
+  }
+  return { seconds, measuredM };
+}
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -255,14 +322,19 @@ export function directionTrack(direction: RouteDirection): DirectionTrack {
 }
 
 /** Velocidades de un sentido en m/s: las medidas por tramo y la de respaldo. */
-interface TrackSpeeds {
+export interface TrackSpeeds {
   bySegment: Array<number | null>;
   fallback: number | null;
 }
 
 const speedCache = new WeakMap<BusSpeeds, { cityMedian: number | null; byTrack: WeakMap<DirectionTrack, TrackSpeeds> }>();
 
-function trackSpeeds(track: DirectionTrack, speeds: BusSpeeds): TrackSpeeds {
+/**
+ * Las velocidades de un sentido: la medida en la última hora de cada tramo
+ * (null si no se midió) y la de respaldo, la mediana de los medidos del
+ * sentido o, sin ninguno, la de la red.
+ */
+export function trackSpeeds(track: DirectionTrack, speeds: BusSpeeds): TrackSpeeds {
   let entry = speedCache.get(speeds);
   if (!entry) {
     entry = { cityMedian: median([...speeds.segments.values()].map(([kmh]) => kmh)), byTrack: new WeakMap() };

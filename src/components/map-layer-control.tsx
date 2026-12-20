@@ -2,7 +2,7 @@
 // ("?") y las herramientas. Capas es una ventanita no modal junto a la
 // columna (en móvil, un panel abajo): no es una superficie, no toca la ficha
 // abierta y se cierra con Escape, Atrás, "×" o tocando fuera. Las capas, sus
-// grupos y lo que dice cada fila salen de src/lib/map-layers.ts. Las micros
+// grupos y lo que dice cada fila (el nombre y un renglón) salen de src/lib/map-layers.ts. Las micros
 // no están aquí: tienen su propio control sobre el mapa ("Micros en el mapa"),
 // porque se ve una sola fuente a la vez.
 
@@ -26,6 +26,7 @@ import {
   Route as RouteIcon,
   RotateCcw,
   Scan,
+  Store,
   Timer,
   Trees,
   Wind,
@@ -45,7 +46,6 @@ import { INTERURBAN_CORRIDORS } from '@/data/interurban-corridors';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import {
   enabledLayerCount,
-  layerDetail,
   MAP_LAYER_BY_KEY,
   MAP_LAYER_GROUPS,
   MAP_LAYERS,
@@ -70,10 +70,16 @@ const TOOLS: ToolButton[] = [
   { id: 'wallpaper', label: 'Fondo de pantalla', Icon: ImageDown },
 ];
 
-// En móvil la columna solo muestra el planificador; el resto de las
-// herramientas va al menú "Más herramientas" para no tapar el mapa.
-const MOBILE_TOOL: ToolId = 'planner';
-const OVERFLOW_TOOLS = TOOLS.filter((t) => t.id !== MOBILE_TOOL);
+// A la vista, lo de todos los días: el planificador y la tarjeta. Lo de
+// nicho (operadores, calidad de datos, descargas, fondo) va al menú «Más
+// herramientas», también en el computador: seis íconos fijos tapaban el mapa
+// y competían con lo que se usa siempre (plan de unificación, PR 9). En el
+// teléfono la tarjeta también va al menú: un botón más en la columna le
+// quitaba 2,5 rem a la ficha (que deja libre la columna, floating-info-panel).
+const SHOWN_TOOLS: readonly ToolId[] = ['planner', 'card'];
+const PHONE_TOOL: ToolId = 'planner';
+const PINNED_TOOLS = TOOLS.filter((t) => SHOWN_TOOLS.includes(t.id));
+const OVERFLOW_TOOLS = TOOLS.filter((t) => t.id !== PHONE_TOOL);
 
 // Riel: botones de 40 px agrupados en bloques (mapa / herramientas), como el
 // zoom de Leaflet (index.css): una sola superficie por bloque, con líneas
@@ -101,10 +107,7 @@ const SHOWN_GROUPS = MAP_LAYER_GROUPS.map((group) => ({
 
 const ALL_OFF: Partial<MapLayersState> = Object.fromEntries(MAP_LAYERS.map((layer) => [layer.key, false]));
 
-function loadState(
-  layer: MapLayerDef,
-  status: MapLayerControlProps['status'],
-): (LayerLoadStatus & { detail?: string }) | null {
+function loadState(layer: MapLayerDef, status: MapLayerControlProps['status']): LayerLoadStatus | null {
   if (!layer.load) return null;
   if (layer.load === 'airQuality') {
     const air = status.airQuality;
@@ -112,7 +115,6 @@ function loadState(
       loading: air.loading,
       error: air.error,
       ready: !air.loading && !air.error && air.stations > 0,
-      detail: air.stations > 0 ? `${air.stations.toLocaleString('es-CL')} estaciones SINCA` : undefined,
     };
   }
   return status[layer.load];
@@ -129,6 +131,7 @@ const LAYER_ICON: Record<MapLayerDef['key'], ReactNode> = {
   future: <Construction />,
   speeds: <Timer />,
   traffic: <CarFront />,
+  ferias: <Store />,
   airQuality: <Wind />,
   coverage: <Pictogram kind="peaton" />,
   recharge: <Pictogram kind="recarga" />,
@@ -141,31 +144,26 @@ const LAYER_ICON: Record<MapLayerDef['key'], ReactNode> = {
 
 function LayerRow({
   layer,
-  counts,
   layers,
   onLayersChange,
   status,
   onRetry,
-}: { layer: MapLayerDef } & Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+}: { layer: MapLayerDef } & Pick<MapLayerControlProps, 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   const checked = layers[layer.key] === true;
   const load = loadState(layer, status);
   const loading = checked && !!load?.loading;
   const error = checked ? (load?.error ?? null) : null;
-  // Qué muestra y de dónde sale; cargando o con error, solo eso.
-  const detail = error
-    ? 'No se pudo cargar'
-    : loading && layer.loadingText
-      ? layer.loadingText
-      : `${checked && load?.detail ? load.detail : layerDetail(layer, counts)} · ${layer.source}`;
+  // Qué muestra, en un renglón; cargando o con error, solo eso.
+  const detail = error ? 'No se pudo cargar' : loading && layer.loadingText ? layer.loadingText : layer.detail;
   return (
     <div data-layer={layer.key}>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-sm transition-colors hover:bg-accent/50">
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-cuerpo leading-5 transition-colors hover:bg-accent/50">
         <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
           {LAYER_ICON[layer.key]}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium leading-tight">{layer.label}</span>
-          <span className="block text-[11px] leading-snug text-muted-foreground">{detail}</span>
+          <span className="block text-balance font-medium leading-tight">{layer.label}</span>
+          <span className="block text-nota leading-snug text-muted-foreground">{detail}</span>
         </span>
         {/* Estado de la descarga junto al interruptor: cargando, error o lista. */}
         {loading && <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
@@ -178,7 +176,7 @@ function LayerRow({
         <button
           type="button"
           onClick={() => onRetry(layer.load!)}
-          className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-[11px] font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
+          className="mb-2 ml-2 inline-flex min-h-10 items-center gap-1 rounded-md border bg-background px-2 text-nota font-medium text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-ring md:min-h-7"
         >
           <RotateCcw aria-hidden className="size-3" />
           Reintentar
@@ -200,7 +198,7 @@ function LayerRow({
 }
 
 /** Las capas por grupo (map-layers.ts), cada grupo con su título. */
-function LayersPopover(props: Pick<MapLayerControlProps, 'counts' | 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
+function LayersPopover(props: Pick<MapLayerControlProps, 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   return (
     <div className="px-3 pb-2">
       {SHOWN_GROUPS.map((group) => (
@@ -217,18 +215,25 @@ function LayersPopover(props: Pick<MapLayerControlProps, 'counts' | 'layers' | '
   );
 }
 
-/** Menú de herramientas secundarias, solo en móvil. */
+/** Las opciones que se ven (la tarjeta está en el menú solo en el teléfono). */
+function menuItems(menu: HTMLElement | null): HTMLElement[] {
+  return Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []).filter((el) => el.getClientRects().length > 0);
+}
+
+/** Menú de las herramientas de nicho («Más herramientas»), en el teléfono y en el computador. */
 function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerControlProps['activePanel']; onSelect: (tool: ToolId) => void }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const activeInMenu = OVERFLOW_TOOLS.some((t) => t.id === activePanel);
+  // La tarjeta está en el menú solo en el teléfono: encendida, «Más» se enciende solo ahí.
+  const activeInMenu = OVERFLOW_TOOLS.some((t) => t.id === activePanel && !SHOWN_TOOLS.includes(t.id));
+  const cardInMenu = activePanel === 'card';
 
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+    menuItems(menuRef.current)[0]?.focus();
     // En fase de captura: ningún stopPropagation del mapa impide que tocar fuera lo cierre.
     const onPointerDown = (event: PointerEvent) => {
       if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
@@ -256,7 +261,7 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
       setOpen(false);
       return;
     }
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = menuItems(menuRef.current);
     if (items.length === 0) return;
     const current = items.indexOf(document.activeElement as HTMLElement);
     const next =
@@ -277,21 +282,23 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
   return (
     // relative: el menú se abre junto a su botón (hacia arriba, sobre la ficha
     // que pueda haber abajo), no junto al primer botón de la columna.
-    <div ref={wrapperRef} className="relative sm:hidden" onKeyDown={onKeyDown}>
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => setOpen((value) => !value)}
-        aria-label="Más herramientas"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        className={cn(BTN_CLASS, 'rounded-b-lg', (open || activeInMenu) && BTN_ON)}
-      >
-        <Ellipsis />
-      </Button>
+    <div ref={wrapperRef} className="relative" onKeyDown={onKeyDown}>
+      <Tooltip content="Más herramientas" side="left">
+        <Button
+          ref={buttonRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setOpen((value) => !value)}
+          aria-label="Más herramientas"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          className={cn(BTN_CLASS, 'rounded-b-lg', (open || activeInMenu) && BTN_ON, !open && !activeInMenu && cardInMenu && 'max-sm:bg-foreground max-sm:text-background')}
+        >
+          <Ellipsis />
+        </Button>
+      </Tooltip>
       {open && (
         <div
           ref={menuRef}
@@ -315,7 +322,8 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
                   onSelect(t.id);
                 }}
                 className={cn(
-                  'flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-cuerpo leading-5 outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  SHOWN_TOOLS.includes(t.id) && 'sm:hidden',
                   isActive && 'bg-accent font-medium text-accent-foreground',
                 )}
               >
@@ -332,7 +340,6 @@ function ToolsOverflowMenu({ activePanel, onSelect }: { activePanel: MapLayerCon
 }
 
 export function MapLayerControl({
-  counts,
   layers,
   onLayersChange,
   status,
@@ -414,9 +421,11 @@ export function MapLayerControl({
 
   return (
     <>
+      {/* Con «Más herramientas» abierto la columna sube sobre las fichas (z-30): en el
+          computador el menú se abre sobre la ficha o el panel de al lado. */}
       <div
         data-map-rail
-        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-2 md:right-3 md:top-3 md:gap-3"
+        className="pointer-events-none absolute right-2 top-2 z-20 flex flex-col items-end gap-2 has-[[role=menu]]:z-[37] md:right-3 md:top-3 md:gap-3"
       >
         <div className={GROUP_CLASS}>
           <Tooltip content="Centrar Gran Concepción" side="left">
@@ -443,20 +452,20 @@ export function MapLayerControl({
               <Layers2 />
               {enabledCount > 0 && (
                 // Aro del color de fondo: se separa del botón también cuando éste va invertido.
-                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-medium leading-none tabular-nums text-background ring-2 ring-background">
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-foreground px-1 text-nota font-medium leading-none tabular-nums text-background ring-2 ring-background">
                   {enabledCount}
                 </span>
               )}
             </Button>
           </Tooltip>
 
-          <Tooltip content="Cómo usar el mapa" side="left">
+          <Tooltip content="Cómo empezar" side="left">
             <Button
               type="button"
               variant="ghost"
               size="icon"
               onClick={welcome.show}
-              aria-label="Cómo usar el mapa"
+              aria-label="Cómo empezar"
               className={cn(BTN_CLASS, 'rounded-b-lg')}
             >
               <CircleHelp />
@@ -465,7 +474,7 @@ export function MapLayerControl({
         </div>
 
         <div className={GROUP_CLASS}>
-          {TOOLS.map((t, i) => {
+          {PINNED_TOOLS.map((t, i) => {
             const isActive = activePanel === t.id;
             return (
               <Tooltip key={t.id} content={t.label} side="left">
@@ -476,13 +485,7 @@ export function MapLayerControl({
                   onClick={() => onToggleTool(t.id)}
                   aria-label={t.label}
                   aria-pressed={isActive}
-                  className={cn(
-                    BTN_CLASS,
-                    i === 0 && 'rounded-t-lg',
-                    i === TOOLS.length - 1 && 'sm:rounded-b-lg',
-                    t.id !== MOBILE_TOOL && 'hidden sm:inline-flex',
-                    isActive && BTN_ON,
-                  )}
+                  className={cn(BTN_CLASS, i === 0 && 'rounded-t-lg', t.id !== PHONE_TOOL && 'hidden sm:inline-flex', isActive && BTN_ON)}
                 >
                   <t.Icon />
                 </Button>
@@ -523,11 +526,11 @@ export function MapLayerControl({
               este panel no se arrastra (las fichas sí). */}
           <div className="flex items-start justify-between gap-3 border-b px-5 pb-3 pt-4 sm:py-4">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
+              <div className="mb-1 flex items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
                 <Layers2 aria-hidden />
                 Mapa
               </div>
-              <h2 className="text-lg font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
+              <h2 className="text-titulo font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
             </div>
             {enabledCount > 1 && (
               <Button
@@ -539,7 +542,7 @@ export function MapLayerControl({
                   popoverRef.current?.focus({ preventScroll: true });
                   onLayersChange(ALL_OFF);
                 }}
-                className="-mt-1 h-10 shrink-0 px-2 text-[12px] text-muted-foreground hover:text-foreground md:h-8"
+                className="-mt-1 h-10 shrink-0 px-2 text-detalle text-muted-foreground hover:text-foreground md:h-8"
               >
                 Apagar todas
               </Button>
@@ -557,7 +560,6 @@ export function MapLayerControl({
           </div>
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
             <LayersPopover
-              counts={counts}
               layers={layers}
               onLayersChange={onLayersChange}
               status={status}

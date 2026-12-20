@@ -1,5 +1,5 @@
 // Flotas reales de las líneas donde la DTPR publica la cifra. Sirven para no
-// dibujar en el modo Horario más micros que buses (el programa a intervalo fijo
+// estimar en el mapa más micros que buses (el programa a intervalo fijo
 // del GTFS pide muchas más) y para cotejar el GTFS en la calidad de datos.
 //
 // - Solo entran cifras oficiales de la DTPR, leídas en el documento citado. La
@@ -19,6 +19,8 @@ export interface KnownFleet {
   id: string;
   /** Cómo se nombra en un texto: "la 401, 401Y, 411 y 421 (Tomé)". */
   label: string;
+  /** Lo que las insignias de sus recorridos no dicen: el nombre de la línea ("Vía Futuro"), o el lugar ("Tomé"). */
+  name?: string;
   /** Recorridos del GTFS que comparten la flota (código en comentario). */
   routeIds: readonly string[];
   buses: number;
@@ -50,6 +52,7 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
   {
     id: 'tome',
     label: 'la 401, 401Y, 411 y 421 (Tomé)',
+    name: 'Tomé',
     routeIds: [
       'gtfs-route-540', // 401
       'gtfs-route-544', // 401Y
@@ -63,6 +66,7 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
   {
     id: 'un11',
     label: 'la línea 11 (Vía Futuro)',
+    name: 'Vía Futuro',
     routeIds: [
       'gtfs-route-871', // 11C
       'gtfs-route-873', // 11EQ
@@ -79,6 +83,7 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
   {
     id: 'un63',
     label: 'la línea 63 (Rengo Lientur)',
+    name: 'Rengo Lientur',
     routeIds: [
       'gtfs-route-856', // 63FH
       'gtfs-route-857', // 63IG
@@ -94,14 +99,12 @@ export const KNOWN_FLEETS: readonly KnownFleet[] = [
   {
     id: 'un80',
     label: 'la línea 80 (Las Galaxias)',
+    name: 'Las Galaxias',
     routeIds: [
-      'gtfs-route-820', // 80H
-      'gtfs-route-817', // 80J
+      'gtfs-route-817', // 80JQ
       'gtfs-route-943', // 80J-Y
-      'gtfs-route-819', // 80K
-      'gtfs-route-821', // 80L
-      'gtfs-route-818', // 80Q
-      'gtfs-route-822', // 80Z
+      'gtfs-route-819', // 80KH
+      'gtfs-route-821', // 80LZ
     ],
     // Flota mínima del programa normal, sin reserva, para 80JQ, 80KH, 80LZ, 80J-Y
     // y la 80BV, que no está en el GTFS. La 80TC (tampoco en el GTFS) suma 9:

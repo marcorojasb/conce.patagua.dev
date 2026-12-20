@@ -57,6 +57,27 @@ export function chileDate(date: Date): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** La fecha de Chile `isoDate` corrida `days` días ("2026-12-09", 1 → "2026-12-10"). */
+export function shiftIsoDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * El instante en que en Chile es `isoDate` a los `minutes` del día (hora de
+ * pared, con el cambio de hora). En la hora que se salta al adelantar el
+ * reloj, la siguiente que existe.
+ */
+export function chileWallTime(isoDate: string, minutes: number): Date {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const wall = Date.UTC(year, month - 1, day, 0, Math.round(minutes));
+  for (const offsetHours of [3, 4]) {
+    const date = new Date(wall + offsetHours * 3_600_000);
+    if (chileDate(date) === isoDate && Math.round(chileClock(date).minutes) === Math.round(minutes)) return date;
+  }
+  return new Date(wall + 3 * 3_600_000);
+}
+
 /**
  * Feriados legales de Chile hasta julio de 2027 (Ley 2.977 y sus
  * modificaciones; Viernes y Sábado Santo según la Pascua; la Ley 19.668 corre
@@ -103,11 +124,24 @@ export function holidayWeekdaysAround(date: Date): number[] {
   return out;
 }
 
-/** Meses abreviados de las fechas cortas ("1 dic", "14-oct-2026"), sin punto como en el wiki. */
+/** Meses abreviados de las fechas cortas («1 dic», «14 oct 2026»), sin punto como en el wiki. */
 export const MONTH_ABBREVIATIONS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** "2026-12-01" → "1-12-2026", como se escriben las fechas de un cronograma en el visor. */
+/**
+ * La única forma de escribir una fecha en el visor (hoja de estilo de textos
+ * del manual): "2026-12-01" → «1 dic 2026», "2025-04" → «abr 2025». Antes
+ * convivían «1-12-2026», «01-12-2026», «1-dic-2026» y «1 dic 2026». El wiki
+ * cita sus fuentes con la suya («1-dic-2026»).
+ */
 export function formatIsoDate(iso: string): string {
   const [y, m, d] = iso.split('-');
-  return `${Number(d)}-${m}-${y}`;
+  const month = MONTH_ABBREVIATIONS[Number(m) - 1] ?? m;
+  return d ? `${Number(d)} ${month} ${y}` : `${month} ${y}`;
 }
+
+/**
+ * Una fecha del visor dentro de un texto («23 feb 2025»), en un grupo para
+ * `split`: la ficha la envuelve en un span sin cortes de línea, y el informe de
+ * datos saca de una fuente la fecha en que se leyó.
+ */
+export const VISOR_DATE_IN_TEXT = new RegExp(`(\\d{1,2} (?:${MONTH_ABBREVIATIONS.join('|')}) \\d{4})`);

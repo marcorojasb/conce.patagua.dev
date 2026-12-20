@@ -12,6 +12,9 @@
 // salen más altos que en un equipo con GPU. Sirve para comparar ramas en la
 // misma máquina y para el tope de `--assert` (ver THRESHOLDS), no como medida
 // de lo que ve un usuario.
+// Por lo mismo, las capas de área (cobertura, áreas verdes) se miden aquí en
+// su respaldo de imagen y canvas: con WebGL por software el visor no las
+// dibuja dentro del mapa base (src/components/map/basemap-layer.tsx).
 //
 // Nunca consulta la fuente en vivo: preview arranca sin TRANSAPP_PHONE_ID en el
 // entorno, /api/** se responde con datos de ejemplo (micros GPS sintéticas sobre
@@ -45,35 +48,35 @@ const VIEWPORT = { width: 1440, height: 900 };
 const SELECTORS = {
   // Ojo de cada línea de la barra (las 36 lo tienen; parten cerradas, sin filas a la vista).
   familyToggle: 'section[aria-label="Micros urbanas"] button[aria-label^="Ver toda la línea"]',
-  // Interruptor "Micros en el mapa: Horario | GPS en vivo".
-  gpsMode: { role: 'radio' as const, name: 'GPS en vivo' },
   map: '.leaflet-container',
   vehicleCanvas: 'canvas.vehicle-canvas',
 };
 
 // Capas temáticas del escenario "layers" (todas menos la calidad del aire,
 // que consulta SINCA fuera de /api).
-const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1';
+const ALL_LAYERS_QUERY = '?paraderos=1&cobertura=1&ciclovias=1&verdes=1&educacion=1&terminales=1&pois=1&corredores=1&futuros=1&ferias=1';
 
-type ScenarioId = 'default' | 'f20' | 'all' | 'gps-f20' | 'layers' | 'speeds';
-const SCENARIOS: Record<ScenarioId, { lines: number; gps: boolean; label: string; query?: string }> = {
-  default: { lines: 0, gps: false, label: 'vista inicial (sin líneas)' },
+// El mapa dibuja las micros con GPS y estima solo los sentidos sin GPS (y los
+// servicios que no lo traen: Biotrén, 302, 304). Con /api/route-vehicles de
+// ejemplo cada sentido trae GPS; en "sin-gps" la fuente falla y todo se estima
+// (el peor caso de la simulación).
+type ScenarioId = 'default' | 'f20' | 'all' | 'sin-gps' | 'layers' | 'speeds';
+const SCENARIOS: Record<ScenarioId, { lines: number; gpsDown?: boolean; label: string; query?: string }> = {
+  default: { lines: 0, label: 'vista inicial (sin líneas)' },
   // Las 20 primeras líneas por número (02…42). Desde que la barra agrupa por
   // línea (2026-11) son otros recorridos que antes: no comparar f20 con
   // mediciones anteriores.
-  f20: { lines: 20, gps: false, label: '20 líneas de micros encendidas' },
+  f20: { lines: 20, label: '20 líneas de micros encendidas (GPS de ejemplo)' },
   // Hay 36 líneas, todas con ojo de grupo: "all" es toda la red visible.
-  all: { lines: Infinity, gps: false, label: 'toda la red visible' },
-  'gps-f20': { lines: 20, gps: true, label: '20 líneas, modo GPS en vivo (fixtures)' },
+  all: { lines: Infinity, label: 'toda la red visible (GPS de ejemplo)' },
+  'sin-gps': { lines: Infinity, gpsDown: true, label: 'toda la red con la fuente del GPS caída: todo estimado' },
   layers: {
     lines: Infinity,
-    gps: false,
-    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores y tramos futuros',
+    label: 'toda la red + paraderos, cobertura, ciclovías, áreas verdes, educación, terminales, lugares, corredores, tramos futuros y ferias libres',
     query: ALL_LAYERS_QUERY,
   },
   speeds: {
     lines: Infinity,
-    gps: false,
     label: 'toda la red + velocidad de las micros (un tramo por par de paraderos de cada sentido)',
     query: '?velocidad=1',
   },
@@ -151,10 +154,11 @@ const THRESHOLDS: Record<string, Threshold> = {
   // La vista inicial no puede empeorar respecto de antes del canvas: reposo 0, arrastre ≤ 30 ms, zoom ≤ 29 ms.
   'default@1': { ...F20_1X, idleBlockedMs: 0, dragBlockedMs: 30, zoomBlockedMs: 29 },
   'f20@1': F20_1X,
-  'gps-f20@1': F20_1X,
   'all@1': ALL_1X,
   'f20@4': { idleBlockedMs: 500, idleJankPct: 5, hoverMaxEventMs: 150, dragBlockedMs: 400, dragWorstFrameMs: 600, dragMaxEventMs: 400, zoomBlockedMs: 800, zoomWorstFrameMs: 700, toggleMaxEventMs: 400, maxDomNodes: 4000, maxLayers: 120, maxHeapMB: 35, maxMarkers: 150 },
   'all@4': ALL_4X,
+  'sin-gps@1': ALL_1X,
+  'sin-gps@4': ALL_4X,
   // Toda la red con las capas temáticas: los topes de toda la red, salvo dos
   // cosas medidas: cada marcador DOM (terminales 26, lugares 79, corredores 2)
   // es su propia capa de composición, y a 4x cada zoom redibuja además
@@ -406,6 +410,9 @@ async function runScenario(
       const url = r.request().url();
       const { pathname } = new URL(url);
       if (pathname === '/api/route-vehicles') {
+        if (SCENARIOS[scenario].gpsDown) {
+          return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"upstream"}' });
+        }
         return r.fulfill({ status: 200, contentType: 'application/json', body: gpsFixture(url) });
       }
       if (pathname === '/api/stop-arrivals') {
@@ -417,10 +424,28 @@ async function runScenario(
         return r.fulfill({ status: 200, contentType: 'application/json', body });
       }
       if (pathname === '/api/detours') {
-        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"detours":[]}' });
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"sections":[],"detours":[]}' });
       }
       if (pathname === '/api/fleet') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"days":14,"lines":[],"routes":{}}' });
+      }
+      if (pathname === '/api/travel-times') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"dayType":0,"bands":[[0,24]],"directions":{}}' });
+      }
+      if (pathname === '/api/frequency') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","generatedAt":null,"dayType":0,"window":28,"days":0,"source":"service","directions":{}}' });
+      }
+      if (pathname === '/api/gps-alerts') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"answered":0,"lines":[]}' });
+      }
+      if (pathname === '/api/anomalies') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"outage":false,"tacos":[],"lines":[]}' });
+      }
+      if (pathname === '/api/bypassed-stops') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
+      }
+      if (pathname === '/api/app-error') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"bands":[],"hours":[],"bias":[],"typical":[],"p90":[],"n":[],"lines":[],"stops":{}}' });
       }
       unexpectedApi.push(pathname);
       return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
@@ -436,7 +461,7 @@ async function runScenario(
     await page.waitForTimeout(throttle > 1 ? 6000 : 3000);
     const settle = throttle > 1 ? 1500 : 700;
 
-    const { lines, gps } = SCENARIOS[scenario];
+    const { lines } = SCENARIOS[scenario];
     const toggles: WindowResult[] = [];
     const buttons = page.locator(SELECTORS.familyToggle);
     const n = await buttons.count();
@@ -449,10 +474,6 @@ async function runScenario(
           await page.waitForTimeout(settle);
         }),
       );
-    }
-    if (gps) {
-      await page.getByRole(SELECTORS.gpsMode.role, { name: SELECTORS.gpsMode.name }).click();
-      await page.waitForTimeout(settle * 2);
     }
     await page.waitForTimeout(settle * 2);
 
@@ -561,12 +582,15 @@ function check(result: ScenarioResult): string[] {
   over('heap MB', result.counts.heapMB, limit.maxHeapMB);
   over('marcadores DOM', result.counts.markers, limit.maxMarkers);
   const v = result.counts.vehicles;
-  const gps = SCENARIOS[result.scenario].gps;
+  const { lines, gpsDown } = SCENARIOS[result.scenario];
   if (!v) {
     failures.push(`${result.scenario}@${result.throttle}x: no está ${SELECTORS.vehicleCanvas}`);
-  } else if (gps ? v.mode !== 'gps' || v.estimated > 0 : v.mode !== 'schedule' || v.gps > 0) {
-    // Estimadas y GPS nunca se mezclan: cada modo dibuja solo su fuente.
-    failures.push(`${result.scenario}@${result.throttle}x: micros mezcladas o modo inesperado ${JSON.stringify(v)}`);
+  } else if (v.mode !== 'on') {
+    failures.push(`${result.scenario}@${result.throttle}x: micros apagadas ${JSON.stringify(v)}`);
+  } else if (lines > 0 && (gpsDown ? v.gps > 0 || v.estimated === 0 : v.gps === 0)) {
+    // Con GPS de ejemplo cada sentido trae micros con GPS (y solo se estima lo
+    // que no lo trae); con la fuente caída todo es estimado.
+    failures.push(`${result.scenario}@${result.throttle}x: micros de otra fuente ${JSON.stringify(v)}`);
   }
   return failures;
 }

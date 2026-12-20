@@ -19,14 +19,19 @@ const SEE_ALSO: Array<[string, string[]]> = [
   ['concepcion-tome', ['biotren-extensiones-proyectos']],
   ['concepcion-coronel-lota', ['biotren', 'biotren-extensiones-proyectos']],
   ['micros-urbanas-gran-concepcion', ['gtfs-gran-concepcion', 'taxis-colectivos-gran-concepcion']],
+  ['ferias-libres', ['micros-urbanas-gran-concepcion', 'como-calcula-el-planificador', 'openstreetmap-fuente-visor', 'seremitt-dtpr-biobio']],
+  ['recorrido-80tc-las-galaxias', ['micros-alto-estandar', 'micros-urbanas-gran-concepcion', 'buspay']],
   ['micros-alto-estandar', ['micros-urbanas-gran-concepcion', 'buspay', 'perimetro-exclusion-gran-concepcion-2024', 'concepcion-coronel-lota']],
   ['biotren', ['biotren-extensiones-proyectos', 'openstreetmap-fuente-visor']],
   ['plano-red-gran-concepcion', ['biotren', 'micros-urbanas-gran-concepcion', 'recorridos-interurbanos']],
   ['gtfs-gran-concepcion', ['openstreetmap-fuente-visor']],
-  ['sistema-grafico', ['sistema-grafico-interfaz', 'sistema-grafico-piezas']],
+  ['sistema-grafico', ['sistema-grafico-interfaz', 'sistema-grafico-piezas', 'sistema-grafico-ir']],
+  ['sistema-grafico-ir', ['sistema-grafico-interfaz', 'como-calcula-el-planificador']],
   ['sistema-grafico-piezas', ['editor-de-avisos']],
   ['sobre-este-wiki', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor']],
   ['privacidad', ['sobre-este-wiki', 'openstreetmap-fuente-visor', 'buspay']],
+  ['contacto', ['privacidad', 'sobre-este-wiki', 'openstreetmap-fuente-visor', 'sistema-grafico']],
+  ['como-calcula-el-planificador', ['gtfs-gran-concepcion', 'openstreetmap-fuente-visor', 'biotren', 'buspay', 'privacidad']],
 ];
 
 /** Todos los slugs que nombra la tabla, para la prueba. */

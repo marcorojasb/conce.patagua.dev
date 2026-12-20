@@ -40,7 +40,19 @@ export function DiagramCard({ view, caption = true }: { view: PosterId; caption?
 
 /** «PDF · PNG · SVG» de un afiche en un tema. */
 export function DiagramDownloads({ view, theme, className = LINK }: { view: PosterId; theme: PosterTheme; className?: string }) {
-  const files = diagramFiles(view, theme);
+  return <PosterDownloads files={diagramFiles(view, theme)} theme={theme} className={className} />;
+}
+
+/** «PDF · PNG · SVG» de los archivos de un afiche (también el plano sobre la ciudad). */
+export function PosterDownloads({
+  files,
+  theme,
+  className = LINK,
+}: {
+  files: { svg: string; png: string; pdf: string };
+  theme: PosterTheme;
+  className?: string;
+}) {
   // En oscuro, el lector de pantalla oye «PDF, versión oscura».
   const name = (format: string) => (theme === 'dark' ? `${format}, versión oscura` : undefined);
   return (

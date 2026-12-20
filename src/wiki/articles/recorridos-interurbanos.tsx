@@ -25,8 +25,8 @@ export default function RecorridosInterurbanos() {
             caminos y una ficha con dónde se toman, operadores, tiempo y tarifa.
           </>,
           <>
-            Las llegadas en vivo no siguen la 302 ni la 304. El modo Horario de
-            «Micros en el mapa» es una estimación, nunca GPS.
+            Las llegadas en vivo y el GPS no siguen la 302 ni la 304: en el mapa
+            sus micros van siempre estimadas, nunca son GPS.
           </>,
           <>
             La autoridad es la{' '}

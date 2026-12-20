@@ -25,7 +25,6 @@ function route(id: string, code: string, variants: string[] = []): Route {
     operator: '',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     directions: directions.length > 0 ? directions : undefined,

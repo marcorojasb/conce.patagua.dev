@@ -1,14 +1,15 @@
-// Fuente "GPS en vivo" del mapa: solo micros con posición GPS real, con la
-// forma común MapVehicle. Nunca lleva estimadas: si una línea no transmite,
-// no tiene micros aquí (el control "Micros en el mapa" lo dice aparte).
+// Micros con GPS del mapa: solo micros con posición GPS real, con la forma
+// común MapVehicle. Nunca lleva estimadas: las de los sentidos sin GPS las
+// suma map-vehicle-feed.ts desde la simulación.
 //
 // Se arma con dos orígenes de la misma fuente de Transapp:
 // - /api/route-vehicles: las micros de las líneas en el mapa (use-route-vehicles);
 // - las llegadas del paradero abierto que traen GPS y posición, que pueden ser
-//   de líneas que no están en el mapa.
+//   de líneas que no están en el mapa, con las que la lista no trae y el GPS
+//   de su línea ve venir (stop-gps.ts).
 // La misma patente en los dos queda una vez, con la posición más reciente.
 //
-// useGpsMode publica aquí y el canvas de micros se suscribe sin pasar por React.
+// useGpsMode publica aquí y map-vehicle-feed.ts se suscribe sin pasar por React.
 
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { directionCode } from '@/lib/route-labels';
@@ -45,7 +46,7 @@ export interface StopGpsArrivals {
 }
 
 /**
- * Las micros del paradero abierto que dibuja el modo GPS: las con GPS y
+ * Las micros del paradero abierto que dibuja el mapa: las con GPS y
  * posición de una consulta de hasta GPS_MAX_AGE_MS (la ficha las sigue
  * listando hasta 10 min, pero el mapa ya no). Una sola regla para el mapa y
  * para lo que la ficha dice del mapa.
@@ -97,6 +98,8 @@ function toMapVehicle(
     universalAccess: boolean;
     /** Bus eléctrico según la fuente. */
     electric: boolean;
+    /** La lista del paradero no la trae: la ve solo el GPS de su línea (stop-gps.ts). */
+    unlisted?: boolean;
   },
   speeds: BusSpeeds | null = null,
 ): MapVehicle {
@@ -125,6 +128,7 @@ function toMapVehicle(
       plate: v.plate,
       departure: v.departure,
       aheadM: ahead?.aheadM,
+      unlisted: v.unlisted,
     }),
   };
 }
@@ -198,22 +202,29 @@ export function buildGpsMapVehicles(input: GpsMapInput): MapVehicle[] {
   }
 
   for (const { match, arrival, id, departure } of fromStop) {
-    // Una que la fuente ya no anuncia en el paradero trae la posición de la
-    // última vez que lo hizo: si su línea la reporta, vale ese reporte.
-    const unannounced = stop != null && arrival.seenAt < stop.fetchedAt;
+    const { gps } = arrival;
+    // Una que la fuente ya no anuncia en el paradero y el GPS no ve trae la
+    // posición de la última vez que la anunció: si su línea la reporta, vale ese reporte.
+    const unannounced = !gps && stop != null && arrival.seenAt < stop.fetchedAt;
     if (unannounced && arrival.plate && indexByPlate.has(arrival.plate)) continue;
-    const ageMs = stop ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt) : 0;
+    // Una que el GPS de su línea ve venir trae la hora y el rumbo de su reporte.
+    const ageMs = gps
+      ? Math.max(0, now - gps.positionAt)
+      : stop
+        ? stop.ageMs + Math.max(0, stop.fetchedAt - arrival.seenAt)
+        : 0;
     if (ageMs > GPS_MAX_AGE_MS) continue;
     const vehicle = toMapVehicle(match.route, match.direction.directionId, {
       id,
       lat: arrival.position.lat,
       lng: arrival.position.lng,
-      bearing: null,
+      bearing: gps?.bearing ?? null,
       plate: arrival.plate,
       ageMs,
       departure,
       universalAccess: arrival.universalAccess,
       electric: arrival.electric,
+      unlisted: arrival.unlisted === true,
     }, speeds);
     add(vehicle, arrival.plate, ageMs);
   }
@@ -224,7 +235,7 @@ const EMPTY: readonly MapVehicle[] = [];
 let current: readonly MapVehicle[] = EMPTY;
 const listeners = new Set<(vehicles: readonly MapVehicle[]) => void>();
 
-/** Lo publica useGpsMode; [] con el modo apagado. */
+/** Lo publica useGpsMode; [] con las micros ocultas. */
 export function publishGpsVehicles(vehicles: readonly MapVehicle[]): void {
   const next = vehicles.length === 0 ? EMPTY : vehicles;
   if (next === current) return;
@@ -233,7 +244,6 @@ export function publishGpsVehicles(vehicles: readonly MapVehicle[]): void {
 }
 
 export const gpsVehicleFeed: VehicleFeed = {
-  kind: 'gps',
   subscribe(listener) {
     listeners.add(listener);
     listener(current);

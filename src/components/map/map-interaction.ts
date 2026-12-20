@@ -59,7 +59,7 @@ export function vehicleTooltipContent(vehicle: MapVehicle): MapTooltipContent {
     mark: { kind: 'route', code: vehicle.code, color: vehicle.color },
     primary: destination ?? '',
     to: destination != null,
-    // Una estimación de Horario nunca lleva atributos del bus (no los sabe).
+    // Una micro estimada nunca lleva atributos del bus (no los sabe).
     universalAccess: gps && vehicle.universalAccess === true,
     electric: gps && vehicle.electric === true,
     middle: { text: status, tone: gps ? (vehicle.stale ? 'stale' : 'live') : 'estimate', ...(note ? { note } : {}) },

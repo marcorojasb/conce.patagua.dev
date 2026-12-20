@@ -32,12 +32,72 @@ export function routeShortName(route: Pick<Route, 'code' | 'name' | 'directions'
     .map((d) => d.destination)
     .filter((d): d is string => !!d);
   if (destinations.length === 2 && destinations[0] !== destinations[1]) {
-    return `${destinations[0]} ↔ ${destinations[1]}`;
+    return placePair(destinations[0], destinations[1]);
   }
   if (destinations.length >= 1) return `Hacia ${destinations[0]}`;
   const code = route.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const stripped = route.name.replace(new RegExp(`^(Biotrén\\s+)?${code}\\s*[:·]\\s*`), '');
   return stripped || route.name;
+}
+
+/**
+ * El destino de un recorrido de un solo sentido («Mirador del Pacífico»):
+ * junto a su insignia se escribe «a Mirador del Pacífico», como cualquier
+ * sentido, y no «Hacia …» (hoja de estilo de textos del manual). null si
+ * tiene dos sentidos con destino distinto o ninguno.
+ */
+export function routeOneWayDestination(route: Pick<Route, 'directions'>): string | null {
+  const destinations = directionsInOrder(route)
+    .map((d) => d.destination)
+    .filter((d): d is string => !!d);
+  if (destinations.length === 2 && destinations[0] !== destinations[1]) return null;
+  return destinations[0] ?? null;
+}
+
+/**
+ * El texto de un recorrido junto a su insignia, en una fila: «a Mirador del
+ * Pacífico» si va en un solo sentido (`destination`, la fila pone la «a») y
+ * «Palomares ↔ Hualqui» si va y vuelve (`name`). Como título de su ficha, solo,
+ * sigue siendo routeShortName («Hacia Mirador del Pacífico»).
+ */
+export function routeRowText(route: Pick<Route, 'code' | 'name' | 'directions'>): { destination?: string; name?: string } {
+  const one = routeOneWayDestination(route);
+  return one ? { destination: one } : { name: routeShortName(route) };
+}
+
+/** Dos lugares que un recorrido o una línea une, de punta a punta: «Concepción ↔ Tomé». Nunca «–» ni «/». */
+export function placePair(from: string, to: string): string {
+  return `${from} ↔ ${to}`;
+}
+
+/** Lo que trae `operator` cuando ninguna fuente dice quién opera el recorrido (routes.ts). */
+export const UNKNOWN_OPERATOR = 'Operador sin confirmar';
+
+/** Palabras de empresa que no distinguen nada: «Transportes Santa Juana» bajo la insignia «Santa Juana». */
+const COMPANY_WORDS = /^(?:empresa\s+de\s+)?(?:transportes?|buses|expresos?|sociedad|l[ií]nea)\s+/i;
+
+/**
+ * La empresa, solo si dice algo que el nombre de la línea (la insignia) no
+ * dice: sin «Biotrén» en «EFE Sur · Biotrén» y nada cuando es ese nombre con
+ * «Transportes» o «Buses» delante («Transportes Santa Juana» bajo «201 Santa
+ * Juana»). Un operador que no se sabe no se dice: «Operador sin confirmar»
+ * bajo la 302 no le sirve a quien viaja.
+ */
+export function operatorNote(operator: string | undefined | null, lineName: string | undefined): string | null {
+  const text = operator?.trim();
+  if (!text || text === UNKNOWN_OPERATOR) return null;
+  if (!lineName) return text;
+  const rest = text
+    .split(/\s+·\s+/)
+    .filter((part) => fold(part) !== fold(lineName))
+    .join(' · ');
+  if (!rest || fold(rest.replace(COMPANY_WORDS, '')) === fold(lineName)) return null;
+  return rest;
+}
+
+/** operatorNote de un recorrido, contra el nombre de su insignia. */
+export function routeOperatorNote(route: Pick<Route, 'code' | 'type' | 'operator' | 'network'>): string | null {
+  return operatorNote(route.operator, routeLineName(route));
 }
 
 /**
@@ -243,7 +303,7 @@ export function routeLineName(route: Pick<Route, 'code' | 'type' | 'operator' | 
   const name =
     line && !line.operatorPerRoute
       ? line.name
-      : route.operator && route.operator !== 'Operador sin confirmar'
+      : route.operator && route.operator !== UNKNOWN_OPERATOR
         ? route.operator
         : undefined;
   return name && (BADGE_NAMES[name] ?? name);
@@ -279,6 +339,12 @@ export function directionCode(
   if (directionId == null) return routePillCode(route);
   const direction = route.directions?.find((d) => d.directionId === directionId);
   return direction?.variant ?? route.code;
+}
+
+/** «24F a Candelaria»: un sentido como se nombra en una nota de la ficha, o su código si no tiene destino. */
+export function directionName(route: Pick<Route, 'code' | 'directions'>, directionId: DirectionId): string {
+  const direction = route.directions?.find((d) => d.directionId === directionId);
+  return direction?.destination ? `${directionCode(route, directionId)} a ${direction.destination}` : directionCode(route, directionId);
 }
 
 // ── Grupos de la lista: líneas urbanas y corredores interurbanos ───────────
@@ -383,7 +449,7 @@ export function routeLiveryName(route: Pick<Route, 'code' | 'type' | 'operator' 
   }
   const line = curatedLine(lineFamily(route.code));
   if (line && !line.operatorPerRoute) return LIVERY_LINES[line.number];
-  const operator = route.operator && route.operator !== 'Operador sin confirmar' ? route.operator : undefined;
+  const operator = route.operator && route.operator !== UNKNOWN_OPERATOR ? route.operator : undefined;
   return operator ? liveryOf(operator) : undefined;
 }
 
@@ -397,16 +463,17 @@ const SHORT_COMMUNE: Readonly<Record<string, string>> = { 'San Pedro de la Paz':
 
 /**
  * Segunda línea del encabezado. Línea: de qué comuna a qué comuna llega
- * ("Chiguayante – Talcahuano", "San Pedro – Concepción"; la lista completa,
+ * ("Chiguayante ↔ Talcahuano", "San Pedro ↔ Concepción"; la lista completa,
  * con Concepción al medio y los nombres enteros, va en el title). Corredor:
- * su operador.
+ * su operador, o nada si no se sabe.
  */
 export function groupDetail(group: Pick<RouteGroup<GroupableRoute>, 'kind' | 'communes' | 'operator'>): string {
-  if (group.kind === 'corridor') return group.operator ?? 'Operador sin confirmar';
+  if (group.kind === 'corridor') return group.operator ?? '';
   const { communes } = group;
+  // De punta a punta, como un recorrido (placePair): «Chiguayante ↔ Talcahuano».
   return (communes.length > 2 ? [communes[0], communes[communes.length - 1]] : communes)
     .map((commune) => SHORT_COMMUNE[commune] ?? commune)
-    .join(' – ');
+    .join(' ↔ ');
 }
 
 /**
@@ -415,7 +482,7 @@ export function groupDetail(group: Pick<RouteGroup<GroupableRoute>, 'kind' | 'co
  * su letrero), "Tomé · Transportes Tomé".
  */
 export function routeGroupContext<R extends GroupableRoute>(group: RouteGroup<R>, route: R): string {
-  if (group.kind === 'corridor') return `${group.name} · ${groupDetail(group)}`;
+  if (group.kind === 'corridor') return [group.name, groupDetail(group)].filter(Boolean).join(' · ');
   const name = group.operators.length > 1 ? route.operator : group.name;
   return `${group.number} · ${name}`;
 }

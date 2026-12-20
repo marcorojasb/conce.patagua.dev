@@ -1,10 +1,12 @@
-import { Clock, Crosshair, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
+import { Clock, EyeOff, Flag, Plus, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LineShareCard } from '@/brand/share-card';
 import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
+import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -16,14 +18,24 @@ import { pathKilometers, routeDirections } from '@/components/route-detail/sched
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
+import { RouteGpsAlertNote } from '@/components/route-detail/gps-alert-note';
+import { RouteAnomalyNote } from '@/components/anomaly-notice';
 import { RouteDetourNotice } from '@/components/service-notice';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { Pictogram } from '@/components/brand/pictogram';
-import { ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import {
+  fold,
+  ROUTE_MODE_LABEL,
+  routeLineName,
+  routeLiveryName,
+  routeMode,
+  routeOperatorNote,
+  routePillCode,
+  routeShortName,
+} from '@/lib/route-labels';
+import { routeReportMailto } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
-
-const REPORT_URL = 'https://github.com/marcorojasb/conce.patagua.dev/issues';
 
 // El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
 const ShareCardDialog = lazy(() => import('@/components/share-card-dialog'));
@@ -86,9 +98,14 @@ export function RouteDetailSheet({
   };
 
   const mode = routeMode(route);
-  // La empresa ya va en la insignia cuando es el nombre de la línea (urbanas).
-  const operator = route.operator !== routeLineName(route) ? route.operator : null;
+  // La empresa, si la insignia no la dice ya: nada bajo «201 Santa Juana» si
+  // es «Transportes Santa Juana», «EFE Sur» y no «EFE Sur · Biotrén».
+  const operator = routeOperatorNote(route);
+  // El medio, si la insignia no lo dice ya («L1 Biotrén»).
+  const lineName = routeLineName(route);
+  const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
+  const symbols = useRouteSymbols(route);
 
   return (
     <FloatingInfoPanel
@@ -113,11 +130,16 @@ export function RouteDetailSheet({
         // (color, «Biotrén», la red del interurbano) y el lector de pantalla lo lee.
         <div className="flex h-[30px] flex-wrap items-center gap-x-1.5 gap-y-4 overflow-hidden">
           <RouteBadge code={routePillCode(route)} color={route.color} livery={routeLiveryName(route)} />
+          {/* Como en las filas: los símbolos al lado de la insignia (eléctrica sobre acceso universal), si el recorrido los
+              lleva; antes que el medio, que se oculta si no cabe. Los dos apilados miden 30 px, como la línea. */}
+          {routeSymbolsNode(symbols)}
           {/* El medio con su pictograma, juntos; la red de un interurbano ya va en la insignia («201 / Santa Juana»). */}
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <Pictogram kind={mode} />
-            {ROUTE_MODE_LABEL[mode]}
-          </span>
+          {modeLabel && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Pictogram kind={mode} />
+              {modeLabel}
+            </span>
+          )}
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
@@ -148,7 +170,9 @@ export function RouteDetailSheet({
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
-            <RouteDetourNotice route={route} className="mb-4" />
+            <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
+            <RouteGpsAlertNote route={route} className="mb-4" />
+            <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <InfoTab
               route={route}
               directions={directions}
@@ -164,13 +188,16 @@ export function RouteDetailSheet({
 
         <TabsContent value="recorrido" className="mt-0 min-h-0 flex-1">
           <ScrollArea className="h-full pr-2 scroll-fade-y">
-            <RouteDetourNotice route={route} className="mb-4" />
+            <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
+            <RouteGpsAlertNote route={route} className="mb-4" />
+            <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <StopsTab
               route={route}
               directions={directions}
               activeKey={activeKey}
               onPickDirection={pickDirection}
               routeKm={routeKm}
+              now={now}
               onSelectStop={onSelectStop}
             />
           </ScrollArea>
@@ -277,10 +304,10 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         className={SHEET_TOOL}
         title="Reportar un problema con este recorrido"
       >
-        <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
-          {/* Una bandera, no el logo de GitHub: se reporta un problema, no se visita un repositorio. */}
+        {/* Un correo con la línea y su enlace ya escritos: no hace falta cuenta en ningún sitio. */}
+        <a href={routeReportMailto(code)} data-route-report>
           <Flag className="size-[18px]" aria-hidden />
-          <span className="sr-only">Reportar un problema con este recorrido (abre en otra pestaña)</span>
+          <span className="sr-only">Reportar un problema con este recorrido (abre el correo)</span>
         </a>
       </Button>
     </>
@@ -288,8 +315,8 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
 }
 
 /**
- * Acciones de la ficha en una sola fila. Bajo 390 px «Centrar en el mapa»
- * queda en su ícono, con el mismo nombre.
+ * Acciones de la ficha: las de todas las fichas (SheetActions), con borde y
+ * del mismo ancho. «Centrar» dice «Centrar en el mapa» en su nombre accesible.
  */
 function RouteActions({
   membership,
@@ -299,27 +326,19 @@ function RouteActions({
   onFocusRoute: () => void;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <SheetActions>
       {membership.onMap ? (
-        <Button size="sm" variant="outline" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onRemove}>
-          <EyeOff className="size-3.5" />
-          Quitar del mapa
+        <Button size="sm" variant="outline" onClick={membership.onRemove}>
+          <EyeOff className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Quitar del mapa</span>
         </Button>
       ) : (
-        <Button size="sm" className="shrink-0 max-sm:gap-1.5 max-sm:px-2" onClick={membership.onAdd}>
-          <Plus className="size-3.5" />
-          Agregar al mapa
+        <Button size="sm" variant="outline" onClick={membership.onAdd}>
+          <Plus className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">Agregar al mapa</span>
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        className="shrink-0 max-sm:gap-1.5 max-sm:px-2 max-[389px]:min-w-10"
-        onClick={onFocusRoute}
-      >
-        <Crosshair className="size-3.5" />
-        <span className="max-[389px]:sr-only">Centrar en el mapa</span>
-      </Button>
-    </div>
+      <CenterOnMapButton onClick={onFocusRoute} />
+    </SheetActions>
   );
 }

@@ -4,9 +4,11 @@ import {
   COVERAGE_BINS,
   COVERAGE_OPACITY,
   coverageBin,
+  FERIA_COLOR,
   FUTURE_PROJECT_COLOR,
   MAP_THEME,
   HEALTH_COLOR,
+  OFFICIAL_COLOR,
   POI_COLOR,
   RECHARGE_COLOR,
   RURAL_COLOR,
@@ -50,6 +52,16 @@ describe('MAP_THEME', () => {
     const actual = hexChannels(MAP_THEME[theme][key]);
     actual.forEach((channel, i) => expect(Math.abs(channel - expected[i]), `${MAP_THEME[theme][key]} canal ${i}`).toBeLessThanOrEqual(1));
   });
+
+  it.each(['light', 'dark'] as const)('FERIA_COLOR de %s es --feria de index.css (la ficha y el mapa, el mismo verde)', (theme) => {
+    const expected = cssChannels(theme, '--feria');
+    hexChannels(FERIA_COLOR[theme]).forEach((channel, i) => expect(Math.abs(channel - expected[i]), `canal ${i}`).toBeLessThanOrEqual(1));
+  });
+
+  it.each(['light', 'dark'] as const)('OFFICIAL_COLOR de %s es --official de index.css (la ficha y el mapa, el mismo índigo)', (theme) => {
+    const expected = cssChannels(theme, '--official');
+    hexChannels(OFFICIAL_COLOR[theme]).forEach((channel, i) => expect(Math.abs(channel - expected[i]), `canal ${i}`).toBeLessThanOrEqual(1));
+  });
 });
 
 describe('colores de lugares y educación', () => {
@@ -67,6 +79,28 @@ describe('colores de lugares y educación', () => {
     for (const [key, color] of [...Object.entries(POI_COLOR), ...Object.entries(SCHOOL_COLOR), ['recharge', RECHARGE_COLOR], ['health', HEALTH_COLOR]]) {
       expect(color, key).toBe(displayRouteColor(origin[key], 'light'));
       expect(readableTextOn(color), key).toBe('#fff');
+    }
+  });
+});
+
+describe('color de las ferias libres', () => {
+  it('es el lime 600 de Tailwind pasado por displayRouteColor en cada tema, y el blanco se lee sobre el de claro', () => {
+    for (const theme of ['light', 'dark'] as const) expect(FERIA_COLOR[theme], theme).toBe(displayRouteColor('#65a30d', theme));
+    expect(readableTextOn(FERIA_COLOR.light)).toBe('#fff');
+  });
+});
+
+describe('color de los avisos oficiales', () => {
+  it('es el indigo 600 de Tailwind pasado por displayRouteColor en cada tema, y el blanco se lee sobre el de claro', () => {
+    for (const theme of ['light', 'dark'] as const) expect(OFFICIAL_COLOR[theme], theme).toBe(displayRouteColor('#4f46e5', theme));
+    expect(readableTextOn(OFFICIAL_COLOR.light)).toBe('#fff');
+  });
+
+  it.each(['light', 'dark'] as const)('se distingue del ámbar del desvío y del verde de la feria, con que se dibuja, también con daltonismo rojo-verde (tema %s)', (theme) => {
+    for (const vision of ['normal', 'protan', 'deutan'] as const) {
+      for (const other of [MAP_THEME[theme].stale, FERIA_COLOR[theme]]) {
+        expect(minStepDistance([OFFICIAL_COLOR[theme], other], vision), `${vision} contra ${other}`).toBeGreaterThanOrEqual(0.2);
+      }
     }
   });
 });
@@ -101,6 +135,15 @@ describe('colores de los tramos futuros, de Tráfico y de la velocidad de las mi
 
   it.each(['light', 'dark'] as const)('los buses rurales se leen sobre la tierra del tema %s (≥ 4,5:1)', (theme) => {
     expect(contrast(RURAL_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('las ferias libres se leen sobre la tierra del tema %s (≥ 4,5:1)', (theme) => {
+    expect(contrast(FERIA_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['light', 'dark'] as const)('los avisos oficiales se ven sobre la tierra (≥ 3:1) y se leen sobre las fichas (≥ 4,5:1) del tema %s', (theme) => {
+    expect(contrast(OFFICIAL_COLOR[theme], MAP_THEME[theme].land)).toBeGreaterThanOrEqual(3);
+    expect(contrast(OFFICIAL_COLOR[theme], MAP_THEME[theme].surface)).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(['light', 'dark'] as const)('Tráfico toma pasos de la escala de severidad y la calle cortada se lee sobre la tierra del tema %s', (theme) => {

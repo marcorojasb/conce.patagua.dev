@@ -1,5 +1,5 @@
 import { ChevronRight, Info } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
@@ -7,24 +7,27 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
-import { StatusDot } from '@/components/ui/status-dot';
-import { AboutData, PROGRAM_SENTENCE, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
+import { AboutData, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
 import { FareCard } from '@/components/route-detail/fare-card';
+import { ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import {
   DAY_NAMES,
   fleetDetail,
+  formatHeadwayRange,
   formatKm,
   formatProgramHeadway,
   formatRange,
-  formatWindows,
+  formatWaitRange,
   groupOfDay,
+  measuredDeparturesOf,
+  measuredRouteDepartures,
   mergeWindows,
-  NO_FREQUENCY_SENTENCE,
   nowStatus,
   PATTERNS_BY_ROUTE,
   stopsNoun,
   windowsOfDay,
   type DirectionView,
+  type MeasuredDepartures,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
 import type { ScheduleState } from '@/components/route-detail/use-route-schedule';
@@ -35,11 +38,13 @@ import { operatorListRuns } from '@/data/operator-timetables';
 import { chileClock } from '@/lib/chile-time';
 import { formatServiceClock } from '@/lib/stop-services';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
+import { directionKey, headwayRange, keysMeasuredAt, measuredHours, serviceMinute, waitRange } from '@/lib/measured-frequency';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
 import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
+import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { useGpsFleet } from '@/realtime/gps-fleet';
-import type { Route } from '@/types/transport';
+import type { Route, ServiceSpan } from '@/types/transport';
 
 export function InfoTab({
   route,
@@ -62,16 +67,21 @@ export function InfoTab({
   onShowRecharge: () => void;
 }) {
   const today = chileClock(now).day;
+  // Cada cuánto pasan según el GPS, del tipo de día de servicio de ahora (de 04:00 a 04:00).
+  const moment = serviceMoment(now);
+  const frequency = useMeasuredFrequency(route.id.startsWith('gtfs-route-') ? moment.dayType : null);
+  // La primera y la última salida de cada cabecera según el GPS: donde están, mandan sobre el programa.
+  const departures = measuredDeparturesOf(route, directions, frequency);
   const routeCard =
     route.stops.length > 0 ? (
       <StatTile
         label="Recorrido"
         value={`${route.stops.length} ${stopsNoun(route, route.stops.length)}`}
-        // "Distintos": un paradero que sirve a los dos sentidos se cuenta una vez.
-        detail={(route.directions?.length ?? 0) > 1 ? 'distintos, 2 sentidos' : formatKm(directions[0]?.km ?? routeKm)}
+        // Un paradero que sirve a los dos sentidos se cuenta una vez.
+        detail={(route.directions?.length ?? 0) > 1 ? 'en 2 sentidos' : formatKm(directions[0]?.km ?? routeKm)}
       />
     ) : (
-      <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos cargados" />
+      <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos" />
     );
   const fleetTiles = <FleetTiles route={route} />;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
@@ -111,8 +121,12 @@ export function InfoTab({
           <TodayCards
             route={route}
             data={data}
+            directions={directions}
             holidayToday={holidayToday}
             now={now}
+            frequency={frequency}
+            departures={departures}
+            hour={moment.hour}
             routeCard={routeCard}
             fleetTiles={fleetTiles}
           />
@@ -122,15 +136,15 @@ export function InfoTab({
             directions={directions}
             holidayToday={holidayToday}
             now={now}
+            frequency={frequency}
+            departures={departures}
+            hour={moment.hour}
             routeCard={routeCard}
             fleetTiles={fleetTiles}
           />
         ) : (
           <div className="space-y-2">
-            <Notice icon={<Info />}>
-              Este recorrido no tiene horario publicado en los datos abiertos que usa
-              el visor, así que no podemos indicar a qué hora pasa.
-            </Notice>
+            <Notice icon={<Info />}>Sin horario publicado.</Notice>
             <div className="grid grid-cols-2 gap-2">
               {routeCard}
               {fleetTiles}
@@ -151,22 +165,40 @@ export function InfoTab({
               const range = day ? formatRange(day.first, day.last) : null;
               // Sin frecuencia: a qué horas sale hoy, según Transapp (en festivo, como el domingo).
               const windows = direction.serviceWindows
-                ? formatWindows(direction.serviceWindows[programDayOf(route, today, holidayToday)])
-                : null;
-              const details = [
+                ? windowRanges(direction.serviceWindows[programDayOf(route, today, holidayToday)])
+                : [];
+              // Ahora, mientras la línea corre y dentro del horario de hoy del sentido: cada cuánto pasa según el GPS.
+              const key = direction.directionId != null ? directionKey(route.code, direction.directionId) : null;
+              const todayWindow = direction.serviceWindows
+                ? windowOfSpans(direction.serviceWindows[programDayOf(route, today, holidayToday)])
+                : day && day.first != null && day.last != null
+                  ? ([day.first, day.last] as const)
+                  : null;
+              const measured = departures.get(direction.key);
+              const measuredNow =
+                key && isRouteOperatingAt(route, now) && keysMeasuredAt(frequency, [{ key, window: todayWindow }], moment.hour).length > 0
+                  ? headwayRange(frequency, [key], [moment.hour])
+                  : null;
+              // Cuándo corre hoy y cada cuánto ahora en un renglón; lo que es el recorrido, en otro. Antes iba
+              // todo en una cadena con « · » que se cortaba al medio de «05:00–21:00».
+              const when: DirectionWhen | null = direction.serviceWindows
+                ? measured
+                  ? { lead: 'sale hoy', hours: [formatRange(measured.first, measured.last)!], gps: true }
+                  : windows.length > 0
+                    ? { lead: 'sale hoy', hours: windows }
+                    : { none: 'hoy sin servicio' }
+                : measured
+                  ? { lead: 'hoy', hours: [formatRange(measured.first, measured.last)!], gps: true }
+                  : data
+                    ? range
+                      ? { lead: 'hoy', hours: [range] }
+                      : { none: 'hoy sin salidas' }
+                    : null;
+              const size = [
                 direction.origin ? `desde ${direction.origin}` : null,
                 `${direction.stops.length} ${stopsNoun(route, direction.stops.length)}`,
                 formatKm(direction.km),
-                direction.serviceWindows
-                  ? windows
-                    ? `sale hoy ${windows}`
-                    : 'hoy sin servicio'
-                  : data
-                    ? range
-                      ? `hoy ${range}`
-                      : 'hoy sin salidas'
-                    : null,
-              ].filter(Boolean);
+              ].filter((piece): piece is string => piece !== null);
               const active = direction.key === activeKey;
               return (
                 <li key={direction.key}>
@@ -182,10 +214,29 @@ export function InfoTab({
                     <div className="min-w-0 flex-1">
                       <ToDestination
                         destination={direction.destination}
-                        className={cn('block text-sm', active ? 'font-semibold' : 'font-medium')}
+                        className={cn('block text-cuerpo leading-5', active ? 'font-semibold' : 'font-medium')}
                       />
-                      <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                        {details.join(' · ')}
+                      {when && (
+                        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 text-nota tabular-nums" data-direction-when>
+                          {'none' in when ? (
+                            <span className="text-muted-foreground">{when.none}</span>
+                          ) : (
+                            <span>
+                              <span className="text-muted-foreground">{when.lead}</span>{' '}
+                              <Pieces items={when.hours} separator=" y " className="font-medium text-foreground" />
+                              {when.gps && <span className="text-muted-foreground"> con GPS</span>}
+                            </span>
+                          )}
+                          {measuredNow && (
+                            <span className="whitespace-nowrap">
+                              <span className="text-muted-foreground">ahora</span>{' '}
+                              <span className="font-medium text-foreground">{formatHeadwayRange(measuredNow.min, measuredNow.max)}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="text-nota text-muted-foreground tabular-nums" data-direction-size>
+                        <Pieces items={size} separator=" · " />
                       </div>
                     </div>
                     <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
@@ -194,11 +245,6 @@ export function InfoTab({
               );
             })}
           </ul>
-          {route.directions?.length === 1 && (
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              El GTFS publica un solo sentido para este recorrido.
-            </p>
-          )}
         </section>
       )}
 
@@ -211,13 +257,18 @@ export function InfoTab({
 
 /**
  * Línea sin frecuencia (nueva de 2026): a qué horas sale de su cabecera según
- * Transapp y si anda ahora, sin salidas ni frecuencia inventadas.
+ * Transapp y si anda ahora, sin salidas ni frecuencia inventadas. Que no se
+ * sabe cada cuánto pasa lo dice el tile «Frecuencia: Sin dato»; el porqué va
+ * en «Sobre estos datos».
  */
 function NoFrequencyCards({
   route,
   directions,
   holidayToday,
   now,
+  frequency,
+  departures,
+  hour,
   routeCard,
   fleetTiles,
 }: {
@@ -225,56 +276,61 @@ function NoFrequencyCards({
   directions: DirectionView[];
   holidayToday: boolean;
   now: Date;
+  frequency: MeasuredFrequency | null;
+  /** Primera y última salida de cada cabecera según el GPS. */
+  departures: ReadonlyMap<string, MeasuredDepartures>;
+  /** Hora de Chile de ahora. */
+  hour: number;
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
   const { day, minutes } = chileClock(now);
+  const programDay = programDayOf(route, day, holidayToday);
+  // Con la primera y la última salida que midió el GPS en cada sentido que sale hoy, esas; si no, las ventanas.
+  const measured = measuredRouteDepartures(
+    directions.filter((direction) => (direction.serviceWindows?.[programDay].length ?? 0) > 0).map((direction) => direction.key),
+    departures,
+  );
   // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
   // (en festivo, las del domingo).
-  const windows = mergeWindows(windowsOfDay(directions, programDayOf(route, day, holidayToday)));
+  const windows = measured
+    ? [[measured.first, measured.last] as [number, number]]
+    : mergeWindows(windowsOfDay(directions, programDay));
   const first = windows[0]?.[0] ?? null;
   const last = windows[windows.length - 1]?.[1] ?? null;
   // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
   const gaps = windows.slice(1).map(([start], i) => `${formatServiceClock(windows[i][1])} a ${formatServiceClock(start)}`);
   // Operando ahora: lo mismo que la barra lateral (salidas más el viaje estimado).
   const operatingNow = isRouteOperatingAt(route, now);
-  const current = windows.find(([start, end]) => start <= minutes && minutes <= end);
-  const nextStart = windows.find(([start]) => start > minutes)?.[0];
+  const at = measured ? serviceMinute(minutes) : minutes;
+  const current = windows.find(([start, end]) => start <= at && at <= end);
+  const nextStart = windows.find(([start]) => start > at)?.[0];
   let status: { value: string; detail: string };
   if (operatingNow && current) status = { value: 'En servicio', detail: `sale hasta las ${formatServiceClock(current[1])}` };
   else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
   else status = { value: 'Sin servicio', detail: nextStart !== undefined ? `vuelve ${formatServiceClock(nextStart)}` : 'sin más salidas hoy' };
   return (
-    <div className="space-y-2" data-no-frequency>
-      <Notice icon={<Info />}>{NO_FREQUENCY_SENTENCE}</Notice>
-      <div className="grid grid-cols-2 gap-2">
-        <StatTile
-          label="Horario"
-          value={formatRange(first, last) ?? 'Sin servicio'}
-          detail={
-            first === null
-              ? holidayToday
-                ? 'no sale en festivo'
-                : 'no sale hoy'
-              : gaps.length > 0
-                ? `sin salidas de ${gaps.join(' y de ')}`
-                : 'salidas desde la cabecera'
-          }
-        />
-        <StatTile label="Frecuencia" value="Sin dato" detail="no está en el programa" />
-        <StatTile
-          label={
-            <span className="inline-flex items-center gap-1.5">
-              <StatusDot on={operatingNow} label={operatingNow ? 'Operando ahora' : 'Fuera de horario ahora'} />
-              Ahora
-            </span>
-          }
-          value={status.value}
-          detail={status.detail}
-        />
-        {routeCard}
-        {fleetTiles}
-      </div>
+    <div className="grid grid-cols-2 gap-2" data-no-frequency>
+      <StatTile
+        label="Horario"
+        value={formatRange(first, last) ?? 'Sin servicio'}
+        // Las pausas del día («sin salidas de 09:00 a 16:00») las dibuja la tira.
+        chart={first !== null ? <TodayStrip route={route} spans={windows} now={now} gaps={gaps} /> : undefined}
+        detail={measured ? 'con GPS' : first === null ? (holidayToday ? 'no sale en festivo' : 'no sale hoy') : undefined}
+      />
+      {/* Sin programa: solo lo que midió el GPS; sin medición, «Sin dato», nunca un intervalo inventado. */}
+      <MeasuredFrequencyTile
+        route={route}
+        directions={directions}
+        windowOf={(direction) => windowOfSpans(direction.serviceWindows?.[programDayOf(route, day, holidayToday)])}
+        frequency={frequency}
+        hour={hour}
+        operatingNow={operatingNow}
+        fallback={<StatTile label="Frecuencia" value="Sin dato" />}
+      />
+      <StatTile label="Ahora" value={status.value} detail={status.detail} />
+      {routeCard}
+      {fleetTiles}
     </div>
   );
 }
@@ -282,20 +338,28 @@ function NoFrequencyCards({
 function TodayCards({
   route,
   data,
+  directions,
   holidayToday,
   now,
+  frequency,
+  departures,
+  hour,
   routeCard,
   fleetTiles,
 }: {
   route: Route;
   data: RouteScheduleData;
+  directions: DirectionView[];
   holidayToday: boolean;
   now: Date;
+  frequency: MeasuredFrequency | null;
+  /** Primera y última salida de cada cabecera según el GPS. */
+  departures: ReadonlyMap<string, MeasuredDepartures>;
+  /** Hora de Chile de ahora. */
+  hour: number;
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
-  const [whyOpen, setWhyOpen] = useState(false);
-  const whyId = useId();
   const summary = summarizeToday(data.all, now);
   const operatorToday = data.operatorTimetables.some((t) =>
     operatorListRuns(t, groupOfDay(summary.day), holidayToday),
@@ -306,83 +370,83 @@ function TodayCards({
   // se usa el viaje en curso del horario.
   const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
   const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
-  const range = program ? formatRange(program.first, program.last) : formatRange(summary.first, summary.last);
+  // La primera y la última salida que midió el GPS, si las tiene cada sentido que sale hoy: mandan sobre el programa.
+  const measured = program
+    ? measuredRouteDepartures(
+        [...data.byDirection].filter(([, schedules]) => summarizeDay(schedules, summary.day).first != null).map(([key]) => key),
+        departures,
+      )
+    : null;
+  const range = measured
+    ? formatRange(measured.first, measured.last)
+    : program
+      ? formatRange(program.first, program.last)
+      : formatRange(summary.first, summary.last);
   const bothWays = data.byDirection.size > 1;
+  // Pasada la última salida medida, lo que queda en la calle son los últimos viajes.
+  const pastMeasuredLast = measured != null && serviceMinute(chileClock(now).minutes) > measured.last;
   const status = nowStatus({
     operatingNow,
     listed: !program && (operatorToday || (PATTERNS_BY_ROUTE.has(route.id) && !data.estimated)),
-    last: program ? program.last : summary.last,
-    next: summary.nextDeparture,
+    last: measured ? measured.last : program ? program.last : summary.last,
+    next: pastMeasuredLast ? null : summary.nextDeparture,
     today: summary.day,
   });
 
-  const nowTile = (
-    <StatTile
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot on={operatingNow} label={operatingNow ? 'Operando ahora' : 'Fuera de horario ahora'} />
-          Ahora
-        </span>
-      }
-      value={status.value}
-      detail={status.detail}
-    />
-  );
-  // Programa a intervalo fijo: su frecuencia y su ventana, nunca un conteo de salidas.
+  // El estado lo dice el valor («En servicio», «Sin servicio»): sin punto de color al lado.
+  const nowTile = <StatTile label="Ahora" value={status.value} detail={status.detail} />;
+  // Programa a intervalo fijo: su ventana y la frecuencia que midió el GPS,
+  // nunca un conteo de salidas. Sin medición, la del programa, rotulada
+  // «programada»; qué es el programa lo explica «Sobre estos datos».
   if (program) {
     return (
-      <div>
-        <div className="grid grid-cols-2 gap-2">
-          <StatTile label="Horario" value={range} detail="ventana del programa" />
-          <StatTile
-            label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
-            value={formatProgramHeadway(program)}
-            detail="según el programa"
-          />
-          {nowTile}
-          {routeCard}
-          {fleetTiles}
-        </div>
-        {/* Fuera del tile: su detalle cabe en una línea y la explicación abre junto al botón. */}
-        <button
-          type="button"
-          aria-expanded={whyOpen}
-          aria-controls={whyOpen ? whyId : undefined}
-          onClick={() => setWhyOpen((open) => !open)}
-          className="mt-1 flex min-h-8 items-center gap-1.5 rounded-sm text-left text-[12px] text-muted-foreground hover:text-foreground focus-ring max-md:min-h-10"
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn('size-3.5 shrink-0 transition-transform', whyOpen && 'rotate-90')}
-          />
-          ¿Por qué «según el programa»?
-        </button>
-        {whyOpen && (
-          <p id={whyId} className="pl-5 text-[12px] leading-snug text-muted-foreground">
-            {PROGRAM_SENTENCE}
-          </p>
-        )}
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile
+          label="Horario"
+          value={range}
+          chart={<TodayStrip route={route} spans={measured ? spanOf(measured.first, measured.last) : spanOf(program.first, program.last)} now={now} />}
+          detail={measured ? 'con GPS' : undefined}
+        />
+        <MeasuredFrequencyTile
+          route={route}
+          directions={directions}
+          windowOf={(direction) => {
+            const day = summarizeDay(data.byDirection.get(direction.key) ?? [], summary.day);
+            return day.first != null && day.last != null ? [day.first, day.last] : null;
+          }}
+          frequency={frequency}
+          hour={hour}
+          operatingNow={operatingNow}
+          fallback={
+            <StatTile
+              label={bothWays ? 'Frecuencia por sentido' : 'Frecuencia'}
+              value={formatProgramHeadway(program)}
+              detail="programada"
+            />
+          }
+        />
+        {nowTile}
+        {routeCard}
+        {fleetTiles}
       </div>
     );
   }
 
-  let departuresDetail: string;
-  if (operatorToday) departuresDetail = 'según el operador';
-  else if (data.estimated) departuresDetail = 'estimadas hoy';
-  else if (route.type === 'biotren')
-    departuresDetail = !holidayToday
-      ? 'itinerario de EFE'
-      : holidayServiceOf(route) === 'none'
-        ? 'sin trenes en festivo'
-        : 'itinerario del domingo';
-  else departuresDetail = 'programadas hoy';
+  // De la lista del operador o del itinerario de EFE no se dice la fuente en el
+  // tile («Sobre estos datos»); sí que son estimadas o qué rige en un festivo.
+  let departuresDetail: string | undefined;
+  if (operatorToday) departuresDetail = undefined;
+  else if (data.estimated) departuresDetail = 'estimadas';
+  else if (route.type === 'biotren' && holidayToday)
+    departuresDetail = holidayServiceOf(route) === 'none' ? 'sin trenes en festivo' : 'itinerario del domingo';
 
   return (
     <div className="grid grid-cols-2 gap-2">
       <StatTile
         label="Horario"
         value={range ?? 'Sin servicio'}
-        detail={range ? 'primera y última salida' : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
+        chart={range ? <TodayStrip route={route} spans={spanOf(summary.first, summary.last)} now={now} /> : undefined}
+        detail={range ? undefined : holidayToday ? 'no corre en festivo' : 'no hay salidas hoy'}
       />
       <StatTile label={bothWays ? 'Salidas, ambos sentidos' : 'Salidas'} value={summary.departures} detail={departuresDetail} />
       {nowTile}
@@ -390,6 +454,111 @@ function TodayCards({
       {fleetTiles}
     </div>
   );
+}
+
+/** Cuándo corre hoy un sentido: sus horas (una por ventana) o por qué no hay. */
+type DirectionWhen = { lead: string; hours: string[]; gps?: boolean } | { none: string };
+
+/** Cada ventana del día como «07:00–09:00», juntas las que se tocan. */
+function windowRanges(spans: readonly ServiceSpan[]): string[] {
+  return mergeWindows(spans).map(([start, end]) => formatRange(start, end)!);
+}
+
+/**
+ * Datos cortos uno tras otro, cada uno sin cortes adentro: el renglón se
+ * corta entre ellos y nunca al medio de «34,2 km» o «05:00–21:00».
+ */
+function Pieces({ items, separator, className }: { items: readonly string[]; separator: string; className?: string }) {
+  return (
+    <>
+      {items.map((item, i) => (
+        <Fragment key={item}>
+          {i > 0 && separator}
+          <span className={cn('whitespace-nowrap', className)}>{item}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * La jornada de hoy en la tira de Horarios (de las 04:00 a las 02:00, con la
+ * hora de ahora): se ve de un vistazo si corre todo el día o solo en las
+ * puntas. Las pausas, que la tira dibuja, se dicen al lector de pantalla.
+ */
+function TodayStrip({ route, spans, now, gaps = [] }: { route: Route; spans: readonly ServiceSpan[]; now: Date; gaps?: readonly string[] }) {
+  return (
+    <>
+      <ServiceDayStrip color={route.color} spans={spans} nowMinutes={chileClock(now).minutes} />
+      {gaps.length > 0 && <span className="sr-only">sin salidas de {gaps.join(' y de ')}</span>}
+    </>
+  );
+}
+
+/** La primera y la última salida como tramo de la tira; ninguno si falta una. */
+function spanOf(first: number | null | undefined, last: number | null | undefined): ServiceSpan[] {
+  return first != null && last != null && Number.isFinite(first) && Number.isFinite(last) ? [[first, last]] : [];
+}
+
+/** De la primera a la última salida de unas ventanas del día; null sin ninguna. */
+function windowOfSpans(spans: readonly (readonly [number, number])[] | undefined): [number, number] | null {
+  if (!spans || spans.length === 0) return null;
+  return [Math.min(...spans.map(([start]) => start)), Math.max(...spans.map(([, end]) => end))];
+}
+
+/**
+ * Cada cuánto pasa según el GPS: con la línea corriendo, a esta hora y con
+ * la espera media; si no, de lo más seguido a lo más espaciado en su horario
+ * de hoy. Sin medición, `fallback` (el programa o «Sin dato»).
+ */
+function MeasuredFrequencyTile({
+  route,
+  directions,
+  windowOf,
+  frequency,
+  hour,
+  operatingNow,
+  fallback,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  /** Horario de hoy de un sentido: primera y última salida, en minutos del día de servicio. */
+  windowOf: (direction: DirectionView) => readonly [number, number] | null;
+  frequency: MeasuredFrequency | null;
+  hour: number;
+  operatingNow: boolean;
+  fallback: ReactNode;
+}) {
+  const measured = directions.filter((direction) => direction.directionId != null);
+  const keys = measured.map((direction) => directionKey(route.code, direction.directionId!));
+  const label = measured.length > 1 ? 'Frecuencia por sentido' : 'Frecuencia';
+  // Sin «con GPS» en el tile: en un teléfono de 360 px no cabe junto a la espera,
+  // y lo rotulado es el programa («programada»); la fuente va en «Sobre estos datos».
+  // «Ahora», solo de los sentidos que a esta hora corren según su horario de hoy y tienen micros medidas.
+  const running = operatingNow
+    ? keysMeasuredAt(frequency, measured.map((direction, i) => ({ key: keys[i], window: windowOf(direction) })), hour)
+    : [];
+  const now = headwayRange(frequency, running, [hour]);
+  if (now) {
+    const wait = waitRange(frequency, running, [hour]);
+    return (
+      <StatTile
+        label={label}
+        value={formatHeadwayRange(now.min, now.max)}
+        detail={wait ? `espera ${formatWaitRange(wait.min, wait.max)}` : undefined}
+      />
+    );
+  }
+  let min = Infinity;
+  let max = -Infinity;
+  measured.forEach((direction, i) => {
+    const range = headwayRange(frequency, [keys[i]], measuredHours(frequency, keys[i], windowOf(direction)));
+    if (!range) return;
+    min = Math.min(min, range.min);
+    max = Math.max(max, range.max);
+  });
+  if (!Number.isFinite(min)) return <>{fallback}</>;
+  return <StatTile label={label} value={formatHeadwayRange(min, max)} detail="en el día" />;
 }
 
 /**
@@ -410,14 +579,15 @@ function FleetTiles({ route }: { route: Route }) {
       : null;
   if (!total) return null;
   const knownDetail = known ? fleetDetail(known, route.id, routeCodeOf) : '';
-  let detail = knownDetail;
-  if (gps && counts) {
-    const percent = `${Math.round((100 * counts.universal) / counts.vehicles)}\u00a0%`;
-    const seen = known
-      ? `${percent} de las ${counts.vehicles} ${counts.vehicles === 1 ? 'micro vista' : 'micros vistas'} por GPS en ${gps.days} días`
-      : `${percent} de ${counts.vehicles === 1 ? 'la micro vista' : 'las micros vistas'} por GPS en ${gps.days} días`;
-    detail = [seen, knownDetail].filter(Boolean).join(' · ');
-  }
+  // Cuántas traen el símbolo, en una barra con su porcentaje: antes, «93 % de las micros vistas por GPS en 14 días».
+  const share = gps && counts ? counts.universal / counts.vehicles : null;
+  const seen =
+    gps && counts
+      ? known
+        ? `de ${counts.vehicles} ${counts.vehicles === 1 ? 'micro' : 'micros'} con GPS · ${gps.days} días`
+        : `con GPS · ${gps.days} días`
+      : null;
+  const detail = [seen, knownDetail].filter(Boolean).join(' · ');
   return (
     <StatTile
       className="col-span-2"
@@ -433,7 +603,21 @@ function FleetTiles({ route }: { route: Route }) {
           )}
         </>
       }
+      chart={share != null ? <ShareBar share={share} /> : undefined}
       detail={detail || undefined}
     />
+  );
+}
+
+/** Una proporción en una barra con su porcentaje al lado; el lector de pantalla oye el porcentaje. */
+function ShareBar({ share }: { share: number }) {
+  const percent = Math.round(share * 100);
+  return (
+    <div className="mt-1.5 flex items-center gap-2" data-fleet-share>
+      <span aria-hidden className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/15">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-foreground/70" style={{ width: `${percent}%` }} />
+      </span>
+      <span className="text-nota font-medium tabular-nums text-foreground">{`${percent}\u00a0%`}</span>
+    </div>
   );
 }

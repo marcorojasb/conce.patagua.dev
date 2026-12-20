@@ -187,14 +187,15 @@ describe('tamaños', () => {
     }
   });
 
-  it('el rayo de eléctrica va en la esquina de enfrente del de accesibilidad, a la misma altura y del mismo tamaño', () => {
+  it('el rayo de eléctrica va en la esquina del de accesibilidad: solo, en su lugar; con él, encima y del mismo tamaño', () => {
     for (const d of [16, 20, 22, 26]) {
       const access = accessBadgeOrigin(0, 0, d);
-      const electric = electricBadgeOrigin(0, 0, d);
-      expect(electric.size).toBe(access.size);
-      expect(electric.y).toBe(access.y);
-      // Centros a cada lado del eje vertical de la insignia (±1 px por redondeo).
-      expect(Math.abs(electric.x + electric.size / 2 + (access.x + access.size / 2))).toBeLessThanOrEqual(1);
+      expect(electricBadgeOrigin(0, 0, d)).toEqual(access);
+      const stacked = electricBadgeOrigin(0, 0, d, true);
+      expect(stacked.size).toBe(access.size);
+      expect(stacked.x).toBe(access.x);
+      // Encima, a 1 px: no se tapan.
+      expect(stacked.y + stacked.size + 1).toBe(access.y);
     }
   });
 });

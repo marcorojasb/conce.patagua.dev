@@ -8,7 +8,7 @@ import type { Route } from '@/types/transport';
 
 export type FareKind = 'adult' | 'senior' | 'student';
 
-/** Tarifa urbana desde el 23-feb-2025; el pago electrónico no la cambió. */
+/** Tarifa urbana desde el 23 feb 2025; el pago electrónico no la cambió. */
 export const URBAN_FARES: Record<FareKind, { label: string; amount: number }> = {
   adult: { label: 'Adulto', amount: 580 },
   senior: { label: 'Persona mayor', amount: 290 },
@@ -24,15 +24,29 @@ export interface Fare {
   unit: string;
   /** Medio de pago, cuando se sabe cuál es. */
   payment: string | null;
-  note: string;
+  /** Lo que pagan otros pasajeros o otros tramos, en cifras: «Persona mayor $290». */
+  others: { label: string; amount: string }[];
+  /** Datos sueltos para chips: desde cuándo rige, zonas, que no es la urbana. */
+  facts: string[];
   /** Servicio del pago electrónico BusApp: la tarjeta dice cómo pagar y dónde recargar. */
   busapp: boolean;
   /**
-   * Cómo validar cuando de eso depende lo que se cobra (Tomé, por tramo): va a
-   * la vista y no en la nota. La segunda validación es para que se cobre el
-   * tramo del viaje (El Conquistador, 1-12-2026; docs/research/buspay-2026-12-02.md).
+   * Cómo se cobra el tramo, en dos pasos dibujados: en el Biotrén, de la zona
+   * de subida a la de bajada; en Tomé, validar al subir y otra vez al bajar
+   * (El Conquistador, 1-12-2026; docs/research/buspay-2026-12-02.md).
    */
-  validation: string | null;
+  steps: FareSteps | null;
+}
+
+/** Dos pasos de un cobro, unidos por una flecha («al subir» → «al bajar»), en vez de la oración. */
+export interface FareSteps {
+  /** El verbo de los dos pasos: «valida», «cobra». */
+  lead: string;
+  steps: readonly [string, string];
+  /** Lo que vale para los dos: «cualquier validador». */
+  aside?: string;
+  /** La oración entera, para el lector de pantalla. */
+  sentence: string;
 }
 
 const BUSAPP_CHIP: Record<BusPaymentPhase, string> = {
@@ -52,9 +66,14 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: `${formatClp(BIOTREN_ADULT_RANGE.min)} – ${formatClp(BIOTREN_ADULT_RANGE.max)}`,
       unit: 'CLP adulto, por tramo',
       payment: 'Tarjeta Conecta',
-      note: 'Tarifas vigentes desde el 2-ene-2026: se cobra según la zona de la estación donde se sube y la de la estación donde se baja (10 zonas). Abre una estación para ver el pasaje desde ahí a cada una de las otras. Se paga con la tarjeta Conecta en los validadores de estación. La tarjeta BusApp de las micros no sirve en el Biotrén: no hay integración tarifaria.',
+      others: [],
+      facts: ['10 zonas', 'desde 2 ene 2026', 'sin BusApp'],
       busapp: false,
-      validation: null,
+      steps: {
+        lead: 'cobra',
+        steps: ['zona de subida', 'zona de bajada'],
+        sentence: 'Cobra de la zona de subida a la de bajada, con la tarjeta Conecta.',
+      },
     };
   }
   if (route.network === 'Interurbano Santa Juana') {
@@ -62,9 +81,14 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: '$1.000',
       unit: 'CLP adulto',
       payment: BUSAPP_CHIP[phase],
-      note: 'Tarifa del servicio licitado Santa Juana ↔ Concepción (DTPR ELC0007); no aplica la tarifa urbana. Estudiantes $330; adultos mayores y personas con discapacidad, gratis.',
+      others: [
+        { label: 'Estudiante', amount: '$330' },
+        { label: 'Persona mayor', amount: 'gratis' },
+        { label: 'Con discapacidad', amount: 'gratis' },
+      ],
+      facts: ['licitada · DTPR ELC0007', 'no es la urbana'],
       busapp: true,
-      validation: null,
+      steps: null,
     };
   }
   if (route.network === 'Interurbano Tomé') {
@@ -72,12 +96,21 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: '$780 – $830',
       unit: 'CLP adulto',
       payment: BUSAPP_CHIP[phase],
-      note: '$780 hasta Tomé y $830 hasta Dichato desde el reajuste del 23-feb-2025 (perímetro de exclusión de Tomé); no aplica la tarifa urbana.',
+      others: [
+        { label: 'Hasta Tomé', amount: '$780' },
+        { label: 'Hasta Dichato', amount: '$830' },
+      ],
+      facts: ['reajuste del 23 feb 2025', 'no es la urbana'],
       busapp: true,
-      validation:
+      steps:
         phase === 'cash-only'
           ? null
-          : 'Pago electrónico por tramo: valida al subir y otra vez al bajar (en cualquier validador) para que se cobre solo el tramo de tu viaje.',
+          : {
+              lead: 'valida',
+              steps: ['al subir', 'al bajar'],
+              aside: 'cualquier validador',
+              sentence: 'Por tramo: valida al subir y otra vez al bajar, en cualquier validador.',
+            },
     };
   }
   if (route.network === 'Interurbano Lota') {
@@ -85,9 +118,11 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: 'Sin tarifa única',
       unit: 'interurbano',
       payment: null,
-      note: 'No hay una tarifa única publicada para Lota ↔ Concepción: varía por operador y tramo. No está confirmado que acepte el pago electrónico BusApp: las comunas anunciadas no incluyen Coronel ni Lota. Revisa el artículo del corredor en el wiki.',
+      others: [],
+      // Las comunas anunciadas para el pago electrónico no incluyen Coronel ni Lota.
+      facts: ['por operador y tramo', 'BusApp sin confirmar en Coronel y Lota'],
       busapp: false,
-      validation: null,
+      steps: null,
     };
   }
   if (isInterurban(route)) {
@@ -95,17 +130,22 @@ export function routeFare(route: Pick<Route, 'type' | 'network'>, phase: BusPaym
       value: 'Tarifa propia',
       unit: 'interurbano',
       payment: null,
-      note: 'No aplica la tarifa urbana. Revisa el artículo del recorrido en el wiki.',
+      others: [],
+      facts: ['no es la urbana'],
       busapp: false,
-      validation: null,
+      steps: null,
     };
   }
   return {
     value: formatClp(URBAN_FARES.adult.amount),
     unit: 'CLP adulto',
     payment: BUSAPP_CHIP[phase],
-    note: `Tarifa urbana del Gran Concepción vigente desde el 23-feb-2025: persona mayor ${formatClp(URBAN_FARES.senior.amount)} con su tarjeta, estudiante ${formatClp(URBAN_FARES.student.amount)} con TNE. El pago electrónico no la cambió.`,
+    others: [
+      { label: 'Persona mayor', amount: formatClp(URBAN_FARES.senior.amount) },
+      { label: 'Estudiante (TNE)', amount: formatClp(URBAN_FARES.student.amount) },
+    ],
+    facts: ['tarifa urbana', 'desde 23 feb 2025', 'igual con pago electrónico'],
     busapp: true,
-    validation: null,
+    steps: null,
   };
 }

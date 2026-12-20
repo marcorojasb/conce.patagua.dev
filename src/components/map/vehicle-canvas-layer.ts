@@ -3,8 +3,9 @@
 // marcador DOM con transición CSS: con 20 líneas, 2.400 capas de composición
 // movidas cada segundo y el mapa trabado al arrastrar.
 //
-// - Una sola fuente a la vez (VehicleFeed): al cambiarla se borra lo dibujado
-//   en el acto, así estimadas y GPS nunca conviven ni un cuadro.
+// - Una sola fuente (VehicleFeed, map-vehicle-feed.ts): las micros con GPS y,
+//   en los sentidos sin GPS, estimadas. Ocultar las micros la quita y borra
+//   lo dibujado en el acto.
 // - Cada dibujo recorta por lat/lng antes de proyectar, ordena (atenuadas,
 //   viejas, normales, foco) y pinta en lotes según el zoom, con las formas y
 //   los colores del tema de map-paint.ts (setTheme redibuja).
@@ -23,12 +24,13 @@
 //   actualizaciones (≤ 30 fps, durante 1 s, para lo que ya estaba dibujado):
 //   llegan cada 30 s y saltarían. Las estimadas se recalculan cada segundo:
 //   interpolarlas dejaba una animación que nunca paraba (CPU y batería) y las
-//   hacía parecer GPS.
+//   hacía parecer GPS. Por eso la interpolación arranca solo cuando cambia
+//   alguna micro con GPS; el tic de las estimadas no la reinicia.
 // - El canvas no recibe eventos (pointer-events: none): clic y puntero los
 //   resuelve map-interaction.ts con hitTest sobre una grilla de 32 px que el
 //   dibujo llena con lo que ocupa cada micro (insignia y lengüeta).
 // - Tras cada dibujo deja conteos en atributos data-* del canvas (pruebas y
-//   benchmark): data-mode, data-vehicles, data-estimated, data-gps,
+//   benchmark): data-mode («on» u «off»), data-vehicles, data-estimated, data-gps,
 //   data-stale, data-drawn, data-ahead (con estela) y, con "Cerca de ti" en
 //   el mapa, data-coming.
 // - Una micro con GPS que avanzó desde su último reporte (gps-ahead.ts) lleva
@@ -103,12 +105,14 @@ export class VehicleCanvasLayer extends L.Canvas {
   private feed: VehicleFeed | null = null;
   private unsubscribe: (() => void) | null = null;
   private vehicles: readonly MapVehicle[] = [];
+  /** Las micros con GPS de la última entrega (gpsChanged). */
+  private gps = new Set<MapVehicle>();
   private focus: FocusIndex | null = null;
   private spotlight: string | null = null;
   /** "Cerca de ti": destaca las micros que vienen a sus paraderos (sin foco de selección). */
   private approach: Approach | null = null;
   private theme: Theme = 'light';
-  /** Estimadas de toda la red: puntos lejos y también a zoom 13 (lodForZoom). */
+  /** Toda la red: puntos lejos y también a zoom 13 (lodForZoom). */
   private dense = false;
   private interactingSince = 0;
   private drawFrame = 0;
@@ -243,6 +247,7 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.cancelFrames();
     this.feed = feed;
     this.vehicles = [];
+    this.gps = new Set();
     this.drawnAt.clear();
     this.drawNow();
     this.resubscribe();
@@ -323,19 +328,42 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.unsubscribe = this.feed.subscribe(this.onVehicles);
   }
 
-  /** Se interpola solo el GPS (cada 30 s), de cerca. */
+  /** De cerca se siguen las posiciones dibujadas: así se interpola el GPS (cada 30 s). */
   private interpolates(map: L.Map): boolean {
-    return this.feed?.kind === 'gps' && map.getZoom() >= INTERPOLATE_MIN_ZOOM;
+    return map.getZoom() >= INTERPOLATE_MIN_ZOOM;
+  }
+
+  /**
+   * Si llegó alguna micro con GPS nueva o movida. Las del GPS son los mismos
+   * objetos mientras no cambien (la fuente las rehace solo al llegar un
+   * reporte o con el reloj de 5 s); las estimadas se rehacen cada segundo.
+   */
+  private gpsChanged(vehicles: readonly MapVehicle[]): boolean {
+    let count = 0;
+    let changed = false;
+    for (const v of vehicles) {
+      if (v.kind !== 'gps') continue;
+      count += 1;
+      if (!this.gps.has(v)) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed && count === this.gps.size) return false;
+    this.gps = new Set(vehicles.filter((v) => v.kind === 'gps'));
+    return changed;
   }
 
   private readonly onVehicles = (vehicles: readonly MapVehicle[]) => {
     const previous = this.drawnAt;
+    const gpsChanged = this.gpsChanged(vehicles);
     this.vehicles = vehicles;
     if (this.isInteracting()) return; // se dibuja al terminar el gesto
     const map = this.internals._map;
-    if (map && this.interpolates(map) && previous.size > 0 && !prefersReducedMotion()) {
+    if (gpsChanged && map && this.interpolates(map) && previous.size > 0 && !prefersReducedMotion()) {
       const from = new Map<string, { lat: number; lng: number }>();
       for (const v of vehicles) {
+        if (v.kind !== 'gps') continue;
         const p = previous.get(v.id);
         if (p && (p.lat !== v.lat || p.lng !== v.lng)) from.set(v.id, p);
       }
@@ -345,6 +373,8 @@ export class VehicleCanvasLayer extends L.Canvas {
         return;
       }
     }
+    // Con una interpolación en curso, su próximo cuadro ya dibuja lo nuevo.
+    if (this.interpolation) return;
     this.requestDraw();
   };
 
@@ -464,7 +494,7 @@ export class VehicleCanvasLayer extends L.Canvas {
       this.drawnLod === 'dot' ? 0 : drawTrails(ctx, sorted, (lat, lng) => map.latLngToLayerPoint([lat, lng]), diameter, this.theme);
     drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter, theme: this.theme }, this.grid);
 
-    const mode = this.feed ? (this.feed.kind === 'gps' ? 'gps' : 'schedule') : 'off';
+    const mode = this.feed ? 'on' : 'off';
     const comingStat = approach ? String(coming) : '';
     const stats = `${mode}|${this.vehicles.length}|${estimated}|${gps}|${stale}|${sorted.length}|${hidden}|${comingStat}|${trails}`;
     if (stats !== this.stats) {

@@ -14,6 +14,7 @@
 
 // Ruta relativa con extensión: los smokes importan este módulo con Node.
 import { DEFAULT_LAYERS, MAP_LAYERS } from './map-layers.ts';
+import { stopIdFromLink, stopLinkRef } from './stop-link.ts';
 import type {
   CoverageThreshold,
   DirectionId,
@@ -33,7 +34,7 @@ export { DEFAULT_LAYERS };
 export const DEFAULT_PREFS: ViewPrefs = {
   lines: null,
   onlyOperating: false,
-  micros: 'schedule',
+  micros: 'on',
   scope: 'visible',
   layers: DEFAULT_LAYERS,
   planner: { a: null, b: null },
@@ -145,8 +146,9 @@ function parseDir(raw: string | null): DirectionId | null {
   return raw === '0' ? 0 : raw === '1' ? 1 : null;
 }
 
+/** Solo `micros=off` las oculta; los enlaces viejos (`micros=gps`, `micros=horario`) abren el mapa de siempre. */
 function parseMicros(raw: string | null): MicrosMode {
-  return raw === 'gps' ? 'gps' : raw === 'off' ? 'off' : 'schedule';
+  return raw === 'off' ? 'off' : 'on';
 }
 
 function readEntryState(historyState: unknown): HistoryEntryState | null {
@@ -184,6 +186,7 @@ function selectionFromFocus(raw: string | null): Selection | null {
   const id = raw.slice(colon + 1);
   if (!id || !FOCUS_KINDS.has(kind)) return null;
   if (kind === 'route') return { kind: 'route', id, dir: null, tab: 'info' };
+  if (kind === 'stop') return { kind: 'stop', id: stopIdFromLink(id) };
   return { kind: kind as Exclude<Selection['kind'], 'route'>, id };
 }
 
@@ -201,7 +204,8 @@ export function parseView(search: string, historyState: unknown): RawView {
   const rural = p.get('rural');
   let selection: Selection | null = null;
   if (route) selection = { kind: 'route', id: route, dir: parseDir(p.get('dir')), tab: parseTab(p.get('tab')) };
-  else if (stop) selection = { kind: 'stop', id: stop };
+  // «?stop=37477» (el código) o, en enlaces viejos, el id completo «gtfs-stop-37477».
+  else if (stop) selection = { kind: 'stop', id: stopIdFromLink(stop) };
   else if (terminal) selection = { kind: 'terminal', id: terminal };
   else if (poi) selection = { kind: 'poi', id: poi };
   else if (corridor) selection = { kind: 'corridor', id: corridor };
@@ -273,7 +277,8 @@ export function resolveView(
       }
       case 'stop':
         if (!ctx.stopExists(selection.id)) {
-          invalid.push({ kind: 'stop', ref: selection.id });
+          // Como venía en el enlace: «NOEXISTE», no «gtfs-stop-NOEXISTE».
+          invalid.push({ kind: 'stop', ref: stopLinkRef(selection.id) });
           selection = null;
         }
         break;
@@ -357,7 +362,7 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
     parts.push(['route', ctx.routeCode(sel.id) ?? sel.id]);
     if (sel.dir != null) parts.push(['dir', String(sel.dir)]);
     if (sel.tab !== 'info') parts.push(['tab', sel.tab]);
-  } else if (sel?.kind === 'stop') parts.push(['stop', sel.id]);
+  } else if (sel?.kind === 'stop') parts.push(['stop', stopLinkRef(sel.id)]);
   else if (sel?.kind === 'terminal') parts.push(['terminal', sel.id]);
   else if (sel?.kind === 'poi') parts.push(['poi', sel.id]);
   else if (sel?.kind === 'corridor') parts.push(['corredor', sel.id]);
@@ -369,7 +374,7 @@ export function serializeView(state: ViewState, ctx: SerializeContext): string {
   // Sin líneas no va el parámetro: un `?lineas=` vacío abre igual que sin él.
   if (prefs.lines && prefs.lines.length > 0) parts.push(['lineas', prefs.lines.join(',')]);
   if (prefs.onlyOperating) parts.push(['activos', '1']);
-  if (prefs.micros !== 'schedule') parts.push(['micros', prefs.micros]);
+  if (prefs.micros === 'off') parts.push(['micros', 'off']);
   if (prefs.scope === 'all') parts.push(['red', '1']);
   // Solo lo que difiere de como abre el visor: un enlace sin capas abre con Paraderos.
   for (const { key, param } of MAP_LAYERS) {

@@ -26,8 +26,21 @@
 // - La fuente deja de anunciar una micro en un paradero apenas vence la hora
 //   que ella misma le estimó, aunque todavía no llegue: la micro sigue en la
 //   lista hasta que el visor la da por pasada (ver `carryUnannounced`).
+// - La lista a veces no trae una micro que el GPS de su línea ve venir: el
+//   visor la suma, marcada (`unlisted`, ver src/realtime/stop-gps.ts).
+// - Los minutos de una micro que el GPS de su línea ve venir los estima el
+//   visor desde ese GPS con la velocidad medida, también si la lista la trae:
+//   los de la fuente son optimistas cerca del paradero (ver «Minutos con el
+//   GPS», más abajo).
+// - Los minutos de la fuente que quedan (una micro con GPS que el visor no
+//   puede cronometrar) van corregidos con lo que mide el recolector (ver
+//   «Minutos de la app corregidos», más abajo).
 
 import { chileClock } from '@/lib/chile-time';
+import { lineFamily, routeLiveryName, routeMode, type LiveryName } from '@/lib/route-labels';
+import { operatorColor } from '@/lib/operator-color';
+import { appErrorLineKey, measuredAppError, visorMinutesShift, type AppErrorTable } from './app-error';
+import { isElectricPlate } from './gps-fleet';
 import type { Route, RouteDirection } from '@/types/transport';
 import { SUFFIXED_SERVICE, SUFFIXED_WITH_DIRECTION, visorServiceName, visorServiceNames } from './source-names';
 
@@ -57,7 +70,7 @@ export interface LiveArrival {
   realtime: boolean;
   /** Bus con acceso universal según la fuente: ver `isUniversalAccessVehicle`. */
   universalAccess: boolean;
-  /** Bus eléctrico según la fuente (`isElectric: true`). */
+  /** Bus eléctrico: según el modelo de la micro en el registro del MTT (isElectricPlate) o la fuente (`isElectric: true`). */
   electric: boolean;
   /**
    * Consulta (ms Unix) en que la fuente la anunció por última vez: la del
@@ -65,6 +78,67 @@ export interface LiveArrival {
    * (`carryUnannounced`), cuya distancia y posición son de entonces.
    */
   seenAt: number;
+  /**
+   * Lo que dice el GPS de su línea si el visor la ve venir
+   * (src/realtime/stop-gps.ts): la distancia por el recorrido y, con
+   * `gps.timed`, `arrivalAt` es la hora que estima el visor, no la fuente.
+   */
+  gps?: GpsApproach;
+  /**
+   * La fuente no la anuncia ahora (su lista no la trae o la dejó de traer) y
+   * el GPS de su línea la ve venir: la suma el visor.
+   */
+  unlisted?: boolean;
+  /**
+   * Lo que anunciaba la fuente cuando el visor cambió su hora por la del GPS
+   * o por la suya corregida con lo medido (ms Unix).
+   */
+  announcedAt?: number;
+  /** `arrivalAt` es la hora de la fuente corregida con lo medido (`appMinutesCorrection`), no la del GPS. */
+  corrected?: boolean;
+}
+
+/** Lo que se sabe de una micro que el GPS de su línea ve venir al paradero. */
+export interface GpsApproach {
+  /** Metros por el recorrido desde su último GPS hasta el paradero. */
+  alongM: number;
+  /** Hora de ese GPS (ms Unix, en el reloj del equipo). */
+  positionAt: number;
+  /** Rumbo de ese GPS en grados (0 = N), o null. */
+  bearing: number | null;
+  /**
+   * La mayor parte del camino tiene velocidad medida: la hora que estima el
+   * visor vale. Si no, una que la lista trae queda con los minutos de la
+   * fuente, y en una que no trae la hora solo sirve para ordenar: la fila dice
+   * la distancia, sin minutos.
+   */
+  timed: boolean;
+  /**
+   * Con `timed`: hasta cuánto después de `arrivalAt` puede seguir en el
+   * paradero, según lo que duran ahí las paradas (stopHoldMs en
+   * stop-gps.ts). Pasado eso se da por ida (isGone). Sin él,
+   * PASSED_TOLERANCE_MS.
+   */
+  holdMs?: number;
+  /**
+   * Con `timed`: cuánto se corrió la hora que estima el visor con lo que mide
+   * el recolector de esos minutos (visorMinutesCorrection), en ms (negativo:
+   * antes). Sin él, la hora es la que estima el visor tal cual.
+   */
+  shiftMs?: number;
+}
+
+/** Lo que el GPS de las líneas del paradero dice de sus micros, de una consulta. */
+export interface StopGpsCompletion {
+  /** Cuándo se consultó el GPS (ms Unix, en el reloj del equipo). */
+  fetchedAt: number;
+  /**
+   * Todas las que vienen, estén o no en la lista, cada una con `gps` y la
+   * hora que estima el visor, en el orden de esa hora.
+   */
+  arrivals: LiveArrival[];
+  /** Patentes que según su GPS ya pasaron el paradero (stopGpsVehicles). */
+  passed: string[];
 }
 
 export interface LiveRouteInfo {
@@ -121,6 +195,19 @@ interface RawStopInfo {
 export const PASSED_TOLERANCE_MS = 2 * 60_000;
 export const SNAPSHOT_MAX_AGE_MS = 10 * 60_000;
 export const STALE_AFTER_MS = 2 * 60_000;
+/**
+ * Lo más vieja que puede ser la posición de una micro que solo el GPS ve
+ * venir: la misma edad con que el mapa deja de dibujarla (GPS_MAX_AGE_MS,
+ * route-vehicles.ts; una prueba lo comprueba).
+ */
+export const GPS_ONLY_MAX_AGE_MS = 5 * 60_000;
+/**
+ * Una micro que la lista no trae se suma si según su GPS llegaría en este
+ * tiempo, lo mismo que anuncia la fuente. Una que la lista trae va con la
+ * hora del GPS aunque pase de este tiempo: no puede estar a 17 min en la
+ * lista y a más de 30 según su GPS.
+ */
+export const UNLISTED_HORIZON_MS = 30 * 60_000;
 /** Cada cuánto se recalculan minutos, edad y vencimiento entre consultas. */
 export const LIVE_CLOCK_TICK_MS = 5_000;
 
@@ -188,19 +275,20 @@ function parsePrediction(raw: unknown, fetchedAt: number): LiveArrival | null {
   if (arrivalAt == null) return null;
   const distance = finiteNumber(p.distance);
   const tripId = nonEmptyString(p.tripId);
+  const plate = readPlate(p.licensePlate);
   return {
     route,
     direction: explicitDirection ?? suffixDirection(route),
     arrivalAt,
     timeLabel,
     distanceM: distance != null && distance >= 0 ? distance : null,
-    plate: readPlate(p.licensePlate),
+    plate,
     tripId,
     departsAt: waitingDeparture(tripId, fetchedAt),
     position: readPosition(p),
     realtime: p.realtime === true,
     universalAccess: isUniversalAccessVehicle(route, p.resourceId, p.isElectric),
-    electric: p.isElectric === true,
+    electric: p.isElectric === true || isElectricPlate(plate),
     seenAt: fetchedAt,
   };
 }
@@ -272,7 +360,7 @@ export function departureLabel(arrival: Pick<LiveArrival, 'departsAt'>, now: num
 }
 
 /** Orden de la lista: las que esperan en la cabecera no llegan antes de su salida. */
-function arrivalOrder(arrival: LiveArrival): number {
+export function arrivalOrder(arrival: Pick<LiveArrival, 'arrivalAt' | 'departsAt'>): number {
   return arrival.departsAt != null ? Math.max(arrival.arrivalAt, arrival.departsAt) : arrival.arrivalAt;
 }
 
@@ -363,15 +451,35 @@ export function parseStopInfo(raw: unknown, fetchedAt: number): StopInfoParse {
 /**
  * Ya pasó por el paradero. Una que esperaba en la cabecera se da por pasada
  * cuando vence su salida, no su llegada: sin un dato posterior a la salida no
- * se sabe dónde va.
+ * se sabe dónde va. Una con la hora del GPS (`gps.holdMs`), cuando pasó lo
+ * que duran las paradas en ese paradero; las demás, PASSED_TOLERANCE_MS
+ * después de su hora.
  */
 export function isGone(arrival: LiveArrival, now: number): boolean {
-  return (arrival.departsAt ?? arrival.arrivalAt) < now - PASSED_TOLERANCE_MS;
+  if (arrival.departsAt != null) return arrival.departsAt < now - PASSED_TOLERANCE_MS;
+  const hold = arrival.gps?.timed && arrival.gps.holdMs != null ? arrival.gps.holdMs : PASSED_TOLERANCE_MS;
+  return arrival.arrivalAt < now - hold;
 }
 
 /** Minutos que faltan: redondeado, nunca negativo. */
 export function minutesUntil(arrival: LiveArrival, now: number): number {
   return Math.max(0, Math.round((arrival.arrivalAt - now) / 60_000));
+}
+
+/**
+ * Metros que le faltan ahora por el recorrido a una micro con `gps.timed`,
+ * con la misma estimación de sus minutos: los de su último GPS menos lo que
+ * avanzó desde entonces, al ritmo que la trae a la hora estimada. El GPS llega
+ * con ~45 s de atraso: «llegando · a 676 m» era la distancia de hace casi un
+ * minuto, y el mapa ya dibuja la micro avanzada (gps-ahead.ts). Sin
+ * `gps.timed`, la de su último GPS (sin velocidad no hay cómo avanzarla).
+ */
+export function gpsMetersNow(arrival: Pick<LiveArrival, 'arrivalAt' | 'gps'>, now: number): number | null {
+  const { gps } = arrival;
+  if (!gps) return null;
+  const travel = arrival.arrivalAt - gps.positionAt;
+  if (!gps.timed || travel <= 0) return gps.timed ? 0 : gps.alongM;
+  return gps.alongM * Math.min(1, Math.max(0, (arrival.arrivalAt - now) / travel));
 }
 
 export interface ArrivalGroup {
@@ -404,6 +512,11 @@ export function upcomingArrivals(snapshot: StopInfoSnapshot, now: number): LiveA
 
 export function snapshotAge(snapshot: StopInfoSnapshot, now: number): number {
   return Math.max(0, now - snapshot.fetchedAt);
+}
+
+/** "155 m", "1,2 km": la distancia de una micro al paradero. */
+export function formatDistance(meters: number): string {
+  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
 /** "recién", "hace 40 s", "hace 3 min". */
@@ -475,6 +588,12 @@ export interface LiveArrivalsState {
   lastFailure: LiveFailure | null;
   /** Respuestas vacías seguidas que no reemplazaron al dato anterior. */
   ignoredEmpty: number;
+  /**
+   * Lo que el GPS de las líneas del paradero ve venir y la lista no trae
+   * (src/realtime/stop-gps.ts). Sigue entre consultas: si una falla, lo
+   * último vale mientras su GPS no tenga más de GPS_ONLY_MAX_AGE_MS.
+   */
+  gps?: StopGpsCompletion | null;
 }
 
 export const INITIAL_LIVE_STATE: LiveArrivalsState = {
@@ -582,7 +701,41 @@ export function applySnapshot(
     failures: 0,
     lastFailure: null,
     ignoredEmpty: 0,
+    // Hasta que llegue el GPS de esta vuelta: liveView no repite las que la lista nueva ya trae.
+    gps: state.gps ?? null,
   };
+}
+
+/** Marca eléctricas las llegadas cuya patente está en la lista del recolector; si ninguna cambia, el mismo arreglo. */
+function markElectric(arrivals: LiveArrival[]): LiveArrival[] {
+  let out: LiveArrival[] | null = null;
+  arrivals.forEach((a, i) => {
+    if (a.electric || !isElectricPlate(a.plate)) return;
+    out ??= [...arrivals];
+    out[i] = { ...a, electric: true };
+  });
+  return out ?? arrivals;
+}
+
+/**
+ * Cuando llega la lista de eléctricas (/api/fleet, isElectricPlate), marca
+ * las llegadas que ya se muestran, sin esperar la consulta siguiente. El
+ * mismo estado si no cambia nada.
+ */
+export function markElectricArrivals(state: LiveArrivalsState): LiveArrivalsState {
+  const arrivals = state.snapshot ? markElectric(state.snapshot.arrivals) : null;
+  const gpsArrivals = state.gps ? markElectric(state.gps.arrivals) : null;
+  if (arrivals === (state.snapshot?.arrivals ?? null) && gpsArrivals === (state.gps?.arrivals ?? null)) return state;
+  return {
+    ...state,
+    snapshot: state.snapshot && arrivals ? { ...state.snapshot, arrivals } : state.snapshot,
+    gps: state.gps && gpsArrivals ? { ...state.gps, arrivals: gpsArrivals } : state.gps,
+  };
+}
+
+/** El GPS de esta vuelta: reemplaza al anterior. */
+export function applyGpsCompletion(state: LiveArrivalsState, gps: StopGpsCompletion | null): LiveArrivalsState {
+  return { ...state, gps };
 }
 
 export function applyFailure(state: LiveArrivalsState, failure: LiveFailure): LiveArrivalsState {
@@ -594,6 +747,211 @@ export function nextPollDelay(failures: number): number {
   if (failures === 0) return 30_000;
   if (failures < 3) return 60_000;
   return 5 * 60_000;
+}
+
+/**
+ * ¿La lista ya trae esta micro? Por patente; sin patente no se sabe si es la
+ * misma, así que basta con que traiga alguna de su servicio.
+ */
+export function listedIn(listed: readonly Pick<LiveArrival, 'plate' | 'route'>[]): (bus: { plate: string | null; route: string }) => boolean {
+  const plates = new Set(listed.flatMap((a) => (a.plate ? [a.plate] : [])));
+  const services = new Set(listed.map((a) => a.route));
+  return (bus) => (bus.plate ? plates.has(bus.plate) : services.has(bus.route));
+}
+
+// ── Minutos con el GPS ──────────────────────────────────────────────────────
+// Medido en hora punta en 8 paraderos (9-12-2026,
+// docs/research/minutos-con-el-gps-2026-12-09.md): con micros a 5 a 10 min,
+// error típico de 1,6 min con el GPS y de 3,0 con la fuente;
+// cuando la ficha decía «llegando», la micro estaba a más de 2 min en el
+// 32 % de los casos con las reglas de antes y en el 6 % con estas.
+//
+// En cada vuelta la ficha pide el GPS de todos los sentidos del paradero
+// (src/realtime/stop-gps.ts) y con él:
+// - Una micro de la lista que el GPS ve venir va con la hora que estima el
+//   visor desde su último GPS y la velocidad medida de cada tramo, si la
+//   mayor parte del camino la tiene (`gps.timed`); si no, con la de la fuente.
+//   Lo que decía la fuente queda en `announcedAt`.
+// - Una que el GPS ya ve pasada sale de la lista aunque la fuente la siga
+//   anunciando o el visor la retuviera (`carryUnannounced`).
+// - Una que la fuente dejó de anunciar y el GPS ve venir sigue con la hora
+//   del GPS, marcada como que la fuente no la anuncia (`unlisted`), igual que
+//   una que la lista nunca trajo.
+// - Una de la lista que el GPS no trae en esa consulta (ni lo conservaba de
+//   antes: al abrir la ficha) va con la posición que trae la lista, que es la
+//   de su GPS sin hora ni rumbo (withListedPositions en stop-gps.ts).
+// - Una que según el GPS ya llegó se da por ida cuando pasa lo que duran las
+//   paradas en ese paradero (`gps.holdMs`, stopHoldMs en stop-gps.ts), aunque
+//   la fuente la siga anunciando: no vuelve con sus minutos (isGone).
+// Se reconoce por patente. Sin patente, o sin GPS de hace a lo más
+// GPS_ONLY_MAX_AGE_MS, queda lo de la fuente.
+
+/** Las micros del GPS de la última consulta que sirven ahora: con su GPS de hace a lo más GPS_ONLY_MAX_AGE_MS. */
+function freshGps(gps: StopGpsCompletion | null | undefined, now: number): LiveArrival[] {
+  return gps ? gps.arrivals.filter((a) => a.gps != null && now - a.gps.positionAt <= GPS_ONLY_MAX_AGE_MS) : [];
+}
+
+/** Una llegada de la lista con lo que dice el GPS de esa misma micro. */
+function retimed(arrival: LiveArrival, bus: LiveArrival, snapshotFetchedAt: number): LiveArrival {
+  const withGps: LiveArrival = {
+    ...arrival,
+    gps: bus.gps,
+    position: bus.position ?? arrival.position,
+    realtime: true,
+    // La fuente ya no la anuncia (la retuvo el visor): ahora la sigue el GPS.
+    unlisted: isUnannounced(arrival, snapshotFetchedAt) || undefined,
+  };
+  if (!bus.gps?.timed) return withGps;
+  // Con su GPS en el recorrido ya salió de la cabecera: vale la hora del GPS.
+  return { ...withGps, arrivalAt: bus.arrivalAt, departsAt: null, announcedAt: arrival.arrivalAt };
+}
+
+/**
+ * Lo que se muestra del paradero: la lista de la fuente (con las que retuvo
+ * el visor) con lo que dice el GPS de cada micro, sin las que el GPS ve
+ * pasadas, más las que el GPS ve venir y la lista no trae (`listedIn`) y
+ * llegarían en UNLISTED_HORIZON_MS, sin las que ya pasaron, en orden de
+ * llegada. Con `correct` (minutesCorrection), las que quedan con la hora de
+ * la fuente van con esa hora corregida y las que cronometra el GPS, con la
+ * suya corrida con lo medido.
+ */
+function withGpsArrivals(
+  snapshot: StopInfoSnapshot,
+  gps: StopGpsCompletion | null | undefined,
+  now: number,
+  correct: AppMinutesCorrection | null,
+): LiveArrival[] {
+  const buses = freshGps(gps, now);
+  const passed = new Set(gps?.passed ?? []);
+  const byPlate = new Map(buses.flatMap((bus) => (bus.plate ? [[bus.plate, bus] as const] : [])));
+  const fromSource = snapshot.arrivals.flatMap((arrival) => {
+    if (arrival.plate && passed.has(arrival.plate)) return [];
+    const bus = arrival.plate ? byPlate.get(arrival.plate) : undefined;
+    const withGps = bus ? retimed(arrival, bus, snapshot.fetchedAt) : arrival;
+    const shown = correct ? correct(withGps) : withGps;
+    return isGone(shown, now) ? [] : [shown];
+  });
+  const isListed = listedIn(fromSource);
+  const unlisted = buses
+    .filter((bus) => !isListed(bus))
+    .map((bus): LiveArrival => (correct ? correct({ ...bus, unlisted: true }) : { ...bus, unlisted: true }))
+    .filter((bus) => !isGone(bus, now) && bus.arrivalAt - now <= UNLISTED_HORIZON_MS);
+  return [...fromSource, ...unlisted].sort((a, b) => arrivalOrder(a) - arrivalOrder(b));
+}
+
+// ── Minutos de la app corregidos ────────────────────────────────────────────
+// Una micro con GPS que la ficha deja con los minutos de la fuente (el GPS del
+// visor no la trae, o no tiene la velocidad medida de la mayor parte del
+// camino) va con esa hora corregida con lo que mide el recolector cada día
+// (/api/app-error, src/realtime/app-error.ts): cuánto se atrasa la app a esa
+// hora y con ese plazo, más lo que se apartan su línea y su paradero. Es la
+// misma corrección del planificador (appErrorOf en src/lib/journey-live.ts):
+// el 9-12-2026 bajó el error típico de los minutos de la app a 10–20 min de
+// plazo de 3,0 a 2,4 min. La hora de la fuente queda en `announcedAt`.
+// - Sin medición de esa hora y plazo (menos de APP_ERROR_MIN_ANNOUNCEMENTS
+//   anuncios), queda la hora de la fuente.
+// - Las que esperan en la cabecera (`departsAt`) y las sin GPS no se corrigen:
+//   la medición es de micros con GPS que ya salieron.
+// - Una corrección hacia antes no la deja a menos de CORRECTED_FLOOR_MS de
+//   cuando la fuente la anunció (ni antes de la hora de la fuente, si era
+//   menos): sola no lleva una fila a «llegando», que hoy casi siempre dicen
+//   las que cronometra el GPS. A 2–5 min la corregida todavía yerra ~1,2 min
+//   (típico, mañana del 10-12-2026).
+// - Se da por pasada como cualquiera de la fuente: PASSED_TOLERANCE_MS después
+//   de la hora corregida (isGone), sin la parada medida de las que cronometra
+//   el GPS: sigue siendo una estimación sin posición. Una que la fuente dejó de
+//   anunciar se conserva con su regla (`carryUnannounced`, con la hora de la
+//   fuente): la fuente la suelta al vencer su hora, y el 8-12-2026 la más
+//   lenta pasó 2 min 13 s después.
+// - Se ve como la de la fuente (en verde si trae GPS): corregida yerra menos
+//   que sin corregir y más que las del GPS (mañana del 10-12-2026, 2 a 20
+//   min de plazo, error típico: GPS 1,1 min; app 2,0; app con la mejor
+//   corrección posible, 1,5).
+
+/** Una llegada de la fuente con su hora corregida, o la misma si no hay qué corregir. */
+export type AppMinutesCorrection = (arrival: LiveArrival) => LiveArrival;
+
+/** Lo menos que queda una hora corregida después de que la fuente la anunció (si la fuente no decía menos). */
+export const CORRECTED_FLOOR_MS = 60_000;
+
+/**
+ * La corrección de las llegadas de la fuente al paradero `stopId` (id del
+ * visor, «gtfs-stop-49311») con la medición `table`; null sin medición. Cada
+ * llegada se reconoce por su línea y sentido del visor (`services`, de
+ * indexLiveServices), y la 201 AU va aparte de la 201: la app se equivoca
+ * distinto con ellas.
+ */
+export function appMinutesCorrection(
+  table: AppErrorTable | null,
+  stopId: string,
+  services: ReadonlyMap<string, LiveServiceMatch>,
+): AppMinutesCorrection | null {
+  if (!table || table.at <= 0) return null;
+  const stop = stopId.replace(/^gtfs-stop-/, '');
+  return (arrival) => {
+    if (!arrival.realtime || arrival.departsAt != null || arrival.gps?.timed || arrival.corrected) return arrival;
+    const match = services.get(arrival.route);
+    if (!match) return arrival;
+    const line = appErrorLineKey(match.route.code, match.direction.directionId, isUniversalAccessService(arrival.route));
+    const announcedMin = Math.max(0, (arrival.arrivalAt - arrival.seenAt) / 60_000);
+    const error = measuredAppError(table, { at: arrival.seenAt, announcedMin, line, stop });
+    if (!error) return arrival;
+    const floor = Math.min(Math.max(arrival.arrivalAt, arrival.seenAt), arrival.seenAt + CORRECTED_FLOOR_MS);
+    const arrivalAt = Math.max(floor, Math.round(arrival.arrivalAt + error.biasMin * 60_000));
+    return { ...arrival, arrivalAt, announcedAt: arrival.arrivalAt, corrected: true };
+  };
+}
+
+// ── Minutos del visor corridos con lo medido ────────────────────────────────
+// Desde el 11-12-2026 el recolector calcula, con la misma regla de la ficha
+// (lib/visor-eta.ts), los minutos del visor de las micros que anuncia la app
+// y los junta cada día con su paso real (/api/app-error, `visor`). La tarde-
+// noche de ese día, por plazo (menos de 2 min, 2–5, 5–10, 10–20, 20–30): la
+// micro llegó 0,0 / 0,1 / 0,2 / 0,4 / 0,8 min antes de lo que decía el visor,
+// con un error típico de 0,4 / 0,7 / 1,1 / 1,7 / 2,5 min (la app: 0,8 / 1,4 /
+// 2,2 / 3,6 / 5,0). El sábado 12 casi no tuvo atraso. Una micro que el GPS
+// cronometra va con su hora corrida con lo medido a esa hora y con ese plazo
+// en días del mismo tipo, al menos VISOR_MIN_DAYS (visorMinutesShift en
+// app-error.ts): no hay constantes que mantener, se ajusta solo con lo que
+// mide cada día.
+// - El plazo es el que estimó el visor desde el GPS de la micro (de su hora a
+//   la estimada), no el que queda ahora: entre un GPS y el siguiente la hora no
+//   se mueve, como sin corrección.
+// - Sin medición de esa hora en días del mismo tipo, la hora del visor tal
+//   cual: lo del viernes puesto el sábado lo empeoró.
+// - El recolector sigue midiendo los minutos sin corregir: si midiera los
+//   corridos, lo medido se iría a cero y la corrección con ello.
+
+/**
+ * Corre la hora de las micros que cronometra el GPS (`gps.timed`) con lo
+ * medido de los minutos del visor; null sin medición. Las demás, igual.
+ */
+export function visorMinutesCorrection(table: AppErrorTable | null): AppMinutesCorrection | null {
+  if (!table || table.at <= 0 || !table.visor) return null;
+  return (arrival) => {
+    const { gps } = arrival;
+    if (!gps?.timed || gps.shiftMs != null) return arrival;
+    const shift = visorMinutesShift(table, gps.positionAt, Math.max(0, (arrival.arrivalAt - gps.positionAt) / 60_000));
+    if (shift == null) return arrival;
+    const shiftMs = Math.round(shift * 60_000) || 0;
+    return { ...arrival, arrivalAt: arrival.arrivalAt + shiftMs, gps: { ...gps, shiftMs } };
+  };
+}
+
+/**
+ * Lo que corrige `liveView` en un paradero: la hora de la fuente que queda
+ * (appMinutesCorrection) y la que estima el visor con el GPS
+ * (visorMinutesCorrection); null sin medición.
+ */
+export function minutesCorrection(
+  table: AppErrorTable | null,
+  stopId: string,
+  services: ReadonlyMap<string, LiveServiceMatch>,
+): AppMinutesCorrection | null {
+  const app = appMinutesCorrection(table, stopId, services);
+  const visor = visorMinutesCorrection(table);
+  if (!app || !visor) return app ?? visor;
+  return (arrival) => (arrival.gps?.timed ? visor(arrival) : app(arrival));
 }
 
 export type LiveViewKind =
@@ -617,7 +975,8 @@ export interface LiveView {
   lastFailure: LiveFailure | null;
 }
 
-export function liveView(state: LiveArrivalsState, now: number, loading: boolean): LiveView {
+/** Lo que se muestra; con `correct` (minutesCorrection), con las horas corregidas con lo medido. */
+export function liveView(state: LiveArrivalsState, now: number, loading: boolean, correct: AppMinutesCorrection | null = null): LiveView {
   const snapshot = state.snapshot;
   const usable = snapshot != null && snapshotAge(snapshot, now) <= SNAPSHOT_MAX_AGE_MS;
   const failed: LiveViewKind | null = state.lastFailure
@@ -628,14 +987,16 @@ export function liveView(state: LiveArrivalsState, now: number, loading: boolean
   const none = { arrivals: [], notes: [], alerts: [], ageMs: null, fetchedAt: null, lastFailure: state.lastFailure };
 
   if (usable) {
+    const arrivals = withGpsArrivals(snapshot, state.gps, now, correct);
+    // La nota «pasa cada…» o «sin datos en vivo» de una línea que el GPS ve venir sobra.
+    const seenRoutes = new Set(arrivals.filter((a) => a.unlisted).map((a) => a.route));
     const base = {
-      notes: state.notes,
+      notes: seenRoutes.size > 0 ? state.notes.filter((n) => !seenRoutes.has(n.route)) : state.notes,
       alerts: snapshot.alerts,
       ageMs: snapshotAge(snapshot, now),
       fetchedAt: snapshot.fetchedAt,
       lastFailure: state.lastFailure,
     };
-    const arrivals = upcomingArrivals(snapshot, now);
     if (arrivals.length > 0) {
       const kind = base.ageMs > STALE_AFTER_MS ? 'stale' : 'live';
       return { ...base, kind, arrivals };
@@ -728,6 +1089,61 @@ export function indexLiveServices(routes: readonly Route[]): Map<string, LiveSer
     }
   }
   return index;
+}
+
+/** Cómo se pinta la fila de un servicio en vivo: el color y el nombre en la insignia. */
+export interface LiveLineLook {
+  color: string;
+  livery?: LiveryName;
+}
+
+/**
+ * Cómo se pinta un servicio en vivo que el visor no tiene (un recorrido nuevo
+ * que la app ya anuncia y su GTFS todavía no trae), por número de línea
+ * (`lineFamily`): con el nombre de su línea en la insignia y el color que
+ * tendrá cuando entre, el de sus recorridos si todos tienen el mismo o, si
+ * no, el de las líneas sin color oficial de esa empresa (`operatorColor`).
+ * Entra solo la línea urbana con una sola empresa y un solo nombre; en una
+ * con empresa por recorrido (la 50) no se sabe cuál, y el servicio queda en gris.
+ */
+export function indexLiveLines(routes: readonly Route[]): Map<string, LiveLineLook> {
+  const families = new Map<string, Route[]>();
+  for (const route of routes) {
+    if (routeMode(route) !== 'micro') continue;
+    const family = lineFamily(route.code);
+    (families.get(family) ?? families.set(family, []).get(family)!).push(route);
+  }
+  const lines = new Map<string, LiveLineLook>();
+  for (const [family, members] of families) {
+    const operators = new Set(members.map((route) => route.operator));
+    const liveries = new Set(members.map((route) => routeLiveryName(route)?.join('\n') ?? ''));
+    if (operators.size !== 1 || liveries.size !== 1) continue;
+    const colors = new Set(members.map((route) => route.color.toLowerCase()));
+    const operator = members[0].operator;
+    const livery = routeLiveryName(members[0]);
+    lines.set(family, {
+      color: colors.size === 1 ? members[0].color : operatorColor(operator, family),
+      ...(livery ? { livery } : {}),
+    });
+  }
+  return lines;
+}
+
+/**
+ * Cómo se pinta la fila de un servicio en vivo: como su recorrido o, si el
+ * visor no lo tiene, como su línea (indexLiveLines). Solo el color y el
+ * nombre: destino, sentido y trazado se leen del calce, nunca de aquí.
+ */
+export function liveServiceLook(
+  service: string,
+  match: LiveServiceMatch | undefined,
+  lines: ReadonlyMap<string, LiveLineLook>,
+): LiveLineLook | undefined {
+  if (match) {
+    const livery = routeLiveryName(match.route);
+    return { color: match.route.color, ...(livery ? { livery } : {}) };
+  }
+  return lines.get(lineFamily(service));
 }
 
 /** Código para mostrar: el nombre de la fuente ("20A", "23B") o el de la línea ("401", "201" también para "201AUI", "02C-Y"). */

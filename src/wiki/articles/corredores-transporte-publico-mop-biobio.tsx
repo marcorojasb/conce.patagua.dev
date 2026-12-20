@@ -7,7 +7,10 @@
 // 2026-12-04; bitácora en docs/research/.
 
 import { Info } from 'lucide-react';
+import { RouteBadge } from '@/components/route-badge';
+import { FigureRow, type Figure } from '@/components/ui/figure-row';
 import { Notice } from '@/components/ui/notice';
+import { curatedRouteColor } from '@/data/route-identity';
 import { MapLink } from '@/wiki/map-link';
 import { TraceFigure } from '@/wiki/trace-figure';
 import {
@@ -64,6 +67,26 @@ const DC_1NOV2022 = 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-cor
 
 const LINK = 'underline underline-offset-2';
 
+// Lo que dijo De Grange el 21-ago-2026 del paso a obra pública.
+const OBRA_PUBLICA_FIGURES: Figure[] = [
+  { key: 'inversion', value: '−20 %', label: 'inversión, o más' },
+  { key: 'r160', value: '+2 meses', label: 'Ruta 160' },
+  { key: 'r150', value: '+11 meses', label: 'Ruta 150', tone: 'stale' },
+];
+
+// Líneas del GTFS oficial que hoy van con el tráfico por donde irían los corredores.
+const SHARED_LANES: { road: string; where: string; codes: string[] }[] = [
+  { road: 'Ruta 160', where: 'todo el tramo', codes: ['302', '304'] },
+  { road: 'Ruta 160', where: 'en parte, en San Pedro de la Paz', codes: ['22RC', '23CH'] },
+  { road: 'Ruta 160', where: 'el primer medio kilómetro, desde Daniel Belmar', codes: ['20TM', '20ZW', '22JO', '23BS', '23NT'] },
+  {
+    road: 'Ruta 150',
+    where: 'todo el tramo',
+    codes: ['17AW', '17MC', '30MB', '30NC', '30QE', '30RD', '31DF', '32EG', '32JK', '62HM', '401', '401Y', '411', '421'],
+  },
+  { road: 'Ruta 150', where: 'en parte', codes: ['50YP'] },
+];
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function CorredoresTransportePublicoMOPBiobio() {
   return (
@@ -76,13 +99,19 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         </strong>{' '}
         Licitaciones y ofertas de 2024–2026, oficio de Hacienda (24-jul-2026),
         paso a obra pública (6-ago-2026) y licitación del diseño de la Ruta 160
-        (30-nov-2026). <strong>Pendientes</strong>: las resoluciones de cierre
-        de la Dirección General de Concesiones (DGC), que solo reporta la
-        prensa; la licitación del diseño de la Ruta 150 y el Tramo II; la
-        ficha en el Banco Integrado de Proyectos (BIP) de las dos
-        recomendaciones satisfactorias (RS) de 2026, el visto bueno del
-        Ministerio de Desarrollo Social y Familia (MDSF) tras su evaluación
-        social; y el texto de la glosa del Presupuesto 2027.
+        (30-nov-2026).
+        <span className="mt-1 block">
+          <strong>Pendientes:</strong>
+        </span>
+        <ul className="ml-5 list-disc">
+          <li>las resoluciones de cierre de la Dirección General de Concesiones (DGC), que solo reporta la prensa;</li>
+          <li>la licitación del diseño de la Ruta 150 y el Tramo II;</li>
+          <li>
+            la ficha en el Banco Integrado de Proyectos (BIP) de las dos recomendaciones satisfactorias (RS) de 2026, el
+            visto bueno del Ministerio de Desarrollo Social y Familia (MDSF) tras su evaluación social;
+          </li>
+          <li>el texto de la glosa del Presupuesto 2027.</li>
+        </ul>
       </VerifiedBanner>
 
       <Notice icon={<Info />}>
@@ -245,47 +274,78 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           subsidio a la construcción en 22 cuotas anuales y otro anual a la
           operación (
           <SourceLink href={BASES_R160_1}>bases Ruta 160, art. 1.13</SourceLink>
-          ). El 21-ago De Grange dijo que el cambio ahorra más de 20 % en
-          inversión y atrasa unos 2 meses la Ruta 160 y unos 11 la Ruta 150 (
+          ).
+        </p>
+        <p className="text-[13px] text-muted-foreground">
+          Lo que dijo De Grange del cambio el 21-ago (
           <SourceLink href={BBCL_21AGO}>BioBioChile · 21-ago-2026</SourceLink>
-          ).
+          ):
         </p>
-        <p>
-          El 20-ago-2026, en la Comisión de Obras Públicas del Senado, la
-          directora general de Concesiones, Lorena Herrera, dijo que aún no se
-          oficiaba a los licitantes y que el cierre se haría "a través de una
-          resolución de la Dirección General de Concesiones con visto bueno de
-          diferentes ministerios" (
-          <SourceLink href={BBCL_20AGO}>BioBioChile · 20-ago-2026</SourceLink>
-          ). El Gobierno había sostenido que el decreto de adjudicación "nunca
-          llegó a firmarse" (
-          <SourceLink href={BBCL_EXPLICA}>BioBioChile · 7-ago-2026</SourceLink>
-          ). En cambio, según BioBioChile, la DGC dijo el 20-ago que "aún no se
-          ha retirado la toma de razón de la concesión", y Diario Concepción
-          habla de revocar "las actas de adjudicación" y "los oficios de
-          adjudicación" (
-          <SourceLink href={DC_28OCT}>Diario Concepción · 28-oct-2026</SourceLink>
-          ). Sin las resoluciones de cierre no se sabe qué actos se dejaron
-          sin efecto.
-        </p>
-        <p>
-          Presupuesto 2027, según la prensa: la Comisión Especial Mixta de
-          Presupuestos agregó a la partida del MOP una glosa que obliga a
-          informar cada trimestre el avance de los tres corredores y en 15
-          días cualquier cambio de modalidad, cronograma o alcance (
-          <SourceLink href={DC_MIXTA}>Diario Concepción · 11-nov-2026</SourceLink>
-          ), y la Cámara aprobó la partida con informes trimestrales sobre
-          avance, costos, financiamiento y cronogramas (
-          <SourceLink href={DC_CAMARA}>Diario Concepción · 16-nov-2026</SourceLink>
-          ). El Congreso despachó la ley el 25-nov-2026 (
-          <SourceLink href={DC_DESPACHO}>Diario Concepción · 25-nov-2026</SourceLink>
-          ). Después, Diario Concepción resumió que la ley trae reportes de
-          avance físico y financiero, costos, plazos y cambios de modalidad,
-          sin decir cada cuánto, y que esas obligaciones "no representan por
-          sí mismas una asignación adicional de recursos" (
-          <SourceLink href={DC_GLOSA}>Diario Concepción · 27-nov-2026</SourceLink>
-          ).
-        </p>
+        <FigureRow figures={OBRA_PUBLICA_FIGURES} />
+        <p>Qué se dijo del cierre de las concesiones:</p>
+        <Timeline
+          items={[
+            {
+              date: '7-ago-2026',
+              event: <>El Gobierno sostiene que el decreto de adjudicación "nunca llegó a firmarse".</>,
+              source: { href: BBCL_EXPLICA, label: 'BioBioChile' },
+            },
+            {
+              date: '20-ago-2026',
+              event: (
+                <>
+                  En la Comisión de Obras Públicas del Senado, la directora general de Concesiones, Lorena Herrera, dice
+                  que aún no se oficia a los licitantes y que el cierre será "a través de una resolución de la Dirección
+                  General de Concesiones con visto bueno de diferentes ministerios"; según BioBioChile, la DGC dijo que
+                  "aún no se ha retirado la toma de razón de la concesión".
+                </>
+              ),
+              source: { href: BBCL_20AGO, label: 'BioBioChile' },
+            },
+            {
+              date: '28-oct-2026',
+              event: <>Diario Concepción habla de revocar "las actas de adjudicación" y "los oficios de adjudicación".</>,
+              source: { href: DC_28OCT, label: 'Diario Concepción' },
+            },
+          ]}
+        />
+        <p>Sin las resoluciones de cierre no se sabe qué actos se dejaron sin efecto.</p>
+        <p>Presupuesto 2027, según la prensa:</p>
+        <Timeline
+          items={[
+            {
+              date: '11-nov-2026',
+              event: (
+                <>
+                  La Comisión Especial Mixta de Presupuestos agrega a la partida del MOP una glosa: informar cada trimestre
+                  el avance de los tres corredores y en 15 días cualquier cambio de modalidad, cronograma o alcance.
+                </>
+              ),
+              source: { href: DC_MIXTA, label: 'Diario Concepción' },
+            },
+            {
+              date: '16-nov-2026',
+              event: <>La Cámara aprueba la partida con informes trimestrales sobre avance, costos, financiamiento y cronogramas.</>,
+              source: { href: DC_CAMARA, label: 'Diario Concepción' },
+            },
+            {
+              date: '25-nov-2026',
+              event: <>El Congreso despacha la ley.</>,
+              source: { href: DC_DESPACHO, label: 'Diario Concepción' },
+            },
+            {
+              date: '27-nov-2026',
+              event: (
+                <>
+                  Según Diario Concepción, la ley trae reportes de avance físico y financiero, costos, plazos y cambios de
+                  modalidad, sin decir cada cuánto, y esas obligaciones "no representan por sí mismas una asignación
+                  adicional de recursos".
+                </>
+              ),
+              source: { href: DC_GLOSA, label: 'Diario Concepción' },
+            },
+          ]}
+        />
         <Sources>
           <SourceLink href={FICHA_R160}>MOP Concesiones · ficha Electrocorredores de Concepción R160 (dic-2025)</SourceLink>
           <SourceLink href={FICHA_R150}>MOP Concesiones · ficha R150 y Tramo II (dic-2025)</SourceLink>
@@ -479,19 +539,28 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           <SourceLink href={DC_7NOV2025}>Diario Concepción · 7-nov-2025</SourceLink>
           ), no calzan con las oficiales.
         </p>
+        <p>En el GTFS oficial que usa el visor, hoy comparten pista con el tráfico:</p>
+        <DataTable columns={['Ruta', 'Por dónde', 'Líneas']}>
+          {SHARED_LANES.map((row) => (
+            <tr key={`${row.road}-${row.where}`}>
+              <td className="px-3 py-2 font-medium">{row.road}</td>
+              <td className="px-3 py-2">{row.where}</td>
+              <td className="px-3 py-2">
+                <span className="flex flex-wrap gap-1">
+                  {row.codes.map((code) => (
+                    <RouteBadge key={code} code={code} color={curatedRouteColor(code) ?? ''} neutral={!curatedRouteColor(code)} size="sm" />
+                  ))}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
         <p>
-          En el GTFS oficial que usa el visor, hoy comparten pista con el
-          tráfico en la Ruta 160 la 302 y la 304 en todo el tramo; la 22RC y
-          la 23CH en parte, en San Pedro de la Paz; y la 20TM, 20ZW, 22JO,
-          23BS y 23NT solo en el primer medio kilómetro, desde Daniel Belmar.
-          En la Ruta 150, la
-          17AW, 17MC, 30MB, 30NC, 30QE, 30RD, 31DF, 32EG, 32JK y 62HM y los
-          interurbanos 401/401Y/411/421 en todo el tramo, y la 50YP en parte
-          (ver{' '}
+          En el Tramo II, servicios a Hualpén y Talcahuano. La Ruta 150 en el visor, en{' '}
           <a href="/wiki/concepcion-tome" className={LINK}>
             Concepción ↔ Tomé
           </a>
-          ); en el Tramo II, servicios a Hualpén y Talcahuano.
+          .
         </p>
       </Section>
 
@@ -502,10 +571,16 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           complementario que la concesionaria podía explotar: áreas para
           estaciones de servicio de combustibles y recarga eléctrica (art.
           1.12.3.3 de las bases; búsqueda en el texto OCR, sin los
-          Antecedentes Referenciales). En
-          obra construía el eje completo (calzadas de autos, ciclovías,
-          veredas, desniveles y paraderos) y en explotación conservaba solo la
-          calzada de buses y sus medianas. Los buses siguen en el régimen del
+          Antecedentes Referenciales).
+        </p>
+        <KeyValueList
+          items={[
+            ['En obra', 'el eje completo: calzadas de autos, ciclovías, veredas, desniveles y paraderos.'],
+            ['En explotación', 'solo la calzada de buses y sus medianas.'],
+          ]}
+        />
+        <p>
+          Los buses siguen en el régimen del
           Ministerio de Transportes y Telecomunicaciones (MTT) del{' '}
           <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>
             Perímetro de Exclusión 2024
@@ -723,6 +798,8 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           ambiental. Las concesiones tuvieron informes favorables del MDSF en
           2024; las RS de 2026 son de Vialidad y cubren solo la ingeniería de
           detalle.
+        </p>
+        <p className="text-[12px] text-muted-foreground">
           Cuando el exministro de Transportes Juan Carlos Muñoz lamentó en X
           que "se descarta un trabajo de más de una década", De Grange le
           respondió que "ya se obtuvieron ambas RS recientemente" (

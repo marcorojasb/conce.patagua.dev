@@ -21,13 +21,25 @@ export interface StaticServicePattern {
   confidence: SimulationConfidence;
   sourceLabel: string;
   sourceUrl: string;
-  note: string;
+  /** Lo que la lista deja fuera o junta, con sus horas (la ficha lo muestra en chips). */
+  remarks: readonly PatternRemark[];
   /**
    * Salidas publicadas una a una, [salidaMin, duraciónMin]. Si existe, el
    * horario se expande desde aquí y start/end/headway/duration quedan solo
    * como resumen (primera, última, intervalo y duración medianos).
    */
   trips?: ScheduledTrip[];
+}
+
+/**
+ * Una observación de la lista de salidas: una etiqueta corta y, si las
+ * nombra, las horas de salida («08:00», o «06:37 Los Canelos» si sale de otra
+ * estación) o la otra imagen de EFE que se sumó.
+ */
+export interface PatternRemark {
+  label: string;
+  times?: readonly string[];
+  href?: string;
 }
 
 function min(hhmm: string): number {
@@ -48,8 +60,8 @@ const SUNDAY: StaticServiceDay[] = ['sunday'];
 //
 // Solo entran corridas de cabecera a cabecera: la simulación interpola cada
 // viaje sobre el trazado completo, así que los servicios cortos de lunes a
-// viernes quedan fuera y se nombran en la nota de cada patrón.
-export const EFE_VALID_FROM = '15-07-2026';
+// viernes quedan fuera y se nombran, con su hora, en `remarks`.
+export const EFE_VALID_FROM = '15 jul 2026';
 const EFE_UPLOADS = 'https://www.efe.cl/wp-content/uploads/2026/07/';
 
 type EfeRun = readonly [departure: string, arrival: string];
@@ -63,7 +75,7 @@ function medianMin(values: number[]): number {
 }
 
 function efePattern(
-  meta: Pick<StaticServicePattern, 'id' | 'routeId' | 'direction' | 'directionLabel' | 'days' | 'note'> & {
+  meta: Pick<StaticServicePattern, 'id' | 'routeId' | 'direction' | 'directionLabel' | 'days' | 'remarks'> & {
     itinerary: string;
     image: string;
   },
@@ -87,7 +99,7 @@ function efePattern(
     confidence: 'official',
     sourceLabel: `EFE · itinerario ${meta.itinerary} · vigente desde ${EFE_VALID_FROM}`,
     sourceUrl: `${EFE_UPLOADS}${meta.image}`,
-    note: meta.note,
+    remarks: meta.remarks,
     trips,
   };
 }
@@ -197,8 +209,9 @@ const MERCADO_HUALQUI = { direction: 'reverse', directionLabel: 'Mercado Talcahu
 const CORONEL_CONCEPCION = { direction: 'forward', directionLabel: 'Coronel → Concepción' } as const;
 const CONCEPCION_CORONEL = { direction: 'reverse', directionLabel: 'Concepción → Coronel' } as const;
 const L1_WEEKEND = { itinerary: 'L1 fin de semana', image: '10-FDS-L1-scaled.jpg' } as const;
-const L1_SUNDAY_NOTE =
-  'Domingo solo corren las filas "Sáb/Dom" (todas son servicios Tren Laja–Talcahuano).';
+const SATURDAY_ROWS: readonly PatternRemark[] = [{ label: 'filas «Sábado» y «Sáb/Dom»' }];
+const SUNDAY_ROWS: readonly PatternRemark[] = [{ label: 'solo filas «Sáb/Dom»' }];
+const L1_SUNDAY_ROWS: readonly PatternRemark[] = [{ label: 'solo filas «Sáb/Dom», todas Tren Laja–Talcahuano' }];
 
 const BIOTREN_PATTERNS: StaticServicePattern[] = [
   efePattern(
@@ -209,10 +222,11 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: WEEKDAY,
       itinerary: 'L1 Hualqui a Talcahuano, lunes a viernes',
       image: '8-L1-HQ-a-TH-scaled.jpg',
-      note:
-        'Incluye 4 servicios Tren Laja–Talcahuano (08:00, 12:17, 15:37, 21:52). No incluye 6 servicios ' +
-        'cortos que solo llegan hasta Arenal: desde Concepción 07:21 y 08:20; desde Leonera 08:25, ' +
-        '08:55, 09:40 y 17:40.',
+      remarks: [
+        { label: 'con Tren Laja–Talcahuano', times: ['08:00', '12:17', '15:37', '21:52'] },
+        { label: 'sin los cortos a Arenal desde Concepción', times: ['07:21', '08:20'] },
+        { label: 'sin los cortos a Arenal desde Leonera', times: ['08:25', '08:55', '09:40', '17:40'] },
+      ],
     },
     L1_HUALQUI_MERCADO_WEEKDAY,
   ),
@@ -224,10 +238,12 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: WEEKDAY,
       itinerary: 'L1 Talcahuano a Hualqui, lunes a viernes',
       image: '9-L1-TH-a-QH-scaled.jpg',
-      note:
-        'Incluye 4 servicios Tren Laja–Talcahuano (07:01, 08:01, 11:55, 20:55). No incluye 5 servicios ' +
-        'parciales: Concepción → Leonera 07:45 y 08:15; Arenal → Leonera 08:45; Arenal → Hualqui ' +
-        '08:15 y 16:30.',
+      remarks: [
+        { label: 'con Tren Laja–Talcahuano', times: ['07:01', '08:01', '11:55', '20:55'] },
+        { label: 'sin Concepción → Leonera', times: ['07:45', '08:15'] },
+        { label: 'sin Arenal → Leonera', times: ['08:45'] },
+        { label: 'sin Arenal → Hualqui', times: ['08:15', '16:30'] },
+      ],
     },
     L1_MERCADO_HUALQUI_WEEKDAY,
   ),
@@ -238,7 +254,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       ...HUALQUI_MERCADO,
       ...L1_WEEKEND,
       days: SATURDAY,
-      note: 'Sábado: filas "Sábado" y "Sáb/Dom" de la tabla Hualqui a Talcahuano.',
+      remarks: SATURDAY_ROWS,
     },
     runsOn(L1_HUALQUI_MERCADO_WEEKEND, 'saturday'),
   ),
@@ -249,7 +265,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       ...MERCADO_HUALQUI,
       ...L1_WEEKEND,
       days: SATURDAY,
-      note: 'Sábado: filas "Sábado" y "Sáb/Dom" de la tabla Talcahuano a Hualqui.',
+      remarks: SATURDAY_ROWS,
     },
     runsOn(L1_MERCADO_HUALQUI_WEEKEND, 'saturday'),
   ),
@@ -260,7 +276,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       ...HUALQUI_MERCADO,
       ...L1_WEEKEND,
       days: SUNDAY,
-      note: L1_SUNDAY_NOTE,
+      remarks: L1_SUNDAY_ROWS,
     },
     runsOn(L1_HUALQUI_MERCADO_WEEKEND, 'sunday'),
   ),
@@ -271,7 +287,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       ...MERCADO_HUALQUI,
       ...L1_WEEKEND,
       days: SUNDAY,
-      note: L1_SUNDAY_NOTE,
+      remarks: L1_SUNDAY_ROWS,
     },
     runsOn(L1_MERCADO_HUALQUI_WEEKEND, 'sunday'),
   ),
@@ -283,9 +299,10 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: WEEKDAY,
       itinerary: 'L2 Coronel a Concepción, lunes a viernes',
       image: '4-L2-CW-a-CC-scaled.jpg',
-      note:
-        `Punta mañana (esta imagen) más punta tarde (${EFE_UPLOADS}5-L2-CW-a-CC-1-scaled.jpg). ` +
-        'No incluye 2 salidas parciales hacia Concepción: Los Canelos 06:37 y Cristo Redentor 07:04.',
+      remarks: [
+        { label: 'más la punta tarde', href: `${EFE_UPLOADS}5-L2-CW-a-CC-1-scaled.jpg` },
+        { label: 'sin las parciales', times: ['06:37 Los Canelos', '07:04 Cristo Redentor'] },
+      ],
     },
     L2_CORONEL_CONCEPCION_WEEKDAY,
   ),
@@ -297,7 +314,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: WEEKDAY,
       itinerary: 'L2 Concepción a Coronel, lunes a viernes',
       image: '2-L2-CC-a-CW-1-scaled.jpg',
-      note: `Punta mañana (esta imagen) más punta tarde (${EFE_UPLOADS}3-L2-CC-a-CW-scaled.jpg).`,
+      remarks: [{ label: 'más la punta tarde', href: `${EFE_UPLOADS}3-L2-CC-a-CW-scaled.jpg` }],
     },
     L2_CONCEPCION_CORONEL_WEEKDAY,
   ),
@@ -309,7 +326,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: SATURDAY,
       itinerary: 'L2 Coronel a Concepción, fin de semana',
       image: '7-L2-FDS-CW-a-CC-scaled.jpg',
-      note: 'Sábado: filas "Sábado" y "Sáb/Dom".',
+      remarks: SATURDAY_ROWS,
     },
     runsOn(L2_CORONEL_CONCEPCION_WEEKEND, 'saturday'),
   ),
@@ -321,7 +338,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: SATURDAY,
       itinerary: 'L2 Concepción a Coronel, fin de semana',
       image: '6-L2-FDS-CC-a-CW-1-scaled.jpg',
-      note: 'Sábado: filas "Sábado" y "Sáb/Dom".',
+      remarks: SATURDAY_ROWS,
     },
     runsOn(L2_CONCEPCION_CORONEL_WEEKEND, 'saturday'),
   ),
@@ -333,7 +350,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: SUNDAY,
       itinerary: 'L2 Coronel a Concepción, fin de semana',
       image: '7-L2-FDS-CW-a-CC-scaled.jpg',
-      note: 'Domingo solo corren las filas "Sáb/Dom".',
+      remarks: SUNDAY_ROWS,
     },
     runsOn(L2_CORONEL_CONCEPCION_WEEKEND, 'sunday'),
   ),
@@ -345,7 +362,7 @@ const BIOTREN_PATTERNS: StaticServicePattern[] = [
       days: SUNDAY,
       itinerary: 'L2 Concepción a Coronel, fin de semana',
       image: '6-L2-FDS-CC-a-CW-1-scaled.jpg',
-      note: 'Domingo solo corren las filas "Sáb/Dom".',
+      remarks: SUNDAY_ROWS,
     },
     runsOn(L2_CONCEPCION_CORONEL_WEEKEND, 'sunday'),
   ),

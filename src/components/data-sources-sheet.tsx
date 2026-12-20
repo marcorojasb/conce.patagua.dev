@@ -1,27 +1,67 @@
-import { useMemo } from 'react';
-import { Database, ExternalLink } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { CalendarDays, Clock, Database, ExternalLink, Mail, Map as MapIcon, RefreshCw, Repeat, Scale } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
-import { Notice } from '@/components/ui/notice';
+import { RouteBadge } from '@/components/route-badge';
+import { DataRows, SourceChip } from '@/components/ui/data-rows';
+import { DisclosureSummary } from '@/components/ui/disclosure-summary';
+import { FigureRow, type Figure } from '@/components/ui/figure-row';
 import { SectionLabel } from '@/components/ui/section-label';
-import { ROUTES, useRoutesVersion } from '@/data/routes';
+import { StatusChip, type StatusChipTone } from '@/components/ui/status-chip';
+import { findRoute, ROUTES, useRoutesVersion } from '@/data/routes';
 import { GTFS_CONCEPCION_SOURCE, GTFS_STOPS } from '@/data/gtfs-concepcion.generated';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { FUTURE_PROJECTS } from '@/data/future-projects';
 import { HEALTH_PLACES, HEALTH_SOURCE } from '@/data/health.generated';
 import { OFFICIAL_SCHOOLS, SCHOOL_DIRECTORY_SOURCE } from '@/data/school-directory.generated';
+import { KINDERGARTEN_SOURCE, OFFICIAL_KINDERGARTENS } from '@/data/kindergartens.generated';
 import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
+import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
+import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
+import { CORTE_ALONG_M, CORTE_POINT_M, CORTE_STREET_M, OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
+import { OFFICIAL_NOTICE_PAGE } from '@/realtime/official-notices';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { NETWORK_COPY_DATE, NETWORK_SINCE } from '@/data/bus-feeds';
+import { URBAN_PERIMETER_FLEET } from '@/data/fleets';
+import { formatClp, URBAN_FARES } from '@/lib/fares';
 import type { DataSourcesSheetProps } from '@/types/ui-contracts';
+import { cn } from '@/lib/utils';
+
+/** Un dato de la fuente en un chip: su fecha, cada cuánto se revisa, una advertencia. */
+interface Fact {
+  text: string;
+  tone?: StatusChipTone;
+  icon?: 'date' | 'cadence' | 'clock';
+}
 
 interface Source {
   title: string;
-  detail: string;
+  /** Qué le da al visor, en rótulos cortos («Líneas», «Paraderos»): una fila de chips. */
+  gives: string[];
+  facts?: Fact[];
+  figures?: Figure[];
+  /**
+   * Cómo lo usa el visor, en «Cómo lo usa el visor»: piezas cortas de lectura
+   * (a lo más 60 palabras y 3 oraciones cada una), cifras o insignias, una
+   * tras otra; lo que enumera, en chips o filas.
+   */
+  detail?: ReactNode[];
   link?: { href: string; label: string };
-  license?: string | { name: string; href: string };
-  count?: string;
+  /** La licencia o las condiciones, en chips cortos: quién la publica ya lo dice el título. */
+  license?: readonly (string | { name: string; href: string })[];
 }
+
+const FACT_ICON = { date: <CalendarDays />, cadence: <RefreshCw />, clock: <Clock /> } as const;
+
+/** La insignia de una línea dentro de un texto: el código, como en la micro. */
+function Line({ code }: { code: string }) {
+  const route = findRoute(code)?.route;
+  return <RouteBadge code={code} color={route?.color ?? ''} neutral={!route} size="sm" className="mx-0.5 align-[-0.2em]" />;
+}
+
+const count = (n: number) => n.toLocaleString('es-CL');
 
 // Los conteos se calculan al renderizar, no al importar: `ROUTES` se muta
 // in-place cuando aterriza el chunk lazy de micros, así que un const de módulo
@@ -31,163 +71,599 @@ function buildSources(): Source[] {
   const biotrenCount = ROUTES.filter((r) => r.type === 'biotren').length;
   const gtfs = GTFS_CONCEPCION_SOURCE;
   const programExpired = new Date().toISOString().slice(0, 10) > (gtfs.program.feedEndDate ?? '');
-  const withoutProgram = gtfs.withoutProgram.join(', ');
+  const privacy = 'nunca patentes ni posiciones';
 
   return [
     {
-      title: 'GTFS de la app Transapp · red vigente (copia fija)',
-      detail:
-        `Líneas, recorridos, paraderos y horario de servicio de cada sentido por tipo de día (hábil, sábado y domingo o festivo), del GTFS que publica la app Transapp de la DTPR, con la red vigente desde el ${NETWORK_SINCE}. ` +
-        `El visor guarda una copia fija (la del ${NETWORK_COPY_DATE}) y la usa tal cual: no la consulta en vivo y se cambia a mano cuando Transapp publica otra. ` +
-        'Ese GTFS no trae salidas ni frecuencias, solo el horario de servicio. Trae las líneas que el GTFS de 2025 de la DTPR no tiene (' +
-        `${withoutProgram}) y los paraderos donde para hoy cada línea. El visor junta cada ida con su regreso en un recorrido (las nuevas, por sus cabeceras), le suma a la 201 los paraderos de sus buses con acceso universal (201 AU) y deja el destino del GTFS de la DTPR donde el sentido termina en el mismo lugar (Transapp le pone a veces el del otro sentido). Los trazados se simplifican (~3 m).`,
-      count: `${microCount.toLocaleString('es-CL')} recorridos · ${GTFS_STOPS.length.toLocaleString('es-CL')} paraderos`,
-      license: 'Transapp no declara licencia de datos',
+      title: 'GTFS de la app Transapp · red vigente',
+      gives: ['Líneas', 'Recorridos', 'Paraderos', 'Horario de servicio'],
+      facts: [
+        { text: `vigente desde el ${NETWORK_SINCE}`, icon: 'date' },
+        { text: `copia del ${NETWORK_COPY_DATE}` },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+      ],
+      figures: [
+        { key: 'recorridos', value: count(microCount), label: 'recorridos' },
+        { key: 'paraderos', value: count(GTFS_STOPS.length), label: 'paraderos' },
+      ],
+      detail: [
+        'Es el archivo de la red (GTFS) que publica la app Transapp de la DTPR. Trae el horario de servicio de cada sentido en día hábil, sábado y domingo o festivo, sin salidas ni frecuencias. La copia cambia sola, con sus líneas nuevas, cuando Transapp publica otra y pasa la revisión.',
+        <>
+          Trae también las líneas que el programa de 2025 de la DTPR no tiene:{' '}
+          {gtfs.withoutProgram.map((code) => (
+            <Line key={code} code={code} />
+          ))}
+        </>,
+        <>
+          El visor junta cada ida con su regreso en un recorrido y le suma a la <Line code="201" /> los paraderos de sus
+          buses con acceso universal.
+        </>,
+      ],
+      license: ['sin licencia declarada'],
     },
     {
-      title: 'GTFS oficial Gran Concepción · DTPR (frecuencia)',
-      detail:
-        `Programa oficial de buses que publica la División de Transporte Público Regional (DTPR, Ministerio de Transportes) en dtpr.gob.cl, versión «${gtfs.program.feedVersion}», calendario declarado del ${formatIsoDate(gtfs.program.feedStartDate ?? '')} al ${formatIsoDate(gtfs.program.feedEndDate ?? '')}` +
-        (programExpired ? ' (ya venció: es la última publicación oficial).' : '.') +
-        ' Es la red de 2025: el visor toma de ahí solo cada cuánto sale cada sentido y cuánto dura el viaje a cada hora, y reparte esas salidas en el horario de servicio de Transapp (la duración, ajustada al largo del recorrido nuevo). Es un programa a intervalo fijo, no un itinerario, así que el visor muestra su frecuencia y su ventana y no cuenta salidas. Las líneas que no estaban en 2025 quedan sin frecuencia. La 302 y la 304 (Lota), que Transapp no trae, salen enteras de aquí. Un proceso diario revisa el archivo y, si cambió, abre una solicitud de cambios que se publica al aprobarla.',
+      title: 'GTFS oficial de la DTPR · frecuencia',
+      gives: ['Frecuencia programada', 'Duración del viaje'],
+      facts: [
+        { text: `programa «${gtfs.program.feedVersion}»`, icon: 'date' },
+        { text: `del ${formatIsoDate(gtfs.program.feedStartDate ?? '')} al ${formatIsoDate(gtfs.program.feedEndDate ?? '')}` },
+        ...(programExpired ? [{ text: 'vencido: es la última publicación oficial', tone: 'stale' as const }] : []),
+        { text: 'se revisa cada día', icon: 'cadence' },
+      ],
+      detail: [
+        'Es la red de 2025 de la División de Transporte Público Regional: cada cuánto sale cada sentido y cuánto dura el viaje a cada hora, dentro del horario de servicio de Transapp. Es un programa a intervalo fijo, no un itinerario: el visor no cuenta sus salidas.',
+        'En las fichas su frecuencia queda solo donde el GPS no midió cada cuánto pasan, rotulada «programada». Las líneas que no estaban en 2025 no tienen programa.',
+        <>
+          <Line code="302" /> y <Line code="304" /> salen enteras de aquí: Transapp no las trae.
+        </>,
+      ],
       link: { href: gtfs.program.url, label: 'granconcepcion.zip (dtpr.gob.cl)' },
-      license: 'La DTPR no declara licencia de datos · información pública del Estado',
+      license: ['información pública del Estado', 'sin licencia declarada'],
     },
     {
-      title: 'GPS en vivo · fuente de la app Transapp (no oficial)',
-      detail:
-        'Dos consultas, ambas por la intermediaria del visor y nunca desde tu navegador directo a la fuente: al abrir un paradero, sus llegadas (/api/stop-arrivals: línea, sentido, minutos, posición GPS, patente y distancia en línea recta, no por la ruta); y con "Micros en el mapa: GPS en vivo", la posición de las micros de tus líneas (/api/route-vehicles, hasta 16 sentidos por consulta, cada 30 s mientras la pestaña está a la vista). No es un feed oficial ni documentado: puede caerse o responder vacío, y hay líneas que a ratos no transmiten; el mapa lo dice ("sin GPS ahora") y nunca lo rellena con estimaciones. Biotrén y 302/304 no se siguen. La intermediaria guarda 25 s cada paradero y 20 s cada sentido, con topes de 30 y 60 consultas por minuto a la fuente. Una llegada vale 10 min mostrando su edad; una posición en el mapa, 5 min, y desde los 2 min se marca como vieja. Como el GPS llega con casi un minuto de atraso, en el mapa cada micro avanza desde donde reportó a la velocidad medida de sus tramos en la última hora (ver Velocidad de las micros), con una estela de guiones desde el punto del reporte; esa posición es estimada y el tooltip lo dice. Una micro que no reportó no aparece.',
-      count: 'Mismos códigos de paradero y nombres de servicio que el GTFS de Transapp · sin 302/304',
-      license: 'Fuente no oficial · sin licencia de datos publicada',
+      title: 'GPS en vivo · app Transapp',
+      gives: ['Llegadas', 'Micros en el mapa'],
+      facts: [
+        { text: 'no oficial', tone: 'stale' },
+        { text: 'cada 30 s', icon: 'cadence' },
+        { text: '~1 min de atraso', icon: 'clock' },
+      ],
+      detail: [
+        'Viene de un servicio de la app que no es oficial ni está documentado: puede caerse o responder vacío, y hay líneas que a ratos no transmiten.',
+        'Donde hay GPS, el mapa dibuja solo esas micros y entre una y otra no inventa ninguna. Donde no está (a esa hora suele faltar en la mayoría de las rondas del servicio de medición, ese servicio confirma que el sentido quedó sin GPS o la consulta falla), las estima.',
+        <>
+          Van siempre estimados, sin GPS: el Biotrén, <Line code="302" /> y <Line code="304" />.
+        </>,
+        'Tu navegador nunca consulta a Transapp: lo hace el servidor del visor, que deja de consultar un rato solo si Transapp rechaza las consultas.',
+        <FigureRow
+          figures={[
+            { key: 'paradero', value: '25 s', label: 'guarda un paradero' },
+            { key: 'sentido', value: '20 s', label: 'guarda un sentido' },
+            { key: 'mapa', value: '30 s', label: 'pide el mapa, a la vista' },
+            { key: 'llegada', value: '10 min', label: 'dura una llegada' },
+            { key: 'posicion', value: '5 min', label: 'dura una posición' },
+            { key: 'vieja', value: '2 min', label: 'ya es vieja' },
+          ]}
+        />,
+        'En la ficha del paradero, los minutos y la distancia de cada micro que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora. La que no está en la lista de la app va marcada «no la anuncia la app».',
+        'Sin velocidad medida, la de la lista queda con los minutos de la app, corregidos con lo que la app suele errar a esa hora, en esa línea y en ese paradero; la que no está en la lista, con su distancia.',
+        'El GPS llega con casi un minuto de atraso: cada micro avanza desde donde reportó a la velocidad medida de sus tramos, con una estela de guiones desde el reporte, y su globo dice que la posición es estimada. Una micro que no reportó no aparece.',
+        '«Ninguna micro con GPS ahora», en la ficha de una línea: la app avisa en casi todos los paraderos de un sentido que no envía información en tiempo real y no anuncia ninguna micro suya con GPS. El servicio de medición junta esos avisos cada 5 min.',
+      ],
+      license: ['no oficial', 'sin licencia publicada'],
     },
     {
-      title: 'Micros según el programa (estimación, no GPS)',
-      detail:
-        'Con "Micros en el mapa: Horario" el visor proyecta dónde DEBERÍA estar cada bus o tren según el programa: para los buses (interurbanos incluidos), las salidas que arma con el horario de servicio de Transapp y la frecuencia del GTFS de la DTPR (las líneas sin frecuencia no aparecen) e itinerarios oficiales de EFE para el Biotrén. Es una estimación: atrasos, cancelaciones y desvíos no se ven. En la calle puede haber otra cantidad de micros, casi siempre menos: de día, con toda la red, el programa pone más micros urbanas que las 1.894 inscritas en el perímetro. En las líneas con flota oficial conocida (201, Tomé, 11, 63 y 80) se ralean las salidas del programa para no dibujar más micros que buses; la 201 usa de lunes a viernes la lista de venta del operador. Van redondas y planas, con aro blanco; las micros con GPS, cuadradas con anillo verde, y las dos nunca se dibujan juntas.',
-      count: 'Calculado en el navegador cada 1 s desde el programa (raleado según la flota donde se conoce)',
-      license: 'Capa derivada · GTFS de Transapp y de la DTPR + itinerarios EFE + salidas a la venta de la 201',
+      title: 'Micros estimadas · según la frecuencia medida o el programa',
+      gives: ['Micros estimadas en el mapa'],
+      facts: [
+        { text: 'frecuencia medida', tone: 'live' },
+        { text: 'sin medición: programa de la DTPR' },
+        { text: 'sin atrasos, cancelaciones ni desvíos', tone: 'dashed' },
+      ],
+      detail: [
+        <>
+          Donde el GPS no está, y en el Biotrén, <Line code="302" /> y <Line code="304" />, el visor estima dónde iría cada
+          micro o tren.
+        </>,
+        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo en cada hora, con la duración del viaje del programa, y su globo dice «Estimada con la frecuencia medida».',
+        <>
+          Sin medición, salen con la frecuencia del programa de la DTPR dentro del horario de servicio de Transapp; las
+          líneas sin programa no aparecen. El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de
+          venta del operador.
+        </>,
+        `Con el programa puede haber otra cantidad de micros en la calle, casi siempre menos: de día, con toda la red, pone más micros urbanas que las ${count(URBAN_PERIMETER_FLEET.buses)} inscritas.`,
+        <>
+          Con flota oficial conocida no se dibujan más micros que buses: <Line code="201" />, Tomé, <Line code="11" />,{' '}
+          <Line code="63" /> y <Line code="80" />.
+        </>,
+        'Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde. Un sentido nunca lleva de las dos a la vez.',
+      ],
+      license: ['derivado: Transapp, DTPR, EFE, kupos.cl y el GPS'],
     },
     {
       title: 'EFE · itinerarios del Biotrén',
-      detail:
-        'Horario de cada tren de L1 (Hualqui ↔ Mercado Talcahuano) y L2 (Coronel ↔ Concepción), transcrito tren por tren desde los itinerarios oficiales vigentes desde el 15-07-2026 (lunes a viernes, sábado y domingo). El itinerario no dice nada de los feriados: según EFE Sur el Biotrén no corre, así que la L2 queda sin trenes y la L1 solo con los Tren Laja–Talcahuano del domingo (BioBioChile, 17-09-2025; Sabes.cl, 13-09-2024). EFE no publica GTFS. También vienen de EFE el orden y los nombres oficiales de las 25 estaciones (12 en L1 y 14 en L2, con Concepción compartida).',
-      count: 'Día hábil: L1 37 trenes · L2 104 trenes (de cabecera a cabecera)',
+      gives: ['Horario de cada tren', 'Estaciones'],
+      facts: [
+        { text: 'vigentes desde el 15 jul 2026', icon: 'date' },
+        { text: 'sin datos abiertos', tone: 'dashed' },
+      ],
+      figures: [
+        { key: 'l1', value: '37', label: 'trenes de L1, día hábil' },
+        { key: 'l2', value: '104', label: 'trenes de L2, día hábil' },
+        { key: 'estaciones', value: '25', label: 'estaciones' },
+      ],
+      detail: [
+        <>
+          <Line code="L1" /> Hualqui ↔ Mercado Talcahuano y <Line code="L2" /> Coronel ↔ Concepción, transcritos tren por
+          tren de los itinerarios oficiales de lunes a viernes, sábado y domingo.
+        </>,
+        <>
+          Festivos: el itinerario no los nombra y, según EFE Sur, el Biotrén no corre. <Line code="L2" /> queda sin trenes
+          y <Line code="L1" />, solo con los Tren Laja–Talcahuano del domingo (BioBioChile, 17 sep 2025; Sabes.cl, 13 sep
+          2024).
+        </>,
+        'También vienen de EFE el orden y los nombres oficiales de las estaciones: 12 en L1 y 14 en L2, con Concepción compartida.',
+      ],
       link: { href: 'https://www.efe.cl/itinerario-biotren/', label: 'efe.cl/itinerario-biotren' },
     },
     {
       title: 'Transportes Santa Juana · salidas de la 201',
-      detail:
-        'Lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta, leída el miércoles 25-11-2026 (53 desde Santa Juana y 60 desde Concepción), el sábado 5-12-2026 (33 y 34), el domingo 6-12-2026 (20 y 21) y el martes festivo 8-12-2026 (las del domingo). El visor la usa todos los días para la 201 en vez del programa del GTFS; en festivo, la del domingo. No dice qué salidas hacen los buses con acceso universal.',
+      gives: ['Salidas de la 201, todos los días'],
+      facts: [
+        { text: 'festivo: las del domingo', icon: 'date' },
+        { text: 'no dice cuáles hacen los buses con acceso universal', tone: 'dashed' },
+      ],
+      detail: [
+        <>
+          La lista de salidas a la venta que publica el operador en kupos.cl para el día de la consulta. El visor la usa
+          para la <Line code="201" /> en vez del programa de la DTPR.
+        </>,
+        <table key="kupos" className="w-full text-left tabular-nums" data-kupos-reads>
+          <caption className="sr-only">Salidas de la 201 leídas en kupos.cl</caption>
+          <thead className="text-nota">
+            <tr>
+              <th scope="col" className="py-1 font-normal">
+                Leída el
+              </th>
+              <th scope="col" className="py-1 text-right font-normal">
+                Desde Santa Juana
+              </th>
+              <th scope="col" className="py-1 text-right font-normal">
+                Desde Concepción
+              </th>
+            </tr>
+          </thead>
+          <tbody className="text-foreground">
+            {[
+              ['mié 25 nov 2026', '53', '60'],
+              ['sáb 5 dic 2026', '33', '34'],
+              ['dom 6 dic 2026', '20', '21'],
+            ].map(([day, from, to]) => (
+              <tr key={day} className="border-t">
+                <td className="py-1">{day}</td>
+                <td className="py-1 text-right">{from}</td>
+                <td className="py-1 text-right">{to}</td>
+              </tr>
+            ))}
+            <tr className="border-t">
+              <td className="py-1">mar 8 dic 2026, festivo</td>
+              <td colSpan={2} className="py-1 text-right text-muted-foreground">
+                las del domingo
+              </td>
+            </tr>
+          </tbody>
+        </table>,
+      ],
       link: { href: 'https://kupos.cl/en/bus/tickets/concepcion/santa-juana', label: 'kupos.cl' },
     },
     {
       title: 'BusApp · centros de atención y puntos de recarga',
-      detail:
-        `Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago electrónico de las micros (marcha blanca desde el 1-12-2026, solo electrónico desde el 1-03-2027). Sale de la API pública del buscador "Dónde recargar" de mibusapp.cl (BusApp, Busmatick), revisada cada noche. El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no guarda el nombre del local, porque muchos están a nombre de una persona. Descarta los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y junta los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}). No es un dato abierto con licencia declarada.`,
-      count: `${BUSAPP_SERVICE_CENTERS.length} centros de atención · ${BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')} comercios (${BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length} venden la tarjeta) · leído el ${formatIsoDate(chileDate(new Date(BUSAPP_SOURCE.fetchedAt)))}`,
+      gives: ['Capa «Recarga BusApp»'],
+      facts: [
+        { text: `leído el ${formatIsoDate(chileDate(new Date(BUSAPP_SOURCE.fetchedAt)))}`, icon: 'date' },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+        { text: 'marcha blanca desde el 1 dic 2026' },
+        { text: 'solo electrónico desde el 1 mar 2027' },
+      ],
+      figures: [
+        { key: 'centros', value: count(BUSAPP_SERVICE_CENTERS.length), label: 'centros de atención' },
+        { key: 'comercios', value: count(BUSAPP_RECHARGE_POINTS.length), label: 'comercios' },
+        { key: 'venden', value: count(BUSAPP_RECHARGE_POINTS.filter((p) => p.sellsCard).length), label: 'venden la tarjeta' },
+      ],
+      detail: [
+        'Dónde comprar y cargar la tarjeta del pago electrónico de las micros, del buscador «Dónde recargar» de mibusapp.cl.',
+        'El visor guarda solo la dirección, la posición y si el comercio vende la tarjeta: no el nombre del local, porque muchos están a nombre de una persona.',
+        `Quedan fuera los que caen fuera del Gran Concepción (${BUSAPP_SOURCE.outsideRegion}) y se juntan los locales dados de alta dos veces (${BUSAPP_SOURCE.mergedDuplicates}).`,
+      ],
       link: { href: BUSAPP_SOURCE.page, label: 'mibusapp.cl · Dónde recargar' },
-      license: 'Información pública del operador · sin licencia de datos declarada',
+      license: ['información pública del operador', 'sin licencia declarada'],
     },
     {
       title: 'Minsal · establecimientos de salud',
-      detail:
-        `Capa "Salud": hospitales y clínicas, urgencias de atención primaria (SAPU y SAR) y atención primaria (CESFAM, CECOSF y postas rurales) en funcionamiento, del listado oficial de establecimientos de salud del Minsal (versión ${HEALTH_SOURCE.version}) que publica el geoportal de la IDE de Chile. Se revisa cada noche y toma la versión más reciente. Quedan fuera laboratorios, vacunatorios, diálisis, centros dentales y el hospital penitenciario: la capa es para saber adónde ir a atenderse.`,
-      count: `${HEALTH_PLACES.filter((p) => p.kind === 'hospital').length} hospitales y clínicas · ${HEALTH_PLACES.filter((p) => p.kind === 'urgency').length} urgencias · ${HEALTH_PLACES.filter((p) => p.kind === 'primary').length} de atención primaria`,
+      gives: ['Capa «Salud»'],
+      facts: [
+        { text: `versión ${HEALTH_SOURCE.version}`, icon: 'date' },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+      ],
+      figures: [
+        { key: 'hospitales', value: count(HEALTH_PLACES.filter((p) => p.kind === 'hospital').length), label: 'hospitales y clínicas' },
+        { key: 'urgencias', value: count(HEALTH_PLACES.filter((p) => p.kind === 'urgency').length), label: 'urgencias' },
+        { key: 'primaria', value: count(HEALTH_PLACES.filter((p) => p.kind === 'primary').length), label: 'de atención primaria' },
+      ],
+      detail: [
+        'Hospitales y clínicas, urgencias de atención primaria (SAPU y SAR) y atención primaria (CESFAM, CECOSF y postas rurales) en funcionamiento, del listado oficial del Minsal que publica el geoportal de la IDE de Chile.',
+        'Quedan fuera laboratorios, vacunatorios, diálisis, centros dentales y el hospital penitenciario: la capa es para saber adónde ir a atenderse.',
+      ],
       link: { href: HEALTH_SOURCE.catalog, label: 'minsal.cl · catálogo de geodatos' },
-      license: 'Información pública del Minsal · sin licencia de datos declarada en el servicio',
+      license: ['información pública', 'sin licencia declarada'],
     },
     {
       title: 'Mineduc · directorio oficial de establecimientos',
-      detail:
-        `Colegios de la capa "Educación": los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, del Directorio Oficial de Establecimientos Educacionales ${SCHOOL_DIRECTORY_SOURCE.year} que publica el Mineduc en datos abiertos, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Se revisa cada noche y toma el directorio del año más reciente. Los jardines infantiles, institutos y universidades de la capa siguen saliendo de OpenStreetMap.`,
-      count: `${OFFICIAL_SCHOOLS.length} colegios · ${OFFICIAL_SCHOOLS.reduce((sum, s) => sum + s.enrollment, 0).toLocaleString('es-CL')} estudiantes`,
+      gives: ['Colegios de la capa «Educación»'],
+      facts: [
+        { text: `directorio ${SCHOOL_DIRECTORY_SOURCE.year}`, icon: 'date' },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+      ],
+      figures: [
+        { key: 'colegios', value: count(OFFICIAL_SCHOOLS.length), label: 'colegios' },
+        { key: 'estudiantes', value: count(OFFICIAL_SCHOOLS.reduce((sum, s) => sum + s.enrollment, 0)), label: 'estudiantes' },
+      ],
+      detail: [
+        'Los establecimientos con reconocimiento oficial en funcionamiento y con matrícula, con su dependencia (municipal, SLEP, particular subvencionado o pagado), matrícula y niveles. Toma el directorio del año más reciente.',
+        'Los institutos y universidades de la capa siguen saliendo de OpenStreetMap.',
+      ],
       link: { href: SCHOOL_DIRECTORY_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
-      license: 'Datos abiertos del Mineduc · sin licencia de datos declarada en la página',
+      license: ['datos abiertos', 'sin licencia declarada'],
+    },
+    {
+      title: 'Mineduc · jardines de la JUNJI y de Integra',
+      gives: ['Jardines de la capa «Educación»'],
+      facts: [
+        { text: `matrícula ${KINDERGARTEN_SOURCE.year}`, icon: 'date' },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+        { text: `${count(KINDERGARTEN_SOURCE.unlocated)} sin ubicar`, tone: 'dashed' },
+      ],
+      figures: [
+        { key: 'junji', value: count(OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'junji').length), label: 'de la JUNJI' },
+        { key: 'integra', value: count(OFFICIAL_KINDERGARTENS.filter((k) => k.operator === 'integra').length), label: 'de Integra' },
+        { key: 'parvulos', value: count(OFFICIAL_KINDERGARTENS.reduce((sum, k) => sum + k.enrollment, 0)), label: 'párvulos' },
+      ],
+      detail: [
+        'Jardines infantiles y salas cuna de la JUNJI (directos, con sus fondos o programas alternativos) e Integra, con los párvulos del resumen de matrícula de educación parvularia del Mineduc.',
+        'El resumen no trae la posición: sale de las capas de puntos del Mineduc en la IDE de la SMA (JUNJI de abril de 2024 y educación parvularia de 2021). Quedan fuera los que ninguna capa ubica o que la capa pone en una oficina.',
+        'Los demás jardines (particulares y los oficiales sin ubicar) salen de OpenStreetMap; si uno de esos repite un jardín de esta lista, se muestra solo el oficial.',
+      ],
+      link: { href: KINDERGARTEN_SOURCE.page, label: 'datosabiertos.mineduc.cl' },
+      license: ['datos abiertos', 'sin licencia declarada'],
     },
     {
       title: 'Tramos futuros · proyectos con respaldo oficial',
-      detail:
-        'Capa "Tramos futuros": proyectos de transporte del Gran Concepción que todavía no existen pero tienen un respaldo oficial verificable, leído en la fuente primaria: un acto (licitación publicada en el Diario Oficial, adjudicación, contrato, decreto, RS o RCA) o un documento del organismo sin número de acto a la vista, y la ficha dice cuál de los dos es. La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre; X y las redes no son fuente. Cada ficha trae el acto o documento, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial publicado, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
-      count: `${FUTURE_PROJECTS.length.toLocaleString('es-CL')} ${FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos'}`,
-      license: 'Organismos y prensa citados en cada ficha · trazados de OSM bajo ODbL',
+      gives: ['Capa «Tramos futuros»'],
+      facts: [
+        { text: 'acto o documento oficial' },
+        { text: 'X y las redes no son fuente', tone: 'dashed' },
+      ],
+      figures: [{ key: 'proyectos', value: count(FUTURE_PROJECTS.length), label: FUTURE_PROJECTS.length === 1 ? 'proyecto' : 'proyectos' }],
+      detail: [
+        'Proyectos de transporte del Gran Concepción que todavía no existen pero tienen un respaldo oficial verificable, leído en la fuente primaria.',
+        'El respaldo es un acto (licitación publicada en el Diario Oficial, adjudicación, contrato, decreto, RS o RCA) o un documento del organismo sin número de acto a la vista; la ficha dice cuál de los dos es.',
+        'La prensa, citada como tal, solo aporta cifras y plazos que dice el organismo o un vocero con nombre.',
+        'Cada ficha trae el respaldo, las fuentes con su fecha, el día en que se verificó y de dónde sale el dibujo: un trazado oficial, la faja en OpenStreetMap o un dibujo aproximado. Las estaciones solo van al mapa con una ubicación respaldada.',
+      ],
+      license: ['fuentes citadas en cada ficha', 'trazados de OpenStreetMap · ODbL'],
+    },
+    {
+      title: 'ODEPA · ferias libres',
+      gives: ['Capa «Ferias libres»', 'Etiqueta de desvíos y tacos'],
+      facts: [
+        { text: `actualizado en ${FERIAS_SOURCE.updated}`, icon: 'date' },
+        { text: 'puede no estar al día', tone: 'stale' },
+        { text: 'se revisa cada noche', icon: 'cadence' },
+      ],
+      figures: [
+        { key: 'ferias', value: count(FERIAS.length), label: 'ferias' },
+        { key: 'tramo', value: count(FERIAS.filter((f) => f.path).length), label: 'con su tramo de calle' },
+      ],
+      detail: [
+        'Días, horario y lugar de las ferias libres de las comunas del visor, del Localizador Nacional de Ferias Libres de ODEPA.',
+        'El tramo de calle sale de OpenStreetMap, de la esquina de inicio a la de término que da ODEPA; si no se encuentra, la feria va como un punto.',
+        'Un desvío del GPS es por una feria si empieza el día de la feria, en esta ventana, y algún paradero que se saltan queda cerca de ella:',
+        <FigureRow
+          figures={[
+            { key: 'antes', value: `${FERIA_BEFORE_MIN / 60} h`, label: 'antes de abrir' },
+            { key: 'despues', value: `${FERIA_START_AFTER_MIN / 60} h`, label: 'después de cerrar' },
+            { key: 'tramo', value: `${FERIA_NEAR_M} m`, label: 'de su tramo' },
+            { key: 'punto', value: `${FERIA_POINT_NEAR_M} m`, label: 'de su punto, sin tramo' },
+          ]}
+        />,
+        'Ese desvío lleva la etiqueta de la feria, no cuenta como novedad y el mapa dibuja la feria a su lado. Un taco fuera de lo común junto a una feria de hoy también la lleva; para los tacos cuentan además las ferias en estacionamientos y plazas.',
+      ],
+      link: { href: FERIAS_SOURCE.page, label: 'ODEPA · Localizador Nacional de Ferias Libres' },
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
+    },
+    {
+      title: 'Transporte Informa Biobío · cortes y eventos',
+      gives: ['Cortes avisados de hoy', 'Etiqueta de desvíos y tacos'],
+      facts: [
+        { text: 'se revisa cada hora', icon: 'cadence' },
+        { text: 'lugar aproximado si no trae mapa', tone: 'dashed' },
+      ],
+      detail: [
+        'Los cortes de tránsito y eventos que avisan la Seremi de Transportes y la UOCT del Biobío, con su horario, sus calles y el mapa de su ficha.',
+        'Si un aviso no trae mapa, su lugar sale de las esquinas de OpenStreetMap de las calles que nombra.',
+        'Un desvío del GPS o un taco es por un aviso si ocurre en su horario, con este margen, y algún paradero queda cerca de un punto o una calle del aviso:',
+        <FigureRow
+          figures={[
+            { key: 'antes', value: `${OFFICIAL_BEFORE_MIN / 60} h`, label: 'antes de empezar' },
+            { key: 'despues', value: `${OFFICIAL_AFTER_MIN / 60} h`, label: 'después de terminar' },
+            { key: 'cerca', value: `${OFFICIAL_NEAR_M} m`, label: 'del aviso' },
+          ]}
+        />,
+        'Ese desvío o taco lleva la etiqueta del aviso, con el enlace a su ficha, y el mapa dibuja el aviso junto al desvío. Sigue contando como novedad.',
+        `Los cortes de hoy salen también solos, en la ficha de avisos y en las de las líneas que pasan por ellos y sus paraderos a ${OFFICIAL_NEAR_M} m o menos. El chip los cuenta desde ${OFFICIAL_BEFORE_MIN / 60} h antes.`,
+        'Una línea pasa por un corte si recorre la calle cortada o pasa cerca de un lugar suelto del aviso:',
+        <FigureRow
+          figures={[
+            { key: 'calle', value: `${CORTE_STREET_M} m`, label: `de la calle, por ${CORTE_ALONG_M} m o más` },
+            { key: 'lugar', value: `${CORTE_POINT_M} m`, label: 'de un lugar' },
+          ]}
+        />,
+      ],
+      link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {
       title: 'Buses rurales subsidiados · licitaciones de la DTPR',
-      detail:
-        'Capa "Buses rurales subsidiados": los servicios rurales que el MTT licita en la provincia de Concepción, que no están en el GTFS. Localidades, salidas por día y tarifas máximas salen de las bases de cada licitación (anexo 4) y el operador y el subsidio, del decreto de adjudicación, todo leído en el portal de licitaciones de la DTPR; son el mínimo del contrato, no un horario publicado por el operador. Cuando el operador es una persona natural la ficha dice «Persona natural» y cita el decreto, sin el nombre. Las bases nombran localidades, no paraderos: el trazado sigue los caminos de OpenStreetMap entre ellas y es aproximado, salvo donde OSM ya tiene el recorrido.',
-      count: `${RURAL_SERVICES.length} servicios`,
+      gives: ['Capa «Buses rurales subsidiados»'],
+      facts: [
+        { text: 'mínimo del contrato' },
+        { text: 'trazado aproximado', tone: 'dashed' },
+      ],
+      figures: [{ key: 'servicios', value: count(RURAL_SERVICES.length), label: 'servicios' }],
+      detail: [
+        'Los servicios rurales que el MTT licita en la provincia de Concepción, que no vienen en los datos de la red.',
+        <DataRows
+          rows={[
+            { key: 'bases', what: 'Bases (anexo 4)', value: <StatusChip tone="muted">localidades, salidas por día y tarifas máximas</StatusChip> },
+            { key: 'decreto', what: 'Decreto de adjudicación', value: <StatusChip tone="muted">operador y subsidio</StatusChip> },
+          ]}
+        />,
+        'Son el mínimo del contrato, no un horario publicado por el operador. Cuando el operador es una persona natural, la ficha dice «Persona natural» y cita el decreto, sin el nombre.',
+        'Las bases nombran localidades, no paraderos: el trazado sigue los caminos de OpenStreetMap entre ellas y es aproximado, salvo donde OpenStreetMap ya tiene el recorrido.',
+      ],
       link: { href: DTPR_TENDERS_URL, label: 'DTPR · Consulta de licitaciones' },
-      license: 'Información pública de la DTPR · trazados de OSM bajo ODbL',
+      license: ['información pública', 'trazados de OpenStreetMap · ODbL'],
     },
     {
-      title: 'OpenStreetMap · Overpass API',
-      detail:
-        'Estaciones y vía del Biotrén (railway=station + railway=rail + operator=EFE), terminales (amenity=bus_station), puntos de interés urbanos, ciclovías, áreas verdes, y jardines, institutos y universidades de la capa Educación. La capa Distancia al paradero mide los metros caminando por la red de calles, pasajes, veredas y escaleras de OSM (sin autopistas ni accesos privados) hasta el paradero o la estación más cercana; se rehace cuando cambian los paraderos o cada 30 días. Los corredores a Florida y Yumbel, que no tienen GTFS, se dibujan por los caminos de OSM entre su salida en Concepción y su llegada (trazado aproximado), y los trazados de referencia de los tramos futuros salen de OSM: la vía del ramal Concepción–Curanilahue para la extensión del Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
-      count: `${biotrenCount} líneas Biotrén · ${TERMINALS.length} terminales`,
+      title: 'OpenStreetMap',
+      gives: ['Vía y estaciones del Biotrén', 'Terminales', 'Lugares', 'Ciclovías', 'Áreas verdes', 'Distancia al paradero'],
+      facts: [{ text: 'Distancia al paradero: al cambiar los paraderos o cada 30 días', icon: 'cadence' }],
+      figures: [
+        { key: 'biotren', value: count(biotrenCount), label: 'líneas del Biotrén' },
+        { key: 'terminales', value: count(TERMINALS.length), label: 'terminales' },
+      ],
+      detail: [
+        'También los demás jardines, institutos y universidades de la capa Educación.',
+        'Distancia al paradero mide los metros caminando por calles, pasajes, veredas y escaleras, sin autopistas ni accesos privados, hasta el paradero o la estación más cercana.',
+        'Los corredores a Florida y Yumbel, sin datos publicados, van por los caminos entre su salida en Concepción y su llegada, con trazado aproximado.',
+        'Los tramos futuros toman de aquí su trazado de referencia: la vía del ramal Concepción–Curanilahue para el Biotrén a Lota y el eje de la Ruta 160 para su corredor de buses.',
+      ],
       link: { href: 'https://www.openstreetmap.org/about', label: 'openstreetmap.org' },
-      license: 'Open Database License (ODbL)',
+      license: ['Open Database License (ODbL)'],
     },
     {
-      title: 'OpenFreeMap · mapa base vectorial',
-      detail:
-        'Teselas vectoriales del mapa base (esquema OpenMapTiles, hechas con datos de OpenStreetMap y renovadas cada semana), dibujadas en el navegador con MapLibre GL y un estilo propio en gris, claro u oscuro según el tema: calles, barrios, agua, parques y edificios, nítidos hasta el zoom 19. Sin clave ni cuota.',
+      title: 'OpenFreeMap · mapa base',
+      gives: ['Mapa base'],
+      facts: [
+        { text: 'renovado cada semana', icon: 'cadence' },
+        { text: 'sin clave ni cuota' },
+      ],
+      detail: [
+        'Calles, barrios, agua, parques y edificios de OpenStreetMap, dibujados en tu navegador con un estilo propio en gris, claro u oscuro según el tema.',
+      ],
       link: { href: 'https://openfreemap.org/', label: 'openfreemap.org' },
-      license: 'OpenFreeMap © OpenMapTiles · datos © OpenStreetMap (ODbL)',
+      license: ['OpenFreeMap © OpenMapTiles', 'datos © OpenStreetMap (ODbL)'],
     },
     {
       title: 'TomTom · tráfico',
-      detail:
-        'La capa Tráfico, apagada de entrada: teselas de flujo de TomTom con la velocidad de cada calle comparada con la de cuando está libre. El visor pinta solo las calles más lentas que lo normal y las cortadas, desde el zoom 11 y en el Gran Concepción, y las vuelve a pedir cada 5 minutos. Las pide el servidor del visor con su clave; no se guardan ni se reparten entre visitantes.',
+      gives: ['Capa Tráfico'],
+      facts: [
+        { text: 'apagada de entrada' },
+        { text: 'cada 5 min', icon: 'cadence' },
+        { text: 'no se guarda' },
+      ],
+      detail: [
+        'La velocidad de cada calle según TomTom, comparada con la de cuando está libre. El visor pinta solo las calles más lentas que lo normal y las cortadas, de cerca y dentro del Gran Concepción.',
+        'Las pide el servidor del visor; no se guardan ni se reparten entre visitantes.',
+      ],
       link: { href: 'https://www.tomtom.com/', label: 'tomtom.com' },
-      license: { name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' },
+      license: [{ name: 'Términos de TomTom para usuarios finales', href: 'https://www.tomtom.com/legal/third-party-product-terms/' }],
     },
     {
-      title: 'Velocidad de las micros (medición propia)',
-      detail:
-        'La capa Velocidad de las micros, apagada de entrada: cada 15 minutos un servicio propio del visor sigue el GPS de todas las líneas (la misma fuente de las micros en vivo) y mide cuánto tardan entre paraderos. El mapa muestra el promedio de la última hora por tramo, con línea cortada si lo midió una sola micro. Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte. Solo se publican km/h y cuántas micros midieron cada tramo: nunca patentes ni posiciones.',
+      title: 'Velocidad de las micros · medición propia',
+      gives: ['Capa Velocidad de las micros', 'Avance de cada micro', 'Minutos al paradero', 'Minutos del planificador'],
+      facts: [
+        { text: 'cada 5 min, con la última hora', icon: 'cadence' },
+        { text: '21 días por franja horaria', icon: 'date' },
+        { text: privacy },
+      ],
+      detail: [
+        'Un servicio propio del visor sigue sin pausa el GPS de todas las líneas, el mismo de las micros en vivo, y mide cuánto tardan entre paraderos y cuánto se quedan en cada uno.',
+        'Cada 5 minutos rehace la velocidad de cada tramo con la última hora; lo de los últimos 15 a 30 minutos pesa más donde pasaron varias micros. El mapa la muestra por tramo, con línea cortada si lo midió una sola micro.',
+        'Con GPS en vivo, las mismas velocidades hacen avanzar cada micro desde su último reporte y dan los minutos de las que vienen a un paradero.',
+        'Con los últimos 21 días del mismo tipo mide lo que tarda cada tramo por franja horaria. Con eso el planificador cuenta los minutos de cada viaje y «Recorrido», en la ficha de la línea, los minutos hasta cada paradero, rotulados «con GPS».',
+        'En la franja de ahora, el planificador con «Ahora» y «Recorrido» llevan cada tramo a la velocidad de la última hora; si eso cambia el viaje entero en 2 minutos o más, lo dicen («hoy +4 min»).',
+        'Los tramos sin dato van a la velocidad de los medidos de ese sentido; con menos del 70 % de los tramos medidos, sin minutos.',
+        'Solo se publican km/h, cuántas micros midieron cada tramo y cuánto duran las paradas en cada paradero.',
+      ],
     },
     {
-      title: 'Esri · Gray Canvas (respaldo)',
-      detail:
-        'Teselas de imagen con la misma estética gris, más su capa de rótulos. El visor las usa solo si el navegador no tiene WebGL2 o MapLibre no carga; también son el fondo de las imágenes de Fondo de pantalla. Tienen detalle real hasta el zoom 16.',
+      title: 'Frecuencia de las micros · medición propia',
+      gives: ['Frecuencia y espera', 'Primera y última pasada', '«Operando ahora»'],
+      facts: [
+        { text: 'una vez al día', icon: 'cadence' },
+        { text: '4 semanas del mismo tipo de día', icon: 'date' },
+        { text: privacy },
+      ],
+      detail: [
+        'Mide los minutos entre una micro y la siguiente de cada sentido en los días del mismo tipo (hábil, sábado, o domingo y festivo) de las últimas cuatro semanas.',
+        'Da por hora la mediana y la espera media de quien llega al paradero sin mirar la hora, que crece cuando las micros pasan disparejas. Una hora medida en pocos días queda sin dato: ahí, y sin medición, la ficha muestra la frecuencia «programada».',
+        'También da la primera y la última pasada típica de cada sentido por cada paradero (la mediana de esos días), leídas como el viaje de la primera y de la última micro.',
+        'En las puntas el GPS suele no ver esas micros: se prende recién saliendo o se apaga antes de llegar. Ahí sigue el viaje con su velocidad hasta 8 minutos más allá; probado tapando esos minutos, acierta con 1 minuto de error típico.',
+        'La ficha del paradero las usa en «Próximas pasadas» y «Últimas de hoy», y la de la línea da la primera y la última salida de cada cabecera, «con GPS». Donde no hay, quedan las del programa o del horario de servicio.',
+        '«Operando ahora», el planificador y el filtro «Ahora» suman las horas en que el GPS ve correr cada línea, de su primera a su última micro. Nunca sacan de servicio una línea que el programa da por operando: una micro puede andar sin GPS.',
+        'Se publican solo minutos y micros por línea, sentido, hora y paradero.',
+      ],
+    },
+    {
+      title: 'Desvíos que ve el GPS · medición propia',
+      gives: ['Desvíos en el mapa y las fichas'],
+      facts: [
+        { text: 'cada 15 min', icon: 'cadence' },
+        { text: 'se quita 1 h después de que vuelven', icon: 'clock' },
+        { text: privacy },
+      ],
+      detail: [
+        'Compara el GPS de las micros con su recorrido y arma los tramos por donde no están pasando: los paraderos que se saltan, dónde dejan y retoman el recorrido y sus líneas. La calle por donde van sale de ajustar ese GPS a las calles de OpenStreetMap.',
+        'Si hay un aviso oficial de un corte ahí, su etiqueta lo nombra; si no se sabe por qué hay desvío, dice que puede no haber aviso oficial.',
+        'Uno que es lo de siempre a esa hora, que se repite otros días a la misma hora o que está junto a una feria libre de ese día lleva una etiqueta que lo dice y el aviso del mapa no lo cuenta como novedad, pero se sigue mostrando.',
+        'En las fichas, el tramo va dibujado como en el mapa: en ámbar los paraderos donde dejan y retoman el recorrido y, entre ellos, en gris, los paraderos por donde no pasan. Se publican solo paraderos, líneas, sentidos y esa calle.',
+      ],
+    },
+    {
+      title: 'Tacos fuera de lo común y líneas que no pasan · medición propia',
+      gives: ['Tacos fuera de lo común', 'Líneas que no pasan', 'Falta de GPS'],
+      facts: [
+        { text: 'cada 5 min', icon: 'cadence' },
+        { text: 'franjas de 15 min por tipo de día', icon: 'date' },
+        { text: privacy },
+      ],
+      detail: [
+        'Una vez al día suma lo normal de cada tramo y de cada línea con el GPS de los días anteriores, por tipo de día y franja de 15 minutos; cada 5 minutos compara lo de ahora con eso.',
+        'Un taco fuera de lo común es un trecho de tramos seguidos donde al menos tres micros fueron a 70 % o menos de lo común y la mediana de todas queda muy por debajo de lo que cambia ese tramo de un día a otro y de una micro a otra.',
+        'Una línea no pasa cuando tiene micros con GPS, pero ninguna cruza la mitad de su recorrido en mucho más que su intervalo común. Si la mayoría de las líneas que a esa hora suelen tener GPS no tiene ninguna, el aviso es que falta el GPS, sin nombrarlas.',
+        'Cada cosa se dice solo si ya se cumplía 5 minutos antes y se quita sola cuando deja de cumplirse. Si lo normal tiene a lo más dos días de su tipo, las fichas dicen «pocos días medidos».',
+        'Un taco que ya hubo en alguno de sus tramos otros días de su tipo de las últimas dos semanas, a esa hora (una hora antes o después), lleva la etiqueta «Se repite» con esos días. Igual se dice y el aviso del mapa lo cuenta.',
+        'Salen en el aviso del mapa y en las fichas de línea y de paradero; los tacos se dibujan en el mapa con esas fichas abiertas o con la capa Velocidad de las micros, y en «Recorrido», sobre la línea de los paraderos.',
+        'A una línea que no pasa, la lista del paradero y el planificador con «Ahora» no le dan su espera de siempre: dicen cuánto lleva sin pasar.',
+        'Se publican solo trechos por sus paraderos, líneas por su código y sentido, y cuentas.',
+      ],
+    },
+    {
+      title: 'Paraderos por donde no pasan · medición propia',
+      gives: ['Paraderos «por otra calle»'],
+      facts: [
+        { text: 'cada noche, el día anterior', icon: 'cadence' },
+        { text: 'últimos 7 días con datos', icon: 'date' },
+        { text: privacy },
+      ],
+      detail: [
+        'Por línea, sentido y paradero, cuenta cuántas micros distintas pasaron por el paradero (o a menos de 50 m) y cuántas se fueron por otra calle entre el paradero de antes y el de después.',
+        'Por otra calle es, con el GPS cada 30 s, dos reportes o más a más de 60 m del recorrido, por fuera del paradero. Un día cuenta si lo hicieron 2 micros o más y pasaron como mucho 1 de cada 5.',
+        'El paradero sale en su ficha y en la de la línea, y el planificador no sube ni baja ahí, si el último día con datos fue así, con 2 días o más y 3 micros o más en los últimos 7 días. Se quita el primer día en que vuelven a pasar.',
+        'Se publican solo la línea, el sentido, el paradero y cuántos días y micros.',
+      ],
+    },
+    {
+      title: 'Error de los minutos de la app · medición propia',
+      gives: ['Minutos corregidos del planificador', 'Minutos corregidos del paradero'],
+      facts: [
+        { text: 'cada día', icon: 'cadence' },
+        { text: 'últimos 14 días', icon: 'date' },
+        { text: privacy },
+      ],
+      detail: [
+        'Cada día junta lo que la app anunció para cada micro con GPS que ya salió de su cabecera (en todos los paraderos, una ronda de cada tres) con el paso real de esa misma micro por el paradero.',
+        'Con los últimos 14 días mide cuánto se atrasa la app por tipo de día, bloque de horas y plazo anunciado, y cuánto se aparta cada línea y cada paradero.',
+        'Con «Ahora», el planificador corrige con eso los minutos de la micro anunciada que alcanzas y cuenta su margen con el error que queda después de corregir.',
+        'Las llegadas de un paradero corrigen igual los minutos de la app que quedan: los de una micro con GPS sin velocidad medida en su camino, no los de una sin GPS ni la salida de una que espera en la cabecera.',
+        'En esas micros mide también los minutos que da el visor con el GPS, y la ficha los ajusta con lo que suelen errar a esa hora y con ese plazo en días del mismo tipo.',
+        'Se publican solo cifras por hora, línea, sentido y paradero.',
+      ],
+    },
+    {
+      title: 'Esri · mapa base de respaldo',
+      gives: ['Mapa base de respaldo', 'Fondo de pantalla'],
+      detail: ['Imágenes con la misma estética gris. El visor las usa solo si el navegador no puede dibujar el mapa de OpenFreeMap.'],
       link: { href: 'https://www.esri.com/en-us/arcgis/products/arcgis-online/overview', label: 'esri.com' },
-      license: 'OpenStreetMap contributors © Esri · HERE, Garmin',
+      license: ['OpenStreetMap contributors © Esri', 'HERE, Garmin'],
     },
   ];
 }
 
 const PENDING: Source[] = [
   {
-    title: 'GTFS DTPR con programa 2026',
-    detail:
-      'La versión publicada en dtpr.gob.cl es el programa del 28-02-2025, de la red de 2025. El visor ya dibuja la red vigente con el GTFS de la app Transapp, pero ese no trae salidas: las líneas nuevas de 2026 no tienen frecuencia y las demás usan la de 2025. Cuando la DTPR publique una versión nueva, el proceso diario abrirá una solicitud de cambios con los datos y entrará al visor al aprobarla.',
+    title: 'Programa 2026 de la DTPR',
+    gives: ['Frecuencia de las líneas nuevas'],
+    facts: [{ text: 'publicado: programa del 28 feb 2025', tone: 'stale', icon: 'date' }],
+    detail: [
+      'El visor ya dibuja la red vigente con los datos de Transapp, pero esos no traen salidas: las líneas nuevas de 2026 no tienen frecuencia y las demás usan la de 2025. Cuando la DTPR publique otra versión, entrará al visor.',
+    ],
     link: { href: 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/', label: 'dtpr.gob.cl · GTFS Gran Concepción' },
   },
   {
-    title: 'DTPR · GTFS-RT Gran Concepción',
-    detail:
-      'Posiciones de toda la flota en tiempo real y alertas de servicio en un feed oficial. No hay uno público; mientras tanto el GPS viene de la fuente de la app de Transapp (ver arriba), solo para el paradero abierto y las líneas de tu mapa.',
+    title: 'Posiciones oficiales en tiempo real',
+    gives: ['Toda la flota', 'Alertas de servicio'],
+    facts: [{ text: 'no hay una pública', tone: 'dashed' }],
+    detail: ['Mientras tanto el GPS viene de la app Transapp, solo para el paradero abierto y las líneas de tu mapa.'],
     link: { href: 'https://transformacion.dtpr.cl/', label: 'transformacion.dtpr.cl' },
   },
   {
     title: 'Qué micros tienen acceso universal',
-    detail:
-      'Piso bajo, rampa y espacio para silla de ruedas. Ningún GTFS lo dice (en el de la DTPR el campo wheelchair_accessible viene vacío en todos los viajes y el de Transapp no lo trae), pero la fuente en vivo sí lo dice por bus, en cualquier línea: es el mismo dato con que la app Red Regional pone su silla de ruedas, y además separa los buses de la 201 con acceso universal (201 AU). Las micros eléctricas también cuentan: en el Gran Concepción son de alto estándar, con piso bajo, acceso universal y espacio para silla de ruedas (Seremi de Transportes, noviembre de 2025). El visor las marca con el símbolo de accesibilidad en las llegadas y en el mapa con GPS. Las estimaciones de Horario no lo saben: para eso haría falta que la DTPR publique qué buses lo tienen, por patente o en el GTFS.',
+    gives: ['Piso bajo', 'Rampa', 'Espacio para silla de ruedas'],
+    facts: [
+      { text: 'GTFS de la DTPR: vacío', tone: 'dashed' },
+      { text: 'GTFS de Transapp: no lo trae', tone: 'dashed' },
+      { text: 'la app: en vivo por bus', tone: 'live' },
+    ],
+    detail: [
+      <>
+        Con ese dato en vivo la app Red Regional pone su silla de ruedas y separa la <Line code="201" /> AU; las eléctricas
+        de la zona también lo son (Seremi, nov 2025).
+      </>,
+      'El visor lo marca en las llegadas y en el mapa. Un recorrido lleva el símbolo si el GPS vio en él alguna así más de la mitad de sus días de las últimas dos semanas, y al menos tres (detalle en el wiki); el Biotrén, siempre.',
+      'Las micros estimadas no lo saben: haría falta que la DTPR publique qué buses lo tienen.',
+    ],
   },
   {
     title: 'Qué micros son eléctricas',
-    detail:
-      'Ningún GTFS lo dice; la fuente en vivo tiene un campo por bus, aunque en diciembre de 2026 no venía marcado en ningún bus del Gran Concepción. Cuando venga, el visor pone un rayo junto a esas llegadas y en la esquina de la micro con GPS en el mapa, y también el símbolo de accesibilidad, porque las eléctricas de la zona son de acceso universal. Las estimaciones de Horario no lo saben.',
+    gives: ['Eléctricas'],
+    facts: [{ text: 'ninguna marcada en dic 2026', tone: 'dashed' }],
+    detail: [
+      'Los datos de la red no lo dicen; la app tiene el dato en vivo por bus. Cuando venga, el visor pone un rayo junto a esas llegadas y en la micro con GPS del mapa, con el símbolo de accesibilidad: las eléctricas de la zona son de acceso universal.',
+      'Las micros estimadas no lo saben.',
+    ],
   },
   {
-    title: 'Corredores sin GTFS (Florida, Yumbel, resto de Coronel–Lota)',
-    detail:
-      'Los GTFS ya traen los interurbanos 201 y 401/401Y/411/421 (Transapp) y 302/304 (DTPR). Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, que en el mapa van con un trazado aproximado y sin horario, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica su GTFS.',
+    title: 'Corredores sin datos publicados · Florida y Yumbel',
+    gives: ['Recorridos', 'Horarios'],
+    facts: [{ text: 'trazado aproximado y sin horario', tone: 'dashed' }],
+    detail: [
+      <>
+        Los datos de la red ya traen los interurbanos <Line code="201" /> <Line code="401" /> <Line code="401Y" />{' '}
+        <Line code="411" /> <Line code="421" /> (Transapp) y <Line code="302" /> <Line code="304" /> (DTPR).
+      </>,
+      'Quedan fuera los corredores privados Concepción ↔ Florida y Concepción ↔ Yumbel, y el resto de los troncales Coronel–Lota. Entrarán como recorridos si alguien publica sus datos.',
+    ],
   },
   {
-    title: 'Pago electrónico: reglas de transbordo, integración con el Biotrén y estado de los validadores',
-    detail:
-      'El pago electrónico (BusApp) partió el 1-12-2026 en marcha blanca, con efectivo hasta el 28-02-2027. La tarifa no cambió: $580 adulto, $290 persona mayor con su tarjeta, $190 estudiante con TNE en las urbanas; 201 $1.000 y Tomé $780–$830 por tramo. No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
+    title: 'Pago electrónico',
+    gives: ['Transbordo', 'Integración con el Biotrén', 'Validadores'],
+    facts: [
+      { text: 'marcha blanca desde el 1 dic 2026', icon: 'date' },
+      { text: 'efectivo hasta el 28 feb 2027', icon: 'date' },
+    ],
+    figures: (Object.keys(URBAN_FARES) as (keyof typeof URBAN_FARES)[]).map((kind) => ({
+      key: kind,
+      value: formatClp(URBAN_FARES[kind].amount),
+      label: URBAN_FARES[kind].label.toLowerCase(),
+    })),
+    detail: [
+      <>
+        La tarifa no cambió. <Line code="201" /> $1.000 y Tomé, $780 a $830 por tramo.
+      </>,
+      'No hay transbordo gratuito ni integración con el Biotrén (tarjeta Conecta) anunciados, ni un dato público de qué buses tienen el validador funcionando. Si la DTPR o el operador los publican, el visor los sumará a las fichas.',
+    ],
   },
 ];
 
@@ -210,32 +686,58 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
       chrome={chrome}
       title="Fuentes de datos"
       eyebrow={SOURCES_EYEBROW}
-      description="De dónde sale cada capa del visor y cuánto confiar en ella. conce.patagua.dev es de código abierto."
     >
-      <TermsOfUse />
-      <SourceList title="En uso ahora" sources={sources} />
-      <SourceList title="Pendientes (esperando publicación oficial)" sources={PENDING} />
+      {/* Un panel para leer (texto a la medida de la lectura, «Mostrar antes que escribir»): smoke:texts lo mide con ese tope. */}
+      <div className="space-y-4" data-reading>
+        <TermsOfUse />
+        <SourceList title="En uso" sources={sources} />
+        <SourceList title="Lo que falta que se publique" sources={PENDING} />
+        <section aria-label="Reportar un error" data-report-errors>
+          <SectionLabel>Reportar un error</SectionLabel>
+          <DataRows
+            className="text-detalle text-muted-foreground"
+            rows={[
+              {
+                key: 'visor',
+                icon: <Mail />,
+                what: 'Visor o wiki',
+                value: (
+                  <a className={LINK} href={contactMailto()}>
+                    {CONTACT_EMAIL}
+                  </a>
+                ),
+              },
+              {
+                key: 'red',
+                icon: <Pictogram kind="paradero" />,
+                what: 'Paraderos y recorridos',
+                value: (
+                  <>
+                    <StatusChip tone="muted">DTPR, responsable de la red y de Transapp</StatusChip>
+                    <a className={LINK} href="mailto:tt@mtt.gob.cl">
+                      tt@mtt.gob.cl
+                    </a>
+                  </>
+                ),
+              },
+              {
+                key: 'osm',
+                icon: <MapIcon />,
+                what: 'Terminales, lugares y estaciones',
+                value: (
+                  <a className={LINK} href="https://www.openstreetmap.org/edit" target="_blank" rel="noopener noreferrer">
+                    OpenStreetMap
+                    <span className="sr-only"> (abre en otra pestaña)</span>
+                  </a>
+                ),
+              },
+            ]}
+          />
+        </section>
+      </div>
 
-      <Notice>
-        Si encuentras un error en un paradero o recorrido de micro, repórtalo a la
-        DTPR, responsable de la red y de la app Transapp (tt@mtt.gob.cl). Para terminales, lugares o
-        estaciones del Biotrén, sigue siendo útil{' '}
-        <a
-          className="underline underline-offset-2 hover:text-foreground"
-          href="https://www.openstreetmap.org/edit"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          editar OSM directamente
-        </a>
-        . Los cambios se reflejan en la próxima sincronización (
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
-          npm run sync:all
-        </code>
-        ).
-      </Notice>
-
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-nota text-muted-foreground">
+        Código MIT y textos CC BY 4.0 ·{' '}
         <a
           className="underline underline-offset-2 hover:text-foreground"
           href="https://github.com/marcorojasb/conce.patagua.dev"
@@ -249,34 +751,165 @@ export function DataSourcesSheet({ chrome }: DataSourcesSheetProps) {
   );
 }
 
+const LINK = 'text-foreground underline underline-offset-2 hover:opacity-80';
+
 /**
  * Las advertencias de los datos, dichas una sola vez: las fichas, el control
- * de micros y Cerca de ti ya no repiten la fuente al pie de cada bloque.
+ * de micros y Cerca de ti ya no repiten la fuente al pie de cada bloque. Cada
+ * una en una fila: qué es y, en chips, de dónde sale y su salvedad.
  */
 function TermsOfUse() {
   return (
     <section aria-label="Condiciones de uso" data-terms-of-use>
       <SectionLabel>Condiciones de uso</SectionLabel>
-      <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-muted-foreground marker:text-muted-foreground/60">
-        <li>
-          Las llegadas en vivo y las micros con GPS vienen de la app Transapp de la DTPR, una fuente no oficial: puede
-          caerse o cambiar sin aviso.
-        </li>
-        <li>
-          Los horarios de las micros son el horario de servicio del GTFS de Transapp con la frecuencia del programa de 2025
-          de la DTPR (las líneas nuevas de 2026, sin frecuencia), y en festivo, el del domingo, como los corre Transapp; en la
-          201, la lista de venta del operador (en festivo, la del domingo), y en el Biotrén, el itinerario de EFE (en festivo,
-          la L2 no corre y la L1 solo con el Tren Laja–Talcahuano, como el domingo). La 302 y la 304 no tienen dato de
-          festivos: siguen con su día y la ficha lo avisa. El programa dice a qué horas hay servicio y cada cuánto pasa, no cuántas
-          micros pasan ni a qué hora exacta. Las pasadas marcadas aprox. se calculan desde la salida de la cabecera.
-        </li>
-        <li>
-          Las distancias a pie son en línea recta, salvo la capa Distancia al paradero y el punto medio del planificador,
-          que miden por calles y veredas.
-        </li>
-        <li>Terminales, lugares, ciclovías y áreas verdes salen de OpenStreetMap, que completa la comunidad.</li>
-      </ul>
+      <DataRows
+        className="text-detalle text-muted-foreground"
+        rows={[
+          {
+            key: 'vivo',
+            icon: <Pictogram kind="en-vivo" />,
+            what: 'En vivo',
+            value: (
+              <>
+                <StatusChip tone="muted">app Transapp de la DTPR</StatusChip>
+                <StatusChip tone="stale">no oficial</StatusChip>
+                <StatusChip tone="dashed">puede caerse o cambiar sin aviso</StatusChip>
+              </>
+            ),
+          },
+          {
+            key: 'frecuencia',
+            icon: <Repeat />,
+            what: 'Frecuencia',
+            value: (
+              <>
+                <StatusChip tone="live">la mide el GPS</StatusChip>
+                <StatusChip tone="muted">sin medición: «programada», de 2025</StatusChip>
+              </>
+            ),
+            note: 'La «programada» es un intervalo fijo, no cuántas micros pasan.',
+          },
+          {
+            key: 'horario',
+            icon: <Pictogram kind="horario" />,
+            what: 'Horario',
+            value: (
+              <>
+                <StatusChip tone="muted">horas de servicio: Transapp</StatusChip>
+                <StatusChip tone="muted">
+                  <Line code="201" /> lista del operador
+                </StatusChip>
+                <StatusChip tone="muted" icon={<Pictogram kind="biotren" />}>
+                  itinerario de EFE
+                </StatusChip>
+              </>
+            ),
+            note: 'Las pasadas «aprox.» del paradero se calculan desde la salida de la cabecera.',
+          },
+          {
+            key: 'festivo',
+            icon: <CalendarDays />,
+            what: 'Festivo',
+            value: (
+              <>
+                <StatusChip tone="muted">horario del domingo</StatusChip>
+                <StatusChip tone="muted">
+                  <Line code="L2" /> no corre
+                </StatusChip>
+                <StatusChip tone="muted">
+                  <Line code="L1" /> solo Tren Laja–Talcahuano
+                </StatusChip>
+                <StatusChip tone="dashed">
+                  <Line code="302" /> <Line code="304" /> sin dato: siguen con su día
+                </StatusChip>
+              </>
+            ),
+          },
+          {
+            key: 'pie',
+            icon: <Pictogram kind="peaton" />,
+            what: 'A pie',
+            value: (
+              <>
+                <StatusChip tone="muted">en línea recta en las fichas</StatusChip>
+                <StatusChip tone="muted">por calles en el planificador y Distancia al paradero</StatusChip>
+              </>
+            ),
+          },
+          {
+            key: 'lugares',
+            icon: <MapIcon />,
+            what: 'Lugares',
+            value: (
+              <>
+                <StatusChip tone="muted">terminales, ciclovías y áreas verdes: OpenStreetMap</StatusChip>
+                <StatusChip tone="dashed">lo completa la comunidad</StatusChip>
+              </>
+            ),
+          },
+        ]}
+      />
     </section>
+  );
+}
+
+function SourceCard({ source }: { source: Source }) {
+  const { title, gives, facts, figures, detail, link, license } = source;
+  return (
+    <article className="rounded-md border bg-card p-2.5" data-source={title}>
+      <h3 className="text-cuerpo leading-5 font-medium">{title}</h3>
+      <ul aria-label="Qué le da al visor" className="mt-1.5 flex flex-wrap gap-1">
+        {gives.map((give) => (
+          <li key={give} className="rounded-md border px-1.5 py-0.5 text-nota font-medium leading-tight text-foreground">
+            {give}
+          </li>
+        ))}
+      </ul>
+      {facts && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {facts.map((fact) => (
+            <StatusChip key={fact.text} tone={fact.tone ?? 'muted'} icon={fact.icon && FACT_ICON[fact.icon]}>
+              {fact.text}
+            </StatusChip>
+          ))}
+        </div>
+      )}
+      {figures && <FigureRow className="mt-2" figures={figures} />}
+      {(link || license) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-nota">
+          {link && (
+            <a className={cn(LINK, 'inline-flex items-center gap-1')} href={link.href} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3" aria-hidden />
+              {link.label}
+            </a>
+          )}
+          {license && (
+            <span className="inline-flex flex-wrap items-center gap-1 text-muted-foreground" data-source-license>
+              <Scale className="size-3 shrink-0" aria-label="Licencia" />
+              {license.map((part) =>
+                typeof part === 'string' ? (
+                  <SourceChip key={part}>{part}</SourceChip>
+                ) : (
+                  <SourceChip key={part.name} href={part.href}>
+                    {part.name}
+                  </SourceChip>
+                ),
+              )}
+            </span>
+          )}
+        </div>
+      )}
+      {detail && (
+        <details className="group mt-2 border-t pt-1.5">
+          <DisclosureSummary className="text-nota font-medium text-muted-foreground">Cómo lo usa el visor</DisclosureSummary>
+          <div className="mt-1.5 space-y-1.5 break-words text-detalle leading-snug text-muted-foreground">
+            {detail.map((piece, i) => (
+              <div key={i}>{piece}</div>
+            ))}
+          </div>
+        </details>
+      )}
+    </article>
   );
 }
 
@@ -285,40 +918,8 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
     <div>
       <SectionLabel>{title}</SectionLabel>
       <div className="space-y-2">
-        {sources.map((s) => (
-          <div key={s.title} className="rounded-md border bg-card p-2.5">
-            <div className="text-sm font-medium">{s.title}</div>
-            <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">{s.detail}</p>
-            {s.count && (
-              <div className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">{s.count}</div>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-              {s.link && (
-                <a
-                  className="inline-flex items-center gap-1 text-foreground underline underline-offset-2 hover:opacity-80"
-                  href={s.link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink className="size-3" />
-                  {s.link.label}
-                </a>
-              )}
-              {s.license &&
-                (typeof s.license === 'string' ? (
-                  <span className="text-muted-foreground">{s.license}</span>
-                ) : (
-                  <a
-                    className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                    href={s.license.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {s.license.name}
-                  </a>
-                ))}
-            </div>
-          </div>
+        {sources.map((source) => (
+          <SourceCard key={source.title} source={source} />
         ))}
       </div>
     </div>

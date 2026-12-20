@@ -8,7 +8,9 @@
 // espera en la cabecera: su viaje sale en 12 min, pero la fuente le da 8 min
 // de llegada (lo que pasó en el paradero P20318 con la 201). `onlyGps` son
 // las mismas sin la estimada: una leyenda que explique «sin GPS» ahí está de
-// más.
+// más. `bypassed` es lo de San Martín esq. Serrano (42315) la noche del 9 dic
+// 2026: la fuente anuncia la 401 y la 411, que van por otra calle
+// (bypassed-stops.fixtures.ts), y una 11F que sí pasa.
 //
 // El tripId lleva la hora de salida del viaje en hora de Chile, relativa a
 // `nowSeconds` (ver tripDeparture en live-arrivals.ts). Import relativo: el
@@ -139,8 +141,50 @@ export function stopInfoFixtures(nowSeconds: number) {
       }),
     ],
   };
+  const bypassed = {
+    events: [],
+    alerts: [],
+    routeInfo: [],
+    predictions: [
+      prediction(nowSeconds, {
+        route: '401R',
+        direction: 'R',
+        inSeconds: 50,
+        timeLabel: 'Llegando',
+        distance: 240,
+        lat: -36.8298,
+        lng: -73.0551,
+        plate: 'PRUE60',
+        departsInMin: -20,
+      }),
+      prediction(nowSeconds, {
+        route: '11F',
+        direction: 'I',
+        inSeconds: 3 * 60 + 30,
+        timeLabel: '3 a 5 min',
+        distance: 1200,
+        lat: -36.8262,
+        lng: -73.0497,
+        plate: 'PRUE61',
+        departsInMin: -12,
+      }),
+      prediction(nowSeconds, {
+        route: '411R',
+        direction: 'R',
+        inSeconds: 7 * 60,
+        timeLabel: '6 a 8 min',
+        distance: 2600,
+        lat: -36.8205,
+        lng: -73.0402,
+        plate: 'PRUE62',
+        departsInMin: -9,
+      }),
+    ],
+  };
+
   return {
     withBuses,
+    bypassed,
     onlyGps: { ...withBuses, predictions: withBuses.predictions.filter((p) => p.realtime) },
     empty: { events: [], alerts: [], predictions: [], routeInfo: [] },
     noLiveData: {

@@ -9,7 +9,7 @@ import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
-import { LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
+import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   airportPinHtml,
   corridorPinHtml,
@@ -20,8 +20,13 @@ import {
   terminalPinHtml,
 } from '@/components/map/pin-html';
 import { RouteBadge } from '@/components/route-badge';
+import { StreetStretch } from '@/components/street-stretch';
+import { SymbolStack } from '@/components/symbol-stack';
 import { ToDestination } from '@/components/to-destination';
+import { useCurrentTheme } from '@/hooks/use-theme';
 import { ACCESS_BLUE } from '@/lib/access-symbol';
+import { DETOUR_STYLE, MAP_THEME } from '@/lib/map-theme';
+import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
   ArticleSummary,
@@ -35,8 +40,77 @@ import {
 } from './_components';
 
 const LINK = 'underline underline-offset-2';
+
+/** Un desvío como lo dibuja el mapa (detour-layer.tsx): el tramo saltado con un paradero y, debajo, por dónde van entre sus dos puntas. */
+function DetourSample() {
+  const colors = MAP_THEME[useCurrentTheme()];
+  const { skipped, street, stop, end } = DETOUR_STYLE;
+  const dot = (radius: number, fillColor: string) => (
+    <CircleMarkerSwatch style={{ radius, weight: stop.weight, color: colors.casing, fillColor, fillOpacity: 1 }} />
+  );
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center">
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+        {dot(stop.radius, colors.muted)}
+        <LineSwatch color={colors.muted} dash={skipped.dash} weight={skipped.weight} cap="butt" width={20} height={10} />
+      </span>
+      <span className="flex items-center">
+        {dot(end.radius, colors.stale)}
+        <LineSwatch color={colors.stale} weight={street.weight} width={26} height={10} />
+        {dot(end.radius, colors.stale)}
+      </span>
+    </span>
+  );
+}
 const num = (n: number) => n.toLocaleString('es-CL');
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
+
+/** «Mostrar antes que escribir»: el dato, la frase que se evita y la forma que la reemplaza (Redacción). */
+const SHOW_DONT_WRITE: Array<[string, string, ReactNode]> = [
+  [
+    'Una línea',
+    '«La 30Q deja el recorrido…»',
+    <>
+      <RouteBadge code="30Q" color="#0d7215" size="sm" /> Su insignia; nunca el código dentro de una oración.
+    </>,
+  ],
+  ['Paraderos', '«No pasa por Lientur esq. Freire, O’Higgins esq. Galvarino y…»', 'Filas de paradero; muchos, plegados con su cuenta: «12 paraderos».'],
+  ['Una hora o un rango', '«desde las 06:35 hasta las 16:30»', '«06:35–16:30», «desde las 08:35».'],
+  [
+    'Una causa o un estado',
+    '«Hoy hay feria libre en Av. Central, de Las Torres a Lautaro, 07:00–16:00.»',
+    'Un chip con su pictograma y a lo más tres palabras: «Feria libre · Av. Central · 07:00–16:00», «Se repite», «con GPS».',
+  ],
+  ['Una proporción', '«9 de cada 10 dejan el recorrido…»', 'Un medidor de diez marcas, con la cifra al lado.'],
+  ['Días de la semana', '«los lunes, miércoles y viernes»', 'La tira L M M J V S D con los días marcados.'],
+  ['El horario del día', '«pasa más seguido en la mañana y en la tarde»', 'Una barra de horas, como la de Horarios.'],
+  [
+    'Un tramo o una calle',
+    '«dejan el recorrido después de X y lo retoman en Y»',
+    'El tramo dibujado: dos puntos donde dejan y retoman, la raya cortada con «3 paraderos sin micros» y «Ver en el mapa».',
+  ],
+  [
+    'El tramo de un taco',
+    '«Taco fuera de lo común en Gran Bretaña, de Edyce a Bb.»',
+    <>
+      La calle y, debajo, sus esquinas unidas por la marca del tramo:
+      <StreetStretch names={['Gran Bretaña esq. Edyce Oriente', 'Gran Bretaña esq. Bb Oriente']} className="mt-1" />
+    </>,
+  ],
+  [
+    'Un cobro o un trámite en pasos',
+    '«Valida al subir y otra vez al bajar, en cualquier validador.»',
+    'Los pasos en chips unidos por una flecha: «valida [al subir] → [al bajar]».',
+  ],
+  [
+    'Un plazo que cambia algo',
+    '«Desde el 1 mar 2027, solo pago electrónico; quedan 82 días.»',
+    'Una barra en dos tramos: lo de ahora, con hoy marcado y lo que queda; lo que viene, punteado.',
+  ],
+  ['Una comparación', '«A 4 km/h; lo común a esta hora, 56 km/h.»', 'Una barra o la diferencia con signo: «+20 min», «4 km/h · lo común 56».'],
+  ['La cifra que importa', '«Micros de 30 líneas dejan su recorrido en 5 lugares.»', 'La cifra grande y su rótulo chico: «5 lugares · 30 líneas».'],
+];
 
 // --- Piezas del manual -------------------------------------------------------
 
@@ -165,6 +239,31 @@ const GROUP_LABEL: Record<PictogramGroup, string> = {
   dato: 'Estado del dato',
 };
 const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
+/** La escala de letras del visor, cada tamaño escrito en sí mismo. */
+function TypeScaleTable() {
+  return (
+    <ul className="divide-y rounded-md border bg-card">
+      {TYPE_SCALE.map((step) => (
+        <li key={step.role} className="flex items-baseline gap-3 px-3 py-2">
+          <span className="w-28 shrink-0 text-[12px] leading-snug tabular-nums text-muted-foreground">
+            <span className="block">{step.px} px</span>
+            <code className="block font-mono text-[11px]">text-{step.role}</code>
+          </span>
+          <span className="min-w-0">
+            <span
+              className={cn('block leading-tight', step.role === 'insignia' ? 'font-condensed font-bold' : 'font-medium')}
+              style={{ fontSize: step.px }}
+            >
+              {step.role === 'insignia' ? '30Q' : step.label}
+            </span>
+            <span className="block text-[12px] leading-snug text-muted-foreground">{step.use}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const TILE = 'flex flex-col items-center gap-1.5 rounded-md border bg-card px-2 py-3 text-center';
 
 function PictogramGrid() {
@@ -286,9 +385,13 @@ export default function SistemaGrafico() {
             <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
               Sistema gráfico · interfaz
             </a>
-            , y las piezas para redes en la tercera,{' '}
+            , las piezas para redes en la tercera,{' '}
             <a href="/wiki/sistema-grafico-piezas" className={LINK}>
               Sistema gráfico · piezas para compartir
+            </a>
+            , y la guía paso a paso del planificador en la cuarta,{' '}
+            <a href="/wiki/sistema-grafico-ir" className={LINK}>
+              Sistema gráfico · Ir paso a paso
             </a>
             .
           </>,
@@ -582,6 +685,11 @@ export default function SistemaGrafico() {
           el oscuro (mismo tono, luminosidad fija). El Biotrén y los interurbanos tienen un color curado. El
           color identifica, pero no basta: el código de la línea siempre va escrito.
         </p>
+        <p>
+          La insignia es un bloque de color lleno, no una raya sobre el mapa: en claro se oscurece lo justo para el
+          texto blanco, y en oscuro va un poco menos luminosa que su línea, para que no brille más que el resto de la
+          pantalla, siempre con texto negro sobre 4,5:1.
+        </p>
         <div className="flex flex-wrap gap-1.5">
           <RouteBadge code="10A" color="#b10086" />
           <RouteBadge code="02A" color="#b38800" />
@@ -631,7 +739,11 @@ export default function SistemaGrafico() {
               </>,
             ],
             ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
-            ['Tamaños', 'Cuerpo 14 px, secundario 12 a 13 px, títulos de sección 16 px. Ningún texto bajo 11 px.'],
+            [
+              'Tamaños',
+              'Cinco tamaños de Inter con nombre, más la letra de la insignia (abajo). Cada texto dice su papel, no un número: dos cosas del mismo rango se ven iguales en todas las pantallas. Ningún texto bajo 11 px, salvo los créditos del mapa.',
+            ],
+            ['Grosores', '400 el texto, 500 filas y botones, 600 títulos y horas. El 700 solo en la letra de la insignia.'],
             [
               'Lectura (wiki)',
               'El texto de un artículo va a 16 px en el teléfono y 15 px en pantallas anchas, con interlínea amplia y renglones de hasta 760 px; títulos de sección a 20 px con filete. La ficha, las tablas y las notas siguen en 12 a 14 px.',
@@ -640,13 +752,14 @@ export default function SistemaGrafico() {
             ['Fechas', '«25 nov 2026» para leer; «28 feb» en rótulos cortos; «28-02-2027» en datos técnicos.'],
           ]}
         />
+        <TypeScaleTable />
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
-          <div className="text-[16px] font-semibold tracking-tight">Próximas pasadas</div>
-          <div className="text-[14px]">
+          <div className="text-destacado font-semibold">Próximas pasadas</div>
+          <div className="text-cuerpo">
             <RouteBadge code="10A" color="#b10086" size="sm" /> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
           </div>
-          <div className="text-[12px] text-muted-foreground">Según horario · paradero P37477</div>
+          <div className="text-detalle text-muted-foreground">Según horario · paradero P37477</div>
         </div>
       </Section>
 
@@ -701,11 +814,27 @@ export default function SistemaGrafico() {
             Del color del texto: tinta en el tema claro, papel en el oscuro.
           </SampleRow>
           <SampleRow title="Atributos de la micro: tinta" sample={<ElectricSymbol className="size-10" />}>
-            Lo que tiene un bus en particular según la fuente en vivo, como la micro eléctrica. Nunca en una
-            estimación de horario.
+            Lo que tiene un bus en particular, como la micro eléctrica: según el modelo de esa micro en el
+            Registro Nacional del MTT o la fuente en vivo. Va junto a la micro que lo es y junto a un recorrido
+            que las tiene de forma recurrente. Nunca en una estimación de horario.
           </SampleRow>
           <SampleRow title="Acceso universal: azul 294C" sample={<AccessSymbol className="size-10 rounded-[22%]" />}>
-            El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea.
+            El Símbolo Internacional de Accesibilidad, con su azul y su forma de la norma. No se recolorea. Va
+            junto a la micro que lo tiene y, tras el nombre o el destino, junto a un recorrido que lo tiene de
+            forma recurrente.
+          </SampleRow>
+          <SampleRow
+            title="Los dos juntos: uno sobre otro"
+            sample={
+              <SymbolStack>
+                <ElectricSymbol className="size-5" />
+                <AccessSymbol className="size-5" />
+              </SymbolStack>
+            }
+          >
+            Si una micro o un recorrido lleva los dos, van en una columna del mismo ancho, la eléctrica arriba y el
+            acceso universal abajo, en el lugar donde iría uno solo: junto a la insignia, a la hora o al destino.
+            En el mapa, el rayo va sobre el símbolo de accesibilidad, en la misma esquina de la insignia.
           </SampleRow>
           <SampleRow
             title="Pago: verde de recarga"
@@ -732,20 +861,21 @@ export default function SistemaGrafico() {
             <br />
             El último GPS tiene más de 2 min: la señal se cortó. Anillo punteado.
           </SampleRow>
-          <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Según horario">
-            <StateChip kind="horario" label="Según horario" tone="text-muted-foreground" />
+          <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Estimada">
+            <StateChip kind="horario" label="Estimada con la frecuencia medida" tone="text-muted-foreground" />
             <br />
-            Estimación según el programa o el itinerario, nunca GPS. La micro es redonda y plana.
+            Solo donde no hay GPS: según la frecuencia que midió el GPS, el programa o el itinerario. La micro
+            es redonda y plana.
           </SampleRow>
         </ul>
         <p>
-          Un modo no rellena al otro: con «GPS en vivo» el mapa no dibuja estimaciones, y una estimación nunca
-          lleva atributos que solo sabe el GPS, como el acceso universal.
+          El mapa es uno solo: micros con GPS y, en los sentidos donde el GPS no está, estimadas. Un mismo
+          sentido nunca lleva las dos, y una estimación nunca lleva atributos que solo sabe el GPS, como el
+          acceso universal.
         </p>
         <p>
-          La ficha del paradero sigue el mismo modo: con «Horario», las próximas pasadas y el programa por hora;
-          con «GPS en vivo», las llegadas en vivo. Las dos van en pestañas con los mismos nombres y la misma
-          micro de muestra, y cambiar de pestaña cambia también el mapa.
+          La ficha del paradero tampoco tiene modos: arriba, las llegadas en vivo; debajo, «Más tarde», las
+          líneas que no vienen en ellas, con cada cuánto pasan según el GPS. Una micro se dice una sola vez.
         </p>
       </Section>
 
@@ -778,6 +908,12 @@ export default function SistemaGrafico() {
             Placa gris con el pictograma «interurbano» y el pueblo al que van los buses, donde llegan. El camino es
             una línea gris discontinua (trazado aproximado); nunca el color de una línea con recorrido oficial.
           </SampleRow>
+          <SampleRow sample={<DetourSample />} title="Desvío">
+            Con la ficha de avisos, la de una línea desviada o la de un paradero que se saltan: el tramo del
+            recorrido por donde no pasan, en guiones grises sobre un borde ancho que tapa el color de la línea, con
+            sus paraderos en discos grises llenos (los de las líneas son anillos); por dónde van, si el GPS lo
+            muestra, en el ámbar de los avisos, y un punto ámbar donde dejan y retoman el recorrido.
+          </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».
           </SampleRow>
@@ -798,11 +934,11 @@ export default function SistemaGrafico() {
           </SampleRow>
         </ul>
         <p>
-          Los atributos de una micro con GPS van en las esquinas de arriba de su insignia: el acceso
-          universal a la derecha (a todo zoom) y el rayo de micro eléctrica a la izquierda (cuando la micro se
-          dibuja como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
-          ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, siempre con su
-          nombre para lectores de pantalla.
+          Los atributos de una micro con GPS van en la esquina de arriba a la derecha de su insignia, uno sobre
+          otro: el acceso universal (a todo zoom) y, encima, el rayo de micro eléctrica (cuando se dibuja
+          como insignia). En la ficha del paradero van junto a la hora de esa micro (como en Cerca de
+          ti y en la isla del paradero seguido) y en el globo de la micro, junto a su destino, la eléctrica
+          arriba y siempre con su nombre para lectores de pantalla.
         </p>
       </Section>
 
@@ -814,10 +950,21 @@ export default function SistemaGrafico() {
             Un pictograma junto a su palabra es mudo para lectores de pantalla. Si va solo, lleva su nombre
             (<code className="font-mono">aria-label</code>).
           </li>
-          <li>Botones y filas que se tocan miden 40 px o más de alto en el teléfono.</li>
           <li>
-            El Símbolo Internacional de Accesibilidad sale solo cuando la fuente en vivo marca el bus con
-            acceso universal. Nunca en una estimación de horario, nunca por la marca o el modelo del bus.
+            Todo lo que se toca tiene una zona de 44 × 44 px o más en una pantalla táctil, aunque el dibujo sea más
+            chico (una casilla, un interruptor, la × de una ficha). Los botones y las filas se dibujan de 40 px.
+          </li>
+          <li>
+            El Símbolo Internacional de Accesibilidad sale junto a una micro solo cuando la fuente en vivo la
+            marca con acceso universal, y junto a un recorrido solo cuando el GPS vio andar en él alguna así la
+            mayoría de los días de las últimas dos semanas o si es del Biotrén, cuyos trenes lo tienen todos. Nunca en una estimación de horario, nunca por la
+            marca o el modelo del bus ni por la empresa.
+          </li>
+          <li>
+            El rayo de micro eléctrica sale junto a una micro cuando su modelo en el Registro Nacional del MTT es
+            eléctrico (o la fuente en vivo la marca así), y junto a un recorrido con la misma regla de los días que
+            el acceso universal o si es del Biotrén, cuyos trenes son todos eléctricos. Nunca en una estimación de
+            horario ni por la empresa. Con el de acceso universal, va arriba.
           </li>
         </ul>
       </Section>
@@ -829,19 +976,106 @@ export default function SistemaGrafico() {
             ['Palabras', '«micro» (no «bus» en la interfaz), «paradero», «Biotrén», «colectivo», «recorrido» y «línea».'],
             ['Horas', '24 horas: «14:05». Minutos: «en 4 min», «hace 6 min».'],
             ['Frases', 'Completas y en oración. Sin signos de exclamación, sin mayúsculas para destacar.'],
-            ['Origen del dato', 'Siempre dicho: «según horario», «en vivo», «según el operador».'],
+            [
+              'Origen del dato',
+              'El estado, junto al dato: «en vivo», «estimado, sin GPS». La fuente, una vez: al pie de cada ficha, en «Sobre estos datos», y en Fuentes de datos; nunca en cada fila.',
+            ],
             ['Lo que no se sabe', 'Se dice que no se sabe («sin GPS ahora»); no se rellena con una estimación.'],
+            [
+              'Nombrar, no explicar',
+              'La interfaz nombra cada cosa y muestra su dato; no dice cómo usarla ni cómo se calcula. Sin instrucciones («Toca…», «Marca la casilla…»), sin paréntesis que aclaran y sin la misma nota en cada fila. La explicación va una sola vez: en «Sobre estos datos» de la ficha, en Fuentes de datos o en el wiki.',
+            ],
+            [
+              'Palabras de oficio',
+              '«GTFS», «la fuente», «el servidor», una dirección de API o un comando no van en pantalla. Sí en Fuentes de datos y en el wiki, que son para quien quiere el detalle.',
+            ],
             [
               'Sentido',
               <>
                 Junto a la insignia, como en un letrero: <RouteBadge code="201" color="#0f766e" size="sm" />{' '}
                 <ToDestination destination="Santa Juana" className="font-medium" />. La «a» va en peso normal y gris
                 secundario, el destino en el peso del renglón, y no lleva flecha. Dentro de una frase se dice
-                «hacia»: «Paraderos hacia Santa Juana».
+                «hacia»: «Paraderos hacia Santa Juana». «Hacia Mirador del Pacífico» solo como título de la ficha de un
+                recorrido de un solo sentido.
               </>,
             ],
           ]}
         />
+
+        <h3 className="pt-2 text-[14px] font-semibold">Hoja de estilo de textos</h3>
+        <p>
+          Cada cosa se escribe de una sola forma en todo el visor, y cada forma sale de una sola función del código: si
+          cambia, cambia en todas partes.
+        </p>
+        <KeyValueList
+          items={[
+            [
+              'Fechas',
+              <>
+                «1 dic 2026»: el día sin cero, el mes abreviado sin punto y el año. Sin día, «abr 2025». Nunca
+                «01-12-2026» ni «1-dic-2026» (el wiki cita sus fuentes con la suya). No se cortan entre dos renglones.{' '}
+                <code className="font-mono">formatIsoDate</code>.
+              </>,
+            ],
+            [
+              'Dos puntas',
+              <>
+                Con «↔»: «Concepción ↔ Santa Juana», «Chiguayante ↔ Talcahuano». Una línea que va en un solo sentido no
+                tiene dos puntas: se escribe «a Mirador del Pacífico». <code className="font-mono">placePair</code>,{' '}
+                <code className="font-mono">routeRowText</code>.
+              </>,
+            ],
+            [
+              'Lugares en orden',
+              'Con «–» entre espacios: los pueblos por los que pasa un bus rural, en orden, y los nombres que la micro escribe así («Tomé – Dichato»). Nunca para las dos puntas de un recorrido.',
+            ],
+            ['Rangos de horas', 'Con «–» pegado: «06:30–22:30». Frecuencia: «cada ~5 min»; «~» es «más o menos».'],
+            [
+              'Separador',
+              '«·» entre datos de un mismo renglón: «120 m · 2 min a pie». Nunca dos en seguida ni al final.',
+            ],
+            [
+              'Empresa',
+              <>
+                Solo si la insignia no la dice: la 201 ya dice «Santa Juana»; la 411 «Tomé – Dichato» dice debajo
+                «Transportes Tomé». Si no se sabe quién opera (la 302), no se dice nada.{' '}
+                <code className="font-mono">routeOperatorNote</code>.
+              </>,
+            ],
+            [
+              'Medio',
+              'No se repite si la insignia o la lista ya lo dicen: «Biotrén» no va sobre la insignia «L1 Biotrén», ni «Micro» en cada fila de una lista de micros. En el buscador, solo los interurbanos dicen que lo son.',
+            ],
+          ]}
+        />
+
+        <h3 className="pt-2 text-[14px] font-semibold">Mostrar antes que escribir</h3>
+        <p>
+          Lo que se puede ver no se escribe. Antes de poner una frase en pantalla se busca su forma: una insignia, una
+          cifra, un chip con su pictograma, una fila o una gráfica. La frase queda para lo que no tiene forma, y la
+          explicación, una sola vez, en «Sobre estos datos», Fuentes de datos o el wiki.
+        </p>
+        <DataTable columns={['El dato', 'En vez de la frase', 'Su forma']}>
+          {SHOW_DONT_WRITE.map(([what, sentence, form]) => (
+            <tr key={what}>
+              <td className="px-3 py-2 font-medium">{what}</td>
+              <td className="px-3 py-2 text-muted-foreground">{sentence}</td>
+              <td className="px-3 py-2">{form}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <p>Cuánto texto cabe en cada lugar, por bloque o párrafo:</p>
+        <KeyValueList
+          items={[
+            ['Pantalla', '16 palabras y una oración: fichas, avisos, filas, controles y globos del mapa. Es un título o un dato.'],
+            ['Para leer', '60 palabras y tres oraciones: lo plegado, «Sobre estos datos» y Fuentes de datos. Lo que enumera va en lista o tabla.'],
+            ['Wiki', '90 palabras y cinco oraciones. Las cifras en serie van en tabla, ficha o gráfica.'],
+          ]}
+        />
+        <p className={CAPTION}>
+          Dos pruebas lo miden en cada cambio: los textos del código y cada pantalla ya armada en un teléfono. Lo que pasaba
+          del tope el 14 dic 2026 se rehízo en piezas hasta el 15 dic 2026: hoy ningún texto pasa del tope.
+        </p>
       </Section>
 
       <Section title="Descargas">

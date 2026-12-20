@@ -25,7 +25,8 @@ const EDITION = MANUAL_PARTS.reduce((latest, part) => (part.updated > latest ? p
 
 // Página A4 con el pie en las cajas del margen (Chromium 131+), salvo en la
 // portada. Los bloques chicos (filas, figuras, muestras) no se cortan entre
-// dos páginas y un título no queda solo al pie.
+// dos páginas, y ni un título ni el párrafo que presenta una lista («…, en
+// tinta:») quedan solos al pie.
 const PRINT_CSS = `
 @page {
   size: A4;
@@ -48,6 +49,7 @@ const PRINT_CSS = `
 html, body, #root { height: auto; }
 .manual-part { break-before: page; }
 .manual-print h1, .manual-print h2, .manual-print h3 { break-after: avoid; }
+.manual-print p:has(+ :is(ul, ol, dl, table)) { break-after: avoid; }
 .manual-print li, .manual-print figure, .manual-print tr, .manual-print dl > div,
 .manual-print canvas, .manual-print blockquote { break-inside: avoid; }
 `;

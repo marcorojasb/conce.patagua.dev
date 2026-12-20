@@ -10,6 +10,7 @@ import { directionCode, routePillCode, routeShortName } from '@/lib/route-labels
 import { pillRouteColor } from '@/lib/route-colors';
 import { directionsServing, endsAt } from '@/lib/stop-services';
 import type { Route, StopWithRoutes } from '@/types/transport';
+import { stopLinkRef } from '@/lib/stop-link';
 
 const byCode = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
@@ -34,7 +35,8 @@ export function stopShareCard(stop: StopWithRoutes, routes: Route[], station: bo
     code: /^gtfs-stop-(.+)$/.exec(stop.id)?.[1],
     name: stop.name,
     lines,
-    link: `${SHARE_SITE}/?stop=${encodeURIComponent(stop.id)}`,
+    // «?stop=37477»: el mismo enlace corto que la barra de direcciones.
+    link: `${SHARE_SITE}/?stop=${encodeURIComponent(stopLinkRef(stop.id))}`,
     source: `${sources.join('; ') || 'OpenStreetMap'}.`,
   };
 }

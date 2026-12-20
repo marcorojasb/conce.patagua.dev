@@ -8,6 +8,8 @@ import {
   formatProgramHeadway,
   formatRange,
   formatWindows,
+  measuredDeparturesOf,
+  measuredRouteDepartures,
   nowStatus,
   routeDirections,
   scheduleForRoute,
@@ -18,6 +20,7 @@ import { knownFleetOfRoute, type KnownFleet } from '@/data/fleets';
 import { routePillCode } from '@/lib/route-labels';
 import { directionProgram, summarizeDay, summarizeProgramDay } from '@/lib/route-schedule-summary';
 import { loadScheduleIndex } from '@/realtime/schedule-index';
+import type { MeasuredFrequency } from '@/realtime/frequency';
 import type { Route, RouteSchedule } from '@/types/transport';
 
 const MONDAY = 0;
@@ -135,7 +138,13 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toConcepcion?.minutes).toHaveLength(53);
     expect(toSantaJuana?.minutes).toHaveLength(60);
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 400, 410]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(25-11-2026\) · no distingue los buses con acceso universal · /);
+    expect(toConcepcion?.citation).toEqual({
+      label: 'Transportes Santa Juana · kupos.cl',
+      date: '25 nov 2026',
+      href: 'https://kupos.cl/en/bus/tickets/santa-juana/concepcion',
+    });
+    // Desde Santa Juana pueden faltar las primeras (la página se leyó con algunas ya vendidas); desde Concepción, no.
+    expect([toConcepcion?.firstMayBeMissing, toSantaJuana?.firstMayBeMissing]).toEqual([true, undefined]);
     // Las mismas salidas que cuentan el gráfico por hora y «Por sentido».
     const data = dataOf(route);
     for (const direction of routeDirections(route)) {
@@ -150,7 +159,7 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     const holiday = routeDirections(route).map((d) => departuresForDay(route, d, WEDNESDAY, true));
     expect(holiday).toEqual(routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY)));
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
-    expect(holiday[0]?.sourceLabel).toMatch(/igual el festivo 08-12-2026\) · .*domingos y festivos$/);
+    expect(holiday[0]?.citation.date).toBe('6 dic 2026');
   });
 
   it('la 201 lista la del sábado y la del domingo; en festivo, la del domingo', () => {
@@ -160,10 +169,10 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(toSantaJuana).toMatchObject({ source: 'operator', origin: 'Concepción' });
     expect(toConcepcion?.minutes.slice(0, 3)).toEqual([390, 421, 450]);
     expect(toSantaJuana?.minutes.slice(0, 3)).toEqual([450, 481, 510]);
-    expect(toConcepcion?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(05-12-2026\) · .*sábados/);
+    expect(toConcepcion?.citation.date).toBe('5 dic 2026');
     expect(countsOf(route, SATURDAY)).toEqual([33, 34]);
     const sunday = routeDirections(route).map((d) => departuresForDay(route, d, SUNDAY));
-    expect(sunday[0]?.sourceLabel).toMatch(/^Transportes Santa Juana · kupos\.cl \(domingo 06-12-2026, .*domingos/);
+    expect(sunday[0]?.citation.date).toBe('6 dic 2026');
     expect(countsOf(route, SUNDAY)).toEqual([20, 21]);
     // Un sábado festivo (Sábado Santo, 1 de mayo de 2027) va con la del domingo.
     expect(routeDirections(route).map((d) => departuresForDay(route, d, SATURDAY, true))).toEqual(sunday);
@@ -203,7 +212,8 @@ describe('departuresForDay: salidas que se listan hora por hora', () => {
     expect(fromCoronel).toMatchObject({
       source: 'efe',
       origin: 'Coronel',
-      sourceLabel: 'EFE · itinerario vigente desde 15-07-2026 · solo corridas de cabecera a cabecera',
+      citation: { label: 'EFE · itinerario', date: 'desde 15 jul 2026' },
+      caveat: 'solo cabecera a cabecera',
     });
     const l1 = routeOf('L1');
     expect(countsOf(l1, WEDNESDAY)).toEqual([19, 18]);
@@ -240,7 +250,7 @@ describe('tile «Ahora»', () => {
       value: 'Últimos viajes',
       detail: 'última salida 21:48',
     });
-    expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('según el programa');
+    expect(nowStatus({ ...base, operatingNow: true, last: null, next: at(515) }).detail).toBe('programado');
     for (const next of [at(515), at(348, 1), null]) {
       for (const operatingNow of [true, false]) {
         expect(nowStatus({ ...base, operatingNow, next }).detail).not.toMatch(/próxima/);
@@ -297,15 +307,21 @@ describe('tile Flota', () => {
 
   it('dice si la cifra es la total con reserva o la mínima, y lo que comparte fuera del GTFS', () => {
     expect(fleetDetail(fleetOf('11C'), routeOf('11C').id, codeOf)).toMatch(/^con reserva · compartida con \S+, \S+ y \S+$/);
-    // Siete recorridos y la 80BV no caben en una línea: el tile los cuenta.
-    expect(fleetDetail(fleetOf('80H'), routeOf('80H').id, codeOf)).toBe('mínima · compartida con 6 recorridos y la 80BV');
+    // Tres recorridos y la 80BV no caben en una línea: el tile los cuenta.
+    expect(fleetDetail(fleetOf('80KH'), routeOf('80KH').id, codeOf)).toBe('mínima · compartida con 3 recorridos y la 80BV');
+  });
+
+  it('con más de tres recorridos el tile los cuenta y las notas los nombran', () => {
+    const five: KnownFleet = { ...fleetOf('401'), routeIds: ['10AN', '11EQ', '13GS', '14HT', '16HK'].map((code) => routeOf(code).id) };
+    expect(fleetDetail(five, routeOf('10AN').id, codeOf)).toBe('compartida con 4 recorridos');
+    expect(fleetClause(five, codeOf)).toMatch(/compartida por 10A\/N, 11E\/Q, 13G\/S, 14H\/T y 16H\/K$/);
   });
 
   it('las notas dicen la cifra entera y, si el tile solo los cuenta, quiénes la comparten', () => {
     expect(fleetClause(fleetOf('201'), codeOf)).toBe('Flota real de la 201: 23 buses');
     expect(fleetClause(fleetOf('11C'), codeOf)).toBe('Flota real de la línea 11 (Vía Futuro): 68 buses (total, con reserva)');
-    expect(fleetClause(fleetOf('80H'), codeOf)).toBe(
-      'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80H, 80J, 80J-Y, 80K, 80L, 80Q, 80Z y la 80BV (fuera del GTFS)',
+    expect(fleetClause(fleetOf('80KH'), codeOf)).toBe(
+      'Flota real de la línea 80 (Las Galaxias): 97 buses (mínima, sin reserva), compartida por 80J/Q, 80J-Y, 80K/H, 80L/Z y la 80BV (fuera del GTFS)',
     );
   });
 });
@@ -360,5 +376,42 @@ describe('líneas nuevas sin frecuencia: a qué horas salen, sin salidas inventa
     for (const code of ['30QE', '201', '302']) {
       for (const direction of routeDirections(routeOf(code))) expect(direction.serviceWindows, code).toBeUndefined();
     }
+  });
+});
+
+describe('measuredDeparturesOf', () => {
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const h = Array.from({ length: 24 }, () => 600);
+  const stops = (first: number, last: number) => ({
+    ids,
+    first: ids.map((_, i) => first + i * 2),
+    last: ids.map((_, i) => last + i * 2),
+    days: ids.map(() => 3),
+  });
+  const frequency: MeasuredFrequency = {
+    generatedAt: '2026-12-14T04:00:00Z',
+    dayType: 0,
+    window: 28,
+    days: 3,
+    source: 'service',
+    directions: new Map([
+      ['99X#0', { h, w: h, m: null, stops: stops(330, 1300) }],
+      ['99X#1', { h, w: h, m: null, stops: stops(400, 1320) }],
+    ]),
+  };
+  const direction = (directionId: 0 | 1) => ({ key: `gtfs-route-99#${directionId}`, directionId, code: '99X', destination: 'X', stops: [], km: 1 });
+
+  it('la primera y la última salida de cada cabecera, y las de la línea si las tiene cada sentido', () => {
+    const departures = measuredDeparturesOf({ id: 'gtfs-route-99', code: '99X' }, [direction(0), direction(1)], frequency);
+    expect(departures.get('gtfs-route-99#0')).toEqual({ first: 330, last: 1300 });
+    expect(measuredRouteDepartures(['gtfs-route-99#0', 'gtfs-route-99#1'], departures)).toEqual({ first: 330, last: 1320 });
+    expect(measuredRouteDepartures(['gtfs-route-99#0', 'gtfs-route-99#2'], departures)).toBeNull();
+    expect(measuredRouteDepartures([], departures)).toBeNull();
+  });
+
+  it('una lista de salidas publicada manda: la 201 no toma las del GPS', () => {
+    const departures = measuredDeparturesOf({ id: 'gtfs-route-949', code: '99X' }, [direction(0), direction(1)], frequency);
+    expect(departures.size).toBe(0);
+    expect(measuredDeparturesOf({ id: 'gtfs-route-99', code: '99X' }, [direction(0)], null).size).toBe(0);
   });
 });

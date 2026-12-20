@@ -26,7 +26,7 @@ import type { Browser, Page } from 'playwright';
 import { HEALTH_COLOR, MAP_THEME, RECHARGE_COLOR, RURAL_COLOR, SCHOOL_COLOR, SPEED_COLOR } from '../src/lib/map-theme.ts';
 import { gotoApp, openSession, startDevServer, wait, type Session } from './lib/smoke-harness.ts';
 import { MAP_PROBE_SCRIPT, probe, type Globe, type Selection, type Sheet, type Target, type TargetSpec } from './lib/map-probe.ts';
-import { TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
+import { DOUBLE_TAP_MS, TOUCH_INPUT_SCRIPT, type TapOptions } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
 
 // ── Argumentos ──────────────────────────────────────────────────────────────
@@ -46,6 +46,15 @@ const CONTEXT_FILTER = (args.get('contexts') ?? '').split(',').filter(Boolean);
 const WORKERS = Number(args.get('workers') ?? 3);
 const PORT = Number(args.get('port') ?? 5296);
 const REPORT = args.get('report') ?? '.cache/smoke-touch/report.md';
+/**
+ * Lo que puede tardar la primera ficha de un caso en verse tras el toque: es
+ * un chunk aparte y, con Vite en desarrollo recién partido, el primer caso lo
+ * pide antes de que esté transformado. En el contenedor, 0,6 a 0,9 s en frío y
+ * 0,35 s ya caliente (15-12-2026, WebKit en iPhone); en el CI la del primer
+ * caso pasó una vez de 1,5 s (la selección ya estaba, la ficha llegó para el
+ * segundo toque). El globo se sigue mirando en 0,1, 0,7 y 1,5 s.
+ */
+const FIRST_SHEET_MS = 8_000;
 
 // ── Elementos ───────────────────────────────────────────────────────────────
 
@@ -54,7 +63,7 @@ const SPEEDS = lower([...SPEED_COLOR.light, ...SPEED_COLOR.dark]);
 const CYCLEWAYS = lower([MAP_THEME.light.cycleway, MAP_THEME.dark.cycleway]);
 const SCHOOLS = lower(Object.values(SCHOOL_COLOR));
 const RURALS = lower(Object.values(RURAL_COLOR));
-/** Líneas con micros en los fixtures (Horario y GPS), la 201 incluida. */
+/** Líneas con micros en los fixtures (con GPS y estimadas), la 201 incluida. */
 const LINES = 'lineas=30QE,24MF,401,421,L1,302,gtfs-route-949';
 
 type Expect = 'globe' | 'sheet';
@@ -71,9 +80,11 @@ interface ElementCase {
 }
 
 const ELEMENTS: ElementCase[] = [
-  { name: 'micro de la 201 (GPS)', layer: 'lineas=gtfs-route-949&micros=gps', spec: { pick: 'vehicle', zoom: 15, routeId: 'gtfs-route-949' }, expect: 'sheet', globe: /^201 /, ci: true },
-  { name: 'micro (GPS)', layer: 'lineas=24MF,401,421,L1,302&micros=gps', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /GPS/, ci: true },
-  { name: 'micro (Horario)', layer: 'lineas=30QE&micros=horario', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /Estimada según el programa/, ci: true },
+  { name: 'micro de la 201 (GPS)', layer: 'lineas=gtfs-route-949', spec: { pick: 'vehicle', zoom: 15, routeId: 'gtfs-route-949' }, expect: 'sheet', globe: /^201 /, ci: true },
+  // Un solo mapa: GPS donde lo hay y estimadas donde no. La 24MF trae GPS en
+  // los datos de ejemplo; la 302 no lo trae nunca y va estimada.
+  { name: 'micro (GPS)', layer: 'lineas=24MF', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /GPS/, ci: true },
+  { name: 'micro (estimada)', layer: 'lineas=302', spec: { pick: 'vehicle', zoom: 15 }, expect: 'sheet', globe: /Estimada según el programa/, ci: true },
   { name: 'tramo de velocidad', layer: 'lineas=&micros=off&velocidad=1', spec: { pick: 'line', zoom: 15, colors: SPEEDS }, expect: 'globe', globe: /km\/h/, ci: true },
   { name: 'tramo de velocidad (zoom 13)', layer: 'lineas=&micros=off&velocidad=1', spec: { pick: 'line', zoom: 13, colors: SPEEDS }, expect: 'globe', globe: /km\/h/, ci: false },
   { name: 'trazado de recorrido', layer: 'lineas=30QE&micros=off', spec: { pick: 'line', zoom: 13, notColors: [...SPEEDS, ...CYCLEWAYS], dashed: false }, expect: 'sheet', globe: /Recorrido · ver la ficha/, ci: true },
@@ -98,8 +109,8 @@ const ELEMENTS: ElementCase[] = [
 /** Capas encima: "solo" el elemento, la situación del reporte (líneas, micros GPS y velocidad) o todo prendido. */
 const CONTEXTS = [
   { id: 'solo', extra: '' },
-  { id: 'velocidad', extra: `${LINES}&micros=gps&velocidad=1` },
-  { id: 'todo', extra: `${LINES}&micros=gps&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&rurales=1&futuros=1` },
+  { id: 'velocidad', extra: `${LINES}&velocidad=1` },
+  { id: 'todo', extra: `${LINES}&velocidad=1&paraderos=1&educacion=1&ciclovias=1&verdes=1&recarga=1&aire=1&terminales=1&pois=1&corredores=1&rurales=1&futuros=1` },
 ] as const;
 
 function urlFor(el: ElementCase, ctx: (typeof CONTEXTS)[number]): string {
@@ -326,7 +337,17 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     if (identity && strict && !el.globe.test(`${identity.primary} | ${identity.secondary}`)) {
       fail('toque', `el globo no es del elemento tocado: «${identity.primary} | ${identity.secondary}»`);
     }
-    if (strict && el.expect === 'sheet' && !first.sheet) fail('toque', 'no se abrió la ficha');
+    if (strict && el.expect === 'sheet' && !first.sheet) {
+      // La ficha puede venir todavía en camino (su chunk, la primera vez): se espera, sin volver a tocar.
+      const t0 = Date.now();
+      let late: unknown = null;
+      while (!late && Date.now() - t0 < FIRST_SHEET_MS) {
+        await wait(100);
+        late = await probe(page, 'sheet');
+      }
+      if (late) result.steps.push(`(la ficha llegó ${((Date.now() - t0) / 1000 + 1.5).toFixed(1)} s después del toque)`);
+      else fail('toque', 'no se abrió la ficha');
+    }
     if (strict && el.expect === 'globe' && first.sheet) fail('toque', `se abrió una ficha («${first.sheet.title}») en un dato sin ficha`);
 
     // 2. Otra vez lo mismo (la ficha ya abierta).
@@ -479,7 +500,21 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
     if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);
     else target = (await probe(page, 'findTarget', el.spec)) ?? target;
 
-    // 8. Doble toque.
+    // 8. Doble toque. Con la ficha abierta, un toque corre el mapa para dejar a
+    // la vista el globo (keep-in-view.ts). Si esa corrida empieza entre los dos
+    // toques, el segundo cae donde lo tocado ya no está y cierra el globo, como
+    // todo toque en un lugar vacío: pasaba en un equipo lento, donde el segundo
+    // toque llega cuando el mapa ya se corrió. Por eso antes va un toque suelto
+    // y se espera a que el mapa quede quieto: el doble toque parte con el globo
+    // a la vista y nada se mueve entre sus dos toques.
+    p = await here();
+    await doTap(p.x, p.y);
+    // Ese toque va aparte: más cerca del que sigue que DOUBLE_TAP_MS, el
+    // navegador los junta en un doble toque, el mapa empieza su zoom y el toque
+    // siguiente cae en medio de la animación, donde una micro no se encuentra
+    // bajo el dedo y el globo se cierra. Con la pausa, además, el clic ya anotó
+    // su corrida pendiente y `here` espera a que termine.
+    await wait(DOUBLE_TAP_MS * 2);
     before = await probe(page, 'selection');
     p = await here();
     await doTap(p.x, p.y);
@@ -496,6 +531,26 @@ async function runCase(browser: Browser, base: string, device: DeviceCase, el: E
       const sheetDbl = await probe(page, 'sheet');
       if (expected && !expected.check(selDbl, sheetDbl)) fail('doble toque', `globo «${dbl.primary}» con ${selectionOf(selDbl)}`);
     }
+
+    // 8b. Tres toques seguidos: el tercero cae mientras se anima el zoom del
+    // doble toque, cuando lo dibujado no está donde Leaflet lo busca. No
+    // encontraba la micro bajo el dedo y el mapa cerraba el globo.
+    if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);
+    p = await here();
+    await doTap(p.x, p.y);
+    await wait(DOUBLE_TAP_MS * 2);
+    p = await here();
+    await doTap(p.x, p.y);
+    await wait(90);
+    p = await here({ settle: false });
+    await doTap(p.x, p.y);
+    await wait(90);
+    p = await here({ settle: false });
+    await doTap(p.x, p.y);
+    await wait(500);
+    const triple = await probe(page, 'globe');
+    result.steps.push(`tres toques: ${triple.visible ? `«${triple.primary}»` : 'sin globo'}`);
+    if (!triple.visible) fail('tres toques', 'un toque durante el zoom del doble toque cerró el globo');
 
     // 9. Mantener el dedo 700 ms: no es un toque.
     if (!isVehicle) await probe(page, 'centerOn', target.lat, target.lng, el.spec.zoom);

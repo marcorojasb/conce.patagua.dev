@@ -1,7 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // Los datos generados no traen clases, y sus listas largas de números
+  // (las esquinas, por ejemplo) dejan colgado el buscador de clases.
+  content: ['./index.html', './src/**/*.{ts,tsx}', '!./src/data/**/*.generated.ts'],
   // hover: solo con un puntero que de verdad pasa por encima: en pantallas
   // táctiles el :hover queda pegado tras tocar (dos opciones parecen elegidas).
   future: {
@@ -9,6 +11,17 @@ export default {
   },
   theme: {
     extend: {
+      // Escala de letras del visor (src/lib/type-scale.ts; el manual la explica y
+      // type-scale.test.ts falla si aparece otro tamaño). Solo el tamaño: la
+      // interlínea la pone cada uso (leading-*).
+      fontSize: {
+        nota: '11px',
+        detalle: '12px',
+        cuerpo: '13px',
+        destacado: '15px',
+        titulo: '18px',
+        insignia: '22px',
+      },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
@@ -53,6 +66,8 @@ export default {
         stale: 'hsl(var(--stale) / <alpha-value>)',
         origin: 'hsl(var(--origin) / <alpha-value>)',
         destination: 'hsl(var(--destination) / <alpha-value>)',
+        feria: 'hsl(var(--feria) / <alpha-value>)',
+        official: 'hsl(var(--official) / <alpha-value>)',
         'map-land': 'hsl(var(--map-land) / <alpha-value>)',
         'control-selected': {
           DEFAULT: 'hsl(var(--control-selected) / <alpha-value>)',

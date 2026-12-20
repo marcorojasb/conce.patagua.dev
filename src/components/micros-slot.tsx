@@ -1,6 +1,6 @@
-// "Micros en el mapa" sobre el mapa. El modo GPS se consulta aquí y no en
-// App: cada sondeo (30 s) y cada tic de antigüedad vuelve a dibujar solo este
-// control, no todo el visor. El mapa recibe las micros por `gpsVehicleFeed`.
+// «Ahora en el mapa» sobre el mapa. El GPS se consulta aquí y no en App: cada
+// sondeo (30 s) y cada tic de antigüedad vuelve a dibujar solo esta barra, no
+// todo el visor. El mapa recibe las micros por `mapVehicleFeed`.
 
 import { memo } from 'react';
 import { MicrosControl } from '@/components/micros-control';
@@ -19,13 +19,13 @@ interface MicrosSlotProps {
   selectedRouteId: string | null;
   stopLive: LiveArrivalsSnapshot | null;
   onOpenLines: () => void;
-  /** Teléfono con una ficha abierta: el selector y, si algo falla, una línea. */
+  /** Teléfono con una ficha abierta: la fila de las cifras y, si algo falla, una línea. */
   compact: boolean;
-  /** "Cerca de ti" con recorridos que no son de mis líneas: el mapa destaca los que vienen, fuera de la cifra. */
-  nearby: boolean;
   /** Detalle GPS por línea plegado: ficha abierta en escritorio o avisos debajo. */
   detailCollapsed: boolean;
   onRetrySchedule: () => void;
+  /** Fila de avisos de servicio dentro de la barra; sin ella no va (ficha de avisos abierta). */
+  onOpenNotices?: () => void;
 }
 
 export const MicrosSlot = memo(function MicrosSlot({
@@ -38,11 +38,11 @@ export const MicrosSlot = memo(function MicrosSlot({
   stopLive,
   onOpenLines,
   compact,
-  nearby,
   detailCollapsed,
   onRetrySchedule,
+  onOpenNotices,
 }: MicrosSlotProps) {
-  const gps = useGpsMode({ enabled: mode === 'gps', routes, selectedRouteId, stopLive });
+  const gps = useGpsMode({ enabled: mode === 'on', routes, selectedRouteId, stopLive });
   return (
     <MicrosControl
       mode={mode}
@@ -52,11 +52,10 @@ export const MicrosSlot = memo(function MicrosSlot({
       gps={gps}
       onOpenLines={onOpenLines}
       compact={compact}
-      nearby={nearby}
       onRetrySchedule={onRetrySchedule}
       selectedRouteId={selectedRouteId}
-      linesOnMap={routes.length}
       detailCollapsed={detailCollapsed}
+      onOpenNotices={onOpenNotices}
     />
   );
 });

@@ -4,20 +4,14 @@
 // (nearby-service.tsx, igual que en la ficha de una terminal).
 
 import { useEffect, useRef } from 'react';
-import {
-  Crosshair,
-  ExternalLink,
-  GraduationCap,
-  HeartPulse,
-  ShoppingBag,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { GraduationCap, HeartPulse, ShoppingBag } from 'lucide-react';
 import { Notice } from '@/components/ui/notice';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { AirportSheet } from '@/components/airport-sheet';
 import { NearbyService } from '@/components/nearby-service';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
-import { SCHOOL_KIND_LABEL, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
+import { SCHOOL_KIND_LABEL, officialKindergartenDetail, officialSchoolDetail, osmSchoolDetail } from '@/components/schools-layer';
 import { usePlace } from '@/hooks/use-place';
 import { placeOsmUrl, type Place } from '@/lib/places';
 import type { PoiCategory } from '@/types/transport';
@@ -59,6 +53,12 @@ function describe(place: NearbyPlace): { Icon: typeof HeartPulse; eyebrow: strin
     }
     case 'school':
       return { Icon: GraduationCap, eyebrow: `Educación · ${SCHOOL_KIND_LABEL.school}`, detail: officialSchoolDetail(place.school) };
+    case 'kindergarten':
+      return {
+        Icon: GraduationCap,
+        eyebrow: `Educación · ${SCHOOL_KIND_LABEL.kindergarten}`,
+        detail: officialKindergartenDetail(place.kindergarten),
+      };
     case 'education':
       return {
         Icon: GraduationCap,
@@ -114,23 +114,12 @@ function PlaceSheet({
         </>
       }
       description={detail ?? undefined}
+      headerTools={osmUrl && <OsmLinkTool href={osmUrl} />}
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
+        <SheetActions>
           <PlanHereButtons point={place} place="este lugar" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-          {osmUrl && (
-            <Button asChild size="sm" variant="outline">
-              <a href={osmUrl} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-3.5" aria-hidden />
-                Ver en OSM
-                <span className="sr-only"> (abre en otra pestaña)</span>
-              </a>
-            </Button>
-          )}
-        </div>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <NearbyService point={place} onSelectStop={onSelectStop} onSelectRoute={onSelectRoute} />

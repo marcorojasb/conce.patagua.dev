@@ -16,6 +16,12 @@
 // Con la capa Tráfico encendida se suma la fuente `traffic` (teselas de flujo
 // de TomTom por el Worker, src/lib/traffic-tiles.ts): calles más lentas que
 // lo normal, sobre las calles y bajo los rótulos (y bajo todo lo del visor).
+//
+// Con la capa Distancia al paradero encendida se suma la fuente `coverage`:
+// las zonas ya calculadas (src/lib/coverage-bands.ts), una por paso de la
+// escala, pintadas sobre la tierra y los parques y bajo el agua, las calles
+// y los rótulos. El mapa se sigue leyendo encima del dato. La capa Áreas
+// verdes entra igual (fuente `greenspace`), sobre esas zonas.
 
 import type {
   ExpressionSpecification,
@@ -24,8 +30,11 @@ import type {
   StyleSpecification,
   SymbolLayerSpecification,
 } from 'maplibre-gl';
-import { MAP_THEME, TRAFFIC_BELOW, TRAFFIC_COLOR } from '@/lib/map-theme';
+import type { FeatureCollection } from 'geojson';
+import { blendOver } from '@/lib/color-vision';
+import { COVERAGE_BINS, COVERAGE_OPACITY, MAP_THEME, SEVERITY_COLOR, TRAFFIC_BELOW, TRAFFIC_COLOR } from '@/lib/map-theme';
 import { TRAFFIC_BOUNDS, TRAFFIC_ZOOM } from '@/lib/traffic-tiles';
+import { parseColor } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
 
 export const BASEMAP_HOST = 'tiles.openfreemap.org';
@@ -263,6 +272,66 @@ function trafficLayers(theme: Theme): LayerSpecification[] {
   ];
 }
 
+export const COVERAGE_SOURCE = 'coverage';
+
+/** Distancia al paradero dentro del mapa base. */
+export interface BasemapCoverage {
+  /** Una entidad por paso de la escala, con su número en `level`; la del paso k cubre todo lo que está a más distancia que su corte. */
+  zones: FeatureCollection;
+  /** Primer paso que se pinta: 0 para todos, el de «mal servidas» para solo esos. */
+  fromLevel: number;
+}
+
+/**
+ * Las zonas van anidadas, cada una sobre la anterior, y opacas: su color es
+ * el del paso ya mezclado con la tierra a COVERAGE_OPACITY, el mismo de la
+ * leyenda. Translúcidas se sumarían unas sobre otras.
+ */
+function coverageLayers(theme: Theme, fromLevel: number): LayerSpecification[] {
+  return COVERAGE_BINS.filter((bin) => bin.level >= fromLevel).map((bin) => ({
+    id: `coverage-${bin.level}`,
+    type: 'fill',
+    source: COVERAGE_SOURCE,
+    filter: ['==', ['get', 'level'], bin.level],
+    paint: { 'fill-color': blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY) },
+  }));
+}
+
+/**
+ * El velo negro o blanco que sobre `under` da `color`. Sobre una zona de
+ * Distancia al paradero la oscurece o aclara lo mismo: los edificios se
+ * siguen viendo sin tapar el dato.
+ */
+function veil(color: string, under: string): string {
+  const mean = (hex: string) => {
+    const [r, g, b] = parseColor(hex) ?? [0, 0, 0];
+    return (r + g + b) / 3;
+  };
+  const top = mean(color);
+  const base = mean(under);
+  return top < base
+    ? `rgba(0, 0, 0, ${(1 - top / base).toFixed(3)})`
+    : `rgba(255, 255, 255, ${((top - base) / (1 - base)).toFixed(3)})`;
+}
+
+export const GREENSPACE_SOURCE = 'greenspace';
+
+/**
+ * Áreas verdes dentro del mapa base: una entidad por área, con `woodland` en
+ * los bosques y reservas. Rellenos planos, sin borde, bajo el agua y las calles.
+ */
+function greenspaceLayers(theme: Theme): LayerSpecification[] {
+  const colors = MAP_THEME[theme];
+  return [
+    {
+      id: 'greenspace',
+      type: 'fill',
+      source: GREENSPACE_SOURCE,
+      paint: { 'fill-color': ['case', ['boolean', ['get', 'woodland'], false], colors.woodland, colors.park] },
+    },
+  ];
+}
+
 function label(
   id: string,
   sourceLayer: string,
@@ -289,8 +358,15 @@ function label(
 /**
  * Estilo del mapa base. Con `trafficTiles` (la plantilla de URL de
  * trafficTilesUrl) suma la capa Tráfico; sin ella no se pide nada a TomTom.
+ * Con `coverage`, las zonas de Distancia al paradero; con `greenspace`, las
+ * áreas verdes.
  */
-export function basemapStyle(theme: Theme, trafficTiles: string | null = null): StyleSpecification {
+export function basemapStyle(
+  theme: Theme,
+  trafficTiles: string | null = null,
+  coverage: BasemapCoverage | null = null,
+  greenspace: FeatureCollection | null = null,
+): StyleSpecification {
   const p = BASEMAP_PALETTE[theme];
   const b = TRAFFIC_BOUNDS;
   return {
@@ -310,6 +386,9 @@ export function basemapStyle(theme: Theme, trafficTiles: string | null = null): 
             },
           }
         : {}),
+      // Sin simplificar: las zonas comparten borde punto por punto y ya vienen con los vértices justos.
+      ...(coverage ? { [COVERAGE_SOURCE]: { type: 'geojson' as const, data: coverage.zones, tolerance: 0 } } : {}),
+      ...(greenspace ? { [GREENSPACE_SOURCE]: { type: 'geojson' as const, data: greenspace } } : {}),
     },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': p.land } },
@@ -338,6 +417,8 @@ export function basemapStyle(theme: Theme, trafficTiles: string | null = null): 
         filter: ['all', isPolygon, ['match', ['get', 'class'], ['cemetery', 'stadium', 'pitch', 'playground'], true, false]],
         paint: { 'fill-color': p.park },
       },
+      ...(coverage ? coverageLayers(theme, coverage.fromLevel) : []),
+      ...(greenspace ? greenspaceLayers(theme) : []),
       {
         id: 'water',
         type: 'fill',
@@ -378,8 +459,8 @@ export function basemapStyle(theme: Theme, trafficTiles: string | null = null): 
         'source-layer': 'building',
         minzoom: 14,
         paint: {
-          'fill-color': p.building,
-          'fill-outline-color': p.buildingLine,
+          'fill-color': coverage ? veil(p.building, p.land) : p.building,
+          'fill-outline-color': coverage ? veil(p.buildingLine, p.building) : p.buildingLine,
           'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1],
         },
       },

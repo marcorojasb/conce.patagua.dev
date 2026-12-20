@@ -1,25 +1,28 @@
 // Micros con GPS de las líneas en el mapa, vía /api/route-vehicles
 // (intermediaria de la fuente de Transapp; ver api/route-vehicles.ts). Solo
-// consulta mientras el modo "GPS en vivo" está prendido (pares no vacíos) y la
+// consulta mientras hay micros a la vista (pares no vacíos) y la
 // pestaña está visible; al volver a la pestaña consulta en el acto.
 //
 // Ritmo: cada 30 s; tras una falla, 60 s; tras tres seguidas, 5 min
-// (nextPollDelay). Un cambio de líneas espera medio segundo antes de consultar
-// para no gastar consultas mientras se prenden varias seguidas. Las reglas
-// sobre qué se conserva y qué se dibuja viven en src/realtime/route-vehicles.ts.
+// (nextPollDelay). Se piden todas las líneas, en una llamada por tanda de
+// sentidos (fetchRouteVehicles). Un cambio de líneas espera medio segundo
+// antes de consultar para no gastar consultas mientras se prenden varias
+// seguidas. Las reglas sobre qué se conserva y qué se dibuja viven en
+// src/realtime/route-vehicles.ts.
 //
 // Un solo componente debe usar el hook a la vez: el store es uno para la app.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { nextPollDelay } from '@/realtime/live-arrivals';
+import { loadGpsFleet, onGpsFleetLoaded } from '@/realtime/gps-fleet';
 import {
   INITIAL_ROUTE_VEHICLES_STATE,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
+  fetchRouteVehicles,
+  markElectricVehicles,
   normalizeGpsPairs,
-  readRouteVehiclesResult,
   retainGpsPairs,
-  routeVehiclesUrl,
   type RouteVehiclesState,
 } from '@/realtime/route-vehicles';
 
@@ -52,6 +55,12 @@ function setSnapshot(next: RouteVehiclesStoreSnapshot): void {
   for (const listener of listeners) listener();
 }
 
+// La lista de eléctricas (/api/fleet) puede llegar después de la primera consulta: marca las micros ya dibujadas.
+onGpsFleetLoaded(() => {
+  const state = markElectricVehicles(snapshot.view.state);
+  if (state !== snapshot.view.state) setSnapshot({ ...snapshot, view: { ...snapshot.view, state } });
+});
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -65,25 +74,12 @@ export function getRouteVehiclesSnapshot(): RouteVehiclesStoreSnapshot {
 }
 
 async function loadOnce(pairs: string[], signal: AbortSignal): Promise<RouteVehiclesState> {
-  const current = snapshot.view.state;
-  let res: Response;
-  try {
-    res = await fetch(routeVehiclesUrl(pairs), { signal });
-  } catch (err) {
-    if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
-    return applyRouteVehiclesFailure(current, 'unavailable', Date.now());
-  }
-  let body: unknown = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
+  const result = await fetchRouteVehicles(pairs, signal);
   const receivedAt = Date.now();
-  const result = readRouteVehiclesResult(res.status, body, receivedAt);
+  const current = snapshot.view.state;
   return result.ok
     ? applyRouteVehicles(current, result.response, pairs, receivedAt)
-    : applyRouteVehiclesFailure(current, result.failure, Date.now());
+    : applyRouteVehiclesFailure(current, result.failure, receivedAt);
 }
 
 function clearTimer(): void {
@@ -174,6 +170,8 @@ export function useRouteVehicles(pairs: string[] | null): RouteVehiclesView {
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- El fetch vive en el store externo (watchRouteVehicles → poll) con AbortController, timeout y ritmo variable; el proyecto no usa librería de data fetching.
   useEffect(() => {
     if (!key) return;
+    // La lista de eléctricas (src/realtime/gps-fleet.ts) marca las micros: una vez por visita.
+    loadGpsFleet();
     return watchRouteVehicles(key);
   }, [key]);
 

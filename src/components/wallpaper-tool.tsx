@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, ImageDown, RefreshCw } from 'lucide-react';
+import { Eye, ImageDown, RefreshCw, Scale } from 'lucide-react';
 import { CYCLEWAY_KIND_STYLE } from '@/components/cycleways-layer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,18 +15,18 @@ import { useStickyState } from '@/hooks/use-sticky-state';
 import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
 import { getMapViewport, type MapBounds } from '@/lib/map-viewport';
 import { coverageBin, SCHOOL_COLOR } from '@/lib/map-theme';
+import { loadEducationPlaces } from '@/lib/places';
+import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { buildSimulationRoutes, computeActiveVehicles } from '@/realtime/simulated-vehicles';
-import { loadSimulationSchedules } from '@/realtime/use-simulated-vehicles';
+import { loadSimulationSchedules, withMeasuredSchedules } from '@/realtime/use-simulated-vehicles';
 import { buildWallpaper, buildWallpaperLegend, CURATED_VIEWS, downloadBlob, padBbox, selectWallpaperRoutes, wallpaperRenderTheme, WALLPAPER_SIZES, WALLPAPER_STYLES, type WallpaperRouteMode, type WallpaperSizePreset, type WallpaperStyle } from '@/lib/wallpaper';
 import type { CoverageCell, Theme } from '@/types/transport';
-import type { LatLng, MapLayersState, MicrosMode, SimulationScope } from '@/types/ui-contracts';
+import type { LatLng, MapLayersState, SimulationScope } from '@/types/ui-contracts';
 import type { RoutingResult } from '@/lib/routing';
 
 interface WallpaperTabProps {
   visibleRouteIds: readonly string[];
   theme: Theme;
-  /** Con Horario en el mapa, las micros estimadas parten incluidas. */
-  micros: MicrosMode;
   scope: SimulationScope;
   layers: MapLayersState;
   // El punto medio a pie del planificador: se puede incluir el trazado A/M/B
@@ -43,7 +43,7 @@ const STACKED_OPTIONS =
 
 const MODE_OPTIONS = [
   { value: 'current', label: 'Vista actual' },
-  { value: 'curated', label: 'Vistas curadas' },
+  { value: 'curated', label: 'Sugeridas' },
   { value: 'manual', label: 'Manual' },
 ] as const;
 
@@ -66,7 +66,6 @@ interface LayerToggleState {
 export default function WallpaperTool({
   visibleRouteIds,
   theme,
-  micros,
   scope,
   layers: mapLayers,
   plannerMidpoint,
@@ -100,7 +99,8 @@ export default function WallpaperTool({
 
   const [layers, setLayers] = useStickyState<LayerToggleState>('wallpaper.layers', () => ({
     recorridos: true,
-    servicios: micros === 'schedule',
+    // Las micros del fondo son estimadas (el PNG no lleva GPS): parten apagadas.
+    servicios: false,
     punto_medio: false,
     paraderos: mapLayers.paraderos,
     terminales: mapLayers.terminals,
@@ -112,6 +112,11 @@ export default function WallpaperTool({
   }));
   const setLayer = (key: keyof LayerToggleState) => () =>
     setLayers((cur) => ({ ...cur, [key]: !cur[key] }));
+  // Como en el mapa: las estimadas salen al intervalo que midió el GPS en los
+  // días de este tipo y, donde no hay medición, según el programa.
+  // El mapa ya la pidió para el mismo tipo de día: casi nunca es otra consulta.
+  const frequency = useMeasuredFrequency(serviceMoment(new Date()).dayType);
+  const estimatedFrom = frequency ? 'con la frecuencia medida' : 'según el programa';
 
   useEffect(() => {
     return () => {
@@ -155,7 +160,7 @@ export default function WallpaperTool({
     }));
 
     const routeIds = new Set(selectedRouteSources.map((r) => r.id));
-    const vehicles = layers.servicios ? await loadWallpaperVehicles(servicesScope, visibleRouteIds) : [];
+    const vehicles = layers.servicios ? await loadWallpaperVehicles(servicesScope, visibleRouteIds, frequency) : [];
     const scopedVehicles = servicesScope === 'visible'
       ? vehicles.filter((v) => routeIds.size === 0 || routeIds.has(v.routeId))
       : vehicles;
@@ -241,7 +246,7 @@ export default function WallpaperTool({
       showScale: styleId === 'technical',
       midpoint: midpointLayer,
       title: titleText.trim() || undefined,
-      subtitle: subtitleText.trim() || `${routesForRender.length} recorridos · ${vehiclesForRender.length} micros estimadas según el programa`,
+      subtitle: subtitleText.trim() || `${routesForRender.length} recorridos · ${vehiclesForRender.length} micros estimadas ${estimatedFrom}`,
     });
   };
 
@@ -283,11 +288,6 @@ export default function WallpaperTool({
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug text-muted-foreground">
-        Elige estilo, capas y encuadre, y descarga un PNG en alta resolución. Lo que
-        configures se mantiene si abres otra cosa y vuelves.
-      </p>
-
       <div>
         <SectionLabel className="mb-1.5">Estilo</SectionLabel>
         <SegmentedControl
@@ -303,7 +303,10 @@ export default function WallpaperTool({
         />
       </div>
 
-      <SegmentedControl variant="toggle" label="Encuadre" value={mode} onChange={setMode} options={MODE_OPTIONS} />
+      <div>
+        <SectionLabel className="mb-1.5">Encuadre</SectionLabel>
+        <SegmentedControl variant="toggle" label="Encuadre" value={mode} onChange={setMode} options={MODE_OPTIONS} />
+      </div>
 
       {mode === 'curated' && (
         <div>
@@ -324,7 +327,7 @@ export default function WallpaperTool({
 
       <div className="space-y-2 rounded-md border bg-card p-2.5">
         <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1 text-[11px] tabular-nums text-muted-foreground">
+          <label className="space-y-1 text-nota tabular-nums text-muted-foreground">
             Margen {framePadding}%
             <input
               type="range"
@@ -336,7 +339,7 @@ export default function WallpaperTool({
               className="w-full accent-foreground"
             />
           </label>
-          <label className="space-y-1 text-[11px] tabular-nums text-muted-foreground">
+          <label className="space-y-1 text-nota tabular-nums text-muted-foreground">
             Zoom {zoomDelta > 0 ? `+${zoomDelta}` : zoomDelta}
             <input
               type="range"
@@ -361,11 +364,12 @@ export default function WallpaperTool({
           className="w-full"
         >
           <RefreshCw className="size-3.5" />
-          Usar vista actual para encuadre manual
+          Usar la vista actual
         </Button>
       </div>
 
       <div className="grid gap-2">
+        <SectionLabel className="mb-0">Título</SectionLabel>
         <Input
           value={titleText}
           onChange={(e) => setTitleText(e.target.value)}
@@ -381,11 +385,10 @@ export default function WallpaperTool({
       </div>
 
       <div>
-        <SectionLabel className="mb-1.5">Capas a incluir</SectionLabel>
+        <SectionLabel className="mb-1.5">Capas</SectionLabel>
         <div className="overflow-hidden rounded-md border">
           <LayerToggle
             label="Recorridos"
-            detail="Trazados de los recorridos elegidos"
             checked={layers.recorridos}
             onChange={setLayer('recorridos')}
           />
@@ -393,7 +396,7 @@ export default function WallpaperTool({
             <SegmentedRows
               label="Recorridos"
               options={[
-                ['visible', 'Visibles'],
+                ['visible', 'Del mapa'],
                 ['all', 'Toda la red'],
                 ['biotren', 'Biotrén'],
                 ['interurban', 'Interurbanos'],
@@ -403,8 +406,8 @@ export default function WallpaperTool({
             />
           )}
           <LayerToggle
-            label="Micros según el programa"
-            detail="Dónde deberían ir según el programa: estimadas, no GPS"
+            label="Micros estimadas"
+            detail={frequency ? 'Con la frecuencia medida' : 'Según el programa'}
             checked={layers.servicios}
             onChange={setLayer('servicios')}
           />
@@ -412,7 +415,7 @@ export default function WallpaperTool({
             <SegmentedRows
               label="Micros"
               options={[
-                ['visible', 'Solo visibles'],
+                ['visible', 'Del mapa'],
                 ['all', 'Toda la red'],
               ]}
               value={servicesScope}
@@ -421,54 +424,49 @@ export default function WallpaperTool({
           )}
           <LayerToggle
             label="Punto medio caminando"
-            detail={
-              midpointAvailable
-                ? 'Trazado peatonal A → M → B y pines'
-                : 'Calcula primero un punto medio en el planificador'
-            }
+            detail={midpointAvailable ? 'De A a B por calles' : 'Sin punto medio en el planificador'}
             checked={layers.punto_medio && midpointAvailable}
             onChange={setLayer('punto_medio')}
             disabled={!midpointAvailable}
           />
           <LayerToggle
-            label="Paraderos"
-            detail={`${GTFS_STOPS.length.toLocaleString('es-CL')} puntos GTFS (visibles a zoom 12+)`}
+            label={MAP_LAYER_BY_KEY.paraderos.label}
+            detail="Solo en vistas cercanas"
             checked={layers.paraderos}
             onChange={setLayer('paraderos')}
           />
           <LayerToggle
-            label="Terminales"
-            detail={`${TERMINALS.length} estaciones intermodales`}
+            label={MAP_LAYER_BY_KEY.terminals.label}
             checked={layers.terminales}
             onChange={setLayer('terminales')}
           />
           <LayerToggle
             label={MAP_LAYER_BY_KEY.coverage.label}
-            detail="Mapa de calor por distancia al paradero más cercano"
+            detail={MAP_LAYER_BY_KEY.coverage.detail}
             checked={layers.cobertura}
             onChange={setLayer('cobertura')}
           />
           <LayerToggle
-            label="Ciclovías"
-            detail="Infraestructura ciclista desde OSM"
+            label={MAP_LAYER_BY_KEY.cycleways.label}
+            detail={MAP_LAYER_BY_KEY.cycleways.detail}
             checked={layers.ciclovias}
             onChange={setLayer('ciclovias')}
           />
           <LayerToggle
-            label="Áreas verdes"
-            detail="Parques, plazas, bosques y reservas"
+            label={MAP_LAYER_BY_KEY.greenspace.label}
+            detail={MAP_LAYER_BY_KEY.greenspace.detail}
             checked={layers.areas_verdes}
             onChange={setLayer('areas_verdes')}
           />
           <LayerToggle
-            label="Educación"
-            detail="Establecimientos educacionales"
+            label={MAP_LAYER_BY_KEY.schools.label}
+            detail={MAP_LAYER_BY_KEY.schools.detail}
             checked={layers.educacion}
             onChange={setLayer('educacion')}
           />
           <LayerToggle
-            label="Centros de atracción"
-            detail={`${POIS.length} hospitales, universidades, malls y similares`}
+            label={MAP_LAYER_BY_KEY.pois.label}
+            detail={MAP_LAYER_BY_KEY.pois.detail}
             checked={layers.centros}
             onChange={setLayer('centros')}
           />
@@ -491,8 +489,8 @@ export default function WallpaperTool({
             className="mx-auto max-h-[360px] rounded border object-contain"
           />
         ) : (
-          <div className="grid h-40 place-items-center rounded border border-dashed text-[11px] text-muted-foreground">
-            Sin vista previa todavía
+          <div className="grid h-40 place-items-center rounded border border-dashed text-nota text-muted-foreground">
+            Sin vista previa
           </div>
         )}
         <Button type="button" variant="outline" onClick={generatePreview} disabled={previewBusy || busy} className="w-full">
@@ -508,10 +506,8 @@ export default function WallpaperTool({
 
       {progress && !busy && <Notice tone="danger">{progress}</Notice>}
 
-      <Notice>
-        El PNG incluye la atribución embebida (OSM · Esri · GTFS Transapp y DTPR ·
-        itinerarios EFE). Si lo publicas, mantén esa franja visible.
-      </Notice>
+      {/* La atribución de las fuentes va en una franja de la imagen: es la condición de sus licencias. */}
+      <Notice icon={<Scale />}>Franja de fuentes: visible al publicar</Notice>
     </div>
   );
 }
@@ -519,9 +515,9 @@ export default function WallpaperTool({
 function TwoLineOption({ label, detail }: { label: string; detail: string }) {
   return (
     <span className="min-w-0">
-      <span className="block text-xs font-semibold">{label}</span>
+      <span className="block text-detalle leading-4 font-semibold">{label}</span>
       {/* Sin opacidad extra: sobre el riel, la no elegida ya va en foreground/70 (AA justo). */}
-      <span className="block text-[11px] font-normal leading-snug">{detail}</span>
+      <span className="block text-nota font-normal leading-snug">{detail}</span>
     </span>
   );
 }
@@ -539,8 +535,7 @@ function SegmentedRows({
 }) {
   return (
     <div className="border-b bg-muted/20 px-3 py-2">
-      <SectionLabel className="mb-1.5">{label}</SectionLabel>
-      {/* Cada opción crece desde su ancho natural: a partes iguales "Interurbanos" no cabe. */}
+      {/* Sin título: va justo bajo el interruptor que lo nombra. Cada opción crece desde su ancho natural: a partes iguales "Interurbanos" no cabe. */}
       <SegmentedControl
         variant="toggle"
         size="sm"
@@ -562,7 +557,8 @@ function LayerToggle({
   disabled,
 }: {
   label: string;
-  detail: string;
+  /** Qué dibuja, si el nombre no basta; las capas del mapa usan el renglón de su registro (map-layers.ts). */
+  detail?: string;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
@@ -570,12 +566,13 @@ function LayerToggle({
   return (
     <label
       className={`flex cursor-pointer items-center gap-2 border-b px-3 py-2 transition-colors last:border-b-0 ${
-        disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-accent/40'
+        disabled ? 'cursor-not-allowed' : 'hover:bg-accent/40'
       }`}
     >
+      {/* Apagada, el interruptor se atenúa solo; el texto se sigue leyendo (dice qué falta para usarla). */}
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-[11px] text-muted-foreground">{detail}</div>
+        <div className={`text-cuerpo leading-5 font-medium ${disabled ? 'text-muted-foreground' : ''}`}>{label}</div>
+        {detail && <div className="text-nota text-muted-foreground">{detail}</div>}
       </div>
       <Switch
         checked={checked}
@@ -612,8 +609,8 @@ function SizeGroup({
           value: p.id,
           label: (
             <span className="flex w-full items-center justify-between gap-2">
-              <span className="text-sm font-normal">{p.label}</span>
-              <span className="text-[11px] font-normal tabular-nums opacity-75">
+              <span className="text-cuerpo leading-5 font-normal">{p.label}</span>
+              <span className="text-nota font-normal tabular-nums opacity-75">
                 {p.width}×{p.height}
               </span>
             </span>
@@ -662,8 +659,12 @@ async function loadGreenspace(bbox: [[number, number], [number, number]]) {
 }
 
 async function loadSchools(bbox: [[number, number], [number, number]]) {
-  const [osm, mineduc] = await Promise.all([import('@/data/schools.generated'), import('@/data/school-directory.generated')]);
-  const places = [...mineduc.OFFICIAL_SCHOOLS.map((s) => ({ kind: 'school' as const, lat: s.lat, lng: s.lng })), ...osm.SCHOOLS];
+  const { official, kindergartens, osm } = await loadEducationPlaces();
+  const places = [
+    ...official.map((s) => ({ kind: 'school' as const, lat: s.lat, lng: s.lng })),
+    ...kindergartens.map((k) => ({ kind: 'kindergarten' as const, lat: k.lat, lng: k.lng })),
+    ...osm,
+  ];
   return places.flatMap((s) =>
     pointInBbox(s.lat, s.lng, bbox)
       ? [{
@@ -676,9 +677,16 @@ async function loadSchools(bbox: [[number, number], [number, number]]) {
   );
 }
 
-/** Micros estimadas ahora según el programa (siempre estimadas: el PNG no lleva GPS). */
-async function loadWallpaperVehicles(scope: SimulationScope, visibleRouteIds: readonly string[]) {
-  const { schedules, holidaySchedules } = await loadSimulationSchedules();
+/**
+ * Micros estimadas ahora (siempre estimadas: el PNG no lleva GPS), al
+ * intervalo medido donde lo hay y si no según el programa.
+ */
+async function loadWallpaperVehicles(
+  scope: SimulationScope,
+  visibleRouteIds: readonly string[],
+  frequency: MeasuredFrequency | null,
+) {
+  const { schedules, holidaySchedules } = withMeasuredSchedules(await loadSimulationSchedules(), frequency);
   const visible = new Set(visibleRouteIds);
   const routes = scope === 'visible' ? ROUTES.filter((r) => visible.has(r.id)) : ROUTES;
   return computeActiveVehicles(new Date(), buildSimulationRoutes(routes), schedules, holidaySchedules);

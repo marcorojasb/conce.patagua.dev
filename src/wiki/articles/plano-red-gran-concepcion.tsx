@@ -3,16 +3,19 @@
 // El SVG se arma acá mismo con los datos generados (network-diagram.generated.ts),
 // así toma la letra de la página y el tema del sitio (en papel o sobre tinta);
 // el afiche para descargar es el mismo dibujo, publicado en public/plano/ con
-// `npm run diagram:build`.
+// `npm run diagram:build`. El plano sobre la ciudad (src/brand/network-map.ts,
+// `npm run map:build`) va como imagen: se enlazan sus archivos, sin cargar sus datos.
 
 import { useEffect, useRef, useState } from 'react';
 import { DIAGRAM_MIN_TEXT, NETWORK_DIAGRAM_FILES, networkDiagramSvg } from '@/brand/network-diagram';
+import { networkMapFiles } from '@/brand/network-map-files';
+import { MAP_SIZE as CITY_SIZE } from '@/data/network-map-layout';
 import type { PosterTheme } from '@/brand/network-diagram-files';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
 import { MODE_POSTERS } from '@/brand/network-diagram-files';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { DiagramCard, DiagramDownloads } from '@/wiki/diagram-card';
+import { DiagramCard, DiagramDownloads, PosterDownloads } from '@/wiki/diagram-card';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -44,6 +47,8 @@ const corridors = NETWORK_DIAGRAM.corridors;
 const drawn = corridors.filter((c) => !EXTRA_EDGES.includes(c.edge));
 const feedDate = NETWORK_DIAGRAM.source.date.split('-').reverse().join('-');
 const stations = new Set([...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biotren.L2]).size;
+// El plano sobre la ciudad dibuja las calles con tantos recorridos como los tramos del esquemático.
+const CITY_MIN_ROUTES = MIN_CORRIDOR_ROUTES;
 
 const DOWNLOADS = [
   { href: NETWORK_DIAGRAM_FILES.pdf, label: 'PDF para imprimir', note: 'A2 vertical (420 × 594 mm), con la letra incluida.' },
@@ -85,6 +90,33 @@ function PosterFrame() {
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps the figure, tables and method together.
+/** El plano sobre la ciudad, en el tema del sitio: la miniatura abre el PNG grande y al pie van las descargas. */
+function CityMap() {
+  const files = networkMapFiles(useCurrentTheme());
+  return (
+    <figure className="max-w-md space-y-1.5">
+      <a href={files.png} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border bg-white focus-ring dark:bg-background">
+        <img
+          src={files.svg}
+          alt="Plano de la red de transporte público sobre la ciudad: Biotrén, micros urbanas por las calles que recorren e interurbanos, con el centro de Concepción ampliado y en un recuadro."
+          width={CITY_SIZE.width}
+          height={CITY_SIZE.height}
+          loading="lazy"
+          decoding="async"
+          className="block h-auto w-full"
+        />
+      </a>
+      <figcaption className="text-[12px] leading-snug text-muted-foreground">
+        <span className="font-medium text-foreground">Plano sobre la ciudad</span> · Descargar{' '}
+        <PosterDownloads files={networkMapFiles('light')} theme="light" />
+        <span className="block">
+          Versión oscura: <PosterDownloads files={networkMapFiles('dark')} theme="dark" />
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 export default function PlanoRedGranConcepcion() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
@@ -147,6 +179,10 @@ export default function PlanoRedGranConcepcion() {
             Se puede descargar en PDF para imprimir en A2, en PNG y en SVG, y también en una versión oscura, sobre
             fondo negro, que es la que se ve acá con el tema oscuro.
           </>,
+          <>
+            Hay además un plano sobre la ciudad, en A1: las micros urbanas por las calles que de verdad recorren,
+            con el centro de Concepción ampliado.
+          </>,
         ]}
       />
 
@@ -161,6 +197,17 @@ export default function PlanoRedGranConcepcion() {
           .
         </figcaption>
       </figure>
+
+      <Section title="Sobre la ciudad">
+        <p>
+          Otra versión, con la forma real de la ciudad: las micros urbanas van por las calles que recorren, más anchas
+          mientras más recorridos usan cada calle (se muestran las que usan {CITY_MIN_ROUTES} o más), sobre las
+          autopistas y avenidas principales, con el Biotrén, los interurbanos y los cinco puentes del Biobío. El centro
+          de Concepción va ampliado: la escala es la real en el centro y se achica hacia afuera, y el damero del
+          centro va aparte en un recuadro a su escala. Es un afiche A1 para imprimir.
+        </p>
+        <CityMap />
+      </Section>
 
       <Section title="Por medio de transporte">
         <p>
@@ -218,6 +265,16 @@ export default function PlanoRedGranConcepcion() {
             <div className="text-[12px] text-muted-foreground">
               El mismo plano sobre fondo negro, con los colores del tema oscuro del visor. Para pantallas; para
               imprimir conviene el de papel.
+            </div>
+          </li>
+          <li className="px-3 py-2 text-[13px] leading-snug">
+            <span className="font-medium">Plano sobre la ciudad</span>:{' '}
+            <PosterDownloads files={networkMapFiles('light')} theme="light" className={`${LINK} font-medium`} />
+            {'; versión oscura: '}
+            <PosterDownloads files={networkMapFiles('dark')} theme="dark" className={`${LINK} font-medium`} />
+            <div className="text-[12px] text-muted-foreground">
+              A1 vertical (594 × 841 mm), con la letra incluida en el PDF; el PNG mide {CITY_SIZE.width * 2} ×{' '}
+              {CITY_SIZE.height * 2} px.
             </div>
           </li>
         </ul>
@@ -282,6 +339,16 @@ export default function PlanoRedGranConcepcion() {
             rótulo tape a otro ni a una línea y que el plano esté al día con el GTFS.
           </li>
           <li>
+            El plano sobre la ciudad junta los trazados del GTFS que van por la misma calle, cuenta en cada tramo de
+            calle cuántos recorridos urbanos pasan y dibuja los que tienen {CITY_MIN_ROUTES} o más, enderezados
+            levemente para que se lean como un plano. Todo pasa por una lupa centrada en la plaza de la
+            Independencia, que agranda el centro sin cortar la ciudad. Las calles de fondo, la costa y el río salen
+            de OpenStreetMap. Su código: <code className="font-mono">src/lib/network-map-flow.ts</code> (calles y
+            conteos), <code className="font-mono">src/data/network-map-layout.ts</code> (lupa y recuadro) y{' '}
+            <code className="font-mono">src/brand/network-map.ts</code> (dibujo), con{' '}
+            <code className="font-mono">npm run map:build</code>.
+          </li>
+          <li>
             El código vive en el repositorio:{' '}
             <code className="font-mono">src/data/network-diagram-layout.ts</code> (trazado),{' '}
             <code className="font-mono">src/lib/network-diagram-edges.ts</code> (tramos desde el GTFS) y{' '}
@@ -314,10 +381,14 @@ export default function PlanoRedGranConcepcion() {
           Transapp · GTFS de la app (copia del {feedDate}): recorridos urbanos e interurbanos
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">
-          OpenStreetMap · estaciones del Biotrén (© colaboradores de OpenStreetMap)
+          OpenStreetMap · estaciones del Biotrén y, en el plano sobre la ciudad, costa, río y calles (© colaboradores
+          de OpenStreetMap)
         </SourceLink>
         <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-diagram-layout.ts">
           Trazado del plano · src/data/network-diagram-layout.ts
+        </SourceLink>
+        <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/blob/main/src/data/network-map-layout.ts">
+          Lupa y recuadro del plano sobre la ciudad · src/data/network-map-layout.ts
         </SourceLink>
       </Sources>
     </div>

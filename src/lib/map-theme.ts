@@ -37,6 +37,10 @@ export interface MapThemeColors {
   sample: string;
   /** Ciclovías: 6,63:1 y 6,22:1 contra la tierra. */
   cycleway: string;
+  /** Áreas verdes: parques, plazas y jardines. */
+  park: string;
+  /** Áreas verdes: bosques y reservas, más suave (son grandes y no son un destino del día a día). */
+  woodland: string;
 }
 
 export const MAP_THEME: Record<Theme, MapThemeColors> = {
@@ -55,6 +59,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#09090b',
     sample: '#52525b',
     cycleway: '#57534e',
+    park: '#a9d4a3',
+    woodland: '#c9dfc3',
   },
   dark: {
     land: '#474749',
@@ -71,6 +77,8 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     selection: '#fafafa',
     sample: '#a1a1aa',
     cycleway: '#d6d3d1',
+    park: '#4f7f5b',
+    woodland: '#465c4c',
   },
 };
 
@@ -110,6 +118,47 @@ export const HEALTH_COLOR = '#9f395f';
 // #059669) con el croma acotado como los de arriba.
 export const RECHARGE_COLOR = '#017652';
 
+// Ferias libres (capa Ferias libres y la feria junto a su desvío): el verde de
+// la fruta y la verdura (Tailwind lime 600, #65a30d) pasado por
+// displayRouteColor en cada tema, fuera de los ámbar de los desvíos, del rojo
+// de los tacos y del verde azulado del GPS en vivo; ≥ 4,5:1 contra la tierra
+// en los dos temas, y el blanco se lee encima del de claro (el pin, igual en
+// los dos temas, como los de lugares). Es --feria de index.css: el ícono de la
+// feria en las fichas va del mismo verde que el mapa.
+export const FERIA_COLOR: Record<Theme, string> = { light: '#487706', dark: '#94c765' };
+
+/**
+ * Una feria de hoy (capa Ferias libres y desvíos): el tramo de calle que
+ * ocupa, con bloques cortos como una fila de puestos sobre un borde del color
+ * de la tierra; junto a su desvío, sin tramo, un disco de su color (`point`).
+ * Una de otro día, un punto chico `muted`.
+ */
+export const FERIA_STYLE = {
+  street: { casing: 9, weight: 6, dash: '5 3' },
+  point: { radius: 6, weight: 2 },
+  otherDay: { radius: 3.5, weight: 1.2 },
+} as const;
+
+// Avisos oficiales de cortes y eventos (Transporte Informa Biobío) junto a
+// su desvío: el índigo de Tailwind (indigo 600, #4f46e5) pasado por
+// displayRouteColor en cada tema, fuera de los ámbar de los desvíos, del verde
+// de las ferias, del rojo de los tacos y del verde azulado del GPS en vivo;
+// ≥ 3:1 contra la tierra y AA contra el fondo de las fichas en los dos temas.
+// Es --official de index.css: el ícono del aviso en las fichas va del mismo
+// índigo que el mapa.
+export const OFFICIAL_COLOR: Record<Theme, string> = { light: '#4b50a9', dark: '#96a2ff' };
+
+/**
+ * Un aviso oficial junto a su desvío (detour-layer.tsx y la leyenda): sus
+ * calles, en puntos sobre un borde del color de la tierra (el punteado de una
+ * calle cortada, distinto de los puestos de la feria y de los guiones del
+ * tramo saltado), y sus lugares sueltos, discos de su color.
+ */
+export const OFFICIAL_STYLE = {
+  line: { casing: 10, weight: 6, dash: '0.1 10' },
+  point: { radius: 6, weight: 2 },
+} as const;
+
 // Tramos futuros (proyectos que todavía no existen): un tono apagado por modo,
 // fuera de las familias de las líneas, oscuro en claro y claro en oscuro (al
 // menos 4,5:1 contra la tierra, map-theme.test.ts). Que no existe lo dice el
@@ -133,6 +182,27 @@ export const CORRIDOR_LINE = { weight: 3.5, selectedWeight: 5, dash: '7 6' } as 
 
 /** Trazo de todo tramo futuro (mapa, leyenda y figuras del wiki): guiones planos, el mismo para todos los modos. */
 export const FUTURE_LINE = { weight: 4, selectedWeight: 6, dash: '10 7' } as const;
+
+/**
+ * Un desvío (detour-layer.tsx, la leyenda y el manual): el tramo por donde no
+ * pasan, guiones `muted` sobre un borde ancho que tapa la línea (6 px
+ * enfocada); por dónde van, `stale` (el ámbar de los avisos); los paraderos
+ * saltados, discos `muted` llenos (los de la capa Paraderos y los de las
+ * líneas son anillos), y las dos puntas, discos `stale`.
+ */
+export const DETOUR_STYLE = {
+  skipped: { casing: 10, weight: 4, dash: '5 7' },
+  street: { casing: 9, weight: 5 },
+  stop: { radius: 4.5, weight: 2 },
+  end: { radius: 5, weight: 2 },
+} as const;
+
+/**
+ * Un taco fuera de lo común (anomaly-layer.tsx y la leyenda): el trecho en el
+ * paso más oscuro de SEVERITY_COLOR, del ancho de una línea enfocada, sobre un
+ * borde que lo separa de ella y de la capa de velocidad de debajo.
+ */
+export const TACO_STYLE = { casing: 10, weight: 6 } as const;
 
 export function futureLineColor(mode: FutureProjectMode, theme: Theme): string {
   return FUTURE_PROJECT_COLOR[theme][mode];

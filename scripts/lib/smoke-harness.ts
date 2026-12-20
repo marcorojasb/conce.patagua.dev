@@ -9,9 +9,17 @@ import { spawn } from 'node:child_process';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { stopInfoFixtures } from '../../src/realtime/live-arrivals.fixtures.ts';
 import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixtures.ts';
-import { SPEED_SEGMENTS_FIXTURE, speedsFixture } from '../../src/lib/bus-speeds.fixtures.ts';
-import { gpsDetoursFixture } from '../../src/realtime/gps-detours.fixtures.ts';
+import { SPEED_SEGMENTS_FIXTURE, speedsFixture, speedsWithTacosFixture } from '../../src/lib/bus-speeds.fixtures.ts';
+import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
+import { gpsFeriaDetoursFixture } from '../../src/realtime/gps-detours-feria.fixtures.ts';
+import { gpsPodaDetoursFixture, officialNoticesFixture } from '../../src/realtime/official-notices.fixtures.ts';
+import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
+import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture, replayAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
+import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fixtures.ts';
+import { bypassedStopsFixture, emptyBypassedStops } from '../../src/realtime/bypassed-stops.fixtures.ts';
 import { gpsFleetFixture } from '../../src/realtime/gps-fleet.fixtures.ts';
+import { emptyTravelTimes, travelTimesFixture } from '../../src/realtime/travel-times.fixtures.ts';
+import { emptyFrequency, frequencyFixture } from '../../src/realtime/frequency.fixtures.ts';
 import { routeBasemap } from './basemap-fixture.ts';
 
 export const MORNING = '2026-05-18T08:30:00-04:00';
@@ -88,6 +96,14 @@ export async function launchBrowser(): Promise<Browser> {
 
 export type VehiclesMode = 'fixtures' | 'empty' | 'unconfigured';
 
+// RENDERER (0x1F01) y UNMASKED_RENDERER_WEBGL (0x9246): el nombre de quien dibuja el WebGL.
+const GRAPHICS_CARD_SCRIPT = `(() => {
+  const get = WebGL2RenderingContext.prototype.getParameter;
+  WebGL2RenderingContext.prototype.getParameter = function (name) {
+    return name === 0x1f01 || name === 0x9246 ? 'Tarjeta de prueba' : get.call(this, name);
+  };
+})();`;
+
 export interface OpenOptions {
   url?: string;
   mobile?: boolean;
@@ -97,6 +113,12 @@ export interface OpenOptions {
   clock?: string;
   /** El reloj no avanza (capturas comparables entre corridas). */
   frozenClock?: boolean;
+  /**
+   * El WebGL del Chromium de pruebas es por software y ahí las capas de área
+   * van en su respaldo; con esto se anuncia como una tarjeta gráfica y se
+   * dibujan dentro del mapa base, como en un equipo corriente.
+   */
+  graphicsCard?: boolean;
   /** Tema del sistema; sin elección guardada, el visor lo sigue. */
   colorScheme?: 'light' | 'dark';
   reducedMotion?: boolean;
@@ -109,14 +131,56 @@ export interface OpenOptions {
   geolocation?: { latitude: number; longitude: number } | 'denied';
   /** /api/card-balance: consulta de saldo activada (responde un saldo fijo) o apagada (503). */
   cardBalance?: 'on' | 'off';
-  /** Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en cabecera), solo con GPS o sin micros. */
-  live?: 'withBuses' | 'onlyGps' | 'empty';
-  /** /api/speeds y /api/speed-segments: cinco tramos de ejemplo o el recolector sin conectar (503). */
-  speeds?: 'fixtures' | 'unconfigured';
-  /** /api/detours: sin desvíos (por omisión) o los de ejemplo de src/realtime/gps-detours.fixtures.ts. */
-  detours?: 'empty' | 'fixtures';
+  /**
+   * Respuesta de /api/stop-arrivals: `withBuses` (con GPS, estimadas y en
+   * cabecera), solo con GPS, sin micros o `bypassed` (la 401 y la 411, que van
+   * por otra calle en San Martín esq. Serrano, y una 11F).
+   */
+  live?: 'withBuses' | 'onlyGps' | 'empty' | 'bypassed';
+  /**
+   * /api/speeds y /api/speed-segments: cinco tramos de ejemplo, esos más los
+   * tacos de anomaliesFixture a su velocidad (`taco`) o el recolector sin
+   * conectar (503).
+   */
+  speeds?: 'fixtures' | 'taco' | 'unconfigured';
+  /**
+   * /api/detours: sin desvíos (por omisión), los de ejemplo de
+   * src/realtime/gps-detours.fixtures.ts o, de ellos, solo el que se repite
+   * otros días a la misma hora: sin lo normal por hora (repeating) o con él,
+   * lo de siempre a esta hora (habitual). `partial`: los dos reales del
+   * 11-12-2026 con cuántas de sus últimas micros pasaron, uno que sigue y en
+   * el que pasan unas 2 de cada 10 (Juan Antonio Ríos) y uno que terminó (La
+   * Reconquista). `ferias`: la lista real del domingo 13-12-2026 a las 11:00
+   * (src/realtime/gps-detours-feria.fixtures.ts), con cuatro tramos junto a
+   * ferias libres de ese día; va con `clock: FERIA_SUNDAY`. `poda`: la lista
+   * real del sábado 12-12-2026 a las 12:00 (src/realtime/official-notices.fixtures.ts),
+   * con dos tramos por la poda de Abdón Cifuentes; va con `clock: PODA_SATURDAY`
+   * y `officialNotices: 'fixtures'`.
+   */
+  detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual' | 'partial' | 'ferias' | 'poda';
+  /** /api/official-notices: sin avisos (por omisión) o la poda de Abdón Cifuentes del sábado 12-12-2026 (src/realtime/official-notices.fixtures.ts). */
+  officialNotices?: 'empty' | 'fixtures';
   /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
   fleet?: 'empty' | 'fixtures';
+  /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
+  gpsAlerts?: 'empty' | 'fixtures';
+  /**
+   * /api/anomalies: sin evaluación reciente (por omisión), los tacos y líneas
+   * de src/realtime/anomalies.fixtures.ts, la fuente sin GPS o la punta de la
+   * tarde real del viernes 11-12-2026 (replay: 10 trechos a la vez).
+   */
+  anomalies?: 'empty' | 'fixtures' | 'outage' | 'replay';
+  /** /api/bypassed-stops: sin lista (por omisión) o la de src/realtime/bypassed-stops.fixtures.ts. */
+  bypassed?: 'empty' | 'fixtures';
+  /** /api/app-error: sin medición (por omisión; el planificador usa el error fijo por plazo) o la de src/realtime/app-error.fixtures.ts. */
+  appError?: 'empty' | 'fixtures';
+  /** /api/travel-times: sin medición (por omisión) o los de src/realtime/travel-times.fixtures.ts. */
+  travelTimes?: 'empty' | 'fixtures';
+  /**
+   * /api/frequency: sin medición (por omisión; las fichas muestran el programa)
+   * o la de src/realtime/frequency.fixtures.ts.
+   */
+  frequency?: 'empty' | 'fixtures';
 }
 
 export interface Session {
@@ -247,14 +311,28 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       if (options.speeds === 'unconfigured') {
         return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unconfigured' }) });
       }
-      const body = url.pathname === '/api/speeds' ? speedsFixture(nowMs) : SPEED_SEGMENTS_FIXTURE;
+      const speeds = options.speeds === 'taco' ? speedsWithTacosFixture(nowMs, anomaliesFixture(nowMs).tacos) : speedsFixture(nowMs);
+      const body = url.pathname === '/api/speeds' ? speeds : SPEED_SEGMENTS_FIXTURE;
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/detours') {
-      const body =
-        options.detours === 'fixtures'
-          ? gpsDetoursFixture(nowMs)
-          : { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), detours: [] };
+      const fixture = gpsDetoursFixture(nowMs);
+      let body: unknown = { network: 'fixture', generatedAt: new Date(nowMs).toISOString(), sections: [], detours: [] };
+      if (options.detours === 'fixtures') body = fixture;
+      if (options.detours === 'partial') body = gpsPartialDetoursFixture(nowMs);
+      // Las horas son las del domingo 13-12-2026: van con `clock: FERIA_SUNDAY`.
+      if (options.detours === 'ferias') body = gpsFeriaDetoursFixture();
+      // Las del sábado 12-12-2026: van con `clock: PODA_SATURDAY`.
+      if (options.detours === 'poda') body = gpsPodaDetoursFixture();
+      if (options.detours === 'repeating' || options.detours === 'habitual') {
+        const sections = (options.detours === 'habitual' ? withHabit(fixture) : fixture).sections.filter((s) => s.repeats?.length);
+        const detours = sections.flatMap((s) => s.lines.map(({ route, directionId, stops, micros, since, lastJump }) => ({ route, directionId, stops, micros, since, lastJump })));
+        body = { ...fixture, sections, detours };
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/official-notices') {
+      const body = options.officialNotices === 'fixtures' ? officialNoticesFixture() : { fetchedAt: null, notices: [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/fleet') {
@@ -264,12 +342,56 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
           : { network: 'fixture', generatedAt: null, days: 14, vehicles: 0, universal: 0, electric: null, lines: [], routes: {} };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
+    if (url.pathname === '/api/gps-alerts') {
+      const body = options.gpsAlerts === 'fixtures' ? gpsAlertsFixture(nowMs) : emptyGpsAlerts();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/anomalies') {
+      const body =
+        options.anomalies === 'fixtures'
+          ? anomaliesFixture(nowMs)
+          : options.anomalies === 'replay'
+            ? replayAnomaliesFixture(nowMs)
+            : options.anomalies === 'outage'
+              ? outageAnomaliesFixture(nowMs)
+              : emptyAnomalies();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/bypassed-stops') {
+      const body = options.bypassed === 'fixtures' ? bypassedStopsFixture(nowMs) : emptyBypassedStops();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/app-error') {
+      const body = options.appError === 'fixtures' ? appErrorFixture(nowMs) : emptyAppError();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/travel-times') {
+      const day = url.searchParams.get('day');
+      if (day !== '0' && day !== '1' && day !== '2') {
+        session.unexpected.push(url.pathname + url.search);
+        return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"bad_day"}' });
+      }
+      const dayType = Number(day) as 0 | 1 | 2;
+      const body = options.travelTimes === 'fixtures' ? travelTimesFixture(nowMs, dayType) : emptyTravelTimes(dayType);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/frequency') {
+      const day = url.searchParams.get('day');
+      if (day !== '0' && day !== '1' && day !== '2') {
+        session.unexpected.push(url.pathname + url.search);
+        return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"bad_day"}' });
+      }
+      const dayType = Number(day) as 0 | 1 | 2;
+      const body = options.frequency === 'fixtures' ? frequencyFixture(nowMs, dayType) : emptyFrequency(dayType);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
     session.unexpected.push(url.pathname + url.search);
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
   });
   const init = [
     options.playwrightClock ? '' : clockScript(clock, options.frozenClock),
     options.welcome ? '' : "try { localStorage.setItem('conce.welcome', 'hidden'); } catch {}",
+    options.graphicsCard ? GRAPHICS_CARD_SCRIPT : '',
   ].join('\n');
   if (init.trim()) await page.addInitScript({ content: init });
   if (options.playwrightClock) await page.clock.install({ time: nowMs });

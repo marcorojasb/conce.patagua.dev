@@ -15,19 +15,21 @@ import { Button } from '@/components/ui/button';
 import { SHEET_TOOL } from '@/components/sheet-context';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
+import { RouteBadge } from '@/components/route-badge';
+import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { stopCode } from '@/lib/stop-lines';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { VehicleSwatch } from '@/components/map/map-swatches';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
-import { LiveArrivalsBlock } from '@/components/live-arrivals-block';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
+import { LiveArrivalsBlock, useLiveDirections } from '@/components/live-arrivals-block';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
-import { StopDetourNotice } from '@/components/service-notice';
+import { StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
+import { StopAnomalyNotice } from '@/components/anomaly-notice';
 import { stopShareCard } from '@/components/stop-share-card';
 import { WikiLinkButton } from '@/components/wiki-link';
 import { AIRPORT } from '@/data/airport';
@@ -37,18 +39,20 @@ import { useClock } from '@/hooks/use-clock';
 import { useStopFrequency } from '@/hooks/use-stop-frequency';
 import { useStopServiceWindows, type StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { HOLIDAY_PROGRAM_DAY, runsSundayOnHolidays } from '@/data/bus-feeds';
-import { stopHolidayNoteOf } from '@/data/holiday-service';
-import { directionCode, ROUTE_MODE_LABEL, routeLineName, routeLiveryName, routeMode, routePillCode, routeShortName } from '@/lib/route-labels';
+import { stopHolidayGroupsOf } from '@/data/holiday-service';
+import { directionCode, ROUTE_MODE_LABEL, routeLiveryName, routeMode, routeOperatorNote, routePillCode, routeRowText } from '@/lib/route-labels';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
-import { hourPresenceLabel, scheduledHoursSentence, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
+import { hourPresenceLabel, scheduledHoursRange, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
+import type { LiveDirections } from '@/lib/stop-schedule-list';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
 import { cn } from '@/lib/utils';
 import type { Route, RouteDirection, StopWithRoutes } from '@/types/transport';
 import type { DirectionId, StopDetailSheetProps } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
+import { FigureRow } from '@/components/ui/figure-row';
 
 const SHEET_CLOCK_MS = 30_000;
 
@@ -77,7 +81,7 @@ export function StopDetailSheet({
   stop,
   live,
   micros,
-  onMicrosChange,
+  onShowMicros,
   onSelectRoute,
   onSelectStop,
   onPlanFrom,
@@ -106,14 +110,17 @@ export function StopDetailSheet({
   // Un reloj para toda la ficha: las pasadas programadas y la hora de la tira
   // siguen a la hora mientras está abierta.
   const now = useClock(SHEET_CLOCK_MS);
+  // Las líneas que no pasan por aquí (aviso, desvío del GPS u otra calle): la fuente en vivo puede anunciarlas igual.
+  const detoured = useStopDetouredDirections(stop.id, routes, now);
 
   const isBiotrenStation = !!stop.wikidata || routes.some((r) => r.type === 'biotren');
   // Seguir solo tiene sentido donde la fuente en vivo responde: no en la 302/304.
   const liveTracked = !!liveStopCode(stop.id) && !onlyUntrackedLines(routes);
   const followable = liveTracked && routes.length > 0;
-  // La ficha muestra lo mismo que el mapa: con «Horario», el programa; con
-  // «GPS en vivo», las llegadas de la fuente en vivo. Sin mezclar las dos.
-  const view: 'schedule' | 'gps' = micros === 'gps' ? 'gps' : 'schedule';
+  // Una sola vista: arriba las llegadas en vivo y debajo, sin repetirlas, lo
+  // que se sabe de las demás líneas (cada cuánto pasan según el GPS, salidas
+  // de hora fija, primera y última). Sin pestañas.
+  const liveLines = useLiveDirections(stop.id, live, now);
   const followed = useSyncExternalStore(subscribeFollowedStop, getFollowedStop, getFollowedStop);
   const following = followed?.stopId === stop.id;
   const hasRoutes = stop.routes.length > 0;
@@ -121,7 +128,7 @@ export function StopDetailSheet({
   const wikidata = stop.wikidata ? BIOTREN_WIKIDATA[stop.wikidata] : undefined;
   const hasAbout = !!wikidata && !!(wikidata.openedYear || wikidata.imageUrl || wikidata.wikipediaEs);
   const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
-  const scheduleProps: ScheduleViewProps = {
+  const linesProps: StopLinesViewProps = {
     stopId: stop.id,
     onSelectRoute,
     routes,
@@ -131,6 +138,7 @@ export function StopDetailSheet({
     hourly: frequency.hourly,
     hourlyLoading: frequency.loading,
     showEmptyHourly: !!freqStopId && hasRoutes,
+    liveLines,
   };
 
   return (
@@ -161,16 +169,16 @@ export function StopDetailSheet({
               <span className="sr-only">Compartir</span>
             </Button>
           )}
+          {isBiotrenStation && <WikiLinkButton kind="slug" slug="biotren" iconOnly />}
         </>
       }
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
+        <SheetActions>
           {followable && (
             <Button
               type="button"
               size="sm"
               variant={following ? 'secondary' : 'outline'}
-              className="shrink-0"
               aria-pressed={following}
               title={following ? 'Dejar de seguir este paradero' : 'Ver sus próximas micros sobre el mapa al cerrar la ficha'}
               onClick={() => (following ? unfollowStop() : followStop(stop.id))}
@@ -180,53 +188,26 @@ export function StopDetailSheet({
             </Button>
           )}
           <PlanHereButtons point={point} place="este paradero" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          {isBiotrenStation && <WikiLinkButton kind="slug" slug="biotren" className="shrink-0" />}
-        </div>
+        </SheetActions>
       }
       contentClassName="space-y-6"
     >
       <AccessibilityBadges stop={stop} />
 
       <StopDetourNotice stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
+      <StopAnomalyNotice stopId={stop.id} onSelectRoute={onSelectRoute} />
 
       {/* Arriba: quien abre el paradero equivocado lo ve antes que las llegadas. */}
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
 
-      {liveTracked ? (
-        // Las pestañas son el mismo interruptor que «Micros en el mapa»: cambiar
-        // de pestaña cambia también qué micros dibuja el mapa.
-        <Tabs value={view} onValueChange={(next) => onMicrosChange(next === 'gps' ? 'gps' : 'schedule')}>
-          <TabsList aria-label="Próximas micros según" className="grid w-full grid-cols-2" data-stop-view>
-            <TabsTrigger value="schedule" className="gap-1.5">
-              <VehicleSwatch kind="estimate" size={14} />
-              Horario
-            </TabsTrigger>
-            <TabsTrigger value="gps" className="gap-1.5">
-              <VehicleSwatch kind="gps" size={14} />
-              GPS en vivo
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="schedule" className="space-y-6">
-            <ScheduleView {...scheduleProps} />
-          </TabsContent>
-          <TabsContent value="gps">
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <>
-          {/* Paradero con solo líneas que la fuente no sigue (302/304): en GPS, el aviso y luego el horario. */}
-          {liveStopCode(stop.id) && view === 'gps' && (
-            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowGpsOnMap={() => onMicrosChange('gps')} />
-          )}
-          <ScheduleView {...scheduleProps} />
-        </>
+      {/* Arriba lo en vivo; en un paradero solo de la 302/304, el aviso de que la fuente no las sigue. */}
+      {liveStopCode(stop.id) && (
+        <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowMicros={onShowMicros} detoured={detoured} />
       )}
+      <StopLinesView {...linesProps} />
 
-      {/* En Horario la lista de pasadas ya trae todas las líneas (stop-schedule-list.ts): esta va con las llegadas en vivo o si el horario no cargó. */}
-      {hasRoutes && ((liveTracked && view === 'gps') || !!windows.error) && (
-        <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
-      )}
+      {/* La lista de abajo ya trae todas las líneas (stop-schedule-list.ts): esta va solo si no cargó. */}
+      {hasRoutes && !!windows.error && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
 
       {isBiotrenStation && <BiotrenFaresFromStation stopId={stop.id} />}
 
@@ -241,18 +222,16 @@ export function StopDetailSheet({
               loading="lazy"
             />
           )}
-          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-detalle">
             {wikidata.openedYear && (
-              <Badge variant="secondary" className="font-mono">
-                Inaugurada {wikidata.openedYear}
-              </Badge>
+              <Badge variant="secondary">Inaugurada {wikidata.openedYear}</Badge>
             )}
             {wikidata.wikipediaEs && (
               <a
                 href={wikidata.wikipediaEs}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ml-auto inline-flex items-center gap-1 rounded-sm text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring"
+                className="ml-auto inline-flex items-center gap-1 rounded-sm text-nota text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring"
               >
                 Wikipedia <ExternalLink className="size-3" />
               </a>
@@ -261,9 +240,6 @@ export function StopDetailSheet({
         </section>
       )}
 
-      <p className="font-mono text-[11px] text-muted-foreground">
-        Ubicación {stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}
-      </p>
       {shareCard && (
         <Suspense fallback={null}>
           <ShareCardDialog card={shareCard} onClose={() => setShareCard(null)} />
@@ -273,7 +249,7 @@ export function StopDetailSheet({
   );
 }
 
-interface ScheduleViewProps {
+interface StopLinesViewProps {
   stopId: string;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
   routes: Route[];
@@ -283,25 +259,52 @@ interface ScheduleViewProps {
   hourly: number[] | null;
   hourlyLoading: boolean;
   showEmptyHourly: boolean;
+  /** Sentidos que ya van en las llegadas en vivo (useLiveDirections): no se repiten. */
+  liveLines: LiveDirections;
 }
 
-/** La vista «Horario»: próximas pasadas y últimas de hoy, y el programa por hora. Solo el programa: nada de la fuente en vivo. */
-function ScheduleView({ stopId, onSelectRoute, routes, hasRoutes, windows, now, hourly, hourlyLoading, showEmptyHourly }: ScheduleViewProps) {
+/**
+ * Lo que va debajo de las llegadas en vivo: «Más tarde» (o «Próximas
+ * pasadas» sin nada en vivo) y «Últimas de hoy», y el programa por hora.
+ */
+function StopLinesView({
+  stopId,
+  onSelectRoute,
+  routes,
+  hasRoutes,
+  windows,
+  now,
+  hourly,
+  hourlyLoading,
+  showEmptyHourly,
+  liveLines,
+}: StopLinesViewProps) {
   // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
   const { day, holiday } = serviceDayHour(new Date(now));
-  const holidayNote = holiday ? stopHolidayNoteOf(routes, DAY_NAMES[day]) : null;
+  const holidayGroups = holiday ? stopHolidayGroupsOf(routes, DAY_NAMES[day]) : [];
   return (
     <>
-      {holidayNote && <Notice icon={<Info />}>{holidayNote}</Notice>}
-      {hasRoutes ? (
-        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} />
-      ) : (
-        <Notice icon={<Info />}>
-          Ningún recorrido del visor está asociado a este paradero. Figura en el listado oficial
-          de paraderos (GTFS), pero no en los viajes que usamos para dibujar los recorridos, así
-          que no podemos decir qué líneas se detienen aquí ni a qué hora. Igual puedes salir desde
-          aquí o llegar hasta aquí con el planificador.
+      {holidayGroups.length > 0 && (
+        <Notice icon={<Info />} data-stop-holiday>
+          <p className="font-semibold">Festivo</p>
+          <ul className="mt-1 space-y-1">
+            {holidayGroups.map((group) => (
+              <li key={group.service} className="flex items-start gap-1.5">
+                <span className="flex shrink-0 flex-wrap gap-1">
+                  {group.routes.map((route) => (
+                    <RouteBadge key={route.id} code={routePillCode(route)} color={route.color} size="sm" />
+                  ))}
+                </span>
+                <span className="min-w-0 pt-px">{group.text}</span>
+              </li>
+            ))}
+          </ul>
         </Notice>
+      )}
+      {hasRoutes ? (
+        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} live={liveLines} />
+      ) : (
+        <Notice icon={<Info />}>Sin recorridos asociados a este paradero.</Notice>
       )}
       <FrequencyBlock
         stopId={stopId}
@@ -411,8 +414,8 @@ function OppositeStopRow({
         className="group -mt-2 flex w-full items-center gap-2 border-b pb-2.5 text-left focus-ring"
       >
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">Al frente: {opposite.stop.name}</div>
-          <div className="text-[11px] leading-snug text-muted-foreground tabular-nums">
+          <div className="truncate text-cuerpo leading-5 font-medium">Al frente: {opposite.stop.name}</div>
+          <div className="text-nota leading-snug text-muted-foreground tabular-nums">
             {which} en el otro sentido{destination ? `, hacia ${destination}` : ''} ·{' '}
             <span className="whitespace-nowrap">a {Math.round(opposite.distanceM)} m</span>
           </div>
@@ -438,27 +441,32 @@ function RouteRow({
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
   const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
-  const lineName = routeLineName(route);
-  const operator = route.operator !== lineName ? route.operator : null;
+  // Lo que la insignia no dice: la empresa si no es su nombre y, de un
+  // interurbano, que lo es. «Micro» en cada fila no distinguía nada.
+  const operator = routeOperatorNote(route);
+  const note = operator ?? (mode === 'interurbano' ? ROUTE_MODE_LABEL[mode] : null);
+  const symbols = useRouteSymbols(route);
   return (
     <LineRow
       code={direction ? directionCode(route, direction.directionId) : routePillCode(route)}
       color={route.color}
-      destination={direction && !ends ? (direction.destination ?? direction.headsign) : undefined}
-      name={direction ? undefined : routeShortName(route)}
+      destination={direction ? (!ends ? (direction.destination ?? direction.headsign) : undefined) : routeRowText(route).destination}
+      name={direction ? undefined : routeRowText(route).name}
       ends={ends}
       livery={routeLiveryName(route)}
+      routeMarks={routeSymbolsNode(symbols)}
       detail={
-        <>
-          {/* La empresa, salvo que ya sea el nombre de la insignia (urbanas): ahí, el medio en palabras. */}
-          <Pictogram
-            kind={mode}
-            className="size-[11px] shrink-0"
-            aria-hidden={operator ? undefined : true}
-            aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
-          />
-          <span className="truncate">{operator ?? ROUTE_MODE_LABEL[mode]}</span>
-        </>
+        note ? (
+          <>
+            <Pictogram
+              kind={mode}
+              className="size-[11px] shrink-0"
+              aria-hidden={operator ? undefined : true}
+              aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
+            />
+            <span className="truncate">{note}</span>
+          </>
+        ) : undefined
       }
       trailing={
         <>
@@ -541,27 +549,25 @@ function FrequencyBlock({
     return (
       <section aria-label="Programa por hora">
         {label}
-        <Notice>
-          Sin frecuencia por hora: los recorridos de este paradero no traen horario.
-        </Notice>
+        <Notice>Sin horario publicado.</Notice>
       </section>
     );
   }
 
-  const lines = listed.join(' y la ');
   return (
     <section aria-label="Programa por hora">
       {label}
-      <p className="mb-1 text-[13px] tabular-nums">{scheduledHoursSentence(daySlice)}</p>
+      <ScheduledHours range={scheduledHoursRange(daySlice)} />
       <HourStrip hourly={daySlice} currentHour={hourNow} />
       {/* De dónde sale el programa y qué no dice: una sola vez, en Condiciones de uso (Fuentes de datos). */}
-      {listed.length > 0 && !fromSources && (
-        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-          Hoy la {lines} sale según la lista del operador, no según este programa: sus horas están en Próximas pasadas.
-        </p>
-      )}
     </section>
   );
+}
+
+/** De qué hora a qué hora hay servicio, como cifra con su rótulo; sin ninguna, dicho en tres palabras. */
+function ScheduledHours({ range }: { range: string | null }) {
+  if (!range) return <p className="mb-1 text-cuerpo">Sin servicio programado</p>;
+  return <FigureRow className="mb-1" figures={[{ key: 'horas', value: range, label: 'con servicio programado' }]} data-scheduled-hours />;
 }
 
 /** Una celda por hora del día de servicio, llena si el programa trae pasadas; sin cifras. */
@@ -572,7 +578,7 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
   const nowLeft = edge ? undefined : `${((currentIndex + 0.5) / 24) * 100}%`;
   return (
     <div>
-      <div className="relative h-4 text-[11px] leading-4 text-foreground" aria-hidden>
+      <div className="relative h-4 text-nota leading-4 text-foreground" aria-hidden>
         <span className={cn('absolute top-0 font-medium', edge ?? '-translate-x-1/2')} style={{ left: nowLeft }}>
           ahora
         </span>
@@ -606,7 +612,7 @@ function HourStrip({ hourly, currentHour }: { hourly: number[]; currentHour: num
           );
         })}
       </ol>
-      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+      <div className="mt-1 flex gap-[2px] text-nota tabular-nums text-muted-foreground" aria-hidden>
         {SERVICE_DAY_HOURS.map((hour) => (
           <span key={hour} className="min-w-0 flex-1 overflow-visible whitespace-nowrap">
             {HOUR_TICKS.has(hour) ? String(hour).padStart(2, '0') : ''}

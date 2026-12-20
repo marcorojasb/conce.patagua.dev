@@ -35,8 +35,10 @@ import { GTFS_STOPS } from '@/data/gtfs-stops';
 import { operatorTimetablesOfRoute } from '@/data/operator-timetables';
 import { BIOTREN_HOLIDAY, STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { densifyPath } from '@/lib/geo';
+import { operatorColor } from '@/lib/operator-color';
 import { serviceSpansFromTrips } from '@/lib/operating-hours';
-import { lineOperatorName, routeCodeKey } from '@/lib/route-labels';
+import { lineOperatorName, routeCodeKey, UNKNOWN_OPERATOR } from '@/lib/route-labels';
+import { routeOfVariant } from '@/lib/route-code-key';
 import { buildStaticHolidaySchedules, buildStaticRouteSchedules, DAY_INDEXES } from '@/realtime/static-service-schedules';
 import type {
   BusRoute,
@@ -71,20 +73,10 @@ export const ROUTE_TYPES: Record<RouteTypeId, RouteType> = {
   },
 };
 
-// Resumen de los itinerarios EFE vigentes desde el 15-07-2026 (salida por
+// Horas de los itinerarios EFE vigentes desde el 15-07-2026 (salida por
 // salida en static-service-patterns.ts). Cuenta solo trenes de cabecera a
 // cabecera; los horarios van de la primera salida a la última llegada.
-const BIOTREN_L1_FREQUENCY = {
-  'Lun – Vie': '19 trenes desde Hualqui y 18 desde Mercado · cada 30 min en punta, 45–60 min fuera de punta · sin trenes 13:15–15:00',
-  Sábado: '8 trenes por sentido · cada 60 min de 16:00 a 20:00, cada 1,5–4 h antes',
-  Domingo: '4 trenes por sentido (Tren Laja–Talcahuano) · cada 3–4 h',
-};
 const BIOTREN_L1_HOURS = '06:20 — 22:48 (Lun-Vie) · 08:30 — 21:26 (Sáb-Dom)';
-const BIOTREN_L2_FREQUENCY = {
-  'Lun – Vie': '52 trenes por sentido · cada ~12 min en punta (7–23 min), 15–80 min al mediodía',
-  Sábado: '26 trenes desde Coronel y 27 desde Concepción · cada 30 min en mañana y tarde, 15–80 min al mediodía',
-  Domingo: '16 trenes por sentido · cada 15–80 min (típico ~55 min)',
-};
 const BIOTREN_L2_HOURS = '05:55 — 23:32 (Lun-Vie) · 06:30 — 22:12 (Sáb) · 08:30 — 21:42 (Dom)';
 const RAIL_MAX_SEGMENT_METERS = 300;
 const ROAD_MAX_SEGMENT_METERS = 300;
@@ -142,14 +134,6 @@ function withOperatorSpans(
 }
 
 // Hash operator name → stable hue so the same operator's routes share a color.
-function operatorColor(operator: string | undefined, fallbackSeed: string): string {
-  const key = operator ?? fallbackSeed;
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-  const hue = Math.abs(h) % 360;
-  return `hsl(${hue} 70% 45%)`;
-}
-
 // `color` es la identidad en tema claro (route-identity.ts); route-colors.ts
 // da la de cada tema.
 const BIOTREN_ROUTES: Route[] = [
@@ -162,7 +146,6 @@ const BIOTREN_ROUTES: Route[] = [
     operator: 'EFE Sur · Biotrén',
     headway: '30 min en punta',
     hours: BIOTREN_L1_HOURS,
-    frequencyByDay: BIOTREN_L1_FREQUENCY,
     stops: BIOTREN_L1_STOPS,
     path: densifyPath(BIOTREN_L1_TRACK, RAIL_MAX_SEGMENT_METERS),
     ...staticServiceSpans('bt-l1'),
@@ -176,7 +159,6 @@ const BIOTREN_ROUTES: Route[] = [
     operator: 'EFE Sur · Biotrén',
     headway: '12 min en punta',
     hours: BIOTREN_L2_HOURS,
-    frequencyByDay: BIOTREN_L2_FREQUENCY,
     stops: BIOTREN_L2_STOPS,
     path: densifyPath(BIOTREN_L2_TRACK, RAIL_MAX_SEGMENT_METERS),
     ...staticServiceSpans('bt-l2'),
@@ -223,10 +205,9 @@ function busRouteToRoute(b: BusRoute): Route {
     // La empresa de la línea, no la del letrero ("Buses Cóndor", la 31 y la 32
     // por separado); el GTFS no trae operador en los interurbanos: el
     // confirmado también sale de bus-lines.ts. El color sigue saliendo del letrero.
-    operator: lineOperatorName(b.ref, b.operator) ?? interurbanOperator(b.network) ?? 'Operador sin confirmar',
+    operator: lineOperatorName(b.ref, b.operator) ?? interurbanOperator(b.network) ?? UNKNOWN_OPERATOR,
     headway: 'Programado GTFS',
     hours: 'Según calendario GTFS',
-    frequencyByDay: {},
     stops: Array.from(stopById.values()),
     // Ida y regreso se tocan en las cabeceras (< 100 m en todo el feed), así
     // que seguidos forman el circuito completo sin saltos visibles.
@@ -239,7 +220,7 @@ function busRouteToRoute(b: BusRoute): Route {
 }
 
 // Mutable arrays/Maps: arrancamos con Biotrén (chico, se prerenderea
-// eagerly). Las 107 líneas GTFS llegan después vía dynamic import. La
+// eagerly). Las 104 líneas GTFS llegan después vía dynamic import. La
 // identidad del array NO cambia — los consumidores que mantienen una
 // referencia ven los nuevos elementos cuando aparecen; el contador de
 // versión + subscripción debajo dispara los re-renders.
@@ -284,11 +265,7 @@ export function findRoute(ref: string): RouteMatch | null {
   if (!key) return null;
   const byCode = ROUTES.find((r) => routeCodeKey(r.code) === key);
   if (byCode) return { route: byCode };
-  for (const route of ROUTES) {
-    const direction = route.directions?.find((d) => d.variant && routeCodeKey(d.variant) === key);
-    if (direction) return { route, directionId: direction.directionId };
-  }
-  return null;
+  return routeOfVariant(ROUTES, key);
 }
 
 // Tiny subscription store: bump a counter and notify so consumers

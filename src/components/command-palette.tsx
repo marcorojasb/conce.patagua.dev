@@ -1,13 +1,15 @@
 // Buscador ⌘K: recorridos (también por la variante de un sentido, "30E"),
-// lugares (centros de atracción y terminales), paraderos y artículos del wiki. Se carga recién la primera vez que se abre
+// lugares (centros de atracción y terminales), paraderos y artículos del wiki;
+// sin escribir nada, los favoritos y los recientes. Se carga recién la primera vez que se abre
 // (cmdk y el diálogo de Radix no van en el chunk inicial del visor); después
 // queda montado y conserva lo escrito.
 
-import { useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type RefObject } from 'react';
 import { AlertTriangle, BookOpen, CreditCard, Route as RouteIcon, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { LineLabel } from '@/components/line-row';
+import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { cn } from '@/lib/utils';
 import { StopRowContent } from '@/components/stop-row';
 import {
@@ -22,6 +24,7 @@ import {
 import { findRoute, ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
 import { useFavorites } from '@/components/favorite-button';
 import { findStop } from '@/lib/stop-index';
+import { getRecents, subscribeRecents } from '@/lib/recent-items';
 import {
   directionCode,
   fold,
@@ -30,8 +33,7 @@ import {
   routeCodeKey,
   routeLiveryName,
   routePillCode,
-  routeMode,
-  routeShortName,
+  routeRowText,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
 import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
@@ -59,8 +61,31 @@ function variantHit(route: Route, query: string): RouteDirection | null {
 }
 
 /** Rótulo a la derecha de cada recorrido, como las secciones de la barra lateral. */
+/** El medio en palabras, para buscar «micro», «interurbano» o «biotrén». */
 function kindLabel(route: Route): string {
   return isInterurban(route) ? 'Interurbano' : ROUTE_TYPES[route.type].short;
+}
+
+/**
+ * El medio a la derecha, solo de un interurbano: la insignia dice su corredor
+ * («302 Lota»), no que es interurbano. De una micro o del Biotrén la insignia
+ * ya lo dice: el pictograma lo repetía en cada fila.
+ */
+/** La fila de un recorrido, con los símbolos de eléctrica y acceso universal si los lleva (src/lib/universal-access.ts). */
+function RouteLabel({ route, ...props }: ComponentProps<typeof LineLabel> & { route: Route }) {
+  // A 14 px, como en las otras listas (el buscador pone sus íconos a 16 px).
+  return <LineLabel {...props} routeMarks={routeSymbolsNode(useRouteSymbols(route), '!size-3.5')} />;
+}
+
+function RouteKind({ route }: { route: Route }) {
+  if (!isInterurban(route)) return null;
+  return (
+    <CommandShortcut className="flex shrink-0 items-center gap-1">
+      <Pictogram kind="interurbano" className="size-3.5" />
+      {/* En el teléfono solo el pictograma: la insignia con el nombre ya ocupa un tercio de la fila. */}
+      <span className="max-sm:sr-only">Interurbano</span>
+    </CommandShortcut>
+  );
 }
 
 // Bajo 640 px la paleta tapa la pantalla entera (sin el 18 % de arriba ni las
@@ -80,6 +105,8 @@ const ROUTE_ITEM = 'col-span-full grid grid-cols-subgrid';
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;
 const MAX_PLACES = 5;
+
+type RecentRow = { kind: 'route'; route: Route } | { kind: 'stop'; stop: StopWithRoutes };
 
 interface Place {
   kind: 'poi' | 'terminal';
@@ -119,9 +146,9 @@ const TOOLS: Tool[] = [
   },
   {
     panel: 'notices',
-    name: 'avisos desvio desvios corte cortes calle cortada no pasa',
+    name: 'avisos desvio desvios corte cortes calle cortada no pasa taco tacos',
     title: PANEL_LABELS.notices,
-    detail: 'Desvíos que rigen hoy',
+    detail: 'Desvíos, tacos y líneas que no pasan',
     Icon: AlertTriangle,
   },
 ];
@@ -207,6 +234,22 @@ export default function CommandPalette({
     const stops = favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
     return { routes, stops };
   }, [q, favorites, routesVersion]);
+  // Después, lo abierto hace poco en esta pestaña (solo en memoria), sin repetir un favorito.
+  const recents = useSyncExternalStore(subscribeRecents, getRecents, getRecents);
+  const recentItems = useMemo((): RecentRow[] => {
+    void routesVersion;
+    if (q) return [];
+    const favoriteRoutes = new Set(favoriteItems.routes.map((r) => r.id));
+    const favoriteStops = new Set(favoriteItems.stops.map((s) => s.id));
+    return recents.flatMap((item): RecentRow[] => {
+      if (item.kind === 'route') {
+        const route = ROUTES_BY_ID.get(item.id);
+        return route && !favoriteRoutes.has(route.id) ? [{ kind: 'route', route }] : [];
+      }
+      const stop = findStop(item.id);
+      return stop && !favoriteStops.has(stop.id) ? [{ kind: 'stop', stop }] : [];
+    });
+  }, [q, recents, favoriteItems, routesVersion]);
   const toolMatches = useMemo(() => (q.length >= MAX_TOOL_QUERY ? searchStops(TOOLS, query) : []), [q, query]);
   const wikiMatches = useMemo(
     () =>
@@ -241,7 +284,7 @@ export default function CommandPalette({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="Buscar recorridos, paraderos, lugares…"
+        placeholder="Recorrido, paradero o lugar"
         className="max-sm:pr-10"
       />
       {/* A pantalla completa no queda fondo que tocar para salir. El Enter
@@ -265,10 +308,7 @@ export default function CommandPalette({
           placeMatches.length === 0 &&
           stopMatches.length === 0 &&
           wikiMatches.length === 0 && (
-            <CommandEmpty>
-              Sin resultados para «{query.trim()}».
-              <span className="mt-1 block text-[12px]">Prueba con el número de la micro, una calle, un paradero o un lugar (hospital, universidad, mall).</span>
-            </CommandEmpty>
+            <CommandEmpty>Sin resultados para «{query.trim()}».</CommandEmpty>
           )}
         {favoriteItems.routes.length + favoriteItems.stops.length > 0 && (
           <CommandGroup heading="Favoritos" className={ROUTE_GROUP} data-palette-favorites>
@@ -282,17 +322,16 @@ export default function CommandPalette({
                   onSelectRoute(r.id);
                 }}
               >
-                <LineLabel
+                <RouteLabel
+                  route={r}
                   code={routePillCode(r)}
                   color={r.color}
-                  name={routeShortName(r)}
+                  {...routeRowText(r)}
                   livery={routeLiveryName(r)}
+                  wrap
                   className="contents"
                 />
-                <CommandShortcut className="flex shrink-0 items-center gap-1">
-                  <Pictogram kind={routeMode(r)} className="size-3.5" />
-                  <span className="max-sm:sr-only">{kindLabel(r)}</span>
-                </CommandShortcut>
+                <RouteKind route={r} />
               </CommandItem>
             ))}
             {favoriteItems.stops.map((s) => (
@@ -310,6 +349,46 @@ export default function CommandPalette({
             ))}
           </CommandGroup>
         )}
+        {recentItems.length > 0 && (
+          <CommandGroup heading="Recientes" className={ROUTE_GROUP} data-palette-recents>
+            {recentItems.map((item) =>
+              item.kind === 'route' ? (
+                <CommandItem
+                  key={`recent-${item.route.id}`}
+                  value={`recent-route-${item.route.id}`}
+                  className={ROUTE_ITEM}
+                  onSelect={() => {
+                    pick();
+                    onSelectRoute(item.route.id);
+                  }}
+                >
+                  <RouteLabel
+                    route={item.route}
+                    code={routePillCode(item.route)}
+                    color={item.route.color}
+                    {...routeRowText(item.route)}
+                    livery={routeLiveryName(item.route)}
+                    wrap
+                    className="contents"
+                  />
+                  <RouteKind route={item.route} />
+                </CommandItem>
+              ) : (
+                <CommandItem
+                  key={`recent-${item.stop.id}`}
+                  value={`recent-stop-${item.stop.id}`}
+                  onSelect={() => {
+                    pick();
+                    onSelectStop(item.stop.id);
+                  }}
+                  className="col-span-full items-start"
+                >
+                  <StopRowContent name={item.stop.name} code={stopCode(item.stop.id)} kind={stopKind(item.stop)} lines={stopLines(item.stop)} />
+                </CommandItem>
+              ),
+            )}
+          </CommandGroup>
+        )}
         {toolMatches.length > 0 && (
           <CommandGroup heading="Herramientas">
             {toolMatches.map((t) => (
@@ -325,7 +404,7 @@ export default function CommandPalette({
                 <t.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">{t.title}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">{t.detail}</span>
+                  <span className="text-balance text-nota text-muted-foreground">{t.detail}</span>
                 </span>
               </CommandItem>
             ))}
@@ -347,19 +426,16 @@ export default function CommandPalette({
                     else onSelectRoute(r.id);
                   }}
                 >
-                  <LineLabel
+                  <RouteLabel
+                    route={r}
                     code={hit ? directionCode(r, hit.directionId) : routePillCode(r)}
                     color={r.color}
-                    destination={hit ? (hit.destination ?? hit.headsign) : undefined}
-                    name={hit ? undefined : routeShortName(r)}
+                    {...(hit ? { destination: hit.destination ?? hit.headsign } : routeRowText(r))}
                     livery={routeLiveryName(r)}
+                    wrap
                     className={cn('contents', hit && 'font-medium')}
                   />
-                  <CommandShortcut className="flex shrink-0 items-center gap-1">
-                    <Pictogram kind={routeMode(r)} className="size-3.5" />
-                    {/* En el teléfono solo el pictograma: la insignia con el nombre ya ocupa un tercio de la fila. */}
-                    <span className="max-sm:sr-only">{kindLabel(r)}</span>
-                  </CommandShortcut>
+                  <RouteKind route={r} />
                 </CommandItem>
               );
             })}
@@ -380,7 +456,7 @@ export default function CommandPalette({
                 <p.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="line-clamp-2 font-medium">{p.name}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">{p.label}</span>
+                  <span className="truncate text-nota text-muted-foreground">{p.label}</span>
                 </span>
               </CommandItem>
             ))}
@@ -404,8 +480,8 @@ export default function CommandPalette({
               </CommandItem>
             ))}
             {moreStops > 0 && (
-              <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
-                {moreStops === 1 ? 'Hay 1 paradero más' : `Hay ${moreStops} paraderos más`}: escribe otra palabra para acotar.
+              <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
+                {moreStops === 1 ? '1 paradero más' : `${moreStops} paraderos más`}
               </p>
             )}
           </CommandGroup>
@@ -431,7 +507,7 @@ export default function CommandPalette({
           </CommandGroup>
         )}
       </CommandList>
-      <div className="hidden items-center justify-between border-t px-3 py-2 text-[11px] text-muted-foreground [@media(hover:hover)]:flex">
+      <div className="hidden items-center justify-between border-t px-3 py-2 text-nota text-muted-foreground [@media(hover:hover)]:flex">
         <div className="flex items-center gap-2">
           <KeyHint keys="↑↓" action="navegar" spoken="Flechas arriba y abajo para navegar" />
           <KeyHint keys="↵" action="abrir" spoken="Enter para abrir" />

@@ -1,14 +1,18 @@
-// Modo "GPS en vivo" de "Micros en el mapa". Con el modo prendido consulta el
-// GPS de las líneas dadas (useRouteVehicles: cada 30 s con la pestaña a la
-// vista) y las velocidades de la última hora por tramo (useBusSpeeds, cada
-// 5 min), envejece las posiciones con un reloj de 5 s, hace avanzar cada micro
-// desde su último reporte (gps-ahead.ts) y publica las micros en
-// gpsVehicleFeed, que el canvas del mapa dibuja sin pasar por React. Con el
-// modo apagado no consulta nada y publica [].
+// Micros con GPS del mapa y qué sentidos van estimados. Con las micros a la
+// vista consulta el GPS de las líneas dadas (useRouteVehicles: cada 30 s con
+// la pestaña a la vista) y las velocidades de la última hora por tramo
+// (useBusSpeeds, cada 5 min), envejece las posiciones con un reloj de 5 s,
+// hace avanzar cada micro desde su último reporte (gps-ahead.ts) y publica
+// las micros en gpsVehicleFeed. Con eso, la frecuencia medida (`a` y lo
+// normal a esta hora) y lo que dicen los detectores del recolector, decide
+// sentido por sentido si va con GPS, en pausa, sin GPS o fuera de servicio
+// (gps-coverage.ts) y lo publica para la simulación (map-vehicle-feed.ts),
+// que estima solo los sin GPS. Con las micros ocultas no consulta nada y
+// publica [].
 //
-// Devuelve el resumen para el control (MicrosControl). Ese objeto cambia solo
-// cuando cambia algo que se muestra, no con cada tic del reloj: quien lo usa
-// no se vuelve a dibujar cada 5 s.
+// Devuelve el resumen para la barra «Ahora en el mapa» (MicrosControl). Ese
+// objeto cambia solo cuando cambia algo que se muestra, no con cada tic del
+// reloj: quien lo usa no se vuelve a dibujar cada 5 s.
 //
 // Lo llama un solo componente (MicrosSlot): el store de useRouteVehicles y la
 // fuente del mapa son uno para la app.
@@ -17,11 +21,16 @@ import { useEffect, useMemo } from 'react';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useRouteVehicles } from '@/hooks/use-route-vehicles';
+import { currentAnomalies, useAnomalies } from '@/realtime/anomalies';
+import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
+import { directionKey, gpsCoverage } from '@/realtime/gps-coverage';
 import { gpsViewKey, summarizeGpsLines } from '@/realtime/gps-mode-summary';
 import { buildGpsMapVehicles, publishGpsVehicles, stopGpsOnMap, type StopGpsArrivals } from '@/realtime/gps-vehicle-feed';
 import { indexLiveServices, liveView } from '@/realtime/live-arrivals';
 import { gpsServicesFor, gpsStatusByRoute, sourceClock, type RouteGpsStatus } from '@/realtime/route-vehicles';
+import { publishGpsCoverage } from '@/realtime/map-vehicle-feed';
 import { useBusSpeeds } from '@/realtime/segment-speeds';
+import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
 import type { GpsModeOptions, GpsModeView, MapVehicle } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
@@ -34,7 +43,9 @@ const IDLE_VIEW: GpsModeView = {
   fetchedAt: null,
   lines: [],
   vehicles: 0,
+  estimated: 0,
   stale: 0,
+  sourceDown: false,
 };
 
 export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsModeOptions): GpsModeView {
@@ -82,6 +93,38 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
   }, [vehicles]);
   useEffect(() => () => publishGpsVehicles(NO_VEHICLES), []);
 
+  // Lo normal a esta hora: la medición del tipo de día de hoy y, mientras no
+  // la haya (un sábado sin días medidos), la de días hábiles.
+  const { dayType, hour } = serviceMoment(new Date(now));
+  const frequency = useMeasuredFrequency(enabled ? dayType : null);
+  const fallback = useMeasuredFrequency(enabled && dayType !== 0 ? 0 : null);
+  const anomalies = useAnomalies(enabled);
+  const coverage = useMemo(() => {
+    if (!enabled) return null;
+    const result = gpsCoverage({
+      routeByPair: selection.routeByPair,
+      codeOf: (routeId) => routesById.get(routeId)?.code,
+      state,
+      now: sourceNow,
+      frequency,
+      fallback: dayType === 0 ? null : fallback,
+      hour,
+      anomalies: currentAnomalies(anomalies, now),
+    });
+    // Un sentido con una micro con GPS dibujada (también una del paradero abierto) nunca se estima.
+    for (const vehicle of vehicles) {
+      if (vehicle.directionId == null) continue;
+      const key = directionKey(vehicle.routeId, vehicle.directionId);
+      if (result.byDirection.has(key)) result.byDirection.set(key, 'gps');
+    }
+    return result;
+  }, [enabled, selection.routeByPair, routesById, state, sourceNow, frequency, fallback, dayType, hour, anomalies, now, vehicles]);
+  useEffect(() => {
+    publishGpsCoverage(coverage);
+  }, [coverage]);
+  useEffect(() => () => publishGpsCoverage(null), []);
+  const simulation = useSimulationStatus();
+
   const view: GpsModeView = useMemo(() => {
     if (!enabled) return IDLE_VIEW;
     // Cada fila cuenta lo que el mapa dibuja de esa línea (sin repetir
@@ -103,14 +146,16 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
       failure: state.lastFailure,
       // En la hora del equipo, para que "hace 12 s" no dependa de su reloj corrido.
       fetchedAt: state.fetchedAt != null ? state.fetchedAt + (now - sourceNow) : null,
-      lines: summarizeGpsLines(selection, routesById, statusByRoute),
+      lines: summarizeGpsLines(selection, routesById, statusByRoute, coverage, simulation.byRoute),
       vehicles: vehicles.length,
+      estimated: simulation.count,
       stale,
+      sourceDown: coverage?.sourceDown ?? false,
     };
-  }, [enabled, selection, state, now, sourceNow, vehicles, loading, routesById]);
+  }, [enabled, selection, state, now, sourceNow, vehicles, loading, routesById, coverage, simulation]);
 
   // El resumen se rehace en cada tic, pero se entrega el mismo objeto mientras
-  // su clave (todo lo que se muestra de él) no cambie: así MicrosControl no se
+  // su clave (todo lo que se muestra de él) no cambie: así la barra no se
   // dibuja de nuevo cada 5 s.
   const key = gpsViewKey(view);
   return useMemo(() => view, [key]); // react-doctor-disable-line react-doctor/exhaustive-deps -- `key` resume `view`.

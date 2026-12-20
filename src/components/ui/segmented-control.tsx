@@ -1,4 +1,4 @@
-// Selector de opciones en fila (Horario / GPS en vivo, Mis líneas / Toda la red,
+// Selector de opciones en fila (Mis líneas / Toda la red,
 // filtros, sentido). Un riel gris con la opción elegida en --control-selected
 // (blanco en claro, un gris más claro que el riel en oscuro), con sombra y en
 // negrita: la elección se ve por forma y peso, no solo por color. La pestaña
@@ -96,7 +96,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'inline-flex items-center whitespace-nowrap rounded-md transition-[color,background-color,box-shadow] duration-150 motion-reduce:transition-none focus-ring',
               // 40 px de alto en el teléfono, como todo objetivo táctil.
-              size === 'md' ? 'min-h-10 text-[13px] md:min-h-7' : 'min-h-10 text-xs md:min-h-6',
+              size === 'md' ? 'min-h-10 text-cuerpo md:min-h-7' : 'min-h-10 text-detalle leading-4 md:min-h-6',
               smallIcons ? 'gap-1 px-1' : 'gap-1.5 px-2',
               showMeta ? 'justify-start py-1 text-left' : 'justify-center',
               fit === 'equal' ? 'min-w-0 flex-1' : checked ? 'min-w-0 flex-[1_1_auto]' : 'flex-none',
@@ -115,7 +115,7 @@ export function SegmentedControl<T extends string>({
             {showMeta ? (
               <span className="min-w-0">
                 <span className="block leading-tight">{option.label}</span>
-                <span id={metaId} className="block truncate text-[11px] font-normal leading-tight text-control-selected-muted">
+                <span id={metaId} className="block truncate text-nota font-normal leading-tight text-control-selected-muted">
                   {option.meta}
                 </span>
               </span>

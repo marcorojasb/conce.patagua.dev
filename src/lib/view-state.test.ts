@@ -40,7 +40,7 @@ function findRoute(ref: string): { id: string; directionId?: 0 | 1 } | null {
 function resolveCtx(routesReady = true): ResolveContext {
   return {
     findRoute,
-    stopExists: (id) => id === 'gtfs-stop-37477' || id === 'bt-l1-s1',
+    stopExists: (id) => id === 'gtfs-stop-37477' || id === 'osm-4455930417',
     terminalExists: (id) => id === 'osm-way-135488014',
     poiExists: (id) => id === 'osm-node-1',
     corridorExists: (id) => id === 'concepcion-florida',
@@ -80,7 +80,7 @@ describe('parseView y serializeView', () => {
       {
         lines: ['30QE', '10AN', 'L1'],
         onlyOperating: true,
-        micros: 'gps',
+        micros: 'off',
         scope: 'all',
         layers: {
           paraderos: true,
@@ -99,23 +99,37 @@ describe('parseView y serializeView', () => {
           traffic: true,
           speeds: true,
           rural: true,
+          ferias: true,
         },
         planner: { a: { lat: -36.82012, lng: -73.04441 }, b: { lat: -36.7, lng: -73.1 } },
       },
     );
     const search = serializeView(state, serializeCtx);
     expect(search).toBe(
-      '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=gps&red=1' +
+      '?route=30QE&dir=1&tab=recorrido&panel=planificador&lineas=30QE,10AN,L1&activos=1&micros=off&red=1' +
         // En el orden del panel Capas (map-layers.ts); Paraderos viene encendida y no se escribe.
-        '&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
+        '&terminales=1&corredores=1&rurales=1&futuros=1&velocidad=1&trafico=1&ferias=1&aire=1&cobertura=mal&recarga=1&ciclovias=1&salud=1&educacion=1&pois=1&verdes=1' +
         '&a=-36.82012,-73.04441&b=-36.70000,-73.10000',
     );
     expect(read(search).state).toEqual(state);
   });
 
+  it('el paradero va en el enlace con su código: «?stop=37477»; el id completo de los enlaces viejos sigue sirviendo', () => {
+    expect(serializeView(view({ selection: stop }), serializeCtx)).toBe('?stop=37477');
+    expect(read('?stop=37477').state.selection).toEqual(stop);
+    expect(read('?stop=gtfs-stop-37477').state.selection).toEqual(stop);
+    expect(read('?paradero=37477').state.selection).toEqual(stop);
+    expect(read('?focus=stop:37477').state.selection).toEqual(stop);
+    // Una estación del Biotrén no tiene otro código: va con su id.
+    const station: Selection = { kind: 'stop', id: 'osm-4455930417' };
+    expect(serializeView(view({ selection: station }), serializeCtx)).toBe('?stop=osm-4455930417');
+    expect(read('?stop=osm-4455930417').state.selection).toEqual(station);
+  });
+
   it('ida y vuelta de cada selección y de cada panel', () => {
     const selections: Selection[] = [
       { kind: 'stop', id: 'gtfs-stop-37477' },
+      { kind: 'stop', id: 'osm-4455930417' },
       { kind: 'terminal', id: 'osm-way-135488014' },
       { kind: 'poi', id: 'osm-node-1' },
       { kind: 'corridor', id: 'concepcion-florida' },
@@ -134,6 +148,11 @@ describe('parseView y serializeView', () => {
     expect(serializeView(coverageAll, serializeCtx)).toBe('?cobertura=1');
     expect(read('?cobertura=1').state).toEqual(coverageAll);
     expect(read('?micros=off').state.prefs.micros).toBe('off');
+    // Los enlaces de cuando había dos modos abren el mapa de siempre, y al reescribirse pierden el parámetro.
+    for (const old of ['?micros=gps', '?micros=horario', '?micros=schedule']) {
+      expect(read(old).state.prefs.micros).toBe('on');
+      expect(serializeView(read(old).state, serializeCtx)).toBe('');
+    }
   });
 
   it('Paraderos viene encendida: `paraderos=0` la apaga y sin parámetro queda encendida', () => {
@@ -349,7 +368,7 @@ describe('historyOpFor', () => {
   });
 
   it('las preferencias se ajustan en la misma entrada', () => {
-    expect(historyOpFor(routeOpen, { ...routeOpen, prefs: { ...routeOpen.prefs, micros: 'gps' } })).toBe('replace');
+    expect(historyOpFor(routeOpen, { ...routeOpen, prefs: { ...routeOpen.prefs, micros: 'off' } })).toBe('replace');
     expect(
       historyOpFor(routeOpen, {
         ...routeOpen,
@@ -366,16 +385,16 @@ describe('historyOpFor', () => {
 
 describe('mergeOnPop, landingEntries y selectionKey', () => {
   it('Atrás trae la navegación de la entrada pero mantiene las preferencias de ahora', () => {
-    const current = view({ selection: stop, depth: 2, backLabel: '30Q/E' }, { micros: 'gps', lines: ['L1'] });
-    const popped = view({ selection: { ...route30, tab: 'recorrido' }, depth: 1 }, { micros: 'schedule' });
+    const current = view({ selection: stop, depth: 2, backLabel: '30Q/E' }, { micros: 'off', lines: ['L1'] });
+    const popped = view({ selection: { ...route30, tab: 'recorrido' }, depth: 1 }, { micros: 'on' });
     expect(mergeOnPop(current, popped)).toEqual({ ...popped, prefs: current.prefs });
   });
 
   it('un enlace con algo abierto aterriza sobre una base solo con preferencias', () => {
-    const linked = view({ selection: route30, panel: 'planner', overlay: 'layers', depth: 3, backLabel: 'x' }, { micros: 'gps' });
+    const linked = view({ selection: route30, panel: 'planner', overlay: 'layers', depth: 3, backLabel: 'x' }, { micros: 'off' });
     const { base, push } = landingEntries(linked);
-    expect(base).toEqual(view({}, { micros: 'gps' }));
-    expect(push).toEqual(view({ selection: route30, panel: 'planner', depth: 1 }, { micros: 'gps' }));
+    expect(base).toEqual(view({}, { micros: 'off' }));
+    expect(push).toEqual(view({ selection: route30, panel: 'planner', depth: 1 }, { micros: 'off' }));
     expect(landingEntries(view({}, { lines: [] }))).toEqual({ base: view({}, { lines: [] }), push: null });
   });
 

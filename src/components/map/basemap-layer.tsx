@@ -11,9 +11,10 @@
 // tráfico. Mientras se ve, la atribución lleva el aviso de TomTom, que sus
 // términos piden no quitar.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TileLayer, useMap } from 'react-leaflet';
 import type { Basemap } from '@/components/map/basemap-gl';
+import { isSoftwareRenderer } from '@/lib/webgl-renderer';
 import type { Theme } from '@/types/transport';
 
 export const MAP_MAX_ZOOM = 19;
@@ -42,18 +43,44 @@ const ATTRIBUTION = {
 // El texto del aviso que da la Copyright API de TomTom ("© 1992 - <año> TomTom.").
 const TRAFFIC_ATTRIBUTION = `Tráfico &copy; 1992-${new Date().getFullYear()} <a href="https://www.tomtom.com/">TomTom</a>`;
 
-function supportsWebGL2(): boolean {
+/**
+ * Qué WebGL2 ofrece el navegador: ninguno, el de una tarjeta gráfica o uno
+ * dibujado por software. Por software el mapa base vectorial funciona, pero
+ * las capas de área no entran en él (ver useBasemap).
+ */
+function probeWebGL2(): 'none' | 'software' | 'hardware' {
   try {
-    return typeof WebGL2RenderingContext !== 'undefined' && document.createElement('canvas').getContext('webgl2') != null;
+    if (typeof WebGL2RenderingContext === 'undefined') return 'none';
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return 'none';
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer: unknown = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    return isSoftwareRenderer(String(renderer ?? '')) ? 'software' : 'hardware';
   } catch {
-    return false;
+    return 'none';
   }
 }
 
-export function BasemapLayer({ theme, traffic }: { theme: Theme; traffic: boolean }) {
+const BasemapContext = createContext<Basemap | null | undefined>(undefined);
+
+/**
+ * El mapa base vectorial, para una capa de área que se dibuja dentro de él
+ * (Distancia al paradero, Áreas verdes): `undefined` mientras carga y `null`
+ * si no hay dónde, porque quedó el de teselas o porque el WebGL del equipo es
+ * por software. Ahí cada relleno grande se vuelve a pintar con el procesador
+ * en cada cuadro (medido con bench:map: un arrastre con las dos capas pasa de 0,2 s a
+ * 14 s de página pegada) y la capa va en su imagen o su canvas, que no cuesta.
+ */
+export function useBasemap(): Basemap | null | undefined {
+  return use(BasemapContext);
+}
+
+export function BasemapLayer({ theme, traffic, children }: { theme: Theme; traffic: boolean; children?: ReactNode }) {
   const map = useMap();
-  const [kind, setKind] = useState<'vector' | 'raster'>(() => (supportsWebGL2() ? 'vector' : 'raster'));
+  const [webgl] = useState(probeWebGL2);
+  const [kind, setKind] = useState<'vector' | 'raster'>(webgl === 'none' ? 'raster' : 'vector');
   const basemapRef = useRef<Basemap | null>(null);
+  const [basemap, setBasemap] = useState<Basemap | undefined>(undefined);
   // Se leen al crear la capa (asíncrono); los cambios después van por setTheme y setTraffic.
   const themeRef = useRef(theme);
   const trafficRef = useRef(traffic);
@@ -73,8 +100,10 @@ export function BasemapLayer({ theme, traffic }: { theme: Theme; traffic: boolea
       .then(({ addBasemap }) => {
         if (cancelled) return;
         const basemap = addBasemap(map, themeRef.current, trafficRef.current);
-        if (basemap) basemapRef.current = basemap;
-        else setKind('raster');
+        if (basemap) {
+          basemapRef.current = basemap;
+          setBasemap(basemap);
+        } else setKind('raster');
       })
       .catch(() => {
         if (!cancelled) setKind('raster');
@@ -83,6 +112,7 @@ export function BasemapLayer({ theme, traffic }: { theme: Theme; traffic: boolea
       cancelled = true;
       basemapRef.current?.remove();
       basemapRef.current = null;
+      setBasemap(undefined);
     };
   }, [map, kind]);
 
@@ -122,17 +152,21 @@ export function BasemapLayer({ theme, traffic }: { theme: Theme; traffic: boolea
     };
   }, [map]);
 
-  if (kind === 'vector') return null;
   return (
-    <>
-      <TileLayer key={theme} url={ESRI_URL[theme]} maxNativeZoom={ESRI_MAX_NATIVE_ZOOM} maxZoom={MAP_MAX_ZOOM} />
-      <TileLayer
-        key={`labels-${theme}`}
-        url={ESRI_LABELS_URL[theme]}
-        maxNativeZoom={ESRI_MAX_NATIVE_ZOOM}
-        maxZoom={MAP_MAX_ZOOM}
-        zIndex={2}
-      />
-    </>
+    <BasemapContext value={kind === 'raster' || webgl === 'software' ? null : basemap}>
+      {children}
+      {kind === 'raster' && (
+        <>
+          <TileLayer key={theme} url={ESRI_URL[theme]} maxNativeZoom={ESRI_MAX_NATIVE_ZOOM} maxZoom={MAP_MAX_ZOOM} />
+          <TileLayer
+            key={`labels-${theme}`}
+            url={ESRI_LABELS_URL[theme]}
+            maxNativeZoom={ESRI_MAX_NATIVE_ZOOM}
+            maxZoom={MAP_MAX_ZOOM}
+            zIndex={2}
+          />
+        </>
+      )}
+    </BasemapContext>
   );
 }

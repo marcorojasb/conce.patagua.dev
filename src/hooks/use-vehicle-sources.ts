@@ -1,6 +1,6 @@
-// Micros en el mapa y llegadas en vivo. Una sola fuente de micros a la vez
-// (programa o GPS, nunca mezcladas) y un solo paradero consultado en vivo, así
-// el tope de consultas por minuto de la fuente alcanza.
+// Micros en el mapa y llegadas en vivo. Una sola fuente de micros (las con
+// GPS y, en los sentidos sin GPS, estimadas: map-vehicle-feed.ts) y un
+// paradero consultado en vivo a la vez.
 
 import { useCallback, useMemo, useState } from 'react';
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
@@ -10,8 +10,8 @@ import type { SimulationCounting } from '@/lib/micros-meta';
 import type { NearbyState } from '@/lib/nearby';
 import { buildApproach } from '@/lib/nearby-approach';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
-import { gpsVehicleFeed } from '@/realtime/gps-vehicle-feed';
-import { scheduleVehicleFeed } from '@/realtime/schedule-vehicle-feed';
+import { mapVehicleFeed, simulates } from '@/realtime/map-vehicle-feed';
+import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
 import { buildSimulationRoutes } from '@/realtime/simulated-vehicles';
 import { useSimulationControl } from '@/realtime/use-simulated-vehicles';
 import type { MapFocus, MicrosMode, Selection, SimulationScope } from '@/types/ui-contracts';
@@ -27,7 +27,9 @@ interface Options {
   /** Ficha a la vista (null mientras la del recorrido espera sus datos). */
   selection: Selection | null;
   panelOpen: boolean;
-  /** Paradero seguido (la isla sobre el mapa): va después de la ficha abierta. */
+  /** La subida de «Ir» mientras caminas a ella o esperas: va después de la ficha abierta. */
+  guideStopId: string | null;
+  /** Paradero seguido (la isla sobre el mapa): va después de «Ir». */
   followedStopId: string | null;
   routesVersion: number;
 }
@@ -40,6 +42,7 @@ export function useVehicleSources({
   nearbyOnMap,
   selection,
   panelOpen,
+  guideStopId,
   followedStopId,
   routesVersion,
 }: Options) {
@@ -49,11 +52,11 @@ export function useVehicleSources({
     void routesVersion;
     if (!nearbyStopsKey || micros === 'off') return null;
     // En "Toda la red" todos los recorridos están en el mapa: ninguna micro se esconde por no venir.
-    const onMap = micros === 'schedule' && scope === 'all' ? ROUTES.map((r) => r.id) : networkIds;
+    const onMap = scope === 'all' ? ROUTES.map((r) => r.id) : networkIds;
     return buildApproach(nearbyStopsKey.split(','), ROUTES, onMap);
   }, [nearbyStopsKey, micros, scope, networkIds, routesVersion]);
 
-  const vehicleFeed = micros === 'gps' ? gpsVehicleFeed : micros === 'schedule' ? scheduleVehicleFeed : null;
+  const vehicleFeed = micros === 'on' ? mapVehicleFeed : null;
   // La cifra es de lo que el mapa dibuja. "Mis líneas" cuenta las de la red y
   // del foco: las de los recorridos que pasan por "Cerca de ti" también se
   // simulan, pero el mapa dibuja solo las que vienen. Con un sentido elegido,
@@ -79,29 +82,45 @@ export function useVehicleSources({
   }, [simulationKey, routesVersion]);
   const [scheduleRetryKey, setScheduleRetryKey] = useState(0);
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
-  useSimulationControl({ enabled: micros === 'schedule', routes: simulationRoutes, counting, retryKey: scheduleRetryKey });
+  // Cada cuánto pasan según el GPS: las estimadas de los sentidos sin GPS salen a ese intervalo.
+  const frequency = useMeasuredFrequency(micros === 'on' ? serviceMoment(new Date()).dayType : null);
+  // Solo los sentidos sin GPS (simulates): con GPS, el mapa dibuja las del GPS.
+  useSimulationControl({
+    enabled: micros === 'on',
+    routes: simulationRoutes,
+    counting,
+    retryKey: scheduleRetryKey,
+    frequency,
+    filter: simulates,
+  });
 
-  // GPS: primero el foco, luego las líneas agregadas más recientemente (el
-  // tope de 16 sentidos deja fuera las más antiguas).
+  // GPS: los mismos recorridos que la simulación (en "Toda la red", todos),
+  // primero el foco, luego las agregadas más recientemente y después las que
+  // pasan por "Cerca de ti".
   const gpsRoutes = useMemo(() => {
     void routesVersion;
-    const ids = [...(focus?.routeIds ?? []), ...[...networkIds].reverse()];
+    const ids = [
+      ...(focus?.routeIds ?? []),
+      ...[...networkIds].reverse(),
+      ...(scope === 'all' ? ROUTES.map((r) => r.id) : (approach?.routeIds ?? [])),
+    ];
     return [...new Set(ids)].flatMap((id) => ROUTES_BY_ID.get(id) ?? []);
-  }, [focus, networkIds, routesVersion]);
+  }, [focus, networkIds, scope, approach, routesVersion]);
 
   // Llegadas en vivo de un solo paradero: el de la ficha a la vista; sin
-  // ficha, el seguido (la isla), y si no, el más cercano de "Cerca de ti"
-  // (sus llegadas van en la tarjeta y, en GPS, sus micros al mapa). Nunca de
-  // los que solo tocan líneas que la fuente no sigue (302/304).
+  // ficha, la subida de «Ir» (su isla), el seguido (la isla), y si no, el más
+  // cercano de "Cerca de ti" (sus llegadas van en la tarjeta y, en GPS, sus
+  // micros al mapa). Nunca de los que solo tocan líneas que la fuente no sigue (302/304).
   const openStop = selection?.kind === 'stop' && !panelOpen ? findStop(selection.id) : null;
+  const guideStop = guideStopId ? findStop(guideStopId) : null;
   const followedStop = followedStopId ? findStop(followedStopId) : null;
   const nearestStopId = nearbyOnMap?.stops[0]?.stop.id ?? null;
-  const liveSource = openStop ?? followedStop ?? (nearestStopId ? findStop(nearestStopId) : null);
+  const liveSource = openStop ?? guideStop ?? followedStop ?? (nearestStopId ? findStop(nearestStopId) : null);
   const liveStopTracked = useMemo(() => {
     if (!liveSource || routesVersion === 0) return false;
     return !onlyUntrackedLines(liveSource.routes.flatMap((id) => ROUTES_BY_ID.get(id) ?? []));
   }, [liveSource, routesVersion]);
-  const live = useLiveArrivals(liveSource && liveStopTracked ? liveStopCode(liveSource.id) : null);
+  const live = useLiveArrivals(liveSource && liveStopTracked && liveStopCode(liveSource.id) ? liveSource.id : null);
 
   return { approach, vehicleFeed, gpsRoutes, liveSource, live, onRetrySchedule };
 }

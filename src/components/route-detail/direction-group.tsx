@@ -1,6 +1,5 @@
 import { LineLabel } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
-import { ToDestination } from '@/components/to-destination';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { DirectionView } from '@/components/route-detail/schedule-data';
 import type { Route } from '@/types/transport';
@@ -18,6 +17,10 @@ export function DirectionGroup({
   directionId: DirectionId | null;
   onChange: (directionId: DirectionId | null) => void;
 }) {
+  // Con el mismo letrero en los dos sentidos («201» y «201») la insignia no
+  // distingue nada y ya está en la cabecera: cada sentido dice solo «a
+  // destino». Con letreros distintos («30Q» y «30E») va la insignia.
+  const sameCode = new Set(directions.map((d) => d.code)).size <= 1;
   // toggle (botones con aria-pressed), no radio: el smoke busca el sentido
   // elegido como botón presionado dentro del grupo "Sentido".
   return (
@@ -30,16 +33,23 @@ export function DirectionGroup({
         { value: 'both', label: 'Ambos' },
         ...directions.map((d) => ({
           value: String(d.directionId),
-          label: (
+          label: sameCode ? (
+            // En dos renglones si no cabe (320 px: «a Santa / Juana»), no «a Santa J…».
+            <span className="block max-w-full whitespace-normal text-balance leading-tight">
+              <span className="to-word">a</span> {d.destination}
+            </span>
+          ) : (
             <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
               <RouteBadge code={d.code} color={route.color} />
               {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
-              <ToDestination destination={d.destination} className="max-w-full text-[11px] leading-tight" />
+              <span className="max-w-full whitespace-normal text-balance text-nota leading-tight">
+                <span className="to-word">a</span> {d.destination}
+              </span>
             </span>
           ),
-          // Sin `name`: el nombre sale del texto visible («30E a Penco Chico»), que
-          // es como lo nombra quien maneja por voz (WCAG 2.5.3). El title lo
-          // repite entero para cuando el destino no cabe.
+          // Sin `name`: el nombre sale del texto visible («30E a Penco Chico» o
+          // «a Santa Juana»), que es como lo nombra quien maneja por voz (WCAG
+          // 2.5.3). El title lo repite entero para cuando el destino no cabe.
           title: `${d.code} a ${d.destination}`,
         })),
       ]}

@@ -12,6 +12,7 @@ import { formatKm, routeDirections } from '@/components/route-detail/schedule-da
 import { busPaymentPhase } from '@/lib/bus-payment';
 import { routeFare } from '@/lib/fares';
 import { routeCodeKey, routeLiveryName, routePillCode, routeShortName } from '@/lib/route-labels';
+import { routeOfVariant } from '@/lib/route-code-key';
 import { pillRouteColor } from '@/lib/route-colors';
 import type { Route } from '@/types/transport';
 
@@ -34,8 +35,8 @@ export function traceSource(route: Route): string {
 function fareSource(route: Route): string {
   if (route.type === 'biotren') return 'tarifa de EFE por zona';
   if (route.network === 'Interurbano Santa Juana') return 'tarifa licitada (DTPR ELC0007)';
-  if (route.network === 'Interurbano Tomé') return 'tarifa del reajuste del 23-02-2025';
-  return 'tarifa urbana del 23-02-2025';
+  if (route.network === 'Interurbano Tomé') return 'tarifa reajustada el 23 feb 2025';
+  return 'tarifa urbana del 23 feb 2025';
 }
 
 export function routeShareCard(route: Route, now: Date): LineShareCard {
@@ -116,7 +117,12 @@ export function routeLinkAliases(routes: readonly Route[]): Record<string, strin
   for (const route of routes) aliases[routeCodeKey(route.code)] ??= routeCodeKey(route.code);
   for (const route of routes) {
     aliases[route.id] = routeCodeKey(route.code);
-    for (const d of route.directions ?? []) if (d.variant) aliases[routeCodeKey(d.variant)] ??= routeCodeKey(route.code);
+  }
+  for (const route of routes) {
+    for (const d of route.directions ?? []) {
+      const key = d.variant ? routeCodeKey(d.variant) : '';
+      if (key && !(key in aliases)) aliases[key] = routeCodeKey(routeOfVariant(routes, key)!.route.code);
+    }
   }
   return aliases;
 }

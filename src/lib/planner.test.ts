@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { oppositeOnlySentence, planTrips, plannerPoolLabel } from '@/lib/planner';
+import { distanceMeters } from '@/lib/geo';
+import { oppositeOnlySentence, planTrips, plannerPoolLabel, ridesWord, walkLimitLabel } from '@/lib/planner';
+import { ESTIMATED_WALK, type StreetWalk } from '@/lib/street-walk';
 import type { LatLngTuple, Route, RouteDirection, Stop } from '@/types/transport';
 
 // Una calle de oeste a este a la latitud -36,82: 0,004° de longitud son ~356 m.
@@ -31,7 +33,6 @@ function route(id: string, fields: Partial<Route>): Route {
     operator: 'Test',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     ...fields,
@@ -84,7 +85,7 @@ describe('planTrips', () => {
       directions: [direction(0, 'Este', stopsAlong('U', LAT, [2])), direction(1, 'Oeste', stopsAlong('V', LAT, [2]))],
     });
     const plan = planTrips([LAT, lngAt(2) - 0.002], [LAT, lngAt(2) + 0.002], [sole]);
-    expect(plan).toEqual({ trips: [], oppositeOnly: [] });
+    expect(plan).toEqual({ trips: [], oppositeOnly: [], streets: false });
   });
 
   it('en el Biotrén el sentido sigue route.stops, hacia adelante o hacia atrás', () => {
@@ -107,8 +108,8 @@ describe('planTrips', () => {
     expect(reverse.km).toBeCloseTo(1.07, 1);
   });
 
-  it('ordena por lo que se camina y no ofrece subir a más de 400 m', () => {
-    // La misma ida, corrida 300 m al norte: sirve, pero se camina más.
+  it('ordena por lo que se camina y no ofrece subir a más de 500 m a pie', () => {
+    // La misma ida, corrida 300 m al norte (~390 m a pie con el factor típico): sirve, pero se camina más.
     const farther = route('mas-lejos', {
       directions: [direction(1, 'Oeste', stopsAlong('L', LAT - 0.001 + 0.0027, [5, 4, 3, 2, 1, 0]))],
     });
@@ -133,5 +134,49 @@ describe('oppositeOnlySentence', () => {
   it('concuerda en número', () => {
     expect(oppositeOnlySentence(1)).toBe('1 recorrido pasa cerca, pero en el otro sentido');
     expect(oppositeOnlySentence(2)).toBe('2 recorridos pasan cerca, pero en el otro sentido');
+  });
+});
+
+/** Calles de mentira: la línea recta, salvo `detour` (un factor por paradero). */
+function fakeWalk({ detour = {} as Record<string, number> } = {}): StreetWalk {
+  return {
+    streets: true,
+    toStop: (point, stop) => distanceMeters(point, [stop.lat, stop.lng]) * (detour[stop.id] ?? 1),
+    between: (a, b) => distanceMeters([a.lat, a.lng], [b.lat, b.lng]),
+  };
+}
+
+describe('caminando por calles', () => {
+  const eastbound = route('al-este', { directions: [direction(0, 'Este', outbound)] });
+
+  it('el paradero que en línea recta queda cerca pero por calles lejos no es el de subida', () => {
+    // Desde un punto entre I0 e I1: I0 queda más cerca en línea recta, pero hay que rodear.
+    const point: [number, number] = [LAT + 0.0005, lngAt(0) + 0.0015];
+    const plain = planTrips(point, [LAT, lngAt(5)], [eastbound], 500, fakeWalk());
+    expect(plain.trips[0].board.id).toBe('I0');
+    const around = planTrips(point, [LAT, lngAt(5)], [eastbound], 500, fakeWalk({ detour: { I0: 2.5 } }));
+    expect(around.trips[0].board.id).toBe('I1');
+    expect(around.streets).toBe(true);
+  });
+
+  it('sin datos de calles se dice: el plan queda con streets en false', () => {
+    expect(planTrips(east, west, [twoWay], 500, ESTIMATED_WALK).streets).toBe(false);
+    expect(planTrips(east, west, [twoWay], 500, fakeWalk()).streets).toBe(true);
+  });
+});
+
+describe('walkLimitLabel', () => {
+  it('en metros bajo 1 km y en km desde ahí', () => {
+    expect(walkLimitLabel(400)).toBe('400 m');
+    expect(walkLimitLabel(1000)).toBe('1 km');
+    expect(walkLimitLabel(1500)).toBe('1,5 km');
+  });
+});
+
+describe('ridesWord', () => {
+  it('con letras hasta cuatro y en cifras desde ahí', () => {
+    expect(ridesWord(1)).toBe('una');
+    expect(ridesWord(3)).toBe('tres');
+    expect(ridesWord(7)).toBe('7');
   });
 });

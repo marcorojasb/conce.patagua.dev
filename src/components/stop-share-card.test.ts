@@ -18,7 +18,7 @@ describe('stopShareCard', () => {
     const { stop, lines } = stopOf('gtfs-stop-42233');
     const card = stopShareCard(stop, lines, false);
     expect(card.code).toBe('42233');
-    expect(card.link).toBe('conce.patagua.dev/?stop=gtfs-stop-42233');
+    expect(card.link).toBe('conce.patagua.dev/?stop=42233');
     expect(card.source).toMatch(/^GTFS de Transapp del /);
     expect(card.lines.length).toBeGreaterThanOrEqual(lines.length);
     for (const l of card.lines) {

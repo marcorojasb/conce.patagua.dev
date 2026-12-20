@@ -1,5 +1,6 @@
-// Capturas deterministas del visor y del wiki: 16 estados, cada uno a 390 × 664
-// (teléfono táctil) y 1280 × 800, en claro y oscuro (64 PNG). El reloj queda
+// Capturas deterministas del visor y del wiki: 25 estados, cada uno a 320 × 568
+// (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
+// 1024) y 1280 × 800, en claro y oscuro (200 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -20,7 +21,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser, Page } from 'playwright';
+import { devices, type Browser, type Page } from 'playwright';
 import { gotoApp, launchBrowser, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
 
@@ -114,13 +115,18 @@ const STATES: State[] = [
   { id: '201-horarios', url: '/?route=201&tab=horarios', ready: surfaceReady(/kupos\.cl/) },
   { id: 'l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceReady(/EFE/) },
   {
-    id: 'paradero-horario',
+    // Una sola ficha: debajo de las llegadas en vivo, «Más tarde» y el programa por hora.
+    id: 'paradero-mas-tarde',
     url: '/?stop=gtfs-stop-37477',
-    ready: (page) => page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 }),
+    async ready(page) {
+      await page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 });
+      await page.locator('section[aria-label="Programa por hora"] ol li').first().waitFor({ timeout: 15_000 });
+      await page.locator(DATA.stopLines).first().scrollIntoViewIfNeeded();
+    },
   },
   {
     id: 'paradero-en-vivo',
-    url: '/?stop=gtfs-stop-37477&micros=gps',
+    url: '/?stop=gtfs-stop-37477',
     ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }),
   },
   {
@@ -142,18 +148,86 @@ const STATES: State[] = [
       await page.getByRole('dialog', { name: UI.layers }).waitFor();
     },
   },
-  { id: 'gps', url: '/?micros=gps&lineas=24MF,30QE,201', ready: (page) => page.locator(DATA.gpsStatus).first().waitFor({ timeout: 15_000 }).catch(() => page.locator(DATA.microsControl).first().waitFor()) },
+  { id: 'gps', url: '/?lineas=24MF,30QE,201', ready: (page) => page.locator(DATA.gpsStatus).first().waitFor({ timeout: 15_000 }).catch(() => page.locator(DATA.microsControl).first().waitFor()) },
   { id: 'planificador', url: '/?panel=planificador', ready: surfaceReady(/Planificador/) },
+  {
+    // Talcahuano a la UdeC: opciones con y sin cambios, barra de tiempo, etiquetas y los selectores.
+    id: 'planificador-viaje',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    ready: (page) => page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 }),
+  },
+  {
+    // La más rápida abierta: su paso a paso y el viaje dibujado en el mapa.
+    id: 'planificador-pase',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    async ready(page) {
+      await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
+      await page.locator('[data-planner-journey]').first().getByRole('button').first().click();
+      await page.locator(DATA.plannerStep).first().waitFor();
+    },
+  },
+  {
+    // «Llegar a las 09:00»: el día y la hora, y a qué hora salir con cada opción.
+    id: 'planificador-llegar',
+    url: '/?panel=planificador&a=-36.72400,-73.11700&b=-36.82970,-73.03670',
+    options: { travelTimes: 'fixtures' },
+    async ready(page) {
+      await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
+      await page.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Llegar a las' }).click();
+      await page.locator(DATA.plannerWhenTime).fill('09:00');
+      await page.locator('[data-planner-journey]').first().getByText(/sal a las/).waitFor();
+      await page.locator(DATA.plannerWhen).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // «Ahora» en vivo: la 30Q anunciada a 4 min en la primera opción, con sus minutos corregidos y su pase abierto.
+    id: 'planificador-en-vivo',
+    url: '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989',
+    options: { travelTimes: 'fixtures', live: 'withBuses', appError: 'fixtures' },
+    async ready(page) {
+      const row = page.locator('[data-planner-journey]').filter({ has: page.locator(DATA.plannerLive) }).first();
+      await row.waitFor({ timeout: 15_000 });
+      await row.locator('button').first().click();
+      await page.locator(DATA.plannerPassLive).first().waitFor();
+      await row.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // Escribir A: lugares, paraderos y esquinas a la vez («Colo Colo con…»).
+    id: 'planificador-buscar',
+    url: '/?panel=planificador',
+    async ready(page) {
+      await page.locator(DATA.plannerPointSearch('a')).first().click();
+      await page.locator(DATA.pointSearchInput).fill('colo colo');
+      await page.locator(DATA.pointHit('corner')).first().waitFor({ timeout: 15_000 });
+    },
+  },
   { id: 'tarjeta', url: '/?panel=tarjeta', ready: surfaceReady(/Tarjeta BusApp/) },
   { id: 'fondo', url: '/?panel=fondo', ready: surfaceReady(/Fondo de pantalla/) },
   { id: 'bus-rural', url: '/?lineas=&micros=off&rurales=1&rural=CTR0402', ready: surfaceReady(/Bus rural subsidiado/) },
   { id: 'wiki-indice', url: '/wiki', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-biotren', url: '/wiki/biotren', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-rurales', url: '/wiki/servicios-rurales-subsidiados', ready: (page) => page.locator('main h1').first().waitFor() },
+  {
+    // El índice en el último artículo: en el teléfono y la tableta, abierto en su panel; en el computador, el
+    // acoplado, con la última categoría abierta y el artículo a la vista.
+    id: 'wiki-indice-abierto',
+    url: '/wiki/contacto',
+    async ready(page) {
+      await page.locator('main h1').first().waitFor();
+      const button = page.getByRole('banner').getByRole('button', { name: UI.wikiIndex, exact: true });
+      if ((await button.getAttribute('aria-haspopup')) === 'dialog') await button.click();
+      await page.getByRole('navigation', { name: UI.wikiIndex }).locator('a[aria-current="page"]').waitFor();
+    },
+  },
 ];
 
 const VIEWPORTS: Array<[string, OpenOptions]> = [
+  ['320', { mobile: true, viewport: { width: 320, height: 568 } }],
   ['390', { mobile: true, viewport: { width: 390, height: 664 } }],
+  ['768', { device: devices['iPad Mini'] }],
   ['1280', { viewport: { width: 1280, height: 800 } }],
 ];
 const THEMES = ['claro', 'oscuro'] as const;

@@ -6,7 +6,7 @@ import {
   lastServiceDetail,
   nextServiceDetail,
   plannerNextLabel,
-  scheduledHoursSentence,
+  scheduledHoursRange,
   SERVICE_DAY_HOURS,
   serviceDayHour,
 } from './stop-service-labels';
@@ -48,6 +48,11 @@ describe('rótulos de las horas del paradero', () => {
     expect(nextServiceDetail(service({ windowEdge: 'last' }))).toBe('última pasada del día');
     expect(nextServiceDetail(service({ headwayMin: 10 }))).toBe('');
     expect(lastServiceDetail(service({ windowEdge: 'last' }))).toBe('');
+    // La primera y la última que midió el GPS: hora típica de varios días, con «aprox.» y la fuente.
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40, measured: true }))).toBe('primera pasada del día · con GPS');
+    expect(nextServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('última pasada del día · con GPS');
+    expect(lastServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('con GPS');
+    expect(isApproxPass(service({ windowEdge: 'last', measured: true }))).toBe(true);
   });
 });
 
@@ -59,6 +64,9 @@ describe('«Próxima» del pase del planificador', () => {
     );
     expect(plannerNextLabel(service({ scheduledMin: 1428, windowEdge: 'last' }), 'micro')).toBe(
       '23:48 · última pasada del día, según el programa',
+    );
+    expect(plannerNextLabel(service({ scheduledMin: 1290, windowEdge: 'last', measured: true }), 'micro')).toBe(
+      '21:30 · última pasada del día, con GPS',
     );
     expect(plannerNextLabel(service({ scheduledMin: 1440 + 348, minutesUntil: 408, windowEdge: 'first' }), 'micro')).toBe(
       'mañana 05:48 · primera pasada del día, según el programa',
@@ -91,6 +99,12 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
     );
   });
 
+  it('con alguna última medida por el GPS, no dice «programada»; la próxima medida va con «aprox.»', () => {
+    const first = service({ scheduledMin: 1440 + 395, minutesUntil: 455, windowEdge: 'first', measured: true });
+    expect(afterLastSentence(first, true)).toBe('Por aquí ya pasó la última de todas las líneas; la próxima pasa mañana aprox. a las 06:35.');
+    expect(afterLastSentence(null, true)).toBe('Por aquí ya pasó la última de todas las líneas.');
+  });
+
   it('sin hora si la próxima es una proyección dentro de una ventana, o si no hay', () => {
     expect(afterLastSentence(service({ headwayMin: 10 }))).toBe(`${PASSED}.`);
     expect(afterLastSentence(null)).toBe(`${PASSED}.`);
@@ -111,7 +125,6 @@ describe('frase cuando ya pasó la última de todas las líneas', () => {
       operator: 'EFE',
       headway: '',
       hours: '',
-      frequencyByDay: {},
       stops: L2_STOPS,
       path: [],
     };
@@ -171,17 +184,17 @@ describe('«Programa por hora»: a qué horas hay servicio, sin contar pasadas',
     // El programa trae pasadas a las 00 h y desde las 05 h.
     expect(monday[0]).toBeGreaterThan(0);
     expect(monday.slice(1, 5).every((n) => n === 0)).toBe(true);
-    expect(scheduledHoursSentence(monday)).toBe('Servicio programado entre las 05:00 y las 00:59');
-    expect(scheduledHoursSentence(day('gtfs-stop-20101', 0))).toBe('Servicio programado entre las 05:00 y las 01:59');
-    expect(scheduledHoursSentence(day('gtfs-stop-13025566', 0))).toBe('Servicio programado entre las 05:00 y las 23:59');
-    expect(scheduledHoursSentence(new Array(24).fill(0))).toBe('Sin servicio programado hoy');
+    expect(scheduledHoursRange(monday)).toBe('05:00–00:59');
+    expect(scheduledHoursRange(day('gtfs-stop-20101', 0))).toBe('05:00–01:59');
+    expect(scheduledHoursRange(day('gtfs-stop-13025566', 0))).toBe('05:00–23:59');
+    expect(scheduledHoursRange(new Array(24).fill(0))).toBeNull();
   });
 
-  it('ninguna frase de la sección lleva una cifra de pasadas', () => {
+  it('las horas de la sección son solo un rango, sin cifra de pasadas', () => {
     for (const [stopId, hourly] of Object.entries(STOP_FREQUENCY).slice(0, 200)) {
       for (let d = 0; d < 7; d++) {
         const slice = Array.from({ length: 24 }, (_, hour) => hourly[d * 24 + hour] ?? 0);
-        expect(scheduledHoursSentence(slice), stopId).not.toMatch(/\d+ (pasadas?|micros)/);
+        expect(scheduledHoursRange(slice) ?? '', stopId).toMatch(/^(\d\d:00–\d\d:59)?$/);
       }
     }
     expect(hourPresenceLabel(8, true, true)).toBe('08 h, ahora: hay servicio');

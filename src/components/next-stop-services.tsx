@@ -1,24 +1,40 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
+import { routeSymbolsNode, useRouteSymbols, useRouteSymbolsOf } from '@/components/route-access-mark';
 import { useStopDetouredDirections } from '@/components/service-notice';
-import { List } from '@/components/ui/list';
+import { LINE_COLUMNS, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusChip } from '@/components/ui/status-chip';
+import { useResolvedAnomalies } from '@/hooks/use-anomalies';
+import { noPassByDirection, noPassFor, noPassGapLabel, type LineAnomaly } from '@/lib/anomalies';
 import {
   formatServiceClock,
   getLastStopServices,
   getNextStopServices,
   type LastStopServices,
+  type MeasuredEdges,
   type NextStopService,
 } from '@/lib/stop-services';
+import { directionKey } from '@/lib/measured-frequency';
+import { measuredStopEdges } from '@/lib/measured-edges';
+import { gtfsStopPlace } from '@/lib/stop-index';
 import { chileClock } from '@/lib/chile-time';
-import { routeLiveryName, routeShortName } from '@/lib/route-labels';
-import { SOON_MINUTES, stopScheduleList, type StopLineEntry } from '@/lib/stop-schedule-list';
+import { routeLiveryName, routeRowText } from '@/lib/route-labels';
+import {
+  lastsNotBeforeLive,
+  SOON_MINUTES,
+  stopScheduleList,
+  type LiveDirections,
+  type StopDetourKind,
+  type StopLineEntry,
+} from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
 import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
+import { measuredHeadwayAt, serviceMoment, useMeasuredFrequency, type MeasuredHeadway } from '@/realtime/frequency';
 import type { Route } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
@@ -36,7 +52,16 @@ interface Props {
   now: number;
   /** Abre la ficha de la línea en ese sentido. */
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
+  /**
+   * Sentidos («routeId#directionId») que ya van arriba, en las llegadas en
+   * vivo (useLiveDirections): no se repiten, la sección pasa a «Más tarde» y
+   * una «última de hoy» que una de ellas desmiente no se dice.
+   */
+  live?: LiveDirections;
 }
+
+/** Una lista (o grupo) que toma las columnas de la sección en vez de las suyas. */
+const SHARED_COLUMNS = 'col-span-full grid grid-cols-subgrid';
 
 /** "ahora", "en 12 min", "en 1 h 05 min". */
 function formatWait(minutesUntil: number): string {
@@ -47,34 +72,67 @@ function formatWait(minutesUntil: number): string {
 }
 
 /**
- * Próximas pasadas y últimas de hoy según el horario; las llegadas en vivo
- * van en su propia pestaña. Una sola lista con todas las líneas del paradero
+ * Debajo de las llegadas en vivo, las líneas del paradero que no vienen en
+ * ellas: «Más tarde», con cada cuánto pasan según el GPS, la próxima salida
+ * de las que tienen hora fija (201, interurbanos, Biotrén) y la primera y la
+ * última que el GPS vio por aquí; el programa queda solo donde no hay
+ * medición. Sin nada en vivo (la fuente no responde, no sigue esas líneas o
+ * no trae micros), «Próximas pasadas» con todas. Una sola lista
  * (stop-schedule-list.ts): arriba lo de los próximos 30 min, después las que
- * hoy no pasan por un desvío y, plegado, el resto. Cada fila abre su línea.
+ * no pasan por aquí (un desvío de hoy o sus micros van por otra calle) y,
+ * plegado, el resto. Cada fila abre su línea. Al final, «Últimas de hoy».
  */
-export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRoute }: Props) {
+export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRoute, live }: Props) {
   const ready = !windows.loading && !windows.error;
   const stopWindows = windows.windows;
+  // Cada cuánto pasan según el GPS a esta hora y la primera y la última que vio por aquí; el programa queda solo donde no hay medición.
+  const moment = serviceMoment(new Date(now));
+  const frequency = useMeasuredFrequency(routes.some((route) => route.id.startsWith('gtfs-route-')) ? moment.dayType : null);
+  const measuredEdges = useMemo<MeasuredEdges | null>(() => {
+    if (!frequency) return null;
+    const codes = new Map(routes.map((route) => [route.id, route.code] as const));
+    return {
+      dayType: frequency.dayType,
+      at: (routeId, directionId) => {
+        const code = codes.get(routeId);
+        return code ? measuredStopEdges(frequency, directionKey(code, directionId), stopId, gtfsStopPlace) : null;
+      },
+    };
+  }, [frequency, routes, stopId]);
   const state = useMemo(() => {
     if (!ready) return null;
-    const input = { stopId, routes, windows: stopWindows, now: new Date(now) };
+    const input = { stopId, routes, windows: stopWindows, measuredEdges, now: new Date(now) };
     // Todas las líneas, no solo las 8 más próximas: la lista tiene una fila por línea y sentido.
     return { snapshot: getNextStopServices({ ...input, limit: Infinity }), lasts: getLastStopServices(input) };
-  }, [ready, stopId, routes, stopWindows, now]);
+  }, [ready, stopId, routes, stopWindows, measuredEdges, now]);
   const detouredDirections = useStopDetouredDirections(stopId, routes, now);
+  // Las líneas del paradero que los detectores dicen que no pasan: su fila lo dice en lugar de la espera de siempre.
+  const anomalies = useResolvedAnomalies();
+  const noPass = useMemo(() => noPassByDirection(noPassFor(anomalies.lines, { kind: 'stop', stopId }, routes)), [anomalies, stopId, routes]);
 
   const services = state?.snapshot.services ?? [];
   const routeById = new Map(routes.map((route) => [route.id, route] as const));
-  const list = state ? stopScheduleList(stopId, routes, services, detouredDirections) : null;
+  const list = state ? stopScheduleList(stopId, routes, services, detouredDirections, live) : null;
+  // Con micros en vivo arriba, esto es lo que viene después de ellas.
+  const later = live != null && live.size > 0;
+  const title = later ? 'Más tarde' : 'Próximas pasadas';
   const [laterOpen, setLaterOpen] = useState<boolean | null>(null);
-  // Si nada pasa pronto, lo de más tarde se ve sin tocar: si no, la sección quedaría vacía.
-  const showLater = laterOpen ?? (list ? list.soon.length === 0 && list.detoured.length === 0 : false);
+  // Si nada pasa pronto, lo de más tarde se ve sin tocar: si no, la sección quedaría vacía. Si ahí solo
+  // quedan líneas que ya van en vivo arriba, plegado: abiertas no dirían nada nuevo.
+  const showLater =
+    laterOpen ?? (list ? list.soon.length === 0 && list.detoured.length === 0 && list.later.some((entry) => !entry.live) : false);
   const mixedDetour = list ? new Set(list.detoured.map((entry) => entry.detour)).size > 1 : false;
+  const measuredOf = (entry: StopLineEntry): MeasuredHeadway | null => {
+    const route = routeById.get(entry.routeId);
+    return route && entry.directionId != null ? measuredHeadwayAt(frequency, route.code, entry.directionId, moment.hour) : null;
+  };
   const row = (entry: StopLineEntry) => (
     <ScheduleLineRow
       key={entry.key}
       entry={entry}
       route={routeById.get(entry.routeId)}
+      measured={measuredOf(entry)}
+      noPass={noPass.get(entry.key)}
       mixedDetour={mixedDetour}
       onSelectRoute={onSelectRoute}
     />
@@ -92,32 +150,34 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
   } else if (windows.error) {
     content = <Notice tone="danger">No se pudo cargar el horario: {windows.error}</Notice>;
   } else if (list) {
+    // Las listas de la sección (lo próximo, las que no pasan y lo plegado) comparten columnas (subgrid): las
+    // insignias miden lo que la más ancha de todas y el destino empieza a la misma altura en todas las filas.
     content = (
-      <>
-        {services.length === 0 && (
-          <Notice className="mb-2">
-            Sin próximas pasadas en el horario publicado para estos recorridos. Si una línea no
-            publica horario, el visor no inventa una hora.
-          </Notice>
+      <div className={LINE_COLUMNS}>
+        {services.length === 0 && !later && (
+          <Notice className="col-span-full mb-2">Sin próximas pasadas en el horario.</Notice>
         )}
-        {/* Con desviadas arriba no se dice «nada»: el horario sí trae pasadas, pero esas líneas hoy no paran aquí. */}
-        {services.length > 0 && list.soon.length === 0 && list.detoured.length === 0 && (
-          <p className="mb-1 text-[12px] leading-snug text-muted-foreground">
-            Nada en los próximos {SOON_MINUTES} min según el horario.
+        {/* Con desviadas arriba no se dice «nada»: el horario sí trae pasadas, pero esas líneas hoy no paran aquí.
+            Bajo las llegadas en vivo, «Más tarde» ya lo dice. */}
+        {services.length > 0 && !later && list.soon.length === 0 && list.detoured.length === 0 && (
+          <p className="col-span-full mb-1 text-detalle leading-snug text-muted-foreground">
+            Sin pasadas en los próximos {SOON_MINUTES} min.
           </p>
         )}
         {list.soon.length > 0 && (
-          <List lines className="-mt-1">
+          <List lines className={cn(SHARED_COLUMNS, '-mt-1')}>
             {list.soon.map(row)}
           </List>
         )}
         {list.detoured.length > 0 && (
-          <div data-detoured-lines>
-            <p className={cn('flex items-start gap-1.5 text-[12px] leading-snug text-muted-foreground', list.soon.length > 0 && 'mt-2')}>
+          <div data-detoured-lines className={SHARED_COLUMNS}>
+            <p className={cn('col-span-full flex items-start gap-1.5 text-detalle leading-snug text-muted-foreground', list.soon.length > 0 && 'mt-2')}>
               <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-stale" />
               {detouredHeading(list.detoured)}
             </p>
-            <List lines>{list.detoured.map(row)}</List>
+            <List lines className={SHARED_COLUMNS}>
+              {list.detoured.map(row)}
+            </List>
           </div>
         )}
         {list.later.length > 0 && (
@@ -126,33 +186,54 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
               type="button"
               onClick={() => setLaterOpen(!showLater)}
               aria-expanded={showLater}
-              className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+              className="col-span-full mt-1 inline-flex min-h-10 items-center gap-1 justify-self-start rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
               data-later-lines
             >
               <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', showLater && 'rotate-90')} />
-              {laterLabel(list.later)}
+              {laterLabel(list.later, later)}
             </button>
-            {showLater && <List lines>{list.later.map(row)}</List>}
+            {showLater && (
+              <List lines className={SHARED_COLUMNS}>
+                {list.later.map(row)}
+              </List>
+            )}
           </>
         )}
-      </>
+      </div>
     );
   }
 
   const clock = state ? formatServiceClock(chileClock(state.snapshot.generatedAt).minutes) : null;
-  const lasts = state?.lasts;
+  const lasts = useMemo(() => {
+    if (!state) return null;
+    if (!later || !live) return state.lasts;
+    const pending = lastsNotBeforeLive(stopId, routes, state.lasts.pending, live, now);
+    // «Ya pasó la última de todas» no se dice con micros en camino arriba.
+    return { ...state.lasts, pending, show: state.lasts.show && pending.length > 0 };
+  }, [state, later, live, stopId, routes, now]);
+  const empty = later && list != null && list.soon.length + list.detoured.length + list.later.length === 0;
+  const program = list != null && [...list.soon, ...list.later].some((entry) => programHeadway(entry, measuredOf(entry), noPass.get(entry.key)));
 
   return (
     <>
-      <section aria-label="Próximas pasadas según el horario">
-        <SectionLabel
-          aside={clock ? <span title="Hora de Chile">{clock}</span> : undefined}
-        >
-          Próximas pasadas · horario
-        </SectionLabel>
+      {!empty && (
+        <section aria-label={title} data-stop-schedule={later ? 'later' : 'next'}>
+          <SectionLabel
+            aside={
+              program || clock ? (
+                <span className="inline-flex items-center gap-2" data-program-headway={program || undefined}>
+                  {program && <StatusChip tone="dashed">frecuencia programada</StatusChip>}
+                  {clock && <span title="Hora de Chile">{clock}</span>}
+                </span>
+              ) : undefined
+            }
+          >
+            {title}
+          </SectionLabel>
 
-        {content}
-      </section>
+          {content}
+        </section>
+      )}
       {lasts?.show && (lasts.pending.length > 0 || lasts.passed > 0) && (
         <LastServicesSection lasts={lasts} next={services[0] ?? null} routeById={routeById} />
       )}
@@ -162,57 +243,102 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
 
 /**
  * Encabezado de las desviadas, dicho una vez para todas: «28 líneas desviadas
- * hoy: no pasan por aquí (aviso de desvío)». Si hay de las dos fuentes, cada
- * fila dice la suya.
+ * hoy por un aviso de desvío: no pasan por aquí», o «pasan menos por aquí» si
+ * el GPS ve que de sus últimas micros algunas siguen pasando. Si hay de más
+ * de un motivo, cada fila dice el suyo. Ir por otra calle no es de hoy: viene
+ * de días.
  */
-function detouredHeading(detoured: readonly StopLineEntry[]): string {
+export function detouredHeading(detoured: readonly Pick<StopLineEntry, 'detour'>[]): string {
   const n = detoured.length;
-  const lines = n === 1 ? '1 línea desviada hoy: no pasa' : `${n} líneas desviadas hoy: no pasan`;
   const kinds = new Set(detoured.map((entry) => entry.detour));
-  if (kinds.size > 1) return `${lines} por aquí.`;
-  return kinds.has('gps') ? `${lines} por aquí (lo ve el GPS).` : `${lines} por aquí (aviso de desvío).`;
+  const fewer = kinds.has('fewer');
+  if (kinds.has('bypass')) {
+    if (kinds.size > 1) return `${n} líneas no pasan${fewer ? ' o pasan menos' : ''} por aquí.`;
+    return n === 1 ? '1 línea no pasa por aquí: va por otra calle.' : `${n} líneas no pasan por aquí: van por otra calle.`;
+  }
+  const lines = n === 1 ? '1 línea desviada hoy' : `${n} líneas desviadas hoy`;
+  if (kinds.size === 1 && fewer) return `${lines} según el GPS: ${n === 1 ? 'pasa' : 'pasan'} menos por aquí.`;
+  const here = n === 1 ? 'no pasa por aquí.' : `no pasan${fewer ? ' o pasan menos' : ''} por aquí.`;
+  if (kinds.size > 1) return `${lines}: ${here}`;
+  return `${lines} ${kinds.has('gps') ? 'según el GPS' : 'por un aviso de desvío'}: ${here}`;
 }
 
-/** «Más tarde: 12 líneas», o «Más tarde y sin horario: 14 líneas» si alguna no tiene pasada. */
-function laterLabel(later: readonly StopLineEntry[]): string {
+/** Lo que dice una fila que no pasa si en el grupo hay de más de un motivo. */
+const DETOUR_DETAIL: Record<StopDetourKind, string> = {
+  notice: 'Por un aviso de desvío',
+  gps: 'Lo ve el GPS',
+  fewer: 'Lo ve el GPS',
+  bypass: 'Va por otra calle',
+};
+
+/** Lo que dice la fila en lugar de la hora. Ir por otra calle no es de hoy: viene de días. */
+const DETOUR_TIME: Record<StopDetourKind, string> = {
+  notice: 'no pasa hoy',
+  gps: 'no pasa hoy',
+  fewer: 'pasa menos hoy',
+  bypass: 'no pasa',
+};
+
+/**
+ * «Más tarde: 12 líneas», o «Más tarde y sin horario: 14 líneas» si alguna no
+ * tiene pasada. Dentro de «Más tarde» (bajo las llegadas en vivo), «12 líneas
+ * más».
+ */
+function laterLabel(later: readonly StopLineEntry[], underLive: boolean): string {
   const n = later.length;
   const lines = n === 1 ? '1 línea' : `${n} líneas`;
-  return later.some((entry) => !entry.service && !entry.ends) ? `Más tarde y sin horario: ${lines}` : `Más tarde: ${lines}`;
+  if (underLive) return `${lines} más`;
+  return later.some((entry) => !entry.service && !entry.ends && !entry.live) ? `Más tarde y sin horario: ${lines}` : `Más tarde: ${lines}`;
 }
 
-/** Una fila de la lista: con su hora, «desviada hoy», «sin horario» o «termina aquí». Abre la línea en ese sentido. */
+/**
+ * Una fila de la lista: con su hora, «desviada hoy», «sin horario» o «termina
+ * aquí». Abre la línea en ese sentido. Una línea que los detectores dicen que
+ * no pasa (y que no viene en las llegadas en vivo) dice cuánto lleva sin pasar
+ * en lugar de la espera media: con 38 min sin pasar, «espera ~8 min» ya no vale.
+ */
 function ScheduleLineRow({
   entry,
   route,
+  measured,
+  noPass,
   mixedDetour,
   onSelectRoute,
 }: {
   entry: StopLineEntry;
   route: Route | undefined;
-  /** Hay desviadas por aviso y por GPS: cada fila dice la suya. */
+  /** Cada cuánto pasa ese sentido a esta hora según el GPS; null sin medición. */
+  measured: MeasuredHeadway | null;
+  /** Lo que dicen los detectores si ese sentido no pasa (`entry.key` es su sentido). */
+  noPass?: LineAnomaly;
+  /** Hay de más de un motivo (aviso, desvío del GPS, otra calle): cada fila dice el suyo. */
   mixedDetour: boolean;
   onSelectRoute: (routeId: string, directionId?: DirectionId) => void;
 }) {
   const { service } = entry;
+  // Del recorrido, no de una micro: tras el destino, no junto a la hora.
+  const symbols = useRouteSymbols(route);
   const identity = {
     code: entry.variant ?? route?.code ?? entry.routeId,
     color: route?.color ?? '#71717a',
-    destination: entry.ends ? undefined : entry.destination,
-    name: entry.destination == null && route ? routeShortName(route) : undefined,
+    routeMarks: routeSymbolsNode(symbols),
+    // Sin el destino de la pasada, el de la línea: «a X» si va en un solo sentido, sus puntas si no.
+    destination: entry.ends ? undefined : (entry.destination ?? (route ? routeRowText(route).destination : undefined)),
+    name: entry.destination == null && route ? routeRowText(route).name : undefined,
     ends: entry.ends,
     livery: route ? routeLiveryName(route) : undefined,
     onClick: () => onSelectRoute(entry.routeId, entry.directionId),
   };
   if (entry.detour) {
-    // El porqué va una vez en el encabezado del grupo; la fila, solo si hay de las dos fuentes.
+    // El porqué va una vez en el encabezado del grupo; la fila, solo si hay de más de un motivo.
     return (
       <LineRow
         {...identity}
-        detail={mixedDetour ? (entry.detour === 'notice' ? 'Por un aviso de desvío' : 'Lo ve el GPS') : undefined}
+        detail={mixedDetour ? DETOUR_DETAIL[entry.detour] : undefined}
         time={
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-detalle text-muted-foreground">
             <AlertTriangle aria-hidden className="size-3.5 text-stale" />
-            no pasa hoy
+            {DETOUR_TIME[entry.detour]}
           </span>
         }
         data-detoured={entry.detour}
@@ -220,28 +346,71 @@ function ScheduleLineRow({
     );
   }
   if (entry.ends) return <LineRow {...identity} />;
+  // Ya en las llegadas en vivo: su hora es la del GPS, arriba. La fila queda para abrir la línea.
+  if (entry.live) {
+    return <LineRow {...identity} time={<span className="whitespace-nowrap text-detalle text-muted-foreground">en vivo</span>} data-live-line />;
+  }
+  const stalled = noPass ? (
+    <StatusChip tone="stale" icon={<AlertTriangle />}>
+      {noPassGapLabel(noPass)}
+    </StatusChip>
+  ) : undefined;
   if (!service) {
-    return <LineRow {...identity} time={<span className="whitespace-nowrap text-[12px] text-muted-foreground">sin horario</span>} />;
+    return (
+      <LineRow
+        {...identity}
+        detail={stalled}
+        time={<span className="whitespace-nowrap text-detalle text-muted-foreground">sin horario</span>}
+        data-stalled={noPass ? noPass.minutes : undefined}
+      />
+    );
   }
   // Dentro de una ventana la hora exacta sería una proyección
   // (primera + k × intervalo): se muestra el intervalo, no una hora inventada.
-  const projected = service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
+  // El del GPS si lo midió a esta hora, con la espera media; si no, el del
+  // programa, rotulado «programada».
+  // «programada» va una vez, en la cabecera de la sección (programHeadway), no en cada fila.
+  const projected = isProjected(service);
+  const headway = projected ? (measured?.headwayMin ?? service.headwayMin) : null;
+  const detail = !projected
+    ? nextServiceDetail(service)
+    : measured
+      ? measured.waitMin != null
+        ? `con GPS · espera ~${measured.waitMin} min`
+        : 'con GPS'
+      : '';
   return (
     <LineRow
       {...identity}
-      detail={nextServiceDetail(service) || undefined}
+      detail={stalled ?? (detail || undefined)}
       // Dentro de una ventana, cada cuánto pasa y no cuánto falta: «cada ~5 min» no se lee como una espera.
-      time={projected ? <span className="text-sm font-semibold tabular-nums">cada ~{service.headwayMin} min</span> : <PassClock service={service} />}
+      time={headway != null ? <span className="text-destacado leading-5 font-semibold tabular-nums">cada ~{headway} min</span> : <PassClock service={service} />}
       timeNote={projected ? undefined : passWait(service)}
+      data-measured-headway={projected ? (measured ? 'gps' : 'program') : undefined}
+      data-measured-edge={service.windowEdge ? (service.measured ? 'gps' : 'program') : undefined}
+      data-stalled={noPass ? noPass.minutes : undefined}
     />
   );
+}
+
+/** Dentro de una ventana del horario: la fila dice cada cuánto pasa, no una hora. */
+function isProjected(service: NextStopService): boolean {
+  return service.source === 'gtfs-window' && !service.windowEdge && service.headwayMin != null;
+}
+
+/**
+ * Una fila que dirá cada cuánto pasa según el programa (sin medición del GPS a
+ * esta hora): la sección lo dice una vez en su cabecera, «frecuencia programada».
+ */
+function programHeadway(entry: StopLineEntry, measured: MeasuredHeadway | null, noPass: LineAnomaly | undefined): boolean {
+  return entry.service != null && !entry.detour && !entry.ends && !entry.live && !noPass && measured == null && isProjected(entry.service);
 }
 
 /** La hora de la fila; la que calcula el visor, con «aprox.» en gris delante. */
 function PassClock({ service }: { service: NextStopService }) {
   return (
-    <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-      {isApproxPass(service) && <span className="text-[12px] font-normal text-muted-foreground">aprox. </span>}
+    <span className="whitespace-nowrap text-destacado leading-5 font-semibold tabular-nums">
+      {isApproxPass(service) && <span className="text-detalle font-normal text-muted-foreground">aprox. </span>}
       {formatServiceClock(service.scheduledMin)}
     </span>
   );
@@ -257,8 +426,8 @@ function passWait(service: NextStopService): string {
 const LAST_ROWS = 8;
 
 // Una fila por recorrido y sentido con su última pasada de hoy, sin acción y
-// aparte de las llegadas en vivo: horas del programa, de la lista del operador
-// o del itinerario EFE, cada una con su fuente.
+// aparte de las llegadas en vivo: horas del programa, de la lista del operador,
+// del itinerario EFE o la que midió el GPS, cada una con su fuente.
 function LastServicesSection({
   lasts,
   next,
@@ -269,18 +438,20 @@ function LastServicesSection({
   routeById: ReadonlyMap<string, Route>;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const symbolsOf = useRouteSymbolsOf();
   const rows = showAll ? lasts.pending : lasts.pending.slice(0, LAST_ROWS);
   return (
     <section aria-label="Últimas de hoy">
       <SectionLabel>Últimas de hoy</SectionLabel>
       {lasts.pending.length === 0 ? (
-        <p className="text-[12px] leading-snug tabular-nums text-muted-foreground">
-          {afterLastSentence(next)}
+        <p className="text-detalle leading-snug tabular-nums text-muted-foreground">
+          {afterLastSentence(next, lasts.measured)}
         </p>
       ) : (
         <List lines className="-mt-1">
           {rows.map((service) => {
             const route = routeById.get(service.routeId);
+            const symbols = symbolsOf(route);
             return (
               <LineRow
                 key={`${service.routeId}-${service.destination}-${service.scheduledMin}`}
@@ -288,9 +459,12 @@ function LastServicesSection({
                 color={route?.color ?? '#71717a'}
                 destination={service.destination}
                 livery={route ? routeLiveryName(route) : undefined}
+                // Del recorrido, como en «Más tarde»: al lado de la insignia.
+                routeMarks={routeSymbolsNode(symbols)}
                 detail={lastServiceDetail(service) || undefined}
                 time={<PassClock service={service} />}
                 timeNote={formatWait(service.minutesUntil)}
+                data-measured-edge={service.source === 'gtfs-window' ? (service.measured ? 'gps' : 'program') : undefined}
               />
             );
           })}
@@ -301,7 +475,7 @@ function LastServicesSection({
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="inline-flex min-h-10 items-center rounded-sm text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+          className="inline-flex min-h-10 items-center rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
         >
           {showAll ? 'Mostrar menos' : `Mostrar las ${lasts.pending.length}`}
         </button>

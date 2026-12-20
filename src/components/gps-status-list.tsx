@@ -1,15 +1,15 @@
-// Detalle del modo "GPS en vivo": una fila por línea del mapa con lo que se
-// sabe de su GPS. Las líneas sin GPS se nombran, nunca se rellenan con
-// estimadas: "sin GPS ahora" (la fuente responde sin micros), "la fuente no
-// la sigue" (Biotrén, 302/304), "no se pudo consultar" y, pasado el tope de
-// 16 sentidos por consulta, cuáles quedaron fuera.
+// Detalle por línea de la barra «Ahora en el mapa»: una fila por línea con
+// lo que el mapa dibuja de ella. «4 con GPS»; «sin GPS ahora · 3 estimadas»
+// (el GPS de verdad no está en algún sentido); «sin GPS ahora» (entre viajes,
+// nada se inventa); «sin micros a esta hora»; «sin GPS · 2 estimadas» (la
+// fuente no la sigue: Biotrén, 302/304) y «no se pudo consultar». Se
+// consultan todas las líneas del mapa, sin tope.
 
 import { RouteBadge } from '@/components/route-badge';
 import { StatusChip, type StatusChipTone } from '@/components/ui/status-chip';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { routePillCode } from '@/lib/route-labels';
 import { noGpsText } from '@/realtime/gps-mode-summary';
-import { MAX_GPS_PAIRS } from '@/realtime/route-vehicles';
 import type { GpsLineStatus } from '@/types/ui-contracts';
 
 // En vivo en verde; "no se pudo consultar" en el tono de advertencia; la
@@ -17,73 +17,66 @@ import type { GpsLineStatus } from '@/types/ui-contracts';
 // tendrá GPS); el resto, neutro.
 const STATUS_TONE: Record<GpsLineStatus['status'], StatusChipTone> = {
   live: 'live',
+  estimated: 'muted',
   'no-gps': 'muted',
+  off: 'muted',
   untracked: 'dashed',
   unavailable: 'stale',
   pending: 'muted',
-  omitted: 'muted',
 };
 
-function statusText(line: GpsLineStatus, isBiotren: boolean): string {
+const estimates = (n: number) => (n === 1 ? '1 estimada' : `${n.toLocaleString('es-CL')} estimadas`);
+
+function statusText(line: GpsLineStatus): string {
+  const estimated = line.estimated ?? 0;
+  const withEstimates = (text: string) => (estimated > 0 ? `${text} · ${estimates(estimated)}` : text);
   switch (line.status) {
     case 'live':
-      return line.vehicles === 1 ? '1 micro' : `${line.vehicles} micros`;
+      return withEstimates(`${line.vehicles.toLocaleString('es-CL')} con GPS`);
+    case 'estimated':
+      return withEstimates('sin GPS ahora');
     case 'no-gps':
       return noGpsText(line);
+    case 'off':
+      return 'sin micros a esta hora';
     case 'untracked':
-      return isBiotren ? 'Biotrén: sin GPS (la fuente no la sigue)' : 'sin GPS (la fuente no la sigue)';
+      return withEstimates('sin GPS');
     case 'unavailable':
-      return 'no se pudo consultar';
+      return withEstimates('no se pudo consultar');
     case 'pending':
       return 'consultando…';
-    case 'omitted':
-      return 'sin consultar';
   }
 }
 
-function LineRow({ line }: { line: GpsLineStatus }) {
+/** La línea y lo que el mapa dibuja de ella: la fila del detalle, y la línea elegida en la barra. */
+export function GpsLineSummary({ line }: { line: GpsLineStatus }) {
   const route = ROUTES_BY_ID.get(line.routeId);
-  const isBiotren = route?.type === 'biotren';
   return (
-    <li data-gps-line={line.code} data-status={line.status} className="flex min-h-5 items-center gap-2">
+    <>
       <RouteBadge code={route ? routePillCode(route) : line.code} color={line.color} size="sm" />
       <StatusChip tone={STATUS_TONE[line.status]} className="min-w-0">
-        <span className="truncate">{statusText(line, isBiotren)}</span>
+        <span className="truncate">{statusText(line)}</span>
       </StatusChip>
+    </>
+  );
+}
+
+function LineRow({ line }: { line: GpsLineStatus }) {
+  return (
+    <li data-gps-line={line.code} data-status={line.status} className="flex min-h-5 items-center gap-2">
+      <GpsLineSummary line={line} />
     </li>
   );
 }
 
 export function GpsStatusList({ lines, id }: { lines: readonly GpsLineStatus[]; id?: string }) {
-  const shown = lines.filter((line) => line.status !== 'omitted');
-  const omitted = lines.filter((line) => line.status === 'omitted');
-  const queried = shown.filter((line) => line.status !== 'untracked').length;
-
   return (
-    <div id={id} data-gps-status className="thin-scroll max-h-44 overflow-y-auto text-[11px] md:max-h-[30vh]">
+    <div id={id} data-gps-status className="thin-scroll max-h-44 overflow-y-auto text-nota md:max-h-[30vh]">
       <ul aria-label="GPS por línea" className="space-y-0.5">
-        {shown.map((line) => (
+        {lines.map((line) => (
           <LineRow key={line.routeId} line={line} />
         ))}
       </ul>
-      {omitted.length > 0 && (
-        <div className="mt-1 border-t pt-1">
-          <p data-gps-omitted className="text-muted-foreground">
-            Solo se consultan las primeras {queried} {queried === 1 ? 'línea' : 'líneas'} (hasta {MAX_GPS_PAIRS}{' '}
-            sentidos por consulta). Quedan fuera:
-          </p>
-          <ul aria-label="Líneas sin consultar" className="mt-0.5 flex flex-wrap gap-1">
-            {omitted.map((line) => {
-              const route = ROUTES_BY_ID.get(line.routeId);
-              return (
-                <li key={line.routeId} data-gps-line={line.code} data-status="omitted">
-                  <RouteBadge code={route ? routePillCode(route) : line.code} color={line.color} size="sm" />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

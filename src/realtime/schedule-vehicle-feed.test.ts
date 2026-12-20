@@ -13,7 +13,6 @@ function route(over: Partial<Route>): Route {
     operator: 'Op',
     headway: '',
     hours: '',
-    frequencyByDay: {},
     stops: [],
     path: [],
     ...over,
@@ -83,6 +82,19 @@ describe('toMapVehicles', () => {
     });
   });
 
+  it('la que sale al intervalo medido lo dice en su globo, sin cambiar el de las otras del mismo sentido', () => {
+    const [measured, program] = toMapVehicles(
+      [
+        sim({ id: 'gtfs-30qe#1|490', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe', measured: true }),
+        sim({ id: 'gtfs-30qe#1|500', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe' }),
+      ],
+      labels,
+      routesById,
+    );
+    expect(measured.tooltip.status).toBe('Estimada con la frecuencia medida');
+    expect(program.tooltip.status).toBe('Estimada según el programa');
+  });
+
   it('Biotrén: código de la línea, sin sentido, destino del patrón EFE', () => {
     const [v] = toMapVehicles(
       [sim({ id: 'bt|1', scheduleId: 'bt-l1-hualqui-mercado-weekday', routeId: 'bt-l1', sourceKind: 'official' })],
@@ -107,7 +119,6 @@ describe('toMapVehicles', () => {
 
 describe('scheduleVehicleFeed', () => {
   it('es la fuente de estimadas y entrega lo último al suscribirse', () => {
-    expect(scheduleVehicleFeed.kind).toBe('estimate');
     const received: number[] = [];
     const unsubscribe = scheduleVehicleFeed.subscribe((vehicles) => received.push(vehicles.length));
     unsubscribe();

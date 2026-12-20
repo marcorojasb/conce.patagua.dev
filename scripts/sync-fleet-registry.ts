@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
+import { routeCodeKey, routeOfVariant } from '../src/lib/route-code-key.ts';
 import { visorServiceNames } from '../src/realtime/source-names.ts';
 import {
   PLATE,
@@ -157,6 +158,13 @@ async function main() {
   const buses = new Map<string, RegistryBus>();
   if (existsSync(OUT)) {
     for (const row of rowsOfGenerated(readFileSync(OUT, 'utf8'))) buses.set(row[0], busOfRow(row));
+  }
+  // Un recorrido que el GTFS traía suelto y el sync juntó con otro (80H y 80K
+  // son la 80KH): sus micros pasan al recorrido que lleva ese letrero.
+  const routes = GTFS_BUS_ROUTES.map((route) => ({ ...route, code: route.ref }));
+  const codes = new Set(routes.map((route) => route.code));
+  for (const bus of buses.values()) {
+    bus.routes = [...new Set(bus.routes.map((code) => (codes.has(code) ? code : (routeOfVariant(routes, routeCodeKey(code))?.route.code ?? code))))].sort();
   }
   const before = buses.size;
   const pairs = servicePairs();

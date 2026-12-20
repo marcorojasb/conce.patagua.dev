@@ -1,20 +1,35 @@
-// Ficha de avisos de servicio (`?panel=avisos`): la abre el chip del mapa
-// (ServiceNoticeChip). Una fila por aviso vigente, con su detalle al tocarla;
-// en chunk aparte, como las demás fichas.
+// Ficha de avisos de servicio (`?panel=avisos`): la abre la fila de avisos de
+// la barra «Ahora en el mapa» (ServiceNoticeRow). Una fila por aviso vigente,
+// con su detalle al tocarla. Los cortes que avisa la autoridad para hoy
+// (Transporte Informa Biobío) van en una fila, con las líneas que pasan por
+// cada uno;
+// los desvíos que ve el GPS van en una sola fila, también los que se repiten
+// otros días a la misma hora (el chip no los cuenta) y los que terminaron
+// hace poco. Después, lo que no anda como lo común a esta hora
+// (anomaly-notice.tsx): una fila para los tacos fuera de lo común y otra para
+// las líneas que no pasan, y una nota arriba si la fuente no manda el GPS de
+// la mayoría de las líneas. En chunk aparte, como las demás fichas.
 
 import { useSyncExternalStore } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { AnomalyRows, anomalyRowCount, OutageNotice } from '@/components/anomaly-notice';
+import { OfficialChip } from '@/components/detour-parts';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import {
   CLOCK_MS,
-  countLines,
+  CortesDetails,
+  cortesLead,
+  cortesTitle,
   DetourDetails,
   dismissNotices,
   getDismissed,
   GPS_ID,
   GPS_TITLE,
   GpsDetourDetails,
+  gpsSummary,
+  GpsSummaryCauses,
   NoticeSummary,
+  OFFICIAL_ID,
   subscribeDismissed,
   useActiveNotices,
   type SelectRoute,
@@ -22,6 +37,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useClock } from '@/hooks/use-clock';
 import { noticeWhenLabel } from '@/lib/service-notices';
+import { ANOMALIES_REFRESH_MS } from '@/realtime/anomalies';
 import type { SurfaceChrome } from '@/types/ui-contracts';
 
 export function ServiceNoticesSheet({
@@ -35,9 +51,13 @@ export function ServiceNoticesSheet({
 }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, gps, ids } = useActiveNotices(now);
-  // Con un solo aviso, abierto: no hay lista que recorrer.
-  const single = ids.length === 1;
+  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
+  // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
+  const rows = notices.length + (cortes.length > 0 ? 1 : 0) + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
+  const single = rows === 1;
+  const summary = gps.length > 0 ? gpsSummary(gps, now) : null;
+  // Sin filas ni la nota de la fuente sin GPS, lo dice; con algo, las filas hablan solas.
+  const empty = rows === 0 && !anomalies.outage;
   const onMap = ids.filter((id) => !closed.has(id));
   return (
     <FloatingInfoPanel
@@ -46,16 +66,13 @@ export function ServiceNoticesSheet({
       eyebrow={
         <>
           <AlertTriangle />
-          Desvíos
+          Hoy
         </>
       }
-      description={
-        ids.length === 0
-          ? 'No hay desvíos vigentes ahora.'
-          : 'Los que rigen hoy: anunciados por la autoridad y comprobados con el GPS, o vistos solo por el GPS.'
-      }
+      description={empty ? 'Sin avisos ahora.' : undefined}
     >
-      {ids.length > 0 && (
+      <OutageNotice anomalies={anomalies} className="mb-3" />
+      {rows > 0 && (
         <div className="divide-y border-y" data-service-notices>
           {notices.map((notice) => (
             <details key={notice.id} className="group py-2" open={single} data-service-notice={notice.id}>
@@ -63,16 +80,28 @@ export function ServiceNoticesSheet({
               <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           ))}
-          {gps.length > 0 && (
+          {cortes.length > 0 && (
+            <details className="group py-2" open={single} data-service-notice={OFFICIAL_ID}>
+              <NoticeSummary
+                title={cortesTitle(cortes.length)}
+                lead={cortesLead(cortes)}
+                causes={cortes.length === 1 ? <OfficialChip notice={cortes[0].notice} now={now} /> : undefined}
+              />
+              <CortesDetails cortes={cortes} now={now} onSelectRoute={onSelectRoute} />
+            </details>
+          )}
+          {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
               <NoticeSummary
                 title={GPS_TITLE}
-                lead={`${countLines(gps) === 1 ? 'Una línea se salta' : `${countLines(gps)} líneas se saltan`} paraderos de su recorrido.`}
-                detail="Puede no haber aviso oficial."
+                lead={summary.lead}
+                detail={summary.detail}
+                causes={summary.causes.length > 0 ? <GpsSummaryCauses causes={summary.causes} now={now} /> : undefined}
               />
-              <GpsDetourDetails detours={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
+              <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           )}
+          <AnomalyRows anomalies={anomalies} now={now} open={single} onSelectRoute={onSelectRoute} />
         </div>
       )}
       {onMap.length > 0 ? (
@@ -80,7 +109,7 @@ export function ServiceNoticesSheet({
           Quitar los avisos del mapa
         </Button>
       ) : (
-        ids.length > 0 && <p className="mt-3 text-[12px] text-muted-foreground">Quitados del mapa en esta visita.</p>
+        ids.length > 0 && <p className="mt-3 text-detalle text-muted-foreground">Quitados del mapa en esta visita.</p>
       )}
     </FloatingInfoPanel>
   );

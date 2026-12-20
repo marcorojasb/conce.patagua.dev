@@ -33,3 +33,16 @@ export function speedsFixture(nowMs: number) {
     },
   };
 }
+
+/**
+ * Las de speedsFixture más los tramos de unos tacos a la velocidad que les
+ * dieron los detectores, con todas las micros que los recorrieron: la última
+ * hora calza con anomaliesFixture (los minutos de «Recorrido» con el taco de
+ * hoy, smoke D16).
+ */
+export function speedsWithTacosFixture(nowMs: number, tacos: ReadonlyArray<{ segments: readonly string[]; kmh: number; of: number }>) {
+  const base = speedsFixture(nowMs);
+  const segments: Record<string, number[]> = { ...base.segments };
+  for (const taco of tacos) for (const segment of taco.segments) segments[segment] = [taco.kmh, taco.of];
+  return { ...base, segments };
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// El módulo guarda caché y tope en memoria: cada prueba lo carga de nuevo.
+// El módulo guarda caché y freno en memoria: cada prueba lo carga de nuevo.
 async function loadHandler() {
   vi.resetModules();
   return (await import('./stop-arrivals')).GET;
@@ -159,16 +159,16 @@ describe('api/stop-arrivals', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('respeta el tope de consultas por minuto', async () => {
+  it('sin tope propio: consulta cada paradero que se pide, aunque sean cientos en un minuto', async () => {
     fetchMock.mockImplementation(async () => upstreamReply({ predictions: [] }));
     const GET = await loadHandler();
     const statuses: number[] = [];
-    for (let i = 0; i < 32; i++) statuses.push((await GET(request(`P${10000 + i}`))).status);
-    expect(fetchMock).toHaveBeenCalledTimes(30);
-    expect(statuses.slice(30)).toEqual([429, 429]);
+    for (let i = 0; i < 300; i++) statuses.push((await GET(request(`P${10000 + i}`))).status);
+    expect(fetchMock).toHaveBeenCalledTimes(300);
+    expect(statuses.every((status) => status === 200)).toBe(true);
   });
 
-  it('pasado el tope sirve lo último guardado del paradero (hasta 10 min) con su hora real', async () => {
+  it('un 429 o 403 de la fuente pone el freno: lo último guardado (hasta 10 min) o 429, sin consultar', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const t0 = Date.UTC(2026, 10, 24, 12, 0, 0);
     vi.setSystemTime(t0);
@@ -176,10 +176,13 @@ describe('api/stop-arrivals', () => {
     const GET = await loadHandler();
     expect((await GET(request('P37477'))).status).toBe(200);
 
-    // 30 s después el dato ya no está fresco y el tope se agota con otros paraderos.
+    // 30 s después el dato ya no está fresco y la fuente rechaza otro paradero.
     vi.setSystemTime(t0 + 30_000);
-    for (let i = 0; i < 29; i++) await GET(request(`P${20000 + i}`));
-    expect(fetchMock).toHaveBeenCalledTimes(30);
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 429));
+    const rejected = await GET(request('P20000'));
+    expect(rejected.status).toBe(429);
+    expect(await rejected.json()).toEqual({ error: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const res = await GET(request('P37477'));
     expect(res.status).toBe(200);
@@ -187,12 +190,47 @@ describe('api/stop-arrivals', () => {
     const body = (await res.json()) as { fetchedAt: number; data: { predictions: unknown[] } };
     expect(body.fetchedAt).toBe(t0);
     expect(body.data.predictions).toEqual([{ route: '62H' }]);
-    expect(fetchMock).toHaveBeenCalledTimes(30);
+    expect((await GET(request('P20001'))).status).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    // Pasados 10 min lo guardado se descarta: sin cupo, 429.
+    // Al minuto vuelve a consultar; un 403 también frena, ahora el doble.
+    vi.setSystemTime(t0 + 90_000);
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 403));
+    expect((await GET(request('P20002'))).status).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(t0 + 90_000 + 119_000);
+    expect((await GET(request('P20003'))).status).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Pasados 10 min lo guardado se descarta: con el freno, 429.
     vi.setSystemTime(t0 + 10 * 60_000 + 1_000);
-    for (let i = 0; i < 30; i++) await GET(request(`P${30000 + i}`));
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 429));
+    await GET(request('P20004'));
     expect((await GET(request('P37477'))).status).toBe(429);
+  });
+
+  it('una fuente lenta o con fallas no frena', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(upstreamReply({}, 500))
+      .mockResolvedValueOnce(upstreamReply({}, 503))
+      .mockImplementation(async () => upstreamReply({ predictions: [] }));
+    const GET = await loadHandler();
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await GET(request(`P${50000 + i}`))).status);
+    expect(statuses).toEqual([502, 502, 502, 200]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('el freno es uno con el GPS por línea: la misma identidad', async () => {
+    vi.resetModules();
+    const stops = (await import('./stop-arrivals')).GET;
+    const vehicles = (await import('./route-vehicles')).GET;
+    fetchMock.mockImplementationOnce(async () => upstreamReply({}, 429));
+    expect((await stops(request('P37477'))).status).toBe(429);
+    const res = await vehicles(new Request('https://example.test/api/route-vehicles?services=24F:R'));
+    expect(await res.json()).toMatchObject({ services: { '24F:R': { status: 'rate_limited' } } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('el identificador nunca sale en respuestas, cabeceras ni registros', async () => {
@@ -218,7 +256,8 @@ describe('api/stop-arrivals', () => {
       await GET(request('P1003')),
       await GET(request('../x')),
     ];
-    for (let i = 0; i < 30; i++) responses.push(await GET(request(`P${40000 + i}`)));
+    fetchMock.mockResolvedValueOnce(upstreamReply({ echo: secret }, 429));
+    for (let i = 0; i < 3; i++) responses.push(await GET(request(`P${40000 + i}`)));
     expect(responses.some((r) => r.status === 429)).toBe(true);
     for (const res of responses) {
       expect(await res.text()).not.toContain(secret);

@@ -45,6 +45,10 @@
     --stale: 26 90% 37%;
     --origin: 142 72% 29%;
     --destination: 0 72% 51%;
+    /* Ferias libres: el verde con que el mapa dibuja la feria (FERIA_COLOR). */
+    --feria: 85 90.4% 24.5%;
+    /* Avisos oficiales de cortes y eventos: el índigo con que el mapa los dibuja (OFFICIAL_COLOR). */
+    --official: 237 38.5% 47.8%;
     /* Tierra del mapa base (basemap-style.ts; la misma de Esri Light Gray Base). */
     --map-land: 0 0% 94%;
   }
@@ -77,6 +81,8 @@
     --stale: 43 96% 56%;
     --origin: 142 72% 29%;
     --destination: 0 72% 51%;
+    --feria: 91 46.7% 58.8%;
+    --official: 233 100% 79.4%;
     /* Tierra del mapa base oscuro (la misma de Esri Dark Gray Base). */
     --map-land: 240 1% 28%;
   }
@@ -106,6 +112,53 @@
      touch-action: none y maneja pellizcos y dobles toques. */
   :where(*):where(:not(.leaflet-container, .leaflet-container *)) {
     touch-action: manipulation;
+  }
+
+  /* Lo que se toca mide 44 × 44 px o más en una pantalla táctil, aunque el
+     dibujo sea más chico (una casilla, un interruptor, la × de una ficha):
+     una zona invisible centrada en el control lo agranda sin mover nada.
+     :where() no suma especificidad: la posición que ponga una clase
+     (absolute, fixed, sticky) manda sobre este relative. Fuera quedan los
+     enlaces dentro de un párrafo (la zona taparía el texto de al lado), las
+     marcas del mapa (Leaflet mide su propio toque) y su atribución.
+     El smoke U7 lo mide. */
+  @media (pointer: coarse) {
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *)) {
+      position: relative;
+    }
+    :where(
+        button,
+        [role='button'],
+        [role='tab'],
+        [role='switch'],
+        [role='checkbox'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        summary,
+        label:has(> input),
+        a[href]:not(p a, .wiki-body a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *))::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 
@@ -161,6 +214,25 @@
     outline: none;
     box-shadow: 0 0 0 2px hsl(var(--background)),
       0 0 0 4px hsl(var(--ring));
+  }
+
+  /* Lo que se camina en un viaje del planificador: puntos redondos de 3 px en
+     el gris secundario, uno cada 6 px en la barra de tiempo (a lo ancho) y
+     cada 7 px en el paso a paso (a lo alto). Con `space` entran solo puntos
+     enteros, repartidos en el largo que haya: ninguno queda cortado en las
+     puntas, como pasaba con un borde punteado. */
+  .walk-dots-x,
+  .walk-dots-y {
+    background-image: radial-gradient(circle, hsl(var(--muted-foreground)) 1.5px, transparent 2px);
+    background-position: center;
+  }
+  .walk-dots-x {
+    background-size: 6px 100%;
+    background-repeat: space no-repeat;
+  }
+  .walk-dots-y {
+    background-size: 100% 7px;
+    background-repeat: no-repeat space;
   }
 
   .thin-scroll::-webkit-scrollbar {
@@ -546,17 +618,50 @@
   border-top-color: hsl(var(--background));
 }
 
+/* El código de la línea sobre su trecho del viaje abierto del planificador
+   (journey-layer.tsx): la insignia chica del visor, centrada en el punto y
+   con un borde del color de la ficha que la despega del trazo. No se toca:
+   el panel del viaje no recibe toques. */
+.journey-line-wrap {
+  pointer-events: none;
+}
+.journey-line-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 30px;
+  padding: 0 5px;
+  border: 2px solid hsl(var(--background));
+  border-radius: 6px;
+  background: var(--route);
+  color: var(--route-fg);
+  font-family: theme('fontFamily.condensed');
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.dark .journey-line-pin {
+  background: var(--route-dark);
+  color: var(--route-fg-dark);
+}
+
 /* Micros: se dibujan en un canvas propio (src/components/map/vehicle-canvas-layer.ts),
    sin eventos de puntero; el clic y el tooltip los resuelve map-interaction.ts. */
 .vehicle-canvas {
   pointer-events: none;
 }
 
-/* Cobertura: una imagen de la grilla (src/components/coverage-layer.tsx) que
-   Leaflet escala; de cerca, celdas con borde nítido en vez de un difuminado. */
+/* Distancia al paradero: una imagen de bandas (src/components/coverage-layer.tsx)
+   que Leaflet escala; de cerca el navegador la suaviza y el borde de cada
+   banda queda blando, sin escalones. */
 .coverage-overlay {
   pointer-events: none;
-  image-rendering: pixelated;
 }
 .leaflet-container.is-over-vehicle {
   cursor: pointer;
@@ -672,6 +777,18 @@
 }
 .map-tooltip-electric rect {
   fill: hsl(var(--foreground));
+}
+/* Eléctrica y acceso universal juntos: uno sobre otro, la eléctrica arriba,
+   un poco más chicos para que la fila crezca lo menos posible. */
+.map-tooltip-symbols {
+  display: inline-flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+}
+.map-tooltip-symbols .map-tooltip-symbol svg {
+  width: 12px;
+  height: 12px;
 }
 .map-tooltip-electric path {
   fill: hsl(var(--popover));

@@ -7,10 +7,10 @@ const warnings = report.issues.filter((issue) => issue.severity === 'warning');
 
 if (failures.length > 0) {
   console.error('Generated data validation failed:');
-  for (const failure of failures) console.error(`  - ${failure.detail}`);
+  for (const failure of failures) console.error(`  - ${failure.title}: ${failure.detail}`);
   if (warnings.length > 0) {
     console.error('Warnings:');
-    for (const warning of warnings) console.error(`  - ${warning.detail}`);
+    for (const warning of warnings) console.error(`  - ${warning.title}: ${warning.detail}`);
   }
   process.exit(1);
 }
@@ -21,11 +21,11 @@ if (missingSchedule.length > 0) {
   console.warn(
     `Warning: ${missingSchedule.length} GTFS directions have no schedule (sample: ${missingSchedule
       .slice(0, 10)
-      .map((warning) => warning.detail.split(' es un sentido')[0])
+      .map((warning) => warning.detail)
       .join(', ')}).`,
   );
 }
-for (const warning of otherWarnings) console.warn(`Warning: ${warning.detail}`);
+for (const warning of otherWarnings) console.warn(`Warning: ${warning.title}: ${warning.detail}`);
 
 // Pasado el último festivo de la lista, la 201 iría por la lista del operador en los festivos que falten.
 const lastHoliday = CHILE_HOLIDAYS[CHILE_HOLIDAYS.length - 1];

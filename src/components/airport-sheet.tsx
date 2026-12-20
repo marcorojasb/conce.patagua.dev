@@ -6,13 +6,13 @@
 // sentido.
 
 import { useMemo } from 'react';
-import { Crosshair, ExternalLink } from 'lucide-react';
 import { Pictogram } from '@/components/brand/pictogram';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { LineRow } from '@/components/line-row';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { routeSymbolsNode, useRouteSymbolsOf } from '@/components/route-access-mark';
+import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
 import { StopRow } from '@/components/stop-row';
-import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/list';
 import { SectionLabel } from '@/components/ui/section-label';
 import { AIRPORT } from '@/data/airport';
@@ -41,6 +41,7 @@ export function AirportSheet({
   onPlanTo,
 }: Omit<PoiDetailSheetProps, 'placeId'>) {
   const routesVersion = useRoutesVersion();
+  const symbolsOf = useRouteSymbolsOf();
   const lines = useMemo(() => {
     void routesVersion;
     const services = indexLiveServices(ROUTES);
@@ -53,6 +54,7 @@ export function AirportSheet({
         destination: match?.direction.destination,
         name: match?.direction.destination ? undefined : `Sentido ${DIRECTION_LABEL[direction]}`,
         routeId: match?.route.id,
+        route: match?.route,
         livery: match ? routeLiveryName(match.route) : undefined,
       };
     });
@@ -71,26 +73,21 @@ export function AirportSheet({
           <span>Aeropuerto</span>
         </>
       }
-      description="Las micros no entran al terminal: se toman en la rotonda de Av. Jorge Alessandri."
+      // Un renglón: dónde se toman. Que no entran al terminal lo dice la sección del paradero.
+      description="Micros en la rotonda de Av. Jorge Alessandri"
+      headerTools={<OsmLinkTool href={OSM_URL} />}
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
+        <SheetActions>
           <PlanHereButtons point={AIRPORT} place="este lugar" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={OSM_URL} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5" aria-hidden />
-              Ver en OSM
-              <span className="sr-only"> (abre en otra pestaña)</span>
-            </a>
-          </Button>
-        </div>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <section aria-label="Paradero de micros del aeropuerto" data-airport-stop>
         <SectionLabel icon={<Pictogram kind="paradero" />}>Paradero de micros</SectionLabel>
+        <p className="-mt-1 mb-1 text-detalle leading-snug text-muted-foreground">
+          Las micros no entran al terminal: se toman en la rotonda de Av. Jorge Alessandri.
+        </p>
         <List className="-mt-1">
           <StopRow
             name={stop.name ?? 'Rotonda Aeropuerto Carriel Sur'}
@@ -106,17 +103,21 @@ export function AirportSheet({
           Micros que pasan
         </SectionLabel>
         <List lines className="-mt-1">
-          {lines.map(({ service, code, color, destination, name, routeId, livery }) => (
-            <LineRow
-              key={service}
-              code={code}
-              color={color}
-              destination={destination}
-              name={name}
-              livery={livery}
-              onClick={routeId ? () => onSelectRoute(routeId) : undefined}
-            />
-          ))}
+          {lines.map(({ service, code, color, destination, name, routeId, route, livery }) => {
+            const symbols = symbolsOf(route);
+            return (
+              <LineRow
+                key={service}
+                code={code}
+                color={color}
+                destination={destination}
+                name={name}
+                livery={livery}
+                routeMarks={routeSymbolsNode(symbols)}
+                  onClick={routeId ? () => onSelectRoute(routeId) : undefined}
+              />
+            );
+          })}
         </List>
       </section>
     </FloatingInfoPanel>

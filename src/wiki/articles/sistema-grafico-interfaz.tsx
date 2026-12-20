@@ -5,14 +5,27 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowRight, Info } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Navigation2, Radio } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
+import { SymbolStack } from '@/components/symbol-stack';
+import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
+import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
+import { SheetActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
+import { CompareBars } from '@/components/ui/compare-bars';
+import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
+import { FigureRow } from '@/components/ui/figure-row';
+import { ScheduleGrid } from '@/components/ui/schedule-grid';
+import { StageSteps } from '@/components/ui/stage-steps';
+import { StopStrip } from '@/components/ui/stop-strip';
+import { Timeline } from '@/components/ui/timeline';
+import { WeekDays } from '@/components/ui/week-days';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
+import { ScaleRamp } from '@/components/ui/scale-ramp';
 import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -23,6 +36,7 @@ import { StatusDot } from '@/components/ui/status-dot';
 import { Switch } from '@/components/ui/switch';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { BASEMAP_PALETTE } from '@/lib/basemap-style';
+import { barScale, type JourneyBar as Bar } from '@/lib/journey-bar';
 import { POI_LABEL } from '@/components/map/pin-html';
 import { tooltipRows, type MapTooltipContent } from '@/components/map/tooltip-content';
 import { FUTURE_MODE_LABEL, type FutureProjectMode } from '@/data/future-projects';
@@ -43,7 +57,7 @@ import {
   type SeverityLevel,
 } from '@/lib/map-theme';
 import { blendOver, COLOR_VISION_LABEL, COLOR_VISIONS, colorDistance, minStepDistance, simulateColorVision } from '@/lib/color-vision';
-import { SPEED_LEVEL_LABEL } from '@/lib/bus-speeds';
+import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
@@ -54,12 +68,29 @@ const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
 /** Muestra viva con su nombre y la regla de uso. */
-function Specimen({ name, rule, children, className }: { name: string; rule: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * El componente real y su regla debajo. Una regla de varias partes va como
+ * lista, una por renglón, y no como un párrafo que las encadena.
+ */
+function Specimen({ name, rule, children, className }: { name: string; rule: ReactNode | readonly ReactNode[]; children: ReactNode; className?: string }) {
   return (
     <div className="overflow-hidden rounded-md border">
       <div className={cn('flex min-h-16 flex-wrap items-center gap-2 bg-card px-3 py-3', className)}>{children}</div>
       <div className="border-t bg-muted/40 px-3 py-2 text-[12px] leading-snug">
-        <span className="font-medium text-foreground">{name}.</span> <span className="text-muted-foreground">{rule}</span>
+        {Array.isArray(rule) ? (
+          <>
+            <span className="font-medium text-foreground">{name}</span>
+            <ul className="mt-1 ml-4 list-disc space-y-0.5 text-muted-foreground marker:text-muted-foreground">
+              {rule.map((part, i) => (
+                <li key={i}>{part}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-foreground">{name}.</span> <span className="text-muted-foreground">{rule}</span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -73,6 +104,88 @@ function MapGlobe({ content }: { content: MapTooltipContent }) {
     ref.current?.replaceChildren(...tooltipRows(JSON.parse(key) as MapTooltipContent));
   }, [key]);
   return <div ref={ref} className="map-tooltip map-tooltip-sample" />;
+}
+
+/** Tres opciones de Talcahuano a la UdeC, como en el planificador (minutos de ejemplo). */
+const BAR_SAMPLES: { label: string; badges: [string, string][]; bar: Bar }[] = [
+  {
+    label: '54–64 min',
+    badges: [['80Z', '#0d7215']],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 4 },
+        { kind: 'wait', minutes: 1, leg: 0 },
+        { kind: 'ride', minutes: 39, leg: 0, color: '#0d7215' },
+        { kind: 'walk', minutes: 10 },
+      ],
+      minutes: 54,
+      slowExtra: 10,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '57–68 min',
+    badges: [
+      ['12B', '#0071ca'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 3 },
+        { kind: 'wait', minutes: 4, leg: 0 },
+        { kind: 'ride', minutes: 25, leg: 0, color: '#0071ca' },
+        { kind: 'walk', minutes: 1 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 15, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 57,
+      slowExtra: 11,
+      unknownWait: false,
+    },
+  },
+  {
+    label: '66–70 min',
+    badges: [
+      ['L1', '#0284c7'],
+      ['401', '#0f766e'],
+    ],
+    bar: {
+      pieces: [
+        { kind: 'walk', minutes: 12 },
+        { kind: 'wait', minutes: 9, leg: 0 },
+        { kind: 'ride', minutes: 27, leg: 0, color: '#0284c7' },
+        { kind: 'walk', minutes: 2 },
+        { kind: 'wait', minutes: 4, leg: 1 },
+        { kind: 'ride', minutes: 7, leg: 1, color: '#0f766e' },
+        { kind: 'walk', minutes: 5 },
+      ],
+      minutes: 66,
+      slowExtra: 4,
+      unknownWait: false,
+    },
+  },
+];
+
+function JourneyBarSample() {
+  const scale = barScale(BAR_SAMPLES.map((sample) => sample.bar));
+  return (
+    <ul className="w-[22rem] max-w-full divide-y">
+      {BAR_SAMPLES.map((sample) => (
+        <li key={sample.label} className="space-y-1.5 py-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1">
+              {sample.badges.map(([code, color]) => (
+                <RouteBadge key={code} code={code} color={color} size="sm" />
+              ))}
+            </span>
+            <span className="text-cuerpo font-semibold tabular-nums">{sample.label}</span>
+          </span>
+          <JourneyBar bar={sample.bar} scale={scale} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Swatch({ hex, label, note }: { hex: string; label: string; note?: string }) {
@@ -295,17 +408,17 @@ function SpacingScale() {
 }
 
 function SegmentedSample() {
-  const [mode, setMode] = useState<'schedule' | 'gps'>('schedule');
+  const [scope, setScope] = useState<'visible' | 'all'>('visible');
   return (
     <SegmentedControl
-      label="Micros en el mapa (muestra)"
+      label="Qué micros mostrar (muestra)"
       variant="radio"
-      value={mode}
-      onChange={setMode}
+      value={scope}
+      onChange={setScope}
       className="w-full max-w-xs"
       options={[
-        { value: 'schedule', label: 'Horario' },
-        { value: 'gps', label: 'GPS en vivo' },
+        { value: 'visible', label: 'Mis líneas' },
+        { value: 'all', label: 'Toda la red' },
       ]}
     />
   );
@@ -336,6 +449,20 @@ function CheckboxSample() {
   );
 }
 
+function ScaleRampSample({ theme }: { theme: Theme }) {
+  // La misma regla de la leyenda de Velocidad: de la más lenta a la más rápida, con los km/h de cada corte.
+  const steps = [...SPEED_LEVELS]
+    .reverse()
+    .map((level) => ({ color: SEVERITY_COLOR[theme][level], name: SPEED_LEVEL_LABEL[level] }));
+  return (
+    <ScaleRamp
+      className="w-full max-w-[220px] text-[11px]"
+      steps={steps}
+      cuts={[null, ...[...SPEED_BREAKS].reverse().map(String), null]}
+    />
+  );
+}
+
 function SwitchSample() {
   const [on, setOn] = useState(true);
   return (
@@ -357,12 +484,12 @@ export default function SistemaGraficoInterfaz() {
       <FactStrip
         items={[
           { label: 'Radio base', value: '8 px' },
-          { label: 'Toque mínimo', value: '40 px en el teléfono' },
+          { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
           { label: 'Superficies', value: '3, opacas' },
           { label: 'Texto mínimo', value: '11 px' },
           { label: 'Movimiento', value: '150 a 220 ms' },
         ]}
-        snapshot="7 dic 2026"
+        snapshot="8 dic 2026"
       />
 
       <ArticleSummary
@@ -384,6 +511,10 @@ export default function SistemaGraficoInterfaz() {
             redes están en la tercera parte,{' '}
             <a href="/wiki/sistema-grafico-piezas" className={LINK}>
               Sistema gráfico · piezas para compartir
+            </a>
+            , y «Ir», la guía paso a paso del planificador, en la cuarta,{' '}
+            <a href="/wiki/sistema-grafico-ir" className={LINK}>
+              Sistema gráfico · Ir paso a paso
             </a>
             .
           </>,
@@ -440,8 +571,9 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">focus-ring</code>), en todo lo que se puede tocar.
           </li>
           <li>
-            En el teléfono, todo lo que se toca mide 40 px o más de alto (
-            <code className="font-mono">min-h-touch</code>, botones de 40 px); en el escritorio, 32 a 36 px.
+            En el teléfono, lo que se toca se dibuja de 40 px de alto y tiene una zona de 44 × 44 px o más con el dedo,
+            aunque el dibujo sea más chico: la pone una regla de <code className="font-mono">index.css</code> y un
+            enlace que hace de botón no va dentro de un párrafo. En el escritorio, 32 a 36 px.
           </li>
           <li>
             Con el dedo, los campos de texto van en 16 px (<code className="font-mono">coarse:text-base</code>): con
@@ -508,7 +640,14 @@ export default function SistemaGraficoInterfaz() {
         <div className="grid gap-3">
           <Specimen
             name="Insignia de línea"
-            rule="«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, con texto negro o blanco según el fondo, y al lado el nombre de la línea en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro», «Ruta / Las Playas»), sin «Buses» delante y nunca cortado. Con nombre, el contenido va a la izquierda como la placa de la micro; en una lista, todas del ancho de la más ancha, así el destino de cada fila queda en la misma columna. Sin nombre, la misma letra centrada: un sentido dentro de la ficha de su línea. La línea entera (el encabezado de una línea en la barra) va en gris y con borde: sus recorridos tienen colores distintos. La chica (13 px) va en filas densas, solo con el código."
+            rule={[
+              '«Como en la micro»: el código en Roboto Condensed 700 a 22 px sobre el color de pantalla de la línea, en negro o blanco según el fondo.',
+              'Al lado, el nombre en Roboto Condensed 500 a 11 px, en los renglones con que va pintado («San / Pedro»), sin «Buses» y nunca cortado.',
+              'Con nombre, a la izquierda como la placa; en una lista, todas del ancho de la más ancha, así el destino queda en la misma columna.',
+              'Sin nombre, centrada: un sentido dentro de la ficha de su línea.',
+              'La línea entera (encabezado en la barra), en gris y con borde: sus recorridos tienen colores distintos.',
+              'La chica (13 px), en filas densas y solo con el código.',
+            ]}
           >
             <RouteBadge code="22X" color="#0071ca" livery={['San', 'Pedro']} />
             <RouteBadge code="30Q" color="#0d7215" livery={['Ruta', 'Las Playas']} />
@@ -525,17 +664,16 @@ export default function SistemaGraficoInterfaz() {
           <Specimen
             name="Globo del mapa"
             className="items-start gap-3"
-            rule={
+            rule={[
+              'Lo que se toca o se señala en el mapa, en tres niveles.',
+              'Arriba, la línea principal en negrita con su marca delante: la insignia, la muestra del tramo o el pictograma del paradero.',
+              'Al medio, a 12 px, el estado del dato con su pictograma; abajo, a 11 px y en el color secundario, lo demás.',
               <>
-                Lo que se toca o se señala en el mapa. Tres niveles, de lo más a lo menos importante: la línea
-                principal en negrita con su marca delante (la insignia de la línea, la muestra del tramo o el
-                pictograma del paradero), una fila del medio a 12 px (el estado del dato, con su pictograma) y una
-                última a 11 px en el color secundario. En una micro, el destino va como «a Concepción», con la «a»
-                liviana y en gris, y sus atributos como símbolos con nombre. En un paradero, la fila del medio son
-                las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N». No pasa
-                de 18 rem de ancho y, en una micro, de tres filas: si algo no cabe, se acorta el texto.
-              </>
-            }
+                En una micro, el destino como «a Concepción» (la «a» liviana y en gris) y sus atributos como símbolos con nombre.
+              </>,
+              'En un paradero, al medio las insignias de las líneas que se detienen, como en la fila de paradero: hasta 6 y «+N».',
+              'Hasta 18 rem de ancho y, en una micro, tres filas: si algo no cabe, se acorta el texto.',
+            ]}
           >
             <MapGlobe
               content={{
@@ -545,6 +683,17 @@ export default function SistemaGraficoInterfaz() {
                 universalAccess: true,
                 middle: { text: 'GPS hace 50 s', tone: 'live', note: 'estimada ~1,1 km adelante' },
                 secondary: 'Patente PRUE57',
+              }}
+            />
+            <MapGlobe
+              content={{
+                mark: { kind: 'route', code: '30Z', color: '#0d7215' },
+                primary: 'Hospital Higueras',
+                to: true,
+                electric: true,
+                universalAccess: true,
+                middle: { text: 'GPS hace 20 s', tone: 'live' },
+                secondary: 'Patente PRUE56',
               }}
             />
             <MapGlobe
@@ -611,7 +760,7 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Atributos de la micro"
-            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Cada uno lleva su nombre para lectores de pantalla."
+            rule="Junto a la hora de esa micro en una llegada en vivo (en el globo del mapa, que no tiene hora, junto a su destino), nunca en una estimación del horario. Si lleva los dos, van uno sobre otro en el lugar de uno: la eléctrica arriba, el acceso universal abajo (SymbolStack). Lo mismo junto a la insignia de un recorrido. Cada uno lleva su nombre para lectores de pantalla."
           >
             <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
               <AccessSymbol /> 4 min
@@ -619,11 +768,18 @@ export default function SistemaGraficoInterfaz() {
             <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
               <ElectricSymbol /> llegando
             </span>
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-live">
+              <SymbolStack>
+                <ElectricSymbol className="size-3.5" />
+                <AccessSymbol className="size-3.5" />
+              </SymbolStack>{' '}
+              6 min
+            </span>
           </Specimen>
 
           <Specimen
             name="Punto de estado"
-            rule="Sí o no de un vistazo (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title."
+            rule="Sí o no de un vistazo en una fila de lista (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
           >
             <span className="flex items-center gap-1.5 text-[13px]">
               <StatusDot on label="Operando ahora" /> Operando ahora
@@ -652,11 +808,11 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Título de sección"
-            rule="En oración, 14 px y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
+            rule="En oración, 15 px («destacado») y seminegrita, con un pictograma solo si es un concepto de transporte. A la derecha, un dato corto (cuándo se actualizó, cuántos hay)."
             className="block"
           >
             <SectionLabel icon={<Pictogram kind="en-vivo" className="text-live" />} aside="recién">
-              Llegadas en vivo · GPS
+              Llegadas en vivo
             </SectionLabel>
           </Specimen>
 
@@ -672,6 +828,23 @@ export default function SistemaGraficoInterfaz() {
           </Specimen>
 
           <Specimen
+            name="Barra de tiempo"
+            rule={[
+              'Compara de una mirada las opciones del planificador: cada trecho es tan largo como sus minutos.',
+              'Piezas de 8 px de alto, con las puntas redondas y 2 px entre ellas: a pie en puntos, la espera en gris y cada micro o tren en el color de su insignia.',
+              'Al final, una línea delgada con tope hasta donde termina el viaje un día lento (desde 2 min, como el rango del total).',
+              'Todas las barras de una lista en la misma escala: la más larga, con su día lento, ocupa el ancho.',
+              'Una espera que no se sabe no se dibuja; una opción sin minutos del GPS va sin barra.',
+              'Es para el ojo: debajo van las cifras con su pictograma (peatón 990 m, reloj de arena ~1 min, micro 39 min); el lector de pantalla oye las cifras y no la barra.',
+              'El paso a paso de la opción abierta repite los trazos de arriba abajo, con los minutos a la derecha; el mapa dibuja el viaje con ellos.',
+            ]}
+            className="block"
+          >
+            <JourneyBarSample />
+            <JourneyBarLegend className="mt-2 w-[22rem] max-w-full text-detalle text-muted-foreground" />
+          </Specimen>
+
+          <Specimen
             name="Cifra"
             rule="Un número que importa, con su rótulo arriba y, si hace falta, un detalle abajo. Cifras tabulares."
           >
@@ -681,19 +854,38 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Botones"
-            rule="Uno principal por ficha como mucho (relleno). El resto, con borde o sin fondo. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            rule="En la fila de acciones de una ficha, hasta tres con borde, del mismo ancho y en una fila, con textos de una o dos palabras («Centrar», «Desde aquí»): el nombre accesible dice el resto («Centrar en el mapa»). Relleno, a lo más uno por herramienta, para la acción que la completa («Ir» en el planificador, «Consultar saldo» en la tarjeta). Sin fondo, para ir a otra parte de la misma ficha. Un ícono de acción es de Lucide; si el botón lleva a un concepto de transporte, su pictograma."
+            className="flex-col items-stretch"
           >
-            <Button type="button" size="sm">
-              Seguir
-            </Button>
-            <Button type="button" size="sm" variant="outline">
-              <Pictogram kind="en-vivo" className="size-3.5 text-live" />
-              Ver en el mapa con GPS en vivo
-            </Button>
-            <Button type="button" size="sm" variant="ghost">
-              Ver horario
-              <ArrowRight className="size-3.5" />
-            </Button>
+            <div className="w-[21rem] max-w-full">
+              <SheetActions>
+                <Button type="button" size="sm" variant="outline">
+                  <Radio className="size-3.5 shrink-0" />
+                  <span className="truncate">Seguir</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowUpFromDot className="size-3.5 shrink-0 text-origin" />
+                  <span className="truncate">Desde aquí</span>
+                </Button>
+                <Button type="button" size="sm" variant="outline">
+                  <ArrowDownToDot className="size-3.5 shrink-0 text-destination" />
+                  <span className="truncate">Hasta aquí</span>
+                </Button>
+              </SheetActions>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm">
+                <Navigation2 className="size-3.5 shrink-0 fill-current" />
+                Ir
+              </Button>
+              <Button type="button" size="sm">
+                Consultar saldo
+              </Button>
+              <Button type="button" size="sm" variant="ghost">
+                Ver horario
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
           </Specimen>
 
           <Specimen
@@ -725,29 +917,243 @@ export default function SistemaGraficoInterfaz() {
               <span className="ml-1 text-muted-foreground">Buscar recorrido o paradero</span>
             </span>
           </Specimen>
+
+          <Specimen
+            name="Regla de escala"
+            rule="Una escala de datos en la leyenda del mapa (velocidad, tráfico, distancia al paradero): un paso de color por nivel, en el orden del eje, y debajo los cortes entre un paso y el siguiente. Reemplaza a una fila por nivel. Los colores salen de la escala de severidad, nunca de otra."
+          >
+            <ScaleRampSample theme={theme} />
+          </Specimen>
+
+          <Specimen
+            name="Tira del día"
+            rule="La jornada de un sentido en los Horarios de una línea, de las 04:00 a las 02:00 y a la misma escala en todos los sentidos: una barra de la primera a la última salida si pasa a intervalo fijo, una marca por salida si las salidas están publicadas una a una, y una raya en la hora de ahora. En una línea sin frecuencia, una tira por tipo de día junto a sus horas. En el color de la línea. No lleva números: los dice la fila."
+          >
+            <div className="w-full max-w-xs">
+              <ServiceDayStrip color="#0f766e" spans={[[6 * 60, 22 * 60]]} nowMinutes={8 * 60 + 30} />
+              <ServiceDayStrip
+                color="#0f766e"
+                departures={[380, 416, 450, 480, 510, 555, 600, 700, 820, 905, 960, 1000, 1040, 1075, 1110, 1150, 1200, 1260, 1312]}
+                nowMinutes={8 * 60 + 30}
+              />
+              <ServiceDayAxis />
+            </div>
+          </Specimen>
+
+          <Specimen
+            name="Barras comparadas"
+            rule="Una cifra contra su referencia: hoy contra lo común en un taco, el programa contra la flota real. Cada barra mide lo que su cifra, desde cero, contra la mayor; la que importa va en su tono y con la cifra grande, la referencia en gris. La cifra y su rótulo van escritos al lado: la barra es de adorno. En vez de «toma 21 min en vez de 1»."
+          >
+            <CompareBars
+              className="w-full max-w-xs"
+              bars={[
+                { key: 'hoy', label: 'hoy', value: 21, display: '21 min', tone: 'stale', emphasis: true },
+                { key: 'comun', label: 'lo común', value: 1, display: '1 min' },
+              ]}
+            />
+            <CompareBars
+              className="w-full max-w-xs"
+              bars={[
+                { key: 'programa', label: 'programa', value: 85, display: '85', tone: 'stale', emphasis: true },
+                { key: 'flota', label: 'flota real', value: 23, display: '23', tone: 'foreground' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Línea de tiempo"
+            rule="La historia de un contrato, un proyecto o un servicio: una fecha por hito, con su nombre y, debajo, chips o enlaces (un decreto, una empresa). Lo hecho con punto lleno; lo que falta, punteado y en gris. En vez de un párrafo con fechas."
+          >
+            <Timeline
+              className="w-full max-w-xs"
+              events={[
+                {
+                  key: 'bases',
+                  when: '20 ago 2025',
+                  title: 'Bases',
+                  detail: <StatusChip tone="muted">D.Ex. 3720/2025</StatusChip>,
+                  state: 'done',
+                },
+                {
+                  key: 'adjudicado',
+                  when: '30 oct 2025',
+                  title: 'Adjudicado',
+                  detail: <StatusChip tone="muted">D.Ex. 4805/2025</StatusChip>,
+                  state: 'done',
+                },
+                { key: 'inicio', when: 'sin fecha', title: 'Inicio', state: 'next' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Etapas"
+            rule="Dónde va un proyecto que todavía no existe: hecha, en curso o por venir, con su plazo debajo en dos o tres palabras. Hasta cinco etapas, en una fila también en el teléfono."
+          >
+            <StageSteps
+              className="w-full max-w-sm"
+              stages={[
+                { key: 'licitacion', label: 'Licitación', detail: 'adjudicada', state: 'done' },
+                { key: 'eia', label: 'Ingeniería y EIA', detail: 'hasta 2028', state: 'now' },
+                { key: 'obras', label: 'Obras', detail: 'sin financiamiento', state: 'next' },
+                { key: 'servicio', label: 'Servicio', detail: 'sin año', state: 'next' },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Tira de paradas"
+            rule="Un recorrido corto de arriba abajo, en el color de su capa: las puntas llenas y en negrita, una parada que no está en el mapa con el punto punteado y un tramo que todavía no existe con la línea punteada. Con cifras por parada (la tarifa a cada punta) es una tabla; sin ellas, una lista. En vez de «Lota – Coronel – Quetra…» y de una cadena de precios."
+            className="items-start gap-6"
+          >
+            <StopStrip
+              className="w-full max-w-xs"
+              label="Tarifa adulto máxima"
+              color="#8a5a1a"
+              columns={['a Coronel', 'a Santa Juana']}
+              stops={[
+                { key: 'coronel', name: 'Coronel' },
+                { key: 'quetra', name: 'Quetra', cells: ['$500', '$1.000'] },
+                { key: 'santa-rosa', name: 'Santa Rosa', unplaced: true, tag: <StatusChip tone="dashed">sin ubicar</StatusChip>, cells: ['$600', '$900'] },
+                { key: 'patagual', name: 'El Patagual', cells: ['$700', '$900'] },
+                { key: 'santa-juana', name: 'Santa Juana' },
+              ]}
+            />
+            <StopStrip
+              className="w-full max-w-[14rem]"
+              label="Estaciones"
+              color="#0b5cad"
+              stops={[
+                { key: 'coronel', name: 'Coronel', tag: <StatusChip tone="muted">L2 hoy</StatusChip> },
+                { key: 'playa-blanca', name: 'Playa Blanca', planned: true },
+                { key: 'cousino', name: 'Cousiño', planned: true },
+                { key: 'lota', name: 'Lota', planned: true },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Tabla de salidas"
+            rule="Salidas de hora fija de un servicio con pocas: una fila por tipo de día, una columna por cabecera, cada hora en su chip. La fila de hoy va marcada con chips llenos y no se repite aparte. Con muchas salidas, la tira del día."
+          >
+            <ScheduleGrid
+              className="w-full max-w-sm"
+              label="Salidas"
+              columns={['desde Lota', 'desde Santa Juana']}
+              rows={[
+                { key: 'lv', label: 'L a V', cells: [['06:40', '13:00', '17:40'], ['08:30', '14:45', '19:30']], today: true },
+                { key: 'sab', label: 'Sáb', cells: [['06:40', '14:00'], ['08:30', '15:45']] },
+                { key: 'dom', label: 'Dom', cells: [['14:00'], ['15:45']] },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Días de la semana"
+            rule="Qué días corre algo, en la tira L M M J V S D: los días marcados llenos y los demás en gris; hoy, subrayado en verde. En vez de «martes, viernes y sábado», y como rótulo de la fila en una tabla de salidas cuando los días no son seguidos. El lector de pantalla lee los días dichos."
+            className="items-start gap-6"
+          >
+            <WeekDays days={[1, 4, 5]} label="martes, viernes y sábado" today={4} />
+            <ScheduleGrid
+              className="w-full max-w-sm"
+              label="Salidas con días sueltos"
+              columns={['desde Lo Martínez', 'desde Santa Juana']}
+              rows={[
+                { key: 'lv', label: <WeekDays days={[0, 4]} label="lunes y viernes" today={4} />, cells: [['09:00'], ['15:00']], today: true },
+                { key: 'mj', label: <WeekDays days={[1, 3]} label="martes y jueves" />, cells: [['06:15'], ['18:30']] },
+                { key: 'dom', label: <WeekDays days={[6]} label="domingo" />, cells: [['17:30'], ['16:30']] },
+              ]}
+            />
+          </Specimen>
+
+          <Specimen
+            name="Filas de datos"
+            rule="«Sobre estos datos» y «Cómo pagar»: una fila por dato con su pictograma, la fuente o el valor en chips y, si hace falta, una nota corta debajo. Un chip con enlace lleva a la fuente; uno punteado marca un dato aproximado o viejo. Los rótulos de la ficha se explican aparte, término y significado en una línea."
+          >
+            <div className="w-full max-w-sm space-y-2 text-detalle text-muted-foreground">
+              <DataRows
+                rows={[
+                  {
+                    key: 'red',
+                    icon: <Pictogram kind="paradero" />,
+                    what: 'Trazado y paraderos',
+                    value: <SourceChip href="#">Transapp · 30 nov 2026</SourceChip>,
+                  },
+                  {
+                    key: 'frecuencia',
+                    icon: <Pictogram kind="en-vivo" />,
+                    what: 'Frecuencia',
+                    value: (
+                      <>
+                        <SourceChip>GPS · 6 días hábiles</SourceChip>
+                        <SourceChip tone="stale">donde no midió: programa 2025</SourceChip>
+                      </>
+                    ),
+                    note: 'Cada cuánto pasa, medido con las micros en la calle.',
+                  },
+                ]}
+              />
+              <TermList terms={[{ term: 'cada 9 min', meaning: 'lo que midió el GPS en esa hora' }]} />
+            </div>
+          </Specimen>
+
+          <Specimen
+            name="Fila de cifras"
+            rule="Dos a cuatro números que cuentan un hecho, cada uno con su rótulo chico debajo, en vez de la oración que los encadena. La cifra que avisa va en ámbar. Un dato que no es cifra, como el último día, va en un chip al lado."
+          >
+            <FigureRow
+              figures={[
+                { key: 'micros', value: '43', label: 'micros por otra calle' },
+                { key: 'dias', value: '2', label: 'días' },
+                { key: 'pasaron', value: '0', label: 'pasaron por aquí', tone: 'stale' },
+              ]}
+            />
+          </Specimen>
         </div>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de una ficha</h3>
         <p>
-          Paradero, recorrido, terminal o punto: todas las fichas tienen el mismo orden, para que se lean sin
-          pensar.
+          Paradero, recorrido, lugar, terminal, aeropuerto, corredor, bus rural o proyecto: todas las fichas tienen el
+          mismo orden y las mismas piezas, para que se lean sin pensar.
         </p>
         <ol className="ml-5 list-decimal space-y-1">
           <li>
             Sobretítulo: pictograma y tipo («Paradero», «Estación Biotrén», «Terminal / Estación intermodal»).
           </li>
-          <li>Título: el nombre, en 18 px y seminegrita. Debajo, en 13 px, el código en mono y un dato corto.</li>
-          <li>Acciones: dos o tres botones con borde, en una fila que puede partirse.</li>
           <li>
-            Junto a la «×», las herramientas secundarias en íconos: la estrella de favoritos (en la ficha de una línea y
-            en la de un paradero; llena cuando está guardada), Compartir y, en una línea, el wiki y reportar. Todos
-            miden lo mismo que la «×» (40 px en el teléfono, 36 en el computador, 44 con el dedo), van uno junto al
-            otro y se centran en la primera línea de la cabecera: el eyebrow, la insignia de la línea o «Volver». Si
-            el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.
+            Título: el nombre, en 18 px («título») y seminegrita. Debajo, en 13 px («cuerpo»), el código en mono y un
+            dato corto.
+          </li>
+          <li>
+            Acciones: lo que se hace con el mapa o el viaje («Seguir», «Desde aquí», «Hasta aquí», «Agregar al mapa»,
+            «Centrar»), hasta tres botones con borde, iguales y en una sola fila; uno solo ocupa la mitad. Bajo 390 px
+            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan.
+          </li>
+          <li>
+            Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
+            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
+            línea, reportar.
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>Miden lo mismo que la «×»: 40 px en el teléfono, 36 en el computador y 44 con el dedo.</li>
+              <li>Van uno junto al otro, centrados en la primera línea de la cabecera: el eyebrow, la insignia o «Volver».</li>
+              <li>Si el medio («Micro») no cabe junto a la insignia, se omite antes de empujar el título.</li>
+            </ul>
+          </li>
+          <li>
+            Arriba del contenido, a lo más una nota de una línea, y solo si cambia el viaje: «Todavía no existe.», «Sin
+            paraderos publicados», un servicio sin contrato vigente.
           </li>
           <li>Contenido en secciones separadas por 24 px, cada una con su título de sección.</li>
-          <li>Donde un dato no es obvio, de dónde sale, en 12 px y en el color secundario.</li>
+          <li>
+            Al pie, plegado, «Sobre estos datos»: cerrado dice de dónde sale todo en una línea (la fuente y su fecha);
+            abierto, cómo se armó el dibujo y las fuentes con su enlace, en 12 px y en el color secundario. La
+            explicación técnica va ahí, nunca arriba.
+          </li>
         </ol>
+        <p>
+          En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
+          acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>
@@ -766,15 +1172,20 @@ export default function SistemaGraficoInterfaz() {
             del título, «Quitar todos» (con Deshacer). Se guardan en el navegador, no en una cuenta.
           </li>
           <li>
-            «En el mapa»: lo que está dibujado, cada línea con su insignia «como en la micro» (el código grande y el
-            nombre al lado) y una «x» que la saca del mapa;
-            tocar la insignia abre la ficha. Una línea fuera de horario va atenuada y con contorno punteado. A la
-            derecha del título, «Quitar todo». El visor abre sin líneas: entonces dice cómo agregar una. Pasadas las once, «+N».
+            Un renglón con lo que está dibujado: «9 en el mapa» y, a la derecha, «Quitar todo».
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>
+                «9 en el mapa» es un filtro, como «Ahora»: apretado, el catálogo muestra solo esas líneas, cada una en su
+                fila con la casilla marcada (también las que «Ahora» saca del dibujo).
+              </li>
+              <li>Las líneas dibujadas no se repiten en insignias aparte: antes salían dos veces.</li>
+              <li>Si hay líneas fuera de horario, debajo dice cuántas no se dibujan; sin líneas, dice cómo agregar una.</li>
+            </ul>
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
-            la insignia «como en la micro», su nombre corto en hasta dos renglones, el punto de «Operando ahora» y la
-            casilla del mapa. Un interurbano dice debajo su operador. Las insignias de una lista miden lo que la más
+            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto de «Operando ahora» y la
+            casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
             ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
           <li>
@@ -784,8 +1195,81 @@ export default function SistemaGraficoInterfaz() {
             está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
             mapa.
           </li>
-          <li>Pie: Planificador, Fuentes de datos, Wiki y Código abierto.</li>
+          <li>
+            Pie: Planificador, Fuentes de datos, Wiki y Código abierto (el repositorio en GitHub; no va en la
+            cabecera, ni en el visor ni en el wiki).
+          </li>
         </ol>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Anatomía del índice del wiki</h3>
+        <p>
+          El índice del wiki es su barra de recorridos: las mismas piezas en el mismo orden, así pasar del visor al
+          wiki no cambia la manera de buscar. De arriba abajo:
+        </p>
+        <ol className="ml-5 list-decimal space-y-1">
+          <li>
+            El buscador, fijo arriba: no se va al bajar por la lista. Busca en el título, el resumen, la categoría y
+            las palabras clave de cada artículo («tne» lleva a BusPay); mientras tiene texto, los resultados
+            reemplazan a la lista, con el título entero, lo que calza en seminegrita y la categoría debajo. Enter
+            abre el primero, las flechas pasan del campo a los resultados y Escape vacía el campo. En el computador,{' '}
+            <Kbd>⌘</Kbd> <Kbd>K</Kbd> o <Kbd>Ctrl</Kbd> <Kbd>K</Kbd> lleva a él, como al buscador del visor.
+          </li>
+          <li>
+            Portada, Cambios recientes y Artículo al azar, como filas sueltas con su ícono. Cambios recientes lleva a
+            la derecha la fecha del último cambio, donde una categoría lleva su cuenta.
+          </li>
+          <li>
+            Las categorías, como los grupos de la barra: el nombre en 15 px («destacado») y seminegrita, cuántos
+            artículos tiene y la flecha. La del artículo que se lee viene abierta, con ese artículo marcado como la
+            fila elegida de la barra y a la vista aunque esté al final de la lista; las demás quedan como las dejó
+            la persona. Abierta, sus artículos cuelgan de la línea guía, con el pictograma del medio en una columna
+            propia: los títulos empiezan a la misma altura aunque no todos lo tengan.
+          </li>
+          <li>
+            Cada artículo, en un renglón: si su título no cabe, el índice usa un nombre corto que se entiende bajo
+            su categoría («Perímetro de Tomé», «Concepción ↔ Florida»). El título entero va en el artículo, en el
+            buscador y en la portada.
+          </li>
+          <li>Pie: Visor, Planificador y Fuentes de datos; Contacto y Código abierto, como el de la barra.</li>
+        </ol>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>
+            Desde 1024 px, acoplado a la izquierda con 288 px; el botón de la cabecera, donde está el de la barra en el
+            visor, lo oculta y lo vuelve a mostrar.
+          </li>
+          <li>
+            Antes, el mismo botón lo abre en un panel desde la izquierda, sobre el artículo: elegir un artículo lo cierra,
+            y Atrás también.
+          </li>
+          <li>
+            Abierto con ese botón, el foco va a la «×» y no al buscador, para que el teléfono no saque el teclado; la lupa
+            de la cabecera lo abre con el foco en el buscador.
+          </li>
+        </ul>
+
+        <h3 className="pt-2 text-[14px] font-semibold">Columna del mapa</h3>
+        <p>
+          A la derecha del mapa, dos bloques de botones de 40 px. Arriba, lo del mapa: pantalla completa, Capas y
+          «Cómo empezar». Abajo, las herramientas: a la vista solo las de todos los días, el planificador y la
+          tarjeta BusApp; las de nicho (Operadores, Calidad de datos, Descargar datos y Fondo de pantalla) van en el
+          menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
+          «Más herramientas») encendido.
+        </p>
+        <h3 className="pt-2 text-[14px] font-semibold">Anchos de pantalla</h3>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Teléfono chico (bajo 360 px; se prueba en 320): las insignias van solo con el código, la cabecera deja
+            menos aire para que el nombre del sitio quepa entero y todo título largo pasa de renglón. Nada se corta
+            con «…».
+          </li>
+          <li>Teléfono (bajo 768 px): la barra se abre encima del mapa y las fichas son una hoja que sube desde abajo.</li>
+          <li>
+            Tableta (768 a 1023 px): la barra va acoplada, pero al abrir una ficha se pliega y vuelve sola al
+            cerrarla. Juntas dejaban una tira de mapa. Abierta a mano sobre una ficha, se queda hasta que se abre
+            otra.
+          </li>
+          <li>Computador (desde 1024 px): barra y ficha a la vez; la leyenda parte abierta.</li>
+        </ul>
       </Section>
 
       <RowsSection />
@@ -840,6 +1324,31 @@ export default function SistemaGraficoInterfaz() {
             items={(Object.keys(future) as FutureProjectMode[]).map((k) => [FUTURE_MODE_LABEL[k], future[k]])}
           />
         </div>
+        <h3 className="pt-2 text-[14px] font-semibold">El viaje abierto del planificador</h3>
+        <p>
+          Al abrir una opción del planificador, el mapa se acerca a todo el viaje y lo dibuja en su propia capa, sobre los
+          recorridos y bajo las micros y los pines:
+        </p>
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Cada micro o tren en su color y con borde, solo entre donde se sube y donde se baja.</li>
+          <li>Donde se sube y se baja, un punto en el color de la línea; donde se cambia, un anillo en el color del texto.</li>
+          <li>
+            Lo que se camina, punteado en el color del texto y en línea recta entre sus puntas: los metros por calles los dice
+            el paso a paso, y A y B no salen a ningún servicio para trazarlo.
+          </li>
+          <li>
+            «Por calles» en el pase hace que el punteado siga las calles y acerca el mapa al trecho más largo; tocar un
+            «Camina …» lleva el mapa a ese trecho.
+          </li>
+          <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
+          <li>
+            Con «Ir», el viaje sigue dibujado con el planificador cerrado y, en el teléfono, el mapa te sigue: ver{' '}
+            <a href="/wiki/sistema-grafico-ir" className="underline underline-offset-2">
+              Ir paso a paso
+            </a>
+            .
+          </li>
+        </ul>
       </Section>
 
       <Section title="Escalas de datos">
@@ -927,11 +1436,13 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="text-[14px] font-semibold">La excepción: calidad del aire</h3>
         <AirQualityScale />
         <p>
-          Sus cinco categorías (de Buena a Emergencia, por PM2,5) se quedan con los colores de semáforo con que se
-          avisan los episodios, de verde a morado: la gente ya los conoce y cambiarlos confundiría. Como el rojo y el
-          verde están en la misma escala, el color nunca va solo: cada estación lleva su valor de PM2,5 en el mapa y la
-          leyenda nombra las cinco categorías con su rango. Simuladas con daltonismo quedan a 0,04 o más entre sí, menos
-          que la escala de severidad: por eso el nombre es obligatorio.
+          Sus cinco categorías (de Buena a Emergencia, por PM2,5) se quedan con los colores de semáforo con que se avisan
+          los episodios, de verde a morado: la gente ya los conoce y cambiarlos confundiría.
+        </p>
+        <p>
+          Como el rojo y el verde están en la misma escala, el color nunca va solo: cada estación lleva su valor de PM2,5
+          en el mapa y la leyenda nombra las cinco categorías con su rango. Simuladas con daltonismo quedan a 0,04 o más
+          entre sí, menos que la escala de severidad: por eso el nombre es obligatorio.
         </p>
       </Section>
 
@@ -947,9 +1458,11 @@ export default function SistemaGraficoInterfaz() {
             <code className="font-mono">TRAFFIC_SEVERITY</code>; no escribe colores propios.
           </li>
           <li>
-            La cobertura sale de <code className="font-mono">coverageBin(distancia)</code> y se pinta a{' '}
-            <code className="font-mono">COVERAGE_OPACITY</code>; la muestra de su leyenda es{' '}
-            <code className="font-mono">blendOver</code> sobre la tierra del tema.
+            La cobertura usa los cortes de <code className="font-mono">COVERAGE_BINS</code> y se pinta a{' '}
+            <code className="font-mono">COVERAGE_OPACITY</code>. La distancia se interpola entre los centros de celda y
+            de ahí salen las curvas de cada corte (<code className="font-mono">coverage-bands.ts</code>): zonas de
+            borde nítido, no cuadros, pintadas dentro del mapa base, bajo el agua, las calles y los rótulos. Su color
+            en el mapa y en la leyenda es <code className="font-mono">blendOver</code> sobre la tierra del tema.
           </li>
           <li>
             Las pruebas están en <code className="font-mono">map-theme.test.ts</code>, con la simulación de{' '}
@@ -970,7 +1483,7 @@ export default function SistemaGraficoInterfaz() {
             Si nombra un concepto de transporte, lleva su pictograma de{' '}
             <code className="font-mono">src/brand/pictograms.ts</code>; si es una acción, un ícono de Lucide.
           </li>
-          <li>Si se toca, 40 px de alto en el teléfono y el anillo de foco.</li>
+          <li>Si se toca, 40 px de alto en el teléfono (44 × 44 de zona con el dedo) y el anillo de foco.</li>
           <li>Agrega su muestra a esta página, con la regla de cuándo usarlo.</li>
         </ul>
       </CollapsibleSection>

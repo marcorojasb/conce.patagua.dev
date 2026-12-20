@@ -193,7 +193,7 @@ export function TraceFigure({ project: id, ends }: Props) {
       <figcaption className="space-y-1 text-muted-foreground">
         <p>
           <span className="font-medium text-foreground">Proyecto: todavía no existe.</span>{' '}
-          {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionNote}
+          {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionAbout}
         </p>
         <MapLink project={project.id}>Ver en el mapa</MapLink>
       </figcaption>

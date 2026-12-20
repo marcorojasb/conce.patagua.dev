@@ -11,6 +11,7 @@
 
 import { distanceMeters, pathMeasures, projectOntoPath, type LatLng } from './geo.ts';
 import type { ScheduledTrip } from '../../src/types/transport.ts';
+import { visorServiceName } from '../../src/realtime/source-names.ts';
 
 export type TransappDirection = 'I' | 'R';
 export type TransappDayType = 'L' | 'S' | 'D';
@@ -288,6 +289,32 @@ export function pathLength(path: readonly LatLng[]): number {
   return measures[measures.length - 1] ?? 0;
 }
 
+/**
+ * El recorrido del visor de un servicio de Transapp que ninguna línea usa: el
+ * inverso de visorServiceName, para que un servicio nuevo de la app entre al
+ * visor sin escribirlo a mano. Con la letra de la variante ("80T", sentido I)
+ * es un recorrido de un sentido con ese código ("80T", sentido 0; los sentidos
+ * sueltos se juntan después con one-way-pairs); con el sentido pegado
+ * ("305I", "B03R") es la línea sin él; con la Y ("02CY", "301Y"), la variante
+ * con la Y. null si el nombre no tiene ninguna de esas formas: ese servicio
+ * queda sin línea y el sync lo avisa.
+ */
+export function newLineOfService(
+  name: string,
+  direction: TransappDirection,
+): { ref: string; directionId: 0 | 1 } | null {
+  const fromRow: 0 | 1 = direction === 'I' ? 0 : 1;
+  const suffixed = /^((?:\d{3}|B\d{2})(?:AU)?)([IR])$/.exec(name);
+  const candidate = suffixed
+    ? { ref: suffixed[1], directionId: (suffixed[2] === 'I' ? 0 : 1) as 0 | 1 }
+    : /^\d{2}[A-Z]Y$/.test(name)
+      ? { ref: `${name.slice(0, 3)}-Y`, directionId: fromRow }
+      : /^\d{3}Y$/.test(name) || /^\d{2}[A-Z]$/.test(name)
+        ? { ref: name, directionId: fromRow }
+        : null;
+  return candidate && visorServiceName(candidate.ref, candidate) === name ? candidate : null;
+}
+
 export interface TransappNewLine {
   /** Código del visor, con la regla de visorServiceName: "20NF" = 20N ida + 20F regreso, "50S-Y" = 50SY. */
   ref: string;
@@ -303,21 +330,18 @@ export interface TransappNewLine {
 }
 
 /**
- * Servicios de Transapp que el GTFS de la DTPR no tiene (los 11 que la fuente
- * en vivo ya seguía). Cada par es una ida y un regreso del mismo número con
- * las cabeceras cruzadas (20N sale de Calle 6 hacia el centro y 20F vuelve
- * del centro a Calle 6); las "Y" son variantes de un solo sentido, como la
- * 02C-Y y la 80J-Y, y como ellas llevan en el letrero la variante sin la Y.
- * La 02H recorre lo que la DTPR llamaba 02L-Y (Hualpensan 02L - Los
- * Copihues): la 02LH la reemplaza y toma su programa.
+ * Líneas de Transapp que el GTFS de la DTPR no tiene y piden un ajuste a mano.
+ * Las demás entran solas (newLineOfService; así 20NF, 30ZH y 80BV desde el
+ * 15-12-2026). Las "Y" son variantes de un solo sentido, como la 02C-Y y la
+ * 80J-Y, y como ellas llevan en el letrero la variante sin la Y. La 02H
+ * recorre lo que la DTPR llamaba 02L-Y (Hualpensan 02L - Los Copihues): la
+ * 02LH la reemplaza y toma su programa. Una línea se suma aquí solo si entra
+ * mal sola: nunca para que pase un caso de ejemplo.
  */
 export const TRANSAPP_NEW_LINES: readonly TransappNewLine[] = [
   { ref: '02LH', directions: [0, 1], replaces: '02L-Y', programs: { 1: ['02L-Y', 1] } },
-  { ref: '20NF', directions: [0, 1] },
-  { ref: '30ZH', directions: [0, 1] },
   { ref: '50S-Y', directions: [0], operatorFrom: '50SU' },
   // Transapp escribe "Noguen"; terminan en el Zoológico, donde la 70F de la DTPR dice "Nonguén".
   { ref: '70F-Y', directions: [1], destinations: { 1: 'Nonguén' } },
   { ref: '70H-Y', directions: [1], destinations: { 1: 'Nonguén' } },
-  { ref: '80BV', directions: [0, 1] },
 ];

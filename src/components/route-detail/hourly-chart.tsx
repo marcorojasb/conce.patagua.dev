@@ -1,5 +1,10 @@
-import type { ReactNode } from 'react';
+import { FigureRow, type Figure } from '@/components/ui/figure-row';
 import { cn } from '@/lib/utils';
+
+// Salidas por hora: una barra por hora y, debajo, las cifras que importan
+// (cuántas en la hora punta y a qué horas, y cuántas ahora) en una fila de
+// cifras, no en una oración. Las barras de la hora punta van más oscuras y la
+// de ahora, llena.
 
 const AXIS_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 /** Con más horas empatadas en el máximo, nombrarlas no ayuda a leer el gráfico. */
@@ -22,28 +27,22 @@ export function HourlyChart({
   const peaks = hourly.flatMap((count, hour) => (count === max ? [hour] : []));
   const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
   const plural = (n: number) => `${n} ${n === 1 ? 'salida' : 'salidas'}`;
+  // A intervalo parejo no hay una hora punta: no se dice nada.
   const showPeak = !evenlySpaced && total > 2;
+  const peakMarked = showPeak && peaks.length <= MAX_PEAK_HOURS_LISTED;
+  const listJoin = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items[0]);
 
-  let peakText: ReactNode = null;
-  if (evenlySpaced && total > 2) {
-    peakText = 'Salidas a intervalo parejo: no hay una hora con más salidas.';
-  } else if (showPeak && peaks.length <= MAX_PEAK_HOURS_LISTED) {
-    const hours = peaks.map(hh);
-    const list = hours.length > 1 ? `${hours.slice(0, -1).join(', ')} y ${hours[hours.length - 1]}` : hours[0];
-    peakText = (
-      <>
-        {peaks.length > 1 ? 'Horas con más salidas: ' : 'Hora con más salidas: '}
-        <span className="font-medium text-foreground">{list}</span> ({plural(max)}
-        {peaks.length > 1 ? ' c/u' : ''})
-      </>
-    );
-  } else if (showPeak) {
-    peakText = `Hasta ${plural(max)} por hora, en ${peaks.length} horas del día.`;
+  const figures: Figure[] = [];
+  if (showPeak) {
+    figures.push({
+      key: 'punta',
+      value: max,
+      label: peakMarked ? `${peaks.length > 1 ? 'en horas punta' : 'en hora punta'} · ${listJoin(peaks.map(hh))}` : `en ${peaks.length} horas punta`,
+    });
   }
-  const nowText =
-    currentHour !== null && !(showPeak && peaks.length === 1 && peaks[0] === currentHour)
-      ? `ahora (${hh(currentHour)}): ${plural(hourly[currentHour])}`
-      : null;
+  if (currentHour !== null && !(peakMarked && peaks.length === 1 && peaks[0] === currentHour)) {
+    figures.push({ key: 'ahora', value: hourly[currentHour], label: `ahora · ${hh(currentHour)}` });
+  }
 
   return (
     <div className="rounded-md border bg-card p-3">
@@ -70,7 +69,9 @@ export function HourlyChart({
                     ? 'bg-border'
                     : isCurrent
                       ? 'bg-foreground'
-                      : 'bg-foreground/30',
+                      : peakMarked && count === max
+                        ? 'bg-foreground/60'
+                        : 'bg-foreground/30',
                 )}
                 style={{ height: count === 0 ? 2 : `${Math.max((count / max) * 100, 6)}%` }}
               />
@@ -78,7 +79,7 @@ export function HourlyChart({
           );
         })}
       </div>
-      <div className="mt-1 flex gap-[2px] text-[11px] tabular-nums text-muted-foreground" aria-hidden>
+      <div className="mt-1 flex gap-[2px] text-nota tabular-nums text-muted-foreground" aria-hidden>
         {hourly.map((_, hour) => (
           <span
             key={hour}
@@ -88,13 +89,7 @@ export function HourlyChart({
           </span>
         ))}
       </div>
-      {(peakText || nowText) && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {peakText}
-          {peakText && nowText && ' · '}
-          {nowText}
-        </p>
-      )}
+      {figures.length > 0 && <FigureRow figures={figures} className="mt-2" data-hourly-figures />}
     </div>
   );
 }

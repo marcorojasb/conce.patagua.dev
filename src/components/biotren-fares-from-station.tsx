@@ -3,9 +3,11 @@
 // se baja (src/data/biotren-fares.ts).
 
 import { useState } from 'react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { List, ListRow, ListRowText } from '@/components/ui/list';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { StatusChip } from '@/components/ui/status-chip';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '@/data/biotren.generated';
 import { BIOTREN_FARES_SINCE } from '@/data/biotren-fares';
 import { biotrenFare, biotrenFareZone } from '@/lib/biotren-fares';
@@ -68,7 +70,7 @@ export function BiotrenFaresFromStation({ stopId }: { stopId: string }) {
             <span
               className={cn(
                 'shrink-0 text-right tabular-nums',
-                row.amount == null ? 'text-[12px] text-muted-foreground' : 'text-sm font-medium',
+                row.amount == null ? 'text-detalle text-muted-foreground' : 'text-cuerpo leading-5 font-medium',
               )}
             >
               {row.amount == null ? 'Sin dato' : formatClp(row.amount)}
@@ -76,17 +78,23 @@ export function BiotrenFaresFromStation({ stopId }: { stopId: string }) {
           </ListRow>
         ))}
       </List>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-        Con tarjeta Conecta, desde el <span className="whitespace-nowrap">{SINCE}</span>. Con
-        transbordo en Concepción se paga un solo pasaje.
-        {missing && ' Sin dato: EFE no lo publica.'}{' '}
+      {/* Con qué se paga, desde cuándo y el transbordo, en chips; el cálculo lo explica el wiki. */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-1" data-biotren-fare-facts>
+        <StatusChip tone="muted" icon={<Pictogram kind="tarjeta" />}>
+          tarjeta Conecta
+        </StatusChip>
+        <StatusChip tone="muted" className="whitespace-nowrap">
+          desde {SINCE}
+        </StatusChip>
+        <StatusChip tone="muted">transbordo en Concepción: un pasaje</StatusChip>
+        {missing && <StatusChip tone="dashed">sin dato: EFE no lo publica</StatusChip>}
         <a
           href={`${wikiUrl('biotren')}#tarifas-vigentes-2026`}
-          className="underline decoration-foreground/30 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground focus-ring"
+          className="ml-1 text-detalle text-muted-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground focus-ring"
         >
           Cómo se calcula
         </a>
-      </p>
+      </div>
     </section>
   );
 }

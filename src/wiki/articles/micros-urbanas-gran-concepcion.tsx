@@ -41,7 +41,7 @@ const EXAMPLES: Array<[string, string, Sign, Sign]> = [
   ['14ZU', 'Chiguayante Sur', ['14Z', 'Term. Collao'], ['14U', 'Los Altos']],
   ['24MF', 'San Remo', ['24M', 'Los Fresnos'], ['24F', 'Candelaria']],
   ['30QE', 'Ruta Las Playas', ['30Q', 'Higueras'], ['30E', 'Penco Chico']],
-  ['80H', 'Las Galaxias', null, ['80H', 'Hualqui']],
+  ['80KH', 'Las Galaxias', ['80K', 'San Vicente'], ['80H', 'Hualqui']],
   ['B02', 'Biobús', ['B02', 'Casino Marina del Sol'], ['B02', 'Centro Concepción']],
 ];
 
@@ -87,7 +87,7 @@ export default function MicrosUrbanasGranConcepcion() {
           </>,
           <>
             El feed vence el 31-dic-2025 y no trae 11 servicios de 2026. El mapa muestra
-            «Horario» (estimación) o «GPS en vivo», nunca las dos a la vez.
+            las micros con GPS y estima solo los sentidos donde el GPS no está.
           </>,
         ]}
       />
@@ -179,8 +179,17 @@ export default function MicrosUrbanasGranConcepcion() {
             zona; con los años sí (10A y 02A).
           </li>
           <li>
-            Los servicios de un solo sentido (70F, 80H) traen solo la letra de ese
+            Los servicios de un solo sentido (70F, 80J-Y) traen solo la letra de ese
             destino. La Biobús usa B + número, sin letras.
+          </li>
+          <li>
+            <strong>Sentidos sueltos.</strong> El feed trae cada sentido de la 80
+            como un servicio aparte (80J, 80K y 80L a San Vicente; 80Q, 80H y 80Z
+            de vuelta). El visor junta la ida y el regreso que van por las mismas
+            calles y vuelven al mismo lugar: <MapLink route="80JQ">80JQ</MapLink>,{' '}
+            <MapLink route="80KH">80KH</MapLink> y <MapLink route="80LZ">80LZ</MapLink>, como en el
+            programa de la DTPR. La regla vale para todas las líneas: la 70 y la
+            11C con la 11M no vuelven al mismo lugar y siguen aparte.
           </li>
           <li>
             <strong>Letreros cruzados.</strong> En <MapLink route="02AD">02AD</MapLink>,
@@ -203,31 +212,45 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             <strong>Líneas y sentido.</strong> Se elige una línea (por ejemplo{' '}
             <MapLink route="30QE">30QE</MapLink>) y un sentido; el mapa dibuja el trazado
-            y sus paraderos. La ficha muestra la frecuencia y la ventana del programa
-            oficial (no es un itinerario).
+            y sus paraderos. La ficha muestra cada cuánto pasan según el GPS y, donde
+            no hay medición, la frecuencia del programa oficial (no es un itinerario).
           </li>
           <li>
-            <strong>Modo Horario.</strong> Micros estimadas según el programa
-            oficial, nunca GPS; la interfaz las rotula como estimación. Donde se
-            conoce la flota, no se dibujan más micros que buses tiene la línea.
+            <strong>Micros en el mapa.</strong> Un solo mapa: las micros con GPS real
+            y, solo en los sentidos donde el GPS no está, micros estimadas con la
+            frecuencia que midió el GPS o, sin ella, con el programa.
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>Un mismo sentido nunca lleva las dos.</li>
+              <li>Un sentido que suele tener GPS y ahora no muestra micros no se rellena: es una pausa o ya no opera.</li>
+              <li>La barra «Ahora en el mapa» cuenta las que van con GPS y las estimadas; el globo de cada estimada lo dice.</li>
+              <li>Donde se conoce la flota, no se estiman más micros que buses tiene la línea.</li>
+            </ul>
           </li>
           <li>
-            <strong>Modo GPS en vivo.</strong> Solo posiciones GPS reales. El mapa
-            dibuja una fuente a la vez y no rellena el modo GPS con estimaciones; una
-            línea sin micros dice «sin GPS ahora».
-          </li>
-          <li>
-            <strong>Llegadas en vivo.</strong> Al abrir un paradero en modo GPS en vivo
-            (o en su pestaña «GPS en vivo»), la ficha lista las micros que vienen, con
-            minutos y distancia. En modo Horario muestra las próximas pasadas del
-            programa. La fuente es la app de
-            Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso.
-            Si no está activada en el servidor, el visor lo dice.
+            <strong>Ficha del paradero.</strong>
+            <ul className="mt-1 ml-4 list-disc space-y-0.5">
+              <li>
+                Arriba, las llegadas en vivo, con minutos y distancia. Los de una micro que el GPS de su línea ve venir los
+                estima el visor con ese GPS y la velocidad de la última hora: los de la app son optimistas cerca del paradero.
+              </li>
+              <li>
+                Si la app deja fuera una micro que su GPS ve venir (6 % de las veces, en todas las líneas), la ficha la suma
+                marcada «no la anuncia la app».
+              </li>
+              <li>
+                Debajo, «Más tarde»: las demás líneas del paradero, con cada cuánto pasan según el GPS, las salidas de hora
+                fija y la primera y la última; sin nada en vivo, «Próximas pasadas».
+              </li>
+              <li>
+                La fuente es la app de Transapp, no oficial ni documentada: puede cambiar o cortarse sin aviso, y si no está
+                activada en el servidor, el visor lo dice.
+              </li>
+            </ul>
           </li>
           <li>
             Ejemplos para abrir: <MapLink route="10AN">10AN</MapLink>,{' '}
             <MapLink route="24MF">24MF</MapLink>,{' '}
-            <MapLink route="14ZU">14ZU</MapLink>, <MapLink route="80H">80H</MapLink> y{' '}
+            <MapLink route="14ZU">14ZU</MapLink>, <MapLink route="80KH">80KH</MapLink> y{' '}
             <MapLink route="B02">B02</MapLink>.
           </li>
         </ul>
@@ -280,6 +303,12 @@ export default function MicrosUrbanasGranConcepcion() {
               Diario Oficial · Res. Ex. 2044/2025 SEREMITT Biobío
             </SourceLink>{' '}
             («Unidad de Negocios Nº 60», Buses Tucapel)
+          </li>
+          <li>
+            <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf">
+              DTPR · ficha de modificación del programa UN80 (sep-2026)
+            </SourceLink>{' '}
+            (servicios 80JQ, 80KH, 80LZ, 80J-Y y 80BV, con ida y regreso)
           </li>
           <li>
             <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2019/11/11/estas-son-las-lineas-de-buses-que-han-llamado-a-paralizar-servicios-en-el-gran-concepcion.shtml">

@@ -345,6 +345,7 @@ export default function SeremittDtprBiobio() {
           <li><strong>Diario Oficial</strong>: publica decretos de perímetros, adjudicaciones y tarifas.</li>
           <li><strong>OIRS MTT</strong>: consultas y reclamos presenciales en Concepción y por formulario en mtt.gob.cl.</li>
           <li><strong>Subtrans</strong>: comunicados centrales y licitaciones grandes que afectan al Biobío.</li>
+          <li><strong>Cortes de tránsito</strong>: la SEREMITT y la UOCT avisan los cortes por obras y eventos en Transporte Informa Biobío, sin licencia de datos declarada. El visor los lee cada hora (ver <a href="/wiki/ferias-libres" className="underline underline-offset-2">Ferias libres y desvíos</a>).</li>
         </ul>
         <PendingBanner>
           <strong>Dirección física y teléfono de la sede en Concepción sin cotejar.</strong>{' '}
@@ -362,6 +363,9 @@ export default function SeremittDtprBiobio() {
           </SourceLink>
           <SourceLink href="https://www.diariooficial.interior.gob.cl/">
             Diario Oficial de la República de Chile
+          </SourceLink>
+          <SourceLink href="https://biobio.transporteinforma.cl/estado-de-la-movilidad/">
+            Transporte Informa Biobío · Estado de la movilidad
           </SourceLink>
         </Sources>
       </CollapsibleSection>

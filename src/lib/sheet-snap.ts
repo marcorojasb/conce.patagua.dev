@@ -32,3 +32,20 @@ export function shownSnap(snap: SheetSnap, collapsed: boolean, collapsedSnap: Sh
 export function toggleSnap(current: SheetSnap): SheetSnap {
   return current === 'full' ? 'half' : current === 'half' ? 'full' : 'half';
 }
+
+/** Bajado más que esto, la cabecera de la ficha se encoge (solo la hoja del teléfono). */
+export const COMPACT_ENTER_PX = 32;
+/** Vuelta casi arriba, la cabecera se abre de nuevo: el hueco evita que tiemble. */
+export const COMPACT_EXIT_PX = 4;
+
+/**
+ * ¿Cabecera encogida? Encogida deja el eyebrow y el título y esconde la
+ * descripción y las acciones (`collapsible` px), que vuelven al subir hasta
+ * arriba. Solo se encoge si, sin ellas, todavía queda más de
+ * COMPACT_ENTER_PX para bajar: si no, el área crece, el desplazamiento se
+ * recorta a casi cero y la cabecera se abriría sola.
+ */
+export function nextCompact(was: boolean, scrollTop: number, range: number, collapsible: number): boolean {
+  if (was) return scrollTop > COMPACT_EXIT_PX;
+  return scrollTop > COMPACT_ENTER_PX && range - collapsible > COMPACT_ENTER_PX;
+}

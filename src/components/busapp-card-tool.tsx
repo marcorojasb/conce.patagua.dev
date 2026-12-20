@@ -9,13 +9,15 @@
 // El pago siempre se hace allá: el visor no arma formularios de pago.
 
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { ExternalLink, Loader2, ShieldCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, Clock, ExternalLink, Loader2, Phone, ShieldCheck, Wallet } from 'lucide-react';
 import { PaymentTimeline } from '@/components/payment-timeline';
 import { Button } from '@/components/ui/button';
+import { FigureRow } from '@/components/ui/figure-row';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
+import { StatusChip } from '@/components/ui/status-chip';
 import { Switch } from '@/components/ui/switch';
 import { BUSAPP_RECHARGE_POINTS, BUSAPP_SERVICE_CENTERS, BUSAPP_SOURCE } from '@/data/busapp-points.generated';
 import { useClock } from '@/hooks/use-clock';
@@ -34,6 +36,7 @@ import {
 } from '@/lib/busapp-card';
 import { formatClp, URBAN_FARES, type FareKind } from '@/lib/fares';
 import { cn } from '@/lib/utils';
+import { wikiUrl } from '@/wiki/map-links';
 import { Pictogram } from '@/components/brand/pictogram';
 
 const QUICK_AMOUNTS = [1_000, 2_000, 3_000, 5_000, 10_000];
@@ -53,14 +56,21 @@ type Lookup =
   | { status: 'ok'; balance: number; at: Date }
   | { status: 'error'; error: LookupError };
 
-const LOOKUP_ERROR_TEXT: Record<LookupError, string> = {
-  disabled: 'La consulta dentro del visor no está activada: ábrela en mibusapp.cl.',
-  not_found: 'mibusapp.cl no encuentra esa tarjeta. Revisa el número impreso en el frente.',
-  blocked: 'La tarjeta está bloqueada. Llama al 600 600 0701 o ve a un centro de atención.',
-  not_enabled: 'mibusapp.cl dice que esa tarjeta no está habilitada para consultarla o recargarla en línea.',
-  rate_limited: 'Demasiadas consultas seguidas. Prueba en un minuto o ábrela en mibusapp.cl.',
-  failed: 'No se pudo consultar el saldo ahora. Ábrelo en mibusapp.cl.',
+/**
+ * Qué pasó con la consulta, en un chip, y qué hacer: abrir el sitio oficial,
+ * revisar el número, llamar o esperar. Sin oraciones: la acción es un enlace.
+ */
+const LOOKUP_ERROR: Record<LookupError, { chip: string; tone: 'stale' | 'muted'; next?: 'site' | 'number' | 'call' | 'wait' }> = {
+  disabled: { chip: 'consulta no activada aquí', tone: 'muted', next: 'site' },
+  not_found: { chip: 'mibusapp.cl no la encuentra', tone: 'stale', next: 'number' },
+  blocked: { chip: 'tarjeta bloqueada', tone: 'stale', next: 'call' },
+  not_enabled: { chip: 'no habilitada en línea', tone: 'stale' },
+  rate_limited: { chip: 'demasiadas consultas', tone: 'muted', next: 'wait' },
+  failed: { chip: 'sin respuesta', tone: 'muted', next: 'site' },
 };
+
+/** Atención al cliente de BusApp, para una tarjeta bloqueada. */
+const BUSAPP_PHONE = { display: '600 600 0701', href: 'tel:6006000701' };
 
 const KNOWN_ERRORS = new Set<LookupError>(['disabled', 'not_found', 'blocked', 'not_enabled', 'rate_limited']);
 
@@ -109,7 +119,7 @@ function timeLabel(at: Date): string {
 }
 
 const LINK_CLASS =
-  'inline-flex min-h-10 items-center gap-1 font-medium underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring md:min-h-8';
+  'inline-flex min-h-11 items-center gap-1 font-medium underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring md:min-h-8';
 
 export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () => void }) {
   const { card, remembered, fare } = useSyncExternalStore(subscribeBusappCard, getBusappCard, getBusappCard);
@@ -139,7 +149,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
   };
 
   return (
-    <div className="space-y-4 text-[12px]" data-busapp-card={card ? 'set' : 'empty'}>
+    <div className="space-y-4 text-detalle" data-busapp-card={card ? 'set' : 'empty'}>
       <PaymentTimeline now={new Date(now)} />
       <section aria-label="Tu tarjeta">
         {/* Con el formulario a la vista, su rótulo ("Número de la tarjeta") hace de título. */}
@@ -158,10 +168,10 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
               <div className="min-w-0">
-                <div className="font-mono text-sm font-medium tracking-wide" data-busapp-card-masked>
+                <div className="font-mono text-cuerpo leading-5 font-medium tracking-wide" data-busapp-card-masked>
                   {maskCardNumber(card)}
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-nota text-muted-foreground">
                   {remembered ? 'Recordada en este equipo' : 'Solo en esta pestaña'}
                 </div>
               </div>
@@ -184,7 +194,13 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
             </div>
 
             {canLookup && (
-              <BalanceBlock lookup={lookup} fareAmount={fareAmount} fareLabel={URBAN_FARES[fare].label} onLookup={onLookup} />
+              <BalanceBlock
+                lookup={lookup}
+                fareAmount={fareAmount}
+                fareLabel={URBAN_FARES[fare].label}
+                siteHref={rechargeUrl(card)}
+                onLookup={onLookup}
+              />
             )}
 
             <a
@@ -192,31 +208,33 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
               target="_blank"
               rel="noopener noreferrer"
               data-busapp-recharge-link
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-ring md:h-9"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-cuerpo leading-5 font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-ring md:h-9"
             >
               <Wallet className="size-4" aria-hidden />
               {canLookup ? 'Recargar en mibusapp.cl' : 'Ver saldo y recargar en mibusapp.cl'}
               <ExternalLink className="size-3.5" aria-hidden />
             </a>
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              Se abre el sitio oficial con tu número ya escrito: muestra el saldo, eliges el monto ({formatClp(RULES.min)} a{' '}
-              {formatClp(RULES.max)}) y pagas con transferencia desde tu banco. El visor no ve el pago.
-            </p>
+            <div className="flex flex-wrap gap-1.5" data-busapp-recharge-rules>
+              <StatusChip tone="muted">
+                recarga de {formatClp(RULES.min)} a {formatClp(RULES.max)}
+              </StatusChip>
+              <StatusChip tone="muted">transferencia bancaria</StatusChip>
+            </div>
           </div>
         )}
+        {/* Sin escribir el número aquí: la consulta del sitio oficial. Fuera de un párrafo, con su zona de toque. */}
         {!card && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            ¿Prefieres no escribirlo aquí?{' '}
+          <div className="mt-1">
             <a href={BUSAPP_BALANCE_PAGE} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
               Consultar saldo en mibusapp.cl
               <ExternalLink className="size-3" aria-hidden />
             </a>
-          </p>
+          </div>
         )}
       </section>
 
       <section>
-        <SectionLabel>¿Cuánto te alcanza?</SectionLabel>
+        <SectionLabel>Pasajes por carga</SectionLabel>
         <SegmentedControl
           label="Tarifa"
           variant="radio"
@@ -227,7 +245,7 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
         />
         <table className="mt-2 w-full text-left tabular-nums" data-busapp-trips>
           <caption className="sr-only">Pasajes de {formatClp(fareAmount)} por monto de recarga</caption>
-          <thead className="text-[11px] text-muted-foreground">
+          <thead className="text-nota text-muted-foreground">
             <tr>
               <th scope="col" className="py-1 font-normal">
                 Cargas
@@ -246,19 +264,22 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
             ))}
           </tbody>
         </table>
-        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-          Tarifa urbana. Cada micro se paga aparte (no hay transbordo) y hacia Tomé o Dichato el pasaje cuesta más. Saldo
-          máximo en la tarjeta: {formatClp(RULES.maxBalance)}.
-        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5" data-busapp-fare-rules>
+          <StatusChip tone="muted">tarifa urbana</StatusChip>
+          <StatusChip tone="muted">sin transbordo entre micros</StatusChip>
+          <StatusChip tone="muted">saldo máximo {formatClp(RULES.maxBalance)}</StatusChip>
+        </div>
       </section>
 
       <section>
         <SectionLabel>Recargar en persona</SectionLabel>
-        <p className="leading-snug">
-          {BUSAPP_SERVICE_CENTERS.length} centros de atención y {BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL')}{' '}
-          comercios del Gran Concepción.
-        </p>
-        <Button type="button" variant="outline" size="sm" className="mt-1.5" onClick={onShowRecharge}>
+        <FigureRow
+          figures={[
+            { key: 'centros', value: BUSAPP_SERVICE_CENTERS.length, label: 'centros de atención' },
+            { key: 'comercios', value: BUSAPP_RECHARGE_POINTS.length.toLocaleString('es-CL'), label: 'comercios' },
+          ]}
+        />
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onShowRecharge}>
           <Pictogram kind="recarga" className="size-3.5" />
           Ver dónde recargar en el mapa
         </Button>
@@ -266,7 +287,10 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
 
       <section>
         <SectionLabel>App BusApp</SectionLabel>
-        <p className="leading-snug">Paga con QR desde el celular y revisa tus movimientos con tu cuenta.</p>
+        <div className="flex flex-wrap gap-1.5">
+          <StatusChip tone="muted">pago con QR</StatusChip>
+          <StatusChip tone="muted">movimientos de la cuenta</StatusChip>
+        </div>
         <div className="mt-1 flex gap-4">
           <a href={BUSAPP_APP_LINKS.android} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
             Android
@@ -279,13 +303,15 @@ export default function BusappCardTool({ onShowRecharge }: { onShowRecharge: () 
         </div>
       </section>
 
-      <Notice icon={<ShieldCheck />}>
-        Tu número queda en esta pestaña{remembered ? ' y en este equipo, porque pediste recordarlo' : ''}: no va a la URL, al
-        historial ni a un servidor del visor
-        {canLookup
-          ? ', salvo al tocar "Consultar saldo": pasa una vez por el visor hacia mibusapp.cl, sin guardarse ni registrarse'
-          : ''}
-        . Los enlaces a mibusapp.cl lo llevan en el enlace, como su propio botón "Recargar esta tarjeta".
+      {/* Dónde queda el número y hacia dónde sale; el detalle, en el artículo de privacidad. */}
+      <Notice icon={<ShieldCheck />} data-busapp-privacy>
+        <p className="flex flex-wrap items-center gap-1">
+          <StatusChip tone="muted">{remembered ? 'guardado en este equipo' : 'solo en esta pestaña'}</StatusChip>
+          <StatusChip tone="muted">sale solo hacia mibusapp.cl</StatusChip>{' '}
+          <a href={wikiUrl('privacidad')} className="ml-1 underline underline-offset-2 hover:text-foreground">
+            Privacidad
+          </a>
+        </p>
       </Notice>
     </div>
   );
@@ -336,16 +362,11 @@ function CardForm({
         aria-describedby={hintId}
         className={cn('font-mono uppercase', invalid && 'border-[color:hsl(var(--destructive-text))]')}
       />
-      <p id={hintId} className={cn('text-[11px] leading-snug', invalid ? 'text-destructive' : 'text-muted-foreground')}>
-        {invalid
-          ? 'Escribe el número impreso en el frente: letras y números, de 6 a 20.'
-          : 'Está impreso en el frente de la tarjeta (letras y números).'}
+      <p id={hintId} className={cn('text-nota leading-snug', invalid ? 'text-destructive' : 'text-muted-foreground')}>
+        {invalid ? 'Número no válido: lleva de 6 a 20 letras y números.' : 'Impreso en el frente de la tarjeta.'}
       </p>
       <label className="flex min-h-10 items-center justify-between gap-3 md:min-h-8">
-        <span>
-          Recordar en este equipo
-          <span className="block text-[11px] text-muted-foreground">Si no, se olvida al cerrar la pestaña.</span>
-        </span>
+        <span>Recordar en este equipo</span>
         <Switch checked={remember} onCheckedChange={setRemember} aria-label="Recordar en este equipo" />
       </label>
       <div className="flex gap-2">
@@ -366,11 +387,13 @@ function BalanceBlock({
   lookup,
   fareAmount,
   fareLabel,
+  siteHref,
   onLookup,
 }: {
   lookup: Lookup;
   fareAmount: number;
   fareLabel: string;
+  siteHref: string;
   onLookup: () => void;
 }) {
   return (
@@ -378,10 +401,10 @@ function BalanceBlock({
       {lookup.status === 'ok' ? (
         <div className="flex items-end justify-between gap-2">
           <div>
-            <div className="text-[11px] text-muted-foreground">Saldo a las {timeLabel(lookup.at)}</div>
-            <div className="text-2xl font-semibold tabular-nums">{formatClp(lookup.balance)}</div>
-            <div className="text-[11px] text-muted-foreground">
-              {tripsFor(lookup.balance, fareAmount)} pasajes de {fareLabel.toLowerCase()} ({formatClp(fareAmount)})
+            <div className="text-nota text-muted-foreground">Saldo a las {timeLabel(lookup.at)}</div>
+            <div className="text-titulo font-semibold tabular-nums">{formatClp(lookup.balance)}</div>
+            <div className="text-nota text-muted-foreground">
+              {tripsFor(lookup.balance, fareAmount)} pasajes de {fareLabel.toLowerCase()} · {formatClp(fareAmount)}
             </div>
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onLookup}>
@@ -394,8 +417,40 @@ function BalanceBlock({
             {lookup.status === 'loading' && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
             {lookup.status === 'loading' ? 'Consultando…' : 'Consultar saldo'}
           </Button>
-          {lookup.status === 'error' && <p className="text-[11px] leading-snug">{LOOKUP_ERROR_TEXT[lookup.error]}</p>}
+          {lookup.status === 'error' && <LookupErrorRow error={lookup.error} siteHref={siteHref} />}
         </div>
+      )}
+    </div>
+  );
+}
+
+function LookupErrorRow({ error, siteHref }: { error: LookupError; siteHref: string }) {
+  const { chip, tone, next } = LOOKUP_ERROR[error];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-busapp-lookup-error={error}>
+      <StatusChip tone={tone} icon={<AlertTriangle />}>
+        {chip}
+      </StatusChip>
+      {next === 'site' && (
+        <a href={siteHref} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+          Ver en mibusapp.cl
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+      )}
+      {next === 'number' && <StatusChip tone="dashed">revisa el número del frente</StatusChip>}
+      {next === 'call' && (
+        <>
+          <a href={BUSAPP_PHONE.href} className={LINK_CLASS}>
+            <Phone className="size-3" aria-hidden />
+            {BUSAPP_PHONE.display}
+          </a>
+          <StatusChip tone="dashed">o un centro de atención</StatusChip>
+        </>
+      )}
+      {next === 'wait' && (
+        <StatusChip tone="dashed" icon={<Clock />}>
+          prueba en 1 min
+        </StatusChip>
       )}
     </div>
   );

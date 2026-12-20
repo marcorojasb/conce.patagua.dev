@@ -25,6 +25,7 @@
 // Ámbar: licencia de datos (la página no declara ninguna) y cadencia de
 // republicación (solo hay una versión publicada).
 
+import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
 import {
   ArticleSummary,
   CollapsibleSection,
@@ -45,6 +46,24 @@ const DTPR_GTFS_PAGE = 'https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/';
 const DTPR_GTFS_ZIP = 'https://dtpr.gob.cl/wp-content/uploads/2025/12/granconcepcion.zip';
 const DTPR_TOME_PAGE = 'https://dtpr.gob.cl/pe/tome/gtfs/';
 const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
+
+// Error típico de los minutos, el visor con el GPS contra los de la fuente.
+const MINUTES_ERROR: { label: string; bars: CompareBar[] }[] = [
+  {
+    label: 'Micros a 5–10 min (9-dic-2026)',
+    bars: [
+      { key: 'visor', label: 'visor', value: 1.6, display: '1,6 min', tone: 'foreground', emphasis: true },
+      { key: 'fuente', label: 'fuente', value: 3, display: '3,0 min', tone: 'muted' },
+    ],
+  },
+  {
+    label: 'A 20–30 min (11-dic-2026, tarde-noche)',
+    bars: [
+      { key: 'visor', label: 'visor', value: 2.5, display: '2,5 min', tone: 'foreground', emphasis: true },
+      { key: 'fuente', label: 'fuente', value: 5, display: '5,0 min', tone: 'muted' },
+    ],
+  },
+];
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function GtfsGranConcepcion() {
@@ -297,16 +316,18 @@ export default function GtfsGranConcepcion() {
           La app Transapp de la DTPR, la que muestra las llegadas en vivo, publica su propio GTFS con la red vigente desde
           el 1-sep-2026. No es el formato estándar: trae, por servicio y sentido (el nombre de la fuente en vivo, como
           02A o 201I), la lista de paraderos, el trazado y el horario de servicio por tipo de día (hábil, sábado y domingo
-          o festivo), sin salidas ni frecuencias. El visor guarda una copia fija en{' '}
+          o festivo), sin salidas ni frecuencias. El visor guarda una copia en{' '}
           <SourceLink href={`${REPO}/data/transapp/gtfs.json`}>data/transapp/gtfs.json</SourceLink> y no consulta la app.
         </p>
         <KeyValueList
           items={[
-            ['Copia', '8-dic-2026, calendario del 1-sep-2026 al 1-ene-2028. Se cambia a mano cuando Transapp publica otra.'],
-            ['Red', '194 servicio-sentido y 2.249 paraderos; el visor arma 105 recorridos (más la 302 y la 304 de la DTPR) y usa los 2.208 paraderos que tienen alguna línea.'],
-            ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y.</>],
+            ['Copia', 'La primera, del 8-dic-2026, con calendario del 1-sep-2026 al 1-ene-2028. Desde el 16-dic-2026 se pone al día sola cada noche con la versión que guarda el recolector, después de revisarla; si algo no cuadra, queda la anterior.'],
+            ['Red', '194 servicio-sentido y 2.249 paraderos; el visor arma 102 recorridos (más la 302 y la 304 de la DTPR) y usa los 2.208 paraderos que tienen alguna línea.'],
+            ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y. Una línea nueva de la app entra sola, como la{' '}
+              <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a> cuando la publique.</>],
             ['Paraderos', 'Trae las 330 paradas que el visor sumaba a mano al GTFS de la DTPR tras comprobarlas con la fuente en vivo y el GPS de las micros. En 108 de 180 sentidos la lista de paraderos cambió.'],
             ['Destinos', 'A veces le pone a un sentido el letrero del otro (las 80 de regreso dicen «San Vicente» y terminan en Hualqui): donde el sentido termina en el mismo lugar que en la DTPR, el visor deja el destino de la DTPR.'],
+            ['Sentidos sueltos', 'Trae cada sentido de la 80 como una línea aparte (80J, 80K y 80L a San Vicente; 80Q, 80H y 80Z de regreso). El visor los junta en 80J/Q, 80K/H y 80L/Z, los recorridos de la ficha del programa de la DTPR: misma línea, empresa y color, uno termina donde parte el otro y, entre las parejas posibles, la que comparte más calles.'],
             ['Festivos', 'Según Transapp corren con el horario del domingo (calendar_dates), y así los muestra el visor desde el 8-dic-2026: en «Ahora», el mapa, las fichas y las micros estimadas. Qué día es festivo lo dice la lista legal del visor, no la de Transapp (que no corre San Pedro y San Pablo al lunes ni trae Pueblos Indígenas). La 201 va con la lista del operador para los festivos; la 302 y la 304, que salen de la DTPR, con su día de la semana.'],
           ]}
         />
@@ -406,8 +427,8 @@ export default function GtfsGranConcepcion() {
         <p>
           El GTFS dice qué debería pasar, no dónde va cada micro. Para eso, solo en el paradero abierto, el visor usa la
           fuente que consume la app de Transapp. <strong>No es oficial ni está documentada</strong>: puede cambiar, caerse
-          o responder vacía. Pasa por una intermediaria del visor que guarda cada paradero 25 s y no hace más de 30
-          consultas por minuto.
+          o responder vacía. Pasa por una intermediaria del visor que guarda cada paradero 25 s y que deja de consultarla
+          un rato solo si la fuente rechaza consultas.
         </p>
         <KeyValueList
           items={[
@@ -415,13 +436,49 @@ export default function GtfsGranConcepcion() {
             ['Líneas', 'La fuente nombra cada sentido por separado. 183 de los 188 sentidos de este GTFS tienen par. La 302 y la 304 no se siguen en vivo.'],
             ['Servicios de 2026 sin par en este GTFS', <>02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V. La red de 2026 los corre y el programa del 28-feb-2025 no los trae con ese nombre (la 02L solo como la variante 02L-Y). Desde el 8-dic-2026 están en el visor, desde el GTFS de Transapp.</>],
             ['Ubicación de paraderos', 'Las coordenadas de la fuente coinciden con las oficiales: mediana de 3 m y 97% a menos de 20 m.'],
-            ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026).'],
+            ['Micros que la fuente suelta', 'La fuente deja de anunciar una micro en un paradero cuando vence la hora que ella misma le estimó, aunque la micro siga a unos cientos de metros. El visor la mantiene en la lista hasta darla por pasada: 2 min después de su hora, y a lo más 3 min desde la última vez que la fuente la anunció (8-dic-2026). Si su GPS la ve venir, sigue con los minutos del GPS hasta que pasa (9-dic-2026).'],
+            ['Micros que la fuente no trae', 'La lista de un paradero a veces deja fuera una micro que viene, aunque su GPS siga transmitiendo, en cualquier línea: en un día de toda la red, el 6 % de las veces que el GPS veía venir una micro, la fuente no la traía (9-dic-2026). El visor pide en cada consulta el GPS de todas las líneas del paradero y suma esas micros marcadas «no la anuncia la app».'],
+            [
+              'Minutos de la fuente',
+              <div key="minutos" className="space-y-1.5">
+                <p>
+                  Son optimistas cerca del paradero: en hora punta, en 8 paraderos, cuando la fuente decía «Llegando» la micro
+                  estaba a más de 2 min en el 53 % de los casos (9-dic-2026).
+                </p>
+                <ul className="ml-4 list-disc space-y-0.5">
+                  <li>
+                    Los minutos de toda micro que el GPS de su línea ve venir los estima el visor, con ese GPS y la velocidad
+                    medida en la última hora en cada tramo, esté o no en la lista; una que el GPS ve pasada sale de la lista.
+                  </li>
+                  <li>
+                    Los de la fuente que quedan, de una micro con GPS sin la velocidad medida de su camino, van corregidos con
+                    lo que la fuente suele errar a esa hora, en esa línea y en ese paradero (10-dic-2026); no los de una micro
+                    sin GPS ni la salida de una que espera en la cabecera.
+                  </li>
+                  <li>
+                    Desde el 11-dic-2026 se miden igual los minutos del visor, y la ficha los ajusta con lo medido en al menos
+                    dos días del mismo tipo: algo pesimistas a más de 10 min, y el sábado 12, casi sin sesgo.
+                  </li>
+                </ul>
+                <span className="block text-[13px] text-muted-foreground">Error típico, el visor contra la fuente:</span>
+                <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                  {MINUTES_ERROR.map((group) => (
+                    <div key={group.label} className="space-y-1">
+                      <span className="block text-[13px] font-medium">{group.label}</span>
+                      <CompareBars bars={group.bars} max={5} />
+                    </div>
+                  ))}
+                </div>
+              </div>,
+            ],
+            ['GPS que falta', 'La consulta del GPS de una línea también deja fuera, cada vez, a cerca del 17 % de las micros que siguen transmitiendo, y vuelven en la siguiente (9-dic-2026). El visor conserva la última posición de esa micro hasta 5 min, en el mapa y en el paradero.'],
             ['Comprobado', 'Respuestas reales del 24-nov-2026 en Concepción, Tomé, San Pedro de la Paz, Talcahuano y Coronel.'],
           ]}
         />
         <p className="text-[12px] text-muted-foreground">
-          Las micros del modo <strong>Horario</strong> son una estimación según el programa, nunca GPS. El visor la rotula así
-          y avisa que en la calle puede haber otra cantidad de micros, casi siempre menos.
+          Donde el GPS no está, el mapa estima micros con la frecuencia que midió el GPS o, sin ella, con este programa:
+          nunca son GPS. El visor las rotula «estimada», y Fuentes de datos explica por qué en la calle puede haber otra
+          cantidad de micros, casi siempre menos.
         </p>
       </Section>
 

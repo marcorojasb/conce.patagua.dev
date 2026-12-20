@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RURAL_SERVICE_BY_CODE } from '@/data/rural-services';
-import { departuresOn, formatClp, formatRuralDays, nextDeparture, weeklyRows } from '@/lib/rural-schedule';
+import { departuresOn, formatClp, formatRuralDays, nextDeparture, ruralStateChips, ruralTimeline, weeklyRows } from '@/lib/rural-schedule';
 
 const patagual = RURAL_SERVICE_BY_CODE.get('CTR0402')!.routes[0];
 const chome = RURAL_SERVICE_BY_CODE.get('CTR0222')!.routes[0];
@@ -45,5 +45,42 @@ describe('rural schedule', () => {
   it('formats pesos', () => {
     expect(formatClp(1000)).toBe('$1.000');
     expect(formatClp(850)).toBe('$850');
+  });
+
+  it('tells the story of a contract in order, with what is still missing at the end', () => {
+    const now = new Date('2026-12-15T15:00:00Z');
+    const events = ruralTimeline(RURAL_SERVICE_BY_CODE.get('CTR0402')!, now);
+    expect(events.map((e) => [e.when, e.title, e.state])).toEqual([
+      ['19 oct 2023', 'Primer contrato', 'done'],
+      ['22 ene 2024', 'Parte el primer contrato', 'done'],
+      ['20 ago 2025', 'Bases', 'done'],
+      ['30 oct 2025', 'Adjudicado', 'done'],
+      ['sin fecha', 'Inicio', 'next'],
+    ]);
+    // De una persona natural no va el nombre, solo que lo es.
+    expect(events[3].chips).toEqual(['persona natural']);
+    // Una relicitación que sigue en evaluación: lo que falta va punteado y al final.
+    const huerta = ruralTimeline(RURAL_SERVICE_BY_CODE.get('CTR0237')!, now);
+    expect(huerta.at(-1)).toMatchObject({ when: 'sin fecha', title: 'Adjudicación', state: 'next' });
+    expect(huerta.map((e) => e.when)).toContain('dic 2023');
+    // Años sueltos, meses y días se ordenan juntos.
+    const chome = ruralTimeline(RURAL_SERVICE_BY_CODE.get('CTR0222')!, now);
+    expect(chome.map((e) => e.when)).toEqual(['2017', '2019', '6 sep 2021', '2024', '2 jun 2025', '19 ago 2025', 'sin fecha']);
+  });
+
+  it('says the state of today in chips', () => {
+    const now = new Date('2026-12-15T15:00:00Z');
+    expect(ruralStateChips(RURAL_SERVICE_BY_CODE.get('CTR0402')!, now)).toEqual([
+      { text: 'Adjudicado · 30 oct 2025', tone: 'ok' },
+      { text: 'inicio sin fecha', tone: 'pending' },
+    ]);
+    expect(ruralStateChips(RURAL_SERVICE_BY_CODE.get('CTR0237')!, now)).toEqual([
+      { text: 'En servicio · desde dic 2023', tone: 'ok' },
+      { text: 'relicitación en evaluación', tone: 'info' },
+    ]);
+    expect(ruralStateChips(RURAL_SERVICE_BY_CODE.get('CTR0238')!, now)).toEqual([
+      { text: 'Contrato terminado · 30 abr 2026', tone: 'warn' },
+      { text: 'operador de hoy sin acto publicado', tone: 'warn' },
+    ]);
   });
 });

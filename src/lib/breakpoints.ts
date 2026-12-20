@@ -7,10 +7,14 @@
 //   leyenda y el panel de capas va junto a su botón.
 // - Desde 768 (md): barra lateral acoplada y fichas como panel a la derecha.
 // - Desde 1024 (lg): la leyenda parte abierta.
+// - Bajo 360 (teléfono chico, `max-[359px]:` en las clases): las insignias van
+//   sin el nombre de la línea y lo que en otro ancho se corta pasa de renglón.
 
 export const SM = 640;
 export const MD = 768;
 export const LG = 1024;
+/** Teléfono chico (iPhone SE de 320 px): bajo este ancho. */
+export const SMALL_PHONE = 360;
 
 export const SM_QUERY = `(min-width: ${SM}px)`;
 export const DESKTOP_QUERY = `(min-width: ${MD}px)`;

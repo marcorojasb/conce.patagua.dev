@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import {
-  compactGpsNotice,
-  gpsHeadline,
-  gpsViewKey,
-  noGpsText,
-  queriedLines,
-  selectedLineNotice,
-  summarizeGpsLines,
-} from '@/realtime/gps-mode-summary';
+import { gpsHeadline, gpsViewKey, noGpsText, queriedLines, selectedLineToName, summarizeGpsLines } from '@/realtime/gps-mode-summary';
 import {
   INITIAL_ROUTE_VEHICLES_STATE,
-  MAX_GPS_PAIRS,
   applyRouteVehicles,
   applyRouteVehiclesFailure,
   gpsServicesFor,
@@ -88,17 +79,48 @@ describe('summarizeGpsLines', () => {
     expect(statuses(summary(routes, failed))).toEqual({ '24MF': 'unavailable', L1: 'untracked' });
   });
 
-  it('con 20 líneas: las que no caben en 16 sentidos quedan "omitted", al final y en orden', () => {
-    const urban = ROUTES.filter((r) => /^\d{2}[A-Z]{2}$/.test(r.code)).slice(0, 20);
-    expect(urban).toHaveLength(20);
-    const selection = gpsServicesFor(urban);
-    expect(selection.pairs.length).toBeLessThanOrEqual(MAX_GPS_PAIRS);
+  it('con 30 líneas se consultan las 30: no hay líneas fuera de un tope', () => {
+    const urban = ROUTES.filter((r) => /^\d{2}[A-Z]{2}$/.test(r.code)).slice(0, 30);
+    expect(urban).toHaveLength(30);
+    expect(gpsServicesFor(urban).pairs).toHaveLength(60);
     const rows = summary(urban, INITIAL_ROUTE_VEHICLES_STATE);
-    const omitted = rows.filter((r) => r.status === 'omitted');
-    expect(rows).toHaveLength(20);
-    expect(queriedLines(rows)).toHaveLength(MAX_GPS_PAIRS / 2);
-    expect(omitted.map((r) => r.code)).toEqual(urban.slice(MAX_GPS_PAIRS / 2).map((r) => r.code));
-    expect(rows.slice(-omitted.length)).toEqual(omitted);
+    expect(rows).toHaveLength(30);
+    expect(queriedLines(rows)).toHaveLength(30);
+    expect(rows.every((r) => r.status === 'pending')).toBe(true);
+  });
+
+  it('con la cobertura por sentido: estimadas donde no hay GPS, pausa, fuera de servicio y cuántas estimadas dibuja', () => {
+    const routes = [byCode('24MF'), byCode('401'), byCode('411'), byCode('421'), byCode('L1')];
+    const state = stateFor(routes);
+    const selection = gpsServicesFor(routes);
+    const key = (code: string, dir: 0 | 1) => `${byCode(code).id}#${dir}`;
+    const coverage = {
+      sourceDown: false,
+      byDirection: new Map([
+        [key('24MF', 0), 'gps' as const],
+        [key('24MF', 1), 'no-gps' as const],
+        [key('401', 0), 'pause' as const],
+        [key('401', 1), 'off' as const],
+        [key('411', 0), 'off' as const],
+        [key('411', 1), 'off' as const],
+        [key('421', 0), 'no-gps' as const],
+        [key('421', 1), 'no-gps' as const],
+      ]),
+    };
+    const estimated = new Map([
+      [byCode('24MF').id, 2],
+      [byCode('421').id, 4],
+      [byCode('L1').id, 3],
+    ]);
+    const rows = summarizeGpsLines(selection, BY_ID, gpsStatusByRoute(selection.routeByPair, state, NOW), coverage, estimated);
+    expect(rows.map((r) => [r.code, r.status, r.vehicles, r.estimated])).toEqual([
+      ['24MF', 'live', 5, 2],
+      ['401', 'no-gps', 0, 0],
+      ['411', 'off', 0, 0],
+      // La consulta falló: se estima y se dice por qué.
+      ['421', 'unavailable', 0, 4],
+      ['L1', 'untracked', 0, 3],
+    ]);
   });
 
   it('la línea seleccionada va primero', () => {
@@ -118,9 +140,11 @@ describe('gpsViewKey', () => {
     loading: false,
     failure: null,
     fetchedAt: NOW,
-    lines: [{ routeId: 'r', code: '24MF', color: '#000', status: 'live', vehicles: 2 }],
+    lines: [{ routeId: 'r', code: '24MF', color: '#000', status: 'live', vehicles: 2, estimated: 0 }],
     vehicles: 2,
+    estimated: 0,
     stale: 0,
+    sourceDown: false,
   };
 
   it('cambia con lo que se muestra y no con objetos nuevos de igual contenido', () => {
@@ -130,63 +154,85 @@ describe('gpsViewKey', () => {
       { ...base, failure: 'unavailable' as const },
       { ...base, fetchedAt: NOW + 30_000 },
       { ...base, stale: 1 },
+      { ...base, estimated: 4 },
+      { ...base, sourceDown: true },
       { ...base, lines: [{ ...base.lines[0], status: 'no-gps' as const, vehicles: 0 }] },
+      { ...base, lines: [{ ...base.lines[0], estimated: 3 }] },
     ]) {
       expect(gpsViewKey(changed)).not.toBe(gpsViewKey(base));
     }
   });
 });
 
-describe('gpsHeadline y compactGpsNotice', () => {
-  const line = (code: string, status: GpsLineStatus['status'], vehicles = 0): GpsLineStatus => ({
+describe('gpsHeadline y la línea elegida en la barra', () => {
+  const line = (code: string, status: GpsLineStatus['status'], vehicles = 0, estimated = 0): GpsLineStatus => ({
     routeId: `id-${code}`,
     code,
     color: '#000',
     status,
     vehicles,
+    estimated,
   });
-  const view = (lines: GpsLineStatus[], vehicles = 0, failure: GpsModeView['failure'] = null) => ({ lines, vehicles, failure });
-  const label = (l: GpsLineStatus) => l.code;
+  const view = (
+    lines: GpsLineStatus[],
+    vehicles = 0,
+    { failure = null, estimated = 0, sourceDown = false }: { failure?: GpsModeView['failure']; estimated?: number; sourceDown?: boolean } = {},
+  ) => ({ lines, vehicles, failure, estimated, sourceDown });
+  const named = (v: ReturnType<typeof view>, routeId: string | null) => selectedLineToName(v, routeId)?.code ?? null;
 
-  it('el servidor sin GPS va antes que todo', () => {
-    expect(gpsHeadline(view([line('401', 'pending')], 0, 'unconfigured')).state).toBe('unconfigured');
-    expect(compactGpsNotice(view([], 0, 'unconfigured'), null, label)).toMatch(/no está activado/);
-  });
-
-  it('solo líneas que la fuente no sigue no es "sin líneas"', () => {
-    const lines = [line('L1', 'untracked'), line('302', 'untracked')];
-    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'untracked-only', untracked: lines });
+  it('sin líneas en el mapa: lo dice la barra, sin fila de línea', () => {
     expect(gpsHeadline(view([])).state).toBe('no-lines');
-    expect(compactGpsNotice(view(lines), null, label)).toBe('Tus líneas no tienen GPS en la fuente');
+    expect(named(view([]), null)).toBeNull();
+    expect(named(view([]), 'id-401')).toBeNull();
   });
 
-  it('las líneas fuera del tope acompañan a todos los estados', () => {
-    const lines = [line('10AN', 'no-gps'), line('20VA', 'no-gps'), line('30QE', 'omitted'), line('40X', 'omitted')];
-    expect(gpsHeadline(view(lines))).toMatchObject({ state: 'empty', queried: 2, omitted: 2, failing: 0 });
-    expect(gpsHeadline(view([line('10AN', 'live', 3), line('30QE', 'omitted')], 3))).toMatchObject({
+  it('el GPS caído para todos: todo estimado, salvo que alguna micro con GPS esté a la vista', () => {
+    const lines = [line('401', 'estimated', 0, 6), line('L1', 'untracked', 0, 2)];
+    expect(gpsHeadline(view(lines, 0, { sourceDown: true, estimated: 8 })).state).toBe('down');
+    expect(gpsHeadline(view([line('401', 'pending')], 0, { failure: 'unconfigured' })).state).toBe('down');
+    // «Sin GPS ahora» ya vale para la línea abierta.
+    expect(named(view(lines, 0, { sourceDown: true, estimated: 8 }), 'id-401')).toBeNull();
+    expect(named(view(lines, 0, { sourceDown: true, estimated: 8 }), null)).toBeNull();
+    expect(gpsHeadline(view([line('24MF', 'live', 3)], 3, { sourceDown: true })).state).toBe('live');
+  });
+
+  it('solo líneas que la fuente no sigue: sus estimadas a la vista y la abierta se nombra', () => {
+    const lines = [line('L1', 'untracked', 0, 3), line('302', 'untracked', 0, 2)];
+    expect(gpsHeadline(view(lines, 0, { estimated: 5 }))).toMatchObject({ state: 'live', liveLines: 0, queried: 0 });
+    expect(named(view(lines, 0, { estimated: 5 }), null)).toBeNull();
+    expect(named(view(lines, 0, { estimated: 5 }), 'id-L1')).toBe('L1');
+  });
+
+  it('cuántas líneas se consultan acompaña a todos los estados', () => {
+    expect(gpsHeadline(view([line('10AN', 'live', 3), line('20VA', 'no-gps')], 3))).toMatchObject({
       state: 'live',
       liveLines: 1,
-      omitted: 1,
+      queried: 2,
     });
-    expect(gpsHeadline(view([line('10AN', 'pending'), line('30QE', 'omitted')]))).toMatchObject({ state: 'loading', omitted: 1 });
-    expect(compactGpsNotice(view([line('10AN', 'live', 3), line('30QE', 'omitted')], 3), null, label)).toBe(
-      '1 línea sin consultar (tope de 16 sentidos)',
-    );
+    expect(gpsHeadline(view([line('10AN', 'pending')]))).toMatchObject({ state: 'loading', queried: 1 });
+    expect(named(view([line('10AN', 'pending')]), 'id-10AN')).toBeNull();
   });
 
-  it('todas sin poder consultar es una falla; mezcla de vacías y fallidas, "ninguna transmite"', () => {
-    expect(gpsHeadline(view([line('421', 'unavailable')])).state).toBe('failed');
-    expect(gpsHeadline(view([line('401', 'no-gps'), line('421', 'unavailable')]))).toMatchObject({ state: 'empty', failing: 1 });
+  it('sin micros: la barra lo dice; la abierta solo si su razón es otra', () => {
+    expect(gpsHeadline(view([line('10AN', 'no-gps'), line('20VA', 'off')]))).toMatchObject({ state: 'empty', paused: true, queried: 2 });
+    expect(gpsHeadline(view([line('10AN', 'off')]))).toMatchObject({ state: 'empty', paused: false });
+    // «Ninguna micro con GPS ahora» ya dice lo de la 10AN; la 20VA no anda a esta hora.
+    expect(named(view([line('10AN', 'no-gps'), line('20VA', 'off')]), 'id-10AN')).toBeNull();
+    expect(named(view([line('10AN', 'no-gps'), line('20VA', 'off')]), 'id-20VA')).toBe('20VA');
+    expect(named(view([line('10AN', 'off')]), 'id-10AN')).toBeNull();
+    expect(named(view([line('10AN', 'off'), line('421', 'unavailable')]), 'id-421')).toBe('421');
   });
 
-  it('compacto: la línea abierta sin GPS se nombra; con GPS funcionando no dice nada', () => {
-    const lines = [line('401', 'no-gps'), line('24MF', 'live', 5), line('421', 'unavailable')];
-    expect(compactGpsNotice(view(lines, 5), 'id-401', label)).toBe('401: sin GPS ahora');
-    expect(compactGpsNotice(view(lines, 5), 'id-421', label)).toBe('421: no se pudo consultar');
-    expect(compactGpsNotice(view(lines, 5), 'id-24MF', label)).toBeNull();
-    expect(compactGpsNotice(view(lines, 5), null, label)).toBeNull();
-    expect(selectedLineNotice([line('L1', 'untracked')], 'id-L1', label)).toBe('L1: sin GPS (la fuente no la sigue)');
-    expect(selectedLineNotice(lines, 'id-24MF', label)).toBeNull();
+  it('con micros con GPS: la abierta sin GPS se nombra, en vivo no', () => {
+    const lines = [line('401', 'no-gps'), line('24MF', 'live', 5), line('421', 'unavailable', 0, 3), line('30QE', 'estimated', 0, 4), line('10T', 'off')];
+    const v = view(lines, 5, { estimated: 7 });
+    expect(named(v, 'id-401')).toBe('401');
+    expect(named(v, 'id-421')).toBe('421');
+    expect(named(v, 'id-30QE')).toBe('30QE');
+    expect(named(v, 'id-10T')).toBe('10T');
+    expect(named(v, 'id-24MF')).toBeNull();
+    expect(named(v, null)).toBeNull();
+    expect(named(v, 'id-otra')).toBeNull();
   });
 });
 
@@ -195,10 +241,5 @@ describe('noGpsText', () => {
     expect(noGpsText({})).toBe('sin GPS ahora');
     expect(noGpsText({ lastSignalAgeMs: 22 * 60_000 + 30_000 })).toBe('sin GPS ahora · última señal hace 22 min');
     expect(noGpsText({ lastSignalAgeMs: 3 * 60 * 60_000 })).toBe('sin GPS ahora · última señal hace 3 h');
-  });
-
-  it('la línea elegida usa el mismo texto en el aviso compacto', () => {
-    const line: GpsLineStatus = { routeId: 'r', code: '24MF', color: '#123456', status: 'no-gps', vehicles: 0, lastSignalAgeMs: 22 * 60_000 };
-    expect(selectedLineNotice([line], 'r', (l) => l.code)).toBe('24MF: sin GPS ahora · última señal hace 22 min');
   });
 });

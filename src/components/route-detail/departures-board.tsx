@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useId, useRef } from 'react';
 import { DirectionSign } from '@/components/route-detail/direction-group';
+import { SourceChip } from '@/components/ui/data-rows';
+import { StatusChip } from '@/components/ui/status-chip';
 import { formatHeadway, type DayDepartures, type DirectionView } from '@/components/route-detail/schedule-data';
 import { formatServiceClock } from '@/lib/stop-services';
 import { matchesMedia, REDUCED_MOTION_QUERY, SM_QUERY } from '@/lib/breakpoints';
@@ -10,11 +12,6 @@ export interface BoardBlock {
   direction: DirectionView;
   departures: DayDepartures;
 }
-
-const SOURCE_NOUN: Record<DayDepartures['source'], string> = {
-  operator: 'lista del operador',
-  efe: 'itinerario de\u00a0EFE',
-};
 
 /** Quietud del alto antes de medir: la hoja móvil crece con una transición de 300 ms. */
 const SETTLE_MS = 150;
@@ -83,7 +80,9 @@ export function DeparturesBoard({
         today !== null && departures.minutes.some((m) => m >= today) ? [direction.key] : [],
       )
       .join(' ') || null;
-  const sources = [...new Set(blocks.map(({ departures }) => departures.sourceLabel))];
+  // Una fuente y una salvedad por tablero, aunque los dos sentidos las repitan.
+  const sources = [...new Map(blocks.map(({ departures: { citation } }) => [`${citation.label} ${citation.date}`, citation])).values()];
+  const caveats = [...new Set(blocks.flatMap(({ departures }) => (departures.caveat ? [departures.caveat] : [])))];
 
   // Al abrir, al cambiar de sentido o al volver a hoy, no con cada minuto.
   useEffect(() => {
@@ -166,10 +165,10 @@ export function DeparturesBoard({
                 <DirectionSign
                   route={route}
                   direction={direction}
-                  className="text-sm font-medium text-foreground [&>span:last-child]:whitespace-normal"
+                  className="text-cuerpo leading-5 font-medium text-foreground [&>span:last-child]:whitespace-normal"
                 />
                 {today !== null && (
-                  <span className="text-[12px] font-medium tabular-nums text-foreground">
+                  <span className="text-detalle font-medium tabular-nums text-foreground">
                     {next === undefined
                       ? 'Sin más salidas hoy'
                       : `Próxima ${formatServiceClock(next)} · ${next === today ? 'sale ahora' : `en ${formatHeadway(next - today)}`}`}
@@ -179,13 +178,18 @@ export function DeparturesBoard({
                   </span>
                 )}
               </div>
-              <p id={noteId} className="pb-2 text-[12px] leading-snug text-muted-foreground">
-                Sale de {departures.origin} · {SOURCE_NOUN[departures.source]}
+              <p id={noteId} className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2 text-detalle leading-snug text-muted-foreground">
+                <span>Sale de {departures.origin}</span>
+                {departures.firstMayBeMissing && (
+                  <StatusChip tone="dashed">
+                    pueden faltar las primeras
+                  </StatusChip>
+                )}
               </p>
               <table
                 aria-labelledby={headId}
                 aria-describedby={noteId}
-                className="w-full border-collapse text-[14px] leading-5 tabular-nums"
+                className="w-full border-collapse text-cuerpo leading-5 tabular-nums"
               >
                 <thead className="sr-only">
                   <tr>
@@ -205,7 +209,7 @@ export function DeparturesBoard({
                       <td className="py-1.5 pl-2.5 align-top">
                         {minutes.length === 0 ? (
                           // «10–11» se leía como 10:00 a 11:00: el tramo dice hasta qué minuto llega.
-                          <span className="text-[12px] text-muted-foreground">
+                          <span className="text-detalle text-muted-foreground">
                             {to > from ? `sin salidas hasta las ${hh(to)}:59` : 'sin salidas'}
                           </span>
                         ) : (
@@ -242,11 +246,21 @@ export function DeparturesBoard({
           );
         })}
       </div>
-      {sources.map((source) => (
-        <p key={source} className="mt-3 text-[12px] leading-snug text-muted-foreground">
-          {source}
-        </p>
-      ))}
+      <div className="mt-3 flex flex-wrap items-center gap-1" data-board-sources>
+        {sources.map((source) => (
+          <SourceChip key={`${source.label} ${source.date}`} href={source.href}>
+            {/* Un solo hijo: el chip es flex y partiría el texto en dos piezas separadas. */}
+            <span>
+              {source.label} · <span className="whitespace-nowrap">{source.date}</span>
+            </span>
+          </SourceChip>
+        ))}
+        {caveats.map((caveat) => (
+          <StatusChip key={caveat} tone="dashed">
+            {caveat}
+          </StatusChip>
+        ))}
+      </div>
     </div>
   );
 }

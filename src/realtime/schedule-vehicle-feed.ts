@@ -1,7 +1,8 @@
-// Fuente "Horario" del mapa: las micros estimadas de la simulación por
-// horario (use-simulated-vehicles.ts) con la forma común MapVehicle. Nunca son
-// GPS: kind 'estimate' y stale siempre false. Se convierte una vez por tic,
-// aunque haya más de un suscriptor.
+// Micros estimadas del mapa: las de la simulación (use-simulated-vehicles.ts),
+// que calcula solo los sentidos sin GPS, con la forma común MapVehicle. Nunca
+// son GPS: kind 'estimate' y stale siempre false. Se convierte una vez por
+// tic, aunque haya más de un suscriptor. Las junta con las del GPS
+// map-vehicle-feed.ts.
 
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import { estimateTooltip, simulationVehicleLabels, type VehicleLabel } from '@/lib/vehicle-labels';
@@ -35,7 +36,7 @@ function scheduleMeta(
 ): ScheduleMeta {
   let cache = metaByLabels.get(labels);
   if (!cache) metaByLabels.set(labels, (cache = new Map()));
-  const key = `${vehicle.scheduleId}|${vehicle.routeId}`;
+  const key = `${vehicle.scheduleId}|${vehicle.routeId}|${vehicle.measured ? 1 : 0}`;
   let meta = cache.get(key);
   if (!meta) {
     const route = routesById.get(vehicle.routeId);
@@ -45,7 +46,7 @@ function scheduleMeta(
       code,
       color: route?.color ?? FALLBACK_COLOR,
       directionId: scheduleDirectionId(vehicle.scheduleId),
-      tooltip: estimateTooltip(label?.destination ?? null),
+      tooltip: estimateTooltip(label?.destination ?? null, vehicle.measured === true),
     };
     cache.set(key, meta);
   }
@@ -97,7 +98,6 @@ function mapped(vehicles: readonly SimulatedVehicle[]): MapVehicle[] {
 }
 
 export const scheduleVehicleFeed: VehicleFeed = {
-  kind: 'estimate',
   subscribe(listener) {
     return subscribeSimulatedVehicles((vehicles) => listener(mapped(vehicles)));
   },

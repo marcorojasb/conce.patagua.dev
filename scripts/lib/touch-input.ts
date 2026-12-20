@@ -21,6 +21,9 @@
 // Los listeners de clic se registran desde el primer script de la página
 // (addInitScript) para saber qué contenido "responde a clics".
 
+/** Dos toques en el mismo lugar a menos de esto (ms) son un doble toque: el segundo clic va con su dblclick. */
+export const DOUBLE_TAP_MS = 350;
+
 /** Código para addInitScript: instala window.__touch. */
 export const TOUCH_INPUT_SCRIPT = `(() => {
   const clickable = new WeakSet();
@@ -139,7 +142,7 @@ export const TOUCH_INPUT_SCRIPT = `(() => {
     // Doble toque (sin zoom de página, como el mapa con touch-action: none):
     // el segundo clic va con un dblclick.
     const now = performance.now();
-    if (lastClick && now - lastClick.t < 350 && Math.abs(lastClick.x - cx) + Math.abs(lastClick.y - cy) < 30) {
+    if (lastClick && now - lastClick.t < ${DOUBLE_TAP_MS} && Math.abs(lastClick.x - cx) + Math.abs(lastClick.y - cy) < 30) {
       mouse('dblclick', clickTarget, cx, cy, { detail: 2 });
       lastClick = null;
     } else {

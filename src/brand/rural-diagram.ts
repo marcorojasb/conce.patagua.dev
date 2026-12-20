@@ -239,7 +239,7 @@ function legendSvg(): string {
 }
 
 const FOOTER =
-  'Fuente: bases de licitación y decretos de la DTPR (Consulta de licitaciones, leídos el 07-12-2026); costa y río de OpenStreetMap\n' +
+  'Fuente: bases de licitación y decretos de la DTPR (Consulta de licitaciones, leídos el 7 dic 2026); costa y río de OpenStreetMap\n' +
   '(© colaboradores de OpenStreetMap). Plano esquemático, sin escala: cada servicio une sus localidades en el orden de las bases,\n' +
   'que no dan calles ni paraderos. Horarios, tarifas y operador de cada servicio en conce.patagua.dev';
 

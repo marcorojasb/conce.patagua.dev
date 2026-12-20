@@ -1,7 +1,8 @@
 // Projects vehicle positions from scheduled trips: buses on the Transapp GTFS
 // paths with departures from the DTPR 2025 program (one schedule per
-// direction; see scripts/sync-gtfs-official.ts) and the official EFE
-// itineraries for Biotrén.
+// direction; see scripts/sync-gtfs-official.ts) or, where the GPS measured
+// how often they pass, at that headway (src/lib/measured-departures.ts), and
+// the official EFE itineraries for Biotrén.
 //
 // "Simulated" because the data source is the static schedule, not real GPS:
 // a bus shown at point X is where its scheduled trip *should* be at the
@@ -31,7 +32,6 @@ export interface SimulationRouteInput {
   confidence?: SimulationConfidence;
   sourceLabel?: string;
   sourceUrl?: string;
-  note?: string;
 }
 
 /**
@@ -70,7 +70,6 @@ export function buildSimulationRoutes(routes: readonly Route[]): SimulationRoute
       confidence: pattern.confidence,
       sourceLabel: pattern.sourceLabel,
       sourceUrl: pattern.sourceUrl,
-      note: pattern.note,
     });
   }
   return out;
@@ -192,7 +191,6 @@ export function computeActiveVehicles(
           confidence: route.confidence ?? 'official',
           sourceLabel: route.sourceLabel,
           sourceUrl: route.sourceUrl,
-          note: route.note,
         });
       }
     }

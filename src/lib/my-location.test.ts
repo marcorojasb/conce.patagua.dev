@@ -69,11 +69,22 @@ describe('my-location', () => {
     expect(fake.geo.clearWatch).toHaveBeenCalled();
   });
 
-  it('un timeout con posición conocida no es error', () => {
+  it('un timeout o una falta de señal con posición conocida no es error, y sigue pidiendo', () => {
     startMyLocation();
     fake.emit(-36.8, -73.0);
     fake.fail(3);
     expect(getMyLocation()).toMatchObject({ status: 'on', error: null });
+    fake.fail(2);
+    expect(getMyLocation()).toMatchObject({ status: 'on', error: null, fix: { lat: -36.8 } });
+    expect(fake.geo.clearWatch).not.toHaveBeenCalled();
+    fake.emit(-36.81, -73.0);
+    expect(getMyLocation().fix).toMatchObject({ lat: -36.81 });
+  });
+
+  it('sin señal y sin ninguna posición sí es error', () => {
+    startMyLocation();
+    fake.fail(2);
+    expect(getMyLocation()).toMatchObject({ status: 'error', error: 'unavailable' });
   });
 
   it('sin geolocalización en el navegador lo dice', () => {

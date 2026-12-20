@@ -6,13 +6,18 @@ import {
   staticPatternRuns,
   type StaticServicePattern,
 } from '@/data/static-service-patterns';
+import { formatIsoDate } from '@/lib/chile-time';
 import type { NextDeparture, ProgramDaySummary } from '@/lib/route-schedule-summary';
+import { measuredDirectionWindow } from '@/lib/measured-edges';
+import { directionKey } from '@/lib/measured-frequency';
 import { formatServiceClock } from '@/lib/stop-services';
+import { gtfsStopPlace } from '@/lib/stop-index';
+import type { MeasuredFrequency } from '@/realtime/frequency';
 import { directionCode } from '@/lib/route-labels';
 import type { LatLngTuple, Route, RouteSchedule, ServiceSpan, ServiceSpans, Stop } from '@/types/transport';
 import type { DirectionId } from '@/types/ui-contracts';
 
-// Los horarios salen del mismo índice que el modo Horario del mapa (GTFS con
+// Los horarios salen del mismo índice que las micros estimadas del mapa (GTFS con
 // las listas del operador y el Biotrén), pero sin ralear: la ficha muestra el
 // programa tal cual, como frecuencia. Las micros se leen por sentido
 // ("gtfs-route-835#0") y Biotrén por patrón EFE (un id por sentido y tipo de día).
@@ -39,6 +44,46 @@ export interface DirectionView {
   km: number;
   /** Sentido sin frecuencia (línea nueva de 2026): a qué horas sale de su cabecera, por día. */
   serviceWindows?: ServiceSpans;
+}
+
+/** Primera y última salida de la cabecera de un sentido según el GPS, en minutos del día de servicio. */
+export interface MeasuredDepartures {
+  first: number;
+  last: number;
+}
+
+/**
+ * La primera y la última salida de la cabecera de cada sentido (por `key`)
+ * que midió el GPS en los días de ese tipo (src/lib/measured-edges.ts); un
+ * sentido sin las dos queda fuera. Reemplazan al programa y a las ventanas
+ * de Transapp, no a una lista de salidas publicada (la del operador de la
+ * 201): esa manda, como en el paradero.
+ */
+export function measuredDeparturesOf(
+  route: Pick<Route, 'id' | 'code'>,
+  directions: readonly DirectionView[],
+  frequency: MeasuredFrequency | null,
+): Map<string, MeasuredDepartures> {
+  const byKey = new Map<string, MeasuredDepartures>();
+  if (!frequency || operatorTimetablesOfRoute(route.id).length > 0) return byKey;
+  for (const direction of directions) {
+    if (direction.directionId == null) continue;
+    const window = measuredDirectionWindow(frequency, directionKey(route.code, direction.directionId), gtfsStopPlace);
+    if (window?.firstDeparture != null && window.lastDeparture != null && window.firstDeparture < window.lastDeparture) {
+      byKey.set(direction.key, { first: window.firstDeparture, last: window.lastDeparture });
+    }
+  }
+  return byKey;
+}
+
+/** De la primera a la última salida de todos esos sentidos, si el GPS las midió en cada uno; null si no. */
+export function measuredRouteDepartures(
+  keys: readonly string[],
+  departures: ReadonlyMap<string, MeasuredDepartures>,
+): MeasuredDepartures | null {
+  if (keys.length === 0 || !keys.every((key) => departures.has(key))) return null;
+  const all = keys.map((key) => departures.get(key) as MeasuredDepartures);
+  return { first: Math.min(...all.map((d) => d.first)), last: Math.max(...all.map((d) => d.last)) };
 }
 
 export function routeDirections(route: Route): DirectionView[] {
@@ -149,11 +194,24 @@ export interface DayDepartures {
   origin: string;
   /** Minutos desde la medianoche, en orden. */
   minutes: number[];
-  /** Pie del tablero: fuente, fecha y lo que no cubre. */
-  sourceLabel: string;
+  /** Pie del tablero, en un chip con su enlace: quién publica la lista y de cuándo. */
+  citation: BoardCitation;
+  /** Lo que la lista no trae, en un chip al pie: «solo cabecera a cabecera». */
+  caveat?: string;
+  /** La lista se leyó con salidas ya fuera de la venta: pueden faltar las primeras (chip en su bloque). */
+  firstMayBeMissing?: true;
 }
 
-const EFE_BOARD_SOURCE_LABEL = `EFE · itinerario vigente desde ${EFE_VALID_FROM} · solo corridas de cabecera a cabecera`;
+export interface BoardCitation {
+  /** «Transportes Santa Juana · kupos.cl», «EFE · itinerario». */
+  label: string;
+  /** «25 nov 2026», «desde 15 jul 2026». */
+  date: string;
+  href: string;
+}
+
+/** El itinerario de EFE trae solo los trenes que van de una punta a la otra de la línea. */
+const EFE_BOARD_CAVEAT = 'solo cabecera a cabecera';
 
 /**
  * Salidas que la ficha puede listar hora por hora. Un sentido del GTFS da null
@@ -177,7 +235,8 @@ export function departuresForDay(
       source: 'operator',
       origin: timetable.origin,
       minutes: timetable.trips.map(([start]) => start),
-      sourceLabel: timetable.boardSourceLabel,
+      citation: { label: timetable.boardSource, date: formatIsoDate(timetable.readOn), href: timetable.sourceUrl },
+      firstMayBeMissing: timetable.firstMayBeMissing,
     };
   }
   if (route.type !== 'biotren') return null;
@@ -191,7 +250,8 @@ export function departuresForDay(
     // Todos los patrones de un sentido salen de la misma estación (la de routeDirections).
     origin: direction.origin ?? pattern.directionLabel,
     minutes: pattern.trips.map(([start]) => start),
-    sourceLabel: EFE_BOARD_SOURCE_LABEL,
+    citation: { label: 'EFE · itinerario', date: `desde ${EFE_VALID_FROM}`, href: pattern.sourceUrl },
+    caveat: EFE_BOARD_CAVEAT,
   };
 }
 
@@ -201,11 +261,27 @@ export function formatHeadway(minutes: number): string {
   return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+/** "cada 5 min"; "cada 15–30 min" si van de un intervalo a otro. */
+export function formatHeadwayRange(min: number, max: number): string {
+  if (min === max) return `cada ${formatHeadway(min)}`;
+  if (max < 60) return `cada ${min}–${max} min`;
+  return `cada ${formatHeadway(min)}–${formatHeadway(max)}`;
+}
+
 /** "cada 5 min"; "cada 15–30 min" si los sentidos salen a distinto intervalo. */
 export function formatProgramHeadway({ headwayMin, headwayMax }: ProgramDaySummary): string {
-  if (headwayMin === headwayMax) return `cada ${formatHeadway(headwayMin)}`;
-  if (headwayMax < 60) return `cada ${headwayMin}–${headwayMax} min`;
-  return `cada ${formatHeadway(headwayMin)}–${formatHeadway(headwayMax)}`;
+  return formatHeadwayRange(headwayMin, headwayMax);
+}
+
+/** "~10 min"; "~8–10 min" si va de una espera a otra. */
+export function formatWaitRange(min: number, max: number): string {
+  return min === max ? `~${formatHeadway(min)}` : max < 60 ? `~${min}–${max} min` : `~${formatHeadway(min)}–${formatHeadway(max)}`;
+}
+
+/** Tipo de día de la medición del GPS (0 hábil, 1 sábado, 2 domingo o festivo) que corresponde a un grupo de días. */
+export function dayTypeOfGroup(group: DayGroup, holiday: boolean): 0 | 1 | 2 {
+  if (holiday || group === 'sunday') return 2;
+  return group === 'saturday' ? 1 : 0;
 }
 
 export function formatNext(next: NextDeparture, today: number): string {
@@ -244,9 +320,6 @@ export function windowsOfDay(directions: readonly DirectionView[], day: number):
 }
 
 /** Aviso de las líneas sin frecuencia: qué se sabe y qué no. */
-export const NO_FREQUENCY_SENTENCE =
-  'Es una línea nueva de 2026 que no estaba en el programa de la DTPR: se sabe a qué horas sale de su cabecera, según el GTFS de Transapp, pero no cada cuánto pasa.';
-
 export function formatKm(km: number): string {
   return `${km.toLocaleString('es-CL', { maximumFractionDigits: 1 })} km`;
 }
@@ -305,7 +378,7 @@ export function nowStatus({
   }
   const value = !next || next.dayOffset > 0 ? 'Últimos viajes' : 'En servicio';
   if (listed) return { value, detail: next && next.dayOffset === 0 ? `próxima salida ${nextLabel}` : 'sin más salidas hoy' };
-  return { value, detail: last !== null ? `última salida ${formatServiceClock(last)}` : 'según el programa' };
+  return { value, detail: last !== null ? `última salida ${formatServiceClock(last)}` : 'programado' };
 }
 
 const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
@@ -316,7 +389,7 @@ const FLEET_MEASURE = {
   minimum: { tile: 'mínima', note: 'mínima, sin reserva' },
 } as const;
 
-/** Con más recorridos que estos, el tile los cuenta y la lista va a las notas. */
+/** Con más nombres que estos (recorridos y servicios fuera del GTFS), el tile cuenta los recorridos y la lista va a las notas. */
 const FLEET_TILE_MAX_CODES = 3;
 
 /**
@@ -331,9 +404,10 @@ export function fleetDetail(
 ): string {
   const measure = fleet.measure ? FLEET_MEASURE[fleet.measure].tile : null;
   const partners = fleet.routeIds.flatMap((id) => (id === routeId ? [] : (codeOf(id) ?? [])));
+  const outside = (fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`);
   const others = [
-    ...(partners.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
-    ...(fleet.sharedOutsideGtfs ?? []).map((code) => `la ${code}`),
+    ...(partners.length + outside.length > FLEET_TILE_MAX_CODES ? [`${partners.length} recorridos`] : partners),
+    ...outside,
   ];
   const shared = others.length > 0 ? `compartida con ${LIST.format(others)}` : null;
   return [measure, shared].filter(Boolean).join(' · ');

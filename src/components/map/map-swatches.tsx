@@ -1,13 +1,15 @@
 // Muestras de la leyenda y de "Micros en el mapa": pintadas con map-paint.ts,
-// el mismo código que dibuja el mapa, sobre la tierra del mapa base del tema
-// y nítidas con devicePixelRatio. La muestra es el símbolo: si cambia el
-// dibujo del mapa, cambia la leyenda.
+// el mismo código que dibuja el mapa, y nítidas con devicePixelRatio. La
+// muestra es el símbolo: si cambia el dibujo del mapa, cambia la leyenda.
+// Van sobre la tierra del mapa base del tema («Micros en el mapa», el
+// manual) o, dentro de `BareSwatches`, sin fondo: en la leyenda el símbolo va
+// directo sobre la ficha, sin una placa gris de otro tamaño detrás de cada uno.
 //
 // Se pintan en un canvas fuera del documento y se muestran como <img>: cada
 // <canvas> en la página era su propia capa de composición (21 con la leyenda
 // abierta y las capas temáticas encendidas) y encarecía cada cuadro de zoom.
 
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import {
   paintCircleMarker,
   paintLineSample,
@@ -42,9 +44,18 @@ export function swatchDiameter(kind: VehicleSymbolKind, size: number): number {
 
 const images = new Map<string, string>();
 
+/** Si las muestras llevan detrás la tierra del mapa (por omisión) o van sin fondo. */
+const SwatchLand = createContext(true);
+
+/** Las muestras de adentro van sin fondo, directo sobre la superficie que las contiene (la leyenda). */
+export function BareSwatches({ children }: { children: ReactNode }) {
+  return <SwatchLand.Provider value={false}>{children}</SwatchLand.Provider>;
+}
+
 /**
- * Imagen de la muestra (DPR y fondo de tierra), pintada una vez por clave y
- * guardada: `key` resume todo lo que pinta `paint`.
+ * Imagen de la muestra (DPR y, salvo dentro de `BareSwatches`, fondo de
+ * tierra), pintada una vez por clave y guardada: `key` resume todo lo que
+ * pinta `paint`.
  */
 function useSwatchImage(
   width: number,
@@ -53,10 +64,11 @@ function useSwatchImage(
   key: string,
   paint: (ctx: CanvasRenderingContext2D) => void,
 ): string | undefined {
+  const land = useContext(SwatchLand);
   const dpr = typeof window === 'undefined' ? 1 : Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-  const id = `${theme}|${width}x${height}@${dpr}|${key}`;
-  // `id` resume lo que pinta `paint` (y el tamaño, el tema y el DPR).
-  return useMemo(() => swatchImage(id, width, height, dpr, theme, paint), [id]);
+  const id = `${theme}|${land ? 'land' : 'bare'}|${width}x${height}@${dpr}|${key}`;
+  // `id` resume lo que pinta `paint` (y el tamaño, el tema, el fondo y el DPR).
+  return useMemo(() => swatchImage(id, width, height, dpr, land ? MAP_THEME[theme].land : null, paint), [id]);
 }
 
 function swatchImage(
@@ -64,7 +76,7 @@ function swatchImage(
   width: number,
   height: number,
   dpr: number,
-  theme: Theme,
+  land: string | null,
   paint: (ctx: CanvasRenderingContext2D) => void,
 ): string | undefined {
   const cached = images.get(id);
@@ -75,8 +87,10 @@ function swatchImage(
   const ctx = canvas.getContext('2d');
   if (!ctx) return undefined;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = MAP_THEME[theme].land;
-  ctx.fillRect(0, 0, width, height);
+  if (land) {
+    ctx.fillStyle = land;
+    ctx.fillRect(0, 0, width, height);
+  }
   paint(ctx);
   const url = canvas.toDataURL();
   images.set(id, url);

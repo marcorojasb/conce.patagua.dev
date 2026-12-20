@@ -382,6 +382,12 @@ function ArticleFooter({
             Wiki contribuido, no oficial. Actualizado el{' '}
             <span className="whitespace-nowrap">{readableDate(article.updated)}</span>.
           </span>
+          <CrumbLink href={`${wikiPath('contacto')}#licencia`} onGo={() => navigateTo('contacto', '#licencia')}>
+            <span className="underline">Texto CC BY 4.0</span>
+          </CrumbLink>
+          <CrumbLink href={wikiPath('contacto')} onGo={() => navigateTo('contacto')}>
+            <span className="underline">Contacto</span>
+          </CrumbLink>
           <EditLink slug={article.slug} />
         </div>
       </div>

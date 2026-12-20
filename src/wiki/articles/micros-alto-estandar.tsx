@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { FLEET_REGISTRY, FLEET_REGISTRY_GENERATED_AT, type RegisteredBus } from '@/data/fleet-registry.generated';
 import { chileDate } from '@/lib/chile-time';
 import { byLine, byMake, matchesBusQuery, median, yearBands } from '@/lib/fleet-census';
+import { accessDaysLabel, accessTimePercent, daysWithoutAccess, RECURRENT_ACCESS, routeAccessOf } from '@/lib/universal-access';
 import { useGpsFleet, type GpsFleet } from '@/realtime/gps-fleet';
 import { readableDate } from '@/wiki/article-context';
 import {
@@ -41,8 +42,9 @@ const SRC = {
   udecOct: { href: 'https://www.radioudec.cl/continua-la-llegada-de-buses-electricos-al-gran-concepcion-18-nuevas-maquinas-entraran-al-transporte-publico-en-2026/', label: 'Radio UdeC · 17-oct-2025' },
   udecNov: { href: 'https://www.radioudec.cl/operadores-proyectan-la-llegada-de-33-buses-electricos-para-el-gran-concepcion-durante-2026/', label: 'Radio UdeC · 27-nov-2025' },
   dtprFicha: { href: 'https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf', label: 'DTPR · jun-2026' },
-  dtprUn80: { href: 'https://dtpr.gob.cl/wp-content/uploads/2026/09/FICHA-MODIFICACION-PO-UN80_v_final.pdf', label: 'DTPR · ficha UN80, sep-2026' },
   sabes: { href: 'https://sabes.cl/2026/12/05/confirman-fecha-para-nuevo-recorrido-de-micros-en-concepcion/', label: 'Sabes · 5-dic-2026' },
+  sabes15: { href: 'https://sabes.cl/2026/12/15/como-funcionara-el-nuevo-recorrido-de-buses-las-galaxias-en-concepcion', label: 'Sabes · 15-dic-2026' },
+  dcElectricos: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/12/13/biobio-red-carga-electrica-electromovilidad.html', label: 'Diario Concepción · 13-dic-2026' },
   conceahora: { href: 'https://www.conceahora.cl/2026/09/11/concepcion/gran-concepcion-renovara-su-transporte-publico-con-casi-200-buses-electricos-y-diesel/', label: 'ConceAhora · 11-sep-2026' },
   wikipedia: { href: 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' },
   cpi: { href: 'https://cpichile.org/16-nuevos-buses-electricos-se-integraran-al-transporte-publico-del-gran-concepcion/', label: 'GORE Biobío en CPI · 14-mar-2025' },
@@ -265,8 +267,52 @@ function BusSearch() {
   );
 }
 
+/**
+ * Los recorridos que llevan el símbolo en el visor (src/lib/universal-access.ts):
+ * alguna micro con acceso universal más de la mitad de los días que anduvieron
+ * con GPS, y al menos 3. Solo con la cuenta al día: sin ella no hay tabla.
+ */
+function RecurrentRoutes({ fleet }: { fleet: GpsFleet | null }) {
+  if (!fleet || fleet.access.size === 0) return null;
+  const rows = [...fleet.access.keys()]
+    .map((code) => ({ code, access: routeAccessOf(fleet, code)! }))
+    .filter(({ access }) => access?.recurrent)
+    .sort(
+      (a, b) =>
+        b.access.withAccess / b.access.days - a.access.withAccess / a.access.days ||
+        accessTimePercent(b.access) - accessTimePercent(a.access) ||
+        a.code.localeCompare(b.code, 'es', { numeric: true }),
+    );
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-3" data-recurrent-access-routes>
+      <h3 className="pt-2 text-[15px] font-semibold">Recorridos con acceso universal</h3>
+      <p>
+        {rows.length} recorridos llevan el símbolo <AccessSymbol className="inline-block size-3.5 align-[-2px]" /> en el
+        visor: en ellos el GPS vio andar alguna micro con acceso universal más de la mitad de los días que anduvieron
+        en {fleet.days} días, y al menos {RECURRENT_ACCESS.minDays}. Una que pasó un día no basta. «Del tiempo» es la
+        parte de las horas con GPS en que andaba alguna.
+      </p>
+      <DataTable
+        columns={['Recorrido', { label: 'Días con alguna', numeric: true }, { label: 'Del tiempo', numeric: true }, 'Ninguna']}
+        bodyClassName="divide-y align-top text-[13px]"
+      >
+        {rows.map(({ code, access }) => (
+          <tr key={code}>
+            <td className="whitespace-nowrap px-3 py-2 font-condensed text-[14px] font-bold">{code}</td>
+            <td className="px-3 py-2 text-right tabular-nums">{accessDaysLabel(access)}</td>
+            <td className="px-3 py-2 text-right tabular-nums">{accessTimePercent(access)}&nbsp;%</td>
+            <td className="px-3 py-2">{daysWithoutAccess(access).join(' ni ') || '—'}</td>
+          </tr>
+        ))}
+      </DataTable>
+    </div>
+  );
+}
+
 export default function MicrosAltoEstandar() {
-  const count = countOf(useGpsFleet());
+  const fleet = useGpsFleet();
+  const count = countOf(fleet);
   const listed = new Set(LINE_ROWS.flatMap((row) => row.lines));
   // Una línea que el GPS ve con micros accesibles y que la tabla curada no tiene, igual sale.
   const extra: LineRow[] = [...count.lines]
@@ -295,8 +341,8 @@ export default function MicrosAltoEstandar() {
           { label: 'Líneas con alguna', value: count.linesWithUniversal },
           { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
           { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
-          { label: 'Próxima tanda', value: '80 TC, 9 eléctricas, desde el 14-dic-2026' },
-          { label: 'Eléctricas en la fuente en vivo', value: 'sin dato desde dic-2026' },
+          { label: 'Próxima tanda', value: <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC, 8 eléctricas, desde el 16-dic-2026</a> },
+          { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
         ]}
       />
 
@@ -317,7 +363,8 @@ export default function MicrosAltoEstandar() {
           </>,
           <>
             La diferencia viene de la fuente en vivo: no marca todas las eléctricas de Ruta Las Playas
-            ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas.
+            ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas. Desde el
+            15-dic-2026 el visor las reconoce por el modelo de cada micro en el Registro Nacional.
           </>,
           <>
             Micro por micro, según el Registro Nacional: de {formatCount(RECORDED.length)} micros que
@@ -331,12 +378,17 @@ export default function MicrosAltoEstandar() {
             Gobierno Regional. La 201 de Santa Juana sí es licitada.
           </>,
           <>
-            Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la 80 TC con 9
-            eléctricas desde el lunes 14-dic-2026 y diésel estándar Red en al menos 6 líneas en 2027.
+            Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, la{' '}
+            <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a> con 8
+            eléctricas desde el miércoles 16-dic-2026, 94 eléctricas de Renueva tu Micro en 2027 y
+            diésel estándar Red en al menos 6 líneas en 2027.
           </>,
           <>
             En el visor, cada micro con acceso universal lleva el símbolo azul en el paradero y en el
-            mapa, y la ficha de cada recorrido dice cuántas de sus micros lo traen.
+            mapa; un recorrido lo lleva junto a su insignia en la barra, su ficha, el paradero, el buscador
+            y el planificador si el GPS ve andar en él alguna así la mayoría de los días. Su ficha dice
+            cuántas de sus micros lo traen; en cuántos días y cuánto rato, la tabla de abajo. Las dos
+            líneas del Biotrén lo llevan siempre: todos sus trenes lo tienen.
           </>,
         ]}
       />
@@ -366,14 +418,23 @@ export default function MicrosAltoEstandar() {
           urbanas operan bajo el{' '}
           <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>Perímetro de Exclusión</a>,
           que fija la tarifa y exigencias a la flota pero no licita los recorridos: cada empresa compra
-          sus micros. Para las nuevas, el programa Renueva tu Micro, que financia el Gobierno Regional
-          y ejecuta la Seremi de Transportes, paga parte de la compra y el retiro de las viejas (
-          <Cite source={SRC.gore} />, <Cite source={SRC.cpi} />). La excepción es la 201 de Santa
-          Juana, licitada por la DTPR: sus buses de alto estándar llegaron con el contrato, en julio
-          de 2024. La primera licitación de micros urbanas será la de{' '}
-          <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50
-          eléctricas y 30 diésel.
+          sus micros.
         </p>
+        <ul className="ml-5 list-disc space-y-1 marker:text-muted-foreground">
+          <li>
+            Renueva tu Micro, que financia el Gobierno Regional y ejecuta la Seremi de Transportes, paga parte de la compra y
+            el retiro de las viejas (<Cite source={SRC.gore} />, <Cite source={SRC.cpi} />).
+          </li>
+          <li>
+            La 201 de Santa Juana, licitada por la DTPR, es la excepción: sus buses de alto estándar llegaron con el contrato,
+            en julio de 2024.
+          </li>
+          <li>
+            La primera licitación de micros urbanas será la de{' '}
+            <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50 eléctricas y 30
+            diésel.
+          </li>
+        </ul>
       </Section>
 
       <Section title="Cuántas hay, línea por línea">
@@ -407,6 +468,7 @@ export default function MicrosAltoEstandar() {
             );
           })}
         </DataTable>
+        <RecurrentRoutes fleet={fleet} />
         <p className="text-[12px] text-muted-foreground">
           Las 29 diésel de octubre de 2025 fueron a tres empresas (<Cite source={SRC.subtrans} />): el GPS
           reconoce las de la 42 y el Biobús y una de Ruta del Mar. La línea 50 la comparten Buses
@@ -529,16 +591,18 @@ export default function MicrosAltoEstandar() {
       <Section title="Lo que viene">
         <Timeline
           items={[
-            { date: '14-dic-2026', event: 'Recorrido nuevo 80 TC de Las Galaxias, Valle La Piedra–San Guillermo, con 9 eléctricas.', source: SRC.dtprUn80 },
-            { date: 'Semanas siguientes', event: '7 eléctricas más de Las Galaxias, que compró 22.', source: SRC.gore },
+            { date: '16-dic-2026', event: 'Parte la 80 TC de Las Galaxias, Valle La Piedra–San Guillermo, con 8 eléctricas Yutong cada 20 min; se había anunciado para el lunes 14.', source: SRC.sabes15 },
+            { date: 'Tras Contraloría', event: 'Las otras 14 eléctricas de Las Galaxias, que compró 22.', source: SRC.sabes15 },
             { date: 'Desde fines de 2026', event: 'Cerca de 200 micros nuevas, eléctricas y diésel, con acceso universal; primero las diésel.', source: SRC.conceahora },
             { date: 'Sin fecha', event: 'Más eléctricas para Ruta Las Playas y 8 nuevas de Buses Campanil para la 50 SU.', source: SRC.sabes },
+            { date: '2027', event: 'Renueva tu Micro con una línea solo para buses eléctricos: 94 en 2027, según el Gobierno Regional; las empresas deben tener carga en sus terminales para recibir el subsidio.', source: SRC.dcElectricos },
             { date: '2027', event: 'Diésel estándar Red en las líneas 17, 20, 21, 23, 50 y 52 (una sola nota de prensa, sin fuente oficial).', source: SRC.sala },
             {
               date: 'Un año después de adjudicar',
               event: (
                 <>
-                  Coronel–Lota: 50 eléctricas y 30 diésel; la licitación sigue en admisibilidad (ver{' '}
+                  Coronel–Lota: 50 eléctricas y 30 diésel. Las cinco ofertas quedaron admisibles el
+                  2-dic-2026; evaluación técnica el 18-dic y económica y final hasta el 20-ene-2027 (ver{' '}
                   <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>).
                 </>
               ),
@@ -565,14 +629,21 @@ export default function MicrosAltoEstandar() {
             menos el 7-dic-2026 la fuente ya no dice qué micros son eléctricas.
           </li>
           <li>
+            <strong>Cómo reconoce las eléctricas.</strong> Desde el 15-dic-2026 el recolector busca el
+            modelo de cada micro en la consulta del Registro Nacional y la marca eléctrica si su modelo
+            lo es, como el LCK6850 EVG de Zhongtong (30Z/H) o el XMQ6900G E-Tech de King Long (10J/L).
+            El visor pone el rayo en esa micro y junto al recorrido que las tiene la mayoría de los
+            días. Una micro con inscripción provisoria aparece cuando la inscripción queda firme.
+          </li>
+          <li>
             <strong>Lo que no puede saber.</strong> Wifi, aire y cargadores: ninguna fuente pública los
             da micro por micro. La lista completa de la flota inscrita solo se obtiene pidiéndola a la
             Subsecretaría de Transportes: la de este artículo junta, una por una, las micros que salieron
             a la calle.
           </li>
           <li>
-            <strong>La lista de micros.</strong> Sale de mirar la fuente en vivo (las micros de cada
-            recorrido, como el modo GPS del mapa) y de buscar cada patente nueva en la consulta del
+            <strong>La lista de micros.</strong> Sale de mirar la fuente en vivo (las micros con GPS de
+            cada recorrido, las mismas del mapa) y de buscar cada patente nueva en la consulta del
             registro. Del registro se guardan año, marca, modelo, fecha de entrada y folio con su flota;
             nunca el nombre del responsable del servicio. Una micro que no se ve en 120 días sale de la
             lista. Va al día del {readableDate(REGISTRY_DATE)}.

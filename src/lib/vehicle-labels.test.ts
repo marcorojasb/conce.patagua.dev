@@ -67,6 +67,10 @@ describe('textos del globo de una micro', () => {
     expect(JSON.stringify(tooltip).match(/según el programa/g)).toHaveLength(1);
     expect(estimateTooltip(null).destination).toBeNull();
   });
+
+  it('estimada con la frecuencia medida: lo dice en vez del programa', () => {
+    expect(estimateTooltip('Concepción', true)).toEqual({ destination: 'Concepción', status: 'Estimada con la frecuencia medida' });
+  });
 });
 
 describe('simulationVehicleLabels', () => {

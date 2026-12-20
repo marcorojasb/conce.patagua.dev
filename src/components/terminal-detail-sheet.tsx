@@ -2,12 +2,11 @@
 // paraderos y recorridos cerca (nearby-service.tsx). Las coordenadas, la red
 // y el ID de OSM se fueron de la ficha: el enlace «Ver en OSM» lleva a ellos.
 
-import { Crosshair, ExternalLink } from 'lucide-react';
 import { TerminalPictogram } from '@/components/brand/pictogram';
-import { Button } from '@/components/ui/button';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { NearbyService } from '@/components/nearby-service';
-import { PLACE_ACTIONS_ROW, PlanHereButtons } from '@/components/plan-here-buttons';
+import { PlanHereButtons } from '@/components/plan-here-buttons';
+import { CenterOnMapButton, OsmLinkTool, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
 import type { TerminalDetailSheetProps } from '@/types/ui-contracts';
 
@@ -38,22 +37,17 @@ export function TerminalDetailSheet({
       title={terminal.name}
       eyebrow={TERMINAL_EYEBROW}
       description={terminal.operator ? `Operador: ${terminal.operator}` : undefined}
+      headerTools={
+        <>
+          <WikiLinkButton kind="terminal" terminalId={terminal.id} iconOnly />
+          <OsmLinkTool href={osmUrl} />
+        </>
+      }
       actions={
-        <div className={PLACE_ACTIONS_ROW}>
+        <SheetActions>
           <PlanHereButtons point={terminal} place="esta terminal" onPlanFrom={onPlanFrom} onPlanTo={onPlanTo} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={osmUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5" aria-hidden />
-              Ver en OSM
-              <span className="sr-only"> (abre en otra pestaña)</span>
-            </a>
-          </Button>
-          <WikiLinkButton kind="terminal" terminalId={terminal.id} />
-        </div>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <NearbyService point={terminal} onSelectStop={onSelectStop} onSelectRoute={onSelectRoute} />

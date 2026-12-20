@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GTFS_STOPS, RETIRED_STOP_IDS, STOP_NAME_BY_ID } from '@/data/gtfs-stops';
 import { GTFS_STOPS as SOURCE_STOPS } from '@/data/gtfs-stops.generated';
-import { tidyStopName } from '@/lib/stop-name';
+import { stopCorner, tidyStopName } from '@/lib/stop-name';
 
 describe('tidyStopName', () => {
   it('pasa a mayúscula inicial los nombres que vienen enteros en mayúsculas', () => {
@@ -40,6 +40,14 @@ describe('tidyStopName', () => {
     expect(tidyStopName('Vicente Palacios esq alvaro Jara')).toBe('Vicente Palacios esq. Álvaro Jara');
     expect(tidyStopName('Ruta de la Madera - el Madrigal')).toBe('Ruta de la Madera - El Madrigal');
     expect(tidyStopName('las canchas (PF)')).toBe('Las Canchas (PF)');
+  });
+
+  it('«esq» pegado a los números de una dirección va suelto, como en los demás', () => {
+    expect(tidyStopName('Corral 958esq976')).toBe('Corral 958 esq. 976');
+    expect(tidyStopName('O Higgins 3406esq3460')).toBe('O’Higgins 3406 esq. 3460');
+    expect(tidyStopName('O esq 52')).toBe('O esq. 52');
+    // Ningún nombre de la fuente arreglado deja «esq» pegado a un número.
+    expect(GTFS_STOPS.filter((stop) => stop.name && /\p{N}esq|esq(?:uina)?\.?\p{N}/iu.test(stop.name)).map((stop) => stop.name)).toEqual([]);
   });
 
   it('«esq», «Esq» y «esquina» en medio del nombre son «esq.»', () => {
@@ -98,5 +106,30 @@ describe('paraderos de la interfaz', () => {
     for (const [id, name] of Object.entries(STOP_NAME_BY_ID)) expect(byId.get(id)).toBe(name);
     for (const id of RETIRED_STOP_IDS) expect(byId.has(id)).toBe(false);
     expect(GTFS_STOPS.some((stop) => /ficticia/i.test(stop.name ?? ''))).toBe(false);
+  });
+});
+
+describe('stopCorner', () => {
+  it('las dos calles de un paradero de esquina, sin el lado entre paréntesis', () => {
+    expect(stopCorner('Paicaví esq. Paredes')).toEqual({ street: 'Paicaví', cross: 'Paredes' });
+    expect(stopCorner('Av. Chacabuco esq. Ongolmo (N)')).toEqual({ street: 'Av. Chacabuco', cross: 'Ongolmo' });
+    expect(stopCorner('21 de Mayo esq. Argomedo Oriente')).toEqual({ street: '21 de Mayo', cross: 'Argomedo Oriente' });
+  });
+
+  it('un nombre que no es de esquina, null', () => {
+    expect(stopCorner('Tucapel - O’Higgins')).toBeNull();
+    expect(stopCorner('Benjamin Subercaseaux 472')).toBeNull();
+  });
+
+  it('una dirección con dos números no es una esquina; una calle con número por nombre, sí', () => {
+    expect(stopCorner('Corral 958 esq. 976')).toBeNull();
+    expect(stopCorner('O’Higgins 3406 esq. 3460')).toBeNull();
+    expect(stopCorner('O esq. 52')).toEqual({ street: 'O', cross: '52' });
+    expect(stopCorner('Grecia esq. 12 de Octubre')).toEqual({ street: 'Grecia', cross: '12 de Octubre' });
+  });
+
+  it('los nombres arreglados de la fuente dicen la esquina con «esq.»', () => {
+    const corners = GTFS_STOPS.filter((stop) => stop.name && stopCorner(stop.name));
+    expect(corners.length).toBeGreaterThan(1000);
   });
 });

@@ -33,6 +33,8 @@ export function useSheet(): SheetControls {
  * y la «×»): todos del mismo tamaño, para que queden en una línea y a la misma
  * distancia (`Button size="icon"`: 40 px en el teléfono, 36 en el computador,
  * 44 con el dedo). FloatingInfoPanel los centra en la primera línea de la
- * cabecera.
+ * cabecera. Bajo 360 px se dibujan de 36 (la zona para el dedo sigue de 44,
+ * por la regla de index.css): con cinco íconos de 44, a la insignia de la
+ * línea le quedaban 42 px y se cortaba.
  */
-export const SHEET_TOOL = 'coarse:size-11 text-muted-foreground hover:text-foreground';
+export const SHEET_TOOL = 'coarse:size-11 coarse:max-[359px]:size-9 text-muted-foreground hover:text-foreground';

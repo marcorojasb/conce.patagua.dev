@@ -13,21 +13,20 @@ import { MapOverlayColumn, OverlayItem } from '@/components/map-overlay-column';
 import { MicrosSlot } from '@/components/micros-slot';
 import { NearbyCard } from '@/components/nearby-card';
 import { Sidebar } from '@/components/sidebar';
+import { TripGuideIsland } from '@/components/trip-guide-island';
 import { StopIsland } from '@/components/stop-island';
 import { SurfaceHost } from '@/components/surface-host';
 import { WelcomeCard, useWelcomeCard } from '@/components/welcome-card';
-import { ServiceNoticeChip } from '@/components/service-notice';
-import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, microRoutesReady, useRoutesVersion } from '@/data/routes';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
-import { POIS } from '@/data/pois.generated';
-import { TERMINALS } from '@/data/terminals.generated';
+import { CONCE_CENTER, ROUTES, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
-import { useIsDesktop } from '@/hooks/use-media-query';
+import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
+import { LG_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
+import type { DetourView } from '@/lib/detour-map';
 import {
   LINES_CATALOG,
   findStop,
@@ -37,11 +36,16 @@ import {
   useNavigation,
 } from '@/hooks/use-view-state';
 import { followStop, getFollowedStop, subscribeFollowExpired, subscribeFollowedStop } from '@/lib/followed-stop';
+import { getTripGuide, guideLiveStopId, startTripGuide, subscribeTripGuide, subscribeTripGuideExpired } from '@/lib/trip-guide';
 import { getMapViewport } from '@/lib/map-viewport';
+import { outOfView, SPARSE_LAYERS } from '@/lib/layer-extent';
 import { getNearby, subscribeNearby } from '@/lib/nearby';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
+import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
+import { installMeasuredServiceSpans } from '@/realtime/measured-service';
 import { hiddenByFilter, resolveLines, setLinesVisible, toggleLine } from '@/lib/visible-lines';
 import { clearFavorites, restoreFavorites } from '@/lib/favorites';
+import { rememberRecent } from '@/lib/recent-items';
 import type {
   DirectionId,
   LatLng,
@@ -57,7 +61,9 @@ import type {
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
-const LAYER_COUNTS = { terminals: TERMINALS.length, paraderos: GTFS_STOPS.length, pois: POIS.length };
+
+// «Operando ahora» suma las horas en que el GPS ve correr cada línea.
+installMeasuredServiceSpans();
 
 export default function App() {
   const routesVersion = useRoutesVersion();
@@ -79,16 +85,19 @@ export default function App() {
     void routesVersion;
     return resolveLines(prefs.lines, LINES_CATALOG).ids;
   }, [prefs.lines, routesVersion]);
-  // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto.
+  // "Operando ahora" se recalcula cada minuto, solo con el filtro puesto, y
+  // cuando llegan las horas que mide el GPS (la frecuencia de hoy).
   const minute = useClock(60_000, prefs.onlyOperating);
+  const measuredToday = useMeasuredFrequency(serviceMoment(new Date(minute)).dayType);
   const hiddenIds = useMemo(() => {
     void minute;
+    void measuredToday;
     if (!prefs.onlyOperating) return EMPTY_IDS;
     return hiddenByFilter(visibleIds, (id) => {
       const route = ROUTES_BY_ID.get(id);
       return !!route && isRouteOperatingNow(route);
     });
-  }, [visibleIds, prefs.onlyOperating, minute]);
+  }, [visibleIds, prefs.onlyOperating, minute, measuredToday]);
   const networkIds = useMemo(
     () => (hiddenIds.size > 0 ? visibleIds.filter((id) => !hiddenIds.has(id)) : visibleIds),
     [visibleIds, hiddenIds],
@@ -112,7 +121,27 @@ export default function App() {
     }
     return null;
   }, [shownSelection, networkIds, routesVersion]);
+  // La ficha abierta de un recorrido o un paradero pasa a «Recientes» del
+  // buscador (solo en memoria: src/lib/recent-items.ts).
+  const recent = shownSelection?.kind === 'route' || shownSelection?.kind === 'stop' ? shownSelection : null;
+  const recentKind = recent?.kind ?? null;
+  const recentId = recent?.id ?? null;
+  useEffect(() => {
+    if (recentKind && recentId) rememberRecent({ kind: recentKind, id: recentId });
+  }, [recentKind, recentId]);
   const surfaceOpen = !!panel || !!shownSelection;
+  // Los desvíos se dibujan en el mapa mientras se mira su ficha: con la de
+  // avisos, todos; con la de una línea o un paradero, los suyos.
+  const detourRouteId = shownSelection?.kind === 'route' ? shownSelection.id : null;
+  const detourDir = shownSelection?.kind === 'route' ? shownSelection.dir : null;
+  const detourStopId = shownSelection?.kind === 'stop' ? shownSelection.id : null;
+  const detourView = useMemo<DetourView | null>(() => {
+    if (panel === 'notices') return { kind: 'all' };
+    if (panel) return null;
+    if (detourRouteId) return { kind: 'route', routeId: detourRouteId, directionId: detourDir };
+    if (detourStopId) return { kind: 'stop', stopId: detourStopId };
+    return null;
+  }, [panel, detourRouteId, detourDir, detourStopId]);
 
   // ── Cerca de ti en el mapa ────────────────────────────────────────────────
   // Sus paraderos marcados y las micros que vienen a ellos destacadas. Con una
@@ -139,6 +168,22 @@ export default function App() {
     [pushNotice],
   );
 
+  // ── Ir paso a paso ────────────────────────────────────────────────────────
+  // En memoria (src/lib/trip-guide.ts), como el paradero seguido. Se apaga solo
+  // a las 2 h; el aviso vuelve a la etapa en que iba.
+  const guide = useSyncExternalStore(subscribeTripGuide, getTripGuide, getTripGuide);
+  const guideStopId = guideLiveStopId(guide);
+  useEffect(
+    () =>
+      subscribeTripGuideExpired((ended) => {
+        pushNotice('«Ir» se apagó tras 2 h', {
+          label: 'Ir otra vez',
+          run: () => startTripGuide(ended.trip, { from: ended.stage }),
+        });
+      }),
+    [pushNotice],
+  );
+
   // ── Micros y llegadas en vivo ─────────────────────────────────────────────
   const { approach, vehicleFeed, gpsRoutes, liveSource, live, onRetrySchedule } = useVehicleSources({
     micros: prefs.micros,
@@ -148,6 +193,7 @@ export default function App() {
     nearbyOnMap,
     selection: shownSelection,
     panelOpen: !!panel,
+    guideStopId,
     followedStopId: followedStop?.id ?? null,
     routesVersion,
   });
@@ -160,9 +206,16 @@ export default function App() {
   const onLayersChange = useCallback(
     (patch: Partial<MapLayersState>) => {
       if (patch.paraderos === true) setParaderosTurnedOn(true);
+      const before = getNavState().prefs.layers;
       setPrefs((p) => ({ layers: { ...p.layers, ...patch } }));
+      // Corredores, rurales y tramos futuros son pocos y lejos: encendidos con
+      // el mapa en otra parte, se dice cuántos no se ven y «Ver» los encuadra.
+      const view = getMapViewport()?.bounds;
+      const layer = SPARSE_LAYERS.find((key) => patch[key] === true && !before[key]);
+      const hidden = view && layer ? outOfView(layer, view) : null;
+      if (hidden) pushNotice(hidden.text, { label: 'Ver', run: () => flyMapTo({ kind: 'bounds', path: hidden.path }) });
     },
-    [setPrefs],
+    [setPrefs, pushNotice],
   );
   const onLayersOpenChange = useCallback(
     (open: boolean) => (open ? openOverlay('layers') : closeOverlay()),
@@ -204,9 +257,14 @@ export default function App() {
     [selectAndHideWelcome, openPanel],
   );
 
+  // «Ir» empezó: en el teléfono se cierra el planificador y queda el mapa con la isla.
+  const onGoStarted = useCallback(() => {
+    if (!isDesktop) closeSurface();
+  }, [isDesktop, closeSurface]);
   const planner = usePlannerState({
     a: prefs.planner.a,
     b: prefs.planner.b,
+    open: panel === 'planner',
     overlay,
     networkIds,
     noLines: visibleIds.length === 0,
@@ -214,10 +272,22 @@ export default function App() {
     onSelectRoute: onSelectRouteFromList,
     onSelectStop: onSelectStopFromList,
     onNotice: pushNotice,
+    onGoStarted,
   });
+  // Con el planificador cerrado y «Ir» en camino, el mapa dibuja el viaje que se sigue.
+  const guideJourney = panel !== 'planner' ? (guide?.trip.journey ?? null) : null;
   const plannerOnMap = useMemo(
-    () => ({ a: prefs.planner.a, b: prefs.planner.b, midpoint: planner.midpoint }),
-    [prefs.planner.a, prefs.planner.b, planner.midpoint],
+    () =>
+      guideJourney && guide
+        ? { a: guide.trip.a, b: guide.trip.b, midpoint: null, journey: guideJourney, walkPaths: guide.trip.walkPaths ?? null }
+        : {
+            a: prefs.planner.a,
+            b: prefs.planner.b,
+            midpoint: planner.midpoint,
+            journey: planner.openJourney,
+            walkPaths: planner.openWalkPaths,
+          },
+    [guideJourney, guide, prefs.planner.a, prefs.planner.b, planner.midpoint, planner.openJourney, planner.openWalkPaths],
   );
 
   const onToggleVisible = useCallback(
@@ -275,6 +345,7 @@ export default function App() {
   const onToggleOnlyOperating = useCallback(() => setPrefs((p) => ({ onlyOperating: !p.onlyOperating })), [setPrefs]);
   const onClearOperatingFilter = useCallback(() => setPrefs({ onlyOperating: false }), [setPrefs]);
   const onModeChange = useCallback((micros: MicrosMode) => setPrefs({ micros }), [setPrefs]);
+  const onShowMicros = useCallback(() => setPrefs({ micros: 'on' }), [setPrefs]);
   const onScopeChange = useCallback((scope: SimulationScope) => setPrefs({ scope }), [setPrefs]);
   const onToggleTool = useCallback((tool: ToolId) => togglePanel(tool), [togglePanel]);
   const onOpenPlanner = useCallback(() => openPanel('planner'), [openPanel]);
@@ -315,20 +386,35 @@ export default function App() {
 
   // Barra lateral: acoplada en escritorio (estado local); en móvil es una
   // capa transitoria del historial, así Atrás y Escape la cierran.
-  const sidebarOpen = isDesktop ? dockedOpen : overlay === 'sidebar';
+  // En tableta (768 a 1023 px) la barra (320) y la ficha (380) juntas dejaban
+  // una tira de mapa: con una ficha abierta la barra se pliega, como en el
+  // teléfono, y vuelve sola al cerrarla. Abierta a mano sobre una ficha, se
+  // queda hasta que se abre otra.
+  const isLarge = useMediaQuery(LG_QUERY, true);
+  const surfaceKey = panel ? `panel:${panel}` : shownSelection ? `${shownSelection.kind}:${shownSelection.id}` : null;
+  const [sidebarOverSurface, setSidebarOverSurface] = useState<string | null>(null);
+  // Al cerrar la ficha se olvida: la misma ficha abierta otra vez vuelve a plegarla.
+  if (surfaceKey == null && sidebarOverSurface != null) setSidebarOverSurface(null);
+  const foldedForSurface = isDesktop && !isLarge && surfaceKey != null && sidebarOverSurface !== surfaceKey;
+  const sidebarOpen = isDesktop ? dockedOpen && !foldedForSurface : overlay === 'sidebar';
   const onToggleSidebar = useCallback(() => {
-    if (isDesktop) setDockedOpen((open) => !open);
+    if (isDesktop && foldedForSurface) {
+      setDockedOpen(true);
+      setSidebarOverSurface(surfaceKey);
+    } else if (isDesktop) setDockedOpen((open) => !open);
     else if (getNavState().overlay === 'sidebar') closeOverlay();
     else openOverlay('sidebar');
-  }, [isDesktop, openOverlay, closeOverlay]);
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay, closeOverlay]);
   const onCloseSidebar = useCallback(() => {
     if (isDesktop) setDockedOpen(false);
     else closeOverlay();
   }, [isDesktop, closeOverlay]);
   const onOpenLines = useCallback(() => {
-    if (isDesktop) setDockedOpen(true);
-    else openOverlay('sidebar');
-  }, [isDesktop, openOverlay]);
+    if (isDesktop) {
+      setDockedOpen(true);
+      if (foldedForSurface) setSidebarOverSurface(surfaceKey);
+    } else openOverlay('sidebar');
+  }, [isDesktop, foldedForSurface, surfaceKey, openOverlay]);
 
   // La ficha no cargó (sin red, o un despliegue nuevo que main.tsx no pudo
   // recargar): se cierra, pero diciéndolo, no como si se cerrara sola.
@@ -345,15 +431,6 @@ export default function App() {
     }),
     [closeSurface, backSurface, backLabel, overlay],
   );
-
-  const routeCounts = useMemo(() => {
-    void routesVersion;
-    return {
-      micro: ROUTES.filter((r) => r.type === 'micro').length,
-      biotren: ROUTES.filter((r) => r.type === 'biotren').length,
-      microsLoaded: microRoutesReady,
-    };
-  }, [routesVersion]);
 
   const pickHint = useMemo(
     () => (planner.pick ? { target: planner.pick, onCancel: planner.panel.onCancelPick } : null),
@@ -372,8 +449,9 @@ export default function App() {
   const hasPlannerPoints = !!(prefs.planner.a || prefs.planner.b);
   const onClearPlannerPoints = useCallback(() => setPrefs({ planner: { a: null, b: null } }), [setPrefs]);
   const plannerPointsHint = useMemo(
-    () => (hasPlannerPoints && panel !== 'planner' ? { onOpen: onOpenPlanner, onClear: onClearPlannerPoints } : null),
-    [hasPlannerPoints, panel, onOpenPlanner, onClearPlannerPoints],
+    // Con «Ir» en camino, la isla ya es el planificador sobre el mapa.
+    () => (hasPlannerPoints && panel !== 'planner' && !guide ? { onOpen: onOpenPlanner, onClear: onClearPlannerPoints } : null),
+    [hasPlannerPoints, panel, guide, onOpenPlanner, onClearPlannerPoints],
   );
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
   // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
@@ -396,7 +474,7 @@ export default function App() {
       <a
         href="#mapa"
         data-skip-link
-        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-cuerpo leading-5 font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
       >
         Saltar al mapa
       </a>
@@ -443,7 +521,7 @@ export default function App() {
             layerRetryKeys={layers.retryKeys}
             airQuality={layers.airStations}
             vehicleFeed={vehicleFeed}
-            vehiclesDense={prefs.micros === 'schedule' && prefs.scope === 'all'}
+            vehiclesDense={prefs.scope === 'all'}
             planner={plannerOnMap}
             pick={planner.pick}
             onPick={planner.onMapPick}
@@ -451,6 +529,7 @@ export default function App() {
             surfaceOpen={surfaceOpen}
             nearby={nearbyOnMap}
             approach={approach}
+            detourView={detourView}
             onSelect={onMapSelect}
           />
 
@@ -464,14 +543,21 @@ export default function App() {
                 plannerPoints={hasPlannerPoints}
                 nearby={!!nearbyOnMap?.stops.length}
                 lines={networkIds}
+                detourView={detourView}
               />
             }
           >
+            {guide && (
+              <OverlayItem>
+                <TripGuideIsland guide={guide} live={live} />
+              </OverlayItem>
+            )}
             {followedStop && openStopId !== followedStop.id && (
               <OverlayItem>
                 <StopIsland
                   stop={followedStop}
-                  paused={openStopId != null}
+                  // Con la ficha de otro paradero o la subida de «Ir», el visor consulta ese: la isla queda en pausa.
+                  paused={openStopId != null || (guideStopId != null && guideStopId !== followedStop.id)}
                   live={live}
                   onOpen={onSelectStopFromList}
                 />
@@ -488,9 +574,10 @@ export default function App() {
                 stopLive={liveSource ? live : null}
                 onOpenLines={onOpenLines}
                 compact={surfaceOpen && !isDesktop}
-                nearby={!!approach && approach.onlyNearby.size > 0}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
+                // Los avisos van en la misma barra; en el teléfono con una ficha abierta, en la ficha.
+                onOpenNotices={!(surfaceOpen && !isDesktop) && panel !== 'notices' ? onOpenNotices : undefined}
               />
             </OverlayItem>
             <OverlayItem>
@@ -503,12 +590,6 @@ export default function App() {
                 onDismissNotice={notices.dismiss}
               />
             </OverlayItem>
-            {/* Desvíos vigentes: un chip que abre su ficha (antes, tarjetas que tapaban el mapa). En el teléfono con una ficha abierta, en la ficha. */}
-            {!(surfaceOpen && !isDesktop) && panel !== 'notices' && (
-              <OverlayItem>
-                <ServiceNoticeChip onOpen={onOpenNotices} />
-              </OverlayItem>
-            )}
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
             {!(surfaceOpen && !isDesktop) && (
               <OverlayItem>
@@ -523,8 +604,6 @@ export default function App() {
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
-                  routeCounts={routeCounts}
-                  stopsCount={GTFS_STOPS.length}
                   onSearch={onSearch}
                   onShowStops={onShowStops}
                   onDismiss={hideWelcome}
@@ -534,7 +613,6 @@ export default function App() {
           </MapOverlayColumn>
 
           <MapLayerControl
-            counts={LAYER_COUNTS}
             layers={prefs.layers}
             onLayersChange={onLayersChange}
             status={layers.status}
@@ -561,7 +639,7 @@ export default function App() {
         onRefineRoute={refineRoute}
         onSetLineVisible={onSetLineVisible}
         onShowOperatorRoutes={onShowOperatorRoutes}
-        onMicrosChange={onModeChange}
+        onShowMicros={onShowMicros}
         onShowRecharge={onShowRecharge}
         onPlanFrom={planner.onPlanFrom}
         onPlanTo={planner.onPlanTo}

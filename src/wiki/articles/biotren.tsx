@@ -148,9 +148,9 @@ export default function Biotren() {
           EFE publica los itinerarios como imágenes, por línea, sentido y
           día, vigentes desde el <strong>15-jul-2026</strong>. El visor los
           transcribe salida por salida y arma con ellos la ficha de cada
-          línea y el modo <strong>Micros en el mapa · Horario</strong>. La
-          posición no viene de GPS: cada tren se proyecta sobre el trazado
-          OSM entre su salida y su llegada publicadas.
+          línea y los trenes del mapa, que van siempre como estimados: la
+          posición no viene de GPS, sino que cada tren se proyecta sobre el
+          trazado OSM entre su salida y su llegada publicadas.
         </p>
         <DataTable columns={['Línea', 'Lunes a viernes', 'Sábado', 'Domingo']} bodyClassName="divide-y align-top text-[12px]">
           <tr>
@@ -240,16 +240,18 @@ export default function Biotren() {
           hay un reajuste posterior publicado.
         </p>
         <p>
-          <strong>Cómo se calcula.</strong> Cada estación está en una de diez
-          zonas: de la Z1 (Hualqui) a la Z5 (Talcahuano) por la L1, Concepción
-          y Lorenzo Arenas en la Z3, y de la Z6 (Juan Pablo II) a la Z10
-          (Coronel) por la L2. El pasaje depende de la zona donde se sube y la
-          zona donde se baja, y es el mismo en los dos sentidos. Un viaje entre
-          la L1 y la L2, con transbordo en Concepción, paga un solo pasaje: el
-          de sus dos extremos. Por ejemplo, de Chiguayante (Z2) a El Arenal
-          (Z5) son $550 adulto, $180 estudiante y $280 persona mayor; de
-          Hualqui (Z1) a Coronel (Z10), $970, el más caro de la red.
+          <strong>Cómo se calcula.</strong> El pasaje depende de la zona donde se sube y la zona donde se baja, y es el
+          mismo en los dos sentidos.
         </p>
+        <ul className="ml-5 list-disc space-y-1 marker:text-muted-foreground">
+          <li>
+            Diez zonas: de la Z1 (Hualqui) a la Z5 (Talcahuano) por la L1, con Concepción y Lorenzo Arenas en la Z3, y de la
+            Z6 (Juan Pablo II) a la Z10 (Coronel) por la L2.
+          </li>
+          <li>Entre la L1 y la L2, con transbordo en Concepción, un solo pasaje: el de sus dos extremos.</li>
+          <li>Chiguayante (Z2) a El Arenal (Z5): $550 adulto, $180 estudiante y $280 persona mayor.</li>
+          <li>Hualqui (Z1) a Coronel (Z10): $970, el más caro de la red.</li>
+        </ul>
         <p>
           En el visor, la ficha de cada estación dice cuánto cuesta ir desde
           ahí a cada zona (adulto, estudiante y persona mayor) y el

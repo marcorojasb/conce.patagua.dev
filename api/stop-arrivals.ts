@@ -7,9 +7,10 @@
 // - Caché por paradero de 25 s en la caché de Cloudflare (s-maxage, ver
 //   worker/index.ts) y en memoria de la instancia, más consultas en vuelo
 //   compartidas.
-// - Tope de MAX_UPSTREAM_PER_MINUTE consultas a la fuente por instancia (aparte
-//   del de api/route-vehicles.ts); pasado el tope se sirve lo último guardado
-//   del paradero o 429.
+// - Sin tope propio de consultas: solo el freno ante rechazos de la fuente
+//   (429 o 403, compartido con api/route-vehicles.ts; ver api/_transapp.ts).
+//   Con el freno puesto se sirve lo último guardado del paradero o 429
+//   "rate_limited".
 // - Solo códigos con la forma de los paraderos del GTFS de DTPR ("P" + stop_id
 //   de 3 a 8 dígitos o "PV…", y los "PF…" renombrados por la fuente), en
 //   mayúsculas: variantes del mismo código no gastan otra consulta ni otra
@@ -21,12 +22,11 @@
 // o null): el identificador del equipo GPS y el resto no salen de aquí. La
 // interpretación vive en ese archivo.
 
-import { fetchSource, isRecord, jsonResponse, minuteBudget, sourceId } from './_transapp.js';
+import { SourceRejected, fetchSource, isRecord, jsonResponse, sourceBraked, sourceId } from './_transapp.js';
 
 const CACHE_TTL_MS = 25_000;
 const LAST_GOOD_MAX_AGE_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
-const MAX_UPSTREAM_PER_MINUTE = 30;
 const STOP_CODE = /^(?:P(?:PV)?\d{3,8}|P[FRS]-?\d{5})$/;
 
 const PREDICTION_FIELDS = [
@@ -66,7 +66,6 @@ interface CachedEntry {
 
 const cache = new Map<string, CachedEntry>();
 const inFlight = new Map<string, Promise<CachedEntry>>();
-const budget = minuteBudget(MAX_UPSTREAM_PER_MINUTE);
 
 function fail(error: StopArrivalsError, status: number, cdnSeconds: number): Response {
   return jsonResponse({ error }, status, cdnSeconds);
@@ -129,19 +128,21 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(cached, 200, Math.ceil((CACHE_TTL_MS - (now - cached.fetchedAt)) / 1000));
   }
 
+  const braked = () => {
+    if (cached && now - cached.fetchedAt < LAST_GOOD_MAX_AGE_MS) return jsonResponse(cached, 200, 10);
+    return fail('rate_limited', 429, 10);
+  };
   let pending = inFlight.get(stopCode);
   if (!pending) {
-    if (!budget.take(now)) {
-      if (cached && now - cached.fetchedAt < LAST_GOOD_MAX_AGE_MS) return jsonResponse(cached, 200, 10);
-      return fail('rate_limited', 429, 10);
-    }
+    if (sourceBraked(now)) return braked();
     pending = fetchUpstream(id, stopCode).finally(() => inFlight.delete(stopCode));
     inFlight.set(stopCode, pending);
   }
 
   try {
     return jsonResponse(await pending, 200, CACHE_TTL_MS / 1000);
-  } catch {
+  } catch (err) {
+    if (err instanceof SourceRejected) return braked();
     return fail('upstream', 502, 15);
   }
 }

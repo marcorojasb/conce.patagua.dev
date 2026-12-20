@@ -1,14 +1,15 @@
 // Capa «Educación»: colegios del directorio oficial del Mineduc (con
-// dependencia, matrícula y niveles) y jardines, institutos y universidades de
-// OSM. Puntos en el único canvas del mapa con el globo compartido; los dos
-// datos bajan al prenderla. Un toque abre la ficha de lugar (paraderos y
-// recorridos cerca).
+// dependencia, matrícula y niveles), jardines de la JUNJI y de Integra (con
+// matrícula) y los demás jardines, institutos y universidades de OSM. Puntos
+// en el único canvas del mapa con el globo compartido; los datos bajan al
+// prenderla. Un toque abre la ficha de lugar (paraderos y recorridos cerca).
 
 import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { School, SchoolKind } from '@/data/schools.generated';
 import type { OfficialSchool, SchoolDependency, SchoolLevel } from '@/data/school-directory.generated';
+import type { OfficialKindergarten } from '@/data/kindergartens.generated';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import { SCHOOL_COLOR } from '@/lib/map-theme';
@@ -53,6 +54,20 @@ export function officialSchoolDetail(s: OfficialSchool): string {
   return [dependency, students, levels && levels[0].toUpperCase() + levels.slice(1), s.commune].filter(Boolean).join(' · ');
 }
 
+/** Quién lo lleva: la JUNJI (directo, con sus fondos o un programa alternativo) o Integra. */
+function kindergartenOwner(k: OfficialKindergarten): string {
+  if (k.operator === 'integra') return 'Fundación Integra';
+  if (k.program === 'vtf') return 'Con fondos de la JUNJI';
+  if (k.program === 'alternative') return 'JUNJI, programa alternativo';
+  return 'JUNJI';
+}
+
+/** Segunda línea de un jardín de la JUNJI o de Integra: quién lo lleva, matrícula y comuna. */
+export function officialKindergartenDetail(k: OfficialKindergarten): string {
+  const children = `${k.enrollment.toLocaleString('es-CL')} ${k.enrollment === 1 ? 'párvulo' : 'párvulos'}`;
+  return [kindergartenOwner(k), children, k.commune].join(' · ');
+}
+
 export function osmSchoolDetail(s: School): string {
   return `${SCHOOL_KIND_LABEL[s.kind]}${s.operator ? ` · ${s.operator}` : ''}${
     s.religion && s.religion !== 'none' ? ` · ${s.religion}` : ''
@@ -70,9 +85,10 @@ interface EducationPoint {
 let dataCache: readonly EducationPoint[] | null = null;
 function loadEducation(): Promise<readonly EducationPoint[]> {
   if (dataCache) return Promise.resolve(dataCache);
-  return loadEducationPlaces().then(({ official, osm }) => {
+  return loadEducationPlaces().then(({ official, kindergartens, osm }) => {
     dataCache = [
       ...official.map((s) => ({ id: s.id, kind: 'school' as const, name: s.name, lat: s.lat, lng: s.lng })),
+      ...kindergartens.map((k) => ({ id: k.id, kind: 'kindergarten' as const, name: k.name, lat: k.lat, lng: k.lng })),
       // Las universidades al final: quedan encima de los colegios vecinos.
       ...[...osm]
         .sort((a, b) => (a.kind === 'university' ? 1 : 0) - (b.kind === 'university' ? 1 : 0))

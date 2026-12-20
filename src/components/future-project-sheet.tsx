@@ -1,17 +1,39 @@
-// Ficha de un tramo futuro (src/data/future-projects.ts): lo primero que dice
-// es que todavía no existe y de dónde sale el dibujo; después el acto o
-// documento oficial que lo hace entrar a la capa, lo que viene, quién lo
-// anuncia y las fuentes con su fecha, para que cada dato se pueda revisar.
+// Ficha de un tramo futuro (src/data/future-projects.ts), con piezas en vez de
+// frases: arriba que todavía no existe y quién lo hace, en chips; las etapas
+// en una fila (hecha, en curso, por venir); las cifras; los hitos anunciados
+// con su fecha y su fuente; las estaciones o las puntas en una tira y las
+// fuentes principales en chips. Qué es el acto, qué tan fiel es el dibujo y
+// todas las fuentes con su fecha van al pie, en «Sobre estos datos».
 
-import type { ReactNode } from 'react';
-import { AlertTriangle, Crosshair, ExternalLink, Milestone } from 'lucide-react';
+import { AlertTriangle, ExternalLink, FileCheck, Milestone } from 'lucide-react';
+import { AboutDataFold, SourceList } from '@/components/about-data-fold';
+import type { PictogramId } from '@/brand/pictograms';
+import { Pictogram } from '@/components/brand/pictogram';
+import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
+import { SourceChip } from '@/components/ui/data-rows';
+import { FigureRow } from '@/components/ui/figure-row';
 import { Notice } from '@/components/ui/notice';
-import { SectionLabel } from '@/components/ui/section-label';
+import { StageSteps } from '@/components/ui/stage-steps';
+import { StatusChip } from '@/components/ui/status-chip';
+import { StopStrip } from '@/components/ui/stop-strip';
+import { Timeline } from '@/components/ui/timeline';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
 import { WikiLinkButton } from '@/components/wiki-link';
-import { FUTURE_BACKING_LABEL, FUTURE_PRECISION_LABEL, FUTURE_PROJECT_BY_ID } from '@/data/future-projects';
-import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
+import {
+  FUTURE_BACKING_LABEL,
+  FUTURE_PRECISION_LABEL,
+  FUTURE_PROJECT_BY_ID,
+  type FutureProject,
+  type FutureProjectMode,
+  type FutureProjectSource,
+  type FutureProjectStop,
+} from '@/data/future-projects';
+import { findRoute } from '@/data/routes';
+import { useCurrentTheme } from '@/hooks/use-theme';
+import { chileDate, formatIsoDate } from '@/lib/chile-time';
+import { futureLineColor } from '@/lib/map-theme';
 import type { FutureProjectSheetProps } from '@/types/ui-contracts';
 
 const PROJECT_EYEBROW = (
@@ -21,37 +43,59 @@ const PROJECT_EYEBROW = (
   </>
 );
 
-/** "2026-10-14" → "14-oct-2026"; "2025-04" → "abr-2025" (como en el wiki). */
-function shortDate(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  const name = MONTH_ABBREVIATIONS[Number(month) - 1] ?? month;
-  return day ? `${Number(day)}-${name}-${year}` : `${name}-${year}`;
-}
+const MODE_PICTOGRAM: Partial<Record<FutureProjectMode, PictogramId>> = { tren: 'biotren', corredor: 'micro', bus: 'micro' };
 
-const LINK_CLASS =
-  'rounded-sm text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground focus-ring';
-
-function ExternalAnchor({ href, children }: { href: string; children: ReactNode }) {
+function LinkChip({ source, label = source.chip ?? source.label }: { source: FutureProjectSource; label?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-      {children}
-      <ExternalLink aria-hidden className="ml-1 inline size-3 align-[-1px] text-muted-foreground" />
-    </a>
+    <SourceChip href={source.href}>
+      <ExternalLink aria-hidden className="size-3" />
+      {label}
+    </SourceChip>
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="py-2">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-[13px] leading-snug">{children}</dd>
-    </div>
-  );
+/** Una estación que ya existe lleva la insignia de la línea que llega hoy; una nueva, su chip punteado. */
+function StopTag({ stop }: { stop: FutureProjectStop }) {
+  if (stop.route) {
+    const route = findRoute(stop.route)?.route;
+    return (
+      <span className="inline-flex items-center gap-1 text-nota font-medium text-live" data-future-today={stop.route}>
+        <RouteBadge code={stop.route} color={route?.color ?? ''} neutral={!route} size="sm" />
+        hoy
+      </span>
+    );
+  }
+  if (!stop.tag) return null;
+  return <StatusChip tone={stop.tag === 'nueva' ? 'dashed' : 'muted'}>{stop.tag}</StatusChip>;
+}
+
+/** Las fuentes con chip, sin repetir: el acto, la de la inversión y las que la ficha nombra. */
+function keySources(project: FutureProject): FutureProjectSource[] {
+  const all = [{ ...project.act, chip: project.act.label }, ...(project.investment ? [project.investment.source] : []), ...project.sources];
+  const seen = new Set<string>();
+  return all.filter((source) => {
+    if (!source.chip || seen.has(source.href)) return false;
+    seen.add(source.href);
+    return true;
+  });
 }
 
 export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onRetryTrace }: FutureProjectSheetProps) {
+  const theme = useCurrentTheme();
   const project = FUTURE_PROJECT_BY_ID.get(projectId);
   if (!project) return null;
+  const pictogram = MODE_PICTOGRAM[project.mode];
+  const today = chileDate(new Date());
+  const figures = [
+    ...project.figures.map((figure, i) => ({ key: `${i}`, ...figure })),
+    ...(project.investment ? [{ key: 'inversion', value: project.investment.amount, label: project.investment.label }] : []),
+  ];
+  const stops = project.line.stops.map((stop, i) => ({
+    key: `${i}-${stop.name}`,
+    name: stop.name,
+    planned: i > 0 && !stop.route,
+    tag: <StopTag stop={stop} />,
+  }));
 
   return (
     <FloatingInfoPanel
@@ -59,23 +103,20 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
       title={project.title}
       eyebrow={PROJECT_EYEBROW}
       description={project.statusLabel}
+      headerTools={<WikiLinkButton kind="project" projectId={project.id} iconOnly />}
       actions={
-        <div className="flex flex-wrap gap-1.5">
-          <WikiLinkButton kind="project" projectId={project.id} />
-          <Button size="sm" variant="outline" onClick={onFocus}>
-            <Crosshair className="size-3.5" />
-            Centrar en el mapa
-          </Button>
-        </div>
+        <SheetActions>
+          <CenterOnMapButton onClick={onFocus} />
+        </SheetActions>
       }
     >
       <div data-future-project={project.id} className="space-y-4">
-        <Notice>
-          <p className="font-medium text-foreground">Todavía no existe.</p>
-          <p className="mt-1">
-            {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionNote}
-          </p>
-        </Notice>
+        <p className="flex flex-wrap gap-1" data-future-state>
+          <StatusChip tone="dashed">Todavía no existe</StatusChip>
+          <StatusChip tone="muted" icon={pictogram ? <Pictogram kind={pictogram} /> : undefined}>
+            {project.agency}
+          </StatusChip>
+        </p>
 
         {traceError && (
           <Notice tone="danger" icon={<AlertTriangle />}>
@@ -88,44 +129,81 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
           </Notice>
         )}
 
-        <p className="text-[13px] leading-snug">{project.summary}</p>
+        <StageSteps stages={project.stages.map((stage) => ({ key: stage.label, ...stage }))} />
 
-        <dl className="divide-y border-y">
-          <Fact label={FUTURE_BACKING_LABEL[project.backing]}>
-            <ExternalAnchor href={project.act.href}>{project.act.label}</ExternalAnchor>
-            <span className="text-muted-foreground tabular-nums">
-              {' · '}
-              {project.act.accessed ? `consultada el ${shortDate(project.act.date)}` : shortDate(project.act.date)}
-            </span>
-          </Fact>
-          {project.next && <Fact label="Próximo hito">{project.next}</Fact>}
-          {project.years && <Fact label="Plazo anunciado">{project.years}</Fact>}
-          {project.investment && (
-            <Fact label="Inversión anunciada">
-              <span className="tabular-nums">{project.investment.amount}</span>
-              <span className="text-muted-foreground"> · </span>
-              <ExternalAnchor href={project.investment.source.href}>{project.investment.source.label}</ExternalAnchor>
-            </Fact>
-          )}
-          {project.stations.length > 0 && (
-            <Fact label="Estaciones anunciadas">{project.stations.join(' · ')}</Fact>
-          )}
-          <Fact label="Organismo">{project.agency}</Fact>
-        </dl>
+        <FigureRow figures={figures} />
 
-        <section aria-label="Fuentes">
-          <SectionLabel aside={`Verificado el ${shortDate(project.checkedAt)}`}>Fuentes</SectionLabel>
-          <ul className="divide-y border-y text-[12px] leading-snug">
-            {project.sources.map((source) => (
-              <li key={source.href} className="flex items-baseline justify-between gap-3 py-1.5">
-                <ExternalAnchor href={source.href}>{source.label}</ExternalAnchor>
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {source.accessed ? `consultada el ${shortDate(source.date)}` : shortDate(source.date)}
-                </span>
-              </li>
+        {project.chips.length > 0 && (
+          <p className="flex flex-wrap gap-1">
+            {project.chips.map((chip) => (
+              <StatusChip key={chip} tone="muted">
+                {chip}
+              </StatusChip>
             ))}
-          </ul>
+          </p>
+        )}
+
+        {project.milestones.length > 0 && (
+          <section aria-label="Próximos hitos" data-future-milestones>
+            <p className="mb-1.5 text-detalle text-muted-foreground">Próximos hitos</p>
+            <Timeline
+              events={[...project.milestones]
+                .sort((a, b) => a.when.localeCompare(b.when))
+                .map((milestone) => ({
+                  key: `${milestone.when}-${milestone.title}`,
+                  when: milestone.whenLabel ?? formatIsoDate(milestone.when),
+                  title: milestone.title,
+                  state: milestone.when.slice(0, today.length) <= today ? 'done' : 'next',
+                  detail: (
+                    <>
+                      {milestone.chips?.map((chip) => (
+                        <StatusChip key={chip} tone="muted">
+                          {chip}
+                        </StatusChip>
+                      ))}
+                      {milestone.sources.map((source) => (
+                        <LinkChip key={source.href} source={source} />
+                      ))}
+                    </>
+                  ),
+                }))}
+            />
+          </section>
+        )}
+
+        <section aria-label={project.line.label} data-future-line>
+          <p className="mb-1 text-detalle text-muted-foreground">{project.line.label}</p>
+          <StopStrip color={futureLineColor(project.mode, theme)} label={`${project.line.label} de ${project.title}`} stops={stops} />
         </section>
+
+        <section aria-label="Fuentes" data-future-sources>
+          <p className="mb-1.5 text-detalle text-muted-foreground">Fuentes</p>
+          <p className="flex flex-wrap gap-1">
+            {/* El respaldo va a la vista, antes del acto que lo prueba: es lo que hace del tramo algo más que un anuncio. */}
+            <StatusChip tone="muted" icon={<FileCheck />}>
+              {FUTURE_BACKING_LABEL[project.backing]}
+            </StatusChip>
+            {keySources(project).map((source) => (
+              <LinkChip key={source.href} source={source} />
+            ))}
+          </p>
+        </section>
+
+        <AboutDataFold source={[FUTURE_PRECISION_LABEL[project.precision], `verificado el ${formatIsoDate(project.checkedAt)}`]}>
+          <p>
+            {FUTURE_BACKING_LABEL[project.backing]}: {project.backingAbout}
+          </p>
+          <p>
+            {FUTURE_PRECISION_LABEL[project.precision]}: {project.precisionAbout}
+          </p>
+          <SourceList
+            items={project.sources.map((source) => ({
+              label: source.label,
+              href: source.href,
+              aside: source.accessed ? `consultada el ${formatIsoDate(source.date)}` : formatIsoDate(source.date),
+            }))}
+          />
+        </AboutDataFold>
       </div>
     </FloatingInfoPanel>
   );

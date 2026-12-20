@@ -4,16 +4,21 @@
 // no la red completa), así que el visor pide varios pares de una vez:
 // GET /api/route-vehicles?services=24F:R,401I:I
 //
-// - De 1 a 16 pares "<SERVICIO>:<I|R>" con el nombre de la fuente ("24F",
-//   "401I", "201AUR"), en mayúsculas y sin repetir; cualquier otra cosa es 400
-//   sin consultar. Sin TRANSAPP_PHONE_ID responde 503 "unconfigured".
-// - Por par: caché de 20 s en memoria de la instancia y consulta en vuelo
-//   compartida; los pares se consultan en paralelo, con 10 s de espera máxima.
-//   La CDN guarda cada respuesta 15 s.
-// - Tope de MAX_UPSTREAM_PER_MINUTE consultas por minuto por instancia, aparte
-//   del de los paraderos. Pasado el tope, o si la fuente falla, se sirve lo
-//   último del par si tiene menos de 2 min (con su propio `fetchedAt`); si no,
-//   "rate_limited" o "unavailable". Lo guardado se descarta a los 10 min.
+// - De 1 a MAX_PAIRS pares "<SERVICIO>:<I|R>" con el nombre de la fuente
+//   ("24F", "401I", "201AUR"), en mayúsculas y sin repetir; cualquier otra
+//   cosa es 400 sin consultar. Sin TRANSAPP_PHONE_ID responde 503
+//   "unconfigured". MAX_PAIRS sale del plan gratis de Cloudflare (50 consultas
+//   salientes por llamada), no de la fuente: el visor pide más en varias
+//   llamadas (routeVehiclesUrls, src/realtime/route-vehicles.ts).
+// - Por par: caché de 20 s en memoria de la instancia (el GPS de una micro se
+//   renueva cada ~30 s) y consulta en vuelo compartida; los pares se consultan
+//   de a CONNECTIONS a la vez (las conexiones que el plan gratis abre a la
+//   vez), con 10 s de espera máxima cada uno. La CDN guarda cada respuesta 15 s.
+// - Sin tope propio de consultas: solo el freno ante rechazos de la fuente
+//   (429 o 403, ver api/_transapp.ts). Con el freno puesto, o si la fuente
+//   falla, se sirve lo último del par si tiene menos de 2 min (con su propio
+//   `fetchedAt`); si no, "rate_limited" o "unavailable". Lo guardado se
+//   descarta a los 10 min.
 // - De cada micro salen solo patente, posición, rumbo, hora del reporte, el
 //   número de ícono (`resourceId`: 31 es bus con acceso universal, ver
 //   src/realtime/live-arrivals.ts) y si es eléctrica (`isElectric`): ni el
@@ -22,14 +27,16 @@
 // - Una lista vacía es una respuesta válida ("sin GPS ahora"), no una falla:
 //   hay líneas que a ratos no transmiten (401/411/421 en Tomé).
 
-import { fetchSource, isRecord, jsonResponse, minuteBudget, sourceId } from './_transapp.js';
+import { SourceRejected, fetchSource, isRecord, jsonResponse, sourceBraked, sourceId } from './_transapp.js';
 
 const CACHE_TTL_MS = 20_000;
 const LAST_GOOD_MAX_AGE_MS = 2 * 60_000;
 const EVICT_AFTER_MS = 10 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 10_000;
-const MAX_UPSTREAM_PER_MINUTE = 60;
-const MAX_PAIRS = 16;
+// Plan gratis de Cloudflare: 50 consultas salientes por llamada (45 deja
+// margen para lo demás que hace la llamada) y 6 conexiones abiertas a la vez.
+const MAX_PAIRS = 45;
+const CONNECTIONS = 6;
 const CDN_SECONDS = 15;
 const PAIR = /^([0-9A-Z]{2,7}):([IR])$/;
 // Un reporte con hora futura más allá de esto es un reloj de GPS desajustado.
@@ -78,7 +85,6 @@ type ServicePayload =
 
 const cache = new Map<string, CachedEntry>();
 const inFlight = new Map<string, Promise<CachedEntry>>();
-const budget = minuteBudget(MAX_UPSTREAM_PER_MINUTE);
 
 function fail(error: RouteVehiclesError, status: number, cdnSeconds: number): Response {
   return jsonResponse({ error }, status, cdnSeconds);
@@ -180,16 +186,35 @@ async function servicePayload(id: string, pair: string, now: number): Promise<Se
 
   let pending = inFlight.get(pair);
   if (!pending) {
-    if (!budget.take(now)) return lastGood ? served(lastGood) : { status: 'rate_limited' };
+    if (sourceBraked(now)) return lastGood ? served(lastGood) : { status: 'rate_limited' };
     pending = fetchVehicles(id, pair).finally(() => inFlight.delete(pair));
     inFlight.set(pair, pending);
   }
 
   try {
     return served(await pending);
-  } catch {
-    return lastGood ? served(lastGood) : { status: 'unavailable' };
+  } catch (err) {
+    if (lastGood) return served(lastGood);
+    return { status: err instanceof SourceRejected ? 'rate_limited' : 'unavailable' };
   }
+}
+
+/**
+ * Lo de cada par, de a CONNECTIONS a la vez: así, si la fuente rechaza una
+ * consulta, las que siguen ya no salen (ven el freno) y la espera máxima de
+ * cada una cuenta desde que sale de verdad.
+ */
+async function payloadsFor(id: string, pairs: readonly string[]): Promise<ServicePayload[]> {
+  const out: ServicePayload[] = new Array(pairs.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < pairs.length) {
+      const i = next++;
+      out[i] = await servicePayload(id, pairs[i], Date.now());
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONNECTIONS, pairs.length) }, lane));
+  return out;
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -199,9 +224,8 @@ export async function GET(request: Request): Promise<Response> {
   const id = sourceId();
   if (!id) return fail('unconfigured', 503, 60);
 
-  const now = Date.now();
-  pruneCache(now);
-  const payloads = await Promise.all(pairs.map((pair) => servicePayload(id, pair, now)));
+  pruneCache(Date.now());
+  const payloads = await payloadsFor(id, pairs);
   const services: Record<string, ServicePayload> = {};
   pairs.forEach((pair, i) => {
     services[pair] = payloads[i];
