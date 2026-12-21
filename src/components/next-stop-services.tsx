@@ -32,7 +32,7 @@ import {
   type StopLineEntry,
 } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
-import { afterLastSentence, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
+import { afterLastSentence, followingDetail, isApproxPass, lastServiceDetail, nextServiceDetail } from '@/lib/stop-service-labels';
 import type { StopWindowsState } from '@/hooks/use-stop-service-windows';
 import { measuredHeadwayAt, serviceMoment, useMeasuredFrequency, type MeasuredHeadway } from '@/realtime/frequency';
 import type { Route } from '@/types/transport';
@@ -372,8 +372,9 @@ function ScheduleLineRow({
   // «programada» va una vez, en la cabecera de la sección (programHeadway), no en cada fila.
   const projected = isProjected(service);
   const headway = projected ? (measured?.headwayMin ?? service.headwayMin) : null;
+  // De una lista publicada (Biotrén, la 201), también las dos salidas que siguen.
   const detail = !projected
-    ? nextServiceDetail(service)
+    ? [nextServiceDetail(service), followingDetail(service)].filter(Boolean).join(' · ')
     : measured
       ? measured.waitMin != null
         ? `con GPS · espera ~${measured.waitMin} min`

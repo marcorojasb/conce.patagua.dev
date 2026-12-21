@@ -440,7 +440,7 @@ export function RowsSection() {
             </ul>,
           ],
           ['Ficha de un lugar', 'Paradero compacto con distancia; después, los recorridos que pasan cerca, agrupados bajo su paradero más cercano (nombre y distancia a pie, una vez): línea con nombre y sus dos puntas o «a destino», sin tipo ni distancia en cada fila.'],
-          ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo como filas con hora de un renglón: hasta tres líneas y sentidos, con la insignia chica, «a destino» y la hora («sin GPS» a su lado si es estimada); sin distancia, patente ni las que siguen.'],
+          ['Cerca de ti', 'Paradero compacto con código, distancia a pie e insignias; bajo el más cercano, sus próximas micros en vivo como filas con hora de un renglón: hasta tres líneas y sentidos, con la insignia chica, «a destino» y la hora («sin GPS» a su lado si es estimada); sin distancia, patente ni las que siguen. La estación del Biotrén a 1.500 m o menos, como fila de estación con su distancia a pie y, debajo, el próximo tren de cada sentido con su hora («aprox.» fuera de la cabecera).'],
           [
             'Barra de recorridos',
             <ul key="barra" className="ml-4 list-disc space-y-0.5">

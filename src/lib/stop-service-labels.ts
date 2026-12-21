@@ -36,6 +36,16 @@ function staticDetail(service: NextStopService): string {
   return `sale de ${service.origin.name} ${formatServiceClock(service.origin.departureMin)}`;
 }
 
+/**
+ * Las salidas que siguen a la próxima, de una lista publicada: «luego 08:46
+ * y 09:01». Sin «aprox.»: valen lo mismo que la próxima, que ya lo dice.
+ */
+export function followingDetail(service: NextStopService): string {
+  const times = (service.following ?? []).map(formatServiceClock);
+  if (times.length === 0) return '';
+  return `luego ${times.length === 1 ? times[0] : `${times.slice(0, -1).join(', ')} y ${times[times.length - 1]}`}`;
+}
+
 /** Segunda línea de «Próximas pasadas». */
 export function nextServiceDetail(service: NextStopService): string {
   if (service.source !== 'gtfs-window') return staticDetail(service);

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   afterLastSentence,
+  followingDetail,
   hourPresenceLabel,
   isApproxPass,
   lastServiceDetail,
@@ -23,6 +24,12 @@ function service(fields: Partial<NextStopService>): NextStopService {
 }
 
 describe('rótulos de las horas del paradero', () => {
+  it('las salidas que siguen a la próxima de una lista: «luego 08:46 y 09:01»', () => {
+    expect(followingDetail(service({ source: 'static-trips', following: [526, 541] }))).toBe('luego 08:46 y 09:01');
+    expect(followingDetail(service({ source: 'static-trips', following: [1450] }))).toBe('luego 00:10');
+    expect(followingDetail(service({ source: 'static-trips' }))).toBe('');
+  });
+
   it('«aprox.» solo en las que calcula el visor', () => {
     expect(isApproxPass(service({ windowEdge: 'last' }))).toBe(false);
     expect(isApproxPass(service({ source: 'static-trips' }))).toBe(false);

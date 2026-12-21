@@ -11,6 +11,8 @@ import {
   type MeasuredEdges,
 } from './stop-services';
 import * as routesModule from '@/data/routes';
+import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
+import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { STOP_SERVICE_WINDOWS, type StopServiceWindow } from '@/data/gtfs-stop-services.generated';
 import { STOP_FREQUENCY } from '@/data/gtfs-stop-frequency.generated';
 import type { Route, Stop } from '@/types/transport';
@@ -253,8 +255,33 @@ describe('próximas pasadas de Biotrén (itinerario EFE)', () => {
         minutesUntil: 5,
         source: 'static-trips',
         origin: undefined,
+        following: expect.any(Array),
       },
     ]);
+  });
+
+  it('con la próxima, las dos salidas que le siguen en el itinerario EFE del día', () => {
+    const weekday = STATIC_SERVICE_PATTERNS.find((p) => p.routeId === 'bt-l2' && p.direction === 'forward' && p.days.includes('weekday'))!;
+    const departures = (weekday.trips ?? []).map(([start]) => start).filter((start) => start >= 355).sort((a, b) => a - b);
+    const [service] = getNextStopServices({ stopId: 'coronel', routes: [L2], windows: undefined, now: MONDAY_0550 }).services;
+    expect(service.scheduledMin).toBe(departures[0]);
+    expect(service.following).toEqual(departures.slice(1, 3));
+    // Fuera de la cabecera, las mismas salidas interpoladas hasta la estación, como la próxima.
+    const position = stopPositionAlong(L2_STOPS, 'lomas')!;
+    const [atLomas] = getNextStopServices({ stopId: 'lomas', routes: [L2], windows: undefined, now: MONDAY_0550 }).services.filter(
+      (s) => s.destination === 'Concepción',
+    );
+    const passAt = (start: number) => start + Math.round(position * weekday.trips!.find(([s]) => s === start)![1]);
+    expect(atLomas.following).toEqual(departures.slice(1, 3).map(passAt));
+  });
+
+  it('las que siguen son del mismo día de servicio: tras el último tren, la primera de mañana va sola', () => {
+    const weekday = STATIC_SERVICE_PATTERNS.find((p) => p.routeId === 'bt-l2' && p.direction === 'forward' && p.days.includes('weekday'))!;
+    const lastStart = Math.max(...(weekday.trips ?? []).map(([start]) => start));
+    const last = new Date(new Date('2026-05-18T00:00:00-04:00').getTime() + (lastStart - 5) * 60_000);
+    const [atLast] = getNextStopServices({ stopId: 'coronel', routes: [L2], windows: undefined, now: last }).services;
+    expect(atLast.scheduledMin).toBe(lastStart);
+    expect(atLast.following).toBeUndefined();
   });
 
   // 2026-12-08 es martes festivo y el 15-12 un martes cualquiera (CLST -03).
@@ -380,7 +407,12 @@ describe('próximas pasadas de la 201 (lista del operador, todos los días)', ()
       minutesUntil: 10 + Math.round(position * 114),
       source: 'static-trips',
       origin: { name: 'Santa Juana', departureMin: 640 },
+      following: expect.any(Array),
     });
+    // Y las dos que siguen en la lista del operador, interpoladas igual.
+    const list = OPERATOR_TIMETABLES.find((t) => t.scheduleKey === 'gtfs-route-949#0' && t.days.includes('weekday'))!;
+    const after = list.trips.filter(([start]) => start > 640).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    expect(service.following).toEqual(after.map(([start, duration]) => start + Math.round(position * duration)));
   });
 
   it('nextPassOf da la del sentido del GTFS pedido, con la misma fuente que «Próximas pasadas»', () => {
