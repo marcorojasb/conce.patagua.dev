@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
+import { matchStops, searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -113,6 +113,20 @@ describe('searchStopsByCode', () => {
     expect(ids('385')).toEqual([]);
     expect(ids('Código 1385')).toEqual(['gtfs-stop-1385']);
     expect(ids('freire')).toEqual([]);
+  });
+});
+
+describe('matchStops', () => {
+  const MIXED = [
+    { id: 'gtfs-stop-50048', name: 'Maipú esq. Serrano' },
+    { id: 'gtfs-stop-38520', name: 'Paradero 50048 Norte' },
+    { id: 'gtfs-stop-39631', name: 'Freire esq. Serrano' },
+  ];
+  const ids = (query: string) => matchStops(MIXED, query).map((s) => s.id);
+
+  it('pone primero el código de la ficha y después los nombres, sin repetir', () => {
+    expect(ids('50048')).toEqual(['gtfs-stop-50048', 'gtfs-stop-38520']);
+    expect(ids('serrano')).toEqual(['gtfs-stop-50048', 'gtfs-stop-39631']);
   });
 });
 

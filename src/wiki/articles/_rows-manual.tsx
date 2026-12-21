@@ -97,12 +97,7 @@ export function RowsSection() {
               destination="Centinela"
               livery={['Vía', 'Láctea']}
               detail={<Detail>Micro</Detail>}
-              trailing={
-                <>
-                  <StatusDot on label="Operando ahora" />
-                  {chevron}
-                </>
-              }
+              trailing={chevron}
               onClick={() => {}}
             />
             <LineRow

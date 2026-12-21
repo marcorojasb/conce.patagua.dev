@@ -104,6 +104,13 @@ export function searchStopsByCode<T extends { id: string }>(stops: readonly T[],
   return first.concat(stops.filter((stop) => stop.id !== exact && stop.id.startsWith(exact)));
 }
 
+/** Lo que calza con lo escrito: primero por el código de la ficha («38520», «P38520») y después por el nombre. */
+export function matchStops<T extends { id: string; name: string }>(stops: readonly T[], query: string): T[] {
+  const byCode = searchStopsByCode(stops, query);
+  const listed = new Set(byCode);
+  return byCode.concat(searchStops(stops, query).filter((stop) => !listed.has(stop)));
+}
+
 /** Una línea que se detiene en el paradero, como la dibujan StopRow y LineLabel. */
 export interface StopLineRef {
   routeId: string;

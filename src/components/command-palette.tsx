@@ -36,7 +36,7 @@ import {
   routeRowText,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
-import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
+import { matchStops, searchStops, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
 import { stopCode } from '@/lib/stop-lines';
 import { PANEL_LABELS } from '@/lib/view-state';
 import { ARTICLES } from '@/wiki/articles';
@@ -162,7 +162,7 @@ const PLACES: Place[] = [
   ...TERMINALS.map((t) => ({ kind: 'terminal' as const, id: t.id, name: t.name, label: 'Terminal', Icon: TerminalPictogram })),
 ];
 
-type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace'> & {
+type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace' | 'commandSeed'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** El botón de la cabecera: adónde vuelve el foco si no había otro al abrir. */
@@ -175,9 +175,16 @@ export default function CommandPalette({
   onSelectRoute,
   onSelectStop,
   onSelectPlace,
+  commandSeed,
   searchButtonRef,
 }: CommandPaletteProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(commandSeed?.query ?? '');
+  // «+N paraderos» de la barra lo abre con lo escrito allá.
+  const [seenSeed, setSeenSeed] = useState(commandSeed);
+  if (commandSeed !== seenSeed) {
+    setSeenSeed(commandSeed);
+    if (commandSeed) setQuery(commandSeed.query);
+  }
   const setCommandOpen = onOpenChange;
   // Al cerrar sin elegir (Escape, fondo, «Cerrar buscador») el foco vuelve a
   // donde estaba al abrir, o al botón de la cabecera. Al elegir, la ficha que
@@ -209,10 +216,7 @@ export default function CommandPalette({
   const allStopMatches = useMemo(() => {
     void routesVersion;
     if (!query.trim()) return STOPS.slice(0, 6);
-    // El código de la ficha («38520», «P38520») antes que los nombres.
-    const byCode = searchStopsByCode(STOPS, query);
-    const byName = searchStops(STOPS, query).filter((stop) => !byCode.includes(stop));
-    return byCode.concat(byName);
+    return matchStops(STOPS, query);
   }, [query, routesVersion]);
   const stopMatches = allStopMatches.slice(0, MAX_STOPS);
   // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").

@@ -443,6 +443,8 @@ export interface WelcomeCardProps {
 
 export interface SidebarProps {
   open: boolean;
+  /** En el teléfono: un diálogo sobre el mapa (App deja inerte lo de atrás). */
+  modal: boolean;
   onClose: () => void;
   routes: readonly Route[];
   /** En el mapa (sin aplicar el filtro de horario), en orden de agregado. */
@@ -457,6 +459,8 @@ export interface SidebarProps {
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
   onSelectStop: (id: string) => void;
+  /** «+N paraderos»: el buscador del visor con lo escrito. */
+  onSearchAll: (query: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;
@@ -474,6 +478,10 @@ export interface HeaderProps {
   onSelectPlace: (place: { kind: 'poi' | 'terminal'; id: string }) => void;
   commandOpen: boolean;
   onCommandOpenChange: (open: boolean) => void;
+  /** Lo que el buscador trae escrito al abrirse desde «+N paraderos» de la barra (otro objeto cada vez). */
+  commandSeed: { query: string } | null;
+  /** Con la barra abierta como diálogo en el teléfono. */
+  inert?: boolean;
 }
 
 export interface RouteDetailSheetProps {

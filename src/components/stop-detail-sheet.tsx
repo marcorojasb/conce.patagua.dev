@@ -22,6 +22,7 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
+import { StatusDot } from '@/components/ui/status-dot';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
 import { LiveArrivalsBlock, useLiveDirections } from '@/components/live-arrivals-block';
@@ -440,7 +441,6 @@ function RouteRow({
   const mode = routeMode(route);
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
-  const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
   // Lo que la insignia no dice: la empresa si no es su nombre y, de un
   // interurbano, que lo es. «Micro» en cada fila no distinguía nada.
   const operator = routeOperatorNote(route);
@@ -464,14 +464,14 @@ function RouteRow({
               aria-hidden={operator ? undefined : true}
               aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
             />
-            <span className="truncate">{note}</span>
+            <span className="min-w-0 break-words">{note}</span>
           </>
         ) : undefined
       }
       trailing={
         <>
-          <span className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')} title={status} aria-hidden />
-          <span className="sr-only">{status}</span>
+          {/* Lo normal es que opere: solo la que no, con su punto. */}
+          {!active && <StatusDot on={false} label="Fuera de horario o sin datos" />}
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         </>
       }
