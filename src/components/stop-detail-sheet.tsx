@@ -353,7 +353,8 @@ function RoutesSection({
   routes: Route[];
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
 }) {
-  const activeCount = routes.reduce((acc, r) => acc + (isRouteOperatingNow(r) ? 1 : 0), 0);
+  // Como en la barra lateral, solo se marca la excepción: las que están fuera de horario.
+  const offCount = routes.reduce((acc, r) => acc + (isRouteOperatingNow(r) ? 0 : 1), 0);
   const rows = routes.flatMap((route): Array<{ route: Route; direction: RouteDirection | null }> => {
     const here = directionsServing(route, stopId);
     if (here.length === 0) return [{ route, direction: null }];
@@ -363,10 +364,12 @@ function RoutesSection({
     <section aria-label="Recorridos que pasan">
       <SectionLabel
         aside={
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-live" aria-hidden />
-            {activeCount} de {routes.length} operando ahora
-          </span>
+          offCount > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-muted-foreground/40" aria-hidden />
+              {offCount} fuera de horario
+            </span>
+          )
         }
       >
         Recorridos que pasan
