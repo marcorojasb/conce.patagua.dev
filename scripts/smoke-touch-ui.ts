@@ -334,7 +334,7 @@ const SCENARIOS: Scenario[] = [
         const m = await sheet(run).evaluate((surface) => {
           const tools = surface.querySelector('[data-sheet-tools]');
           const title = surface.querySelector('h2');
-          const eyebrow = title?.previousElementSibling?.firstElementChild;
+          const eyebrow = surface.querySelector('[data-sheet-eyebrow]')?.firstElementChild;
           if (!tools || !title || !eyebrow) return null;
           const center = (r: DOMRect) => r.y + r.height / 2;
           const buttons = [...tools.querySelectorAll('button, a')]
