@@ -253,7 +253,7 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
           </li>
         </ol>
       </nav>
-      <h1 className="text-balance text-[28px] font-bold leading-[1.15] tracking-tight md:text-[34px]">
+      <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight md:text-[34px]">
         <PlacePair>{article.title}</PlacePair>
       </h1>
       <p className="mt-2 text-[16px] leading-normal text-muted-foreground md:text-[17px]">{article.summary}</p>
