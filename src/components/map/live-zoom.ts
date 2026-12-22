@@ -56,12 +56,18 @@ export interface ZoomArriveEvent extends L.LeafletEvent {
 interface MapInternals {
   _mapPane?: HTMLElement;
   _animatingZoom?: boolean;
+  /** A dónde va el zoom animado: las teselas (el mapa base sin WebGL) calculan con esto las que faltan. */
+  _animateToCenter?: L.LatLng;
+  _animateToZoom?: number;
   _move(center: L.LatLng, zoom: number, data?: object, suppressEvent?: boolean): MapInternals;
   _moveEnd(zoomChanged: boolean): MapInternals;
   _animateZoom(center: L.LatLng, zoom: number, startAnim: boolean, noUpdate?: boolean | number): void;
   _createRenderer(options?: L.RendererOptions): L.Renderer;
   touchZoom?: { _pinchStartLatLng?: L.LatLng };
 }
+
+/** Como un vuelo de Leaflet: las teselas se escalan en cada cuadro y se piden recién al llegar. */
+const FLIGHT = { flyTo: true };
 
 /** Parte rápido y frena al llegar, como la transición que reemplaza. */
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -105,6 +111,8 @@ export function installLiveZoom(map: L.Map, reduceMotion: () => boolean): () => 
     const from = map.project(map.getCenter(), 0);
     const to = map.project(center, 0);
     const endScale = map.getZoomScale(zoom, startZoom);
+    internals._animateToCenter = center;
+    internals._animateToZoom = zoom;
     const arrive = () => {
       frame = 0;
       internals._animatingZoom = false;
@@ -127,7 +135,7 @@ export function installLiveZoom(map: L.Map, reduceMotion: () => boolean): () => 
       frame = requestAnimationFrame(step);
       const progress = easeOut(t);
       const at = startZoom + (zoom - startZoom) * progress;
-      internals._move(map.unproject(centerAlong(from, to, map.getZoomScale(at, startZoom), endScale, progress), 0), at);
+      internals._move(map.unproject(centerAlong(from, to, map.getZoomScale(at, startZoom), endScale, progress), 0), at, FLIGHT);
     };
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(step);

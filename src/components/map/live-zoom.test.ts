@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
-import { centerAlong, FramePace } from '@/components/map/live-zoom';
+import { centerAlong, FramePace, installLiveZoom } from '@/components/map/live-zoom';
 
 /** Dónde cae en la pantalla un punto fijo del suelo (px del zoom 0), con el centro del mapa en (0, 0). */
 const onScreen = (ground: L.Point, center: L.Point, zoomScale: number) => ground.subtract(center).multiplyBy(zoomScale);
@@ -99,5 +99,45 @@ describe('FramePace', () => {
     vehicles.drew(0, 3);
     expect(frames).toHaveLength(0);
     expect(vehicles.ready(16)).toBe(true);
+  });
+});
+
+describe('installLiveZoom', () => {
+  let frames: FrameRequestCallback[] = [];
+  beforeEach(() => {
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it('con teselas (el mapa base sin WebGL) llega al zoom pedido y pide las de llegada', () => {
+    const box = document.body.appendChild(document.createElement('div'));
+    Object.defineProperties(box, { clientWidth: { value: 390 }, clientHeight: { value: 700 } });
+    const map = L.map(box, { center: [-36.82, -73.05], zoom: 13, fadeAnimation: false });
+    const asked: number[] = [];
+    const Tiles = L.GridLayer.extend({
+      createTile(at: L.Coords) {
+        asked.push(at.z);
+        return document.createElement('div');
+      },
+    }) as unknown as new () => L.GridLayer;
+    new Tiles().addTo(map);
+    const remove = installLiveZoom(map, () => false);
+    asked.length = 0;
+    const zooms: number[] = [];
+    map.on('zoom', () => zooms.push(map.getZoom()));
+    (map as unknown as { _animateZoom(center: L.LatLng, zoom: number, start: boolean): void })._animateZoom(L.latLng(-36.83, -73.04), 15, true);
+    for (let now = 1_000; frames.length > 0; now += 50) for (const cb of frames.splice(0)) cb(now);
+    // Cuadro a cuadro y siempre hacia adentro, hasta el nivel pedido.
+    expect(zooms.length).toBeGreaterThan(3);
+    expect(zooms).toEqual([...zooms].sort((a, b) => a - b));
+    expect(map.getZoom()).toBe(15);
+    expect(asked).toContain(15);
+    remove();
+    map.remove();
   });
 });
