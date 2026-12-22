@@ -18,28 +18,30 @@
 // los desvíos que se repiten). Sigue siendo un taco y el chip lo cuenta. Lo
 // que se compara va en barras
 // (CompareBars: minutos de hoy contra los de lo común; cuánto lleva sin pasar
-// contra cada cuánto suele pasar) y los datos sueltos en chips con ícono, no
-// en oraciones («Mostrar antes que escribir»).
+// contra cada cuánto suele pasar), todas las de una lista contra la mayor, y
+// los datos sueltos en un renglón con ícono (FactLine), no en oraciones
+// («Mostrar antes que escribir»). El chip queda para un estado o una causa.
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, BusFront, CalendarDays, Clock, Gauge, Ruler } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
 import { FeriaChip, HistoryChip, OfficialChip } from '@/components/detour-parts';
+import { LineBadges, SHEET_BADGES, type SelectRoute } from '@/components/line-badges';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
 import { StreetStretch } from '@/components/street-stretch';
 import {
   capitalize,
   DETAILS,
-  HEADING,
-  LineBadges,
   listJoin,
+  NoticeKindIcon,
   NoticeSummary,
-  ShowOnMapButton,
   stopName,
   type DetourLine,
-  type SelectRoute,
 } from '@/components/service-notice';
+import { WithMapButton } from '@/components/sheet-actions';
 import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
+import { FactLine, type Fact } from '@/components/ui/fact-line';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
@@ -60,11 +62,12 @@ import {
   noPassTitle,
   OUTAGE_TITLE,
   tacoDrawings,
-  tacoMinutes,
   tacoMinutesLabel,
+  tacoSeconds,
   tacosFor,
   tacosTitle,
   tacoSpeedLabel,
+  tacoTimeLabels,
   tacosLead,
   type LineAnomaly,
   type ResolvedAnomalies,
@@ -107,38 +110,47 @@ function InlineBadge({ code, color }: { code: string; color: string }) {
   );
 }
 
+/** Columnas fijas del rótulo y la cifra: en una lista, todas las barras parten del mismo lugar. */
+const TACO_COLUMNS = 'grid-cols-[3.125rem_3.25rem_1fr]';
+const NO_PASS_COLUMNS = 'grid-cols-[3.25rem_4.625rem_1fr]';
+
+/** Cada cuántos minutos suele pasar, entero y al menos 1. */
+const usualGap = (line: Pick<LineAnomaly, 'typicalMinutes'>): number => Math.max(1, Math.round(line.typicalMinutes ?? 1));
+
+/** El tope común de las barras de varias líneas que no pasan: la que lleva más sin pasar. */
+const noPassMax = (lines: readonly LineAnomaly[]): number => Math.max(...lines.flatMap((l) => [l.minutes ?? 0, usualGap(l)]));
+
 /**
  * Cuánto lleva sin pasar contra cada cuánto suele pasar, en barras; sin
- * intervalo común, solo cuánto lleva.
+ * intervalo común, solo cuánto lleva. `max`: el tope común de la lista.
  */
-function NoPassBars({ line, className }: { line: LineAnomaly; className?: string }) {
+function NoPassBars({ line, max, className }: { line: LineAnomaly; max?: number; className?: string }) {
   const gap = line.minutes ?? 0;
   if (line.typicalMinutes == null) return <span className={cn('block', className)}>{capitalize(noPassGapLabel(line))}</span>;
-  const usual = Math.max(1, Math.round(line.typicalMinutes));
+  const usual = usualGap(line);
   const bars: CompareBar[] = [
     { key: 'gap', label: 'sin pasar', value: gap, display: `${gap} min`, tone: 'stale', emphasis: true },
     { key: 'usual', label: 'lo común', value: usual, display: `cada ${usual} min` },
   ];
-  return <CompareBars bars={bars} className={className} />;
+  return <CompareBars bars={bars} max={max} columns={NO_PASS_COLUMNS} className={className} />;
 }
 
+/** El tope común de las barras de varios tacos: el que más toma recorrer. */
+const tacosMax = (tacos: readonly Taco[]): number => Math.max(...tacos.map((t) => tacoSeconds(t).now));
+
 /**
- * Lo que toma recorrer el trecho hoy contra lo común, en barras; si en
- * minutos enteros da lo mismo (un trecho corto), la velocidad.
+ * Lo que toma recorrer el trecho hoy contra lo común, en barras de tiempo.
+ * `max`: el tope común de la lista, así un taco de 21 min se ve siete veces
+ * más largo que uno de 3.
  */
-function TacoBars({ taco, className }: { taco: Taco; className?: string }) {
-  const { now, usual } = tacoMinutes(taco);
-  const bars: CompareBar[] =
-    now > usual
-      ? [
-          { key: 'now', label: 'hoy', value: now, display: `${now} min`, tone: 'stale', emphasis: true },
-          { key: 'usual', label: 'lo común', value: usual, display: `${usual} min` },
-        ]
-      : [
-          { key: 'now', label: 'hoy', value: taco.kmh, display: kmhLabel(taco.kmh), tone: 'stale', emphasis: true },
-          { key: 'usual', label: 'lo común', value: taco.typicalKmh, display: kmhLabel(taco.typicalKmh) },
-        ];
-  return <CompareBars bars={bars} className={className} />;
+function TacoBars({ taco, max, className }: { taco: Taco; max?: number; className?: string }) {
+  const { now, usual } = tacoSeconds(taco);
+  const label = tacoTimeLabels(taco);
+  const bars: CompareBar[] = [
+    { key: 'now', label: 'hoy', value: now, display: label.now, tone: 'stale', emphasis: true },
+    { key: 'usual', label: 'lo común', value: usual, display: label.usual },
+  ];
+  return <CompareBars bars={bars} max={max} columns={TACO_COLUMNS} className={className} />;
 }
 
 /** «pocos días medidos», en un chip punteado: lo normal con que se juzgó todavía es poca muestra. */
@@ -150,66 +162,21 @@ function FewDaysChip() {
   );
 }
 
-/** «desde las 18:05», en un chip con reloj. */
-function SinceChip({ since, now, className }: { since: number; now: number; className?: string }) {
-  return (
-    <StatusChip tone="muted" icon={<Clock aria-hidden />} className={cn('whitespace-nowrap', className)}>
-      {gpsSinceLabel(since, now)}
-    </StatusChip>
-  );
-}
-
-/** «5 de 6 micros lentas»: cuántas de las que recorrieron el tramo con más iban más lentas que lo común. */
-const tacoSlowLabel = (taco: Pick<Taco, 'micros' | 'of'>): string | null =>
-  taco.micros > 0 && taco.of > 0 ? `${Math.min(taco.micros, taco.of)} de ${taco.of} micros lentas` : null;
-
 /**
- * Los datos de un taco en chips: desde cuándo (si no va en su título), la
- * velocidad si las barras van en minutos, el largo, cuántas micros lo
- * muestran y «pocos días medidos».
+ * Los datos de un taco en un renglón: desde cuándo y, en la ficha de avisos
+ * (`details`), a cuánto van, el largo y cuántas micros lo muestran. Las notas
+ * de línea y paradero van con lo justo.
  */
-function TacoChips({
-  taco,
-  now,
-  since = true,
-  details = false,
-  few = fewDays(taco),
-  className,
-}: {
-  taco: Taco;
-  now: number;
-  since?: boolean;
-  /** Velocidad, largo y micros: en la ficha de avisos; las notas de línea y paradero van con lo justo. */
-  details?: boolean;
-  few?: boolean;
-  className?: string;
-}) {
-  const slow = tacoSlowLabel(taco);
-  const chips = [
-    since && <SinceChip key="since" since={taco.since} now={now} />,
-    details && tacoMinutesLabel(taco) && (
-      <StatusChip key="kmh" tone="muted" icon={<Gauge aria-hidden />}>
-        {tacoSpeedLabel(taco)}
-      </StatusChip>
-    ),
-    details && (
-      <StatusChip key="m" tone="muted" icon={<Ruler aria-hidden />}>
-        {formatDistance(taco.meters)}
-      </StatusChip>
-    ),
-    details && slow && (
-      <StatusChip key="slow" tone="muted" icon={<BusFront aria-hidden />}>
-        {slow}
-      </StatusChip>
-    ),
-    few && <FewDaysChip key="few" />,
-  ].filter(Boolean);
-  if (chips.length === 0) return null;
-  return (
-    <div className={cn('flex flex-wrap items-center gap-1', className)} data-taco-chips>
-      {chips}
-    </div>
-  );
+function TacoFacts({ taco, now, details = false, className }: { taco: Taco; now: number; details?: boolean; className?: string }) {
+  const facts: Fact[] = [{ key: 'since', icon: <Clock />, value: gpsSinceLabel(taco.since, now) }];
+  if (details) {
+    facts.push({ key: 'kmh', icon: <Gauge />, value: kmhLabel(taco.kmh) }, { key: 'meters', icon: <Ruler />, value: formatDistance(taco.meters) });
+    if (taco.micros > 0 && taco.of > 0) {
+      const count = `${Math.min(taco.micros, taco.of)} de ${taco.of}`;
+      facts.push({ key: 'micros', icon: <BusFront />, value: `${count} lentas`, spoken: `${count} micros lentas` });
+    }
+  }
+  return <FactLine facts={facts} className={className} data-taco-facts />;
 }
 
 /**
@@ -262,16 +229,72 @@ function TacoRepeatsChip({ taco, now }: { taco: Taco; now: number }) {
 
 /**
  * Lo que hay junto a un taco, en sus etiquetas: el aviso oficial (enlace a su
- * ficha), la feria libre de hoy y si se repite otros días a esta hora.
+ * ficha), la feria libre de hoy, si se repite otros días a esta hora y, con
+ * `few`, si se juzgó con pocos días.
  */
-function TacoCauseChips({ taco, causes, now, className }: { taco: Taco; causes: TacoCauses | undefined; now: number; className?: string }) {
-  if (!causes && taco.repeats.length === 0) return null;
+function TacoCauseChips({
+  taco,
+  causes,
+  now,
+  few,
+  className,
+}: {
+  taco: Taco;
+  causes: TacoCauses | undefined;
+  now: number;
+  few: boolean;
+  className?: string;
+}) {
+  if (!causes && taco.repeats.length === 0 && !few) return null;
   return (
     <div className={cn('flex flex-wrap gap-1.5', className)}>
       {causes?.notice && <OfficialChip notice={causes.notice} now={now} link data-taco-notice={causes.notice.id} />}
       {causes?.feria && <FeriaChip feria={causes.feria} data-taco-feria={causes.feria.id} />}
       <TacoRepeatsChip taco={taco} now={now} />
+      {few && <FewDaysChip />}
     </div>
+  );
+}
+
+/**
+ * Un taco, igual en las tres fichas: el tramo con «Ver en el mapa» al lado, lo
+ * que toma hoy contra lo común, sus datos en un renglón, lo que hay junto a
+ * él y, en `children`, sus líneas.
+ */
+function TacoBlock({
+  taco,
+  now,
+  causes,
+  max,
+  few = fewDays(taco),
+  sheet = false,
+  onShow,
+  children,
+}: {
+  taco: Taco;
+  now: number;
+  causes: TacoCauses | undefined;
+  /** El tope común de las barras, si va en una lista. */
+  max?: number;
+  few?: boolean;
+  /** En la ficha de avisos: el tramo es su título y van todos los datos. */
+  sheet?: boolean;
+  onShow: () => void;
+  children?: ReactNode;
+}) {
+  const Title = sheet ? 'h3' : 'div';
+  return (
+    <>
+      <WithMapButton onShow={onShow}>
+        <Title>
+          <TacoStretch taco={taco} heading={sheet} />
+        </Title>
+      </WithMapButton>
+      <TacoBars taco={taco} max={max} className="mt-1.5" />
+      <TacoFacts taco={taco} now={now} details={sheet} className="mt-1.5" />
+      <TacoCauseChips taco={taco} causes={causes} now={now} few={few} className="mt-1.5" />
+      {children}
+    </>
   );
 }
 
@@ -333,11 +356,13 @@ export function AnomalyRows({
   const codes = [...new Set(noPass.map((l) => l.code))];
   // Si todos se juzgaron con pocos días (lo normal recién empieza), se dice una vez arriba y no en cada uno.
   const allFew = tacos.length > 1 && tacos.every(fewDays);
+  const max = tacosMax(tacos);
   return (
     <>
       {tacos.length > 0 && (
         <details className="group py-2" open={open} data-service-notice="tacos">
           <NoticeSummary
+            icon={<NoticeKindIcon kind="tacos" />}
             title={tacosTitle(tacos.length)}
             lead={`${tacosLead(tacos, stopName)}.`}
             detail={
@@ -350,15 +375,17 @@ export function AnomalyRows({
           <div className={DETAILS} data-service-notice-details>
             {tacos.map((taco) => (
               <section key={taco.id} data-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-                <h3 className={cn(HEADING, 'flex items-start justify-between gap-2')}>
-                  <TacoStretch taco={taco} heading />
-                  <SinceChip className="mt-px shrink-0 font-normal" since={taco.since} now={now} />
-                </h3>
-                <TacoBars taco={taco} className="my-1.5" />
-                <TacoChips taco={taco} now={now} since={false} details few={fewDays(taco) && !allFew} className="mb-1.5" />
-                <TacoCauseChips className="mb-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
-                <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} />
-                <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, ALL)} />
+                <TacoBlock
+                  sheet
+                  taco={taco}
+                  now={now}
+                  causes={causes.get(taco.id)}
+                  max={max}
+                  few={fewDays(taco) && !allFew}
+                  onShow={() => showTacoOnMap(taco, ALL)}
+                >
+                  <LineBadges lines={badges(taco.lines)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable className="mt-2" />
+                </TacoBlock>
               </section>
             ))}
           </div>
@@ -367,6 +394,7 @@ export function AnomalyRows({
       {noPass.length > 0 && (
         <details className="group py-2" open={open} data-service-notice="no-pasa">
           <NoticeSummary
+            icon={<NoticeKindIcon kind="no-pasa" />}
             title={noPassTitle(noPass)}
             lead={`${noPass.length === 1 && ROUTES_BY_ID.get(noPass[0].routeId) ? directionName(ROUTES_BY_ID.get(noPass[0].routeId)!, noPass[0].directionId) : listJoin(codes)}.`}
             detail={noPass.length === 1 ? `${capitalize(noPassDetail(noPass[0]))}.` : `Hace ${Math.min(...noPass.map((l) => l.minutes ?? 0))} min o más.`}
@@ -381,7 +409,7 @@ export function AnomalyRows({
                   destination={line.destination}
                   detail={
                     <span className="mt-1 flex w-full flex-col items-start gap-1">
-                      <NoPassBars line={line} className="w-full" />
+                      <NoPassBars line={line} max={noPassMax(noPass)} className="w-full" />
                       {fewDays(line) && <FewDaysChip />}
                     </span>
                   }
@@ -472,7 +500,7 @@ export function RouteAnomalyNote({
   return (
     <div className={cn('space-y-1.5', className)} data-route-anomaly>
       {noPass.map((line) => (
-        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-route-no-pass={line.directionId} data-few-days={fewDays(line) || undefined}>
+        <Notice key={line.id} tone="warning" icon={<Pictogram kind="no-pasa" />} data-route-no-pass={line.directionId} data-few-days={fewDays(line) || undefined}>
           <NoPassNote line={line} />
         </Notice>
       ))}
@@ -480,38 +508,37 @@ export function RouteAnomalyNote({
         if (list.length === 1) {
           const [taco] = list;
           return (
-            <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-              <p>
+            <Notice key={taco.id} tone="warning" icon={<Pictogram kind="taco" />} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+              <p className="mb-1">
                 <strong className="font-semibold">
                   {who(dir)}
                   {twoWay ? 'taco' : 'Taco'} fuera de lo común
                 </strong>
               </p>
-              <TacoStretch taco={taco} className="mt-1" />
-              <TacoBars taco={taco} className="mt-1.5" />
-              <TacoChips taco={taco} now={now} className="mt-1.5" />
-              <TacoCauseChips className="mt-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
-              <ShowOnMapButton className="mt-2" onClick={() => show(taco, dir)} />
+              <TacoBlock taco={taco} now={now} causes={causes.get(taco.id)} onShow={() => show(taco, dir)} />
             </Notice>
           );
         }
         const allFew = list.every(fewDays);
         return (
-          <Notice key={`taco-${dir}`} tone="warning" icon={<AlertTriangle />} data-route-taco-group={dir} data-few-days={allFew || undefined}>
+          <Notice key={`taco-${dir}`} tone="warning" icon={<Pictogram kind="taco" />} data-route-taco-group={dir} data-few-days={allFew || undefined}>
             <p>
               <strong className="font-semibold">
                 {who(dir)}
                 {twoWay ? tacosTitle(list.length).toLowerCase() : tacosTitle(list.length)}
               </strong>
             </p>
-            <ul className="mt-1.5 space-y-2.5">
+            <ul className="mt-1 divide-y divide-stale/20">
               {list.map((taco) => (
-                <li key={taco.id} data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-                  <TacoStretch taco={taco} />
-                  <TacoBars taco={taco} className="mt-1" />
-                  <TacoChips taco={taco} now={now} few={fewDays(taco) && !allFew} className="mt-1" />
-                  <TacoCauseChips className="mt-1" taco={taco} causes={causes.get(taco.id)} now={now} />
-                  <ShowOnMapButton className="mt-1.5" onClick={() => show(taco, dir)} />
+                <li key={taco.id} className="py-2 first:pt-0 last:pb-0" data-route-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+                  <TacoBlock
+                    taco={taco}
+                    now={now}
+                    causes={causes.get(taco.id)}
+                    max={tacosMax(list)}
+                    few={fewDays(taco) && !allFew}
+                    onShow={() => show(taco, dir)}
+                  />
                 </li>
               ))}
             </ul>
@@ -553,23 +580,20 @@ export function StopAnomalyNotice({ stopId, onSelectRoute }: { stopId: string; o
   return (
     <div className="space-y-1.5" data-stop-anomaly>
       {noPass.map((line) => (
-        <Notice key={line.id} tone="warning" icon={<AlertTriangle />} data-stop-no-pass={line.id} data-few-days={fewDays(line) || undefined}>
+        <Notice key={line.id} tone="warning" icon={<Pictogram kind="no-pasa" />} data-stop-no-pass={line.id} data-few-days={fewDays(line) || undefined}>
           <NoPassNote line={line} />
         </Notice>
       ))}
       {tacos.map((taco) => {
         const lines = stopping(taco);
         return (
-          <Notice key={taco.id} tone="warning" icon={<AlertTriangle />} data-stop-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
-            <p>
+          <Notice key={taco.id} tone="warning" icon={<Pictogram kind="taco" />} data-stop-taco={taco.id} data-few-days={fewDays(taco) || undefined}>
+            <p className="mb-1">
               <strong className="font-semibold">Taco fuera de lo común</strong>
             </p>
-            <TacoStretch taco={taco} className="mb-1.5 mt-1" />
-            <TacoBars taco={taco} className="mb-1.5" />
-            <TacoChips taco={taco} now={now} className="mb-1.5" />
-            <TacoCauseChips className="mb-1.5" taco={taco} causes={causes.get(taco.id)} now={now} />
-            {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} />}
-            <ShowOnMapButton className="mt-2" onClick={() => showTacoOnMap(taco, view)} />
+            <TacoBlock taco={taco} now={now} causes={causes.get(taco.id)} onShow={() => showTacoOnMap(taco, view)}>
+              {lines.length > 0 && <LineBadges lines={badges(lines)} onSelectRoute={onSelectRoute} max={STOP_BADGES} className="mt-2" />}
+            </TacoBlock>
           </Notice>
         );
       })}

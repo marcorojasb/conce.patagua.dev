@@ -1,4 +1,4 @@
-import { Crosshair, Map as MapIcon } from 'lucide-react';
+import { Crosshair, Map as MapIcon, MapPinned } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SHEET_TOOL } from '@/components/sheet-context';
@@ -73,5 +73,32 @@ export function OsmLinkTool({ href }: { href: string }) {
         <span className="sr-only">Ver en OSM (abre en otra pestaña)</span>
       </a>
     </Button>
+  );
+}
+
+/**
+ * El lugar de un aviso (el tramo de calle, el desvío, el corte) con «Ver en el
+ * mapa» a su lado, en su ícono: repetido con su texto bajo cada uno, el botón
+ * pesaba más que el dato. Sin `onShow` (nada que dibujar), solo el lugar.
+ */
+export function WithMapButton({ onShow, className, children }: { onShow?: () => void; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('flex items-start gap-2', className)}>
+      <div className="min-w-0 flex-1">{children}</div>
+      {onShow && (
+        <Button
+          type="button"
+          size="iconSm"
+          variant="outline"
+          className="shrink-0"
+          aria-label="Ver en el mapa"
+          title="Ver en el mapa"
+          onClick={onShow}
+          data-detour-show
+        >
+          <MapPinned className="size-4 text-stale" aria-hidden />
+        </Button>
+      )}
+    </div>
   );
 }

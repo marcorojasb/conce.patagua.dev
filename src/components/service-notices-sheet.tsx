@@ -15,6 +15,7 @@ import { AlertTriangle } from 'lucide-react';
 import { AnomalyRows, anomalyRowCount, OutageNotice } from '@/components/anomaly-notice';
 import { OfficialChip } from '@/components/detour-parts';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import type { SelectRoute } from '@/components/line-badges';
 import {
   CLOCK_MS,
   CortesDetails,
@@ -28,11 +29,11 @@ import {
   GpsDetourDetails,
   gpsSummary,
   GpsSummaryCauses,
+  NoticeKindIcon,
   NoticeSummary,
   OFFICIAL_ID,
   subscribeDismissed,
   useActiveNotices,
-  type SelectRoute,
 } from '@/components/service-notice';
 import { Button } from '@/components/ui/button';
 import { useClock } from '@/hooks/use-clock';
@@ -76,13 +77,14 @@ export function ServiceNoticesSheet({
         <div className="divide-y border-y" data-service-notices>
           {notices.map((notice) => (
             <details key={notice.id} className="group py-2" open={single} data-service-notice={notice.id}>
-              <NoticeSummary title={notice.title} lead={`${noticeWhenLabel(notice, now)}.`} detail={notice.summary} />
+              <NoticeSummary icon={<NoticeKindIcon kind={GPS_ID} />} title={notice.title} lead={`${noticeWhenLabel(notice, now)}.`} detail={notice.summary} />
               <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           ))}
           {cortes.length > 0 && (
             <details className="group py-2" open={single} data-service-notice={OFFICIAL_ID}>
               <NoticeSummary
+                icon={<NoticeKindIcon kind={OFFICIAL_ID} />}
                 title={cortesTitle(cortes.length)}
                 lead={cortesLead(cortes)}
                 causes={cortes.length === 1 ? <OfficialChip notice={cortes[0].notice} now={now} /> : undefined}
@@ -93,6 +95,7 @@ export function ServiceNoticesSheet({
           {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
               <NoticeSummary
+                icon={<NoticeKindIcon kind={GPS_ID} />}
                 title={GPS_TITLE}
                 lead={summary.lead}
                 detail={summary.detail}

@@ -660,8 +660,8 @@ export interface FloatingToolsPanelProps {
   tool: ToolId;
   chrome: SurfaceChrome;
   planner: PlannerPanelProps;
-  /** "Mostrar N recorridos": los agrega y deja el panel abierto (aviso con Deshacer). */
-  onShowOperatorRoutes: (operator: string) => void;
+  /** La casilla de un operador: pone o quita del mapa todos sus recorridos y deja el panel abierto (aviso con Deshacer). */
+  onSetOperatorVisible: (operator: string, visible: boolean) => void;
   onSelectRoute: (id: string) => void;
   visibleRouteIds: readonly string[];
   theme: Theme;

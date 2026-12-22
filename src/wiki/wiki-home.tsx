@@ -159,7 +159,7 @@ function Welcome({ lastUpdate }: { lastUpdate: string }) {
         cuestan, bajo qué contrato y de dónde salen los datos del visor. Cada artículo cita sus fuentes.
       </p>
       <p className="mt-2 text-[12px] text-muted-foreground">
-        {ARTICLES.length} artículos en {categories} categorías · el último cambio, el{' '}
+        {ARTICLES.length} artículos en {categories} categorías, al{' '}
         <span className="whitespace-nowrap">{readableDate(lastUpdate)}</span>
       </p>
       <WikiSearch className="mt-4 max-w-[760px]" onSelect={(slug) => navigateTo(slug)} />

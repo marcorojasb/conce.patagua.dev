@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
 import { routeSymbolsNode, useRouteSymbols, useRouteSymbolsOf } from '@/components/route-access-mark';
@@ -7,6 +7,7 @@ import { LINE_COLUMNS, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DetailText } from '@/components/ui/detail-text';
 import { HeadwayTicks } from '@/components/ui/headway-ticks';
 import { StatusChip } from '@/components/ui/status-chip';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
@@ -408,7 +409,7 @@ function ScheduleLineRow({
   const headway = projected ? (measured?.headwayMin ?? service.headwayMin) : null;
   // De una lista publicada (Biotrén, la 201), también las dos salidas que siguen.
   const detail = !projected
-    ? joinDetails([nextServiceDetail(service), followingDetail(service)])
+    ? detailText([nextServiceDetail(service), followingDetail(service)])
     : measured?.waitMin != null
       ? `espera ~${measured.waitMin} min`
       : '';
@@ -435,18 +436,9 @@ function ScheduleLineRow({
   );
 }
 
-/** «sale de Coronel 08:05 · luego 08:44 y 08:55»: si no cabe, corta entre los dos datos y no dentro de uno. */
-function joinDetails(parts: readonly string[]): ReactNode {
+function detailText(parts: readonly string[]): ReactNode {
   const shown = parts.filter(Boolean);
-  if (shown.length < 2) return shown[0] ?? '';
-  return shown.map((text, i) => (
-    <Fragment key={text}>
-      <span className="whitespace-nowrap">
-        {text}
-        {i < shown.length - 1 && ' ·'}
-      </span>{' '}
-    </Fragment>
-  ));
+  return shown.length > 0 && <DetailText parts={shown} />;
 }
 
 /** Dentro de una ventana del horario: la fila dice cada cuánto pasa, no una hora. */

@@ -9,10 +9,10 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PlacePair } from '@/components/place-pair';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
-import { keepArrow } from '@/lib/route-labels';
 import { nextCompact, nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
@@ -419,7 +419,7 @@ export function FloatingInfoPanel({
                       {titleIcon}
                     </span>
                   )}
-                  {typeof title === 'string' ? keepArrow(title) : title}
+                  {typeof title === 'string' ? <PlacePair>{title}</PlacePair> : title}
                 </h2>
                 {titleActions}
               </div>

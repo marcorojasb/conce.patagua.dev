@@ -9,6 +9,7 @@ import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DetailText } from '@/components/ui/detail-text';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
@@ -552,13 +553,7 @@ export function ArrivalRow({
               <OnMapMark />
             </span>
           )}
-          {details.map((text, i) => (
-            <span key={text} className="whitespace-nowrap">
-              {i === 0 && onShowOnMap && <OnMapMark />}
-              {text}
-              {i < details.length - 1 && ' ·'}
-            </span>
-          ))}
+          {details.length > 0 && <DetailText parts={details} lead={onShowOnMap && <OnMapMark />} />}
         </>
         )
       }

@@ -1,15 +1,17 @@
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
-import { Building2, CreditCard, Download, Gauge, ImageDown, Plus, Route as RouteIcon } from 'lucide-react';
+import { Building2, CreditCard, Download, Gauge, ImageDown, Route as RouteIcon } from 'lucide-react';
 import { AboutDataFold } from '@/components/about-data-fold';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
+import { LineBadges } from '@/components/line-badges';
 import { PlannerPanel } from '@/components/planner-panel';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { NETWORK_COPY_DATE } from '@/data/bus-feeds';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useOperatorStats } from '@/lib/operator-stats';
-import { routeColorVars } from '@/lib/route-colors';
-import { isInterurban } from '@/lib/route-labels';
+import { isInterurban, routePillCode } from '@/lib/route-labels';
 import type { FloatingToolsPanelProps, ToolId } from '@/types/ui-contracts';
 
 const ExportTool = lazy(() => import('@/components/export-tool'));
@@ -31,7 +33,7 @@ export function FloatingToolsPanel({
   tool,
   chrome,
   planner,
-  onShowOperatorRoutes,
+  onSetOperatorVisible,
   onSelectRoute,
   visibleRouteIds,
   theme,
@@ -67,7 +69,7 @@ export function FloatingToolsPanel({
       )}
 
       {tool === 'operators' && (
-        <OperatorsTool visibleRouteIds={visibleRouteIds} onShowOperatorRoutes={onShowOperatorRoutes} />
+        <OperatorsTool visibleRouteIds={visibleRouteIds} onSetOperatorVisible={onSetOperatorVisible} onSelectRoute={onSelectRoute} />
       )}
 
       {tool === 'export' && (
@@ -100,15 +102,18 @@ export function FloatingToolsPanel({
 }
 
 /**
- * Operadores con sus recorridos. "Mostrar N" los agrega al mapa y el panel
- * sigue abierto (App avisa "Agregados N · Deshacer").
+ * Operadores con sus recorridos en insignias, que abren su ficha, y una
+ * casilla que los pone o los quita todos del mapa, la misma de la barra de
+ * recorridos. El panel sigue abierto (App avisa «Agregados N · Deshacer»).
  */
 function OperatorsTool({
   visibleRouteIds,
-  onShowOperatorRoutes,
+  onSetOperatorVisible,
+  onSelectRoute,
 }: {
   visibleRouteIds: readonly string[];
-  onShowOperatorRoutes: (operator: string) => void;
+  onSetOperatorVisible: (operator: string, visible: boolean) => void;
+  onSelectRoute: (id: string) => void;
 }) {
   const operatorStats = useOperatorStats();
   const routesVersion = useRoutesVersion();
@@ -119,52 +124,36 @@ function OperatorsTool({
     return { all: micros.length, urban: micros.length - interurban, interurban };
   }, [routesVersion]);
   const visible = useMemo(() => new Set(visibleRouteIds), [visibleRouteIds]);
-  // La barra de cada operador, contra el que suma más kilómetros.
-  const longest = Math.max(1, ...operatorStats.map((s) => s.totalKm));
 
   return (
     <div className="space-y-3">
-      <ul className="divide-y overflow-hidden rounded-md border">
+      <List>
         {operatorStats.map((s) => {
-          const missing = s.routeIds.filter((id) => !visible.has(id)).length;
+          const shown = s.routes.filter((r) => visible.has(r.id)).length;
           return (
-            <li key={s.operator} className="flex items-center gap-3 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-balance text-cuerpo leading-5 font-medium">{s.operator}</div>
-                <div className="text-nota tabular-nums text-muted-foreground">
-                  {s.routesCount} {s.routesCount === 1 ? 'recorrido' : 'recorridos'} · {s.totalKm.toFixed(0)} km
+            <li key={s.operator} className="flex items-start gap-2 py-2" data-operator={s.operator}>
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <h3 className="text-cuerpo font-medium leading-5">{s.operator}</h3>
+                  <span className="text-detalle tabular-nums text-muted-foreground">{s.totalKm.toFixed(0)} km</span>
                 </div>
-                {/* Los kilómetros de la fila, en el color del operador y a la misma escala en toda la lista. */}
-                <span
-                  aria-hidden
-                  className="mt-1.5 block h-1.5 min-w-1.5 rounded-full bg-[var(--route)] dark:bg-[var(--route-dark)]"
-                  style={{ ...routeColorVars(s.color), width: `${(s.totalKm / longest) * 100}%` }}
-                  data-operator-bar
+                <LineBadges
+                  className="mt-1"
+                  lines={s.routes.map((r) => ({ service: r.id, code: routePillCode(r), color: r.color, routeId: r.id, directionId: null }))}
+                  onSelectRoute={onSelectRoute}
                 />
               </div>
-              {missing > 0 ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0 px-2 text-nota"
-                  onClick={() => onShowOperatorRoutes(s.operator)}
-                >
-                  <Plus className="size-3" />
-                  {/* En 320 px, «Mostrar 8»: con la palabra el botón dejaba al nombre en «Las Ga…».
-                      Todo en un tramo: suelto, el espacio del botón separaba la cifra de su palabra. */}
-                  <span>
-                    Mostrar {s.routesCount}{' '}
-                    <span className="max-[359px]:sr-only">{s.routesCount === 1 ? 'recorrido' : 'recorridos'}</span>
-                  </span>
-                </Button>
-              ) : (
-                <span className="shrink-0 text-nota text-muted-foreground">Todos en el mapa</span>
-              )}
+              <Checkbox
+                className="-mr-2"
+                checked={shown === 0 ? false : shown === s.routesCount ? true : 'mixed'}
+                onCheckedChange={(checked) => onSetOperatorVisible(s.operator, checked)}
+                aria-label={`Ver los recorridos de ${s.operator} en el mapa`}
+                title={shown === s.routesCount ? 'Quitar del mapa' : 'Mostrar en el mapa'}
+              />
             </li>
           );
         })}
-      </ul>
+      </List>
       {/* Qué miden los kilómetros y de dónde salen los recorridos: una vez, al pie. */}
       <AboutDataFold source={[`GTFS de Transapp del ${NETWORK_COPY_DATE}`]}>
         <p>

@@ -52,12 +52,15 @@
 // paradero ya tiene aviso curado o desvío del GPS no se repite.
 
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronRight, MapPinned, Megaphone, Store } from 'lucide-react';
-import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NOTICE_ICONS, NoNoticeChip, OfficialChip, TenthsMeter } from '@/components/detour-parts';
+import { AlertTriangle, BusFront, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Clock, History, Megaphone, SatelliteDish, Store } from 'lucide-react';
+import { Pictogram } from '@/components/brand/pictogram';
+import { CauseChip, DetourStrip, FeriaChip, HistoryChip, NOTICE_ICONS, NoNoticeChip, OfficialChip, StripDot, TenthsMeter } from '@/components/detour-parts';
+import { LineBadges, SHEET_BADGES, type BadgeLine, type SelectRoute } from '@/components/line-badges';
 import { RouteBadge } from '@/components/route-badge';
+import { WithMapButton } from '@/components/sheet-actions';
 import { StopRow } from '@/components/stop-row';
-import { Button } from '@/components/ui/button';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
+import { FactLine, type Fact } from '@/components/ui/fact-line';
 import { FigureRow } from '@/components/ui/figure-row';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
@@ -113,7 +116,7 @@ import {
   type GpsDetour,
   type GpsDetourSection,
 } from '@/lib/gps-detours';
-import { anomalyGroup, anomalyNoticeIds, anomalyTitle, isAnomalyGroup, type ResolvedAnomalies } from '@/lib/anomalies';
+import { anomalyGroup, anomalyNoticeIds, anomalyTitle, isAnomalyGroup, OUTAGE_ID, type ResolvedAnomalies } from '@/lib/anomalies';
 import { stopCode } from '@/lib/stop-lines';
 import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
@@ -148,8 +151,6 @@ export interface DetourLine {
   routeId: string;
   directionId: 0 | 1;
 }
-
-export type SelectRoute = (routeId: string, directionId?: 0 | 1) => void;
 
 /**
  * Los desvíos que ve el GPS (los que siguen y los que terminaron hace poco),
@@ -288,9 +289,6 @@ function showCorteOnMap(notice: OfficialNoticeItem): void {
   if (drawing && drawing.bounds.length > 0) flyMapTo({ kind: 'bounds', path: drawing.bounds });
 }
 
-/** Una línea en insignia: un sentido, o la línea entera (null) si pasan los dos. */
-type BadgeLine = Omit<DetourLine, 'directionId'> & { directionId: 0 | 1 | null };
-
 /** Las líneas de un corte como insignias: con el código de la línea si pasan sus dos sentidos («43J/T») y el del sentido si pasa uno. */
 function corteLines(directions: readonly CorteDirection[], routes: readonly Route[]): BadgeLine[] {
   const byRoute = new Map<string, Set<0 | 1>>();
@@ -310,9 +308,6 @@ export function cortesLead(cortes: readonly Pick<CorteOfDay, 'directions'>[]): s
   return lines === 1 ? `Una línea pasa por ${where}.` : `${lines} líneas pasan por ${where}.`;
 }
 
-/** Las insignias de un corte en la ficha de avisos: uno en el centro puede tener decenas de líneas. */
-const CORTE_BADGES_MAX = 12;
-
 /** Qué es el corte, como encabezado de su detalle. */
 const CORTE_HEADINGS = { obra: 'Trabajos en la calle', evento: 'Evento en la calle', otro: 'Corte de tránsito' } as const;
 
@@ -326,13 +321,14 @@ export function CortesDetails({ cortes, now, onSelectRoute }: { cortes: readonly
     <div className={DETAILS} data-service-notice-details>
       {cortes.map(({ notice, directions, soon }) => (
         <section key={notice.id} data-official-corte={soon ? 'soon' : 'later'}>
-          <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-            <span>{CORTE_HEADINGS[noticeKind(notice)]}</span>
-            {notice.comuna && <span className="shrink-0 font-normal text-muted-foreground">{notice.comuna}</span>}
-          </h3>
-          <OfficialChip className="mb-2" notice={notice} now={now} link />
-          <LineBadges lines={corteLines(directions, ROUTES)} onSelectRoute={onSelectRoute} max={CORTE_BADGES_MAX} />
-          <ShowOnMapButton className="mt-2" onClick={() => showCorteOnMap(notice)} />
+          <WithMapButton onShow={() => showCorteOnMap(notice)}>
+            <h3 className="font-semibold text-foreground">
+              {CORTE_HEADINGS[noticeKind(notice)]}
+              {notice.comuna && <span className="block font-normal text-muted-foreground">{notice.comuna}</span>}
+            </h3>
+          </WithMapButton>
+          <OfficialChip className="mt-2" notice={notice} now={now} link />
+          <LineBadges className="mt-2" lines={corteLines(directions, ROUTES)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable />
         </section>
       ))}
     </div>
@@ -350,15 +346,6 @@ function showDetourOnMap(detour: DetourToDraw | undefined, view: DetourView): vo
 /** El desvío de un aviso curado como desvío para dibujar, con las líneas que se le pasan. */
 function noticeDetourToDraw(notice: ServiceNotice, detour: ServiceDetour, routes: readonly Route[]): DetourToDraw | undefined {
   return noticeDetoursToDraw([{ ...notice, detours: [detour] }], routes)[0];
-}
-
-export function ShowOnMapButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  return (
-    <Button type="button" size="sm" variant="outline" className={cn('gap-1.5', className)} onClick={onClick} data-detour-show>
-      <MapPinned className="size-3.5 text-stale" aria-hidden />
-      Ver en el mapa
-    </Button>
-  );
 }
 
 /** Las líneas de un desvío del GPS, o de un paradero por donde van por otra calle, como insignias. */
@@ -381,34 +368,6 @@ function useDetourLines(detour: ServiceDetour): DetourLine[] {
   }, [detour, routesVersion]);
 }
 
-/** Las insignias de las líneas, cada una abre su ficha (en su sentido, o la línea entera sin él); con `max`, las primeras y «+N» (como StopLineBadges). */
-export function LineBadges({ lines, onSelectRoute, max }: { lines: readonly BadgeLine[]; onSelectRoute: SelectRoute; max?: number }) {
-  const shown = max == null ? lines : lines.slice(0, max);
-  const more = lines.length - shown.length;
-  return (
-    <ul className="flex flex-wrap items-center gap-1" aria-label="Líneas">
-      {shown.map((line) => (
-        <li key={line.service}>
-          <button
-            type="button"
-            className="rounded focus-ring"
-            onClick={() => onSelectRoute(line.routeId, line.directionId ?? undefined)}
-            aria-label={`Abrir la línea ${line.code}`}
-          >
-            <RouteBadge code={line.code} color={line.color} size="sm" />
-          </button>
-        </li>
-      ))}
-      {more > 0 && (
-        <li className="text-nota tabular-nums text-muted-foreground" data-line-badges-more={more}>
-          +{more}
-          <span className="sr-only"> {more === 1 ? 'línea' : 'líneas'} más</span>
-        </li>
-      )}
-    </ul>
-  );
-}
-
 function SourceLinks({ notice }: { notice: ServiceNotice }) {
   return (
     <>
@@ -425,9 +384,9 @@ function SourceLinks({ notice }: { notice: ServiceNotice }) {
   );
 }
 
-export const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
-/** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron). */
-export const DETAILS = 'space-y-3 pb-3 pl-5 pt-2 text-detalle leading-snug';
+const HEADING = 'mb-1 text-detalle font-semibold text-foreground';
+/** El detalle de un aviso en su ficha: bajo el resumen, alineado con el título (tras el chevron), con una raya entre un lugar y el siguiente. */
+export const DETAILS = 'divide-y divide-border/70 pl-5 text-detalle leading-snug [&>*]:py-3 [&>:first-child]:pt-2';
 
 export function DetourDetails({
   notice,
@@ -490,14 +449,13 @@ function DetourSection({
   const stops = detour.skippedStops.flatMap((id) => GTFS_STOPS.filter((s) => s.id === id));
   return (
     <section data-service-detour>
-      <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-        <span>{detour.label}</span>
-        <span className="shrink-0 font-normal text-muted-foreground">GPS, {noticeCheckedLabel(notice, now)}</span>
-      </h3>
-      <p className="mb-1.5">{detour.via}.</p>
+      <WithMapButton className="mb-1.5" onShow={stops.length > 0 ? () => showDetourOnMap(noticeDetourToDraw(notice, detour, ROUTES), ALL) : undefined}>
+        <h3 className="font-semibold text-foreground">{detour.label}</h3>
+        <p>{detour.via}.</p>
+        <p className="text-muted-foreground">GPS, {noticeCheckedLabel(notice, now)}</p>
+      </WithMapButton>
       <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
       <p className="mt-1.5 text-muted-foreground">{detour.evidence}</p>
-      {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, ROUTES), ALL)} />}
       {stops.length > 0 && (
         <>
           <h4 className="mt-2 text-detalle font-medium text-foreground">Paraderos por donde no pasan</h4>
@@ -572,9 +530,19 @@ export function chipLabel(
   return notices.find((n) => n.id === group)?.title ?? GPS_TITLE;
 }
 
+/** Qué aviso es: el desvío, el taco, la línea que no pasa, el corte avisado (en índigo, como el mapa) o la fuente sin GPS. */
+export function NoticeKindIcon({ kind }: { kind: string }) {
+  if (kind === 'tacos') return <Pictogram kind="taco" />;
+  if (kind === 'no-pasa') return <Pictogram kind="no-pasa" />;
+  if (kind === OUTAGE_ID) return <SatelliteDish aria-hidden />;
+  if (kind === OFFICIAL_ID) return <Megaphone className="text-official" aria-hidden />;
+  return <Pictogram kind="desvio" />;
+}
+
 /**
  * Fila de avisos de la barra «Ahora en el mapa» mientras rige alguno: abre la
- * ficha de avisos. Con uno solo dice su título; con más, cuántos son. Antes
+ * ficha de avisos. Con uno solo dice su título; con más, cuántos son, y el
+ * ícono de cada tipo dice cuáles. Antes
  * era un chip suelto bajo el control de micros; ahora es parte de la misma
  * tarjeta (unificación del 11-12-2026).
  */
@@ -585,14 +553,21 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   const shown = ids.filter((id) => !closed.has(id));
   const label = chipLabel(shown, notices, anomalies, cortes);
   if (label == null) return null;
+  const groups = [...new Set(shown.map(noticeGroup))];
+  // Los curados son desvíos: con los del GPS, un solo ícono.
+  const kinds = [...new Set(groups.map((g) => (isAnomalyGroup(g) || g === OFFICIAL_ID ? g : GPS_ID)))];
   return (
     <button
       type="button"
       onClick={onOpen}
-      data-service-notice-chip={new Set(shown.map(noticeGroup)).size}
+      data-service-notice-chip={groups.length}
       className="flex min-h-11 w-full items-center gap-1.5 rounded-b-lg border-t py-1 pl-2.5 pr-2 text-left text-cuerpo first:rounded-t-lg first:border-t-0 font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
-      <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
+      <span aria-hidden className="flex shrink-0 items-center gap-1 text-stale [&_svg]:size-4">
+        {kinds.map((kind) => (
+          <NoticeKindIcon key={kind} kind={kind} />
+        ))}
+      </span>
       <span className="min-w-0 flex-1">{label}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
@@ -667,8 +642,20 @@ function stopPassingTenths(section: GpsDetourSection, lines: readonly GpsDetour[
   return partialTenths(section, lines.length === section.lines.length ? section.recent : sumRecent(lines));
 }
 
-/** «8 de cada 10 micros se desvían» cuando es una parte (`tenths`: las que pasan). */
-const leavingText = (tenths: number, gps = '') => `${10 - tenths} de cada 10 micros${gps} se desvían`;
+/** Los datos de un desvío que sigue: desde cuándo y, si es una parte (`tenths`: las que pasan), «8 de cada 10 micros se desvían» con sus diez marcas. */
+function detourFacts(since: number, now: number, tenths: number | null): Fact[] {
+  const facts: Fact[] = [{ key: 'since', icon: <Clock />, value: gpsSinceLabel(since, now) }];
+  if (tenths != null) {
+    facts.push({ key: 'tenths', icon: <TenthsMeter leaving={10 - tenths} className="mt-0" />, value: `${10 - tenths} de cada 10 micros se desvían` });
+  }
+  return facts;
+}
+
+/** Los datos de un desvío que terminó: a qué hora volvieron a pasar y desde cuándo no pasaban (`gone`). */
+const backFacts = (d: Pick<GpsDetourSection, 'since'> & Parameters<typeof gpsBackAt>[0], gone: string, now: number): Fact[] => [
+  { key: 'back', icon: <Clock />, value: gpsAtLabel(gpsBackAt(d)!, now) },
+  { key: 'since', icon: <History />, value: `${gpsSinceLabel(d.since, now)} ${gone}` },
+];
 
 /** Los nombres para dibujar el tramo (DetourStrip): sus puntas y los paraderos por donde no pasan. */
 const stripNames = (d: Pick<GpsDetourSection, 'fromStopId' | 'toStopId'>, stopIds: readonly string[]) => ({
@@ -692,12 +679,15 @@ function GpsCauses({
   section,
   now,
   link = false,
+  brief = false,
   className,
 }: {
   section: Pick<GpsDetourSection, 'repeats' | 'habit' | 'feria' | 'notice' | 'endedAt'>;
   now: number;
   /** El aviso oficial como enlace a su ficha: no dentro del resumen plegable (es un botón). */
   link?: boolean;
+  /** En la lista de tramos: «Nuevo», como lo cuenta el resumen; que puede no haber aviso oficial va una vez arriba. */
+  brief?: boolean;
   className?: string;
 }) {
   const habit = section.habit ? gpsHabitParts(section.habit) : null;
@@ -711,7 +701,7 @@ function GpsCauses({
   } else if (section.repeats.length > 0) {
     chips.push(<HistoryChip key="repeats" label="Se repite" details={[gpsRepeatsLabel(section.repeats, now)]} data-gps-repeats={section.repeats.length} />);
   }
-  if (isNewGpsDetour(section) && !section.notice) chips.push(<NoNoticeChip key="new" data-gps-new />);
+  if (isNewGpsDetour(section) && !section.notice) chips.push(<NoNoticeChip key="new" brief={brief} data-gps-new />);
   if (chips.length === 0) return null;
   // Un span: también va dentro del resumen plegable (<summary>, solo texto).
   return <span className={cn('flex flex-wrap gap-1.5', className)}>{chips}</span>;
@@ -742,12 +732,27 @@ export function GpsSummaryCauses({ causes, now }: { causes: ReturnType<typeof gp
 }
 
 /** Resumen de un aviso en su ficha: título, cuándo y de qué se trata (una frase o, en su lugar, etiquetas). */
-export function NoticeSummary({ title, lead, detail, causes }: { title: string; lead: string; detail?: string | null; causes?: ReactNode }) {
+export function NoticeSummary({
+  icon,
+  title,
+  lead,
+  detail,
+  causes,
+}: {
+  /** Qué aviso es, de un vistazo: el pictograma del desvío, del taco o de la línea que no pasa, o el ícono del corte. */
+  icon: ReactNode;
+  title: string;
+  lead: string;
+  detail?: string | null;
+  causes?: ReactNode;
+}) {
   return (
     <DisclosureSummary className="min-h-10 py-1 [&>svg]:mt-1">
       <span className="min-w-0 text-detalle leading-snug">
         <span className="flex items-center gap-1.5 text-destacado font-semibold">
-          <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
+          <span aria-hidden className="shrink-0 text-stale [&_svg]:size-4">
+            {icon}
+          </span>
           {title}
         </span>
         <span className="mt-0.5 block font-medium">{lead}</span>
@@ -763,10 +768,60 @@ export { stopName };
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * El detalle de los desvíos que ve el GPS: por tramo, desde cuándo, por qué
- * hay desvío en etiquetas (el aviso oficial, la feria, lo de siempre, se
- * repite o, si es novedad, que puede no haber aviso oficial), el tramo
- * dibujado, qué líneas y por qué paraderos no pasan.
+ * Los paraderos de un tramo, bajo su título: con uno, su nombre, que abre su
+ * ficha; con más, cuántos y, al tocar, la lista. Así un tramo ocupa lo que
+ * dice y no una fila por paradero.
+ */
+function SectionStops({
+  verb,
+  stopIds,
+  icon,
+  onSelectStop,
+}: {
+  /** «No pasan por», «Pasan menos micros por», «Volvieron a pasar por». */
+  verb: string;
+  stopIds: readonly string[];
+  icon: ReactNode;
+  onSelectStop: (stopId: string) => void;
+}) {
+  const row = 'relative flex min-h-9 w-full items-center gap-1.5 rounded-sm py-1 text-left focus-ring coarse:min-h-11';
+  if (stopIds.length === 1) {
+    return (
+      <h3 className="font-semibold text-foreground">
+        <button type="button" className={cn(row, 'group/stop')} onClick={() => onSelectStop(stopIds[0])}>
+          {icon}
+          <span className="min-w-0">
+            {verb} <span className="underline decoration-foreground/30 underline-offset-2 group-hover/stop:decoration-foreground">{stopName(stopIds[0])}</span>
+          </span>
+        </button>
+      </h3>
+    );
+  }
+  return (
+    <details className="group/stops" data-section-stops={stopIds.length}>
+      <summary className={cn(row, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
+        {icon}
+        <h3 className="min-w-0 font-semibold text-foreground">
+          {verb} {stopIds.length} paraderos
+        </h3>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open/stops:rotate-180" />
+      </summary>
+      <List className="-mx-1 px-1 pb-1">
+        {stopIds.flatMap((id) => {
+          const stop = GTFS_STOPS.find((s) => s.id === id);
+          return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
+        })}
+      </List>
+    </details>
+  );
+}
+
+/**
+ * El detalle de los desvíos que ve el GPS, un bloque por tramo: dónde dejan y
+ * retoman el recorrido y, entre medio, por cuántos paraderos no pasan (la
+ * lista, al tocarlo); desde cuándo y, si es una parte, cuántas micros se
+ * desvían; por qué, en etiquetas, y qué líneas. Lo que el resumen de arriba ya
+ * dice de todos no se repite en cada uno.
  */
 export function GpsDetourDetails({
   sections,
@@ -779,54 +834,53 @@ export function GpsDetourDetails({
   onSelectRoute: SelectRoute;
   onSelectStop: (stopId: string) => void;
 }) {
+  const active = sections.filter((s) => s.endedAt == null);
+  const fresh = active.some((s) => isNewGpsDetour(s) && !s.notice);
+  // Con uno solo, el resumen ya lleva sus etiquetas (gpsSummary); aquí, solo el aviso oficial, que ahí no es un enlace.
+  const tagged = active.length === 1;
   return (
     <div className={DETAILS} data-service-notice-details>
-      <p className="text-muted-foreground">Lo mide el GPS de las micros.</p>
+      {fresh && !tagged && <p className="text-muted-foreground">Un desvío nuevo puede no tener aviso oficial.</p>}
       {sections.map((section) => {
-        const ended = section.endedAt != null;
         const plural = new Set(section.lines.map((l) => l.code)).size > 1;
-        const where = section.stopIds.length === 1 ? 'este paradero' : `estos ${section.stopIds.length} paraderos`;
+        const lines = <LineBadges className="mt-2" lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable />;
+        if (section.endedAt != null) {
+          return (
+            <section key={section.id} data-gps-detour="ended">
+              <SectionStops
+                verb={`${plural ? 'Volvieron' : 'Volvió'} a pasar por`}
+                stopIds={section.stopIds}
+                icon={<CheckCircle2 className="size-4 shrink-0 text-live" aria-hidden />}
+                onSelectStop={onSelectStop}
+              />
+              <FactLine facts={backFacts(section, plural ? 'no pasaban' : 'no pasaba', now)} />
+              {lines}
+            </section>
+          );
+        }
         const tenths = partialTenths(section, section.recent);
-        let title = `No ${plural ? 'pasan' : 'pasa'} por ${where}`;
-        if (ended) title = `${plural ? 'Volvieron' : 'Volvió'} a pasar por ${where}`;
-        else if (tenths != null) title = `Pasan menos micros por ${where}`;
-        const strip = stripNames(section, section.stopIds);
         return (
-          <section key={section.id} data-gps-detour={ended ? 'ended' : 'active'} data-gps-passing={tenths ?? undefined}>
-            <h3 className={cn(HEADING, 'flex items-baseline justify-between gap-2')}>
-              <span className="flex items-baseline gap-1.5">
-                {ended && <CheckCircle2 className="size-3.5 shrink-0 translate-y-0.5 text-live" aria-hidden />}
-                {title}
-              </span>
-              <span className="shrink-0 font-normal text-muted-foreground">
-                {ended ? gpsAtLabel(gpsBackAt(section)!, now) : gpsSinceLabel(section.since, now)}
-              </span>
-            </h3>
-            {ended ? (
-              <p className="mb-1.5 text-muted-foreground">
-                {capitalize(gpsSinceLabel(section.since, now))} no {plural ? 'pasaban' : 'pasaba'}.
-              </p>
-            ) : (
-              <>
-                <GpsCauses className="mb-2" section={section} now={now} link />
-                {/* La lista de paraderos va debajo: en el tramo, solo cuántos. */}
-                <DetourStrip className="mb-2" {...strip} countOnly partial={tenths != null} plural={plural || tenths != null} />
-                {tenths != null && (
-                  <p className="mb-1.5 flex items-start gap-2">
-                    <TenthsMeter leaving={10 - tenths} />
-                    <span>{leavingText(tenths)}.</span>
-                  </p>
-                )}
-              </>
-            )}
-            <LineBadges lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} />
-            {!ended && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, ALL)} />}
-            <List className="-mx-1 mt-1 px-1">
-              {section.stopIds.flatMap((id) => {
-                const stop = GTFS_STOPS.find((s) => s.id === id);
-                return stop ? [<StopRow key={id} name={stop.name ?? 'Paradero'} code={stopCode(id)} onClick={() => onSelectStop(id)} />] : [];
-              })}
-            </List>
+          <section key={section.id} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
+            <WithMapButton onShow={() => showDetourOnMap(section, ALL)}>
+              <DetourStrip
+                {...stripNames(section, section.stopIds)}
+                partial={tenths != null}
+                plural={plural || tenths != null}
+                middle={
+                  <SectionStops
+                    verb={tenths != null ? 'Pasan menos micros por' : `No ${plural ? 'pasan' : 'pasa'} por`}
+                    stopIds={section.stopIds}
+                    icon={<StripDot />}
+                    onSelectStop={onSelectStop}
+                  />
+                }
+              />
+            </WithMapButton>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <FactLine facts={detourFacts(section.since, now, tenths)} />
+              {(!tagged || section.notice) && <GpsCauses section={tagged ? { ...section, repeats: [], habit: null, feria: null } : section} now={now} link brief />}
+            </div>
+            {lines}
           </section>
         );
       })}
@@ -884,13 +938,14 @@ export function RouteDetourNotice({
         const one = dirs.length === 1 && (route.directions?.length ?? 0) > 1;
         return (
           <Notice key={`corte-${notice.id}`} tone="official" icon={<Icon />} data-official-corte={soon ? 'soon' : 'later'}>
-            <p>
-              <strong className="font-semibold">
-                {one ? `${directionName(route, dirs[0])}: corte avisado en su recorrido` : 'Corte avisado en su recorrido'}
-              </strong>
-            </p>
-            <OfficialChip className="mt-1.5" notice={notice} now={now} link />
-            <ShowOnMapButton className="mt-2" onClick={() => showCorte(notice, dirs)} />
+            <WithMapButton onShow={() => showCorte(notice, dirs)}>
+              <p>
+                <strong className="font-semibold">
+                  {one ? `${directionName(route, dirs[0])}: corte avisado en su recorrido` : 'Corte avisado en su recorrido'}
+                </strong>
+              </p>
+              <OfficialChip className="mt-1.5" notice={notice} now={now} link />
+            </WithMapButton>
           </Notice>
         );
       })}
@@ -900,13 +955,8 @@ export function RouteDetourNotice({
           return (
             <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="ended">
               <Notice tone="success" icon={<CheckCircle2 />}>
-                <p className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <strong className="font-semibold">{directionName(route, d.directionId)}: volvió a su recorrido</strong>
-                  <span className="text-muted-foreground">{gpsAtLabel(gpsBackAt(d)!, now)}</span>
-                </p>
-                <p className="mt-1 text-muted-foreground">
-                  {capitalize(gpsSinceLabel(d.since, now))} el GPS veía que no pasaba por {listJoin(stops)}.
-                </p>
+                <p className="font-semibold">{directionName(route, d.directionId)}: volvió a su recorrido</p>
+                <FactLine className="mt-1" facts={backFacts(d, `no pasaba por ${stops.length <= 2 ? listJoin(stops) : `${stops.length} paraderos`}`, now)} />
               </Notice>
             </div>
           );
@@ -915,27 +965,24 @@ export function RouteDetourNotice({
         const tenths = partialTenths(d, d.recent);
         const where = stops.length === 1 ? 'un paradero' : `${stops.length} paraderos`;
         const others = new Set(section.lines.filter((l) => l.routeId !== route.id).map((l) => l.code)).size;
-        const evidence = tenths != null ? leavingText(tenths, ' con GPS') : d.micros === 1 ? 'Lo muestra una micro con GPS' : `Lo muestran ${d.micros} micros con GPS`;
+        const facts = detourFacts(d.since, now, tenths);
+        if (tenths == null) facts.push({ key: 'micros', icon: <BusFront />, value: d.micros === 1 ? 'una micro con GPS' : `${d.micros} micros con GPS` });
+        if (others > 0) {
+          const count = others === 1 ? 'otra línea' : `otras ${others} líneas`;
+          facts.push({ key: 'others', icon: <Pictogram kind="desvio" />, value: count, spoken: `${count} ${others === 1 ? 'hace' : 'hacen'} lo mismo` });
+        }
         const strip = stripNames(d, d.stopIds);
         return (
           <div key={`gps-${section.id}-${d.directionId}`} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
-            <Notice tone="warning" icon={<AlertTriangle />}>
-              <p className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <strong className="font-semibold">
-                  {directionName(route, d.directionId)}: {tenths != null ? `pasan menos micros por ${where}` : `no pasa por ${where}`}
-                </strong>
-                <span className="text-muted-foreground">{gpsSinceLabel(d.since, now)}</span>
+            <Notice tone="warning" icon={<Pictogram kind="desvio" />}>
+              <p className="font-semibold">
+                {directionName(route, d.directionId)}: {tenths != null ? `pasan menos micros por ${where}` : `no pasa por ${where}`}
               </p>
+              <FactLine className="mt-1" facts={facts} />
               <GpsCauses className="mt-2" section={section} now={now} link />
-              <DetourStrip className="mt-2" {...strip} partial={tenths != null} plural={tenths != null} />
-              <p className="mt-2 flex items-start gap-2 text-muted-foreground">
-                {tenths != null && <TenthsMeter leaving={10 - tenths} />}
-                <span>
-                  {evidence}
-                  {others > 0 && (others === 1 ? '; otra línea hace lo mismo' : `; otras ${others} líneas hacen lo mismo`)}.
-                </span>
-              </p>
-              <ShowOnMapButton className="mt-2" onClick={() => show(section, d.directionId)} />
+              <WithMapButton className="mt-2" onShow={() => show(section, d.directionId)}>
+                <DetourStrip {...strip} partial={tenths != null} plural={tenths != null} />
+              </WithMapButton>
             </Notice>
           </div>
         );
@@ -947,17 +994,18 @@ export function RouteDetourNotice({
           return stop ? [stop.name ?? stopCode(id) ?? id] : [];
         });
         return (
-          <Notice key={`${notice.id}-${dir}`} tone="warning" icon={<AlertTriangle />}>
-            <p>
-              <strong className="font-semibold">
-                {directionName(route, dir)}: desvío. {noticeWhenLabel(notice, now)}.
-              </strong>{' '}
-              {detour.via}.{stops.length > 0 && ` No pasa por ${listJoin(stops)}.`}
-            </p>
+          <Notice key={`${notice.id}-${dir}`} tone="warning" icon={<Pictogram kind="desvio" />}>
+            <WithMapButton onShow={stops.length > 0 ? () => show(noticeDetourToDraw(notice, detour, [route]), dir) : undefined}>
+              <p>
+                <strong className="font-semibold">
+                  {directionName(route, dir)}: desvío. {noticeWhenLabel(notice, now)}.
+                </strong>{' '}
+                {detour.via}.{stops.length > 0 && ` No pasa por ${listJoin(stops)}.`}
+              </p>
+            </WithMapButton>
             <p className="mt-1 text-muted-foreground">
               {notice.reason}. GPS, {noticeCheckedLabel(notice, now)}. Fuente: <SourceLinks notice={notice} />
             </p>
-            {stops.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => show(noticeDetourToDraw(notice, detour, [route]), dir)} />}
           </Notice>
         );
       })}
@@ -990,7 +1038,7 @@ function RouteBypassNotice({
   const toDraw: DetourToDraw = { id: `otra-calle:${direction.routeId}#${direction.directionId}`, lines: runs, paths: [], endedAt: null };
   return (
     <div data-route-bypass={direction.directionId}>
-      <Notice tone="warning" icon={<AlertTriangle />}>
+      <Notice tone="warning" icon={<Pictogram kind="desvio" />}>
         {/* El sentido en su insignia y los paraderos dibujados como en un desvío (DetourStrip), sin oraciones. */}
         <p className="font-semibold">
           <span className="mr-1.5 inline-flex align-middle">
@@ -998,9 +1046,10 @@ function RouteBypassNotice({
           </span>
           {destination ? `a ${destination}: va por otra calle` : 'Va por otra calle'}
         </p>
-        <DetourStrip className="mt-1.5" from={null} to={null} skipped={names} plural={false} />
+        <WithMapButton className="mt-1.5" onShow={runs.length > 0 ? () => onShow(toDraw) : undefined}>
+          <DetourStrip from={null} to={null} skipped={names} plural={false} />
+        </WithMapButton>
         <BypassEvidence className="mt-1.5" {...bypassEvidenceFigures(evidenceAcrossStops(direction.stops), 'ahí', now)} />
-        {runs.length > 0 && <ShowOnMapButton className="mt-2" onClick={() => onShow(toDraw)} />}
       </Notice>
     </div>
   );
@@ -1079,12 +1128,13 @@ export function StopDetourNotice({
         const Icon = NOTICE_ICONS[noticeKind(notice)];
         return (
           <Notice key={`corte-${notice.id}`} tone="official" icon={<Icon />} data-official-corte={soon ? 'soon' : 'later'}>
-            <p className="mb-1.5">
-              <strong className="font-semibold">Corte avisado cerca</strong>
-            </p>
-            <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
+            <WithMapButton onShow={() => showCorteOnMap(notice)}>
+              <p className="mb-1.5">
+                <strong className="font-semibold">Corte avisado cerca</strong>
+              </p>
+              <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
+            </WithMapButton>
             <OfficialChip className="mt-2" notice={notice} now={now} link />
-            <ShowOnMapButton className="mt-2" onClick={() => showCorteOnMap(notice)} />
           </Notice>
         );
       })}
@@ -1096,49 +1146,39 @@ export function StopDetourNotice({
           return (
             <div key={section.id} data-gps-detour="ended">
               <Notice tone="success" icon={<CheckCircle2 />}>
-                <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
-                  <strong className="font-semibold">{plural ? 'Volvieron' : 'Volvió'} a pasar por aquí</strong>
-                  <span className="text-muted-foreground">{gpsAtLabel(gpsBackAt(section)!, now)}</span>
-                </p>
-                <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
-                <p className="mt-1.5 text-muted-foreground">
-                  {capitalize(gpsSinceLabel(since, now))} el GPS veía que {plural ? 'no pasaban' : 'no pasaba'} por este paradero.
-                </p>
+                <p className="font-semibold">{plural ? 'Volvieron' : 'Volvió'} a pasar por aquí</p>
+                <FactLine className="mt-1" facts={backFacts(section, plural ? 'no pasaban' : 'no pasaba', now)} />
+                <LineBadges className="mt-2" lines={gpsLines(lines)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable />
               </Notice>
             </div>
           );
         }
         const micros = Math.max(0, ...lines.map((d) => d.micros));
         const tenths = stopPassingTenths(section, lines);
-        const evidence =
-          tenths != null
-            ? `${capitalize(leavingText(tenths, ' con GPS'))}.`
-            : `${micros === 1 ? 'Una micro con GPS se saltó' : `Al menos ${micros} micros con GPS se saltaron`} este paradero.`;
+        const facts = detourFacts(since, now, tenths);
+        if (tenths == null) {
+          facts.push({
+            key: 'micros',
+            icon: <BusFront />,
+            value: micros === 1 ? 'una siguió de largo' : `${micros} siguieron de largo`,
+            spoken: micros === 1 ? 'una micro con GPS siguió de largo' : `al menos ${micros} micros con GPS siguieron de largo`,
+          });
+        }
         return (
           <div key={section.id} data-gps-detour="active" data-gps-passing={tenths ?? undefined}>
-            <Notice tone="warning" icon={<AlertTriangle />}>
-              <p className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <strong className="font-semibold">
-                  {tenths != null ? 'Pasan menos micros por aquí' : plural ? 'No pasan por aquí' : 'No pasa por aquí'}
-                </strong>
-                <span className="text-muted-foreground">{gpsSinceLabel(since, now)}</span>
-              </p>
-              <div className="mt-1.5">
-                <LineBadges lines={gpsLines(lines)} onSelectRoute={onSelectRoute} />
-              </div>
+            <Notice tone="warning" icon={<Pictogram kind="desvio" />}>
+              <p className="font-semibold">{tenths != null ? 'Pasan menos micros por aquí' : plural ? 'No pasan por aquí' : 'No pasa por aquí'}</p>
+              <FactLine className="mt-1" facts={facts} />
+              <LineBadges className="mt-2" lines={gpsLines(lines)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable />
               <GpsCauses className="mt-2" section={section} now={now} link />
-              <DetourStrip
-                className="mt-2"
-                {...stripNames(section, section.stopIds)}
-                here={stopName(stopId)}
-                partial={tenths != null}
-                plural={plural || tenths != null}
-              />
-              <p className="mt-2 flex items-start gap-2 text-muted-foreground">
-                {tenths != null && <TenthsMeter leaving={10 - tenths} />}
-                <span>{evidence}</span>
-              </p>
-              <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(section, { kind: 'stop', stopId })} />
+              <WithMapButton className="mt-2" onShow={() => showDetourOnMap(section, { kind: 'stop', stopId })}>
+                <DetourStrip
+                  {...stripNames(section, section.stopIds)}
+                  here={stopName(stopId)}
+                  partial={tenths != null}
+                  plural={plural || tenths != null}
+                />
+              </WithMapButton>
             </Notice>
           </div>
         );
@@ -1147,16 +1187,17 @@ export function StopDetourNotice({
         const lines = detourLinesAtStop(stopId, routes, detour);
         if (lines.length === 0) return null;
         return (
-          <Notice key={`${notice.id}-${detour.label}`} tone="warning" icon={<AlertTriangle />}>
-            <p className="mb-1.5">
-              <strong className="font-semibold">Hoy no pasan por aquí. {noticeWhenLabel(notice, now)}.</strong> {detour.via}.
-            </p>
+          <Notice key={`${notice.id}-${detour.label}`} tone="warning" icon={<Pictogram kind="desvio" />}>
+            <WithMapButton onShow={() => showDetourOnMap(noticeDetourToDraw(notice, detour, routes), { kind: 'stop', stopId })}>
+              <p className="mb-1.5">
+                <strong className="font-semibold">Hoy no pasan por aquí. {noticeWhenLabel(notice, now)}.</strong> {detour.via}.
+              </p>
+            </WithMapButton>
             <LineBadges lines={lines} onSelectRoute={onSelectRoute} />
             <p className="mt-1.5 text-muted-foreground">
               {notice.reason}. GPS, {noticeCheckedLabel(notice, now)}. Fuente:{' '}
               <SourceLinks notice={notice} />
             </p>
-            <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(noticeDetourToDraw(notice, detour, routes), { kind: 'stop', stopId })} />
           </Notice>
         );
       })}
@@ -1196,15 +1237,14 @@ function StopBypassNotice({
   const [drawing] = detourDrawings([toDraw], ROUTES, view);
   return (
     <div data-stop-bypass={entries.length}>
-      <Notice tone="warning" icon={<AlertTriangle />}>
-        <p className="mb-1.5">
+      <Notice tone="warning" icon={<Pictogram kind="desvio" />}>
+        <WithMapButton className="mb-1.5" onShow={drawing && drawing.bounds.length > 1 ? () => showDetourOnMap(toDraw, view) : undefined}>
           <strong className="font-semibold">
             {plural ? 'Estas líneas no pasan por aquí: van por otra calle.' : 'Esta línea no pasa por aquí: va por otra calle.'}
           </strong>
-        </p>
+        </WithMapButton>
         <LineBadges lines={gpsLines(entries.map(({ direction }) => direction))} onSelectRoute={onSelectRoute} />
         <BypassEvidence className="mt-1.5" {...bypassEvidenceFigures(evidenceAcrossLines(entries.map(({ stop }) => stop)), 'aquí', now)} />
-        {drawing && drawing.bounds.length > 1 && <ShowOnMapButton className="mt-2" onClick={() => showDetourOnMap(toDraw, view)} />}
       </Notice>
     </div>
   );

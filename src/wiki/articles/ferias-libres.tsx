@@ -260,7 +260,7 @@ function FeriaExample() {
         <span className="text-muted-foreground">desde las 06:35</span>
       </p>
       <FeriaChip feria={feria} />
-      <DetourStrip from="Grecia esq. Atenas Sur" to="Grecia esq. Atenas Norte" skipped={Array.from({ length: 12 }, () => '')} countOnly partial plural />
+      <DetourStrip from="Grecia esq. Atenas Sur" to="Grecia esq. Atenas Norte" skipped={Array.from({ length: 12 }, () => '')} partial plural />
       <p className="flex items-start gap-2 text-[12px]">
         <TenthsMeter leaving={9} />
         <span>9 de cada 10 micros se desvían.</span>
