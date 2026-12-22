@@ -42,7 +42,7 @@
 //   sus paraderos y atenúa las demás (src/lib/nearby-approach.ts).
 
 import L from 'leaflet';
-import { FramePace } from '@/components/map/live-zoom';
+import { FramePace, isArriving } from '@/components/map/live-zoom';
 import { VEHICLE_CODE_FONT, vehicleDiameterForZoom } from '@/components/map/vehicle-symbol';
 import {
   clearSprites,
@@ -280,6 +280,7 @@ export class VehicleCanvasLayer extends L.Canvas {
       canvasProto._onZoom.call(this);
       return;
     }
+    if (this.internals._map && isArriving(this.internals._map)) return;
     if (!this.zooming) {
       this.zooming = true;
       this.pace.begin(performance.now());

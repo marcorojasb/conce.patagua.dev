@@ -66,15 +66,25 @@ describe('FramePace', () => {
 
   it('un dibujo caro espera más de lo que costó y dice cuánto falta', () => {
     const pace = new FramePace();
-    pace.drew(0, 40);
-    expect(pace.ready(56)).toBe(false);
-    expect(pace.wait(56)).toBe(44);
-    expect(pace.ready(100)).toBe(true);
-    expect(pace.wait(120)).toBe(0);
-    // Un gesto nuevo parte estirando: un botón de zoom entero cabe en esa espera.
+    pace.drew(0, 20);
+    expect(pace.ready(40)).toBe(false);
+    expect(pace.wait(40)).toBe(10);
+    expect(pace.ready(50)).toBe(true);
+    expect(pace.wait(60)).toBe(0);
+    // Un gesto nuevo parte estirando.
     pace.begin(1_000);
     expect(pace.ready(1_016)).toBe(false);
-    expect(pace.ready(1_060)).toBe(true);
+    expect(pace.ready(1_030)).toBe(true);
+  });
+
+  it('uno que traba el mapa no se repite en un zoom con botón; con los dedos puestos, cuatro veces por segundo', () => {
+    for (const cost of [64, 90, 400]) {
+      const pace = new FramePace();
+      pace.drew(0, cost);
+      pace.begin(1_000);
+      expect(pace.ready(1_249)).toBe(false);
+      expect(pace.ready(1_250)).toBe(true);
+    }
   });
 
   it('cuenta también el cuadro que llega tarde: el dibujo era barato, pintarlo no', () => {

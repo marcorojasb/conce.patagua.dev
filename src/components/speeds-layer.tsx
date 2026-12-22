@@ -23,7 +23,7 @@ import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { ZOOM_ARRIVE_EVENT, type ZoomArriveEvent } from '@/components/map/live-zoom';
+import { isAnimatingZoom, ZOOM_ARRIVE_EVENT, type ZoomArriveEvent } from '@/components/map/live-zoom';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import {
   decodePolyline,
@@ -324,10 +324,11 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
     const onArrive = (e: L.LeafletEvent) => placeAt((e as ZoomArriveEvent).zoom, true);
     const onZoom = () => placeAt(map.getZoom(), false);
     // En medio de un pellizco, al pasar de un nivel a otro: si no, el ancho y la
-    // separación de los sentidos eran los del nivel de antes hasta soltar.
+    // separación de los sentidos eran los del nivel de antes hasta soltar. Un
+    // zoom animado dura un instante y se ajusta al llegar.
     const onZoomFrame = () => {
       const zoom = map.getZoom();
-      if (placed.length === 0 || Math.floor(zoom) === Math.floor(placedZoom)) return;
+      if (placed.length === 0 || isAnimatingZoom(map) || Math.floor(zoom) === Math.floor(placedZoom)) return;
       placeAt(zoom, true);
       // Avisa al canvas que lo proyectado cambió: en el próximo cuadro proyecta todo una vez.
       placed[0][0].redraw();

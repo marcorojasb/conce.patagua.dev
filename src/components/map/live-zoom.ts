@@ -35,6 +35,14 @@ declare module 'leaflet' {
 const ZOOM_ANIMATION_MS = 250;
 /** Lo que cuesta un cuadro sin que se note. */
 const FRAME_BUDGET_MS = 10;
+/** Lo más que se estira sin volver a dibujar: con los dedos puestos, cuatro veces por segundo aunque sea caro. */
+const MAX_REST_MS = 250;
+/**
+ * Cuánto se deja entre un dibujo y otro. Crece más rápido que el costo: uno de
+ * 20 ms se nota poco y se repite pronto; uno de 60 traba el mapa, y un zoom con
+ * botón (250 ms) se hace entero sin repetirlo.
+ */
+const restAfter = (cost: number) => (cost <= FRAME_BUDGET_MS ? 0 : Math.min(MAX_REST_MS, Math.max(cost * 1.5, (cost * cost) / 16)));
 /** Un cuadro que llega más tarde que esto desde el dibujo anterior es un cuadro perdido. */
 const LATE_FRAME_MS = 24;
 /** Hasta cuándo se le nota a un dibujo del mapa base lo que tarda en pintarse. */
@@ -54,6 +62,8 @@ export interface ZoomArriveEvent extends L.LeafletEvent {
 
 /** Lo que se usa de las tripas de L.Map (no está en los tipos públicos). */
 interface MapInternals {
+  /** Último cuadro del zoom animado (isArriving). */
+  _arrivingZoom?: boolean;
   _mapPane?: HTMLElement;
   _animatingZoom?: boolean;
   /** A dónde va el zoom animado: las teselas (el mapa base sin WebGL) calculan con esto las que faltan. */
@@ -65,6 +75,15 @@ interface MapInternals {
   _createRenderer(options?: L.RendererOptions): L.Renderer;
   touchZoom?: { _pinchStartLatLng?: L.LatLng };
 }
+
+/**
+ * El último cuadro de un zoom animado: enseguida, en la misma tarea, llega el
+ * moveend que deja todo dibujado. Dibujar también el cuadro era hacerlo dos veces.
+ */
+export const isArriving = (map: L.Map) => (map as unknown as MapInternals)._arrivingZoom === true;
+
+/** Un zoom animado (botones, rueda, doble toque o el final de un pellizco): dura 250 ms y se sabe a dónde va. */
+export const isAnimatingZoom = (map: L.Map) => (map as unknown as MapInternals)._animatingZoom === true;
 
 /** Como un vuelo de Leaflet: las teselas se escalan en cada cuadro y se piden recién al llegar. */
 const FLIGHT = { flyTo: true };
@@ -117,7 +136,10 @@ export function installLiveZoom(map: L.Map, reduceMotion: () => boolean): () => 
       frame = 0;
       internals._animatingZoom = false;
       map.fire(ZOOM_ARRIVE_EVENT, { zoom });
-      internals._move(center, zoom)._moveEnd(true);
+      internals._arrivingZoom = true;
+      internals._move(center, zoom);
+      internals._arrivingZoom = false;
+      internals._moveEnd(true);
     };
     if (reduceMotion()) {
       arrive();
@@ -169,7 +191,7 @@ export class FramePace {
 
   /** Empieza un gesto. Si dibujar es caro, uno corto (un botón) se hace entero estirando y se dibuja al llegar. */
   begin(now: number): void {
-    this.readyAt = this.cost > FRAME_BUDGET_MS ? now + this.cost * 1.5 : 0;
+    this.readyAt = now + restAfter(this.cost);
   }
 
   ready(now: number): boolean {
@@ -194,7 +216,7 @@ export class FramePace {
 
   private spent(now: number, cost: number): void {
     this.cost = cost;
-    this.readyAt = cost > FRAME_BUDGET_MS ? now + cost * 1.5 : 0;
+    this.readyAt = now + restAfter(cost);
   }
 }
 
@@ -305,6 +327,7 @@ export const LiveCanvas = L.Canvas.extend({
       proto._onZoom.call(this);
       return;
     }
+    if (isArriving(this._map)) return;
     const now = performance.now();
     if (!this._zooming) {
       this._zooming = true;
