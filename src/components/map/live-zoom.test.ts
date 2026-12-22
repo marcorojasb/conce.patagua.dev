@@ -78,7 +78,7 @@ describe('FramePace', () => {
   });
 
   it('uno que traba el mapa no se repite en un zoom con botón; con los dedos puestos, cuatro veces por segundo', () => {
-    for (const cost of [64, 90, 400]) {
+    for (const cost of [30, 64, 90, 400]) {
       const pace = new FramePace();
       pace.drew(0, cost);
       pace.begin(1_000);

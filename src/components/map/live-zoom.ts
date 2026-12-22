@@ -39,8 +39,7 @@ const FRAME_BUDGET_MS = 10;
 const MAX_REST_MS = 250;
 /**
  * Cuánto se deja entre un dibujo y otro. Crece más rápido que el costo: uno de
- * 20 ms se nota poco y se repite pronto; uno de 60 traba el mapa, y un zoom con
- * botón (250 ms) se hace entero sin repetirlo.
+ * 20 ms se nota poco y se repite pronto; uno de 60 traba el mapa.
  */
 const restAfter = (cost: number) => (cost <= FRAME_BUDGET_MS ? 0 : Math.min(MAX_REST_MS, Math.max(cost * 1.5, (cost * cost) / 16)));
 /** Un cuadro que llega más tarde que esto desde el dibujo anterior es un cuadro perdido. */
@@ -189,9 +188,9 @@ export class FramePace {
     this.lateFrames = lateFrames;
   }
 
-  /** Empieza un gesto. Si dibujar es caro, uno corto (un botón) se hace entero estirando y se dibuja al llegar. */
+  /** Empieza un gesto. Si cada dibujo se come un cuadro, uno corto (un botón) se hace entero estirando y se dibuja al llegar. */
   begin(now: number): void {
-    this.readyAt = now + restAfter(this.cost);
+    this.readyAt = now + (this.cost > LATE_FRAME_MS ? ZOOM_ANIMATION_MS : restAfter(this.cost));
   }
 
   ready(now: number): boolean {
