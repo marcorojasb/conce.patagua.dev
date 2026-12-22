@@ -18,7 +18,7 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { FERIAS } from '../src/data/ferias.generated.ts';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
-import { PODA_NOTICE, PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
+import { INCENDIO_MONDAY, INCENDIO_X_NOTICE, PODA_NOTICE, PODA_SATURDAY, xChoqueNoticeFixture } from '../src/realtime/official-notices.fixtures.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { routeReportMailto } from '../src/lib/contact.ts';
@@ -2939,6 +2939,35 @@ step('D18 cortes avisados de hoy sin desvío del GPS: el chip los cuenta, la fic
     const stopLines = await stopNote.getByRole('button', { name: /^Abrir la línea / }).count();
     if (stopLines !== 6) fail(`Expected the 6 lines of this stop that pass by the corte, found ${stopLines}.`);
     await waitForDetourMap(page, (map) => map.notices === 1, 'the stop sheet draws the corte nearby');
+  }),
+);
+
+step('D19 avisos de X: el incendio que corta Manuel Rodríguez sale entre los cortes de hoy con el enlace a su post y desde cuándo, y un choque solo junto al taco de 21 de Mayo', () =>
+  withSession({ url: '/', officialNotices: 'x', anomalies: 'fixtures', speeds: 'fixtures', clock: INCENDIO_MONDAY }, async ({ page }) => {
+    // El lunes 21-12-2026 a las 11:30: el incendio de Chiguayante (@TTIBiobio, 10:58, sin hora de fin) y un choque en 21 de Mayo esq. Argomedo.
+    const chip = page.locator('[data-service-notice-chip]');
+    await visible(chip.filter({ hasText: /^3 avisos$/ }), 'notices chip with the corte, the tacos and the lines that do not pass');
+    await chip.click();
+    const row = surface(page).first().locator('[data-service-notice="cortes-avisados"]');
+    await visible(row, 'cortes row');
+    if ((await row.getAttribute('open')) == null) await row.locator('summary').click();
+    // Uno solo: el choque no corta la calle.
+    const cortes = row.locator('[data-official-corte]');
+    await visible(cortes.filter({ hasText: /^Corte de tránsito\s*Chiguayante/ }), 'the fire as a corte in Chiguayante');
+    if ((await cortes.count()) !== 1) fail(`Expected only the fire among the cortes, found ${await cortes.count()}.`);
+    const link = cortes.getByRole('link', { name: /^Aviso oficial · Manuel Rodríguez · desde las 10:58 \(abre en otra pestaña\)$/ });
+    await visible(link, 'link to the post of the fire, since when');
+    if ((await link.getAttribute('href')) !== INCENDIO_X_NOTICE.url) fail(`The corte links to ${await link.getAttribute('href')}, expected ${INCENDIO_X_NOTICE.url}.`);
+    const lines = await cortes.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (lines === 0) fail('No line passes by the fire on Manuel Rodríguez.');
+    // El choque va con el taco de 21 de Mayo, no con el de Paicaví.
+    const tacos = surface(page).first().locator('[data-service-notice="tacos"]');
+    if ((await tacos.getAttribute('open')) == null) await tacos.locator('summary').click();
+    const choque = xChoqueNoticeFixture(Date.parse(INCENDIO_MONDAY));
+    const tacoLink = tacos.locator(`[data-taco="39637>49318"] [data-taco-notice="${choque.id}"]`);
+    await visible(tacoLink.filter({ hasText: /Aviso oficial\s*·?\s*21 de Mayo\s*·?\s*desde las 11:14/ }), 'the 21 de Mayo taco with the crash on X');
+    if ((await tacoLink.getAttribute('href')) !== choque.url) fail(`The taco links to ${await tacoLink.getAttribute('href')}, expected ${choque.url}.`);
+    if ((await tacos.locator('[data-taco="39615>39618"] [data-taco-notice]').count()) > 0) fail('The Paicaví taco has a notice that is not there.');
   }),
 );
 
@@ -6595,7 +6624,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D18, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);
