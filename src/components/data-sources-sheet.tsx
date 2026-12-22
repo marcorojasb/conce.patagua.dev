@@ -145,7 +145,7 @@ function buildSources(): Source[] {
             { key: 'vieja', value: '2 min', label: 'ya es vieja' },
           ]}
         />,
-        'En la ficha del paradero, los minutos y la distancia de cada micro que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora. La que no está en la lista de la app va marcada «no la anuncia la app».',
+        'En la ficha del paradero, los minutos y la distancia de cada micro que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora. La que no está en la lista de la app lleva una campana tachada («sin anunciar» en el título de la lista).',
         'Sin velocidad medida, la de la lista queda con los minutos de la app, corregidos con lo que la app suele errar a esa hora, en esa línea y en ese paradero; la que no está en la lista, con su distancia.',
         'El GPS llega con casi un minuto de atraso: cada micro avanza desde donde reportó a la velocidad medida de sus tramos, con una estela de guiones desde el reporte, y su globo dice que la posición es estimada. Una micro que no reportó no aparece.',
         '«Ninguna micro con GPS ahora», en la ficha de una línea: la app avisa en casi todos los paraderos de un sentido que no envía información en tiempo real y no anuncia ninguna micro suya con GPS. El servicio de medición junta esos avisos cada 5 min.',
