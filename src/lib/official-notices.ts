@@ -85,17 +85,24 @@ export function noticeStreet(notice: Pick<OfficialNoticeItem, 'streets' | 'comun
 
 /**
  * Su horario dicho desde `now`: «09:00–16:00» si es de un día (con el día si
- * no es hoy: «el domingo 20 · 08:00–14:00»), y si dura más, «hasta el jueves
- * 10» (o «hasta mañana a las 06:00», «hasta las 06:00»). Vacío sin hora.
+ * no es hoy: «el domingo 20 · 08:00–14:00»; «todo el día» de 00:00 a 24:00),
+ * y si dura más, «hasta el jueves 10» (o «hasta mañana a las 06:00», «hasta
+ * las 06:00»). Si nadie dijo el fin (`estimatedEnd`), «desde las 10:58».
+ * Vacío sin hora.
  */
-export function noticeHours(notice: Pick<OfficialNoticeItem, 'from' | 'to'>, now: number): string {
+export function noticeHours(notice: Pick<OfficialNoticeItem, 'from' | 'to'> & { estimatedEnd?: boolean }, now: number): string {
   if (!notice.from || !notice.to) return '';
   const from = Date.parse(notice.from);
+  if (notice.estimatedEnd) {
+    const day = dayLabel(from, now);
+    return day === 'hoy' ? `desde las ${clockLabel(from)}` : `desde ${day} a las ${clockLabel(from)}`;
+  }
   // Lo que termina a medianoche es del día anterior.
   const to = Date.parse(notice.to);
   const lastDay = chileDate(new Date(to - 1));
   if (chileDate(new Date(from)) === lastDay) {
-    const hours = `${clockLabel(from)}–${clockLabel(to).replace(/^00:00$/, '24:00')}`;
+    const allDay = clockLabel(from) === '00:00' && clockLabel(to) === '00:00';
+    const hours = allDay ? 'todo el día' : `${clockLabel(from)}–${clockLabel(to).replace(/^00:00$/, '24:00')}`;
     const day = dayLabel(from, now);
     return day === 'hoy' ? hours : `${day} · ${hours}`;
   }
@@ -122,8 +129,8 @@ export const CORTE_POINT_M = 40;
 /** Cada cuánto se mira la calle cortada (m). */
 const CORTE_STEP_M = 10;
 
-/** Si corta el tránsito y dice desde y hasta cuándo: lo demás no se muestra solo. */
-const isCorte = (notice: OfficialNoticeItem): boolean => notice.closes && notice.from != null && notice.to != null;
+/** Si corta una calle y dice desde y hasta cuándo: lo demás (un choque en X) no se muestra solo. */
+const isCorte = (notice: OfficialNoticeItem): boolean => notice.closes && notice.blocks && notice.from != null && notice.to != null;
 
 /**
  * Los cortes avisados de hoy que no terminaron: cortan el tránsito, dicen

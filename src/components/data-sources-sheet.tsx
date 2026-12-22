@@ -19,7 +19,7 @@ import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
 import { CORTE_ALONG_M, CORTE_POINT_M, CORTE_STREET_M, OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
-import { OFFICIAL_NOTICE_PAGE } from '@/realtime/official-notices';
+import { OFFICIAL_NOTICE_PAGE, X_NOTICE_ACCOUNTS, X_POST_PAGE } from '@/realtime/official-notices';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
@@ -410,6 +410,21 @@ function buildSources(): Source[] {
         />,
       ],
       link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
+    },
+    {
+      title: '@TTIBiobio y @MTTBiobio en X · avisos al momento',
+      gives: ['Cortes avisados de hoy', 'Etiqueta de desvíos y tacos'],
+      facts: [
+        { text: 'se revisa cada 5 min', icon: 'cadence' },
+        { text: 'lugar aproximado', tone: 'dashed' },
+      ],
+      detail: [
+        'Los avisos de la UOCT y de la Seremi de Transportes en X: choques, cortes, semáforos, trabajos, eventos y cambios de recorrido.',
+        'Su lugar sale del puente o las esquinas que nombra el post. Si no dice hasta cuándo, la etiqueta dice desde cuándo.',
+        'Junto a un desvío o un taco valen como los de Transporte Informa. Solo los que cortan una calle salen solos entre los cortes de hoy.',
+      ],
+      link: { href: `${X_POST_PAGE}${X_NOTICE_ACCOUNTS[0]}`, label: `@${X_NOTICE_ACCOUNTS[0]} en X` },
       license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {

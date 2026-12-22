@@ -12,7 +12,7 @@ import { routeVehiclesFixtures } from '../../src/realtime/route-vehicles.fixture
 import { SPEED_SEGMENTS_FIXTURE, speedsFixture, speedsWithTacosFixture } from '../../src/lib/bus-speeds.fixtures.ts';
 import { gpsDetoursFixture, gpsPartialDetoursFixture, withHabit } from '../../src/realtime/gps-detours.fixtures.ts';
 import { gpsFeriaDetoursFixture } from '../../src/realtime/gps-detours-feria.fixtures.ts';
-import { gpsPodaDetoursFixture, officialNoticesFixture } from '../../src/realtime/official-notices.fixtures.ts';
+import { gpsPodaDetoursFixture, officialNoticesFixture, xNoticesFixture } from '../../src/realtime/official-notices.fixtures.ts';
 import { emptyGpsAlerts, gpsAlertsFixture } from '../../src/realtime/gps-alerts.fixtures.ts';
 import { anomaliesFixture, emptyAnomalies, outageAnomaliesFixture, replayAnomaliesFixture } from '../../src/realtime/anomalies.fixtures.ts';
 import { appErrorFixture, emptyAppError } from '../../src/realtime/app-error.fixtures.ts';
@@ -158,8 +158,14 @@ export interface OpenOptions {
    * y `officialNotices: 'fixtures'`.
    */
   detours?: 'empty' | 'fixtures' | 'repeating' | 'habitual' | 'partial' | 'ferias' | 'poda';
-  /** /api/official-notices: sin avisos (por omisión) o la poda de Abdón Cifuentes del sábado 12-12-2026 (src/realtime/official-notices.fixtures.ts). */
-  officialNotices?: 'empty' | 'fixtures';
+  /**
+   * /api/official-notices: sin avisos (por omisión), la poda de Abdón
+   * Cifuentes del sábado 12-12-2026 o los de X (`x`: el incendio de
+   * Chiguayante del lunes 21-12-2026, con `clock: INCENDIO_MONDAY`, y un
+   * choque junto al taco de 21 de Mayo de `anomalies: 'fixtures'`), de
+   * src/realtime/official-notices.fixtures.ts.
+   */
+  officialNotices?: 'empty' | 'fixtures' | 'x';
   /** /api/fleet: sin cuenta (por omisión) o la de src/realtime/gps-fleet.fixtures.ts. */
   fleet?: 'empty' | 'fixtures';
   /** /api/gps-alerts: sin ronda reciente (por omisión) o la de src/realtime/gps-alerts.fixtures.ts. */
@@ -332,7 +338,12 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/official-notices') {
-      const body = options.officialNotices === 'fixtures' ? officialNoticesFixture() : { fetchedAt: null, notices: [] };
+      const body =
+        options.officialNotices === 'fixtures'
+          ? officialNoticesFixture()
+          : options.officialNotices === 'x'
+            ? xNoticesFixture(nowMs)
+            : { fetchedAt: null, xFetchedAt: null, notices: [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/api/fleet') {
